@@ -1,0 +1,542 @@
+import { state } from '../store.js';
+import { db, auth, storage } from '../api/firebase.js';
+import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
+import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
+import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { clearLocalStorageDraft } from './drafts.js';
+
+// ============================================
+// 회의 유형 토글
+// ============================================
+window._meetType = 'regular';
+function setMeetType(type) {
+    window._meetType = type;
+    const btnR = document.getElementById('meetTypeRegular');
+    const btnT = document.getElementById('meetTypeTemp');
+    const regularSec = document.getElementById('meetRegularSection');
+    const accSec = document.getElementById('meetAccSection');
+    const label = document.getElementById('meetResolutionLabel');
+    const btnLoadReport = document.getElementById('btnLoadToReport');
+    if (type === 'regular') {
+        btnR.style.cssText = 'flex:1; padding:14px; background:var(--primary); color:white; border:none; border-radius:12px; font-size:16px; font-weight:bold; cursor:pointer;';
+        btnT.style.cssText = 'flex:1; padding:14px; background:var(--bg); color:var(--text-sub); border:2px solid var(--border); border-radius:12px; font-size:16px; font-weight:bold; cursor:pointer;';
+        if(regularSec) regularSec.style.display = 'block';
+        if(accSec) accSec.style.display = 'block';
+        if(label) label.textContent = '당월 의결사항 (엔터 입력 시 원숫자 자동 생성)';
+        if(btnLoadReport) btnLoadReport.style.display = '';
+    } else {
+        btnT.style.cssText = 'flex:1; padding:14px; background:var(--warning); color:white; border:none; border-radius:12px; font-size:16px; font-weight:bold; cursor:pointer;';
+        btnR.style.cssText = 'flex:1; padding:14px; background:var(--bg); color:var(--text-sub); border:2px solid var(--border); border-radius:12px; font-size:16px; font-weight:bold; cursor:pointer;';
+        if(regularSec) regularSec.style.display = 'none';
+        if(accSec) accSec.style.display = 'none';
+        if(label) label.textContent = '의결사항 (엔터 입력 시 원숫자 자동 생성)';
+        if(btnLoadReport) btnLoadReport.style.display = 'none';
+    }
+}
+
+// ============================================
+// 회계 계산
+// ============================================
+
+// 실시간 콤마 포맷팅
+function formatAccInput(el) {
+    // 숫자만 추출
+    let value = el.value.replace(/[^\d]/g, '');
+    if (value === '') {
+        el.value = '';
+        return;
+    }
+    // 콤마 추가
+    el.value = Number(value).toLocaleString('ko-KR');
+}
+
+// 콤마 제거하고 숫자 반환
+function parseAccValue(el) {
+    return Number(el.value.replace(/,/g, '')) || 0;
+}
+
+function calcAcc() {
+    let incCurSum = 0; let incAccSum = 0; let expCurSum = 0; let expAccSum = 0;
+    
+    // 수익 - 당월
+    ['inc1_cur', 'inc2_cur', 'inc3_cur', 'inc4_cur', 'inc5_cur', 'inc6_cur'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) incCurSum += parseAccValue(el);
+    });
+    // 수익 - 누적
+    ['inc1_acc', 'inc2_acc', 'inc3_acc', 'inc4_acc', 'inc5_acc', 'inc6_acc'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) incAccSum += parseAccValue(el);
+    });
+    // 비용 - 당월
+    ['exp1_cur', 'exp2_cur', 'exp3_cur', 'exp4_cur'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) expCurSum += parseAccValue(el);
+    });
+    // 비용 - 누적
+    ['exp1_acc', 'exp2_acc', 'exp3_acc', 'exp4_acc'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) expAccSum += parseAccValue(el);
+    });
+    
+    document.getElementById('incCurTotal').value = formatNumber(incCurSum);
+    document.getElementById('incAccTotal').value = formatNumber(incAccSum);
+    document.getElementById('expCurTotal').value = formatNumber(expCurSum);
+    document.getElementById('expAccTotal').value = formatNumber(expAccSum);
+}
+
+function getAccVal(id) { 
+    const el = document.getElementById(id);
+    return el ? parseAccValue(el) : 0; 
+}
+
+function loadLogToTarget(targetId) {
+    const id = document.getElementById('logSelect').value;
+    const log = state.logsData.find(l => l.id === id);
+    if(log) {
+        const el = document.getElementById(targetId);
+        const lines = el.value.split('\n').filter(l => l.trim() !== '');
+        const nextNum = lines.length + 1;
+        const circleNum = String.fromCharCode(0x245F + nextNum); 
+        
+        let prefix = nextNum <= 20 ? circleNum : `${nextNum}.`;
+        let appendText = `${prefix} [${log.date}] ${log.content}`;
+        
+        el.value += (el.value.trim() === '' ? '' : '\n') + appendText;
+    }
+}
+
+// ============================================
+// 회의록 렌더링 - 서식 100% 유지
+// ============================================
+function generateMeetDoc() {
+    const dateVal = document.getElementById('meetDate').value;
+    const yyyy = dateVal ? dateVal.split('-')[0] : "YYYY";
+    const mm = dateVal ? dateVal.split('-')[1] : "MM";
+    const dd = dateVal ? dateVal.split('-')[2] : "DD";
+    
+    const isTemp = (window._meetType === 'temp');
+    const docTitle = isTemp ? `${yyyy}년 ${mm}월 임시 회의록` : `${yyyy}년 ${mm}월 정기운영 회의록`;
+
+    const meetDateStr = dateVal ? `${yyyy}년 ${mm}월 ${dd}일` : "";
+    // 사용자 입력값은 HTML escape 처리 (XSS 방지)
+    const meetTime = escHtml(document.getElementById('meetTime').value || "");
+    const meetPlace = escHtml(document.getElementById('meetPlace').value || "");
+    const agendaTitle = escHtml(document.getElementById('agendaTitle').value || "");
+    
+    const lastReport = formatIndent(document.getElementById('lastMonthReport').value);
+    const thisRes = formatIndent(document.getElementById('thisMonthResolution').value);
+
+    const ic1=getAccVal('inc1_cur'), ia1=getAccVal('inc1_acc');
+    const ic2=getAccVal('inc2_cur'), ia2=getAccVal('inc2_acc');
+    const ic3=getAccVal('inc3_cur'), ia3=getAccVal('inc3_acc');
+    const ic4=getAccVal('inc4_cur'), ia4=getAccVal('inc4_acc');
+    const ic5=getAccVal('inc5_cur'), ia5=getAccVal('inc5_acc');
+    const ic6=getAccVal('inc6_cur'), ia6=getAccVal('inc6_acc');
+    
+    const ec1=getAccVal('exp1_cur'), ea1=getAccVal('exp1_acc');
+    const ec2=getAccVal('exp2_cur'), ea2=getAccVal('exp2_acc');
+    const ec3=getAccVal('exp3_cur'), ea3=getAccVal('exp3_acc');
+    const ec4=getAccVal('exp4_cur'), ea4=getAccVal('exp4_acc');
+    
+    const iCurTotal = ic1+ic2+ic3+ic4+ic5+ic6;
+    const iAccTotal = ia1+ia2+ia3+ia4+ia5+ia6;
+    const eCurTotal = ec1+ec2+ec3+ec4;
+    const eAccTotal = ea1+ea2+ea3+ea4;
+
+    let attachedImagesHtml = '';
+    if (state.currentMeetPhotos && state.currentMeetPhotos.length > 0) {
+        attachedImagesHtml = `<div style="width: 100%; max-width: 210mm; margin: 0 auto; padding: 20px 0; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; page-break-before: always; page-break-inside: avoid;">
+            <p style="font-weight:bold; font-size:18px; text-align:left; margin-top: 0; margin-bottom: 20px;">※ 첨부 증빙 자료</p>
+            <div style="display:flex; flex-direction:column; gap:15px; align-items:center;">`;
+        state.currentMeetPhotos.forEach(src => {
+            attachedImagesHtml += `<img src="${src}" style="width: 100%; max-width: 750px; max-height: 230mm; object-fit: contain; border: 1px solid #ccc; border-radius: 4px; page-break-inside: avoid;">`;
+        });
+        attachedImagesHtml += `</div></div>`;
+    }
+
+    const html = `
+        <div id="meetDocInner" style="border: 1px solid #000; padding: 40px; padding-bottom: 40px; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; width: 100%; max-width: 210mm; height: calc(297mm - 20mm); margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden;">
+            
+            <div style="text-align: center; font-size: 18pt; font-weight: bold; background-color: #E8EAF6; border: 1px solid #000; padding: 12px; margin-bottom: 20px; -webkit-print-color-adjust: exact;">
+                ${docTitle}
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 12pt;">
+                <tr>
+                    <td style="width: 15%; background-color: #E8EAF6; border: 1px solid #000; text-align: center; padding: 8px; font-weight: bold; -webkit-print-color-adjust: exact;">회의일시</td>
+                    <td style="width: 30%; border: 1px solid #000; text-align: center; padding: 8px;">${meetDateStr}</td>
+                    <td style="width: 10%; background-color: #E8EAF6; border: 1px solid #000; text-align: center; padding: 8px; font-weight: bold; -webkit-print-color-adjust: exact;">시 간</td>
+                    <td style="width: 15%; border: 1px solid #000; text-align: center; padding: 8px;">${meetTime}</td>
+                    <td style="width: 15%; background-color: #E8EAF6; border: 1px solid #000; text-align: center; padding: 8px; font-weight: bold; -webkit-print-color-adjust: exact;">회의장소</td>
+                    <td style="width: 15%; border: 1px solid #000; text-align: center; padding: 8px;">${meetPlace}</td>
+                </tr>
+                <tr>
+                    <td style="background-color: #E8EAF6; border: 1px solid #000; text-align: center; padding: 8px; font-weight: bold; -webkit-print-color-adjust: exact;">참석자</td>
+                    <td colspan="5" style="border: 1px solid #000; padding: 0;">
+                        <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 12pt; border: none;">
+                            <tr>
+                                <td style="width: 50%; padding: 6px 12px; border-right: 1px solid #000; border-bottom: 1px solid #000; font-weight: bold;">■ 회장 (209호)</td>
+                                <td style="width: 50%; padding: 6px 12px; border-bottom: 1px solid #000; font-weight: bold;">■ 부회장 (707호)</td>
+                            </tr>
+                            <tr>
+                                <td style="width: 50%; padding: 15px 12px; border-right: 1px solid #000; font-weight: bold; color: #999999;">(서 명)</td>
+                                <td style="width: 50%; padding: 15px 12px; font-weight: bold; color: #999999;">(서 명)</td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="background-color: #E8EAF6; border: 1px solid #000; text-align: center; padding: 8px; font-weight: bold; -webkit-print-color-adjust: exact;">회의안건</td>
+                    <td colspan="5" style="border: 1px solid #000; padding: 8px;">■ ${agendaTitle}</td>
+                </tr>
+                ${!isTemp ? `<tr>
+                    <td style="background-color: #E8EAF6; border: 1px solid #000; text-align: center; padding: 8px; font-weight: bold; -webkit-print-color-adjust: exact;">전월<br>업무보고</td>
+                    <td colspan="5" style="border: 1px solid #000; padding: 15px; font-size: 13pt; line-height: 1.6; vertical-align: middle; text-align: left; height: 150px;">
+                        ${lastReport}
+                    </td>
+                </tr>` : ''}
+                ${isTemp ? `
+                <tr>
+                    <td style="background-color: #E8EAF6; border: 1px solid #000; text-align: center; padding: 8px; font-weight: bold; -webkit-print-color-adjust: exact;">의결<br>사항</td>
+                    <td colspan="5" style="border: 1px solid #000; padding: 15px; font-size: 13pt; line-height: 1.6; vertical-align: middle; text-align: left; height: 580px; max-height: 580px; overflow: hidden;">
+                        ${thisRes}
+                    </td>
+                </tr>` : `
+                <tr>
+                    <td style="background-color: #E8EAF6; border: 1px solid #000; text-align: center; padding: 8px; font-weight: bold; -webkit-print-color-adjust: exact;">당월<br>의결사항</td>
+                    <td colspan="5" style="border: 1px solid #000; padding: 15px; font-size: 13pt; line-height: 1.6; vertical-align: middle; text-align: left; height: 150px;">
+                        ${thisRes}
+                    </td>
+                </tr>`}
+                ${!isTemp ? `<tr>
+                    <td style="background-color: #E8EAF6; border: 1px solid #000; text-align: center; padding: 8px; font-weight: bold; -webkit-print-color-adjust: exact;">전월<br>회계보고</td>
+                    <td colspan="5" style="border: 1px solid #000; padding: 0; vertical-align: top;">
+                        <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 10pt; border-bottom: 2px solid #000;">
+                            <tr>
+                                <th colspan="3" style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 5px;">관리외수익</th>
+                                <th colspan="3" style="border-bottom: 1px solid #000; padding: 5px;">관리외비용</th>
+                            </tr>
+                            <tr style="background-color: #f9f9f9; -webkit-print-color-adjust: exact;">
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px; width: 16%;">구 분</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px; width: 17%;">당월발생액</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px; width: 17%;">합 계</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px; width: 16%;">구 분</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px; width: 17%;">당월발생액</td>
+                                <td style="border-bottom: 1px solid #000; padding: 4px; width: 17%;">합 계</td>
+                            </tr>
+                            <tr>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">이자수입</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ic1===0?'-':formatNumber(ic1)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ia1===0?'-':formatNumber(ia1)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">잡지출</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ec1===0?'-':formatNumber(ec1)}</td>
+                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;">${ea1===0?'-':formatNumber(ea1)}</td>
+                            </tr>
+                            <tr>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">연체료수입</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ic2===0?'-':formatNumber(ic2)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ia2===0?'-':formatNumber(ia2)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">부과차손</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ec2===0?'-':formatNumber(ec2)}</td>
+                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;">${ea2===0?'-':formatNumber(ea2)}</td>
+                            </tr>
+                            <tr>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">잡수입</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ic3===0?'-':formatNumber(ic3)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ia3===0?'-':formatNumber(ia3)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">주차운영비</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ec3===0?'-':formatNumber(ec3)}</td>
+                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;">${ea3===0?'-':formatNumber(ea3)}</td>
+                            </tr>
+                            <tr>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">부과차익</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ic4===0?'-':formatNumber(ic4)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ia4===0?'-':formatNumber(ia4)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">기 타</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ec4===0?'-':formatNumber(ec4)}</td>
+                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;">${ea4===0?'-':formatNumber(ea4)}</td>
+                            </tr>
+                            <tr>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">광고수입</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ic5===0?'-':formatNumber(ic5)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ia5===0?'-':formatNumber(ia5)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;"></td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;"></td>
+                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;"></td>
+                            </tr>
+                            <tr>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">주차수입</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ic6===0?'-':formatNumber(ic6)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ia6===0?'-':formatNumber(ia6)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;"></td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;"></td>
+                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;"></td>
+                            </tr>
+                            <tr style="font-weight: bold; background-color: #f9f9f9; border-top: 2px solid #000; -webkit-print-color-adjust: exact;">
+                                <td style="border-right: 1px solid #000; padding: 4px;">합 계</td>
+                                <td style="border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${iCurTotal===0?'-':formatNumber(iCurTotal)}</td>
+                                <td style="border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${iAccTotal===0?'-':formatNumber(iAccTotal)}</td>
+                                <td style="border-right: 1px solid #000; padding: 4px;">합 계</td>
+                                <td style="border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${eCurTotal===0?'-':formatNumber(eCurTotal)}</td>
+                                <td style="text-align: right; padding: 4px 6px;">${eAccTotal===0?'-':formatNumber(eAccTotal)}</td>
+                            </tr>
+                        </table>
+                        <div style="text-align:left; font-size:10pt; padding: 5px;">※ 자료첨부(대차대조표, 손익계산서 통장잔고)</div>
+                    </td>
+                </tr>` : ''}
+            </table>
+            
+            <div style="margin-top: auto; margin-bottom: 0; text-align: center; font-size: 20pt; font-weight: bold; letter-spacing: 5px;">한빛프라자 Ⅰ</div>
+        </div>
+        ${attachedImagesHtml}
+    `;
+    document.getElementById('meetPreviewArea').innerHTML = html;
+
+    const inner = document.getElementById('meetDocInner');
+    if (inner) {
+        let fontSize = 12;
+        while (inner.scrollHeight > inner.clientHeight && fontSize > 7) {
+            fontSize -= 0.5;
+            inner.style.fontSize = fontSize + 'pt';
+        }
+    }
+}
+
+function submitMeeting(action) {
+    const docHtml = document.getElementById('meetPreviewArea').innerHTML;
+    if(docHtml.includes("화면 렌더링' 버튼을 누르세요")) return uiAlert('문서 렌더링을 먼저 진행하십시오.');
+    
+    const title = document.getElementById('agendaTitle').value || "정기운영 회의록";
+    const date = getTodayStr();
+    const msg = action === '임시저장' ? '문서를 임시저장하시겠습니까?' : '문서를 최종 저장하여 관리단과 공유하시겠습니까?';
+
+    uiConfirm(msg, async () => {
+        showLoading('사진 업로드 중...');
+        try {
+            // 사진을 Storage에 업로드
+            const meetPhotoUrls = await uploadPhotosToStorage(state.currentMeetPhotos, 'meetings');
+            
+            let rawData = {
+                type: 'meet', meetType: window._meetType || 'regular', meetDate: document.getElementById('meetDate').value,
+                meetTime: document.getElementById('meetTime').value, meetPlace: document.getElementById('meetPlace').value,
+                agendaTitle: document.getElementById('agendaTitle').value, lastMonthReport: document.getElementById('lastMonthReport').value,
+                thisMonthResolution: document.getElementById('thisMonthResolution').value,
+                inc1_cur: getAccVal('inc1_cur'), inc1_acc: getAccVal('inc1_acc'),
+                inc2_cur: getAccVal('inc2_cur'), inc2_acc: getAccVal('inc2_acc'),
+                inc3_cur: getAccVal('inc3_cur'), inc3_acc: getAccVal('inc3_acc'),
+                inc4_cur: getAccVal('inc4_cur'), inc4_acc: getAccVal('inc4_acc'),
+                inc5_cur: getAccVal('inc5_cur'), inc5_acc: getAccVal('inc5_acc'),
+                inc6_cur: getAccVal('inc6_cur'), inc6_acc: getAccVal('inc6_acc'),
+                exp1_cur: getAccVal('exp1_cur'), exp1_acc: getAccVal('exp1_acc'),
+                exp2_cur: getAccVal('exp2_cur'), exp2_acc: getAccVal('exp2_acc'),
+                exp3_cur: getAccVal('exp3_cur'), exp3_acc: getAccVal('exp3_acc'),
+                exp4_cur: getAccVal('exp4_cur'), exp4_acc: getAccVal('exp4_acc'),
+                meetPhotos: meetPhotoUrls  // URL로 저장
+            };
+            
+            // HTML에서도 Base64를 URL로 교체
+            let finalHtml = docHtml;
+            for (let i = 0; i < state.currentMeetPhotos.length; i++) {
+                if (state.currentMeetPhotos[i].startsWith('data:') && meetPhotoUrls[i]) {
+                    finalHtml = finalHtml.replaceAll(state.currentMeetPhotos[i], meetPhotoUrls[i]);
+                }
+            }
+
+            showLoading('저장 중...');
+            if (state.editingMeetId) {
+                await db.collection("meetings").doc(state.editingMeetId).update({ 
+                    title: title, html: finalHtml, date: date, status: action, rawData: rawData,
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp() 
+                });
+                state.editingMeetId = null;
+            } else {
+                await db.collection("meetings").add({ 
+                    title: title, html: finalHtml, date: date, status: action, rawData: rawData,
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp() 
+                });
+            }
+            clearLocalStorageDraft('meet'); // 저장 성공 시 임시 데이터 삭제
+            uiToast(action === '임시저장' ? '임시저장 되었습니다.' : '회의록이 등록되어 관리단과 공유됩니다.');
+            state.currentMeetPhotos = [];
+            renderPhotos('meet');
+        } catch (err) { uiAlert('오류가 발생했습니다: ' + err.message); } finally { hideLoading(); }
+    });
+}
+
+// ============================================
+// 회의록 로드
+// ============================================
+state.meetingsUnsubscribe = null;
+
+function loadMeetings() {
+    if (state.meetingsUnsubscribe) {
+        state.meetingsUnsubscribe();
+    }
+
+    const BADGE = 'padding:5px 12px; border-radius:20px; font-size:12px; font-weight:700; white-space:nowrap;';
+    const CARD  = 'padding:16px 20px; background:var(--surface); border:1px solid var(--border); border-radius:12px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; transition:box-shadow 0.15s;';
+
+    state.meetingsUnsubscribe = db.collection("meetings").orderBy("timestamp", "desc").onSnapshot(snapshot => {
+        state.meetingsData = [];
+        const listContainer  = document.getElementById('meetHistoryListContainer');
+        const draftContainer = document.getElementById('meetDraftListContainer');
+
+        listContainer.innerHTML  = '';
+        draftContainer.innerHTML = '';
+
+        let hasOfficial = false;
+        let hasDraft    = false;
+
+        snapshot.forEach(doc => {
+            const data = doc.data(); data.id = doc.id; state.meetingsData.push(data);
+
+            if (data.status === '임시저장') {
+                if (state.currentUserRole === 'manager') {
+                    hasDraft = true;
+                    draftContainer.innerHTML += `
+                        <div style="${CARD} border-left:4px solid #CBD5E1;" onclick="viewApproval('${data.id}', 'meeting')" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
+                            <div>
+                                <div style="font-weight:700; font-size:15px; color:var(--text-main);">${data.title}</div>
+                                <div style="font-size:12px; color:var(--text-sub); margin-top:3px;">${data.date}</div>
+                            </div>
+                            <span style="${BADGE} background:#F1F5F9; color:#64748B;">임시저장</span>
+                        </div>`;
+                }
+            } else {
+                hasOfficial = true;
+                listContainer.innerHTML += `
+                    <div style="${CARD} border-left:4px solid #10B981;" onclick="viewApproval('${data.id}', 'meeting')" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
+                        <div>
+                            <div style="font-weight:700; font-size:15px; color:var(--text-main);">${data.title}</div>
+                            <div style="font-size:12px; color:var(--text-sub); margin-top:4px;">${data.date}</div>
+                        </div>
+                        <span style="${BADGE} background:#D1FAE5; color:#065F46;">공유됨</span>
+                    </div>`;
+            }
+        });
+
+        if (!hasOfficial) listContainer.innerHTML  = '<p style="text-align:center; color:var(--text-sub); padding:30px;">등록된 회의록이 없습니다.</p>';
+        if (!hasDraft)    draftContainer.innerHTML = '<p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 회의록이 없습니다.</p>';
+
+        if (state.currentUserRole !== 'manager') {
+            document.getElementById('meetDraftSection').style.display = 'none';
+        }
+    });
+}
+
+function deleteMeeting(id) {
+    uiConfirm('해당 회의록을 삭제하시겠습니까?', async () => {
+        showLoading('삭제 중...');
+        try {
+            await db.collection("meetings").doc(id).delete();
+            document.getElementById('meetViewArea').style.display = 'none';
+        } catch (err) { uiAlert('오류 발생: ' + err.message); } finally { hideLoading(); }
+    });
+}
+
+function loadDraftMeet(id) {
+    const data = state.meetingsData.find(m => m.id === id);
+    if(!data || !data.rawData) return;
+    
+    const r = data.rawData;
+    state.editingMeetId = id;
+    
+    setMeetType(r.meetType || 'regular');
+    document.getElementById('meetDate').value = r.meetDate || '';
+    document.getElementById('meetTime').value = r.meetTime || '';
+    document.getElementById('meetPlace').value = r.meetPlace || '';
+    document.getElementById('agendaTitle').value = r.agendaTitle || '';
+    document.getElementById('lastMonthReport').value = r.lastMonthReport || '';
+    document.getElementById('thisMonthResolution').value = r.thisMonthResolution || '';
+    
+    document.getElementById('inc1_cur').value = r.inc1_cur || '';
+    document.getElementById('inc1_acc').value = r.inc1_acc || '';
+    document.getElementById('inc2_cur').value = r.inc2_cur || '';
+    document.getElementById('inc2_acc').value = r.inc2_acc || '';
+    document.getElementById('inc3_cur').value = r.inc3_cur || '';
+    document.getElementById('inc3_acc').value = r.inc3_acc || '';
+    document.getElementById('inc4_cur').value = r.inc4_cur || '';
+    document.getElementById('inc4_acc').value = r.inc4_acc || '';
+    document.getElementById('inc5_cur').value = r.inc5_cur || '';
+    document.getElementById('inc5_acc').value = r.inc5_acc || '';
+    document.getElementById('inc6_cur').value = r.inc6_cur || '';
+    document.getElementById('inc6_acc').value = r.inc6_acc || '';
+    document.getElementById('exp1_cur').value = r.exp1_cur || '';
+    document.getElementById('exp1_acc').value = r.exp1_acc || '';
+    document.getElementById('exp2_cur').value = r.exp2_cur || '';
+    document.getElementById('exp2_acc').value = r.exp2_acc || '';
+    document.getElementById('exp3_cur').value = r.exp3_cur || '';
+    document.getElementById('exp3_acc').value = r.exp3_acc || '';
+    document.getElementById('exp4_cur').value = r.exp4_cur || '';
+    document.getElementById('exp4_acc').value = r.exp4_acc || '';
+    
+    calcAcc();
+    
+    state.currentMeetPhotos = r.meetPhotos || [];
+    renderPhotos('meet');
+    
+    changeTab('tab5', document.querySelector('.nav-item[data-tab="tab5"]'));
+    uiAlert('임시저장된 회의록을 불러왔습니다.');
+}
+
+function editMeeting(id) {
+    const doc = state.meetingsData.find(a => a.id === id);
+    if(!doc || !doc.rawData) return uiAlert('구버전 문서는 수정 데이터를 지원하지 않습니다.');
+
+    uiConfirm('작성 폼으로 데이터를 불러오시겠습니까?', () => {
+        state.editingMeetId = id;
+        setMeetType(doc.rawData.meetType || 'regular');
+        document.getElementById('meetDate').value = doc.rawData.meetDate || '';
+        document.getElementById('meetTime').value = doc.rawData.meetTime || '';
+        document.getElementById('meetPlace').value = doc.rawData.meetPlace || '';
+        document.getElementById('agendaTitle').value = doc.rawData.agendaTitle || '';
+        document.getElementById('lastMonthReport').value = doc.rawData.lastMonthReport || '';
+        document.getElementById('thisMonthResolution').value = doc.rawData.thisMonthResolution || '';
+        
+        document.getElementById('inc1_cur').value = doc.rawData.inc1_cur || ''; document.getElementById('inc1_acc').value = doc.rawData.inc1_acc || '';
+        document.getElementById('inc2_cur').value = doc.rawData.inc2_cur || ''; document.getElementById('inc2_acc').value = doc.rawData.inc2_acc || '';
+        document.getElementById('inc3_cur').value = doc.rawData.inc3_cur || ''; document.getElementById('inc3_acc').value = doc.rawData.inc3_acc || '';
+        document.getElementById('inc4_cur').value = doc.rawData.inc4_cur || ''; document.getElementById('inc4_acc').value = doc.rawData.inc4_acc || '';
+        document.getElementById('inc5_cur').value = doc.rawData.inc5_cur || ''; document.getElementById('inc5_acc').value = doc.rawData.inc5_acc || '';
+        document.getElementById('inc6_cur').value = doc.rawData.inc6_cur || ''; document.getElementById('inc6_acc').value = doc.rawData.inc6_acc || '';
+        
+        document.getElementById('exp1_cur').value = doc.rawData.exp1_cur || ''; document.getElementById('exp1_acc').value = doc.rawData.exp1_acc || '';
+        document.getElementById('exp2_cur').value = doc.rawData.exp2_cur || ''; document.getElementById('exp2_acc').value = doc.rawData.exp2_acc || '';
+        document.getElementById('exp3_cur').value = doc.rawData.exp3_cur || ''; document.getElementById('exp3_acc').value = doc.rawData.exp3_acc || '';
+        document.getElementById('exp4_cur').value = doc.rawData.exp4_cur || ''; document.getElementById('exp4_acc').value = doc.rawData.exp4_acc || '';
+        calcAcc();
+        
+        state.currentMeetPhotos = doc.rawData.meetPhotos || [];
+        renderPhotos('meet');
+
+        document.getElementById('meetViewArea').style.display = 'none';
+        changeTab('tab5', document.querySelector('.nav-item[data-tab="tab5"]'));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        uiAlert('데이터를 불러왔습니다. 내용 수정 후 화면 렌더링을 진행해 주십시오.');
+    });
+}
+
+
+async function aiRefineMeet(targetId) {
+    const content = document.getElementById(targetId).value;
+    if(!CONFIG.geminiApiKey) return uiAlert('API 키 오류');
+    if(!content.trim()) return uiAlert('내용을 입력해주세요.');
+    showLoading('AI 회의 안건 생성 중...');
+    
+    const systemPrompt = `입력된 텍스트를 회의 안건 형식에 맞게 명확한 개조식(번호 매기기 등)으로 요약 및 변환하시오. 격식 있는 문어체를 사용하며 불필요한 사담은 배제할 것. 결과 텍스트만 출력할 것.`;
+
+    try {
+        const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${CONFIG.geminiApiKey}`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ contents: [{ parts: [{ text: content }] }], systemInstruction: { parts: [{ text: systemPrompt }] }, generationConfig: { temperature: 0.3 } })
+        }, 30000);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error ? data.error.message : '오류');
+        if(data.candidates) document.getElementById(targetId).value = data.candidates[0].content.parts[0].text.trim();
+    } catch (err) { uiAlert(err.message); } finally { hideLoading(); }
+}
+
+export { setMeetType, formatAccInput, parseAccValue, calcAcc, getAccVal, loadLogToTarget, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, loadDraftMeet, editMeeting, aiRefineMeet };

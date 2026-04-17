@@ -1,0 +1,318 @@
+import { state } from '../store.js';
+import { db, auth, storage } from '../api/firebase.js';
+import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
+import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
+import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+
+import { renderComplaintCard, splitComplaintContent } from './complaints.js';
+
+// ============================================
+// 업무일지 관련
+// ============================================
+async function checkExistingLog() {
+    const date = document.getElementById('logDate').value;
+    const snapshot = await db.collection("workLogs").where("date", "==", date).limit(50).get();
+    const btn = document.getElementById('btnSaveLog');
+
+    if(!snapshot.empty) {
+        const doc = snapshot.docs[0];
+        state.editingLogId = doc.id;
+        document.getElementById('logContent').value = doc.data().content || '';
+
+        state.currentWorkPhotos = doc.data().workPhotos || doc.data().photos || [];
+        renderPhotos('work');
+
+        setTags('log', doc.data().tags || []);
+
+        btn.innerHTML = '💾 수정 내역 저장';
+        btn.style.background = 'var(--text-main)';
+    } else {
+        state.editingLogId = null;
+        document.getElementById('logContent').value = '';
+        state.currentWorkPhotos = [];
+        renderPhotos('work');
+        setTags('log', []);
+
+        btn.innerHTML = '💾 데이터 클라우드 저장';
+        btn.style.background = 'var(--primary)';
+    }
+}
+
+async function saveWorkLog() {
+    const date = document.getElementById('logDate').value;
+    const content = document.getElementById('logContent').value;
+
+    if(!date) return uiAlert('작업 일자를 선택해주세요.');
+    if(!content.trim()) return uiAlert('업무 내용을 입력해주세요.');
+
+    showLoading('사진 업로드 중...');
+    try {
+        const workPhotoUrls = await uploadPhotosToStorage(state.currentWorkPhotos, 'workLogs/work');
+
+        showLoading('저장 중...');
+        const logDataObj = {
+            date: date,
+            content: content,
+            workPhotos: workPhotoUrls,
+            tags: [...state.selectedLogTags],
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+        };
+
+        if(state.editingLogId) {
+            await db.collection("workLogs").doc(state.editingLogId).update(logDataObj);
+            uiToast('수정 내용이 저장되었습니다.');
+        } else {
+            await db.collection("workLogs").add(logDataObj);
+            uiToast('새 일지가 저장되었습니다.');
+        }
+
+        document.getElementById('logContent').value = '';
+        state.currentWorkPhotos = [];
+        renderPhotos('work');
+        setTags('log', []);
+        checkExistingLog(); loadLogs();
+    } catch (err) { uiAlert('저장 오류: ' + err.message); } finally { hideLoading(); }
+}
+
+function editLogFromList(dateStr) {
+    document.getElementById('logDate').value = dateStr;
+    changeTab('tab2', document.querySelector('.nav-item[data-tab="tab2"]'));
+    checkExistingLog();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function deleteLogEntry(id) {
+    uiConfirm(`해당 업무 기록을 완전히 삭제하시겠습니까?`, async () => {
+        showLoading('삭제 중...');
+        try {
+            await db.collection("workLogs").doc(id).delete();
+            checkExistingLog();
+        } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
+    });
+}
+
+// 리스너 해제용 변수
+state.logsUnsubscribe = null;
+
+function loadLogs() {
+    // 월 레이블 초기화
+    const monthInput = document.getElementById('searchMonth');
+    if (monthInput && !monthInput.value) {
+        const now = new Date();
+        monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+    updateMonthLabel();
+
+    const month = document.getElementById('searchMonth').value;
+    const startDate = month + '-01';
+    const endDate = month + '-31';
+
+    // 로딩 중 스켈레톤 표시
+    showSkeleton('logWorkContainer', 3);
+
+    // 기존 리스너 해제
+    if (state.logsUnsubscribe) {
+        state.logsUnsubscribe();
+    }
+
+    state.logsUnsubscribe = db.collection("workLogs")
+        .where("date", ">=", startDate)
+        .where("date", "<=", endDate)
+        .orderBy("date", "desc")
+        .limit(50)
+        .onSnapshot(snapshot => {
+        state.logsData = [];
+        snapshot.forEach(doc => {
+            const data = doc.data(); data.id = doc.id; state.logsData.push(data);
+        });
+        renderLogsFiltered();
+    });
+}
+
+function renderLogsFiltered() {
+    const workContainer = document.getElementById('logWorkContainer');
+    const complaintContainer = document.getElementById('logComplaintContainer');
+    const select = document.getElementById('logSelect');
+    if (!workContainer) return;
+
+    const searchText = (document.getElementById('logSearchInput')?.value || '').toLowerCase().trim();
+    const onlyPending = document.getElementById('onlyPendingComplaints')?.checked || false;
+
+    workContainer.innerHTML = '';
+    if (complaintContainer) complaintContainer.innerHTML = '';
+    if (select) select.innerHTML = '<option value="">-- 일지 선택 --</option>';
+
+    const filtered = state.logsData.filter(data => {
+        if (!data.content || data.content.trim() === '') return false;
+        if (searchText) {
+            const inContent = data.content.toLowerCase().includes(searchText);
+            const inTags = (data.tags || []).some(t => t.toLowerCase().includes(searchText));
+            if (!inContent && !inTags) return false;
+        }
+        if (state.logTagFilter.length > 0) {
+            const dataTags = data.tags || [];
+            const hasAny = state.logTagFilter.some(t => dataTags.includes(t));
+            if (!hasAny) return false;
+        }
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        workContainer.innerHTML = '<div style="color:var(--text-sub); text-align:center; padding:30px;">조건에 맞는 업무일지가 없습니다.</div>';
+    } else {
+        filtered.forEach(data => {
+            let workPhotoHtml = '';
+            (data.workPhotos || data.photos || []).forEach(p => {
+                workPhotoHtml += `<img src="${escHtml(p)}" style="width:90px; height:90px; object-fit:cover; margin-right:8px; border-radius:10px; cursor:pointer; border:1px solid var(--border);" onclick="openImageViewer(this.src)">`;
+            });
+
+            const tagHtml = renderTagChipsReadonly(data.tags || []);
+
+            // 4줄 초과 시 접기
+            const lines = (data.content || '').split('\n');
+            const MAX_LINES = 4;
+            let contentHtml;
+            if (lines.length > MAX_LINES) {
+                const preview = escHtml(lines.slice(0, MAX_LINES).join('\n')).replace(/\n/g, '<br>');
+                const rest = escHtml(lines.slice(MAX_LINES).join('\n')).replace(/\n/g, '<br>');
+                const uid = escHtml(data.id);
+                contentHtml = `<div style="font-size:15px; line-height:1.6; margin-top:8px;">
+                    ${preview}
+                    <span id="logMore_${uid}" style="display:none"><br>${rest}</span>
+                    <br><button class="log-expand-btn" onclick="toggleLogMore('${uid}', this)">더 보기 ▾</button>
+                </div>`;
+            } else {
+                contentHtml = `<div style="font-size:15px; line-height:1.6; margin-top:8px;">${escHtml(data.content).replace(/\n/g, '<br>')}</div>`;
+            }
+
+            workContainer.innerHTML += `<div class="log-item">
+                <button class="btn-small btn-modify" onclick="editLogFromList('${escHtml(data.date)}')">수정</button>
+                <button class="btn-small btn-delete" onclick="deleteLogEntry('${escHtml(data.id)}')">삭제</button>
+                <div class="log-date-row"><span class="log-date">${escHtml(data.date)}</span></div>
+                ${contentHtml}
+                <div class="photo-preview">${workPhotoHtml}</div>
+                ${tagHtml ? `<div style="margin-top:10px;">${tagHtml}</div>` : ''}
+            </div>`;
+
+            if (select && data.content) {
+                select.innerHTML += `<option value="${escHtml(data.id)}">${escHtml(data.date)} - ${escHtml(data.content.substring(0,30))}...</option>`;
+            }
+        });
+    }
+
+    // 민원 필터 (같은 월 기준)
+    if (complaintContainer) {
+        const month = document.getElementById('searchMonth')?.value;
+
+        const matchFilter = (date, text, tags, status) => {
+            if (month && date && !date.startsWith(month)) return false;
+            if (onlyPending && status === '완료') return false;
+            if (searchText) {
+                const inText = (text || '').toLowerCase().includes(searchText);
+                const inTags = (tags || []).some(t => t.toLowerCase().includes(searchText));
+                if (!inText && !inTags) return false;
+            }
+            if (state.logTagFilter.length > 0) {
+                if (!state.logTagFilter.some(t => (tags || []).includes(t))) return false;
+            }
+            return true;
+        };
+
+        const cards = [];
+
+        state.logsData.forEach(l => {
+            if (!l.complaint || l.complaint.trim() === '') return;
+            const items = splitComplaintContent(l.complaint);
+            const finalItems = items.length > 0 ? items : [l.complaint.trim()];
+            const resolvedIdx = Array.isArray(l.legacyResolvedIdx) ? l.legacyResolvedIdx : [];
+            const subItems = finalItems.map((text, idx) => {
+                const done = resolvedIdx.includes(idx) || (finalItems.length === 1 && l.isResolved === true);
+                return { text, idx, done };
+            });
+            const allDone = subItems.every(s => s.done);
+            const anyMatch = subItems.some(s => matchFilter(l.date, s.text, [], s.done ? '완료' : '처리중'));
+            if (!anyMatch) return;
+            cards.push({ date: l.date, _legacy: true, _realId: l.id, status: allDone ? '완료' : '처리중', subItems, tags: [] });
+        });
+
+        (state.complaintsData || []).forEach(c => {
+            const raw = c.content || c.title || '';
+            const parts = splitComplaintContent(raw);
+            const finalParts = parts.length > 0 ? parts : [raw.trim()];
+            const subResolved = Array.isArray(c.subResolvedIdx) ? c.subResolvedIdx : [];
+            const parentDone = c.status === '완료';
+            const subItems = finalParts.map((text, idx) => {
+                let done;
+                if (finalParts.length === 1) done = parentDone;
+                else done = subResolved.length > 0 ? subResolved.includes(idx) : parentDone;
+                return { text, idx, done };
+            });
+            const anyMatch = subItems.some(s => matchFilter(c.date, s.text, c.tags || [], s.done ? '완료' : '처리중'));
+            if (!anyMatch) return;
+            cards.push({
+                date: c.date, _legacy: false, _id: c.id,
+                status: subItems.every(s => s.done) ? '완료' : '처리중',
+                subItems, _multiSub: finalParts.length > 1,
+                tags: c.tags || [], memo: c.memo
+            });
+        });
+
+        cards.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+        // 요약 통계 업데이트
+        const totalComplaints = cards.length;
+        const doneComplaints = cards.filter(c => c.status === '완료').length;
+        const pendingComplaints = totalComplaints - doneComplaints;
+        const moaLogCount = document.getElementById('moaLogCount');
+        const moaComplaintTotal = document.getElementById('moaComplaintTotal');
+        const moaComplaintDetail = document.getElementById('moaComplaintDetail');
+        if (moaLogCount) moaLogCount.textContent = filtered.length;
+        if (moaComplaintTotal) moaComplaintTotal.textContent = totalComplaints;
+        if (moaComplaintDetail && totalComplaints > 0) {
+            moaComplaintDetail.textContent = `완료 ${doneComplaints} / 진행중 ${pendingComplaints}`;
+        } else if (moaComplaintDetail) {
+            moaComplaintDetail.textContent = '';
+        }
+
+        if (cards.length === 0) {
+            complaintContainer.innerHTML = '<div style="color:var(--text-sub); text-align:center; padding:24px; font-size:14px;">해당 월의 민원이 없습니다.</div>';
+        } else {
+            complaintContainer.innerHTML = cards.map(card => renderComplaintCard(card)).join('');
+        }
+    }
+}
+
+function toggleLogMore(id, btn) {
+    const el = document.getElementById('logMore_' + id);
+    if (!el) return;
+    const hidden = el.style.display === 'none';
+    el.style.display = hidden ? 'inline' : 'none';
+    btn.textContent = hidden ? '접기 ▴' : '더 보기 ▾';
+}
+
+function shiftMonth(delta) {
+    const input = document.getElementById('searchMonth');
+    if (!input || !input.value) return;
+    const [y, m] = input.value.split('-').map(Number);
+    const d = new Date(y, m - 1 + delta, 1);
+    input.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    updateMonthLabel();
+    loadLogs();
+}
+
+function updateMonthLabel() {
+    const input = document.getElementById('searchMonth');
+    const label = document.getElementById('monthNavLabel');
+    if (!input || !label || !input.value) return;
+    const [y, m] = input.value.split('-').map(Number);
+    label.textContent = `${y}년 ${m}월`;
+}
+
+function onMonthInputChange() {
+    updateMonthLabel();
+    loadLogs();
+}
+
+export { checkExistingLog, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange };

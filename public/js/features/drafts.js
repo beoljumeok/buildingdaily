@@ -1,0 +1,89 @@
+import { state } from '../store.js';
+import { db, auth, storage } from '../api/firebase.js';
+import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
+import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
+import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+
+function autoSaveToLocalStorage() {
+    // 회의록 데이터 저장
+    const meetData = {
+        meetDate: document.getElementById('meetDate')?.value || '',
+        meetTime: document.getElementById('meetTime')?.value || '',
+        meetPlace: document.getElementById('meetPlace')?.value || '',
+        agendaTitle: document.getElementById('agendaTitle')?.value || '',
+        lastMonthReport: document.getElementById('lastMonthReport')?.value || '',
+        thisMonthResolution: document.getElementById('thisMonthResolution')?.value || '',
+        savedAt: new Date().toISOString()
+    };
+    
+    // 내용이 있을 때만 저장
+    if (meetData.lastMonthReport || meetData.thisMonthResolution || meetData.agendaTitle) {
+        localStorage.setItem('sample_meet_draft', JSON.stringify(meetData));
+    }
+    
+    // 기안서 데이터 저장
+    const docData = {
+        docDraftDate: document.getElementById('docDraftDate')?.value || '',
+        docExecuteDate: document.getElementById('docExecuteDate')?.value || '',
+        docNo: document.getElementById('docNo')?.value || '',
+        docTitle: document.getElementById('docTitle')?.value || '',
+        docPurpose: document.getElementById('docPurpose')?.value || '',
+        docAttach: document.getElementById('docAttach')?.value || '',
+        savedAt: new Date().toISOString()
+    };
+    
+    if (docData.docTitle || docData.docPurpose) {
+        localStorage.setItem('sample_doc_draft', JSON.stringify(docData));
+    }
+    
+    // 업무일지 데이터 저장
+    const logData = {
+        logDate: document.getElementById('logDate')?.value || '',
+        logContent: document.getElementById('logContent')?.value || '',
+        savedAt: new Date().toISOString()
+    };
+
+    if (logData.logContent) {
+        localStorage.setItem('sample_log_draft', JSON.stringify(logData));
+    }
+}
+
+function restoreFromLocalStorage() {
+    // 회의록 복구
+    const meetDraft = localStorage.getItem('sample_meet_draft');
+    if (meetDraft) {
+        try {
+            const data = JSON.parse(meetDraft);
+            const savedTime = new Date(data.savedAt);
+            const now = new Date();
+            const hoursDiff = (now - savedTime) / (1000 * 60 * 60);
+            
+            // 24시간 이내 데이터만 복구 제안
+            if (hoursDiff < 24 && (data.lastMonthReport || data.thisMonthResolution)) {
+                setTimeout(() => {
+                    if (state.currentUserRole === 'manager') {
+                        uiConfirm(`📝 작성 중이던 회의록이 있습니다.<br><small style="color:var(--text-sub);">(${savedTime.toLocaleString('ko-KR')})</small><br><br>복구하시겠습니까?`, () => {
+                            if (data.meetDate) document.getElementById('meetDate').value = data.meetDate;
+                            if (data.meetTime) document.getElementById('meetTime').value = data.meetTime;
+                            if (data.meetPlace) document.getElementById('meetPlace').value = data.meetPlace;
+                            if (data.agendaTitle) document.getElementById('agendaTitle').value = data.agendaTitle;
+                            if (data.lastMonthReport) document.getElementById('lastMonthReport').value = data.lastMonthReport;
+                            if (data.thisMonthResolution) document.getElementById('thisMonthResolution').value = data.thisMonthResolution;
+                            uiAlert('회의록 데이터가 복구되었습니다.');
+                        });
+                    }
+                }, 1500);
+            }
+        } catch (e) { console.log('회의록 복구 실패:', e); }
+    }
+}
+
+function clearLocalStorageDraft(type) {
+    if (type === 'meet') localStorage.removeItem('sample_meet_draft');
+    else if (type === 'doc') localStorage.removeItem('sample_doc_draft');
+    else if (type === 'log') localStorage.removeItem('sample_log_draft');
+}
+
+export { autoSaveToLocalStorage, restoreFromLocalStorage, clearLocalStorageDraft };

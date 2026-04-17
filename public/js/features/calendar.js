@@ -1,0 +1,233 @@
+import { state } from '../store.js';
+import { db, auth, storage } from '../api/firebase.js';
+import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
+import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
+import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+
+const holidaysByYear = {
+    2025: {
+        '2025-01-01': '신정',
+        '2025-01-28': '설날 연휴', '2025-01-29': '설날', '2025-01-30': '설날 연휴',
+        '2025-03-01': '삼일절',
+        '2025-05-05': '어린이날/부처님오신날', '2025-05-06': '대체공휴일(어린이날)',
+        '2025-06-06': '현충일',
+        '2025-08-15': '광복절',
+        '2025-10-05': '추석 연휴', '2025-10-06': '추석', '2025-10-07': '추석 연휴', '2025-10-08': '대체공휴일(추석)',
+        '2025-10-03': '개천절', '2025-10-09': '한글날',
+        '2025-12-25': '성탄절'
+    },
+    2026: {
+        '2026-01-01': '신정',
+        '2026-01-28': '설날 연휴', '2026-01-29': '설날', '2026-01-30': '설날 연휴',
+        '2026-03-01': '삼일절', '2026-03-02': '대체공휴일(삼일절)',
+        '2026-05-05': '어린이날',
+        '2026-05-24': '부처님오신날',
+        '2026-06-06': '현충일',
+        '2026-08-15': '광복절',
+        '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴',
+        '2026-10-03': '개천절', '2026-10-09': '한글날',
+        '2026-12-25': '성탄절'
+    },
+    2027: {
+        '2027-01-01': '신정',
+        '2027-02-15': '설날 연휴', '2027-02-16': '설날', '2027-02-17': '설날 연휴',
+        '2027-03-01': '삼일절',
+        '2027-05-05': '어린이날',
+        '2027-05-13': '부처님오신날',
+        '2027-06-06': '현충일', '2027-06-07': '대체공휴일(현충일)',
+        '2027-08-15': '광복절', '2027-08-16': '대체공휴일(광복절)',
+        '2027-10-03': '개천절', '2027-10-04': '대체공휴일(개천절)',
+        '2027-10-09': '한글날',
+        '2027-10-13': '추석 연휴', '2027-10-14': '추석', '2027-10-15': '추석 연휴',
+        '2027-12-25': '성탄절'
+    }
+};
+
+// 고정 공휴일 (음력 제외) - 등록 안 된 연도 대비 폴백
+const fixedHolidays = {
+    '01-01': '신정', '03-01': '삼일절', '05-05': '어린이날',
+    '06-06': '현충일', '08-15': '광복절', '10-03': '개천절',
+    '10-09': '한글날', '12-25': '성탄절'
+};
+
+function getHolidays(year) {
+    if (holidaysByYear[year]) return holidaysByYear[year];
+    // 등록 안 된 연도는 고정 공휴일만 반환
+    const result = {};
+    Object.entries(fixedHolidays).forEach(([md, name]) => {
+        result[`${year}-${md}`] = name;
+    });
+    return result;
+}
+
+function renderCalendar() {
+    const year = state.currentViewMonth.getFullYear();
+    const month = state.currentViewMonth.getMonth();
+    const holidays = getHolidays(year);
+    document.getElementById('calTitle').innerText = `${year}년 ${month + 1}월`;
+
+    const firstDay = new Date(year, month, 1).getDay();
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const grid = document.getElementById('calGrid');
+    grid.innerHTML = '';
+
+    ['일', '월', '화', '수', '목', '금', '토'].forEach((d, i) => {
+        grid.innerHTML += `<div class="cal-day-name" style="color:${i===0?'var(--danger)':i===6?'var(--primary)':''}">${d}</div>`;
+    });
+
+    for(let i=0; i<firstDay; i++) grid.innerHTML += `<div class="cal-cell" style="background:var(--bg);"></div>`;
+
+    for(let i=1; i<=lastDay; i++) {
+        const dateKey = `${year}-${String(month+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`;
+        const isToday = dateKey === getTodayStr();
+        const isSelected = dateKey === state.selectedDate ? 'selected' : '';
+        const isHoliday = holidays[dateKey];
+        const dayOfWeek = (firstDay + i - 1) % 7;
+        
+        // 일요일(0) 또는 공휴일이면 빨간색
+        let dateColor = '';
+        if (dayOfWeek === 0 || isHoliday) {
+            dateColor = 'var(--danger)';
+        } else if (dayOfWeek === 6) {
+            dateColor = 'var(--primary)';
+        }
+        
+        let evHtml = '';
+        
+        // 공휴일 표시
+        if (isHoliday) {
+            evHtml += `<span class="cal-event" style="background:#FEECEF; color:var(--danger);">${escHtml(isHoliday)}</span>`;
+        }
+        
+        // 사용자 일정 표시
+        if(state.eventsData[dateKey]) {
+            state.eventsData[dateKey].forEach((ev) => {
+                evHtml += `<span class="cal-event" onclick="event.stopPropagation(); openEventModal('${escHtml(ev.id)}', '${escHtml(ev.text)}')" title="${escHtml(ev.text)}">${escHtml(ev.text)}</span>`;
+            });
+        }
+        grid.innerHTML += `<div class="cal-cell ${isToday?'today':''} ${isSelected}" onclick="selectDate('${dateKey}')">
+            <span style="font-weight:800; font-size:16px; color:${dateColor}">${i}</span>${evHtml}
+        </div>`;
+    }
+    renderWeeklySchedule();
+}
+
+// 일정 수정/삭제 모달
+state.editingEventId = null;
+
+function openEventModal(id, text) {
+    state.editingEventId = id;
+    document.getElementById('uiModalMsg').innerHTML = `
+        <div style="position:relative;">
+            <button onclick="closeModal()" style="position:absolute; top:-10px; right:-10px; background:var(--bg); border:none; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:18px; color:var(--text-sub);">✕</button>
+            <div style="text-align:left; padding-top:10px;">
+                <label style="font-size:14px; color:var(--text-sub); margin-bottom:8px; display:block;">📅 일정 수정</label>
+                <input type="text" id="editEventInput" value="${text}" style="width:100%; padding:14px; border:1.5px solid var(--border); border-radius:10px; font-size:16px; box-sizing:border-box;">
+            </div>
+        </div>
+    `;
+    document.getElementById('modalCancel').style.display = 'block';
+    document.getElementById('modalCancel').textContent = '삭제';
+    document.getElementById('modalCancel').onclick = () => { closeModal(); deleteEvent(state.editingEventId); };
+    document.getElementById('modalConfirm').textContent = '수정';
+    document.getElementById('modalConfirm').onclick = () => { updateEvent(); };
+    document.getElementById('uiModal').style.display = 'flex';
+    setTimeout(() => document.getElementById('editEventInput').focus(), 100);
+}
+
+async function updateEvent() {
+    const newText = document.getElementById('editEventInput').value.trim();
+    if(!newText) { uiAlert('일정 내용을 입력해주세요.'); return; }
+    
+    showLoading('수정 중...');
+    try {
+        await db.collection("events").doc(state.editingEventId).update({ text: newText });
+        closeModal();
+    } catch(e) { 
+        uiAlert('오류 발생: ' + e.message); 
+    } finally { 
+        hideLoading(); 
+    }
+}
+
+function renderWeeklySchedule() {
+    const weekDiv = document.getElementById('weeklySchedule');
+    const weekTitle = document.getElementById('weeklyScheduleTitle');
+    weekDiv.innerHTML = '';
+
+    const kstNow = getKstDate();
+    let dayOfWeek = kstNow.getDay();
+    if (dayOfWeek === 0) dayOfWeek = 7; 
+
+    let isNextWeek = false;
+    if (dayOfWeek === 5 && kstNow.getHours() >= 18) isNextWeek = true;
+    if (dayOfWeek === 6 || dayOfWeek === 7) isNextWeek = true;
+
+    const targetMonday = new Date(kstNow);
+    targetMonday.setDate(kstNow.getDate() - (dayOfWeek - 1));
+    if (isNextWeek) targetMonday.setDate(targetMonday.getDate() + 7);
+    
+    const targetSunday = new Date(targetMonday);
+    targetSunday.setDate(targetMonday.getDate() + 6);
+
+    const strStart = formatDt(targetMonday);
+    const strEnd = formatDt(targetSunday);
+
+    if(weekTitle) {
+        weekTitle.innerHTML = isNextWeek ? "차주 업무 일정 (" + strStart.substring(5) + " ~ " + strEnd.substring(5) + ")" 
+                                         : "이번 주 업무 일정 (" + strStart.substring(5) + " ~ " + strEnd.substring(5) + ")";
+    }
+
+    let found = false;
+    Object.keys(state.eventsData).sort().forEach(date => {
+        if(date >= strStart && date <= strEnd) {
+            state.eventsData[date].forEach(ev => {
+                weekDiv.innerHTML += `
+                    <div style="padding:12px 0; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+                        <span style="word-break:break-all; color:var(--text-main);"><b>${date.substring(5)}</b> : ${escHtml(ev.text)}</span>
+                        <button onclick="deleteEvent('${escHtml(ev.id)}')" style="background:transparent; border:none; color:var(--danger); cursor:pointer; font-weight:bold; font-size:16px; padding:0 5px; flex-shrink:0;">✕</button>
+                    </div>`;
+                found = true;
+            });
+        }
+    });
+
+    if(!found) weekDiv.innerHTML = '<p style="color:var(--text-sub); text-align:center; padding:10px 0;">예정된 일정이 없습니다.</p>';
+}
+
+function moveMonth(v) { state.currentViewMonth.setMonth(state.currentViewMonth.getMonth() + v); renderCalendar(); }
+function selectDate(d) { state.selectedDate = d; document.getElementById('eventInput').placeholder = `${d} 일정 추가`; renderCalendar(); }
+
+async function addEvent() {
+    const val = document.getElementById('eventInput').value;
+    if(!val) return;
+    showLoading('일정 등록 중...');
+    try {
+        await db.collection("events").add({ date: state.selectedDate, text: val });
+        document.getElementById('eventInput').value = '';
+    } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
+}
+
+function deleteEvent(id) {
+    uiConfirm('해당 일정을 삭제하시겠습니까?', async () => {
+        showLoading('삭제 중...');
+        try {
+            await db.collection("events").doc(id).delete();
+        } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
+    });
+}
+
+function importEvents() {
+    const date = document.getElementById('logDate').value;
+    if(state.eventsData[date]) {
+        const eventText = state.eventsData[date].map(e => e.text).join('\n');
+        const logField = document.getElementById('logContent');
+        logField.value = logField.value ? logField.value + "\n" + eventText : eventText;
+    } else {
+        uiAlert('선택한 날짜에 등록된 일정이 없습니다.');
+    }
+}
+
+export { getHolidays, renderCalendar, openEventModal, updateEvent, renderWeeklySchedule, moveMonth, selectDate, addEvent, deleteEvent, importEvents };

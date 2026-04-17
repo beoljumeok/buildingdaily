@@ -1,0 +1,160 @@
+import { initDashboardListeners } from './dashboard.js';
+import { initComplaintTab } from './complaints.js';
+import { renderCalendar } from './calendar.js';
+import { loadLogs, checkExistingLog } from './worklog.js';
+import { loadApprovals } from './approvals.js';
+import { loadMeetings } from './meetings.js';
+import { state } from '../store.js';
+import { db, auth, storage } from '../api/firebase.js';
+import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
+import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
+import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+
+// 로그인 화면 — 프로필 카드 선택
+function loginPickCard(el) {
+    const grid = el.closest('#loginProfileGrid') || el.closest('.login-profile-list');
+    if (grid) grid.querySelectorAll('.lp-card, .lp-list-item').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    window._selectedLoginEmail = el.dataset.email || '';
+}
+
+// 로그인 화면 — 비밀번호 눈 토글
+function loginToggleEye(btn) {
+    const input = btn.closest('.lp-pw-wrap').querySelector('.lp-pw-input');
+    const isShowing = input.classList.toggle('show-text');
+    btn.style.color = isShowing ? '#3B82F6' : '#CBD5E1';
+}
+
+async function doLogin() {
+    const email = window._selectedLoginEmail || '';
+    const pass = document.getElementById('loginPass').value;
+    const errorEl = document.getElementById('loginError');
+
+    if (!email) {
+        errorEl.textContent = '사용자를 선택해주세요.';
+        errorEl.style.display = 'block';
+        return;
+    }
+    if (!pass) {
+        errorEl.textContent = '비밀번호를 입력해주세요.';
+        errorEl.style.display = 'block';
+        return;
+    }
+    
+    showLoading('로그인 중...');
+    
+    try {
+        const userCredential = await auth.signInWithEmailAndPassword(email, pass);
+        const user = userCredential.user;
+        
+        // 토큰 갱신 대기 (보안 규칙 적용을 위해 필수)
+        await user.getIdToken(true);
+        
+        const userDoc = await db.collection('users').doc(user.uid).get();
+        
+        if (!userDoc.exists) {
+            throw new Error('등록되지 않은 사용자입니다. 관리자에게 문의하세요.');
+        }
+        
+        const userData = userDoc.data();
+        state.currentUserRole = userData.role;
+        
+        // 로딩 숨기고 화면 먼저 보여주기
+        hideLoading();
+        
+        const roleNames    = { manager: '관리소장님', vp: '부회장님', president: '회장님' };
+        const avatarLabels = { manager: '소장', vp: '부회장', president: '회장' };
+        const avatarColors = { manager: 'lp-av-teal', vp: 'lp-av-blue', president: 'lp-av-blue' };
+
+        const roleName = roleNames[state.currentUserRole] || state.currentUserRole;
+        document.getElementById('userRoleTitle').innerText = roleName;
+
+        // 사이드바 아바타 업데이트
+        const avatarEl = document.getElementById('sbUserAvatar');
+        if (avatarEl) {
+            avatarEl.textContent = avatarLabels[state.currentUserRole] || '관리';
+            avatarEl.className = 'sb-user-av ' + (avatarColors[state.currentUserRole] || 'lp-av-blue');
+        }
+
+        // 현황판 날짜 및 인사말
+        const dashDate = document.getElementById('dashDate');
+        if (dashDate) {
+            const now = new Date();
+            const days = ['일','월','화','수','목','금','토'];
+            dashDate.textContent = `${now.getFullYear()}년 ${now.getMonth()+1}월 ${now.getDate()}일 ${days[now.getDay()]}요일`;
+        }
+        const dashGreeting = document.getElementById('dashGreeting');
+        if (dashGreeting) dashGreeting.textContent = `${roleName}, 오늘도 수고 많으십니다`;
+
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('mainDashboard').style.display = 'flex';
+
+        // 역할별 탭 명칭 변경
+        if (state.currentUserRole === 'manager') {
+            document.getElementById('navApprovalText').textContent = '전자결재함';
+            document.getElementById('navMeetingText').textContent = '회의록 관리';
+            document.getElementById('approvalTabTitle').textContent = '전자결재함';
+        } else {
+            document.getElementById('navApprovalText').textContent = '전자결재 수신함';
+            document.getElementById('navMeetingText').textContent = '정기회의록';
+            document.getElementById('approvalTabTitle').textContent = '전자결재 수신함';
+        }
+
+        if (state.currentUserRole === 'manager') {
+            document.getElementById('draftSection').style.display = 'block';
+            document.querySelectorAll('.admin-only').forEach(t => t.style.display = '');
+            changeTab('tabDash', document.querySelector('.nav-item[data-tab="tabDash"]'));
+        } else {
+            document.getElementById('draftSection').style.display = 'none';
+            document.querySelectorAll('.admin-only').forEach(t => t.style.display = 'none');
+            changeTab('tab6', document.getElementById('navApproval'));
+        }
+        
+        // 데이터 병렬 로드 (백그라운드)
+        renderCalendar();
+        Promise.all([loadLogs(), loadApprovals(), loadMeetings(), checkExistingLog()])
+            .catch(err => console.error('초기 데이터 로드 실패:', err));
+
+        // 태그 UI 및 민원 탭 초기화
+        renderTagSelector(document.getElementById('logTagContainer'), 'log');
+        renderLogTagFilter();
+        if (state.currentUserRole === 'manager') {
+            initComplaintTab();
+            initDashboardListeners();
+        }
+
+        errorEl.style.display = 'none';
+        
+    } catch (error) {
+        hideLoading();
+        let message = '로그인에 실패했습니다.';
+        if (error.code === 'auth/user-not-found') message = '등록되지 않은 이메일입니다.';
+        else if (error.code === 'auth/wrong-password') message = '비밀번호가 올바르지 않습니다.';
+        else if (error.code === 'auth/invalid-email') message = '올바른 이메일 형식이 아닙니다.';
+        else if (error.code === 'auth/invalid-credential') message = '이메일 또는 비밀번호가 올바르지 않습니다.';
+        else if (error.message) message = error.message;
+        
+        errorEl.textContent = message;
+        errorEl.style.display = 'block';
+    }
+}
+
+function doLogout() {
+    uiConfirm('로그아웃 하시겠습니까?', () => {
+        // signOut 전에 모든 Firestore 리스너 해제
+        // → 리스너가 살아있는 상태에서 auth가 만료되면 permission-denied 에러 uiAlert가 잠깐 뜨는 버그 방지
+        if (state.complaintsUnsubscribe)    { state.complaintsUnsubscribe();    state.complaintsUnsubscribe = null; }
+        if (state.legacyComplaintsUnsub)    { state.legacyComplaintsUnsub();    state.legacyComplaintsUnsub = null; }
+        if (state.logsUnsubscribe)          { state.logsUnsubscribe();          state.logsUnsubscribe = null; }
+        if (state.approvalsUnsubscribe)     { state.approvalsUnsubscribe();     state.approvalsUnsubscribe = null; }
+        if (state.meetingsUnsubscribe)      { state.meetingsUnsubscribe();      state.meetingsUnsubscribe = null; }
+        if (state.dashboardUnsubscribes)    { state.dashboardUnsubscribes.forEach(u => u()); state.dashboardUnsubscribes = []; }
+
+        showLoading('로그아웃 중...');
+        auth.signOut().then(() => location.reload());
+    });
+}
+
+export { doLogin, doLogout, loginPickCard, loginToggleEye };

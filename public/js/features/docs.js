@@ -1,0 +1,375 @@
+import { state } from '../store.js';
+import { db, auth, storage } from '../api/firebase.js';
+import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
+import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
+import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+
+// ============================================
+// 기안서 항목 관리
+// ============================================
+function addDocItem(label, value) {
+    label = label || ''; value = value || '';
+    const list = document.getElementById('docItemList');
+    const row = document.createElement('div');
+    row.className = 'doc-item-row';
+    row.style.cssText = 'display:grid; grid-template-columns:1fr 2fr 36px; gap:8px; align-items:center; margin-bottom:4px;';
+    row.innerHTML =
+        '<input class="doc-item-label" type="text" placeholder="항목명 (예: 계정과목)" value="' + label + '" style="padding:16px; border:1.5px solid var(--border); border-radius:12px; font-size:16px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
+        '<input class="doc-item-value" type="text" placeholder="내용 (예: 수선유지비)" value="' + value + '" style="padding:16px; border:1.5px solid var(--border); border-radius:12px; font-size:16px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
+        '<button type="button" onclick="this.closest(\'.doc-item-row\').remove()" style="background:var(--danger-light); color:var(--danger); border:none; border-radius:8px; width:36px; height:36px; cursor:pointer; font-size:16px; font-weight:bold;">✕</button>';
+    list.appendChild(row);
+}
+
+function addDocTableRow(name, amt, note, highlight) {
+    name = name || ''; amt = amt || ''; note = note || ''; highlight = highlight || false;
+    const list = document.getElementById('docTableList');
+    const row = document.createElement('div');
+    row.className = 'doc-table-row';
+    row.style.cssText = 'display:grid; grid-template-columns:60px 1fr 1fr 1fr 40px; gap:6px; align-items:center;';
+    row.innerHTML =
+        '<input type="checkbox" class="doc-tbl-highlight" ' + (highlight ? 'checked' : '') + ' style="width:20px; height:20px; margin:auto;">' +
+        '<input class="doc-tbl-name" type="text" placeholder="업체명" value="' + name + '" style="padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
+        '<input class="doc-tbl-amt" type="text" placeholder="금액" value="' + amt + '" style="padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
+        '<input class="doc-tbl-note" type="text" placeholder="비고" value="' + note + '" style="padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
+        '<button type="button" onclick="this.closest(\'.doc-table-row\').remove()" style="background:var(--danger-light); color:var(--danger); border:none; border-radius:8px; width:36px; height:36px; cursor:pointer; font-size:14px; font-weight:bold;">✕</button>';
+    list.appendChild(row);
+}
+
+function getDocItemsData() {
+    const items = [];
+    document.querySelectorAll('#docItemList .doc-item-row').forEach(function(row) {
+        items.push({ label: row.querySelector('.doc-item-label').value, value: row.querySelector('.doc-item-value').value });
+    });
+    return items;
+}
+
+function getDocTableData() {
+    const rows = [];
+    document.querySelectorAll('#docTableList .doc-table-row').forEach(function(row) {
+        rows.push({ name: row.querySelector('.doc-tbl-name').value, amt: row.querySelector('.doc-tbl-amt').value, note: row.querySelector('.doc-tbl-note').value, highlight: row.querySelector('.doc-tbl-highlight').checked });
+    });
+    return rows;
+}
+
+function restoreDocItems(items) {
+    if(!items) return;
+    document.getElementById('docItemList').innerHTML = '';
+    items.forEach(function(it) { addDocItem(it.label, it.value); });
+}
+
+function restoreDocTable(rows) {
+    if(!rows) return;
+    document.getElementById('docTableList').innerHTML = '';
+    rows.forEach(function(r) { addDocTableRow(r.name, r.amt, r.note, r.highlight); });
+}
+
+function updateDocNoPrefix() {
+    const dateVal = document.getElementById('docDraftDate').value;
+    if(dateVal) {
+        const yy = dateVal.substring(2, 4);
+        const docNoEl = document.getElementById('docNo');
+        if(!docNoEl.value || docNoEl.value.startsWith('한빛 ')) {
+            docNoEl.value = `한빛 ${yy}-`;
+        }
+    }
+}
+
+// ============================================
+// 기안서 렌더링 - 서식 100% 유지
+// ============================================
+function generateHWPDoc() {
+    // 사용자 입력값은 모두 escHtml()로 이스케이프해서 XSS 방어
+    const docNo = escHtml(document.getElementById("docNo").value || "");
+    const drafter = escHtml(document.getElementById("docDrafter").value || "");
+
+    // 날짜는 YYYY-MM-DD 형식의 system value라 escape 불필요하지만 방어적으로 처리
+    const draftRaw = document.getElementById("docDraftDate").value;
+    const execRaw = document.getElementById("docExecuteDate").value;
+    const draftDate = draftRaw ? escHtml(`${draftRaw.split('-')[0]}. ${draftRaw.split('-')[1]}. ${draftRaw.split('-')[2]}.`) : "";
+    const execDate = execRaw ? escHtml(`${execRaw.split('-')[0]}. ${execRaw.split('-')[1]}. ${execRaw.split('-')[2]}.`) : "";
+
+    const title = escHtml(document.getElementById("docTitle").value || "");
+    // purpose는 escape 먼저, 그 다음 \n → <br>
+    const purpose = escHtml(document.getElementById("docPurpose").value || "").replace(/\n/g, '<br>');
+
+    const retention = escHtml(document.getElementById("docRetention").value || "5년");
+
+    const rawAttach = document.getElementById("docAttach").value || "";
+    const formattedAttach = rawAttach ? escHtml(rawAttach).replace(/\n/g, '<br>') + '&nbsp;&nbsp;끝.' : '해당 없음 &nbsp;&nbsp;끝.';
+
+    // 항목 데이터 수집
+    const itemRows = document.querySelectorAll('#docItemList .doc-item-row');
+    const items = [];
+    let maxLabelLen = 0;
+    
+    itemRows.forEach((row) => {
+        const label = row.querySelector('.doc-item-label').value.trim();
+        let val = row.querySelector('.doc-item-value').value.trim();
+        if(label || val) {
+            const pureLabel = label.replace(/\s/g, '');
+            const pureLen = pureLabel.length;
+            if(pureLen > maxLabelLen) maxLabelLen = pureLen;
+            items.push({ label, val, pureLabel, pureLen });
+        }
+    });
+    
+    // 각 글자를 고정 너비로 배치 (첫글자 왼쪽, 마지막글자 콜론 앞에 고정)
+    function alignLabel(pureLabel, targetLen) {
+        const chars = pureLabel.split('');
+        const charCount = chars.length;
+        const charWidthPx = 15; // 한글 1글자 너비
+        const totalWidthPx = targetLen * charWidthPx;
+        
+        if(charCount >= targetLen) {
+            // 글자수가 같거나 많으면 그냥 출력
+            return pureLabel;
+        }
+        
+        // 전체 너비를 글자 수로 나눠서 각 글자 배치
+        // 첫글자: 왼쪽 정렬, 마지막글자: 오른쪽 정렬
+        const slotWidth = totalWidthPx / charCount;
+        
+        let result = '';
+        chars.forEach((char, idx) => {
+            // 각 글자도 사용자 입력이므로 escape
+            const safeChar = escHtml(char);
+            if(idx === 0) {
+                // 첫글자: 왼쪽 정렬
+                result += `<span style="display:inline-block;width:${slotWidth}px;text-align:left;">${safeChar}</span>`;
+            } else if(idx === charCount - 1) {
+                // 마지막글자: 오른쪽 정렬
+                result += `<span style="display:inline-block;width:${slotWidth}px;text-align:right;">${safeChar}</span>`;
+            } else {
+                // 중간글자: 가운데 정렬
+                result += `<span style="display:inline-block;width:${slotWidth}px;text-align:center;">${safeChar}</span>`;
+            }
+        });
+        
+        return result;
+    }
+
+    let bodyInfoHtml = "";
+    items.forEach((item, i) => {
+        let valHtml;
+
+        // 금액 항목이면 "일금OOO원정(￦0,000,000)" 형식으로 변환
+        if(item.pureLabel.includes('금액') && item.val) {
+            const numVal = parseInt(item.val.replace(/[^0-9]/g, ''));
+            if(!isNaN(numVal) && numVal > 0) {
+                // numToKorean/formatNumber 결과는 안전하게 생성한 문자열
+                valHtml = `일금${numToKorean(numVal)}원정(￦${formatNumber(numVal)})`;
+            } else {
+                valHtml = escHtml(item.val);
+            }
+        } else {
+            valHtml = escHtml(item.val);
+        }
+
+        const alignedLabel = alignLabel(item.pureLabel, maxLabelLen);
+        bodyInfoHtml += `<div style="margin-bottom:4px;">${i+1}. ${alignedLabel} : ${valHtml}</div>`;
+    });
+
+    let tableHtml = '';
+    const tableRows = document.querySelectorAll('#docTableList .doc-table-row');
+    const validRows = Array.from(tableRows).filter(r => r.querySelector('.doc-tbl-name').value.trim());
+    if(validRows.length > 0) {
+        tableHtml = `<table style="width:100%; border-collapse:collapse; text-align:center; font-size:14px; font-family:'Malgun Gothic','맑은 고딕',sans-serif;">
+            <tr>
+                <th style="border:1px solid #000; border-left:none; padding:5px; width:10%;">구분</th>
+                <th style="border:1px solid #000; padding:5px; width:35%;">업체명/구분</th>
+                <th style="border:1px solid #000; padding:5px; width:30%;">금액(원)</th>
+                <th style="border:1px solid #000; border-right:none; padding:5px; width:25%;">비고</th>
+            </tr>`;
+        validRows.forEach((row, ri) => {
+            const name = row.querySelector('.doc-tbl-name').value.trim();
+            const amt  = row.querySelector('.doc-tbl-amt').value.trim();
+            const note = row.querySelector('.doc-tbl-note').value.trim();
+            const isHighlight = row.querySelector('.doc-tbl-highlight').checked;
+            const bg = isHighlight ? 'background:#dce8f8;' : '';
+            tableHtml += `<tr style="${bg}"><td style="border:1px solid #000; border-left:none; padding:5px;">${ri+1}</td><td style="border:1px solid #000; padding:5px;">${escHtml(name)}</td><td style="border:1px solid #000; padding:5px;">${amt ? formatNumber(amt) : '-'}</td><td style="border:1px solid #000; border-right:none; padding:5px;">${escHtml(note)}</td></tr>`;
+        });
+        tableHtml += `</table>`;
+    }
+
+    let attachedImagesHtml = '';
+    if (state.currentDocPhotos && state.currentDocPhotos.length > 0) {
+        attachedImagesHtml = `<div style="width: 100%; max-width: 210mm; margin: 0 auto; padding: 20px 0; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; page-break-before: always; page-break-inside: avoid;">
+            <p style="font-weight:bold; font-size:18px; text-align:left; margin-top: 0; margin-bottom: 20px;">※ 첨부 증빙 자료</p>
+            <div style="display:flex; flex-direction:column; gap:15px; align-items:center;">`;
+        state.currentDocPhotos.forEach(src => {
+            attachedImagesHtml += `<img src="${src}" style="width: 100%; max-width: 750px; max-height: 230mm; object-fit: contain; border: 1px solid #ccc; border-radius: 4px; page-break-inside: avoid;">`;
+        });
+        attachedImagesHtml += `</div></div>`;
+    }
+
+    const html = `
+        <div style="border: 2px solid #000; padding: 0; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; width: 100%; max-width: 210mm; height: calc(297mm - 20mm); margin: 0 auto; position: relative; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden;">
+            <div style="text-align: center; font-size: 38px; font-weight: bold; letter-spacing: 30px; margin: 30px 0 20px 0; margin-left: 30px;">기 안 용 지</div>
+            <table style="width: 100%; border-collapse: collapse; text-align: center; border-top: 2px solid #000; border-bottom: 2px solid #000; font-size: 15px;">
+                <tr>
+                    <th style="width: 11%; border: 1px solid #000; border-left: none; padding: 4px;">문서번호</th>
+                    <td style="width: 18%; border: 1px solid #000; padding: 4px;">${docNo}</td>
+                    <th rowspan="3" style="width: 9%; border: 1px solid #000; padding: 4px;">결<br><br>재</th>
+                    <th colspan="2" style="width: 31%; border: 1px solid #000; padding: 4px;">관리사무소</th>
+                    <th colspan="2" style="width: 31%; border: 1px solid #000; border-right: none; padding: 4px;">관 리 단</th>
+                </tr>
+                <tr>
+                    <th style="border: 1px solid #000; border-left: none; padding: 4px;">기 안 자</th>
+                    <td style="border: 1px solid #000; padding: 4px;">${drafter}</td>
+                    <th style="border: 1px solid #000; width: 15.5%; padding: 4px;">담 당</th>
+                    <th style="border: 1px solid #000; width: 15.5%; padding: 4px;">소 장</th>
+                    <th style="border: 1px solid #000; width: 15.5%; padding: 4px;">부회장</th>
+                    <th style="border: 1px solid #000; border-right: none; width: 15.5%; padding: 4px;">회 장</th>
+                </tr>
+                <tr>
+                    <th style="border: 1px solid #000; border-left: none; padding: 4px;">기안일자</th>
+                    <td style="border: 1px solid #000; padding: 4px;">${draftDate}</td>
+                    <td style="height: 48px; border: 1px solid #000;"></td><td style="border: 1px solid #000;"></td><td style="border: 1px solid #000;"></td><td style="border: 1px solid #000; border-right: none;"></td>
+                </tr>
+                <tr>
+                    <th style="border: 1px solid #000; border-left: none; padding: 4px;">시행일자</th>
+                    <td style="border: 1px solid #000; padding: 4px;">${execDate}</td>
+                    <th style="border: 1px solid #000; padding: 4px;">협 조</th>
+                    <td colspan="2" style="border: 1px solid #000; padding: 4px;"></td>
+                    <th style="border: 1px solid #000; padding: 4px;">통 제</th>
+                    <td style="border: 1px solid #000; border-right: none; padding: 4px;"></td>
+                </tr>
+                <tr>
+                    <th style="border: 1px solid #000; border-left: none; padding: 2px 4px;">보존연한</th>
+                    <td style="border: 1px solid #000; padding: 2px 4px;">${retention}</td>
+                    <th style="border: 1px solid #000; padding: 2px 4px; line-height: 1.2;">경유<br>수신<br>참조</th>
+                    <td colspan="2" style="border: 1px solid #000; padding: 2px 4px;"></td>
+                    <th style="border: 1px solid #000; padding: 2px 4px;">발 신</th>
+                    <td style="border: 1px solid #000; border-right: none; padding: 2px 4px;">한빛프라자</td>
+                </tr>
+                <tr>
+                    <th style="border: 1px solid #000; border-left: none; border-bottom: none; padding: 6px 4px;">제 목</th>
+                    <td colspan="6" style="text-align: left; padding: 6px 10px; font-weight: bold; border: 1px solid #000; border-right: none; border-bottom: none;">${title}</td>
+                </tr>
+            </table>
+
+            <div style="padding: 20px 30px 20px 30px; line-height: 1.8; font-size: 15px; display: flex; flex-direction: column; flex: 1;">
+                <div style="text-indent: 15px;">${purpose}</div>
+                <div style="flex: 1; display: flex; flex-direction: column; justify-content: center;">
+                    <div style="text-align:center; font-weight:bold; font-size: 15px; margin-bottom: 20px;">- 아 &nbsp;&nbsp;&nbsp;&nbsp; 래 -</div>
+                    <div style="padding-left: 15px; text-align: left; line-height: 1.8; font-size: 15px; margin-bottom: 10px;">
+                        ${bodyInfoHtml}
+                    </div>
+                    ${tableHtml ? `<div style="border-top: 1px solid #000; border-bottom: 1px solid #000; margin-top: 15px; margin-bottom: 0;">${tableHtml}</div>` : ''}
+                </div>
+                <div>
+                    <div style="font-weight:bold; font-size: 15px; text-align: left; margin-bottom: 20px;">
+                        # 첨부서류 : <br> ${formattedAttach}
+                    </div>
+                    <div style="text-align: right; font-size: 15px; font-weight: bold; letter-spacing: 2px;">한빛프라자 관리사무소</div>
+                </div>
+            </div>
+        </div>
+        ${attachedImagesHtml}
+    `;
+    document.getElementById("docPreviewArea").innerHTML = html;
+    
+    // 승인 문서 수정 중이면 업데이트 버튼 표시
+    if(window.editingApprovedDocId) {
+        document.getElementById('updateApprovedDocBtn').style.display = 'block';
+    } else {
+        document.getElementById('updateApprovedDocBtn').style.display = 'none';
+    }
+}
+
+function submitDoc(action, areaId, titleId) {
+    const docHtml = document.getElementById(areaId).innerHTML;
+    if(docHtml.includes("화면 렌더링' 버튼을 누르세요")) return uiAlert('문서 렌더링을 먼저 진행하십시오.');
+    
+    const title = document.getElementById(titleId).value || "제목 없음";
+    const date = getTodayStr();
+    const msg = action === '임시저장' ? '기안 문서를 임시저장하시겠습니까?' : '관리단 결재함으로 상신하시겠습니까?';
+
+    uiConfirm(msg, async () => {
+        showLoading('사진 업로드 중...');
+        try {
+            // 사진을 Storage에 업로드
+            const docPhotoUrls = await uploadPhotosToStorage(state.currentDocPhotos, 'approvals/doc');
+            
+            let rawData = {
+                type: 'doc',
+                docDraftDate: document.getElementById('docDraftDate').value, docDrafter: document.getElementById('docDrafter').value,
+                docExecuteDate: document.getElementById('docExecuteDate').value, docNo: document.getElementById('docNo').value,
+                docTitle: document.getElementById('docTitle').value, docPurpose: document.getElementById('docPurpose').value,
+                docRetention: document.getElementById('docRetention').value,
+                docItems: getDocItemsData(), docTableRows: getDocTableData(),
+                docAttach: document.getElementById('docAttach').value, docPhotos: docPhotoUrls
+            };
+            
+            // HTML에서도 Base64를 URL로 교체
+            let finalHtml = docHtml;
+            for (let i = 0; i < state.currentDocPhotos.length; i++) {
+                if (state.currentDocPhotos[i].startsWith('data:') && docPhotoUrls[i]) {
+                    finalHtml = finalHtml.replaceAll(state.currentDocPhotos[i], docPhotoUrls[i]);
+                }
+            }
+
+            showLoading('저장 중...');
+            await db.collection("approvals").add({ 
+                title: title, html: finalHtml, date: date, status: action,
+                vpStatus: '대기', presStatus: '대기', rawData: rawData,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp() 
+            });
+            uiAlert(action === '임시저장' ? '임시저장 되었습니다.' : '결재권자에게 정상적으로 상신되었습니다.');
+            state.currentDocPhotos = [];
+            renderPhotos('doc');
+        } catch (err) { uiAlert('오류가 발생했습니다: ' + err.message); } finally { hideLoading(); }
+    });
+}
+
+// 승인된 문서 업데이트 (재결재 없이)
+async function updateApprovedDoc() {
+    if(!window.editingApprovedDocId) return uiAlert('수정 중인 승인 문서가 없습니다.');
+    
+    const docHtml = document.getElementById('docPreviewArea').innerHTML;
+    if(docHtml.includes("화면 렌더링' 버튼을 누르세요")) return uiAlert('문서 렌더링을 먼저 진행하십시오.');
+    
+    const title = document.getElementById('docTitle').value || "제목 없음";
+    
+    let rawData = {
+        type: 'doc',
+        docDraftDate: document.getElementById('docDraftDate').value, 
+        docDrafter: document.getElementById('docDrafter').value,
+        docExecuteDate: document.getElementById('docExecuteDate').value, 
+        docNo: document.getElementById('docNo').value,
+        docTitle: document.getElementById('docTitle').value, 
+        docPurpose: document.getElementById('docPurpose').value,
+        docRetention: document.getElementById('docRetention').value,
+        docItems: getDocItemsData(), 
+        docTableRows: getDocTableData(),
+        docAttach: document.getElementById('docAttach').value, 
+        docPhotos: state.currentDocPhotos
+    };
+
+    uiConfirm('승인된 문서를 업데이트하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:14px;">※ 결재 상태(최종 승인)는 유지됩니다.</span>', async () => {
+        showLoading('업데이트 중...');
+        try {
+            await db.collection("approvals").doc(window.editingApprovedDocId).update({
+                title: title,
+                html: docHtml,
+                rawData: rawData
+            });
+            
+            uiToast('문서가 성공적으로 업데이트되었습니다.');
+            
+            // 초기화
+            window.editingApprovedDocId = null;
+            document.getElementById('updateApprovedDocBtn').style.display = 'none';
+            state.currentDocPhotos = [];
+            renderPhotos('doc');
+        } catch (err) { 
+            uiAlert('오류가 발생했습니다: ' + err.message); 
+        } finally { 
+            hideLoading(); 
+        }
+    });
+}
+
+export { addDocItem, addDocTableRow, getDocItemsData, getDocTableData, restoreDocItems, restoreDocTable, updateDocNoPrefix, generateHWPDoc, submitDoc, updateApprovedDoc };
