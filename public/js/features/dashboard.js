@@ -1,6 +1,6 @@
 import { state } from '../store.js';
 import { db, auth, storage } from '../api/firebase.js';
-import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
+import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
@@ -20,19 +20,19 @@ function initDashboardListeners() {
     // 1. 미해결 민원 (complaints 컬렉션)
     const complaintUnsub = db.collection("complaints").limit(200).onSnapshot(snap => {
         let pending = 0;
-        let html = '';
+        const cards = [];
         snap.forEach(doc => {
             const d = doc.data();
             if (d.status !== '완료') {
                 pending++;
                 const title = d.title || (d.content || '').substring(0, 40);
-                html += '<div class="dash-complaint-card" onclick="resolveComplaintFromDash(\'' + doc.id + '\')">' +
-                    '<div style="flex:1; min-width:0;">' +
-                    '<div style="font-weight:700; font-size:15px; color:var(--danger); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + escHtml(title) + '</div>' +
-                    '<div style="font-size:13px; color:var(--text-sub); margin-top:4px;">' + escHtml(d.date || '') + ' 접수</div>' +
-                    '</div>' +
-                    '<span style="font-size:12px; color:var(--text-sub); white-space:nowrap;">클릭하여 완료</span>' +
-                    '</div>';
+                cards.push(html`<div class="dash-complaint-card" onclick="resolveComplaintFromDash('${doc.id}')">
+                    <div style="flex:1; min-width:0;">
+                        <div style="font-weight:700; font-size:15px; color:var(--danger); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${title}</div>
+                        <div style="font-size:13px; color:var(--text-sub); margin-top:4px;">${d.date || ''} 접수</div>
+                    </div>
+                    <span style="font-size:12px; color:var(--text-sub); white-space:nowrap;">클릭하여 완료</span>
+                </div>`);
             }
         });
         const pc = document.getElementById('dashPendingCount');
@@ -40,15 +40,15 @@ function initDashboardListeners() {
         const pb = document.getElementById('dashPendingBadge');
         if (pb) pb.textContent = pending + "건";
         const dl = document.getElementById('dashComplaintList');
-        if (dl) dl.innerHTML = html;
+        if (dl) dl.innerHTML = html`${cards}`;
         const de = document.getElementById('dashComplaintEmpty');
-        if (de) de.style.display = html ? 'none' : 'flex';
+        if (de) de.style.display = cards.length ? 'none' : 'flex';
     }, err => console.error('현황판 민원 오류:', err));
     state.dashboardUnsubscribes.push(complaintUnsub);
 
     // 2. 법정 점검
     const safetyUnsub = db.collection("legalCheckups").orderBy("date", "asc").limit(50).onSnapshot(snap => {
-        let html = '';
+        const rows = [];
         let closest = Infinity;
         const today = new Date();
         today.setHours(0,0,0,0);
@@ -63,13 +63,14 @@ function initDashboardListeners() {
             if (diff >= 0 && diff <= 7) badgeClass = 'red';
             else if (diff > 7 && diff <= 30) badgeClass = 'orange';
 
-            html += '<div class="item-row" style="flex-wrap:wrap;">' +
-                '<div class="item-info"><b>' + escHtml(d.name || '') + '</b><span>예정일: ' + escHtml(d.date || '') + '</span></div>' +
-                '<span class="badge ' + badgeClass + '">D-' + (diff < 0 ? '지남' : diff) + '</span>' +
-                '<div style="display:flex; gap:6px;">' +
-                '<button class="btn-small btn-modify" style="position:static;" onclick="editSafetyCheck(\'' + doc.id + '\')">수정</button>' +
-                '<button class="btn-small btn-delete" style="position:static;" onclick="deleteSafetyCheck(\'' + doc.id + '\')">삭제</button>' +
-                '</div></div>';
+            rows.push(html`<div class="item-row" style="flex-wrap:wrap;">
+                <div class="item-info"><b>${d.name || ''}</b><span>예정일: ${d.date || ''}</span></div>
+                <span class="badge ${badgeClass}">D-${diff < 0 ? '지남' : diff}</span>
+                <div style="display:flex; gap:6px;">
+                    <button class="btn-small btn-modify" style="position:static;" onclick="editSafetyCheck('${doc.id}')">수정</button>
+                    <button class="btn-small btn-delete" style="position:static;" onclick="deleteSafetyCheck('${doc.id}')">삭제</button>
+                </div>
+            </div>`);
         });
 
         const ddayEl = document.getElementById('dashSafetyDday');
@@ -78,15 +79,17 @@ function initDashboardListeners() {
             else { ddayEl.innerText = 'D-' + closest; ddayEl.className = closest <= 7 ? 'stat-value color-red' : 'stat-value'; }
         }
         const listEl = document.getElementById('safetyListArea');
-        if (listEl) listEl.innerHTML = html || '<p style="text-align:center; padding:24px; color:var(--text-sub);">등록된 점검 일정이 없습니다.</p>';
+        if (listEl) listEl.innerHTML = rows.length
+            ? html`${rows}`
+            : html`<p style="text-align:center; padding:24px; color:var(--text-sub);">등록된 점검 일정이 없습니다.</p>`;
     }, err => console.error('법정점검 오류:', err));
     state.dashboardUnsubscribes.push(safetyUnsub);
 
     // 3. 보수 이력
     const maintUnsub = db.collection("maintHistory").orderBy("date", "desc").limit(50).onSnapshot(snap => {
         let monthTotal = 0;
-        let html = '';
-        let recentHtml = '';
+        const rows = [];
+        const recent = [];
         const thisMonth = getMonthStr();
         let count = 0;
 
@@ -97,28 +100,28 @@ function initDashboardListeners() {
             }
             let fileLinks = '';
             if (d.files && d.files.length > 0) {
-                fileLinks = d.files.map(url => {
+                fileLinks = (d.files || []).map(url => {
                     const raw = url.split('/').pop().split('?')[0];
                     let name = raw;
                     try { name = decodeURIComponent(raw); } catch(e) {}
                     const displayName = name.length > 18 ? name.substring(0, 15) + '...' : name;
-                    return '<a href="' + escHtml(url) + '" target="_blank" style="color:var(--primary); font-size:13px; margin-right:8px;">📄' + escHtml(displayName) + '</a>';
-                }).join('');
+                    return html`<a href="${url}" target="_blank" style="color:var(--primary); font-size:13px; margin-right:8px;">📄${displayName}</a>`;
+                });
             }
-            const subInfo = [d.company, d.memo].filter(Boolean).map(escHtml).join(' | ');
-            const rowHtml = '<div class="item-row" style="flex-wrap:wrap;">' +
-                '<div class="item-info" style="flex:1; min-width:200px;">' +
-                '<b>' + escHtml(d.name || '') + '</b>' +
-                '<span>' + escHtml(d.date || '') + ' | ' + formatNumber(d.amount || 0) + '원' + (subInfo ? ' | ' + subInfo : '') + '</span>' +
-                (fileLinks ? '<div style="margin-top:6px;">' + fileLinks + '</div>' : '') +
-                '</div>' +
-                '<div style="display:flex; gap:6px;">' +
-                '<button class="btn-small btn-modify" style="position:static;" onclick="editMaintHistory(\'' + doc.id + '\')">수정</button>' +
-                '<button class="btn-small btn-delete" style="position:static;" onclick="deleteMaintHistory(\'' + doc.id + '\')">삭제</button>' +
-                '</div></div>';
-            html += rowHtml;
+            const subInfo = [d.company, d.memo].filter(Boolean).join(' | ');
+            rows.push(html`<div class="item-row" style="flex-wrap:wrap;">
+                <div class="item-info" style="flex:1; min-width:200px;">
+                    <b>${d.name || ''}</b>
+                    <span>${d.date || ''} | ${formatNumber(d.amount || 0)}원${subInfo ? ' | ' + subInfo : ''}</span>
+                    ${fileLinks ? html`<div style="margin-top:6px;">${fileLinks}</div>` : ''}
+                </div>
+                <div style="display:flex; gap:6px;">
+                    <button class="btn-small btn-modify" style="position:static;" onclick="editMaintHistory('${doc.id}')">수정</button>
+                    <button class="btn-small btn-delete" style="position:static;" onclick="deleteMaintHistory('${doc.id}')">삭제</button>
+                </div>
+            </div>`);
             if (count < 5) {
-                recentHtml += '<div class="item-row"><div class="item-info"><b>' + escHtml(d.name || '') + '</b><span>' + escHtml(d.date || '') + ' | ' + formatNumber(d.amount || 0) + '원</span></div></div>';
+                recent.push(html`<div class="item-row"><div class="item-info"><b>${d.name || ''}</b><span>${d.date || ''} | ${formatNumber(d.amount || 0)}원</span></div></div>`);
                 count++;
             }
         });
@@ -126,11 +129,13 @@ function initDashboardListeners() {
         const costEl = document.getElementById('dashMaintCost');
         if (costEl) costEl.innerText = formatNumber(monthTotal) + '원';
         const listEl = document.getElementById('maintHistoryList');
-        if (listEl) listEl.innerHTML = html || '<p style="text-align:center; padding:24px; color:var(--text-sub);">등록된 보수 이력이 없습니다.</p>';
+        if (listEl) listEl.innerHTML = rows.length
+            ? html`${rows}`
+            : html`<p style="text-align:center; padding:24px; color:var(--text-sub);">등록된 보수 이력이 없습니다.</p>`;
         const recentEl = document.getElementById('dashRecentMaint');
-        if (recentEl) recentEl.innerHTML = recentHtml;
+        if (recentEl) recentEl.innerHTML = html`${recent}`;
         const me = document.getElementById('dashMaintEmpty');
-        if (me) me.style.display = recentHtml ? 'none' : 'flex';
+        if (me) me.style.display = recent.length ? 'none' : 'flex';
     }, err => console.error('보수이력 오류:', err));
     state.dashboardUnsubscribes.push(maintUnsub);
 }
@@ -219,8 +224,7 @@ function renderMaintFileList() {
         return;
     }
     if (countEl) countEl.textContent = state.currentMaintFiles.length + '개 파일';
-    let html = '<div style="display:flex; flex-wrap:wrap; gap:8px;">';
-    state.currentMaintFiles.forEach((file, idx) => {
+    const chips = state.currentMaintFiles.map((file, idx) => {
         const isUrl = typeof file === 'string';
         let name;
         if (isUrl) {
@@ -230,13 +234,12 @@ function renderMaintFileList() {
             name = file.name;
         }
         const displayName = name.length > 22 ? name.substring(0, 19) + '...' : name;
-        html += '<div style="display:flex; align-items:center; gap:6px; padding:8px 12px; background:var(--bg); border-radius:8px; font-size:13px;">' +
-            '<span>📄 ' + escHtml(displayName) + '</span>' +
-            '<button type="button" onclick="removeMaintFile(' + idx + ')" style="background:none; border:none; color:var(--danger); cursor:pointer; font-size:16px;">✕</button>' +
-            '</div>';
+        return html`<div style="display:flex; align-items:center; gap:6px; padding:8px 12px; background:var(--bg); border-radius:8px; font-size:13px;">
+            <span>📄 ${displayName}</span>
+            <button type="button" onclick="removeMaintFile(${idx})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-size:16px;">✕</button>
+        </div>`;
     });
-    html += '</div>';
-    container.innerHTML = html;
+    container.innerHTML = html`<div style="display:flex; flex-wrap:wrap; gap:8px;">${chips}</div>`;
 }
 
 function removeMaintFile(idx) {
