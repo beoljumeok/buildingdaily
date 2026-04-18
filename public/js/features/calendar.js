@@ -1,6 +1,6 @@
 import { state } from '../store.js';
 import { db, auth, storage } from '../api/firebase.js';
-import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
+import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
@@ -71,13 +71,13 @@ function renderCalendar() {
     const firstDay = new Date(year, month, 1).getDay();
     const lastDay = new Date(year, month + 1, 0).getDate();
     const grid = document.getElementById('calGrid');
-    grid.innerHTML = '';
+    const cells = [];
 
     ['일', '월', '화', '수', '목', '금', '토'].forEach((d, i) => {
-        grid.innerHTML += `<div class="cal-day-name" style="color:${i===0?'var(--danger)':i===6?'var(--primary)':''}">${d}</div>`;
+        cells.push(html`<div class="cal-day-name" style="color:${i===0?'var(--danger)':i===6?'var(--primary)':''}">${d}</div>`);
     });
 
-    for(let i=0; i<firstDay; i++) grid.innerHTML += `<div class="cal-cell" style="background:var(--bg);"></div>`;
+    for(let i=0; i<firstDay; i++) cells.push(html`<div class="cal-cell" style="background:var(--bg);"></div>`);
 
     for(let i=1; i<=lastDay; i++) {
         const dateKey = `${year}-${String(month+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`;
@@ -85,7 +85,7 @@ function renderCalendar() {
         const isSelected = dateKey === state.selectedDate ? 'selected' : '';
         const isHoliday = holidays[dateKey];
         const dayOfWeek = (firstDay + i - 1) % 7;
-        
+
         // 일요일(0) 또는 공휴일이면 빨간색
         let dateColor = '';
         if (dayOfWeek === 0 || isHoliday) {
@@ -93,24 +93,26 @@ function renderCalendar() {
         } else if (dayOfWeek === 6) {
             dateColor = 'var(--primary)';
         }
-        
-        let evHtml = '';
-        
+
+        const evParts = [];
+
         // 공휴일 표시
         if (isHoliday) {
-            evHtml += `<span class="cal-event" style="background:#FEECEF; color:var(--danger);">${escHtml(isHoliday)}</span>`;
+            evParts.push(html`<span class="cal-event" style="background:#FEECEF; color:var(--danger);">${isHoliday}</span>`);
         }
-        
-        // 사용자 일정 표시
+
+        // 사용자 일정 표시 (ev.text 는 onclick 문자열 인자로 넘기면 JS-string-in-HTML-attr
+        // 이스케이프가 복잡해지므로, id 만 넘기고 본문은 openEventModal 내부에서 state 조회)
         if(state.eventsData[dateKey]) {
             state.eventsData[dateKey].forEach((ev) => {
-                evHtml += `<span class="cal-event" onclick="event.stopPropagation(); openEventModal('${escHtml(ev.id)}', '${escHtml(ev.text)}')" title="${escHtml(ev.text)}">${escHtml(ev.text)}</span>`;
+                evParts.push(html`<span class="cal-event" onclick="event.stopPropagation(); openEventModal('${ev.id}')" title="${ev.text}">${ev.text}</span>`);
             });
         }
-        grid.innerHTML += `<div class="cal-cell ${isToday?'today':''} ${isSelected}" onclick="selectDate('${dateKey}')">
-            <span style="font-weight:800; font-size:16px; color:${dateColor}">${i}</span>${evHtml}
-        </div>`;
+        cells.push(html`<div class="cal-cell ${isToday?'today':''} ${isSelected}" onclick="selectDate('${dateKey}')">
+            <span style="font-weight:800; font-size:16px; color:${dateColor}">${i}</span>${evParts}
+        </div>`);
     }
+    grid.innerHTML = html`${cells}`;
     renderWeeklySchedule();
 }
 
@@ -119,7 +121,14 @@ state.editingEventId = null;
 
 function openEventModal(id, text) {
     state.editingEventId = id;
-    document.getElementById('uiModalMsg').innerHTML = `
+    // text 생략 시 state.eventsData 에서 조회 (XSS 안전한 호출 경로)
+    if (text == null) {
+        outer: for (const arr of Object.values(state.eventsData || {})) {
+            for (const e of arr) { if (e.id === id) { text = e.text; break outer; } }
+        }
+        text = text || '';
+    }
+    document.getElementById('uiModalMsg').innerHTML = html`
         <div style="position:relative;">
             <button onclick="closeModal()" style="position:absolute; top:-10px; right:-10px; background:var(--bg); border:none; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:18px; color:var(--text-sub);">✕</button>
             <div style="text-align:left; padding-top:10px;">
@@ -180,21 +189,22 @@ function renderWeeklySchedule() {
                                          : "이번 주 업무 일정 (" + strStart.substring(5) + " ~ " + strEnd.substring(5) + ")";
     }
 
-    let found = false;
+    const rows = [];
     Object.keys(state.eventsData).sort().forEach(date => {
         if(date >= strStart && date <= strEnd) {
             state.eventsData[date].forEach(ev => {
-                weekDiv.innerHTML += `
+                rows.push(html`
                     <div style="padding:12px 0; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
-                        <span style="word-break:break-all; color:var(--text-main);"><b>${date.substring(5)}</b> : ${escHtml(ev.text)}</span>
-                        <button onclick="deleteEvent('${escHtml(ev.id)}')" style="background:transparent; border:none; color:var(--danger); cursor:pointer; font-weight:bold; font-size:16px; padding:0 5px; flex-shrink:0;">✕</button>
-                    </div>`;
-                found = true;
+                        <span style="word-break:break-all; color:var(--text-main);"><b>${date.substring(5)}</b> : ${ev.text}</span>
+                        <button onclick="deleteEvent('${ev.id}')" style="background:transparent; border:none; color:var(--danger); cursor:pointer; font-weight:bold; font-size:16px; padding:0 5px; flex-shrink:0;">✕</button>
+                    </div>`);
             });
         }
     });
 
-    if(!found) weekDiv.innerHTML = '<p style="color:var(--text-sub); text-align:center; padding:10px 0;">예정된 일정이 없습니다.</p>';
+    weekDiv.innerHTML = rows.length
+        ? html`${rows}`
+        : html`<p style="color:var(--text-sub); text-align:center; padding:10px 0;">예정된 일정이 없습니다.</p>`;
 }
 
 function moveMonth(v) { state.currentViewMonth.setMonth(state.currentViewMonth.getMonth() + v); renderCalendar(); }
