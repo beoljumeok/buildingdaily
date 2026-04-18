@@ -1,6 +1,6 @@
 import { state } from '../store.js';
 import { db, auth, storage } from '../api/firebase.js';
-import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
+import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
@@ -9,41 +9,46 @@ import { renderLogsFiltered } from './worklog.js';
 
 function renderComplaintCard(card) {
     const isLegacy = card._legacy;
+    // onclick 안의 ID 는 HTML 속성값이라 escHtml 로 충분 (따옴표 이스케이프)
     const actionBtns = isLegacy
-        ? `<button class="btn-mini" onclick="migrateOneWorkLog('${escHtml(card._realId)}')">이관</button>`
-        : `<button class="btn-mini" onclick="editComplaint('${escHtml(card._id)}')">수정</button>
-           <button class="btn-mini btn-mini-del" onclick="deleteComplaint('${escHtml(card._id)}')">삭제</button>`;
+        ? html`<button class="btn-mini" onclick="migrateOneWorkLog('${card._realId}')">이관</button>`
+        : html`<button class="btn-mini" onclick="editComplaint('${card._id}')">수정</button>
+               <button class="btn-mini btn-mini-del" onclick="deleteComplaint('${card._id}')">삭제</button>`;
 
     const itemsHtml = card.subItems.map(s => {
+        const nextStatus = s.done ? '처리중' : '완료';
         const toggleFn = isLegacy
-            ? `toggleLegacyResolved('${escHtml(card._realId)}', '${s.done ? '처리중' : '완료'}', ${s.idx})`
+            ? `toggleLegacyResolved('${escHtml(card._realId)}', '${nextStatus}', ${s.idx})`
             : (card._multiSub
-                ? `toggleComplaintSubResolved('${escHtml(card._id)}', '${s.done ? '처리중' : '완료'}', ${s.idx})`
-                : `updateComplaintStatus('${escHtml(card._id)}', '${s.done ? '처리중' : '완료'}')`);
-        return `
+                ? `toggleComplaintSubResolved('${escHtml(card._id)}', '${nextStatus}', ${s.idx})`
+                : `updateComplaintStatus('${escHtml(card._id)}', '${nextStatus}')`);
+        const text = (s.text || '').replace(/^[-•·\s]+/, '').replace(/\n+/g, ' ');
+        return html`
             <div class="cl-row ${s.done ? 'cl-done' : ''}">
-                <span class="cl-dot ${s.done ? 'done' : ''}" role="checkbox" aria-checked="${s.done}" onclick="event.stopPropagation(); ${toggleFn}"></span>
-                <span class="cl-text">${escHtml((s.text || '').replace(/^[-•·\s]+/, '').replace(/\n+/g, ' '))}</span>
+                <span class="cl-dot ${s.done ? 'done' : ''}" role="checkbox" aria-checked="${s.done}" onclick="event.stopPropagation(); ${html.raw(toggleFn)}"></span>
+                <span class="cl-text">${text}</span>
             </div>`;
-    }).join('');
+    });
 
     const allTags = card.tags || [];
-    const tagsBottom = renderTagChipsReadonly(allTags);
-    const memoBottom = card.memo ? `<div class="card-memo">${escHtml(card.memo).replace(/\n/g, '<br>')}</div>` : '';
+    const tagsBottom = renderTagChipsReadonly(allTags); // 기존 헬퍼 결과(문자열) — 신뢰 HTML 로 취급
+    const memoBottom = card.memo
+        ? html`<div class="card-memo">${nl2br(card.memo)}</div>`
+        : '';
 
     const total = card.subItems.length;
     const doneCount = card.subItems.filter(s => s.done).length;
     const allDone = doneCount === total;
     const progressBadge = total > 1
-        ? `<span class="card-progress-badge ${allDone ? 'done' : ''}">${doneCount}/${total} 완료</span>`
+        ? html`<span class="card-progress-badge ${allDone ? 'done' : ''}">${doneCount}/${total} 완료</span>`
         : '';
 
-    return `<div class="log-item card-complaint${allDone ? ' card-complaint-done' : ''}">
+    return html`<div class="log-item card-complaint${allDone ? ' card-complaint-done' : ''}">
         <div class="card-action-row">${actionBtns}</div>
-        <div class="log-date" style="display:flex; align-items:center; gap:8px;">${escHtml(card.date || '')}${progressBadge}</div>
+        <div class="log-date" style="display:flex; align-items:center; gap:8px;">${card.date || ''}${progressBadge}</div>
         <div class="cl-lines">${itemsHtml}</div>
         ${memoBottom}
-        ${tagsBottom ? `<div style="margin-top:10px;">${tagsBottom}</div>` : ''}
+        ${tagsBottom ? html`<div style="margin-top:10px;">${html.raw(tagsBottom)}</div>` : ''}
     </div>`;
 }
 
@@ -401,21 +406,21 @@ function renderComplaints() {
 
     const renderCol = (groups, emptyMsg) =>
         groups.length === 0
-            ? `<div class="kanban-empty">${emptyMsg}</div>`
-            : groups.map(g => renderComplaintDateCard(g)).join('');
+            ? html`<div class="kanban-empty">${emptyMsg}</div>`
+            : groups.map(g => renderComplaintDateCard(g));
 
     const olderCount  = olderDoneItems.length;
     const doneFooter  = showAll
-        ? `<button class="done-toggle-btn" onclick="toggleShowAllDone()">최근만 보기 ▴</button>`
+        ? html`<button class="done-toggle-btn" onclick="toggleShowAllDone()">최근만 보기 ▴</button>`
         : (olderCount > 0
-            ? `<button class="done-toggle-btn" onclick="toggleShowAllDone()">이전 기록 더 보기 (${olderCount}건) ▾</button>`
+            ? html`<button class="done-toggle-btn" onclick="toggleShowAllDone()">이전 기록 더 보기 (${olderCount}건) ▾</button>`
             : '');
 
     const doneLabel = showAll
         ? '완료 (전체)'
-        : `완료 <span style="font-weight:500; font-size:12px; color:var(--text-sub);">(최근 30일)</span>`;
+        : html`완료 <span style="font-weight:500; font-size:12px; color:var(--text-sub);">(최근 30일)</span>`;
 
-    container.innerHTML = `
+    container.innerHTML = html`
         <div class="kanban">
             <div class="kanban-col kanban-pending">
                 <div class="kanban-head">
@@ -442,32 +447,33 @@ function renderComplaintDateCard(group) {
     // 카드 우상단 액션: 레거시는 이관, 신규는 첫 민원 기준 수정/삭제
     let headerActions;
     if (isLegacy) {
-        headerActions = `<button class="btn-mini" onclick="migrateOneWorkLog('${escHtml(group._realId)}')">이관</button>`;
+        headerActions = html`<button class="btn-mini" onclick="migrateOneWorkLog('${group._realId}')">이관</button>`;
     } else {
         const first = group.items[0];
-        headerActions = `<button class="btn-mini" onclick="editComplaint('${escHtml(first._id)}')">수정</button>
-                         <button class="btn-mini btn-mini-del" onclick="deleteComplaint('${escHtml(first._id)}')">삭제</button>`;
+        headerActions = html`<button class="btn-mini" onclick="editComplaint('${first._id}')">수정</button>
+                             <button class="btn-mini btn-mini-del" onclick="deleteComplaint('${first._id}')">삭제</button>`;
     }
 
     const itemsHtml = group.items.map(it => {
         const isDone = it.status === '완료';
+        const nextStatus = isDone ? '처리중' : '완료';
         const toggleFn = isLegacy
-            ? `toggleLegacyResolved('${escHtml(it._realId)}', '${isDone ? '처리중' : '완료'}', ${it._itemIdx})`
+            ? `toggleLegacyResolved('${escHtml(it._realId)}', '${nextStatus}', ${it._itemIdx})`
             : (it._totalSubs > 1
-                ? `toggleComplaintSubResolved('${escHtml(it._id)}', '${isDone ? '처리중' : '완료'}', ${it._subIdx})`
-                : `updateComplaintStatus('${escHtml(it._id)}', '${isDone ? '처리중' : '완료'}')`);
-        return `
+                ? `toggleComplaintSubResolved('${escHtml(it._id)}', '${nextStatus}', ${it._subIdx})`
+                : `updateComplaintStatus('${escHtml(it._id)}', '${nextStatus}')`);
+        const text = (it.text || '').replace(/\n+/g, ' ');
+        return html`
             <div class="cl-row ${isDone ? 'cl-done' : ''}">
-                <span class="cl-dot ${isDone ? 'done' : ''}" role="checkbox" aria-checked="${isDone}" onclick="event.stopPropagation(); ${toggleFn}"></span>
-                <span class="cl-text">${escHtml((it.text || '').replace(/\n+/g, ' '))}</span>
-            </div>
-        `;
-    }).join('');
+                <span class="cl-dot ${isDone ? 'done' : ''}" role="checkbox" aria-checked="${isDone}" onclick="event.stopPropagation(); ${html.raw(toggleFn)}"></span>
+                <span class="cl-text">${text}</span>
+            </div>`;
+    });
 
     const allTags = [...new Set(group.items.flatMap(i => i.tags || []))];
     const tagsHtml = renderTagChipsReadonly(allTags);
     const firstMemo = group.items.find(i => i.memo)?.memo;
-    const memoBottom = firstMemo ? `<div class="card-memo">${escHtml(firstMemo).replace(/\n/g, '<br>')}</div>` : '';
+    const memoBottom = firstMemo ? html`<div class="card-memo">${nl2br(firstMemo)}</div>` : '';
 
     // 사진 렌더링: 신규 민원은 complaintsData에서, 레거시는 legacyComplaintsAll에서
     let photos = [];
@@ -479,19 +485,18 @@ function renderComplaintDateCard(group) {
         photos = orig?.photos || [];
     }
     const photosHtml = photos.length
-        ? `<div class="photo-preview">${photos.map(p => `<img src="${escHtml(p)}" style="width:90px;height:90px;object-fit:cover;margin-right:8px;border-radius:10px;cursor:pointer;border:1px solid var(--border);" onclick="openImageViewer(this.src)">`).join('')}</div>`
+        ? html`<div class="photo-preview">${photos.map(p => html`<img src="${p}" style="width:90px;height:90px;object-fit:cover;margin-right:8px;border-radius:10px;cursor:pointer;border:1px solid var(--border);" onclick="openImageViewer(this.src)">`)}</div>`
         : '';
 
-    return `
+    return html`
         <div class="log-item card-complaint">
             <div class="card-action-row">${headerActions}</div>
-            <div class="log-date">${escHtml(group.date || '')}</div>
+            <div class="log-date">${group.date || ''}</div>
             <div class="cl-lines">${itemsHtml}</div>
             ${memoBottom}
             ${photosHtml}
-            ${tagsHtml ? `<div style="margin-top:10px;">${tagsHtml}</div>` : ''}
-        </div>
-    `;
+            ${tagsHtml ? html`<div style="margin-top:10px;">${html.raw(tagsHtml)}</div>` : ''}
+        </div>`;
 }
 
 async function saveComplaint() {
