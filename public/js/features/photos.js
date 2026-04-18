@@ -1,6 +1,6 @@
 import { state } from '../store.js';
 import { db, auth, storage } from '../api/firebase.js';
-import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
+import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
@@ -193,12 +193,12 @@ function renderPhotos(type) {
     arr.forEach((src, idx) => {
         const wrap = document.createElement('div');
         wrap.className = 'photo-wrap';
-        wrap.innerHTML = `
-            <img src="${escHtml(src)}" onclick="openImageViewer(this.src)">
-            <button class="photo-remove" onclick="removePhoto('${escHtml(type)}', ${idx})">✕</button>
+        wrap.innerHTML = html`
+            <img src="${src}" onclick="openImageViewer(this.src)">
+            <button class="photo-remove" onclick="removePhoto('${type}', ${idx})">✕</button>
             <div class="photo-controls">
-                <button onclick="movePhoto('${escHtml(type)}', ${idx}, -1)">◀</button>
-                <button onclick="movePhoto('${escHtml(type)}', ${idx}, 1)">▶</button>
+                <button onclick="movePhoto('${type}', ${idx}, -1)">◀</button>
+                <button onclick="movePhoto('${type}', ${idx}, 1)">▶</button>
             </div>
         `;
         container.appendChild(wrap);
