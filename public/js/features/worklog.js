@@ -1,6 +1,6 @@
 import { state } from '../store.js';
 import { db, auth, storage } from '../api/firebase.js';
-import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
+import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
@@ -160,13 +160,12 @@ function renderLogsFiltered() {
     });
 
     if (filtered.length === 0) {
-        workContainer.innerHTML = '<div style="color:var(--text-sub); text-align:center; padding:30px;">조건에 맞는 업무일지가 없습니다.</div>';
+        workContainer.innerHTML = html`<div style="color:var(--text-sub); text-align:center; padding:30px;">조건에 맞는 업무일지가 없습니다.</div>`;
     } else {
-        filtered.forEach(data => {
-            let workPhotoHtml = '';
-            (data.workPhotos || data.photos || []).forEach(p => {
-                workPhotoHtml += `<img src="${escHtml(p)}" style="width:90px; height:90px; object-fit:cover; margin-right:8px; border-radius:10px; cursor:pointer; border:1px solid var(--border);" onclick="openImageViewer(this.src)">`;
-            });
+        const cards = filtered.map(data => {
+            const photoHtml = (data.workPhotos || data.photos || []).map(p =>
+                html`<img src="${p}" style="width:90px; height:90px; object-fit:cover; margin-right:8px; border-radius:10px; cursor:pointer; border:1px solid var(--border);" onclick="openImageViewer(this.src)">`
+            );
 
             const tagHtml = renderTagChipsReadonly(data.tags || []);
 
@@ -175,31 +174,35 @@ function renderLogsFiltered() {
             const MAX_LINES = 4;
             let contentHtml;
             if (lines.length > MAX_LINES) {
-                const preview = escHtml(lines.slice(0, MAX_LINES).join('\n')).replace(/\n/g, '<br>');
-                const rest = escHtml(lines.slice(MAX_LINES).join('\n')).replace(/\n/g, '<br>');
-                const uid = escHtml(data.id);
-                contentHtml = `<div style="font-size:15px; line-height:1.6; margin-top:8px;">
+                const preview = nl2br(lines.slice(0, MAX_LINES).join('\n'));
+                const rest = nl2br(lines.slice(MAX_LINES).join('\n'));
+                contentHtml = html`<div style="font-size:15px; line-height:1.6; margin-top:8px;">
                     ${preview}
-                    <span id="logMore_${uid}" style="display:none"><br>${rest}</span>
-                    <br><button class="log-expand-btn" onclick="toggleLogMore('${uid}', this)">더 보기 ▾</button>
+                    <span id="logMore_${data.id}" style="display:none"><br>${rest}</span>
+                    <br><button class="log-expand-btn" onclick="toggleLogMore('${data.id}', this)">더 보기 ▾</button>
                 </div>`;
             } else {
-                contentHtml = `<div style="font-size:15px; line-height:1.6; margin-top:8px;">${escHtml(data.content).replace(/\n/g, '<br>')}</div>`;
+                contentHtml = html`<div style="font-size:15px; line-height:1.6; margin-top:8px;">${nl2br(data.content)}</div>`;
             }
 
-            workContainer.innerHTML += `<div class="log-item">
-                <button class="btn-small btn-modify" onclick="editLogFromList('${escHtml(data.date)}')">수정</button>
-                <button class="btn-small btn-delete" onclick="deleteLogEntry('${escHtml(data.id)}')">삭제</button>
-                <div class="log-date-row"><span class="log-date">${escHtml(data.date)}</span></div>
+            return html`<div class="log-item">
+                <button class="btn-small btn-modify" onclick="editLogFromList('${data.date}')">수정</button>
+                <button class="btn-small btn-delete" onclick="deleteLogEntry('${data.id}')">삭제</button>
+                <div class="log-date-row"><span class="log-date">${data.date}</span></div>
                 ${contentHtml}
-                <div class="photo-preview">${workPhotoHtml}</div>
-                ${tagHtml ? `<div style="margin-top:10px;">${tagHtml}</div>` : ''}
+                <div class="photo-preview">${photoHtml}</div>
+                ${tagHtml ? html`<div style="margin-top:10px;">${html.raw(tagHtml)}</div>` : ''}
             </div>`;
-
-            if (select && data.content) {
-                select.innerHTML += `<option value="${escHtml(data.id)}">${escHtml(data.date)} - ${escHtml(data.content.substring(0,30))}...</option>`;
-            }
         });
+        workContainer.innerHTML = html`${cards}`;
+
+        if (select) {
+            const opts = filtered
+                .filter(data => data.content)
+                .map(data => html`<option value="${data.id}">${data.date} - ${data.content.substring(0,30)}...</option>`);
+            // 기존 "-- 일지 선택 --" 유지
+            select.innerHTML = html`<option value="">-- 일지 선택 --</option>${opts}`;
+        }
     }
 
     // 민원 필터 (같은 월 기준)
@@ -277,9 +280,9 @@ function renderLogsFiltered() {
         }
 
         if (cards.length === 0) {
-            complaintContainer.innerHTML = '<div style="color:var(--text-sub); text-align:center; padding:24px; font-size:14px;">해당 월의 민원이 없습니다.</div>';
+            complaintContainer.innerHTML = html`<div style="color:var(--text-sub); text-align:center; padding:24px; font-size:14px;">해당 월의 민원이 없습니다.</div>`;
         } else {
-            complaintContainer.innerHTML = cards.map(card => renderComplaintCard(card)).join('');
+            complaintContainer.innerHTML = html`${cards.map(card => renderComplaintCard(card))}`;
         }
     }
 }
