@@ -1,6 +1,6 @@
 import { state } from '../store.js';
 import { db, auth, storage } from '../api/firebase.js';
-import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
+import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
@@ -70,29 +70,24 @@ function loadApprovals() {
         const listContainer  = document.getElementById('approvalListContainer');
         const draftContainer = document.getElementById('draftListContainer');
 
-        listContainer.innerHTML  = '';
-        draftContainer.innerHTML = '';
-
-        let hasOfficial = false;
-        let hasDraft    = false;
+        const officialCards = [];
+        const draftCards = [];
 
         snapshot.forEach(doc => {
             const data = doc.data(); data.id = doc.id; state.approvalsData.push(data);
 
             if (data.status === '임시저장') {
                 if (state.currentUserRole === 'manager') {
-                    hasDraft = true;
-                    draftContainer.innerHTML += `
-                        <div style="${CARD} border-left:4px solid #CBD5E1;" onclick="viewApproval('${data.id}')" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
+                    draftCards.push(html`
+                        <div style="${html.raw(CARD)} border-left:4px solid #CBD5E1;" onclick="viewApproval('${data.id}')" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
                             <div>
                                 <div style="font-weight:700; font-size:15px; color:var(--text-main);">${data.title}</div>
                                 <div style="font-size:12px; color:var(--text-sub); margin-top:3px;">${data.date}</div>
                             </div>
-                            <span style="${BADGE} background:#F1F5F9; color:#64748B;">임시저장</span>
-                        </div>`;
+                            <span style="${html.raw(BADGE)} background:#F1F5F9; color:#64748B;">임시저장</span>
+                        </div>`);
                 }
             } else {
-                hasOfficial = true;
                 let borderColor, badgeStyle, badgeText;
 
                 const role      = state.currentUserRole;
@@ -127,19 +122,23 @@ function loadApprovals() {
                     borderColor = '#F59E0B'; badgeStyle = BADGE + 'background:#FEF3C7; color:#92400E;'; badgeText = '결재 대기중';
                 }
 
-                listContainer.innerHTML += `
-                    <div style="${CARD} border-left:4px solid ${borderColor};" onclick="viewApproval('${data.id}')" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
+                officialCards.push(html`
+                    <div style="${html.raw(CARD)} border-left:4px solid ${borderColor};" onclick="viewApproval('${data.id}')" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
                         <div>
                             <div style="font-weight:700; font-size:15px; color:var(--text-main);">${data.title}</div>
                             <div style="font-size:12px; color:var(--text-sub); margin-top:4px;">${data.date}</div>
                         </div>
-                        <span style="${badgeStyle}">${badgeText}</span>
-                    </div>`;
+                        <span style="${html.raw(badgeStyle)}">${badgeText}</span>
+                    </div>`);
             }
         });
 
-        if (!hasOfficial) listContainer.innerHTML  = '<p style="text-align:center; color:var(--text-sub); padding:30px;">상신된 문서가 없습니다.</p>';
-        if (!hasDraft)    draftContainer.innerHTML = '<p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 문서가 없습니다.</p>';
+        listContainer.innerHTML  = officialCards.length
+            ? html`${officialCards}`
+            : html`<p style="text-align:center; color:var(--text-sub); padding:30px;">상신된 문서가 없습니다.</p>`;
+        draftContainer.innerHTML = draftCards.length
+            ? html`${draftCards}`
+            : html`<p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 문서가 없습니다.</p>`;
     });
 }
 
@@ -282,18 +281,16 @@ function editApprovalPhotos(id) {
 function renderEditPhotos() {
     const container = document.getElementById('editPhotoPreview');
     if(!container) return;
-    container.innerHTML = '';
-    state.currentDocPhotos.forEach((src, idx) => {
-        container.innerHTML += `
-            <div style="position:relative; width:80px; height:80px;">
-                <img src="${src}" style="width:80px; height:80px; object-fit:cover; border-radius:8px; border:1px solid var(--border);">
-                <button onclick="removeEditPhoto(${idx})" style="position:absolute; top:-8px; right:-8px; background:var(--danger); color:white; border:none; width:22px; height:22px; border-radius:50%; cursor:pointer; font-size:12px;">✕</button>
-            </div>
-        `;
-    });
-    if(state.currentDocPhotos.length === 0) {
-        container.innerHTML = '<p style="color:var(--text-sub); font-size:13px;">첨부된 사진이 없습니다.</p>';
+    if (state.currentDocPhotos.length === 0) {
+        container.innerHTML = html`<p style="color:var(--text-sub); font-size:13px;">첨부된 사진이 없습니다.</p>`;
+        return;
     }
+    const items = state.currentDocPhotos.map((src, idx) => html`
+        <div style="position:relative; width:80px; height:80px;">
+            <img src="${src}" style="width:80px; height:80px; object-fit:cover; border-radius:8px; border:1px solid var(--border);">
+            <button onclick="removeEditPhoto(${idx})" style="position:absolute; top:-8px; right:-8px; background:var(--danger); color:white; border:none; width:22px; height:22px; border-radius:50%; cursor:pointer; font-size:12px;">✕</button>
+        </div>`);
+    container.innerHTML = html`${items}`;
 }
 
 function removeEditPhoto(idx) {
