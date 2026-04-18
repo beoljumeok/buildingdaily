@@ -1,6 +1,6 @@
 import { state } from '../store.js';
 import { db, auth, storage } from '../api/firebase.js';
-import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
+import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
@@ -59,15 +59,12 @@ async function addExpPhotos(input) {
 
 function renderExpPhotos() {
     const container = document.getElementById('expPhotoPreview');
-    container.innerHTML = '';
-    state.currentExpPhotos.forEach((src, idx) => {
-        container.innerHTML += `
-            <div style="position:relative; width:100px; height:100px;">
-                <img src="${escHtml(src)}" style="width:100px; height:100px; object-fit:cover; border-radius:8px; border:1px solid var(--border); cursor:pointer;" onclick="openImageViewer(this.src)">
-                <button onclick="removeExpPhoto(${idx})" style="position:absolute; top:-8px; right:-8px; background:var(--danger); color:white; border:none; width:24px; height:24px; border-radius:50%; cursor:pointer; font-size:14px;">✕</button>
-            </div>
-        `;
-    });
+    const items = state.currentExpPhotos.map((src, idx) => html`
+        <div style="position:relative; width:100px; height:100px;">
+            <img src="${src}" style="width:100px; height:100px; object-fit:cover; border-radius:8px; border:1px solid var(--border); cursor:pointer;" onclick="openImageViewer(this.src)">
+            <button onclick="removeExpPhoto(${idx})" style="position:absolute; top:-8px; right:-8px; background:var(--danger); color:white; border:none; width:24px; height:24px; border-radius:50%; cursor:pointer; font-size:14px;">✕</button>
+        </div>`);
+    container.innerHTML = html`${items}`;
     
     // 용량 표시
     const totalSize = state.currentExpPhotos.reduce((sum, src) => sum + src.length, 0);
@@ -90,10 +87,12 @@ function previewExpDoc() {
     if(state.currentExpPhotos.length === 0) return uiAlert('지출품의서 파일을 첨부해주세요.');
     
     const formattedDate = expDate.replace(/-/g, '.');
-    const safeTitle = escHtml(expTitle);
-    const safeNote = escHtml(expNote).replace(/\n/g, '<br>');
-    
-    let html = `
+
+    const photoImgs = state.currentExpPhotos.map(src =>
+        html`<img src="${src}" style="max-width:100%; border:1px solid #ddd; border-radius:8px;">`
+    );
+
+    const docHtml = html`
         <div style="font-family:'Malgun Gothic','맑은 고딕',sans-serif; padding:20px;">
             <h2 style="text-align:center; margin-bottom:30px; font-size:24px;">💰 지출품의서</h2>
             <table style="width:100%; border-collapse:collapse; margin-bottom:20px;">
@@ -103,28 +102,22 @@ function previewExpDoc() {
                 </tr>
                 <tr>
                     <td style="border:1px solid #ddd; padding:12px; background:#f5f5f5; font-weight:bold;">제목</td>
-                    <td style="border:1px solid #ddd; padding:12px;">${safeTitle}</td>
+                    <td style="border:1px solid #ddd; padding:12px;">${expTitle}</td>
                 </tr>
-                ${expNote ? `<tr>
+                ${expNote ? html`<tr>
                     <td style="border:1px solid #ddd; padding:12px; background:#f5f5f5; font-weight:bold;">비고</td>
-                    <td style="border:1px solid #ddd; padding:12px;">${safeNote}</td>
+                    <td style="border:1px solid #ddd; padding:12px;">${nl2br(expNote)}</td>
                 </tr>` : ''}
             </table>
             <p style="font-weight:bold; margin-bottom:15px;">📎 첨부 파일</p>
             <div style="display:flex; flex-direction:column; gap:15px; align-items:center;">
-    `;
-    
-    state.currentExpPhotos.forEach(src => {
-        html += `<img src="${src}" style="max-width:100%; border:1px solid #ddd; border-radius:8px;">`;
-    });
-    
-    html += `
+                ${photoImgs}
             </div>
             <p style="text-align:right; margin-top:30px; font-weight:bold;">한빛프라자 관리사무소</p>
         </div>
     `;
-    
-    document.getElementById('expPreviewArea').innerHTML = html;
+
+    document.getElementById('expPreviewArea').innerHTML = docHtml;
     document.getElementById('expPreviewArea').style.display = 'block';
     document.getElementById('expActionBtns').style.display = 'flex';
 }
