@@ -215,7 +215,7 @@
             <!-- 관리소장 전용 메뉴 -->
             <div class="nav-section admin-only">
                 <div class="nav-label">현황</div>
-                <div class="nav-item active" data-tab="tabDash" onclick="changeTab('tabDash', this)">
+                <div class="nav-item active" data-tab="tabDash" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
                     종합 현황판
                 </div>
@@ -223,19 +223,19 @@
 
             <div class="nav-section admin-only">
                 <div class="nav-label">업무 관리</div>
-                <div class="nav-item" data-tab="tab1" onclick="changeTab('tab1', this)">
+                <div class="nav-item" data-tab="tab1" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                     캘린더
                 </div>
-                <div class="nav-item" data-tab="tab2" onclick="changeTab('tab2', this)">
+                <div class="nav-item" data-tab="tab2" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                     업무일지 작성
                 </div>
-                <div class="nav-item" data-tab="tab9" onclick="changeTab('tab9', this)">
+                <div class="nav-item" data-tab="tab9" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
                     민원 관리
                 </div>
-                <div class="nav-item" data-tab="tab3" onclick="changeTab('tab3', this)">
+                <div class="nav-item" data-tab="tab3" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
                     모아보기
                 </div>
@@ -243,11 +243,11 @@
 
             <div class="nav-section admin-only">
                 <div class="nav-label">시설 관리</div>
-                <div class="nav-item" data-tab="tabSafety" onclick="changeTab('tabSafety', this)">
+                <div class="nav-item" data-tab="tabSafety" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                     법정 점검
                 </div>
-                <div class="nav-item" data-tab="tabMaint" onclick="changeTab('tabMaint', this)">
+                <div class="nav-item" data-tab="tabMaint" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
                     보수 이력
                 </div>
@@ -255,15 +255,15 @@
 
             <div class="nav-section admin-only">
                 <div class="nav-label">문서 작성</div>
-                <div class="nav-item" data-tab="tab4" onclick="changeTab('tab4', this)">
+                <div class="nav-item" data-tab="tab4" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                     공문 기안
                 </div>
-                <div class="nav-item" data-tab="tab8" onclick="changeTab('tab8', this)">
+                <div class="nav-item" data-tab="tab8" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
                     지출품의
                 </div>
-                <div class="nav-item" data-tab="tab5" onclick="changeTab('tab5', this)">
+                <div class="nav-item" data-tab="tab5" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
                     회의록 작성
                 </div>
@@ -272,11 +272,11 @@
             <!-- 공용 메뉴 -->
             <div class="nav-section">
                 <div class="nav-label">결재 / 조회</div>
-                <div class="nav-item" id="navApproval" data-tab="tab6" onclick="changeTab('tab6', this)">
+                <div class="nav-item" id="navApproval" data-tab="tab6" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>
                     <span id="navApprovalText">전자결재함</span>
                 </div>
-                <div class="nav-item" id="navMeeting" data-tab="tab7" onclick="changeTab('tab7', this)">
+                <div class="nav-item" id="navMeeting" data-tab="tab7" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
                     <span id="navMeetingText">정기회의록</span>
                 </div>
@@ -341,7 +341,7 @@
                                 미해결 민원
                                 <span class="dash-card-badge badge-red" id="dashPendingBadge">0건</span>
                             </div>
-                            <div class="dash-card-action" onclick="changeTab('tab9', document.querySelector('[data-tab=tab9]'))">민원 관리</div>
+                            <div class="dash-card-action" data-action="changeTab" data-tab="tab9">민원 관리</div>
                         </div>
                         <div id="dashComplaintList" style="display:flex; flex-direction:column; gap:10px;"></div>
                         <div id="dashComplaintEmpty" class="empty-state">
@@ -356,7 +356,7 @@
                                 <div class="dash-card-dot dot-blue"></div>
                                 최근 보수 내역
                             </div>
-                            <div class="dash-card-action" onclick="changeTab('tabMaint', document.querySelector('[data-tab=tabMaint]'))">전체 보기</div>
+                            <div class="dash-card-action" data-action="changeTab" data-tab="tabMaint">전체 보기</div>
                         </div>
                         <div id="dashRecentMaint" style="display:flex; flex-direction:column; gap:10px;"></div>
                         <div id="dashMaintEmpty" class="empty-state">
