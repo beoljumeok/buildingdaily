@@ -5,6 +5,48 @@ function escHtml(str) {
     return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
+/**
+ * 태그드 템플릿: HTML 안에 꽂히는 ${...} 값을 자동으로 escape 한다.
+ *
+ * 기본 사용:
+ *   el.innerHTML = html`<div class="x">${userInput}</div>`;
+ *   // ${userInput} 은 자동 escape 됨 → XSS 안전
+ *
+ * 배열은 join:
+ *   html`<ul>${items.map(i => html`<li>${i.name}</li>`)}</ul>`
+ *
+ * 의도적으로 HTML 을 주입해야 할 때만 html.raw() 로 명시:
+ *   html`<div>${html.raw(trustedHtml)}</div>`
+ *
+ * html`...` 의 결과는 "안전한 HTML" 을 나타내는 { __html } 객체이며,
+ * 바깥 html`...` 에 다시 꽂히면 중복 escape 되지 않는다.
+ * innerHTML 에 대입할 때는 문자열로 자동 변환된다 (toString).
+ */
+function html(strings, ...values) {
+    let out = strings[0];
+    for (let i = 0; i < values.length; i++) {
+        out += _stringifyHtmlValue(values[i]) + strings[i + 1];
+    }
+    // innerHTML = html`...` 바로 쓸 수 있도록 String 변환 가능한 마커 객체로 반환
+    return { __html: out, toString() { return out; } };
+}
+
+html.raw = function(s) {
+    if (s == null) return { __html: '' };
+    if (s && s.__html !== undefined) return s;
+    return { __html: String(s) };
+};
+
+function _stringifyHtmlValue(v) {
+    if (v == null || v === false) return '';
+    // 안전 마커 (html`...` 의 결과 또는 html.raw)
+    if (v && typeof v === 'object' && typeof v.__html === 'string') return v.__html;
+    // 배열: 각 요소를 재귀적으로 변환해 이어붙임 (구분자 없음)
+    if (Array.isArray(v)) return v.map(_stringifyHtmlValue).join('');
+    // 일반 값: escape
+    return escHtml(String(v));
+}
+
 function changeTab(tabId, el) {
     document.querySelectorAll('.tab-pane').forEach(c => c.classList.remove('active'));
     document.querySelectorAll('.nav-item').forEach(t => t.classList.remove('active'));
@@ -88,4 +130,4 @@ function showSkeleton(containerId, count = 3) {
     el.innerHTML = card.repeat(count);
 }
 
-export { escHtml, changeTab, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, showSkeleton, uiToast, toggleSidebar };
+export { escHtml, html, changeTab, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, showSkeleton, uiToast, toggleSidebar };
