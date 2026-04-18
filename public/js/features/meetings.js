@@ -1,6 +1,6 @@
 import { state } from '../store.js';
 import { db, auth, storage } from '../api/firebase.js';
-import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
+import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
@@ -157,7 +157,7 @@ function generateMeetDoc() {
         attachedImagesHtml += `</div></div>`;
     }
 
-    const html = `
+    const meetDocHtml = `
         <div id="meetDocInner" style="border: 1px solid #000; padding: 40px; padding-bottom: 40px; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; width: 100%; max-width: 210mm; height: calc(297mm - 20mm); margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden;">
             
             <div style="text-align: center; font-size: 18pt; font-weight: bold; background-color: #E8EAF6; border: 1px solid #000; padding: 12px; margin-bottom: 20px; -webkit-print-color-adjust: exact;">
@@ -293,7 +293,7 @@ function generateMeetDoc() {
         </div>
         ${attachedImagesHtml}
     `;
-    document.getElementById('meetPreviewArea').innerHTML = html;
+    document.getElementById('meetPreviewArea').innerHTML = meetDocHtml;
 
     const inner = document.getElementById('meetDocInner');
     if (inner) {
@@ -387,39 +387,41 @@ function loadMeetings() {
         listContainer.innerHTML  = '';
         draftContainer.innerHTML = '';
 
-        let hasOfficial = false;
-        let hasDraft    = false;
+        const officialCards = [];
+        const draftCards = [];
 
         snapshot.forEach(doc => {
             const data = doc.data(); data.id = doc.id; state.meetingsData.push(data);
 
             if (data.status === '임시저장') {
                 if (state.currentUserRole === 'manager') {
-                    hasDraft = true;
-                    draftContainer.innerHTML += `
-                        <div style="${CARD} border-left:4px solid #CBD5E1;" onclick="viewApproval('${data.id}', 'meeting')" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
+                    draftCards.push(html`
+                        <div style="${html.raw(CARD)} border-left:4px solid #CBD5E1;" onclick="viewApproval('${data.id}', 'meeting')" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
                             <div>
                                 <div style="font-weight:700; font-size:15px; color:var(--text-main);">${data.title}</div>
                                 <div style="font-size:12px; color:var(--text-sub); margin-top:3px;">${data.date}</div>
                             </div>
-                            <span style="${BADGE} background:#F1F5F9; color:#64748B;">임시저장</span>
-                        </div>`;
+                            <span style="${html.raw(BADGE)} background:#F1F5F9; color:#64748B;">임시저장</span>
+                        </div>`);
                 }
             } else {
-                hasOfficial = true;
-                listContainer.innerHTML += `
-                    <div style="${CARD} border-left:4px solid #10B981;" onclick="viewApproval('${data.id}', 'meeting')" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
+                officialCards.push(html`
+                    <div style="${html.raw(CARD)} border-left:4px solid #10B981;" onclick="viewApproval('${data.id}', 'meeting')" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
                         <div>
                             <div style="font-weight:700; font-size:15px; color:var(--text-main);">${data.title}</div>
                             <div style="font-size:12px; color:var(--text-sub); margin-top:4px;">${data.date}</div>
                         </div>
-                        <span style="${BADGE} background:#D1FAE5; color:#065F46;">공유됨</span>
-                    </div>`;
+                        <span style="${html.raw(BADGE)} background:#D1FAE5; color:#065F46;">공유됨</span>
+                    </div>`);
             }
         });
+        const hasOfficial = officialCards.length > 0;
+        const hasDraft    = draftCards.length > 0;
+        if (hasOfficial) listContainer.innerHTML  = html`${officialCards}`;
+        if (hasDraft)    draftContainer.innerHTML = html`${draftCards}`;
 
-        if (!hasOfficial) listContainer.innerHTML  = '<p style="text-align:center; color:var(--text-sub); padding:30px;">등록된 회의록이 없습니다.</p>';
-        if (!hasDraft)    draftContainer.innerHTML = '<p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 회의록이 없습니다.</p>';
+        if (!hasOfficial) listContainer.innerHTML  = html`<p style="text-align:center; color:var(--text-sub); padding:30px;">등록된 회의록이 없습니다.</p>`;
+        if (!hasDraft)    draftContainer.innerHTML = html`<p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 회의록이 없습니다.</p>`;
 
         if (state.currentUserRole !== 'manager') {
             document.getElementById('meetDraftSection').style.display = 'none';
