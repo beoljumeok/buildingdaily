@@ -1,24 +1,53 @@
 import { state } from '../store.js';
-import { db, auth, storage } from '../api/firebase.js';
+import { db, auth, storage, aptCol } from '../api/firebase.js';
 import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { clearLocalStorageDraft } from './drafts.js';
 
 // ============================================
 // 기안서 항목 관리
 // ============================================
-function addDocItem(label, value) {
-    label = label || ''; value = value || '';
+function isDocAmountLabel(label) {
+    return String(label || '').replace(/\s/g, '').includes('금액');
+}
+
+function syncDocItemVatOption(row) {
+    if (!row) return;
+    const labelInput = row.querySelector('.doc-item-label');
+    const vatWrap = row.querySelector('.doc-item-vat-wrap');
+    const vatCheckbox = row.querySelector('.doc-item-vat-separate');
+    if (!labelInput || !vatWrap || !vatCheckbox) return;
+
+    const showVat = isDocAmountLabel(labelInput.value);
+    // 정렬 유지 위해 display 대신 visibility 토글 (auto 칼럼 폭 보존 → X 버튼 위치 일관)
+    vatWrap.style.visibility = showVat ? 'visible' : 'hidden';
+    if (!showVat) vatCheckbox.checked = false;
+}
+
+function addDocItem(label, value, vatSeparate) {
+    label = label || '';
+    value = value || '';
+    vatSeparate = vatSeparate === true;
     const list = document.getElementById('docItemList');
     const row = document.createElement('div');
     row.className = 'doc-item-row';
-    row.style.cssText = 'display:grid; grid-template-columns:1fr 2fr 36px; gap:8px; align-items:center; margin-bottom:4px;';
+    row.style.cssText = 'display:grid; grid-template-columns:minmax(160px,1fr) minmax(220px,2fr) auto 36px; gap:8px; align-items:center; margin-bottom:4px;';
     row.innerHTML =
-        '<input class="doc-item-label" type="text" placeholder="항목명 (예: 계정과목)" value="' + label + '" style="padding:16px; border:1.5px solid var(--border); border-radius:12px; font-size:16px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
-        '<input class="doc-item-value" type="text" placeholder="내용 (예: 수선유지비)" value="' + value + '" style="padding:16px; border:1.5px solid var(--border); border-radius:12px; font-size:16px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
-        '<button type="button" onclick="this.closest(\'.doc-item-row\').remove()" style="background:var(--danger-light); color:var(--danger); border:none; border-radius:8px; width:36px; height:36px; cursor:pointer; font-size:16px; font-weight:bold;">✕</button>';
+        '<input class="doc-item-label" type="text" placeholder="항목명 (예: 계정과목)" value="' + escHtml(label) + '" style="padding:16px; border:1.5px solid var(--border); border-radius:12px; font-size:16px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
+        '<input class="doc-item-value" type="text" placeholder="내용 (예: 수선유지비)" value="' + escHtml(value) + '" style="padding:16px; border:1.5px solid var(--border); border-radius:12px; font-size:16px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
+        '<label class="doc-item-vat-wrap" style="display:flex; visibility:hidden; align-items:center; gap:6px; white-space:nowrap; padding:0 8px; height:40px; font-size:13px; font-weight:700; color:#4E5968; cursor:pointer;">' +
+            '<input class="doc-item-vat-separate" type="checkbox" ' + (vatSeparate ? 'checked ' : '') + 'style="width:16px; height:16px; margin:0; accent-color:#3182F6;">' +
+            'VAT 별도' +
+        '</label>' +
+        '<button type="button" data-action="removeClosestRow" data-target=".doc-item-row" style="background:var(--danger-light); color:var(--danger); border:none; border-radius:8px; width:36px; height:36px; cursor:pointer; font-size:16px; font-weight:bold;">✕</button>';
+    const labelInput = row.querySelector('.doc-item-label');
+    if (labelInput) {
+        labelInput.addEventListener('input', () => syncDocItemVatOption(row));
+    }
+    syncDocItemVatOption(row);
     list.appendChild(row);
 }
 
@@ -30,17 +59,21 @@ function addDocTableRow(name, amt, note, highlight) {
     row.style.cssText = 'display:grid; grid-template-columns:60px 1fr 1fr 1fr 40px; gap:6px; align-items:center;';
     row.innerHTML =
         '<input type="checkbox" class="doc-tbl-highlight" ' + (highlight ? 'checked' : '') + ' style="width:20px; height:20px; margin:auto;">' +
-        '<input class="doc-tbl-name" type="text" placeholder="업체명" value="' + name + '" style="padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
-        '<input class="doc-tbl-amt" type="text" placeholder="금액" value="' + amt + '" style="padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
-        '<input class="doc-tbl-note" type="text" placeholder="비고" value="' + note + '" style="padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
-        '<button type="button" onclick="this.closest(\'.doc-table-row\').remove()" style="background:var(--danger-light); color:var(--danger); border:none; border-radius:8px; width:36px; height:36px; cursor:pointer; font-size:14px; font-weight:bold;">✕</button>';
+        '<input class="doc-tbl-name" type="text" placeholder="업체명" value="' + escHtml(name) + '" style="padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
+        '<input class="doc-tbl-amt" type="text" placeholder="금액" value="' + escHtml(amt) + '" style="padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
+        '<input class="doc-tbl-note" type="text" placeholder="비고" value="' + escHtml(note) + '" style="padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
+        '<button type="button" data-action="removeClosestRow" data-target=".doc-table-row" style="background:var(--danger-light); color:var(--danger); border:none; border-radius:8px; width:36px; height:36px; cursor:pointer; font-size:14px; font-weight:bold;">✕</button>';
     list.appendChild(row);
 }
 
 function getDocItemsData() {
     const items = [];
     document.querySelectorAll('#docItemList .doc-item-row').forEach(function(row) {
-        items.push({ label: row.querySelector('.doc-item-label').value, value: row.querySelector('.doc-item-value').value });
+        items.push({
+            label: row.querySelector('.doc-item-label').value,
+            value: row.querySelector('.doc-item-value').value,
+            vatSeparate: !!row.querySelector('.doc-item-vat-separate')?.checked
+        });
     });
     return items;
 }
@@ -56,13 +89,33 @@ function getDocTableData() {
 function restoreDocItems(items) {
     if(!items) return;
     document.getElementById('docItemList').innerHTML = '';
-    items.forEach(function(it) { addDocItem(it.label, it.value); });
+    items.forEach(function(it) { addDocItem(it.label, it.value, it.vatSeparate); });
 }
 
 function restoreDocTable(rows) {
     if(!rows) return;
     document.getElementById('docTableList').innerHTML = '';
     rows.forEach(function(r) { addDocTableRow(r.name, r.amt, r.note, r.highlight); });
+}
+
+// 공문 기안서 form 복원 (rawData → 작성 폼 채우기 + 탭 전환)
+// approvals.js 가 doc 내부 필드 이름을 모르도록 캡슐화
+function restoreDocFromRawData(rawData) {
+    if (!rawData) return;
+    document.getElementById('docDraftDate').value   = rawData.docDraftDate   || '';
+    document.getElementById('docDrafter').value     = rawData.docDrafter     || '관리소장';
+    document.getElementById('docExecuteDate').value = rawData.docExecuteDate || '';
+    document.getElementById('docNo').value          = rawData.docNo          || '';
+    document.getElementById('docTitle').value       = rawData.docTitle       || '';
+    document.getElementById('docPurpose').value     = rawData.docPurpose     || '';
+    document.getElementById('docRetention').value   = rawData.docRetention   || '5년';
+    document.getElementById('docAttach').value      = rawData.docAttach      || '';
+    restoreDocItems(rawData.docItems);
+    restoreDocTable(rawData.docTableRows);
+
+    state.currentDocPhotos = rawData.docPhotos || [];
+    renderPhotos('doc');
+    changeTab('tab4', document.querySelector('.nav-item[data-tab="tab4"]'));
 }
 
 function updateDocNoPrefix() {
@@ -107,11 +160,12 @@ function generateHWPDoc() {
     itemRows.forEach((row) => {
         const label = row.querySelector('.doc-item-label').value.trim();
         let val = row.querySelector('.doc-item-value').value.trim();
+        const vatSeparate = !!row.querySelector('.doc-item-vat-separate')?.checked;
         if(label || val) {
             const pureLabel = label.replace(/\s/g, '');
             const pureLen = pureLabel.length;
             if(pureLen > maxLabelLen) maxLabelLen = pureLen;
-            items.push({ label, val, pureLabel, pureLen });
+            items.push({ label, val, pureLabel, pureLen, vatSeparate });
         }
     });
     
@@ -159,7 +213,7 @@ function generateHWPDoc() {
             const numVal = parseInt(item.val.replace(/[^0-9]/g, ''));
             if(!isNaN(numVal) && numVal > 0) {
                 // numToKorean/formatNumber 결과는 안전하게 생성한 문자열
-                valHtml = `일금${numToKorean(numVal)}원정(￦${formatNumber(numVal)})`;
+                valHtml = `일금${numToKorean(numVal)}원정(￦${formatNumber(numVal)})${item.vatSeparate ? ' vat별도' : ''}`;
             } else {
                 valHtml = escHtml(item.val);
             }
@@ -204,7 +258,7 @@ function generateHWPDoc() {
         attachedImagesHtml += `</div></div>`;
     }
 
-    const html = `
+    const previewHtml = `
         <div style="border: 2px solid #000; padding: 0; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; width: 100%; max-width: 210mm; height: calc(297mm - 20mm); margin: 0 auto; position: relative; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden;">
             <div style="text-align: center; font-size: 38px; font-weight: bold; letter-spacing: 30px; margin: 30px 0 20px 0; margin-left: 30px;">기 안 용 지</div>
             <table style="width: 100%; border-collapse: collapse; text-align: center; border-top: 2px solid #000; border-bottom: 2px solid #000; font-size: 15px;">
@@ -269,7 +323,7 @@ function generateHWPDoc() {
         </div>
         ${attachedImagesHtml}
     `;
-    document.getElementById("docPreviewArea").innerHTML = html;
+    document.getElementById("docPreviewArea").innerHTML = previewHtml;
     
     // 승인 문서 수정 중이면 업데이트 버튼 표시
     if(window.editingApprovedDocId) {
@@ -312,7 +366,7 @@ function submitDoc(action, areaId, titleId) {
             }
 
             showLoading('저장 중...');
-            await db.collection("approvals").add({ 
+            await aptCol("approvals").add({ 
                 title: title, html: finalHtml, date: date, status: action,
                 vpStatus: '대기', presStatus: '대기', rawData: rawData,
                 timestamp: firebase.firestore.FieldValue.serverTimestamp() 
@@ -320,6 +374,11 @@ function submitDoc(action, areaId, titleId) {
             uiAlert(action === '임시저장' ? '임시저장 되었습니다.' : '결재권자에게 정상적으로 상신되었습니다.');
             state.currentDocPhotos = [];
             renderPhotos('doc');
+
+            // 승인본 편집 중 임시저장/신규 상신으로 빠져나간 경우에도 편집 상태 해제
+            window.editingApprovedDocId = null;
+            const updDocBtn = document.getElementById('updateApprovedDocBtn');
+            if (updDocBtn) updDocBtn.style.display = 'none';
         } catch (err) { uiAlert('오류가 발생했습니다: ' + err.message); } finally { hideLoading(); }
     });
 }
@@ -327,49 +386,104 @@ function submitDoc(action, areaId, titleId) {
 // 승인된 문서 업데이트 (재결재 없이)
 async function updateApprovedDoc() {
     if(!window.editingApprovedDocId) return uiAlert('수정 중인 승인 문서가 없습니다.');
-    
+
     const docHtml = document.getElementById('docPreviewArea').innerHTML;
     if(docHtml.includes("화면 렌더링' 버튼을 누르세요")) return uiAlert('문서 렌더링을 먼저 진행하십시오.');
-    
+
     const title = document.getElementById('docTitle').value || "제목 없음";
-    
-    let rawData = {
-        type: 'doc',
-        docDraftDate: document.getElementById('docDraftDate').value, 
-        docDrafter: document.getElementById('docDrafter').value,
-        docExecuteDate: document.getElementById('docExecuteDate').value, 
-        docNo: document.getElementById('docNo').value,
-        docTitle: document.getElementById('docTitle').value, 
-        docPurpose: document.getElementById('docPurpose').value,
-        docRetention: document.getElementById('docRetention').value,
-        docItems: getDocItemsData(), 
-        docTableRows: getDocTableData(),
-        docAttach: document.getElementById('docAttach').value, 
-        docPhotos: state.currentDocPhotos
-    };
 
     uiConfirm('승인된 문서를 업데이트하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:14px;">※ 결재 상태(최종 승인)는 유지됩니다.</span>', async () => {
-        showLoading('업데이트 중...');
+        showLoading('사진 업로드 중...');
         try {
-            await db.collection("approvals").doc(window.editingApprovedDocId).update({
+            // 사진을 Storage에 업로드 (신규 Base64 → URL)
+            const docPhotoUrls = await uploadPhotosToStorage(state.currentDocPhotos, 'approvals/doc');
+
+            // HTML 안의 Base64를 업로드된 URL로 치환 (Firestore 1MB 한도 초과 방지)
+            let finalHtml = docHtml;
+            for (let i = 0; i < state.currentDocPhotos.length; i++) {
+                if (state.currentDocPhotos[i].startsWith('data:') && docPhotoUrls[i]) {
+                    finalHtml = finalHtml.replaceAll(state.currentDocPhotos[i], docPhotoUrls[i]);
+                }
+            }
+
+            const rawData = {
+                type: 'doc',
+                docDraftDate: document.getElementById('docDraftDate').value,
+                docDrafter: document.getElementById('docDrafter').value,
+                docExecuteDate: document.getElementById('docExecuteDate').value,
+                docNo: document.getElementById('docNo').value,
+                docTitle: document.getElementById('docTitle').value,
+                docPurpose: document.getElementById('docPurpose').value,
+                docRetention: document.getElementById('docRetention').value,
+                docItems: getDocItemsData(),
+                docTableRows: getDocTableData(),
+                docAttach: document.getElementById('docAttach').value,
+                docPhotos: docPhotoUrls
+            };
+
+            showLoading('업데이트 중...');
+            await aptCol("approvals").doc(window.editingApprovedDocId).update({
                 title: title,
-                html: docHtml,
+                html: finalHtml,
                 rawData: rawData
             });
-            
+
             uiToast('문서가 성공적으로 업데이트되었습니다.');
-            
+
             // 초기화
             window.editingApprovedDocId = null;
             document.getElementById('updateApprovedDocBtn').style.display = 'none';
             state.currentDocPhotos = [];
             renderPhotos('doc');
-        } catch (err) { 
-            uiAlert('오류가 발생했습니다: ' + err.message); 
-        } finally { 
-            hideLoading(); 
+        } catch (err) {
+            uiAlert('오류가 발생했습니다: ' + err.message);
+        } finally {
+            hideLoading();
         }
     });
 }
 
-export { addDocItem, addDocTableRow, getDocItemsData, getDocTableData, restoreDocItems, restoreDocTable, updateDocNoPrefix, generateHWPDoc, submitDoc, updateApprovedDoc };
+// 작성 폼 전체 초기화 (사용자 명시 클릭 시에만)
+function resetDocForm() {
+    uiConfirm('작성 중인 기안서 내용을 모두 초기화하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:13px;">※ 임시저장 데이터도 함께 삭제됩니다.</span>', () => {
+        // 기본 입력 필드
+        const todayStr = getTodayStr();
+        document.getElementById('docDraftDate').value   = todayStr;
+        document.getElementById('docDrafter').value     = '관리소장';
+        document.getElementById('docExecuteDate').value = '';
+        document.getElementById('docNo').value          = '';
+        document.getElementById('docTitle').value       = '';
+        document.getElementById('docPurpose').value     = '';
+        document.getElementById('docRetention').value   = '5년';
+        document.getElementById('docAttach').value      = '';
+
+        // -아래- 항목 기본값으로 리셋
+        document.getElementById('docItemList').innerHTML = '';
+        addDocItem('계정과목', '');
+        addDocItem('금    액', '');
+        addDocItem('입 금 처', '');
+
+        // 비교견적 테이블 비움
+        document.getElementById('docTableList').innerHTML = '';
+
+        // 사진 비움
+        state.currentDocPhotos = [];
+        renderPhotos('doc');
+
+        // 미리보기 영역 기본 안내문 복원
+        const preview = document.getElementById('docPreviewArea');
+        if (preview) preview.innerHTML = '<p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 \'문서 화면 렌더링\' 버튼을 누르세요.</p>';
+
+        // 승인본 편집 상태 해제
+        window.editingApprovedDocId = null;
+        const updBtn = document.getElementById('updateApprovedDocBtn');
+        if (updBtn) updBtn.style.display = 'none';
+
+        // localStorage 초안 삭제
+        clearLocalStorageDraft('doc');
+
+        uiToast('초기화되었습니다.');
+    });
+}
+
+export { addDocItem, addDocTableRow, getDocItemsData, getDocTableData, restoreDocItems, restoreDocTable, restoreDocFromRawData, updateDocNoPrefix, generateHWPDoc, submitDoc, updateApprovedDoc, resetDocForm };

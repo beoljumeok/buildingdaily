@@ -1,18 +1,19 @@
 import { state } from '../store.js';
-import { db, auth, storage } from '../api/firebase.js';
+import { db, auth, storage, aptCol } from '../api/firebase.js';
 import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { clearLocalStorageDraft } from './drafts.js';
+import { setSubscription } from '../subscriptions.js';
 
 // ============================================
 // 회의 유형 토글
 // ============================================
-window._meetType = 'regular';
+let _meetType = 'regular';
 function setMeetType(type) {
-    window._meetType = type;
+    _meetType = type;
     const btnR = document.getElementById('meetTypeRegular');
     const btnT = document.getElementById('meetTypeTemp');
     const regularSec = document.getElementById('meetRegularSection');
@@ -54,7 +55,7 @@ function formatAccInput(el) {
 
 // 콤마 제거하고 숫자 반환
 function parseAccValue(el) {
-    return Number(el.value.replace(/,/g, '')) || 0;
+    return Number(el.value.replace(/[^\d]/g, '')) || 0;
 }
 
 function calcAcc() {
@@ -117,7 +118,7 @@ function generateMeetDoc() {
     const mm = dateVal ? dateVal.split('-')[1] : "MM";
     const dd = dateVal ? dateVal.split('-')[2] : "DD";
     
-    const isTemp = (window._meetType === 'temp');
+    const isTemp = (_meetType === 'temp');
     const docTitle = isTemp ? `${yyyy}년 ${mm}월 임시 회의록` : `${yyyy}년 ${mm}월 정기운영 회의록`;
 
     const meetDateStr = dateVal ? `${yyyy}년 ${mm}월 ${dd}일` : "";
@@ -320,7 +321,7 @@ function submitMeeting(action) {
             const meetPhotoUrls = await uploadPhotosToStorage(state.currentMeetPhotos, 'meetings');
             
             let rawData = {
-                type: 'meet', meetType: window._meetType || 'regular', meetDate: document.getElementById('meetDate').value,
+                type: 'meet', meetType: _meetType || 'regular', meetDate: document.getElementById('meetDate').value,
                 meetTime: document.getElementById('meetTime').value, meetPlace: document.getElementById('meetPlace').value,
                 agendaTitle: document.getElementById('agendaTitle').value, lastMonthReport: document.getElementById('lastMonthReport').value,
                 thisMonthResolution: document.getElementById('thisMonthResolution').value,
@@ -347,13 +348,13 @@ function submitMeeting(action) {
 
             showLoading('저장 중...');
             if (state.editingMeetId) {
-                await db.collection("meetings").doc(state.editingMeetId).update({ 
+                await aptCol("meetings").doc(state.editingMeetId).update({ 
                     title: title, html: finalHtml, date: date, status: action, rawData: rawData,
                     timestamp: firebase.firestore.FieldValue.serverTimestamp() 
                 });
                 state.editingMeetId = null;
             } else {
-                await db.collection("meetings").add({ 
+                await aptCol("meetings").add({ 
                     title: title, html: finalHtml, date: date, status: action, rawData: rawData,
                     timestamp: firebase.firestore.FieldValue.serverTimestamp() 
                 });
@@ -369,17 +370,11 @@ function submitMeeting(action) {
 // ============================================
 // 회의록 로드
 // ============================================
-state.meetingsUnsubscribe = null;
-
 function loadMeetings() {
-    if (state.meetingsUnsubscribe) {
-        state.meetingsUnsubscribe();
-    }
-
     const BADGE = 'padding:5px 12px; border-radius:20px; font-size:12px; font-weight:700; white-space:nowrap;';
     const CARD  = 'padding:16px 20px; background:var(--surface); border:1px solid var(--border); border-radius:12px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; transition:box-shadow 0.15s;';
 
-    state.meetingsUnsubscribe = db.collection("meetings").orderBy("timestamp", "desc").onSnapshot(snapshot => {
+    setSubscription('meetings', aptCol("meetings").orderBy("timestamp", "desc").onSnapshot(snapshot => {
         state.meetingsData = [];
         const listContainer  = document.getElementById('meetHistoryListContainer');
         const draftContainer = document.getElementById('meetDraftListContainer');
@@ -396,7 +391,7 @@ function loadMeetings() {
             if (data.status === '임시저장') {
                 if (state.currentUserRole === 'manager') {
                     draftCards.push(html`
-                        <div style="${html.raw(CARD)} border-left:4px solid #CBD5E1;" onclick="viewApproval('${data.id}', 'meeting')" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
+                        <div style="${html.raw(CARD)} border-left:4px solid #CBD5E1;" data-action="viewApproval" data-id="${data.id}" data-type="meeting" class="card-hover-shadow">
                             <div>
                                 <div style="font-weight:700; font-size:15px; color:var(--text-main);">${data.title}</div>
                                 <div style="font-size:12px; color:var(--text-sub); margin-top:3px;">${data.date}</div>
@@ -406,7 +401,7 @@ function loadMeetings() {
                 }
             } else {
                 officialCards.push(html`
-                    <div style="${html.raw(CARD)} border-left:4px solid #10B981;" onclick="viewApproval('${data.id}', 'meeting')" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
+                    <div style="${html.raw(CARD)} border-left:4px solid #10B981;" data-action="viewApproval" data-id="${data.id}" data-type="meeting" class="card-hover-shadow">
                         <div>
                             <div style="font-weight:700; font-size:15px; color:var(--text-main);">${data.title}</div>
                             <div style="font-size:12px; color:var(--text-sub); margin-top:4px;">${data.date}</div>
@@ -423,9 +418,24 @@ function loadMeetings() {
         if (!hasOfficial) listContainer.innerHTML  = html`<p style="text-align:center; color:var(--text-sub); padding:30px;">등록된 회의록이 없습니다.</p>`;
         if (!hasDraft)    draftContainer.innerHTML = html`<p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 회의록이 없습니다.</p>`;
 
-        if (state.currentUserRole !== 'manager') {
-            document.getElementById('meetDraftSection').style.display = 'none';
+        const draftSection = document.getElementById('meetDraftSection');
+        if (draftSection) {
+            draftSection.style.display = (state.currentUserRole === 'manager') ? 'block' : 'none';
         }
+    }));
+}
+
+function publishMeetingDraft(id) {
+    uiConfirm('임시저장된 회의록을 최종 저장하여 관리단과 공유하시겠습니까?', async () => {
+        showLoading('공유 중...');
+        try {
+            await aptCol("meetings").doc(id).update({
+                status: '최종저장',
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            document.getElementById('meetViewArea').style.display = 'none';
+            uiToast('회의록이 관리단과 공유되었습니다.');
+        } catch (err) { uiAlert('오류 발생: ' + err.message); } finally { hideLoading(); }
     });
 }
 
@@ -433,7 +443,7 @@ function deleteMeeting(id) {
     uiConfirm('해당 회의록을 삭제하시겠습니까?', async () => {
         showLoading('삭제 중...');
         try {
-            await db.collection("meetings").doc(id).delete();
+            await aptCol("meetings").doc(id).delete();
             document.getElementById('meetViewArea').style.display = 'none';
         } catch (err) { uiAlert('오류 발생: ' + err.message); } finally { hideLoading(); }
     });
@@ -541,4 +551,45 @@ async function aiRefineMeet(targetId) {
     } catch (err) { uiAlert(err.message); } finally { hideLoading(); }
 }
 
-export { setMeetType, formatAccInput, parseAccValue, calcAcc, getAccVal, loadLogToTarget, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, loadDraftMeet, editMeeting, aiRefineMeet };
+// 회의록 작성 폼 전체 초기화
+function resetMeetForm() {
+    uiConfirm('작성 중인 회의록 내용을 모두 초기화하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:13px;">※ 임시저장 데이터도 함께 삭제됩니다.</span>', () => {
+        // 회의 유형: 기본 정기회의로
+        setMeetType('regular');
+
+        // 기본 정보
+        document.getElementById('meetDate').value     = '';
+        document.getElementById('meetTime').value     = '18:00';
+        document.getElementById('meetPlace').value    = '관리실';
+        document.getElementById('agendaTitle').value  = '';
+
+        // 본문
+        document.getElementById('lastMonthReport').value     = '';
+        document.getElementById('thisMonthResolution').value = '';
+
+        // 회계 입력 모두 비우고 합계 재계산
+        const accIds = [
+            'inc1_cur','inc2_cur','inc3_cur','inc4_cur','inc5_cur','inc6_cur',
+            'inc1_acc','inc2_acc','inc3_acc','inc4_acc','inc5_acc','inc6_acc',
+            'exp1_cur','exp2_cur','exp3_cur','exp4_cur',
+            'exp1_acc','exp2_acc','exp3_acc','exp4_acc'
+        ];
+        accIds.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        calcAcc();
+
+        // 사진 비움
+        state.currentMeetPhotos = [];
+        renderPhotos('meet');
+
+        // 미리보기 영역 안내문 복원
+        const preview = document.getElementById('meetPreviewArea');
+        if (preview) preview.innerHTML = '<p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 \'화면 렌더링\' 버튼을 누르세요.</p>';
+
+        // localStorage 초안 삭제
+        clearLocalStorageDraft('meet');
+
+        uiToast('초기화되었습니다.');
+    });
+}
+
+export { setMeetType, formatAccInput, parseAccValue, calcAcc, getAccVal, loadLogToTarget, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, publishMeetingDraft, loadDraftMeet, editMeeting, aiRefineMeet, resetMeetForm };

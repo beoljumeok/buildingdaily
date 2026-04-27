@@ -13,9 +13,9 @@ import * as text from './utils/text.js';
 import * as authMod from './features/auth.js?v=2';
 import * as drafts from './features/drafts.js';
 import * as tags from './features/tags.js?v=2';
-import * as cal from './features/calendar.js';
+import * as cal from './features/calendar.js?v=4';
 import * as wl from './features/worklog.js';
-import * as comp from './features/complaints.js?v=3';
+import * as comp from './features/complaints.js?v=4';
 import * as ph from './features/photos.js';
 import * as docs from './features/docs.js?v=2';
 import * as meet from './features/meetings.js?v=3';
@@ -51,7 +51,10 @@ registerActions({
     doLogout: () => authMod.doLogout(),
     addSafetyCheck: () => dash.addSafetyCheck(),
     addMaintHistory: () => dash.addMaintHistory(),
+    openMaintWizard: () => dash.openMaintWizard(),
     cancelMaintEdit: () => dash.cancelMaintEdit(),
+    prevMaintStep: () => dash.prevMaintStep(),
+    nextMaintStep: () => dash.nextMaintStep(),
     moveMonth: (el) => cal.moveMonth(Number(el.dataset.delta || 0)),
     addEvent: () => cal.addEvent(),
     importEvents: () => cal.importEvents(),
@@ -71,16 +74,98 @@ registerActions({
     updateApprovedDoc: () => docs.updateApprovedDoc(),
     previewExpDoc: () => exp.previewExpDoc(),
     submitExpDoc: (el) => exp.submitExpDoc(el.dataset.status),
+    updateApprovedExp: () => exp.updateApprovedExp(),
     setMeetType: (el) => meet.setMeetType(el.dataset.type),
     aiRefineMeet: (el) => meet.aiRefineMeet(el.dataset.target),
     loadLogToTarget: (el) => meet.loadLogToTarget(el.dataset.target),
     generateMeetDoc: () => meet.generateMeetDoc(),
     submitMeeting: (el) => meet.submitMeeting(el.dataset.status),
+    resetDocForm: () => docs.resetDocForm(),
+    resetMeetForm: () => meet.resetMeetForm(),
     hideElement: (el) => {
         const target = document.getElementById(el.dataset.target || '');
         if (target) target.style.display = 'none';
     },
-});
+
+    // --- 이미지 / 사진 공용 ---
+    openImageViewer: (el) => {
+        // <img data-action="openImageViewer"> 에서 자신의 src 사용
+        const src = el.dataset.src || el.getAttribute('src') || '';
+        if (src) dom.openImageViewer(src);
+    },
+    removePhoto: (el) => ph.removePhoto(el.dataset.kind, Number(el.dataset.idx)),
+    movePhoto: (el) => ph.movePhoto(el.dataset.kind, Number(el.dataset.idx), Number(el.dataset.delta)),
+
+    // --- worklog ---
+    editLogFromList: (el) => wl.editLogFromList(el.dataset.date),
+    deleteLogEntry: (el) => wl.deleteLogEntry(el.dataset.id),
+    toggleLogMore: (el) => wl.toggleLogMore(el.dataset.id, el),
+
+    // --- expenses ---
+    removeExpPhoto: (el) => exp.removeExpPhoto(Number(el.dataset.idx)),
+
+    // --- calendar ---
+    selectDate: (el) => cal.selectDate(el.dataset.date),
+    openEventModal: (el, ev) => { ev.stopPropagation(); cal.openEventModal(el.dataset.id); },
+    deleteEvent: (el) => cal.deleteEvent(el.dataset.id),
+
+    // --- docs (행 삭제 공용) ---
+    removeClosestRow: (el) => {
+        const sel = el.dataset.target;
+        const row = sel ? el.closest(sel) : null;
+        if (row) row.remove();
+    },
+
+    // --- approvals ---
+    viewApproval: (el) => appr.viewApproval(el.dataset.id, el.dataset.type || 'approval'),
+    updateApprovalStatus: (el) => appr.updateApprovalStatus(el.dataset.id, el.dataset.status),
+    editRejectedApproval: (el) => appr.editRejectedApproval(el.dataset.id),
+    deleteApproval: (el) => appr.deleteApproval(el.dataset.id),
+    printApproval: () => appr.printApproval(),
+    removeEditPhoto: (el) => appr.removeEditPhoto(Number(el.dataset.idx)),
+    openEditPhotoInput: () => {
+        const input = document.getElementById('editPhotoInput');
+        if (input) input.click();
+    },
+    loadDraftDoc: (el) => appr.loadDraftDoc(el.dataset.id),
+
+    // --- meetings (approvals.js 에서도 호출) ---
+    editMeeting: (el) => meet.editMeeting(el.dataset.id),
+    deleteMeeting: (el) => meet.deleteMeeting(el.dataset.id),
+    publishMeetingDraft: (el) => meet.publishMeetingDraft(el.dataset.id),
+
+    // --- tags ---
+    toggleTag: (el) => tags.toggleTag(el.dataset.target, el.dataset.tag, el),
+    toggleLogTagFilter: (el) => tags.toggleLogTagFilter(el.dataset.tag, el),
+
+    // --- complaints ---
+    editComplaint: (el) => comp.editComplaint(el.dataset.id),
+    deleteComplaint: (el) => comp.deleteComplaint(el.dataset.id),
+    migrateOneWorkLog: (el) => comp.migrateOneWorkLog(el.dataset.id),
+    toggleShowAllDone: () => comp.toggleShowAllDone(),
+    complaintToggleDot: (el, ev) => {
+        ev.stopPropagation();
+        const { mode, id, next, idx } = el.dataset;
+        if (mode === 'legacy') comp.toggleLegacyResolved(id, next, Number(idx));
+        else if (mode === 'sub') comp.toggleComplaintSubResolved(id, next, Number(idx));
+        else comp.updateComplaintStatus(id, next);
+    },
+
+    // --- dashboard ---
+    resolveComplaintFromDash: (el) => dash.resolveComplaintFromDash(el.dataset.id),
+    editSafetyCheck: (el) => dash.editSafetyCheck(el.dataset.id),
+    deleteSafetyCheck: (el) => dash.deleteSafetyCheck(el.dataset.id),
+    completeSafetyCheck: (el) => dash.completeSafetyCheck(el.dataset.id),
+    reopenSafetyCheck: (el) => dash.reopenSafetyCheck(el.dataset.id),
+    editMaintHistory: (el) => dash.editMaintHistory(el.dataset.id),
+    deleteMaintHistory: (el) => dash.deleteMaintHistory(el.dataset.id),
+    setMaintListTab: (el) => dash.setMaintListTab(el.dataset.view),
+    removeMaintFile: (el) => dash.removeMaintFile(Number(el.dataset.idx)),
+    toggleMaintReasonTag: (el) => dash.toggleMaintReasonTag(el.dataset.reason, el),
+    removeMaintPhoto: (el) => dash.removeMaintPhoto(el.dataset.kind, Number(el.dataset.idx)),
+    toggleMaintCardDetail: (el) => dash.toggleMaintCardDetail(el.dataset.id),
+    applyMaintVendor: (el) => dash.applyMaintVendor(el.dataset.company),
+  });
 
 registerAction('changeTab', (el) => {
     const tabId = el.dataset.tab;
@@ -110,8 +195,23 @@ function bindStaticEvents() {
     bind('loginPass', 'keydown', (event) => {
         if (event.key === 'Enter') authMod.doLogin();
     });
-    bind('maintAmt', 'input', (event) => meet.formatAccInput(event.currentTarget));
+    // 보수이력 금액 입력: '원' 접미어를 input마다 재추가하지 않고 focus/blur로 처리
+    // → 끝의 '원'을 백스페이스로 지울 수 있도록 함
+    bind('maintAmt', 'focus', (event) => {
+        const el = event.currentTarget;
+        if (el.value.endsWith('원')) el.value = el.value.slice(0, -1);
+    });
+    bind('maintAmt', 'input', (event) => {
+        meet.formatAccInput(event.currentTarget);
+    });
+    bind('maintAmt', 'blur', (event) => {
+        const el = event.currentTarget;
+        if (el.value && !el.value.endsWith('원')) el.value += '원';
+    });
     bind('maintFiles', 'change', (event) => dash.handleMaintFiles(event.currentTarget));
+    bind('maintBeforePhotos', 'change', (event) => dash.handleMaintPhotoFiles(event.currentTarget, 'before'));
+    bind('maintAfterPhotos', 'change', (event) => dash.handleMaintPhotoFiles(event.currentTarget, 'after'));
+    bind('maintCompany', 'input', () => dash.renderMaintVendorHistory());
     bind('logDate', 'change', () => wl.checkExistingLog());
     bind('logContent', 'focus', (event) => text.initHyphen(event.currentTarget));
     bind('logContent', 'keydown', (event) => text.handleKeydownHyphen(event));
@@ -169,25 +269,9 @@ window.addEventListener('load', function() {
     docs.addDocItem('금    액', '');
     docs.addDocItem('입 금 처', '');
 
-    // events 리스너는 로그인 후 auth 상태 변경 시 설정 (권한 문제 방지)
-    // 로그아웃 → 재로그인 시 리스너 중복 생성 방지를 위해 구독 해제 변수 관리
-    let eventsUnsub = null;
-    auth.onAuthStateChanged(user => {
-        if (eventsUnsub) { eventsUnsub(); eventsUnsub = null; }
-        if (user) {
-            eventsUnsub = db.collection("events").onSnapshot(snapshot => {
-                state.eventsData = {};
-                snapshot.forEach(doc => {
-                    const data = doc.data();
-                    if(!state.eventsData[data.date]) state.eventsData[data.date] = [];
-                    state.eventsData[data.date].push({id: doc.id, text: data.text});
-                });
-                if(document.getElementById('mainDashboard').style.display === 'flex') {
-                    cal.renderCalendar();
-                }
-            }, err => console.error('events 로드 오류:', err));
-        }
-    });
+    // events 구독은 auth.js doLogin 내부에서 loadEvents() 호출로 관리됨
+
+    // 로그인 input Enter 키 처리는 bindStaticEvents() 의 'loginPass' keydown 등록으로 일원화됨
 
     // localStorage에서 임시 데이터 복구
     drafts.restoreFromLocalStorage();

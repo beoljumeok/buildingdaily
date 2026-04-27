@@ -51,6 +51,9 @@ function autoSaveToLocalStorage() {
 }
 
 function restoreFromLocalStorage() {
+    // 만료(24시간 초과) 초안 자동 정리 — 평문 잔존 시간 최소화
+    purgeExpiredDrafts();
+
     // 회의록 복구
     const meetDraft = localStorage.getItem('sample_meet_draft');
     if (meetDraft) {
@@ -59,7 +62,7 @@ function restoreFromLocalStorage() {
             const savedTime = new Date(data.savedAt);
             const now = new Date();
             const hoursDiff = (now - savedTime) / (1000 * 60 * 60);
-            
+
             // 24시간 이내 데이터만 복구 제안
             if (hoursDiff < 24 && (data.lastMonthReport || data.thisMonthResolution)) {
                 setTimeout(() => {
@@ -80,10 +83,37 @@ function restoreFromLocalStorage() {
     }
 }
 
+// 24시간 넘은 초안은 삭제 (앱 시작 시 호출)
+function purgeExpiredDrafts() {
+    const keys = ['sample_meet_draft', 'sample_doc_draft', 'sample_log_draft'];
+    const now = Date.now();
+    keys.forEach((key) => {
+        const raw = localStorage.getItem(key);
+        if (!raw) return;
+        try {
+            const data = JSON.parse(raw);
+            const savedAt = data.savedAt ? new Date(data.savedAt).getTime() : 0;
+            if (!savedAt || (now - savedAt) > 24 * 60 * 60 * 1000) {
+                localStorage.removeItem(key);
+            }
+        } catch (e) {
+            // 파싱 실패한 손상 데이터는 그냥 삭제
+            localStorage.removeItem(key);
+        }
+    });
+}
+
+// 로그아웃 시 모든 초안 삭제 (다른 사용자/공용 PC 보호)
+function clearAllDrafts() {
+    localStorage.removeItem('sample_meet_draft');
+    localStorage.removeItem('sample_doc_draft');
+    localStorage.removeItem('sample_log_draft');
+}
+
 function clearLocalStorageDraft(type) {
     if (type === 'meet') localStorage.removeItem('sample_meet_draft');
     else if (type === 'doc') localStorage.removeItem('sample_doc_draft');
     else if (type === 'log') localStorage.removeItem('sample_log_draft');
 }
 
-export { autoSaveToLocalStorage, restoreFromLocalStorage, clearLocalStorageDraft };
+export { autoSaveToLocalStorage, restoreFromLocalStorage, clearLocalStorageDraft, clearAllDrafts, purgeExpiredDrafts };

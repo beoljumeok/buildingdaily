@@ -1,5 +1,5 @@
 import { state } from '../store.js';
-import { db, auth, storage } from '../api/firebase.js';
+import { db, auth, storage, aptCol } from '../api/firebase.js';
 import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -7,13 +7,14 @@ import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsRe
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 
 import { renderComplaintCard, splitComplaintContent } from './complaints.js';
+import { setSubscription } from '../subscriptions.js';
 
 // ============================================
 // 업무일지 관련
 // ============================================
 async function checkExistingLog() {
     const date = document.getElementById('logDate').value;
-    const snapshot = await db.collection("workLogs").where("date", "==", date).limit(50).get();
+    const snapshot = await aptCol("workLogs").where("date", "==", date).limit(50).get();
     const btn = document.getElementById('btnSaveLog');
 
     if(!snapshot.empty) {
@@ -61,10 +62,10 @@ async function saveWorkLog() {
         };
 
         if(state.editingLogId) {
-            await db.collection("workLogs").doc(state.editingLogId).update(logDataObj);
+            await aptCol("workLogs").doc(state.editingLogId).update(logDataObj);
             uiToast('수정 내용이 저장되었습니다.');
         } else {
-            await db.collection("workLogs").add(logDataObj);
+            await aptCol("workLogs").add(logDataObj);
             uiToast('새 일지가 저장되었습니다.');
         }
 
@@ -87,14 +88,11 @@ function deleteLogEntry(id) {
     uiConfirm(`해당 업무 기록을 완전히 삭제하시겠습니까?`, async () => {
         showLoading('삭제 중...');
         try {
-            await db.collection("workLogs").doc(id).delete();
+            await aptCol("workLogs").doc(id).delete();
             checkExistingLog();
         } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
     });
 }
-
-// 리스너 해제용 변수
-state.logsUnsubscribe = null;
 
 function loadLogs() {
     // 월 레이블 초기화
@@ -112,23 +110,20 @@ function loadLogs() {
     // 로딩 중 스켈레톤 표시
     showSkeleton('logWorkContainer', 3);
 
-    // 기존 리스너 해제
-    if (state.logsUnsubscribe) {
-        state.logsUnsubscribe();
-    }
-
-    state.logsUnsubscribe = db.collection("workLogs")
+    // 구독 레지스트리에 등록 — 같은 이름 재호출 시 자동으로 이전 리스너 해제됨
+    setSubscription('logs', aptCol("workLogs")
         .where("date", ">=", startDate)
         .where("date", "<=", endDate)
         .orderBy("date", "desc")
         .limit(50)
         .onSnapshot(snapshot => {
-        state.logsData = [];
-        snapshot.forEach(doc => {
-            const data = doc.data(); data.id = doc.id; state.logsData.push(data);
-        });
-        renderLogsFiltered();
-    });
+            state.logsData = [];
+            snapshot.forEach(doc => {
+                const data = doc.data(); data.id = doc.id; state.logsData.push(data);
+            });
+            renderLogsFiltered();
+        })
+    );
 }
 
 function renderLogsFiltered() {
@@ -164,7 +159,7 @@ function renderLogsFiltered() {
     } else {
         const cards = filtered.map(data => {
             const photoHtml = (data.workPhotos || data.photos || []).map(p =>
-                html`<img src="${p}" style="width:90px; height:90px; object-fit:cover; margin-right:8px; border-radius:10px; cursor:pointer; border:1px solid var(--border);" onclick="openImageViewer(this.src)">`
+                html`<img src="${p}" style="width:90px; height:90px; object-fit:cover; margin-right:8px; border-radius:10px; cursor:pointer; border:1px solid var(--border);" data-action="openImageViewer">`
             );
 
             const tagHtml = renderTagChipsReadonly(data.tags || []);
@@ -179,15 +174,15 @@ function renderLogsFiltered() {
                 contentHtml = html`<div style="font-size:15px; line-height:1.6; margin-top:8px;">
                     ${preview}
                     <span id="logMore_${data.id}" style="display:none"><br>${rest}</span>
-                    <br><button class="log-expand-btn" onclick="toggleLogMore('${data.id}', this)">더 보기 ▾</button>
+                    <br><button class="log-expand-btn" data-action="toggleLogMore" data-id="${data.id}">더 보기 ▾</button>
                 </div>`;
             } else {
                 contentHtml = html`<div style="font-size:15px; line-height:1.6; margin-top:8px;">${nl2br(data.content)}</div>`;
             }
 
             return html`<div class="log-item">
-                <button class="btn-small btn-modify" onclick="editLogFromList('${data.date}')">수정</button>
-                <button class="btn-small btn-delete" onclick="deleteLogEntry('${data.id}')">삭제</button>
+                <button class="btn-small btn-modify" data-action="editLogFromList" data-date="${data.date}">수정</button>
+                <button class="btn-small btn-delete" data-action="deleteLogEntry" data-id="${data.id}">삭제</button>
                 <div class="log-date-row"><span class="log-date">${data.date}</span></div>
                 ${contentHtml}
                 <div class="photo-preview">${photoHtml}</div>
@@ -317,5 +312,8 @@ function onMonthInputChange() {
     updateMonthLabel();
     loadLogs();
 }
+
+// complaints.js 가 dispatch 하는 `logs:refresh` 이벤트 수신 — 순환 import 회피용
+document.addEventListener('logs:refresh', () => renderLogsFiltered());
 
 export { checkExistingLog, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange };

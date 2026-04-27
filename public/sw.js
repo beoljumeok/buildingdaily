@@ -1,9 +1,9 @@
-const CACHE_NAME = 'sample-v1';
+const CACHE_NAME = 'sample-v2';
 const ASSETS = [
     '/index.html',
     '/styles.css',
-    '/app.js',
-    '/config.js'
+    '/manifest.json'
+    // config.js 제외 — API 키 포함, 키 교체 시 즉시 반영돼야 함
 ];
 
 self.addEventListener('install', event => {
@@ -23,8 +23,9 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-    // API 호출과 Firebase는 캐시하지 않음
-    if (event.request.url.includes('googleapis.com') ||
+    // config.js, API 호출, Firebase는 항상 네트워크에서 가져옴 (캐시 금지)
+    if (event.request.url.includes('config.js') ||
+        event.request.url.includes('googleapis.com') ||
         event.request.url.includes('firebasestorage.app') ||
         event.request.url.includes('firebaseio.com')) {
         return;

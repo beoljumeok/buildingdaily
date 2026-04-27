@@ -1,31 +1,30 @@
 import { state } from '../store.js';
-import { db, auth, storage } from '../api/firebase.js';
+import { db, auth, storage, aptCol } from '../api/firebase.js';
 import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
-import { renderLogsFiltered } from './worklog.js';
+// NOTE: worklog.js 를 직접 import 하면 worklog ↔ complaints 순환 참조 발생.
+// 모아보기 리렌더는 CustomEvent 로 느슨하게 통지 (worklog.js 에서 리스너 등록).
+import { setSubscription } from '../subscriptions.js';
 
 function renderComplaintCard(card) {
     const isLegacy = card._legacy;
     // onclick 안의 ID 는 HTML 속성값이라 escHtml 로 충분 (따옴표 이스케이프)
     const actionBtns = isLegacy
-        ? html`<button class="btn-mini" onclick="migrateOneWorkLog('${card._realId}')">이관</button>`
-        : html`<button class="btn-mini" onclick="editComplaint('${card._id}')">수정</button>
-               <button class="btn-mini btn-mini-del" onclick="deleteComplaint('${card._id}')">삭제</button>`;
+        ? html`<button class="btn-mini" data-action="migrateOneWorkLog" data-id="${card._realId}">이관</button>`
+        : html`<button class="btn-mini" data-action="editComplaint" data-id="${card._id}">수정</button>
+               <button class="btn-mini btn-mini-del" data-action="deleteComplaint" data-id="${card._id}">삭제</button>`;
 
     const itemsHtml = card.subItems.map(s => {
         const nextStatus = s.done ? '처리중' : '완료';
-        const toggleFn = isLegacy
-            ? `toggleLegacyResolved('${escHtml(card._realId)}', '${nextStatus}', ${s.idx})`
-            : (card._multiSub
-                ? `toggleComplaintSubResolved('${escHtml(card._id)}', '${nextStatus}', ${s.idx})`
-                : `updateComplaintStatus('${escHtml(card._id)}', '${nextStatus}')`);
+        const mode = isLegacy ? 'legacy' : (card._multiSub ? 'sub' : 'single');
+        const refId = isLegacy ? card._realId : card._id;
         const text = (s.text || '').replace(/^[-•·\s]+/, '').replace(/\n+/g, ' ');
         return html`
             <div class="cl-row ${s.done ? 'cl-done' : ''}">
-                <span class="cl-dot ${s.done ? 'done' : ''}" role="checkbox" aria-checked="${s.done}" onclick="event.stopPropagation(); ${html.raw(toggleFn)}"></span>
+                <span class="cl-dot ${s.done ? 'done' : ''}" role="checkbox" aria-checked="${s.done}" data-action="complaintToggleDot" data-mode="${mode}" data-id="${refId}" data-next="${nextStatus}" data-idx="${s.idx}"></span>
                 <span class="cl-text">${text}</span>
             </div>`;
     });
@@ -69,7 +68,7 @@ async function toggleLegacyResolved(workLogId, newStatus, itemIdx) {
     const idx = parseInt(itemIdx, 10);
     showLoading('상태 변경 중...');
     try {
-        const ref = db.collection('workLogs').doc(workLogId);
+        const ref = aptCol('workLogs').doc(workLogId);
         const snap = await ref.get();
         if (!snap.exists) throw new Error('원본 없음');
         const d = snap.data();
@@ -83,7 +82,7 @@ async function toggleLegacyResolved(workLogId, newStatus, itemIdx) {
 
 // 한 workLog 문서를 여러 건의 complaints 문서로 분리 이관
 async function migrateOneWorkLog(workLogId) {
-    const ref = db.collection('workLogs').doc(workLogId);
+    const ref = aptCol('workLogs').doc(workLogId);
     const snap = await ref.get();
     if (!snap.exists) throw new Error('원본을 찾을 수 없습니다.');
     const d = snap.data();
@@ -97,7 +96,7 @@ async function migrateOneWorkLog(workLogId) {
     const batch = db.batch();
     finalItems.forEach((itemText, idx) => {
         const isResolved = resolvedIdx.includes(idx) || baseResolved;
-        const newRef = db.collection('complaints').doc();
+        const newRef = aptCol('complaints').doc();
         batch.set(newRef, {
             date: d.date || getTodayStr(),
             title: itemText.substring(0, 80) || '(제목 없음)',
@@ -135,7 +134,6 @@ async function migrateLegacyComplaint(workLogId) {
 
 // 레거시 민원 전체 로드 (workLogs.complaint 필드 기반, 기존 데이터)
 state.legacyComplaintsAll = [];
-state.legacyComplaintsUnsub = null;
 // 레거시 민원 텍스트를 개별 건으로 분리 ( - 로 시작하는 불렛 단위)
 function splitComplaintContent(text) {
     if (!text) return [];
@@ -187,8 +185,7 @@ function splitOnOuterDashes(str) {
 }
 
 function loadLegacyComplaintsAll() {
-    if (state.legacyComplaintsUnsub) state.legacyComplaintsUnsub();
-    state.legacyComplaintsUnsub = db.collection("workLogs").limit(50).onSnapshot(snap => {
+    setSubscription('legacyComplaints', aptCol("workLogs").limit(50).onSnapshot(snap => {
         state.legacyComplaintsAll = [];
         snap.forEach(doc => {
             const d = doc.data();
@@ -228,7 +225,7 @@ function loadLegacyComplaintsAll() {
             }
         }
         renderComplaints();
-    }, err => console.error('레거시 민원 로드 오류:', err));
+    }, err => console.error('레거시 민원 로드 오류:', err)));
 }
 
 // 전체 레거시 민원 일괄 이관 (각 항목은 개별 문서로 분리)
@@ -262,13 +259,12 @@ async function migrateAllLegacyComplaints() {
 }
 
 function loadComplaints() {
-    if (state.complaintsUnsubscribe) state.complaintsUnsubscribe();
     // 데이터 도착 전 스켈레톤
     showSkeleton('complaintListContainer', 3);
 
     // orderBy 없이 전체 로드 후 클라이언트 정렬
     // (orderBy("date") 쓰면 date 필드 없는 문서가 Firestore에서 제외되어 처리중 민원 누락 가능)
-    state.complaintsUnsubscribe = db.collection("complaints")
+    setSubscription('complaints', aptCol("complaints")
         .limit(200)
         .onSnapshot(snapshot => {
             state.complaintsData = [];
@@ -281,11 +277,14 @@ function loadComplaints() {
             state.complaintsData.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
             renderComplaints();
             // 모아보기에도 반영
-            if (document.getElementById('logComplaintContainer')) renderLogsFiltered();
+            if (document.getElementById('logComplaintContainer')) {
+                document.dispatchEvent(new CustomEvent('logs:refresh'));
+            }
         }, err => {
             // permission-denied는 로그아웃 시 정상 발생 → uiAlert 없이 로그만
             console.error('민원 로드 오류:', err);
-        });
+        })
+    );
 }
 
 function filterComplaints(filter, btn) {
@@ -411,9 +410,9 @@ function renderComplaints() {
 
     const olderCount  = olderDoneItems.length;
     const doneFooter  = showAll
-        ? html`<button class="done-toggle-btn" onclick="toggleShowAllDone()">최근만 보기 ▴</button>`
+        ? html`<button class="done-toggle-btn" data-action="toggleShowAllDone">최근만 보기 ▴</button>`
         : (olderCount > 0
-            ? html`<button class="done-toggle-btn" onclick="toggleShowAllDone()">이전 기록 더 보기 (${olderCount}건) ▾</button>`
+            ? html`<button class="done-toggle-btn" data-action="toggleShowAllDone">이전 기록 더 보기 (${olderCount}건) ▾</button>`
             : '');
 
     const doneLabel = showAll
@@ -447,25 +446,23 @@ function renderComplaintDateCard(group) {
     // 카드 우상단 액션: 레거시는 이관, 신규는 첫 민원 기준 수정/삭제
     let headerActions;
     if (isLegacy) {
-        headerActions = html`<button class="btn-mini" onclick="migrateOneWorkLog('${group._realId}')">이관</button>`;
+        headerActions = html`<button class="btn-mini" data-action="migrateOneWorkLog" data-id="${group._realId}">이관</button>`;
     } else {
         const first = group.items[0];
-        headerActions = html`<button class="btn-mini" onclick="editComplaint('${first._id}')">수정</button>
-                             <button class="btn-mini btn-mini-del" onclick="deleteComplaint('${first._id}')">삭제</button>`;
+        headerActions = html`<button class="btn-mini" data-action="editComplaint" data-id="${first._id}">수정</button>
+                             <button class="btn-mini btn-mini-del" data-action="deleteComplaint" data-id="${first._id}">삭제</button>`;
     }
 
     const itemsHtml = group.items.map(it => {
         const isDone = it.status === '완료';
         const nextStatus = isDone ? '처리중' : '완료';
-        const toggleFn = isLegacy
-            ? `toggleLegacyResolved('${escHtml(it._realId)}', '${nextStatus}', ${it._itemIdx})`
-            : (it._totalSubs > 1
-                ? `toggleComplaintSubResolved('${escHtml(it._id)}', '${nextStatus}', ${it._subIdx})`
-                : `updateComplaintStatus('${escHtml(it._id)}', '${nextStatus}')`);
+        const mode = isLegacy ? 'legacy' : (it._totalSubs > 1 ? 'sub' : 'single');
+        const refId = isLegacy ? it._realId : it._id;
+        const idx = isLegacy ? it._itemIdx : it._subIdx;
         const text = (it.text || '').replace(/\n+/g, ' ');
         return html`
             <div class="cl-row ${isDone ? 'cl-done' : ''}">
-                <span class="cl-dot ${isDone ? 'done' : ''}" role="checkbox" aria-checked="${isDone}" onclick="event.stopPropagation(); ${html.raw(toggleFn)}"></span>
+                <span class="cl-dot ${isDone ? 'done' : ''}" role="checkbox" aria-checked="${isDone}" data-action="complaintToggleDot" data-mode="${mode}" data-id="${refId}" data-next="${nextStatus}" data-idx="${idx}"></span>
                 <span class="cl-text">${text}</span>
             </div>`;
     });
@@ -485,7 +482,7 @@ function renderComplaintDateCard(group) {
         photos = orig?.photos || [];
     }
     const photosHtml = photos.length
-        ? html`<div class="photo-preview">${photos.map(p => html`<img src="${p}" style="width:90px;height:90px;object-fit:cover;margin-right:8px;border-radius:10px;cursor:pointer;border:1px solid var(--border);" onclick="openImageViewer(this.src)">`)}</div>`
+        ? html`<div class="photo-preview">${photos.map(p => html`<img src="${p}" style="width:90px;height:90px;object-fit:cover;margin-right:8px;border-radius:10px;cursor:pointer;border:1px solid var(--border);" data-action="openImageViewer">`)}</div>`
         : '';
 
     return html`
@@ -528,11 +525,11 @@ async function saveComplaint() {
         };
 
         if (state.editingComplaintId) {
-            await db.collection("complaints").doc(state.editingComplaintId).update(obj);
+            await aptCol("complaints").doc(state.editingComplaintId).update(obj);
             uiToast('민원이 수정되었습니다.');
         } else {
             obj.createdAt = firebase.firestore.FieldValue.serverTimestamp();
-            await db.collection("complaints").add(obj);
+            await aptCol("complaints").add(obj);
             uiToast('민원이 접수되었습니다.');
         }
         cancelComplaintEdit();
@@ -543,8 +540,13 @@ async function saveComplaint() {
 
 function editComplaint(id) {
     const c = state.complaintsData.find(x => x.id === id);
-    if (!c) return;
+    if (!c) { uiAlert('해당 민원을 찾을 수 없습니다.'); return; }
     state.editingComplaintId = id;
+
+    // 모아보기 등 다른 탭에서 수정 버튼을 눌렀을 때를 대비해 민원 등록 탭으로 전환
+    const navItem = document.querySelector('.nav-item[data-tab="tab9"]');
+    if (navItem) changeTab('tab9', navItem);
+
     document.getElementById('complaintDate').value = c.date || '';
     document.getElementById('complaintContent').value = c.content || '';
     document.getElementById('complaintStatus').value = c.status || '처리중';
@@ -576,7 +578,7 @@ function deleteComplaint(id) {
     uiConfirm('해당 민원을 완전히 삭제하시겠습니까?', async () => {
         showLoading('삭제 중...');
         try {
-            await db.collection("complaints").doc(id).delete();
+            await aptCol("complaints").doc(id).delete();
             if (state.editingComplaintId === id) cancelComplaintEdit();
         } catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
     });
@@ -599,7 +601,7 @@ async function updateComplaintStatus(id, newStatus) {
         } else {
             updateData.resolvedAt = firebase.firestore.FieldValue.delete();
         }
-        await db.collection("complaints").doc(id).update(updateData);
+        await aptCol("complaints").doc(id).update(updateData);
     } catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
 }
 
@@ -608,7 +610,7 @@ async function toggleComplaintSubResolved(id, newStatus, subIdx) {
     const idx = parseInt(subIdx, 10);
     showLoading('상태 변경 중...');
     try {
-        const ref = db.collection('complaints').doc(id);
+        const ref = aptCol('complaints').doc(id);
         const snap = await ref.get();
         if (!snap.exists) throw new Error('민원 없음');
         const d = snap.data();

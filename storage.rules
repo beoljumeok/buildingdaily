@@ -1,0 +1,26 @@
+rules_version = '2';
+
+// 단지ON Storage 보안 규칙
+// - 화이트리스트 3개 계정만 읽기/쓰기 허용 (Firestore와 동일)
+// - 파일 크기 20MB 제한 (압축된 이미지 보통 1~3MB, 첨부 PDF/HWP 10MB 미만 가정)
+// - contentType 검사는 HWP(MIME 표준 없음) 호환성 위해 생략
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read: if request.auth != null
+        && request.auth.token.email in [
+          'staff@example.com',
+          'chair@example.com',
+          'vice@example.com'
+        ];
+
+      allow write: if request.auth != null
+        && request.auth.token.email in [
+          'staff@example.com',
+          'chair@example.com',
+          'vice@example.com'
+        ]
+        && request.resource.size < 20 * 1024 * 1024;
+    }
+  }
+}

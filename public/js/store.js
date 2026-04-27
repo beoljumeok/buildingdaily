@@ -22,17 +22,19 @@ export const state = {
 
     complaintsData: [],
     currentComplaintFilter: 'all',
-    complaintsUnsubscribe: null,
 
     legacyComplaintsAll: [],
-    legacyComplaintsUnsub: null,
 
-    logsUnsubscribe: null,
-    approvalsUnsubscribe: null,
-    meetingsUnsubscribe: null,
+    // Firestore 구독 관리는 js/subscriptions.js 레지스트리(setSubscription/clearAllSubscriptions)로 일원화됨
 
-    dashboardUnsubscribes: [],
     currentMaintFiles: [],
+    currentMaintBeforePhotos: [],
+    currentMaintAfterPhotos: [],
+    selectedMaintReasonTags: [],
+    maintHistoryData: [],
+    currentMaintStep: 1,
+    currentMaintListTab: 'records',
+    expandedMaintIds: [],
 
     selectedLogTags: [],
     selectedComplaintTags: [],

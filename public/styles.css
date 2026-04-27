@@ -264,10 +264,7 @@ body {
     border: 1.5px solid #E2E8F0; border-radius: 12px;
     font-size: 15px; font-family: inherit; color: #0F172A;
     background: white; outline: none; transition: all 0.18s; font-weight: 600;
-    -webkit-text-security: disc;
-}
-.lp-pw-input.show-text {
-    -webkit-text-security: none;
+    /* 가림 처리는 input[type=password] 의 native 동작에 위임 (auth.js loginToggleEye 가 type 전환) */
 }
 .lp-pw-input:focus {
     border-color: #3B82F6; background: white;
@@ -848,6 +845,36 @@ textarea { resize: vertical; line-height: 1.6; }
 .btn-modify:hover { background: #d1e4fb; }
 
 /* ============================================
+   통합 액션 버튼 (법정점검/보수이력 등 카드 내부)
+   ============================================ */
+.act-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+    white-space: nowrap;
+}
+.act-btn--success { background: #ECFDF5; color: #065F46; border-color: #A7F3D0; }
+.act-btn--success:hover { background: #D1FAE5; }
+.act-btn--neutral { background: #F8FAFC; color: #475569; border-color: #E2E8F0; }
+.act-btn--neutral:hover { background: #F1F5F9; }
+.act-btn--modify { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
+.act-btn--modify:hover { background: #DBEAFE; }
+.act-btn--danger { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+.act-btn--danger:hover { background: #FEE2E2; }
+
+.act-group { display: inline-flex; gap: 6px; align-items: center; }
+
+/* ============================================
    사진 미리보기
    ============================================ */
 .photo-preview { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
@@ -1401,6 +1428,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .badge.red { background: var(--danger-light); color: var(--danger); }
 .badge.orange { background: #FFF4E6; color: #E67700; }
 .badge.gray { background: var(--bg); color: var(--text-sub); }
+.badge.green { background: #D1FAE5; color: #065F46; }
 
 .dash-complaint-card {
     background: var(--danger-light);
@@ -1777,4 +1805,38 @@ textarea { resize: vertical; line-height: 1.6; }
 }
 .card-complaint-done:hover {
     opacity: 1;
+}
+
+/* ============================================
+   인라인 onmouseover/onmouseout 이전용 호버 클래스
+   ============================================ */
+.card-hover-shadow {
+    transition: box-shadow 0.15s;
+}
+.card-hover-shadow:hover {
+    box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+}
+.circle-close-btn {
+    transition: background 0.15s, color 0.15s;
+}
+.circle-close-btn:hover {
+    background: #E2E8F0 !important;
+    color: #0F172A !important;
+}
+.event-delete-hover {
+    transition: background 0.15s;
+}
+.event-delete-hover:hover {
+    background: var(--danger-light, #FEE2E2) !important;
+}
+
+/* 전역 모달 수정/삭제/확인/취소 버튼 호버 */
+#modalCancel, #modalConfirm {
+    transition: background 0.15s, filter 0.15s;
+}
+#modalCancel:hover {
+    background: #E5E8EB !important;
+}
+#modalConfirm:hover {
+    filter: brightness(0.92);
 }

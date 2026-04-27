@@ -1,6 +1,7 @@
 import { initDashboardListeners } from './dashboard.js';
 import { initComplaintTab } from './complaints.js';
-import { renderCalendar } from './calendar.js';
+import { renderCalendar, loadEvents } from './calendar.js';
+import { clearAllSubscriptions } from '../subscriptions.js';
 import { loadLogs, checkExistingLog } from './worklog.js';
 import { loadApprovals } from './approvals.js';
 import { loadMeetings } from './meetings.js';
@@ -11,6 +12,7 @@ import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWith
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { clearAllDrafts } from './drafts.js';
 
 // 로그인 화면 — 프로필 카드 선택
 function loginPickCard(el) {
@@ -23,8 +25,9 @@ function loginPickCard(el) {
 // 로그인 화면 — 비밀번호 눈 토글
 function loginToggleEye(btn) {
     const input = btn.closest('.lp-pw-wrap').querySelector('.lp-pw-input');
-    const isShowing = input.classList.toggle('show-text');
-    btn.style.color = isShowing ? '#3B82F6' : '#CBD5E1';
+    const isShowing = input.type === 'text';
+    input.type = isShowing ? 'password' : 'text';
+    btn.style.color = isShowing ? '#CBD5E1' : '#3B82F6';
 }
 
 async function doLogin() {
@@ -59,7 +62,18 @@ async function doLogin() {
         }
         
         const userData = userDoc.data();
-        state.currentUserRole = userData.role;
+
+        // [Phase 1a 호환 매핑]
+        // 새 모델(role + title) → 기존 코드가 쓰던 옛날 role 키로 번역.
+        // 이렇게 두면 approvals.js 등 17곳의 'manager'/'vp'/'president' 비교가 그대로 동작.
+        // 추후 Phase 1c에서 코드 전면 리네임 시 이 블록 제거.
+        if (userData.role === 'staff') {
+            state.currentUserRole = 'manager';
+        } else if (userData.role === 'officer') {
+            state.currentUserRole = (userData.title === '회장') ? 'president' : 'vp';
+        } else {
+            state.currentUserRole = userData.role; // viewer 등 fallback
+        }
         
         // 로딩 숨기고 화면 먼저 보여주기
         hideLoading();
@@ -114,6 +128,7 @@ async function doLogin() {
         
         // 데이터 병렬 로드 (백그라운드)
         renderCalendar();
+        loadEvents();
         Promise.all([loadLogs(), loadApprovals(), loadMeetings(), checkExistingLog()])
             .catch(err => console.error('초기 데이터 로드 실패:', err));
 
@@ -145,12 +160,10 @@ function doLogout() {
     uiConfirm('로그아웃 하시겠습니까?', () => {
         // signOut 전에 모든 Firestore 리스너 해제
         // → 리스너가 살아있는 상태에서 auth가 만료되면 permission-denied 에러 uiAlert가 잠깐 뜨는 버그 방지
-        if (state.complaintsUnsubscribe)    { state.complaintsUnsubscribe();    state.complaintsUnsubscribe = null; }
-        if (state.legacyComplaintsUnsub)    { state.legacyComplaintsUnsub();    state.legacyComplaintsUnsub = null; }
-        if (state.logsUnsubscribe)          { state.logsUnsubscribe();          state.logsUnsubscribe = null; }
-        if (state.approvalsUnsubscribe)     { state.approvalsUnsubscribe();     state.approvalsUnsubscribe = null; }
-        if (state.meetingsUnsubscribe)      { state.meetingsUnsubscribe();      state.meetingsUnsubscribe = null; }
-        if (state.dashboardUnsubscribes)    { state.dashboardUnsubscribes.forEach(u => u()); state.dashboardUnsubscribes = []; }
+        clearAllSubscriptions();
+
+        // localStorage 초안 정리 (회의록/공문/업무일지 평문 잔존 방지)
+        clearAllDrafts();
 
         showLoading('로그아웃 중...');
         auth.signOut().then(() => location.reload());

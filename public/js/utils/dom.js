@@ -37,6 +37,15 @@ html.raw = function(s) {
     return { __html: String(s) };
 };
 
+/**
+ * 텍스트를 escape 한 뒤 \n → <br> 로 변환.
+ * html`...` 안에서 ${nl2br(text)} 로 쓰면 XSS 안전하면서 줄바꿈 유지.
+ */
+function nl2br(str) {
+    if (str == null) return { __html: '' };
+    return { __html: escHtml(String(str)).replace(/\n/g, '<br>') };
+}
+
 function _stringifyHtmlValue(v) {
     if (v == null || v === false) return '';
     // 안전 마커 (html`...` 의 결과 또는 html.raw)
@@ -63,14 +72,23 @@ function changeTab(tabId, el) {
 
 function uiAlert(msg) {
     document.getElementById('uiModalMsg').innerHTML = msg;
-    document.getElementById('modalCancel').style.display = 'none';
-    document.getElementById('modalConfirm').onclick = closeModal;
+    const cancelBtn = document.getElementById('modalCancel');
+    const confirmBtn = document.getElementById('modalConfirm');
+    cancelBtn.style.display = 'none';
+    cancelBtn.textContent = '취소';
+    confirmBtn.textContent = '확인';
+    confirmBtn.onclick = closeModal;
     document.getElementById('uiModal').style.display = 'flex';
 }
 function uiConfirm(msg, callback) {
     document.getElementById('uiModalMsg').innerHTML = msg;
-    document.getElementById('modalCancel').style.display = 'block';
-    document.getElementById('modalConfirm').onclick = () => { closeModal(); callback(); };
+    const cancelBtn = document.getElementById('modalCancel');
+    const confirmBtn = document.getElementById('modalConfirm');
+    cancelBtn.style.display = 'block';
+    cancelBtn.textContent = '취소';
+    cancelBtn.onclick = closeModal;
+    confirmBtn.textContent = '확인';
+    confirmBtn.onclick = () => { closeModal(); callback(); };
     document.getElementById('uiModal').style.display = 'flex';
 }
 function closeModal() { document.getElementById('uiModal').style.display = 'none'; }
@@ -130,4 +148,4 @@ function showSkeleton(containerId, count = 3) {
     el.innerHTML = card.repeat(count);
 }
 
-export { escHtml, html, changeTab, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, showSkeleton, uiToast, toggleSidebar };
+export { escHtml, html, nl2br, changeTab, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, showSkeleton, uiToast, toggleSidebar };

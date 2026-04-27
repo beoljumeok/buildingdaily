@@ -1,17 +1,17 @@
 import { state } from '../store.js';
-import { db, auth, storage } from '../api/firebase.js';
+import { db, auth, storage, aptCol } from '../api/firebase.js';
 import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
-import { renderExpPhotos } from './expenses.js';
-import { restoreDocItems, restoreDocTable } from './docs.js';
+import { restoreExpenseFromRawData } from './expenses.js';
+import { restoreDocFromRawData } from './docs.js';
+import { setSubscription } from '../subscriptions.js';
 
 // ============================================
 // 결재 관련
 // ============================================
-state.approvalsUnsubscribe = null;
 
 function sanitizeStoredHtml(html) {
     const template = document.createElement('template');
@@ -58,19 +58,16 @@ function setSanitizedHtml(elementId, html) {
 }
 
 function loadApprovals() {
-    if (state.approvalsUnsubscribe) {
-        state.approvalsUnsubscribe();
-    }
-
     const BADGE = 'padding:5px 12px; border-radius:20px; font-size:12px; font-weight:700; white-space:nowrap;';
     const CARD  = 'padding:16px 20px; background:var(--surface); border:1px solid var(--border); border-radius:12px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; transition:box-shadow 0.15s;';
 
-    state.approvalsUnsubscribe = db.collection("approvals").orderBy("timestamp", "desc").limit(50).onSnapshot(snapshot => {
+    setSubscription('approvals', aptCol("approvals").orderBy("timestamp", "desc").limit(50).onSnapshot(snapshot => {
         state.approvalsData = [];
         const listContainer  = document.getElementById('approvalListContainer');
         const draftContainer = document.getElementById('draftListContainer');
 
-        const officialCards = [];
+        const pendingCards = [];
+        const finalizedCards = [];
         const draftCards = [];
 
         snapshot.forEach(doc => {
@@ -79,7 +76,7 @@ function loadApprovals() {
             if (data.status === '임시저장') {
                 if (state.currentUserRole === 'manager') {
                     draftCards.push(html`
-                        <div style="${html.raw(CARD)} border-left:4px solid #CBD5E1;" onclick="viewApproval('${data.id}')" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
+                        <div style="${html.raw(CARD)} border-left:4px solid #CBD5E1;" data-action="viewApproval" data-id="${data.id}" class="card-hover-shadow">
                             <div>
                                 <div style="font-weight:700; font-size:15px; color:var(--text-main);">${data.title}</div>
                                 <div style="font-size:12px; color:var(--text-sub); margin-top:3px;">${data.date}</div>
@@ -122,24 +119,32 @@ function loadApprovals() {
                     borderColor = '#F59E0B'; badgeStyle = BADGE + 'background:#FEF3C7; color:#92400E;'; badgeText = '결재 대기중';
                 }
 
-                officialCards.push(html`
-                    <div style="${html.raw(CARD)} border-left:4px solid ${borderColor};" onclick="viewApproval('${data.id}')" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
+                const isFinalized =
+                    (data.vpStatus === '승인' && data.presStatus === '승인') ||
+                    data.vpStatus === '반려' || data.presStatus === '반려';
+
+                const card = html`
+                    <div style="${html.raw(CARD)} border-left:4px solid ${borderColor};" data-action="viewApproval" data-id="${data.id}" class="card-hover-shadow">
                         <div>
                             <div style="font-weight:700; font-size:15px; color:var(--text-main);">${data.title}</div>
                             <div style="font-size:12px; color:var(--text-sub); margin-top:4px;">${data.date}</div>
                         </div>
                         <span style="${html.raw(badgeStyle)}">${badgeText}</span>
-                    </div>`);
+                    </div>`;
+
+                if (isFinalized) finalizedCards.push(card);
+                else pendingCards.push(card);
             }
         });
 
+        const officialCards = [...pendingCards, ...finalizedCards];
         listContainer.innerHTML  = officialCards.length
             ? html`${officialCards}`
             : html`<p style="text-align:center; color:var(--text-sub); padding:30px;">상신된 문서가 없습니다.</p>`;
         draftContainer.innerHTML = draftCards.length
             ? html`${draftCards}`
             : html`<p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 문서가 없습니다.</p>`;
-    });
+    }));
 }
 
 function viewApproval(id, type = 'approval') {
@@ -161,13 +166,14 @@ function viewApproval(id, type = 'approval') {
             if (state.currentUserRole === 'manager') {
                 if(docStatus === '임시저장') {
                     actionHtml = `
-                        <button onclick="editMeeting('${id}')" style="${BTN_SEC}">이어서 작성</button>
-                        <button onclick="deleteMeeting('${id}')" style="${BTN_DEL}">삭제</button>
+                        <button data-action="editMeeting" data-id="${id}" style="${BTN_SEC}">이어서 작성</button>
+                        <button data-action="publishMeetingDraft" data-id="${id}" style="${BTN_PRI}">관리단 공유</button>
+                        <button data-action="deleteMeeting" data-id="${id}" style="${BTN_DEL}">삭제</button>
                     `;
                 } else {
                     actionHtml = `
-                        <button onclick="editMeeting('${id}')" style="${BTN_SEC}">문서 수정</button>
-                        <button onclick="deleteMeeting('${id}')" style="${BTN_DEL}">삭제</button>
+                        <button data-action="editMeeting" data-id="${id}" style="${BTN_SEC}">문서 수정</button>
+                        <button data-action="deleteMeeting" data-id="${id}" style="${BTN_DEL}">삭제</button>
                     `;
                 }
             }
@@ -176,7 +182,9 @@ function viewApproval(id, type = 'approval') {
             document.getElementById('meetViewArea').scrollIntoView({ behavior: 'smooth' });
         } 
         else {
-            setSanitizedHtml('approvalDocContent', doc.html);
+            // 기존 저장된 지출품의서 제목의 💰 이모지 제거 (화면 표시용)
+            const cleanedHtml = (doc.html || '').replace(/💰\s*지출품의서/g, '지출품의서');
+            setSanitizedHtml('approvalDocContent', cleanedHtml);
             const docStatus = doc.status || '대기';
             const vpStatus = doc.vpStatus || '대기';
             const presStatus = doc.presStatus || '대기';
@@ -185,8 +193,8 @@ function viewApproval(id, type = 'approval') {
             if (state.currentUserRole === 'vp' && docStatus === '대기') {
                 if (vpStatus !== '승인') {
                     actionHtml = `
-                        <button onclick="updateApprovalStatus('${id}', '승인')" style="${BTN_PRI}">승인</button>
-                        <button onclick="updateApprovalStatus('${id}', '반려')" style="${BTN_REJ}">반려</button>
+                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="승인" style="${BTN_PRI}">승인</button>
+                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="반려" style="${BTN_REJ}">반려</button>
                     `;
                 } else {
                     actionHtml = `<p style="color:var(--text-sub); font-size:14px; font-weight:600;">부회장 승인 완료 · 회장 승인 대기중</p>`;
@@ -194,8 +202,8 @@ function viewApproval(id, type = 'approval') {
             } else if (state.currentUserRole === 'president' && docStatus === '대기') {
                 if (presStatus !== '승인') {
                     actionHtml = `
-                        <button onclick="updateApprovalStatus('${id}', '승인')" style="${BTN_PRI}">승인</button>
-                        <button onclick="updateApprovalStatus('${id}', '반려')" style="${BTN_REJ}">반려</button>
+                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="승인" style="${BTN_PRI}">승인</button>
+                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="반려" style="${BTN_REJ}">반려</button>
                     `;
                 } else {
                     actionHtml = `<p style="color:var(--text-sub); font-size:14px; font-weight:600;">회장 승인 완료 · 부회장 승인 대기중</p>`;
@@ -203,9 +211,9 @@ function viewApproval(id, type = 'approval') {
             } else if (state.currentUserRole === 'manager') {
                 if(docStatus === '임시저장') {
                     actionHtml = `
-                        <button onclick="editRejectedApproval('${id}')" style="${BTN_SEC}">이어서 작성</button>
-                        <button onclick="updateApprovalStatus('${id}', '대기')" style="${BTN_PRI}">즉시 상신</button>
-                        <button onclick="deleteApproval('${id}')" style="${BTN_DEL}">삭제</button>
+                        <button data-action="editRejectedApproval" data-id="${id}" style="${BTN_SEC}">이어서 작성</button>
+                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="대기" style="${BTN_PRI}">즉시 상신</button>
+                        <button data-action="deleteApproval" data-id="${id}" style="${BTN_DEL}">삭제</button>
                     `;
                 } else if (docStatus === '대기') {
                     let statusText = '';
@@ -215,19 +223,19 @@ function viewApproval(id, type = 'approval') {
                     actionHtml = `
                         <div style="display:flex; align-items:center; gap:12px; justify-content:center;">
                             <span style="background:#F1F5F9; color:#64748B; padding:10px 18px; border-radius:10px; font-weight:700; font-size:13px;">${statusText}</span>
-                            <button onclick="deleteApproval('${id}')" style="${BTN_DEL}">상신 취소</button>
+                            <button data-action="deleteApproval" data-id="${id}" style="${BTN_DEL}">상신 취소</button>
                         </div>
                     `;
                 } else if (docStatus === '반려') {
                     actionHtml = `
-                        <button onclick="editRejectedApproval('${id}')" style="${BTN_SEC}">수정 후 재기안</button>
-                        <button onclick="deleteApproval('${id}')" style="${BTN_DEL}">삭제</button>
+                        <button data-action="editRejectedApproval" data-id="${id}" style="${BTN_SEC}">수정 후 재기안</button>
+                        <button data-action="deleteApproval" data-id="${id}" style="${BTN_DEL}">삭제</button>
                     `;
                 } else if (vpStatus === '승인' && presStatus === '승인') {
                     actionHtml = `
-                        <button onclick="editRejectedApproval('${id}')" style="${BTN_SEC}">문서 수정</button>
-                        <button onclick="printApproval()" style="${BTN_SEC}">인쇄 / PDF 저장</button>
-                        <button onclick="deleteApproval('${id}')" style="${BTN_DEL}">삭제</button>
+                        <button data-action="editRejectedApproval" data-id="${id}" style="${BTN_SEC}">문서 수정</button>
+                        <button data-action="printApproval" style="${BTN_SEC}">인쇄 / PDF 저장</button>
+                        <button data-action="deleteApproval" data-id="${id}" style="${BTN_DEL}">삭제</button>
                     `;
                 }
             }
@@ -243,7 +251,7 @@ function deleteApproval(id) {
     uiConfirm('해당 문서를 삭제하시겠습니까?', async () => {
         showLoading('삭제 중...');
         try {
-            await db.collection("approvals").doc(id).delete();
+            await aptCol("approvals").doc(id).delete();
             document.getElementById('approvalViewArea').style.display = 'none';
         } catch (err) { uiAlert('오류 발생: ' + err.message); } finally { hideLoading(); }
     });
@@ -261,13 +269,13 @@ function editApprovalPhotos(id) {
     
     document.getElementById('uiModalMsg').innerHTML = `
         <div style="position:relative;">
-            <button onclick="closeModal()" style="position:absolute; top:-10px; right:-10px; background:var(--bg); border:none; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:18px; color:var(--text-sub);">✕</button>
+            <button data-action="closeModal" style="position:absolute; top:-10px; right:-10px; background:var(--bg); border:none; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:18px; color:var(--text-sub);">✕</button>
             <div style="text-align:left; padding-top:10px;">
                 <label style="font-size:16px; font-weight:bold; color:var(--text-main); margin-bottom:12px; display:block;">📷 첨부사진 수정</label>
                 <p style="font-size:13px; color:var(--text-sub); margin-bottom:15px;">사진을 추가하거나 삭제할 수 있습니다. (결재 상태 유지)</p>
                 <div id="editPhotoPreview" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:15px;"></div>
-                <input type="file" id="editPhotoInput" accept="image/*,application/pdf" multiple onchange="addEditPhotos(this)" style="display:none;">
-                <button onclick="document.getElementById('editPhotoInput').click()" style="width:100%; padding:14px; background:var(--primary-light); color:var(--primary); border:none; border-radius:10px; cursor:pointer; font-weight:bold;">+ 사진 추가</button>
+                <input type="file" id="editPhotoInput" accept="image/*,application/pdf" multiple style="display:none;">
+                <button data-action="openEditPhotoInput" style="width:100%; padding:14px; background:var(--primary-light); color:var(--primary); border:none; border-radius:10px; cursor:pointer; font-weight:bold;">+ 사진 추가</button>
             </div>
         </div>
     `;
@@ -275,6 +283,10 @@ function editApprovalPhotos(id) {
     document.getElementById('modalConfirm').textContent = '저장';
     document.getElementById('modalConfirm').onclick = () => { saveApprovalPhotos(); };
     document.getElementById('uiModal').style.display = 'flex';
+    const editPhotoInput = document.getElementById('editPhotoInput');
+    if (editPhotoInput) {
+        editPhotoInput.addEventListener('change', () => addEditPhotos(editPhotoInput));
+    }
     renderEditPhotos();
 }
 
@@ -288,7 +300,7 @@ function renderEditPhotos() {
     const items = state.currentDocPhotos.map((src, idx) => html`
         <div style="position:relative; width:80px; height:80px;">
             <img src="${src}" style="width:80px; height:80px; object-fit:cover; border-radius:8px; border:1px solid var(--border);">
-            <button onclick="removeEditPhoto(${idx})" style="position:absolute; top:-8px; right:-8px; background:var(--danger); color:white; border:none; width:22px; height:22px; border-radius:50%; cursor:pointer; font-size:12px;">✕</button>
+            <button data-action="removeEditPhoto" data-idx="${idx}" style="position:absolute; top:-8px; right:-8px; background:var(--danger); color:white; border:none; width:22px; height:22px; border-radius:50%; cursor:pointer; font-size:12px;">✕</button>
         </div>`);
     container.innerHTML = html`${items}`;
 }
@@ -362,7 +374,7 @@ async function saveApprovalPhotos() {
             newHtml += attachHtml;
         }
         
-        await db.collection("approvals").doc(state.editingApprovalId).update({
+        await aptCol("approvals").doc(state.editingApprovalId).update({
             html: newHtml,
             rawData: newRawData
         });
@@ -401,29 +413,21 @@ function printApproval() {
 function loadDraftDoc(id) {
     const data = state.approvalsData.find(a => a.id === id);
     if(!data || !data.rawData) return;
-    
-    const r = data.rawData;
-    
-    document.getElementById('docDraftDate').value = r.docDraftDate || '';
-    document.getElementById('docDrafter').value = r.docDrafter || '';
-    document.getElementById('docExecuteDate').value = r.docExecuteDate || '';
-    document.getElementById('docNo').value = r.docNo || '';
-    document.getElementById('docTitle').value = r.docTitle || '';
-    document.getElementById('docPurpose').value = r.docPurpose || '';
-    document.getElementById('docRetention').value = r.docRetention || '5년';
-    document.getElementById('docAttach').value = r.docAttach || '';
-    
-    restoreDocItems(r.docItems);
-    restoreDocTable(r.docTableRows);
-    
-    state.currentDocPhotos = r.docPhotos || [];
-    renderPhotos('doc');
-    
-    changeTab('tab4', document.querySelector('.nav-item[data-tab="tab4"]'));
-    
+
+    restoreDocFromRawData(data.rawData);
+
     uiConfirm('기존 임시저장 문서를 불러왔습니다. 기존 임시저장본을 삭제할까요?', async () => {
-        await db.collection("approvals").doc(id).delete();
+        await aptCol("approvals").doc(id).delete();
     });
+}
+
+// approval 문서 타입 → 해당 모듈 form 복원 함수 디스패치
+function restoreApprovalForm(doc) {
+    if (doc.rawData.type === 'doc') {
+        restoreDocFromRawData(doc.rawData);
+    } else if (doc.type === 'expense' || doc.rawData.expTitle) {
+        restoreExpenseFromRawData(doc.rawData);
+    }
 }
 
 function editRejectedApproval(id) {
@@ -440,32 +444,9 @@ function editRejectedApproval(id) {
             try {
                 // 수정할 문서 ID 저장
                 window.editingApprovedDocId = id;
-                
-                if(doc.rawData.type === 'doc') {
-                    document.getElementById('docDraftDate').value = doc.rawData.docDraftDate || '';
-                    document.getElementById('docDrafter').value = doc.rawData.docDrafter || '관리소장';
-                    document.getElementById('docExecuteDate').value = doc.rawData.docExecuteDate || '';
-                    document.getElementById('docNo').value = doc.rawData.docNo || '';
-                    document.getElementById('docTitle').value = doc.rawData.docTitle || '';
-                    document.getElementById('docPurpose').value = doc.rawData.docPurpose || '';
-                    document.getElementById('docRetention').value = doc.rawData.docRetention || '5년';
-                    document.getElementById('docAttach').value = doc.rawData.docAttach || '';
-                    restoreDocItems(doc.rawData.docItems);
-                    restoreDocTable(doc.rawData.docTableRows);
-                    
-                    state.currentDocPhotos = doc.rawData.docPhotos || [];
-                    renderPhotos('doc');
-                    changeTab('tab4', document.querySelector('.nav-item[data-tab="tab4"]'));
-                } else if(doc.type === 'expense' || doc.rawData.expTitle) {
-                    // 지출품의서 복원
-                    document.getElementById('expDate').value = doc.rawData.expDate || '';
-                    document.getElementById('expTitle').value = doc.rawData.expTitle || '';
-                    document.getElementById('expNote').value = doc.rawData.expNote || '';
-                    state.currentExpPhotos = doc.rawData.expPhotos || [];
-                    renderExpPhotos();
-                    changeTab('tab8', document.querySelector('.nav-item[data-tab="tab8"]'));
-                }
-                
+
+                restoreApprovalForm(doc);
+
                 document.getElementById('approvalViewArea').style.display = 'none';
                 uiAlert('데이터를 불러왔습니다. 수정 후 [문서 화면 렌더링] → [승인 문서 업데이트] 버튼을 눌러주세요.');
             } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
@@ -475,33 +456,10 @@ function editRejectedApproval(id) {
         uiConfirm('문서를 수정하시겠습니까?<br><br><span style="color:var(--danger); font-size:14px;">※ 기존 문서는 삭제되며, 작성 폼으로 데이터를 불러옵니다.</span>', async () => {
             showLoading('데이터 불러오는 중...');
             try {
-                await db.collection("approvals").doc(id).delete();
-                
-                if(doc.rawData.type === 'doc') {
-                    document.getElementById('docDraftDate').value = doc.rawData.docDraftDate || '';
-                    document.getElementById('docDrafter').value = doc.rawData.docDrafter || '관리소장';
-                    document.getElementById('docExecuteDate').value = doc.rawData.docExecuteDate || '';
-                    document.getElementById('docNo').value = doc.rawData.docNo || '';
-                    document.getElementById('docTitle').value = doc.rawData.docTitle || '';
-                    document.getElementById('docPurpose').value = doc.rawData.docPurpose || '';
-                    document.getElementById('docRetention').value = doc.rawData.docRetention || '5년';
-                    document.getElementById('docAttach').value = doc.rawData.docAttach || '';
-                    restoreDocItems(doc.rawData.docItems);
-                    restoreDocTable(doc.rawData.docTableRows);
-                    
-                    state.currentDocPhotos = doc.rawData.docPhotos || [];
-                    renderPhotos('doc');
-                    changeTab('tab4', document.querySelector('.nav-item[data-tab="tab4"]'));
-                } else if(doc.type === 'expense' || doc.rawData.expTitle) {
-                    // 지출품의서 복원
-                    document.getElementById('expDate').value = doc.rawData.expDate || '';
-                    document.getElementById('expTitle').value = doc.rawData.expTitle || '';
-                    document.getElementById('expNote').value = doc.rawData.expNote || '';
-                    state.currentExpPhotos = doc.rawData.expPhotos || [];
-                    renderExpPhotos();
-                    changeTab('tab8', document.querySelector('.nav-item[data-tab="tab8"]'));
-                }
-                
+                await aptCol("approvals").doc(id).delete();
+
+                restoreApprovalForm(doc);
+
                 document.getElementById('approvalViewArea').style.display = 'none';
                 uiAlert('데이터를 성공적으로 불러왔습니다. 내용을 변경한 뒤 문서 화면 렌더링 후 다시 상신해 주십시오.');
             } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
@@ -510,10 +468,14 @@ function editRejectedApproval(id) {
 }
 
 function updateApprovalStatus(id, actionType) {
-    uiConfirm(`이 문서를 [${actionType}] 처리하시겠습니까?`, async () => {
+    const msg = actionType === '승인' ? '이 문서를 승인하시겠습니까?'
+              : actionType === '반려' ? '이 문서를 반려하시겠습니까?'
+              : actionType === '대기' ? '이 문서를 결재 상신하시겠습니까?'
+              : `이 문서를 [${actionType}] 처리하시겠습니까?`;
+    uiConfirm(msg, async () => {
         showLoading('처리 중...');
         try {
-            const docRef = db.collection("approvals").doc(id);
+            const docRef = aptCol("approvals").doc(id);
             
             // 트랜잭션으로 동시 결재 충돌 방지
             await db.runTransaction(async (transaction) => {

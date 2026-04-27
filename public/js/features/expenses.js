@@ -1,6 +1,6 @@
 import { state } from '../store.js';
-import { db, auth, storage } from '../api/firebase.js';
-import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
+import { db, auth, storage, aptCol } from '../api/firebase.js';
+import { escHtml, html, nl2br, uiAlert, uiConfirm, uiToast, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
@@ -61,8 +61,8 @@ function renderExpPhotos() {
     const container = document.getElementById('expPhotoPreview');
     const items = state.currentExpPhotos.map((src, idx) => html`
         <div style="position:relative; width:100px; height:100px;">
-            <img src="${src}" style="width:100px; height:100px; object-fit:cover; border-radius:8px; border:1px solid var(--border); cursor:pointer;" onclick="openImageViewer(this.src)">
-            <button onclick="removeExpPhoto(${idx})" style="position:absolute; top:-8px; right:-8px; background:var(--danger); color:white; border:none; width:24px; height:24px; border-radius:50%; cursor:pointer; font-size:14px;">✕</button>
+            <img src="${src}" style="width:100px; height:100px; object-fit:cover; border-radius:8px; border:1px solid var(--border); cursor:pointer;" data-action="openImageViewer">
+            <button data-action="removeExpPhoto" data-idx="${idx}" style="position:absolute; top:-8px; right:-8px; background:var(--danger); color:white; border:none; width:24px; height:24px; border-radius:50%; cursor:pointer; font-size:14px;">✕</button>
         </div>`);
     container.innerHTML = html`${items}`;
     
@@ -94,7 +94,7 @@ function previewExpDoc() {
 
     const docHtml = html`
         <div style="font-family:'Malgun Gothic','맑은 고딕',sans-serif; padding:20px;">
-            <h2 style="text-align:center; margin-bottom:30px; font-size:24px;">💰 지출품의서</h2>
+            <h2 style="text-align:center; margin-bottom:30px; font-size:24px;">지출품의서</h2>
             <table style="width:100%; border-collapse:collapse; margin-bottom:20px;">
                 <tr>
                     <td style="border:1px solid #ddd; padding:12px; background:#f5f5f5; width:100px; font-weight:bold;">품의일자</td>
@@ -120,6 +120,61 @@ function previewExpDoc() {
     document.getElementById('expPreviewArea').innerHTML = docHtml;
     document.getElementById('expPreviewArea').style.display = 'block';
     document.getElementById('expActionBtns').style.display = 'flex';
+
+    // 승인 지출품의서 수정 중이면 "업데이트" 버튼 표시
+    const updateBtn = document.getElementById('updateApprovedExpBtn');
+    if (updateBtn) {
+        updateBtn.style.display = window.editingApprovedDocId ? 'block' : 'none';
+    }
+}
+
+// 승인된 지출품의서를 재결재 없이 업데이트 (상태 유지)
+async function updateApprovedExp() {
+    if (!window.editingApprovedDocId) return uiAlert('수정 중인 승인 문서가 없습니다.');
+
+    const expDate = document.getElementById('expDate').value;
+    const expTitle = document.getElementById('expTitle').value;
+    const expNote = document.getElementById('expNote').value;
+    const previewHtml = document.getElementById('expPreviewArea').innerHTML;
+
+    if (!previewHtml) return uiAlert('먼저 미리보기를 확인해주세요.');
+
+    uiConfirm('승인된 지출품의서를 업데이트하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:14px;">※ 결재 상태(최종 승인)는 유지됩니다.</span>', async () => {
+        showLoading('사진 업로드 중...');
+        try {
+            const expPhotoUrls = await uploadPhotosToStorage(state.currentExpPhotos, 'approvals/expense');
+            let finalHtml = previewHtml;
+            for (let i = 0; i < state.currentExpPhotos.length; i++) {
+                if (state.currentExpPhotos[i].startsWith('data:') && expPhotoUrls[i]) {
+                    finalHtml = finalHtml.replaceAll(state.currentExpPhotos[i], expPhotoUrls[i]);
+                }
+            }
+
+            showLoading('업데이트 중...');
+            await aptCol("approvals").doc(window.editingApprovedDocId).update({
+                title: `[지출품의] ${expTitle}`,
+                date: expDate,
+                html: finalHtml,
+                rawData: { expDate, expTitle, expNote, expPhotos: expPhotoUrls }
+            });
+
+            uiToast('지출품의서가 성공적으로 업데이트되었습니다.');
+
+            window.editingApprovedDocId = null;
+            document.getElementById('updateApprovedExpBtn').style.display = 'none';
+            document.getElementById('expDate').value = '';
+            document.getElementById('expTitle').value = '';
+            document.getElementById('expNote').value = '';
+            state.currentExpPhotos = [];
+            renderExpPhotos();
+            document.getElementById('expPreviewArea').style.display = 'none';
+            document.getElementById('expActionBtns').style.display = 'none';
+        } catch (err) {
+            uiAlert('오류 발생: ' + err.message);
+        } finally {
+            hideLoading();
+        }
+    });
 }
 
 async function submitExpDoc(status) {
@@ -145,23 +200,45 @@ async function submitExpDoc(status) {
         }
         
         showLoading(status === '임시저장' ? '임시 저장 중...' : '결재 상신 중...');
-        
-        await db.collection("approvals").add({
-            type: 'expense',
-            title: `[지출품의] ${expTitle}`,
-            date: expDate,
-            html: finalHtml,
-            status: status,
-            vpStatus: '대기',
-            presStatus: '대기',
-            timestamp: firebase.firestore.FieldValue.serverTimestamp(),
-            rawData: {
-                expDate,
-                expTitle,
-                expNote,
-                expPhotos: expPhotoUrls
-            }
-        });
+
+        // 승인됐던 지출품의서를 수정하여 재상신하는 경우: 원본을 in-place 업데이트 (중복 생성 방지)
+        // 단, '임시저장' 클릭으로는 승인본을 덮어쓰지 않음 (결재 상태 손실 방지)
+        if (window.editingApprovedDocId && status !== '임시저장') {
+            await aptCol("approvals").doc(window.editingApprovedDocId).update({
+                type: 'expense',
+                title: `[지출품의] ${expTitle}`,
+                date: expDate,
+                html: finalHtml,
+                status: status,
+                vpStatus: '대기',
+                presStatus: '대기',
+                timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                rawData: {
+                    expDate,
+                    expTitle,
+                    expNote,
+                    expPhotos: expPhotoUrls
+                }
+            });
+            window.editingApprovedDocId = null;
+        } else {
+            await aptCol("approvals").add({
+                type: 'expense',
+                title: `[지출품의] ${expTitle}`,
+                date: expDate,
+                html: finalHtml,
+                status: status,
+                vpStatus: '대기',
+                presStatus: '대기',
+                timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                rawData: {
+                    expDate,
+                    expTitle,
+                    expNote,
+                    expPhotos: expPhotoUrls
+                }
+            });
+        }
         
         // 폼 초기화
         document.getElementById('expDate').value = '';
@@ -171,7 +248,12 @@ async function submitExpDoc(status) {
         renderExpPhotos();
         document.getElementById('expPreviewArea').style.display = 'none';
         document.getElementById('expActionBtns').style.display = 'none';
-        
+
+        // 임시저장 경로로도 편집 상태를 확실히 종료 (다음 작성이 승인본 모드로 잘못 동작 방지)
+        window.editingApprovedDocId = null;
+        const updExpBtn = document.getElementById('updateApprovedExpBtn');
+        if (updExpBtn) updExpBtn.style.display = 'none';
+
         uiAlert(status === '임시저장' ? '임시 저장되었습니다.' : '결재 상신이 완료되었습니다.');
     } catch(err) {
         uiAlert('오류 발생: ' + err.message);
@@ -180,4 +262,16 @@ async function submitExpDoc(status) {
     }
 }
 
-export { addExpPhotos, renderExpPhotos, removeExpPhoto, previewExpDoc, submitExpDoc };
+// 지출품의서 form 복원 (rawData → 작성 폼 채우기 + 탭 전환)
+// approvals.js 가 expense 내부 필드 이름을 모르도록 캡슐화
+function restoreExpenseFromRawData(rawData) {
+    if (!rawData) return;
+    document.getElementById('expDate').value  = rawData.expDate  || '';
+    document.getElementById('expTitle').value = rawData.expTitle || '';
+    document.getElementById('expNote').value  = rawData.expNote  || '';
+    state.currentExpPhotos = rawData.expPhotos || [];
+    renderExpPhotos();
+    changeTab('tab8', document.querySelector('.nav-item[data-tab="tab8"]'));
+}
+
+export { addExpPhotos, renderExpPhotos, removeExpPhoto, previewExpDoc, submitExpDoc, updateApprovedExp, restoreExpenseFromRawData };

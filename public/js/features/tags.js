@@ -18,7 +18,7 @@ function renderTagSelector(container, targetType) {
         html += `<div class="tag-category"><span class="tag-category-label">${category}</span>`;
         tags.forEach(tag => {
             const isActive = selected.includes(tag);
-            html += `<button type="button" class="tag-chip${isActive ? ' active' : ''}" onclick="toggleTag('${targetType}', '${escHtml(tag)}', this)">${escHtml(tag)}</button>`;
+            html += `<button type="button" class="tag-chip${isActive ? ' active' : ''}" data-action="toggleTag" data-target="${targetType}" data-tag="${escHtml(tag)}">${escHtml(tag)}</button>`;
         });
         html += `</div>`;
     }
@@ -57,7 +57,7 @@ function renderLogTagFilter() {
     for (const tags of Object.values(TAG_CATEGORIES)) allTags.push(...tags);
     container.innerHTML = allTags.map(t => {
         const active = state.logTagFilter.includes(t);
-        return `<button type="button" class="tag-chip-sm${active ? ' active' : ''}" onclick="toggleLogTagFilter('${escHtml(t)}', this)">${escHtml(t)}</button>`;
+        return `<button type="button" class="tag-chip-sm${active ? ' active' : ''}" data-action="toggleLogTagFilter" data-tag="${escHtml(t)}">${escHtml(t)}</button>`;
     }).join('');
 }
 

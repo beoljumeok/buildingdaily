@@ -1,10 +1,11 @@
 import { state } from '../store.js';
-import { db, auth, storage } from '../api/firebase.js';
+import { db, auth, storage, aptCol } from '../api/firebase.js';
 import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { setSubscription } from '../subscriptions.js';
 
 const holidaysByYear = {
     2025: {
@@ -105,10 +106,10 @@ function renderCalendar() {
         // 이스케이프가 복잡해지므로, id 만 넘기고 본문은 openEventModal 내부에서 state 조회)
         if(state.eventsData[dateKey]) {
             state.eventsData[dateKey].forEach((ev) => {
-                evParts.push(html`<span class="cal-event" onclick="event.stopPropagation(); openEventModal('${ev.id}')" title="${ev.text}">${ev.text}</span>`);
+                evParts.push(html`<span class="cal-event" data-action="openEventModal" data-id="${ev.id}" title="${ev.text}">${ev.text}</span>`);
             });
         }
-        cells.push(html`<div class="cal-cell ${isToday?'today':''} ${isSelected}" onclick="selectDate('${dateKey}')">
+        cells.push(html`<div class="cal-cell ${isToday?'today':''} ${isSelected}" data-action="selectDate" data-date="${dateKey}">
             <span style="font-weight:800; font-size:16px; color:${dateColor}">${i}</span>${evParts}
         </div>`);
     }
@@ -129,12 +130,10 @@ function openEventModal(id, text) {
         text = text || '';
     }
     document.getElementById('uiModalMsg').innerHTML = html`
-        <div style="position:relative;">
-            <button onclick="closeModal()" style="position:absolute; top:-10px; right:-10px; background:var(--bg); border:none; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:18px; color:var(--text-sub);">✕</button>
-            <div style="text-align:left; padding-top:10px;">
-                <label style="font-size:14px; color:var(--text-sub); margin-bottom:8px; display:block;">📅 일정 수정</label>
-                <input type="text" id="editEventInput" value="${text}" style="width:100%; padding:14px; border:1.5px solid var(--border); border-radius:10px; font-size:16px; box-sizing:border-box;">
-            </div>
+        <div style="position:relative; text-align:left; padding-top:8px;">
+            <button type="button" class="circle-close-btn" data-action="closeModal" aria-label="닫기" style="position:absolute; top:-20px; right:-20px; background:var(--bg); border:1px solid var(--border); width:34px; height:34px; border-radius:50%; cursor:pointer; font-size:15px; color:var(--text-sub); line-height:1; padding:0;">✕</button>
+            <label style="font-size:14px; color:var(--text-sub); margin-bottom:8px; display:block; font-weight:600;">일정 수정</label>
+            <input type="text" id="editEventInput" value="${text}" style="width:100%; padding:14px; border:1.5px solid var(--border); border-radius:10px; font-size:16px; box-sizing:border-box;">
         </div>
     `;
     document.getElementById('modalCancel').style.display = 'block';
@@ -152,7 +151,7 @@ async function updateEvent() {
     
     showLoading('수정 중...');
     try {
-        await db.collection("events").doc(state.editingEventId).update({ text: newText });
+        await aptCol("events").doc(state.editingEventId).update({ text: newText });
         closeModal();
     } catch(e) { 
         uiAlert('오류 발생: ' + e.message); 
@@ -194,9 +193,10 @@ function renderWeeklySchedule() {
         if(date >= strStart && date <= strEnd) {
             state.eventsData[date].forEach(ev => {
                 rows.push(html`
-                    <div style="padding:12px 0; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+                    <div style="padding:12px 0; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:16px;">
                         <span style="word-break:break-all; color:var(--text-main);"><b>${date.substring(5)}</b> : ${ev.text}</span>
-                        <button onclick="deleteEvent('${ev.id}')" style="background:transparent; border:none; color:var(--danger); cursor:pointer; font-weight:bold; font-size:16px; padding:0 5px; flex-shrink:0;">✕</button>
+                        <button class="event-delete-hover" data-action="deleteEvent" data-id="${ev.id}"
+                            style="background:transparent; border:none; color:var(--danger); cursor:pointer; font-weight:bold; font-size:16px; width:32px; height:32px; border-radius:50%; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;">✕</button>
                     </div>`);
             });
         }
@@ -215,7 +215,7 @@ async function addEvent() {
     if(!val) return;
     showLoading('일정 등록 중...');
     try {
-        await db.collection("events").add({ date: state.selectedDate, text: val });
+        await aptCol("events").add({ date: state.selectedDate, text: val });
         document.getElementById('eventInput').value = '';
     } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
 }
@@ -224,7 +224,7 @@ function deleteEvent(id) {
     uiConfirm('해당 일정을 삭제하시겠습니까?', async () => {
         showLoading('삭제 중...');
         try {
-            await db.collection("events").doc(id).delete();
+            await aptCol("events").doc(id).delete();
         } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
     });
 }
@@ -240,4 +240,18 @@ function importEvents() {
     }
 }
 
-export { getHolidays, renderCalendar, openEventModal, updateEvent, renderWeeklySchedule, moveMonth, selectDate, addEvent, deleteEvent, importEvents };
+function loadEvents() {
+    setSubscription('events', aptCol("events").onSnapshot(snapshot => {
+        state.eventsData = {};
+        snapshot.forEach(doc => {
+            const data = doc.data();
+            if (!state.eventsData[data.date]) state.eventsData[data.date] = [];
+            state.eventsData[data.date].push({ id: doc.id, text: data.text });
+        });
+        if (document.getElementById('mainDashboard').style.display === 'flex') {
+            renderCalendar();
+        }
+    }, err => console.error('events 로드 오류:', err)));
+}
+
+export { getHolidays, renderCalendar, openEventModal, updateEvent, renderWeeklySchedule, moveMonth, selectDate, addEvent, deleteEvent, importEvents, loadEvents };

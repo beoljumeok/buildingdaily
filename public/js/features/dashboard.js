@@ -1,24 +1,55 @@
 import { state } from '../store.js';
-import { db, auth, storage } from '../api/firebase.js';
+import { db, auth, storage, aptCol } from '../api/firebase.js';
 import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { parseAccValue } from './meetings.js';
+import { setSubscription } from '../subscriptions.js';
 
 // ============================================
 // 종합 현황판 / 법정 점검 / 보수 이력
 // ============================================
-state.dashboardUnsubscribes = [];
 state.currentMaintFiles = [];
 
+function setMaintDrawerOpen(open) {
+    const overlay = document.getElementById('maintWizardOverlay');
+    const drawer = document.getElementById('maintWizardCard');
+    if (overlay) overlay.classList.toggle('active', !!open);
+    if (drawer) {
+        drawer.classList.toggle('active', !!open);
+        drawer.setAttribute('aria-hidden', open ? 'false' : 'true');
+    }
+}
+
+function setMaintListTab(view = 'records') {
+    const nextView = view === 'vendors' ? 'vendors' : 'records';
+    state.currentMaintListTab = nextView;
+
+    const recordBtn = document.getElementById('maintTabRecordsBtn');
+    const vendorBtn = document.getElementById('maintTabVendorsBtn');
+    const recordPane = document.getElementById('maintRecordPane');
+    const vendorPane = document.getElementById('maintVendorPane');
+
+    if (recordBtn) recordBtn.classList.toggle('active', nextView === 'records');
+    if (vendorBtn) vendorBtn.classList.toggle('active', nextView === 'vendors');
+    if (recordPane) recordPane.style.display = nextView === 'records' ? 'block' : 'none';
+    if (vendorPane) vendorPane.style.display = nextView === 'vendors' ? 'block' : 'none';
+}
+
 function initDashboardListeners() {
-    state.dashboardUnsubscribes.forEach(u => u());
-    state.dashboardUnsubscribes = [];
+    renderMaintFileList();
+    renderMaintPhotoPreview('before');
+    renderMaintPhotoPreview('after');
+    setMaintReasonTagStyles();
+    setMaintListTab(state.currentMaintListTab || 'records');
+    renderMaintVendorHistory('');
+    renderMaintReviewSummary();
+    syncMaintStepUI();
 
     // 1. 미해결 민원 (complaints 컬렉션)
-    const complaintUnsub = db.collection("complaints").limit(200).onSnapshot(snap => {
+    setSubscription('dashComplaints', aptCol("complaints").limit(200).onSnapshot(snap => {
         let pending = 0;
         const cards = [];
         snap.forEach(doc => {
@@ -26,7 +57,7 @@ function initDashboardListeners() {
             if (d.status !== '완료') {
                 pending++;
                 const title = d.title || (d.content || '').substring(0, 40);
-                cards.push(html`<div class="dash-complaint-card" onclick="resolveComplaintFromDash('${doc.id}')">
+                cards.push(html`<div class="dash-complaint-card" data-action="resolveComplaintFromDash" data-id="${doc.id}">
                     <div style="flex:1; min-width:0;">
                         <div style="font-weight:700; font-size:15px; color:var(--danger); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${title}</div>
                         <div style="font-size:13px; color:var(--text-sub); margin-top:4px;">${d.date || ''} 접수</div>
@@ -43,11 +74,10 @@ function initDashboardListeners() {
         if (dl) dl.innerHTML = html`${cards}`;
         const de = document.getElementById('dashComplaintEmpty');
         if (de) de.style.display = cards.length ? 'none' : 'flex';
-    }, err => console.error('현황판 민원 오류:', err));
-    state.dashboardUnsubscribes.push(complaintUnsub);
+    }, err => console.error('현황판 민원 오류:', err)));
 
     // 2. 법정 점검
-    const safetyUnsub = db.collection("legalCheckups").orderBy("date", "asc").limit(50).onSnapshot(snap => {
+    setSubscription('dashSafety', aptCol("legalCheckups").orderBy("date", "asc").limit(50).onSnapshot(snap => {
         const rows = [];
         let closest = Infinity;
         const today = new Date();
@@ -57,18 +87,34 @@ function initDashboardListeners() {
             const d = doc.data();
             const checkDate = new Date(d.date);
             const diff = Math.ceil((checkDate - today) / (1000*60*60*24));
-            if (diff >= 0 && diff < closest) closest = diff;
+            const isCompleted = d.completed === true;
+            if (!isCompleted && diff >= 0 && diff < closest) closest = diff;
 
             let badgeClass = 'gray';
-            if (diff >= 0 && diff <= 7) badgeClass = 'red';
-            else if (diff > 7 && diff <= 30) badgeClass = 'orange';
+            let badgeText = `D-${diff < 0 ? '지남' : diff}`;
+            if (isCompleted) {
+                badgeClass = 'green';
+                badgeText = '완료';
+            } else if (diff < 0) {
+                badgeClass = 'red';
+                badgeText = '기한 지남';
+            } else if (diff <= 7) {
+                badgeClass = 'red';
+            } else if (diff <= 30) {
+                badgeClass = 'orange';
+            }
 
-            rows.push(html`<div class="item-row" style="flex-wrap:wrap;">
+            const completeBtn = isCompleted
+                ? html`<button class="act-btn act-btn--neutral" data-action="reopenSafetyCheck" data-id="${doc.id}">재개</button>`
+                : html`<button class="act-btn act-btn--success" data-action="completeSafetyCheck" data-id="${doc.id}">완료</button>`;
+
+            rows.push(html`<div class="item-row" style="flex-wrap:wrap; gap:10px; ${isCompleted ? 'opacity:0.6;' : ''}">
                 <div class="item-info"><b>${d.name || ''}</b><span>예정일: ${d.date || ''}</span></div>
-                <span class="badge ${badgeClass}">D-${diff < 0 ? '지남' : diff}</span>
-                <div style="display:flex; gap:6px;">
-                    <button class="btn-small btn-modify" style="position:static;" onclick="editSafetyCheck('${doc.id}')">수정</button>
-                    <button class="btn-small btn-delete" style="position:static;" onclick="deleteSafetyCheck('${doc.id}')">삭제</button>
+                <span class="badge ${badgeClass}">${badgeText}</span>
+                <div class="act-group">
+                    ${completeBtn}
+                    <button class="act-btn act-btn--modify" data-action="editSafetyCheck" data-id="${doc.id}">수정</button>
+                    <button class="act-btn act-btn--danger" data-action="deleteSafetyCheck" data-id="${doc.id}">삭제</button>
                 </div>
             </div>`);
         });
@@ -82,44 +128,22 @@ function initDashboardListeners() {
         if (listEl) listEl.innerHTML = rows.length
             ? html`${rows}`
             : html`<p style="text-align:center; padding:24px; color:var(--text-sub);">등록된 점검 일정이 없습니다.</p>`;
-    }, err => console.error('법정점검 오류:', err));
-    state.dashboardUnsubscribes.push(safetyUnsub);
+    }, err => console.error('법정점검 오류:', err)));
 
     // 3. 보수 이력
-    const maintUnsub = db.collection("maintHistory").orderBy("date", "desc").limit(50).onSnapshot(snap => {
+    setSubscription('dashMaint', aptCol("maintHistory").orderBy("date", "desc").limit(50).onSnapshot(snap => {
         let monthTotal = 0;
-        const rows = [];
         const recent = [];
         const thisMonth = getMonthStr();
         let count = 0;
+        state.maintHistoryData = [];
 
         snap.forEach(doc => {
             const d = doc.data();
+            state.maintHistoryData.push({ id: doc.id, ...d });
             if (d.date && d.date.startsWith(thisMonth)) {
                 monthTotal += Number(d.amount) || 0;
             }
-            let fileLinks = '';
-            if (d.files && d.files.length > 0) {
-                fileLinks = (d.files || []).map(url => {
-                    const raw = url.split('/').pop().split('?')[0];
-                    let name = raw;
-                    try { name = decodeURIComponent(raw); } catch(e) {}
-                    const displayName = name.length > 18 ? name.substring(0, 15) + '...' : name;
-                    return html`<a href="${url}" target="_blank" style="color:var(--primary); font-size:13px; margin-right:8px;">📄${displayName}</a>`;
-                });
-            }
-            const subInfo = [d.company, d.memo].filter(Boolean).join(' | ');
-            rows.push(html`<div class="item-row" style="flex-wrap:wrap;">
-                <div class="item-info" style="flex:1; min-width:200px;">
-                    <b>${d.name || ''}</b>
-                    <span>${d.date || ''} | ${formatNumber(d.amount || 0)}원${subInfo ? ' | ' + subInfo : ''}</span>
-                    ${fileLinks ? html`<div style="margin-top:6px;">${fileLinks}</div>` : ''}
-                </div>
-                <div style="display:flex; gap:6px;">
-                    <button class="btn-small btn-modify" style="position:static;" onclick="editMaintHistory('${doc.id}')">수정</button>
-                    <button class="btn-small btn-delete" style="position:static;" onclick="deleteMaintHistory('${doc.id}')">삭제</button>
-                </div>
-            </div>`);
             if (count < 5) {
                 recent.push(html`<div class="item-row"><div class="item-info"><b>${d.name || ''}</b><span>${d.date || ''} | ${formatNumber(d.amount || 0)}원</span></div></div>`);
                 count++;
@@ -128,23 +152,22 @@ function initDashboardListeners() {
 
         const costEl = document.getElementById('dashMaintCost');
         if (costEl) costEl.innerText = formatNumber(monthTotal) + '원';
-        const listEl = document.getElementById('maintHistoryList');
-        if (listEl) listEl.innerHTML = rows.length
-            ? html`${rows}`
-            : html`<p style="text-align:center; padding:24px; color:var(--text-sub);">등록된 보수 이력이 없습니다.</p>`;
+        renderMaintHistoryList();
+        renderMaintVendorSummaryList();
         const recentEl = document.getElementById('dashRecentMaint');
         if (recentEl) recentEl.innerHTML = html`${recent}`;
         const me = document.getElementById('dashMaintEmpty');
         if (me) me.style.display = recent.length ? 'none' : 'flex';
-    }, err => console.error('보수이력 오류:', err));
-    state.dashboardUnsubscribes.push(maintUnsub);
+        renderMaintCompanySuggestions();
+        renderMaintVendorHistory();
+    }, err => console.error('보수이력 오류:', err)));
 }
 
 function resolveComplaintFromDash(id) {
     uiConfirm('이 민원을 완료 처리하시겠습니까?', async () => {
         showLoading('처리 중...');
         try {
-            await db.collection('complaints').doc(id).update({
+            await aptCol('complaints').doc(id).update({
                 status: '완료',
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp()
             });
@@ -165,11 +188,11 @@ async function addSafetyCheck() {
     try {
         const data = { name, date, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
         if (editingId) {
-            await db.collection('legalCheckups').doc(editingId).update(data);
+            await aptCol('legalCheckups').doc(editingId).update(data);
             uiToast('점검 일정이 수정되었습니다.');
         } else {
             data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
-            await db.collection('legalCheckups').add(data);
+            await aptCol('legalCheckups').add(data);
             uiToast('점검 일정이 등록되었습니다.');
         }
         cancelSafetyEdit();
@@ -177,7 +200,7 @@ async function addSafetyCheck() {
 }
 
 function editSafetyCheck(id) {
-    db.collection('legalCheckups').doc(id).get().then(doc => {
+    aptCol('legalCheckups').doc(id).get().then(doc => {
         if (!doc.exists) return;
         const d = doc.data();
         document.getElementById('safetyName').value = d.name || '';
@@ -196,10 +219,30 @@ function cancelSafetyEdit() {
     document.getElementById('safetySubmitBtn').textContent = '등록';
 }
 
+async function completeSafetyCheck(id) {
+    try {
+        await aptCol('legalCheckups').doc(id).update({
+            completed: true,
+            completedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        uiToast('완료 처리되었습니다.');
+    } catch (e) { uiAlert('오류: ' + e.message); }
+}
+
+async function reopenSafetyCheck(id) {
+    try {
+        await aptCol('legalCheckups').doc(id).update({
+            completed: false,
+            completedAt: null
+        });
+        uiToast('재개되었습니다.');
+    } catch (e) { uiAlert('오류: ' + e.message); }
+}
+
 function deleteSafetyCheck(id) {
     uiConfirm('해당 점검 일정을 삭제하시겠습니까?', async () => {
         showLoading('삭제 중...');
-        try { await db.collection('legalCheckups').doc(id).delete(); }
+        try { await aptCol('legalCheckups').doc(id).delete(); }
         catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
     });
 }
@@ -236,7 +279,7 @@ function renderMaintFileList() {
         const displayName = name.length > 22 ? name.substring(0, 19) + '...' : name;
         return html`<div style="display:flex; align-items:center; gap:6px; padding:8px 12px; background:var(--bg); border-radius:8px; font-size:13px;">
             <span>📄 ${displayName}</span>
-            <button type="button" onclick="removeMaintFile(${idx})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-size:16px;">✕</button>
+            <button type="button" data-action="removeMaintFile" data-idx="${idx}" style="background:none; border:none; color:var(--danger); cursor:pointer; font-size:16px;">✕</button>
         </div>`;
     });
     container.innerHTML = html`<div style="display:flex; flex-wrap:wrap; gap:8px;">${chips}</div>`;
@@ -247,6 +290,415 @@ function removeMaintFile(idx) {
     renderMaintFileList();
 }
 
+function getMaintPhotoArray(kind) {
+    return kind === 'before' ? state.currentMaintBeforePhotos : state.currentMaintAfterPhotos;
+}
+
+function setMaintReasonTagStyles() {
+    ['maintReasonTags', 'maintReasonTagsStep1'].forEach((id) => {
+        const wrap = document.getElementById(id);
+        if (!wrap) return;
+        wrap.querySelectorAll('button[data-reason]').forEach((button) => {
+            const active = state.selectedMaintReasonTags.includes(button.dataset.reason);
+            button.style.background = active ? '#E8F3FF' : '#F2F4F6';
+            button.style.borderColor = active ? '#B6D4FE' : 'transparent';
+            button.style.color = active ? '#2563EB' : (id === 'maintReasonTagsStep1' ? '#191F28' : '#4E5968');
+            button.style.fontWeight = active ? '700' : (id === 'maintReasonTagsStep1' ? '700' : '500');
+        });
+    });
+}
+
+function toggleMaintReasonTag(tag) {
+    if (!tag) return;
+    if (state.selectedMaintReasonTags.includes(tag)) {
+        state.selectedMaintReasonTags = state.selectedMaintReasonTags.filter((item) => item !== tag);
+    } else {
+        state.selectedMaintReasonTags = [...state.selectedMaintReasonTags, tag];
+    }
+    setMaintReasonTagStyles();
+}
+
+async function fileToCompressedDataUrl(file) {
+    return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                const maxWidth = 1200;
+                let width = img.width;
+                let height = img.height;
+                if (width > maxWidth) {
+                    height = Math.round((height * maxWidth) / width);
+                    width = maxWidth;
+                }
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+                resolve(compressImage(canvas, 180));
+            };
+            img.onerror = reject;
+            img.src = event.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+}
+
+async function handleMaintPhotoFiles(input, kind) {
+    if (!input.files || input.files.length === 0) return;
+    const targetArray = getMaintPhotoArray(kind);
+    showLoading('사진 처리 중...');
+    try {
+        for (const file of Array.from(input.files)) {
+            if (!file.type.startsWith('image/')) {
+                uiAlert('작업 사진은 이미지 파일만 첨부할 수 있습니다.');
+                continue;
+            }
+            const dataUrl = await fileToCompressedDataUrl(file);
+            targetArray.push(dataUrl);
+        }
+        renderMaintPhotoPreview(kind);
+    } catch (e) {
+        console.error(e);
+        uiAlert('사진을 처리하는 중 오류가 발생했습니다.');
+    } finally {
+        input.value = '';
+        hideLoading();
+    }
+}
+
+function renderMaintPhotoPreview(kind) {
+    const container = document.getElementById(kind === 'before' ? 'maintBeforePhotoPreview' : 'maintAfterPhotoPreview');
+    if (!container) return;
+    const arr = getMaintPhotoArray(kind);
+    if (!arr.length) {
+        container.style.display = 'block';
+        container.innerHTML = html`<div style="width:100%; min-height:92px; display:flex; align-items:center; justify-content:center; border:1px dashed #D6E4FF; border-radius:12px; color:#8B95A1; font-size:13px; background:#FFFFFF; white-space:nowrap;">사진을 추가하면 여기에 표시됩니다</div>`;
+        return;
+    }
+    container.style.display = 'grid';
+    const cards = arr.map((src, idx) => html`<div style="position:relative; width:88px; height:88px; border-radius:12px; overflow:hidden; border:1px solid #DCE3EA; background:#FFF;">
+        <img src="${src}" style="width:100%; height:100%; object-fit:cover; cursor:pointer;" data-action="openImageViewer">
+        <button type="button" data-action="removeMaintPhoto" data-kind="${kind}" data-idx="${idx}" style="position:absolute; top:6px; right:6px; width:24px; height:24px; border:none; border-radius:999px; background:rgba(15,23,42,0.72); color:#FFF; font-size:13px; cursor:pointer;">✕</button>
+    </div>`);
+    container.innerHTML = html`${cards}`;
+}
+
+function removeMaintPhoto(kind, idx) {
+    const arr = getMaintPhotoArray(kind);
+    arr.splice(idx, 1);
+    renderMaintPhotoPreview(kind);
+}
+
+function renderMaintCompanySuggestions() {
+    const datalist = document.getElementById('maintCompanySuggestions');
+    if (!datalist) return;
+    const companies = [...new Set(
+        (state.maintHistoryData || [])
+            .map((item) => (item.company || '').trim())
+            .filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b, 'ko'));
+    datalist.innerHTML = companies.map((company) => `<option value="${escHtml(company)}"></option>`).join('');
+}
+
+function renderMaintVendorHistory(companyName) {
+    const card = document.getElementById('maintVendorHistoryCard');
+    const emptyEl = document.getElementById('maintVendorHistoryEmpty');
+    const titleEl = document.getElementById('maintVendorHistoryTitle');
+    const subEl = document.getElementById('maintVendorHistorySub');
+    const badgeEl = document.getElementById('maintVendorHistoryBadge');
+    const listEl = document.getElementById('maintVendorHistoryList');
+    if (!card || !titleEl || !subEl || !badgeEl || !listEl) return;
+
+    const rawName = typeof companyName === 'string' ? companyName : (document.getElementById('maintCompany')?.value || '');
+    const normalized = rawName.trim();
+    if (!normalized) {
+        card.style.display = 'none';
+        if (emptyEl) emptyEl.style.display = 'block';
+        return;
+    }
+
+    const items = (state.maintHistoryData || []).filter((item) => (item.company || '').trim() === normalized);
+    if (!items.length) {
+        card.style.display = 'none';
+        if (emptyEl) emptyEl.style.display = 'block';
+        return;
+    }
+
+    const sorted = [...items].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const recentCount = sorted.filter((item) => {
+        if (!item.date) return false;
+        const diff = (Date.now() - new Date(item.date).getTime()) / (1000 * 60 * 60 * 24);
+        return diff >= 0 && diff <= 90;
+    }).length;
+
+    titleEl.textContent = normalized;
+    subEl.textContent = `누적 ${sorted.length}건 · 최근 작업 ${sorted[0].date || '날짜 없음'}`;
+    badgeEl.textContent = recentCount ? `3개월 내 ${recentCount}건` : '최근 3개월 이력 없음';
+    badgeEl.style.background = recentCount >= 2 ? '#FFF1F2' : '#EEF3F8';
+    badgeEl.style.color = recentCount >= 2 ? '#E11D48' : '#64748B';
+
+    const historyCards = sorted.slice(0, 4).map((item) => {
+        const reasonText = Array.isArray(item.reasonTags) && item.reasonTags.length ? item.reasonTags.join(' · ') : '선정 이유 없음';
+        const vatLabel = item.vatIncluded === false ? 'VAT 별도' : 'VAT 포함';
+        return html`<div style="padding:14px; border-radius:14px; background:#FFF; border:1px solid #E5E8EB;">
+            <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start;">
+                <div style="min-width:0;">
+                    <div style="font-size:14px; font-weight:800; color:var(--text-main); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.name || '보수 작업'}</div>
+                    <div style="margin-top:4px; font-size:12px; color:var(--text-sub);">${item.date || '-'} · ${formatNumber(item.amount || 0)}원 · ${vatLabel}</div>
+                </div>
+                <span style="padding:6px 10px; border-radius:999px; background:#F2F4F6; color:#4E5968; font-size:11px; font-weight:700; white-space:nowrap;">${Array.isArray(item.beforePhotos) || Array.isArray(item.afterPhotos) ? `사진 ${(item.beforePhotos || []).length + (item.afterPhotos || []).length}장` : '사진 없음'}</span>
+            </div>
+            <div style="margin-top:8px; font-size:12px; color:#6B7684; line-height:1.5;">${reasonText}</div>
+            ${item.memo ? html`<div style="margin-top:6px; font-size:12px; color:#8B95A1; line-height:1.5;">${item.memo}</div>` : ''}
+        </div>`;
+    });
+    listEl.innerHTML = html`${historyCards}`;
+    card.style.display = 'block';
+    if (emptyEl) emptyEl.style.display = 'none';
+}
+
+function renderMaintReviewSummary() {
+    const container = document.getElementById('maintReviewSummary');
+    if (!container) return;
+    const name = document.getElementById('maintName')?.value.trim() || '-';
+    const company = document.getElementById('maintCompany')?.value.trim() || '자가 보수/미입력';
+    const date = document.getElementById('maintDate')?.value || '-';
+    const amount = parseAccValue(document.getElementById('maintAmt'));
+    const memo = document.getElementById('maintMemo')?.value.trim() || '메모 없음';
+    const photoMemo = document.getElementById('maintPhotoMemo')?.value.trim() || '사진 메모 없음';
+    const vatIncluded = document.getElementById('maintVatIncluded')?.checked !== false;
+    const reasonTags = state.selectedMaintReasonTags.length
+        ? state.selectedMaintReasonTags.map((tag) => html`<span style="padding:6px 10px; border-radius:999px; background:#EEF3FF; color:#2563EB; font-size:12px; font-weight:700;">${tag}</span>`)
+        : html`<span style="font-size:13px; color:#8B95A1;">선정 이유 없음</span>`;
+
+    container.innerHTML = html`
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:18px;">
+            <div style="padding:18px; border-radius:18px; background:#F8FAFC;">
+                <div style="font-size:12px; color:#8B95A1; margin-bottom:6px;">작업명</div>
+                <div style="font-size:18px; font-weight:800; color:var(--text-main);">${name}</div>
+            </div>
+            <div style="padding:18px; border-radius:18px; background:#F8FAFC;">
+                <div style="font-size:12px; color:#8B95A1; margin-bottom:6px;">업체</div>
+                <div style="font-size:18px; font-weight:800; color:var(--text-main);">${company}</div>
+            </div>
+            <div style="padding:18px; border-radius:18px; background:#F8FAFC;">
+                <div style="font-size:12px; color:#8B95A1; margin-bottom:6px;">작업 일자</div>
+                <div style="font-size:16px; font-weight:700; color:var(--text-main);">${date}</div>
+            </div>
+            <div style="padding:18px; border-radius:18px; background:#F8FAFC;">
+                <div style="font-size:12px; color:#8B95A1; margin-bottom:6px;">금액</div>
+                <div style="font-size:16px; font-weight:700; color:var(--text-main);">${formatNumber(amount || 0)}원 · ${vatIncluded ? 'VAT 포함' : 'VAT 별도'}</div>
+            </div>
+        </div>
+        <div style="margin-bottom:18px;">
+            <div style="font-size:12px; color:#8B95A1; margin-bottom:8px;">업체 선정 이유</div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">${reasonTags}</div>
+        </div>
+        <div style="padding:18px; border-radius:18px; background:#F8FAFC; font-size:15px; color:#4E5968; line-height:1.8; margin-bottom:14px;"><b>필요성</b><br>${memo}</div>
+        <div style="padding:18px; border-radius:18px; background:#F8FAFC; font-size:15px; color:#4E5968; line-height:1.8; margin-bottom:14px;"><b>사진 메모</b><br>${photoMemo}</div>
+        <div style="font-size:14px; color:#4E5968;">작업 전 ${(state.currentMaintBeforePhotos || []).length}장 / 작업 후 ${(state.currentMaintAfterPhotos || []).length}장 / 첨부파일 ${(state.currentMaintFiles || []).length}개</div>
+    `;
+}
+
+function syncMaintStepUI() {
+    const current = state.currentMaintStep || 1;
+    const titles = {
+        1: '기본 정보 입력',
+        2: '현장 기록',
+        3: '최종 확인'
+    };
+    [1, 2, 3].forEach((step) => {
+        const section = document.getElementById(`maintStep${step}`);
+        if (section) section.style.display = current === step ? 'block' : 'none';
+    });
+    const progressBar = document.getElementById('maintStepProgressBar');
+    if (progressBar) progressBar.style.width = `${(current / 3) * 100}%`;
+    const badge = document.getElementById('maintStepBadge');
+    if (badge) badge.textContent = `STEP ${current} / 3`;
+    const titleEl = document.getElementById('maintFormTitle');
+    if (titleEl) titleEl.textContent = titles[current];
+    const subtitleEl = document.getElementById('maintFormSubtitle');
+    if (subtitleEl) {
+        subtitleEl.textContent = '';
+        subtitleEl.style.display = 'none';
+    }
+    const prevBtn = document.getElementById('maintPrevStepBtn');
+    const nextBtn = document.getElementById('maintNextStepBtn');
+    const submitBtn = document.getElementById('maintSubmitBtn');
+    if (prevBtn) {
+        prevBtn.style.display = 'inline-flex';
+        prevBtn.disabled = current === 1;
+        prevBtn.style.opacity = current === 1 ? '0.45' : '1';
+        prevBtn.style.pointerEvents = current === 1 ? 'none' : 'auto';
+    }
+    if (nextBtn) nextBtn.style.display = current < 3 ? 'inline-flex' : 'none';
+    if (submitBtn) submitBtn.style.display = current === 3 ? 'inline-flex' : 'none';
+    if (current === 3) renderMaintReviewSummary();
+}
+
+function openMaintWizard() {
+    clearMaintForm();
+    const drawerTitle = document.getElementById('maintDrawerTitle');
+    if (drawerTitle) drawerTitle.textContent = '새 작업 기록';
+    setMaintDrawerOpen(true);
+}
+
+function nextMaintStep() {
+    if ((state.currentMaintStep || 1) === 1) {
+        const name = document.getElementById('maintName')?.value.trim();
+        const date = document.getElementById('maintDate')?.value;
+        if (!name || !date) {
+            uiAlert('STEP 1에서 작업명과 날짜를 먼저 입력해주세요.');
+            return;
+        }
+    }
+    if ((state.currentMaintStep || 1) < 3) {
+        state.currentMaintStep += 1;
+        syncMaintStepUI();
+    }
+}
+
+function prevMaintStep() {
+    if ((state.currentMaintStep || 1) > 1) {
+        state.currentMaintStep -= 1;
+        syncMaintStepUI();
+    }
+}
+
+function toggleMaintCardDetail(id) {
+    if (!id) return;
+    if (state.expandedMaintIds.includes(id)) {
+        state.expandedMaintIds = state.expandedMaintIds.filter((item) => item !== id);
+    } else {
+        state.expandedMaintIds = [...state.expandedMaintIds, id];
+    }
+    renderMaintHistoryList();
+}
+
+function renderMaintHistoryList() {
+    const listEl = document.getElementById('maintHistoryList');
+    if (!listEl) return;
+    if (!state.maintHistoryData.length) {
+        listEl.innerHTML = html`<div class="maint-empty-state">등록된 보수 이력이 없습니다.</div>`;
+        return;
+    }
+
+    const rows = state.maintHistoryData.map((item) => {
+        const expanded = state.expandedMaintIds.includes(item.id);
+        const reasonTags = Array.isArray(item.reasonTags) ? item.reasonTags : [];
+        const tagChips = reasonTags.map((tag) => html`<span class="maint-chip">${tag}</span>`);
+        const beforePhotos = Array.isArray(item.beforePhotos) ? item.beforePhotos : [];
+        const afterPhotos = Array.isArray(item.afterPhotos) ? item.afterPhotos : [];
+        const files = Array.isArray(item.files) ? item.files : [];
+        const vatLabel = item.vatIncluded === false ? 'VAT 별도' : 'VAT 포함';
+        const companyLabel = (item.company || '').trim() || '자가 보수';
+        const fileLinks = files.map((url) => {
+            const raw = url.split('/').pop().split('?')[0];
+            let name = raw;
+            try { name = decodeURIComponent(raw); } catch (e) {}
+            const displayName = name.length > 18 ? name.substring(0, 15) + '...' : name;
+            return html`<a href="${url}" target="_blank" style="padding:8px 12px; border-radius:10px; background:#F8FAFC; color:#2563EB; font-size:12px; font-weight:700;">📄 ${displayName}</a>`;
+        });
+        const beforeImages = beforePhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" style="width:100%; height:120px; object-fit:cover; border-radius:12px; cursor:pointer; border:1px solid #E5E8EB;">`);
+        const afterImages = afterPhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" style="width:100%; height:120px; object-fit:cover; border-radius:12px; cursor:pointer; border:1px solid #E5E8EB;">`);
+
+        return html`<div class="maint-record-item">
+            <div class="maint-record-row">
+                <div class="maint-record-info">
+                    <h4>${item.name || '보수 작업'}</h4>
+                    <div class="maint-record-meta">
+                        <span>${item.date || '-'}</span>
+                        <span>${companyLabel}</span>
+                        <span class="price">${formatNumber(item.amount || 0)}원 (${vatLabel})</span>
+                    </div>
+                    <div class="maint-record-desc">${item.memo || '메모 없음'}</div>
+                    ${tagChips.length ? html`<div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">${tagChips}</div>` : ''}
+                </div>
+                <div class="maint-record-actions">
+                    <div class="act-group">
+                        <button class="act-btn act-btn--neutral" type="button" data-action="toggleMaintCardDetail" data-id="${item.id}">${expanded ? '접기' : '상세보기'}</button>
+                        <button class="act-btn act-btn--modify" data-action="editMaintHistory" data-id="${item.id}">수정</button>
+                        <button class="act-btn act-btn--danger" data-action="deleteMaintHistory" data-id="${item.id}">삭제</button>
+                    </div>
+                </div>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+                <span class="maint-pill">작업 전 ${beforePhotos.length}장</span>
+                <span class="maint-pill">작업 후 ${afterPhotos.length}장</span>
+                <span class="maint-pill">첨부 ${files.length}개</span>
+            </div>
+            ${expanded ? html`<div class="maint-record-detail">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">
+                    <div class="maint-detail-box">
+                        <div class="maint-detail-label">작업 전 사진</div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:10px;">${beforeImages.length ? beforeImages : html`<div style="font-size:13px; color:#8B95A1;">사진 없음</div>`}</div>
+                    </div>
+                    <div class="maint-detail-box">
+                        <div class="maint-detail-label">작업 후 사진</div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:10px;">${afterImages.length ? afterImages : html`<div style="font-size:13px; color:#8B95A1;">사진 없음</div>`}</div>
+                    </div>
+                </div>
+                <div class="maint-detail-box" style="margin-bottom:12px;"><b>사진 메모</b><br>${item.photoMemo || '없음'}</div>
+                <div style="display:flex; flex-wrap:wrap; gap:8px;">${fileLinks.length ? fileLinks : html`<span style="font-size:13px; color:#8B95A1;">첨부파일 없음</span>`}</div>
+            </div>` : ''}
+        </div>`;
+    });
+    listEl.innerHTML = html`${rows}`;
+}
+
+function renderMaintVendorSummaryList() {
+    const listEl = document.getElementById('maintVendorSummaryList');
+    if (!listEl) return;
+    const groups = new Map();
+    (state.maintHistoryData || []).forEach((item) => {
+        const key = (item.company || '').trim() || '자가 보수';
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(item);
+    });
+    const summary = [...groups.entries()]
+        .map(([company, items]) => {
+            const sorted = [...items].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+            const recentCount = sorted.filter((entry) => {
+                if (!entry.date) return false;
+                const diff = (Date.now() - new Date(entry.date).getTime()) / (1000 * 60 * 60 * 24);
+                return diff >= 0 && diff <= 90;
+            }).length;
+            return { company, items: sorted, total: sorted.length, recentCount };
+        })
+        .sort((a, b) => b.total - a.total || a.company.localeCompare(b.company, 'ko'));
+
+    if (!summary.length) {
+        listEl.innerHTML = html`<div class="maint-empty-state">업체 이력이 아직 없습니다.</div>`;
+        return;
+    }
+
+    const cards = summary.map((group) => html`<div class="maint-vendor-card">
+        <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start;">
+            <div style="min-width:0;">
+                <div style="font-size:18px; font-weight:800; color:var(--text-main); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${group.company}</div>
+                <div style="margin-top:4px; font-size:13px; color:#6B7684;">누적 ${group.total}건 · 최근 ${group.items[0].date || '-'}</div>
+            </div>
+            <span class="maint-pill" style="background:${group.recentCount >= 2 ? '#FFF1F2' : '#F8FAFC'}; color:${group.recentCount >= 2 ? '#E11D48' : '#4E5968'};">3개월 내 ${group.recentCount}건</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+            <span class="maint-pill">최근 작업 ${group.items[0].name || '-'}</span>
+        </div>
+        <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+            <button class="btn outline" type="button" data-action="applyMaintVendor" data-company="${group.company}" style="height:38px; padding:0 14px; border-radius:10px; font-size:13px;">이 업체로 기록</button>
+        </div>
+    </div>`);
+    listEl.innerHTML = html`${cards}`;
+}
+
+function applyMaintVendor(company) {
+    openMaintWizard();
+    const companyInput = document.getElementById('maintCompany');
+    if (companyInput) companyInput.value = company || '';
+    renderMaintVendorHistory(company || '');
+}
 
 async function addMaintHistory() {
     const editingId = document.getElementById('editingMaintId').value;
@@ -255,27 +707,38 @@ async function addMaintHistory() {
     const date = document.getElementById('maintDate').value;
     const amount = parseAccValue(document.getElementById('maintAmt'));
     const memo = document.getElementById('maintMemo').value.trim();
+    const photoMemo = document.getElementById('maintPhotoMemo').value.trim();
+    const vatIncluded = document.getElementById('maintVatIncluded').checked;
+    const reasonTags = [...state.selectedMaintReasonTags];
 
     if (!name || !date) return uiAlert('작업명과 날짜를 입력해주세요.');
 
-    showLoading('파일 업로드 중...');
+    showLoading('사진 및 파일 업로드 중...');
     try {
+        const beforePhotoUrls = await uploadPhotosToStorage(state.currentMaintBeforePhotos, 'maintHistory/before');
+        const afterPhotoUrls = await uploadPhotosToStorage(state.currentMaintAfterPhotos, 'maintHistory/after');
         const fileUrls = await uploadFilesToStorage(state.currentMaintFiles, 'maintHistory');
         showLoading(editingId ? '수정 중...' : '등록 중...');
         const data = {
             name: name, company: company, date: date, amount: amount, memo: memo,
+            photoMemo: photoMemo,
+            vatIncluded: vatIncluded,
+            reasonTags: reasonTags,
+            beforePhotos: beforePhotoUrls,
+            afterPhotos: afterPhotoUrls,
             files: fileUrls,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         };
         if (editingId) {
-            await db.collection('maintHistory').doc(editingId).update(data);
+            await aptCol('maintHistory').doc(editingId).update(data);
             uiToast('보수 이력이 수정되었습니다.');
         } else {
             data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
-            await db.collection('maintHistory').add(data);
+            await aptCol('maintHistory').add(data);
             uiToast('보수 이력이 등록되었습니다.');
         }
         clearMaintForm();
+        setMaintDrawerOpen(false);
     } catch (e) {
         uiAlert('저장 오류: ' + e.message);
         console.error(e);
@@ -283,45 +746,67 @@ async function addMaintHistory() {
 }
 
 function clearMaintForm() {
-    ['maintName','maintCompany','maintDate','maintAmt','maintMemo','editingMaintId'].forEach(id => {
+    ['maintName','maintCompany','maintDate','maintAmt','maintMemo','maintPhotoMemo','editingMaintId'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
     });
+    const vatEl = document.getElementById('maintVatIncluded');
+    if (vatEl) vatEl.checked = true;
     state.currentMaintFiles = [];
+    state.currentMaintBeforePhotos = [];
+    state.currentMaintAfterPhotos = [];
+    state.selectedMaintReasonTags = [];
+    state.currentMaintStep = 1;
+    state.currentMaintListTab = state.currentMaintListTab || 'records';
     renderMaintFileList();
-    document.getElementById('maintFormTitle').textContent = '수리/공사 이력 등록';
-    document.getElementById('maintSubmitBtn').textContent = '등록';
-    document.getElementById('maintCancelBtn').style.display = 'none';
+    renderMaintPhotoPreview('before');
+    renderMaintPhotoPreview('after');
+    setMaintReasonTagStyles();
+    renderMaintVendorHistory('');
+    renderMaintReviewSummary();
+    syncMaintStepUI();
 }
 
-function cancelMaintEdit() { clearMaintForm(); }
+function cancelMaintEdit() {
+    clearMaintForm();
+    setMaintDrawerOpen(false);
+}
 
 function editMaintHistory(id) {
-    db.collection('maintHistory').doc(id).get().then(doc => {
+    aptCol('maintHistory').doc(id).get().then(doc => {
         if (!doc.exists) return;
+        openMaintWizard();
+        const drawerTitle = document.getElementById('maintDrawerTitle');
+        if (drawerTitle) drawerTitle.textContent = '보수 이력 수정';
         const d = doc.data();
         document.getElementById('maintName').value = d.name || '';
         document.getElementById('maintCompany').value = d.company || '';
         document.getElementById('maintDate').value = d.date || '';
-        document.getElementById('maintAmt').value = d.amount ? formatNumber(d.amount) : '';
+        document.getElementById('maintAmt').value = d.amount ? formatNumber(d.amount) + '원' : '';
         document.getElementById('maintMemo').value = d.memo || '';
+        document.getElementById('maintPhotoMemo').value = d.photoMemo || '';
+        document.getElementById('maintVatIncluded').checked = d.vatIncluded !== false;
         document.getElementById('editingMaintId').value = id;
         state.currentMaintFiles = d.files || [];
+        state.currentMaintBeforePhotos = d.beforePhotos || [];
+        state.currentMaintAfterPhotos = d.afterPhotos || [];
+        state.selectedMaintReasonTags = Array.isArray(d.reasonTags) ? [...d.reasonTags] : [];
         renderMaintFileList();
-        document.getElementById('maintFormTitle').textContent = '보수 이력 수정';
-        document.getElementById('maintSubmitBtn').textContent = '수정';
-        document.getElementById('maintCancelBtn').style.display = 'inline-block';
+        renderMaintPhotoPreview('before');
+        renderMaintPhotoPreview('after');
+        setMaintReasonTagStyles();
+        renderMaintVendorHistory(d.company || '');
+        renderMaintReviewSummary();
         changeTab('tabMaint', document.querySelector('.nav-item[data-tab="tabMaint"]'));
-        window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 }
 
 function deleteMaintHistory(id) {
     uiConfirm('해당 보수 이력을 삭제하시겠습니까?', async () => {
         showLoading('삭제 중...');
-        try { await db.collection('maintHistory').doc(id).delete(); }
+        try { await aptCol('maintHistory').doc(id).delete(); }
         catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
     });
 }
 
-export { initDashboardListeners, resolveComplaintFromDash, addSafetyCheck, editSafetyCheck, cancelSafetyEdit, deleteSafetyCheck, handleMaintFiles, renderMaintFileList, removeMaintFile, addMaintHistory, clearMaintForm, cancelMaintEdit, editMaintHistory, deleteMaintHistory };
+export { initDashboardListeners, resolveComplaintFromDash, addSafetyCheck, editSafetyCheck, cancelSafetyEdit, deleteSafetyCheck, completeSafetyCheck, reopenSafetyCheck, handleMaintFiles, renderMaintFileList, removeMaintFile, handleMaintPhotoFiles, removeMaintPhoto, toggleMaintReasonTag, renderMaintVendorHistory, openMaintWizard, nextMaintStep, prevMaintStep, toggleMaintCardDetail, applyMaintVendor, addMaintHistory, clearMaintForm, cancelMaintEdit, editMaintHistory, deleteMaintHistory, setMaintListTab };

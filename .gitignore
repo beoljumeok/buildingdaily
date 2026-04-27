@@ -68,6 +68,16 @@ node_modules/
 # dataconnect generated files
 .dataconnect
 
+# Firebase Service Account 키 (절대 커밋 금지)
+**/service-account.json
+**/*-firebase-adminsdk-*.json
+scripts/service-account.json
+
+# Claude Code 작업 폴더 (커밋 금지)
+.claude/
+**/.claude/
+**/worktrees/
+
 # 로컬 백업 / 옛날 버전
 public-v2/
 *.bak

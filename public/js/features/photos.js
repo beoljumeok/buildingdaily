@@ -1,5 +1,5 @@
 import { state } from '../store.js';
-import { db, auth, storage } from '../api/firebase.js';
+import { db, auth, storage, aptStorageRef } from '../api/firebase.js';
 import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -54,7 +54,7 @@ async function uploadPhotosToStorage(photosArray, folder) {
         
         const blob = base64ToBlob(base64);
         const fileName = `${folder}/${timestamp}_${i}.jpg`;
-        const ref = storage.ref().child(fileName);
+        const ref = aptStorageRef(fileName);
         
         await ref.put(blob);
         const url = await ref.getDownloadURL();
@@ -194,11 +194,11 @@ function renderPhotos(type) {
         const wrap = document.createElement('div');
         wrap.className = 'photo-wrap';
         wrap.innerHTML = html`
-            <img src="${src}" onclick="openImageViewer(this.src)">
-            <button class="photo-remove" onclick="removePhoto('${type}', ${idx})">✕</button>
+            <img src="${src}" data-action="openImageViewer">
+            <button class="photo-remove" data-action="removePhoto" data-kind="${type}" data-idx="${idx}">✕</button>
             <div class="photo-controls">
-                <button onclick="movePhoto('${type}', ${idx}, -1)">◀</button>
-                <button onclick="movePhoto('${type}', ${idx}, 1)">▶</button>
+                <button data-action="movePhoto" data-kind="${type}" data-idx="${idx}" data-delta="-1">◀</button>
+                <button data-action="movePhoto" data-kind="${type}" data-idx="${idx}" data-delta="1">▶</button>
             </div>
         `;
         container.appendChild(wrap);
@@ -230,7 +230,7 @@ async function uploadFilesToStorage(filesArray, folder) {
         if (typeof file === 'string') { urls.push(file); continue; }
         const ext = file.name.split('.').pop();
         const fileName = folder + '/' + timestamp + '_' + i + '.' + ext;
-        const ref = storage.ref().child(fileName);
+        const ref = aptStorageRef(fileName);
         await ref.put(file);
         urls.push(await ref.getDownloadURL());
     }
