@@ -114,9 +114,14 @@
 
                 <div class="login-field-label">비밀번호</div>
                 <div class="lp-pw-wrap">
-                    <input class="lp-pw-input" type="password" id="loginPass"
+                    <input class="lp-pw-input" type="text" id="loginPass"
                            placeholder="비밀번호 입력"
-                           autocomplete="current-password">
+                           autocomplete="off"
+                           autocorrect="off"
+                           autocapitalize="off"
+                           spellcheck="false"
+                           data-lpignore="true"
+                           data-form-type="other">
                     <button class="lp-pw-toggle" type="button" data-action="loginToggleEye">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                     </button>

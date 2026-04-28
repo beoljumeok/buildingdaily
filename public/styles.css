@@ -264,7 +264,14 @@ body {
     border: 1.5px solid #E2E8F0; border-radius: 12px;
     font-size: 15px; font-family: inherit; color: #0F172A;
     background: white; outline: none; transition: all 0.18s; font-weight: 600;
-    /* 가림 처리는 input[type=password] 의 native 동작에 위임 (auth.js loginToggleEye 가 type 전환) */
+    /* type=text + CSS 마스킹: Chrome 유출 비밀번호 경고 회피용
+       (브라우저 자동완성/저장 기능은 포기) */
+    -webkit-text-security: disc;
+    text-security: disc;
+}
+.lp-pw-input.show-text {
+    -webkit-text-security: none;
+    text-security: none;
 }
 .lp-pw-input:focus {
     border-color: #3B82F6; background: white;

@@ -23,11 +23,11 @@ function loginPickCard(el) {
 }
 
 // 로그인 화면 — 비밀번호 눈 토글
+// type=password 로 바꾸면 Chrome 유출 경고가 다시 뜨므로 CSS 클래스로만 마스킹 토글.
 function loginToggleEye(btn) {
     const input = btn.closest('.lp-pw-wrap').querySelector('.lp-pw-input');
-    const isShowing = input.type === 'text';
-    input.type = isShowing ? 'password' : 'text';
-    btn.style.color = isShowing ? '#CBD5E1' : '#3B82F6';
+    const isShowing = input.classList.toggle('show-text');
+    btn.style.color = isShowing ? '#3B82F6' : '#CBD5E1';
 }
 
 async function doLogin() {

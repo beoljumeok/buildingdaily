@@ -1,26 +1,39 @@
 rules_version = '2';
 
-// 단지ON Storage 보안 규칙
-// - 화이트리스트 3개 계정만 읽기/쓰기 허용 (Firestore와 동일)
-// - 파일 크기 20MB 제한 (압축된 이미지 보통 1~3MB, 첨부 PDF/HWP 10MB 미만 가정)
-// - contentType 검사는 HWP(MIME 표준 없음) 호환성 위해 생략
+// ============================================
+// 단지ON Storage 보안 규칙 (Phase 1b)
+// ============================================
+// - 화이트리스트 3개 계정만 접근 가능
+// - 신규 업로드는 apartments/{aptId}/... 경로로 강제
+// - 기존 평면 경로의 사진은 read만 허용 (다운로드 URL 호환)
+// - 파일 크기 20MB 제한
+// ============================================
+
 service firebase.storage {
   match /b/{bucket}/o {
-    match /{allPaths=**} {
-      allow read: if request.auth != null
+
+    // 화이트리스트 검증 함수
+    function isAllowed() {
+      return request.auth != null
         && request.auth.token.email in [
           'staff@example.com',
           'chair@example.com',
           'vice@example.com'
         ];
+    }
 
-      allow write: if request.auth != null
-        && request.auth.token.email in [
-          'staff@example.com',
-          'chair@example.com',
-          'vice@example.com'
-        ]
-        && request.resource.size < 20 * 1024 * 1024;
+    // 아파트 스코프 경로 — read/write 모두 허용
+    match /apartments/{aptId}/{allPaths=**} {
+      allow read: if isAllowed();
+      allow write: if isAllowed()
+                   && request.resource.size < 20 * 1024 * 1024;
+    }
+
+    // 옛날 경로 — read만 (기존 사진 다운로드 URL 호환용)
+    // 신규 쓰기는 차단해서 코드 누락 발견
+    match /{allPaths=**} {
+      allow read: if isAllowed();
+      allow write: if false;
     }
   }
 }
