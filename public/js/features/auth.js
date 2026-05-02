@@ -6,7 +6,7 @@ import { loadLogs, checkExistingLog } from './worklog.js';
 import { loadApprovals } from './approvals.js';
 import { loadMeetings } from './meetings.js';
 import { state } from '../store.js';
-import { db, auth, storage } from '../api/firebase.js';
+import { db, auth, storage, setAptId } from '../api/firebase.js';
 import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -52,9 +52,14 @@ async function doLogin() {
         const userCredential = await auth.signInWithEmailAndPassword(email, pass);
         const user = userCredential.user;
         
-        // 토큰 갱신 대기 (보안 규칙 적용을 위해 필수)
-        await user.getIdToken(true);
-        
+        // 토큰 갱신 + Custom Claims 읽기
+        const tokenResult = await user.getIdTokenResult(true);
+        const aptId = tokenResult.claims.aptId;
+        if (!aptId) {
+            throw new Error('아파트 권한이 설정되지 않았습니다. 관리자에게 문의하세요.');
+        }
+        setAptId(aptId);
+
         const userDoc = await db.collection('users').doc(user.uid).get();
         
         if (!userDoc.exists) {
