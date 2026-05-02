@@ -21,10 +21,12 @@ export function setAptId(id) { APT_ID = id; }
 
 // 아파트 스코프 컬렉션: apartments/{aptId}/{collectionName}
 export function aptCol(collectionName) {
+    if (!APT_ID) throw new Error('aptCol: 로그인 전 호출 불가');
     return db.collection('apartments').doc(APT_ID).collection(collectionName);
 }
 
 // 아파트 스코프 Storage 경로: apartments/{aptId}/{path}
 export function aptStorageRef(path) {
+    if (!APT_ID) throw new Error('aptStorageRef: 로그인 전 호출 불가');
     return storage.ref().child(`apartments/${APT_ID}/${path}`);
 }

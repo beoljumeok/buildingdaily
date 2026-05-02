@@ -23,9 +23,10 @@ service cloud.firestore {
       allow read, write: if isAptMember(aptId);
     }
 
-    // 사용자 메타데이터 — aptId claim이 부여된 인증 사용자만
+    // 사용자 메타데이터 — 자기 문서만 접근 가능
     match /users/{uid} {
       allow read, write: if request.auth != null
+        && request.auth.uid == uid
         && request.auth.token.aptId is string;
     }
 

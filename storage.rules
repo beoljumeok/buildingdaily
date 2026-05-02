@@ -26,11 +26,10 @@ service firebase.storage {
                    && request.resource.size < 20 * 1024 * 1024;
     }
 
-    // 옛날 경로 — read만 (기존 사진 다운로드 URL 호환용)
-    // aptId claim이 있는 사용자면 읽기 허용
+    // 옛날 경로 — 전면 차단
+    // 기존 사진은 토큰 내장 다운로드 URL(?token=xxx)로 접근하므로 규칙 무관
     match /{allPaths=**} {
-      allow read: if request.auth != null
-                  && request.auth.token.aptId is string;
+      allow read: if false;
       allow write: if false;
     }
   }
