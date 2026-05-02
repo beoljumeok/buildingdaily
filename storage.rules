@@ -1,9 +1,10 @@
 rules_version = '2';
 
 // ============================================
-// 단지ON Storage 보안 규칙 (Phase 1b)
+// 단지ON Storage 보안 규칙 (Phase 2)
 // ============================================
-// - 화이트리스트 3개 계정만 접근 가능
+// - Custom Claims 기반 아파트 격리
+//   → request.auth.token.aptId 가 경로의 aptId와 일치해야 접근 가능
 // - 신규 업로드는 apartments/{aptId}/... 경로로 강제
 // - 기존 평면 경로의 사진은 read만 허용 (다운로드 URL 호환)
 // - 파일 크기 20MB 제한
@@ -12,27 +13,24 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // 화이트리스트 검증 함수
-    function isAllowed() {
+    // Custom Claims 검증
+    function isAptMember(aptId) {
       return request.auth != null
-        && request.auth.token.email in [
-          'staff@example.com',
-          'chair@example.com',
-          'vice@example.com'
-        ];
+        && request.auth.token.aptId == aptId;
     }
 
     // 아파트 스코프 경로 — read/write 모두 허용
     match /apartments/{aptId}/{allPaths=**} {
-      allow read: if isAllowed();
-      allow write: if isAllowed()
+      allow read: if isAptMember(aptId);
+      allow write: if isAptMember(aptId)
                    && request.resource.size < 20 * 1024 * 1024;
     }
 
     // 옛날 경로 — read만 (기존 사진 다운로드 URL 호환용)
-    // 신규 쓰기는 차단해서 코드 누락 발견
+    // aptId claim이 있는 사용자면 읽기 허용
     match /{allPaths=**} {
-      allow read: if isAllowed();
+      allow read: if request.auth != null
+                  && request.auth.token.aptId is string;
       allow write: if false;
     }
   }
