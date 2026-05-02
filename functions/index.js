@@ -24,9 +24,9 @@ const adminSecret = defineSecret("ADMIN_SECRET");
 // role: 'staff'   = 소장 (앱 전체 기능 사용)
 // role: 'officer' = 관리단 결재자 (결재함 전용)
 const ACCOUNT_MAP = {
-  "staff@example.com": { aptId: "sample", role: "staff" },
-  "chair@example.com": { aptId: "sample", role: "officer" },
-  "vice@example.com": { aptId: "sample", role: "officer" },
+  "staff@example.com": { aptId: "sample-site-1", role: "staff" },
+  "chair@example.com": { aptId: "sample-site-1", role: "officer" },
+  "vice@example.com": { aptId: "sample-site-1", role: "officer" },
 };
 
 /**
