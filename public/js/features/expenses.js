@@ -1,5 +1,5 @@
 import { state } from '../store.js';
-import { db, auth, storage, aptCol } from '../api/firebase.js';
+import { db, auth, storage, aptCol, getAptName } from '../api/firebase.js';
 import { escHtml, html, nl2br, uiAlert, uiConfirm, uiToast, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -113,7 +113,7 @@ function previewExpDoc() {
             <div style="display:flex; flex-direction:column; gap:15px; align-items:center;">
                 ${photoImgs}
             </div>
-            <p style="text-align:right; margin-top:30px; font-weight:bold;">한빛프라자 관리사무소</p>
+            <p style="text-align:right; margin-top:30px; font-weight:bold;">${escHtml(getAptName())} 관리사무소</p>
         </div>
     `;
 

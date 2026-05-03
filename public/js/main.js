@@ -43,6 +43,7 @@ state.selectedDate = date.getTodayStr();
 registerActions({
     loginPickCard: (el) => authMod.loginPickCard(el),
     loginToggleEye: (el) => authMod.loginToggleEye(el),
+    loginUseCustomEmail: () => authMod.loginUseCustomEmail(),
     doLogin: () => authMod.doLogin(),
     closeModal: () => dom.closeModal(),
     closeImageViewer: () => dom.closeImageViewer(),

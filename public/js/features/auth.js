@@ -6,7 +6,7 @@ import { loadLogs, checkExistingLog } from './worklog.js';
 import { loadApprovals } from './approvals.js';
 import { loadMeetings } from './meetings.js';
 import { state } from '../store.js';
-import { db, auth, storage, setAptId } from '../api/firebase.js';
+import { db, auth, storage, setAptId, setAptName } from '../api/firebase.js';
 import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -20,6 +20,21 @@ function loginPickCard(el) {
     if (grid) grid.querySelectorAll('.lp-card, .lp-list-item').forEach(c => c.classList.remove('selected'));
     el.classList.add('selected');
     window._selectedLoginEmail = el.dataset.email || '';
+    // 직접 입력 영역이 떠있으면 닫기
+    const wrap = document.getElementById('loginCustomEmailWrap');
+    if (wrap) wrap.style.display = 'none';
+}
+
+// "다른 계정으로 로그인" — 카드 선택 해제 + 이메일 직접 입력 영역 노출
+function loginUseCustomEmail() {
+    document.querySelectorAll('.lp-card').forEach(c => c.classList.remove('selected'));
+    window._selectedLoginEmail = '';
+    const wrap = document.getElementById('loginCustomEmailWrap');
+    if (wrap) {
+        wrap.style.display = 'block';
+        const input = document.getElementById('loginCustomEmail');
+        if (input) { input.value = ''; input.focus(); }
+    }
 }
 
 // 로그인 화면 — 비밀번호 눈 토글
@@ -31,12 +46,17 @@ function loginToggleEye(btn) {
 }
 
 async function doLogin() {
-    const email = window._selectedLoginEmail || '';
+    let email = window._selectedLoginEmail || '';
+    // 카드 미선택 + "다른 계정" 입력 영역이 열려있으면 거기서 이메일 읽기
+    const customWrap = document.getElementById('loginCustomEmailWrap');
+    if (!email && customWrap && customWrap.style.display !== 'none') {
+        email = (document.getElementById('loginCustomEmail').value || '').trim();
+    }
     const pass = document.getElementById('loginPass').value;
     const errorEl = document.getElementById('loginError');
 
     if (!email) {
-        errorEl.textContent = '사용자를 선택해주세요.';
+        errorEl.textContent = '사용자를 선택하거나 이메일을 입력해주세요.';
         errorEl.style.display = 'block';
         return;
     }
@@ -59,6 +79,17 @@ async function doLogin() {
             throw new Error('아파트 권한이 설정되지 않았습니다. 관리자에게 문의하세요.');
         }
         setAptId(aptId);
+
+        // 아파트 메타 (이름) 읽기 — 사이드바/양식 동적 표시용
+        let aptName = '';
+        try {
+            const aptDoc = await db.collection('apartments').doc(aptId).get();
+            if (aptDoc.exists) aptName = aptDoc.data().name || '';
+        } catch (err) {
+            // 아파트 문서 못 읽어도 로그인은 진행 (단지명만 비어보임)
+            console.warn('apartments doc 읽기 실패:', err);
+        }
+        setAptName(aptName);
 
         const userDoc = await db.collection('users').doc(user.uid).get();
         
@@ -96,6 +127,10 @@ async function doLogin() {
             avatarEl.textContent = avatarLabels[state.currentUserRole] || '관리';
             avatarEl.className = 'sb-user-av ' + (avatarColors[state.currentUserRole] || 'lp-av-blue');
         }
+
+        // 사이드바 단지명 동적 갱신
+        const sbLogoSub = document.getElementById('sbLogoSub');
+        if (sbLogoSub) sbLogoSub.textContent = aptName;
 
         // 현황판 날짜 및 인사말
         const dashDate = document.getElementById('dashDate');
@@ -175,4 +210,4 @@ function doLogout() {
     });
 }
 
-export { doLogin, doLogout, loginPickCard, loginToggleEye };
+export { doLogin, doLogout, loginPickCard, loginToggleEye, loginUseCustomEmail };

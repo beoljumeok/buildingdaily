@@ -14,7 +14,7 @@
     <meta name="theme-color" content="#3182F6">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="한빛1차">
+    <meta name="apple-mobile-web-app-title" content="단지ON">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%233182F6'/%3E%3Ctext x='90' y='125' font-size='100' text-anchor='middle' fill='white'%3E🏢%3C/text%3E%3C/svg%3E">
     
     <!-- Pretendard 폰트 -->
@@ -81,18 +81,18 @@
 
                 <div class="login-field-label">
                     사용자 선택
-                    <span class="login-count-badge">3명</span>
+                    <span class="login-count-badge">4명</span>
                 </div>
 
-                <!-- 프로필 카드 (3명 → 3열) -->
-                <div class="login-profile-grid g3" id="loginProfileGrid">
+                <!-- 프로필 카드 (한빛 3 + 데모 1 = 4개, 2x2) -->
+                <div class="login-profile-grid g2" id="loginProfileGrid">
                     <div class="lp-card" data-email="vice@example.com" data-action="loginPickCard">
                         <div class="lp-check">
                             <svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6 5,9 10,3"/></svg>
                         </div>
                         <div class="lp-avatar lp-av-blue">회장</div>
                         <span class="lp-card-role">회장</span>
-                        <span class="lp-card-org">관리단</span>
+                        <span class="lp-card-org">한빛 1차</span>
                     </div>
                     <div class="lp-card" data-email="chair@example.com" data-action="loginPickCard">
                         <div class="lp-check">
@@ -100,7 +100,7 @@
                         </div>
                         <div class="lp-avatar lp-av-blue">부회장</div>
                         <span class="lp-card-role">부회장</span>
-                        <span class="lp-card-org">관리단</span>
+                        <span class="lp-card-org">한빛 1차</span>
                     </div>
                     <div class="lp-card" data-email="staff@example.com" data-action="loginPickCard">
                         <div class="lp-check">
@@ -108,8 +108,31 @@
                         </div>
                         <div class="lp-avatar lp-av-teal">소장</div>
                         <span class="lp-card-role">관리소장</span>
-                        <span class="lp-card-org">관리사무소</span>
+                        <span class="lp-card-org">한빛 1차</span>
                     </div>
+                    <div class="lp-card" data-email="demo@example.test" data-action="loginPickCard">
+                        <div class="lp-check">
+                            <svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6 5,9 10,3"/></svg>
+                        </div>
+                        <div class="lp-avatar lp-av-teal">데모</div>
+                        <span class="lp-card-role">시연 계정</span>
+                        <span class="lp-card-org">데모 아파트</span>
+                    </div>
+                </div>
+
+                <!-- 다른 계정으로 로그인 — 카드 외 신규 단지 사용자용 -->
+                <div style="text-align:center; margin: -4px 0 14px;">
+                    <button type="button" data-action="loginUseCustomEmail" style="background:none; border:none; color:#3B82F6; font-size:13px; font-weight:600; cursor:pointer; padding:6px 10px;">
+                        + 다른 계정으로 로그인
+                    </button>
+                </div>
+
+                <!-- 직접 입력 영역 (기본 숨김) -->
+                <div id="loginCustomEmailWrap" style="display:none; margin-bottom:14px;">
+                    <div class="login-field-label">이메일</div>
+                    <input type="email" id="loginCustomEmail" class="lp-pw-input" style="width:100%;"
+                           placeholder="이메일 입력 (예: demo@example.test)"
+                           autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
                 </div>
 
                 <div class="login-field-label">비밀번호</div>
@@ -135,10 +158,10 @@
                 <p id="loginError" style="color:#EF4444; font-size:13px; margin-top:10px; display:none; text-align:center; font-weight:600;"></p>
 
                 <div class="lp-complex-row">
-                    <span class="lp-complex-lbl">현재 단지</span>
+                    <span class="lp-complex-lbl">서비스</span>
                     <div class="lp-complex-chip">
                         <div class="lp-online-dot"></div>
-                        한빛프라자
+                        다중 단지 지원
                     </div>
                 </div>
             </div>
@@ -203,7 +226,7 @@
                 </div>
                 <div>
                     <div class="sb-logo-name">단지<span>ON</span></div>
-                    <div class="sb-logo-sub">한빛프라자</div>
+                    <div class="sb-logo-sub" id="sbLogoSub">한빛프라자</div>
                 </div>
             </div>
 
