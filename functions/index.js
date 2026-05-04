@@ -380,14 +380,16 @@ exports.provisionApartment = onRequest(
 
 /**
  * 데모 아파트에 영업 시연용 샘플 데이터 시드.
- * 안전판 2중:
+ *
+ * 안전판:
  *   1) apartments/{aptId}.plan === "demo" 만 허용 (실 운영 데이터 보호)
- *   2) complaints/workLogs/events 컬렉션이 모두 비어있을 때만 허용 (덮어쓰기 방지)
+ *   2) 컬렉션별 멱등 — 이미 데이터 있는 컬렉션은 스킵, 비어있는 컬렉션만 채움
+ *      → 결재 데이터 추가하려고 재호출해도 기존 민원/업무일지/일정은 유지됨
  *
  * 시드 내용:
- *   - complaints 5건 (다양한 status)
- *   - workLogs 5건 (최근 1주일)
- *   - events 5건 (이번달~다음달 일정)
+ *   - complaints 5건, workLogs 5건, events 5건
+ *   - approvals 6건 (공문 3건 + 지출품의서 3건, 다양한 결재 상태)
+ *   - meetings 2건
  *
  * 사용법:
  *   curl -X POST \
@@ -395,6 +397,8 @@ exports.provisionApartment = onRequest(
  *        -H "Content-Type: application/json" \
  *        -d '{"aptId":"demo-apt"}' \
  *        https://us-central1-buildingdaily-app.cloudfunctions.net/seedDemoData
+ *
+ * 응답: { ok: true, seeded: {...추가된 컬렉션}, skipped: {...이미 있어 건너뛴 컬렉션} }
  */
 exports.seedDemoData = onRequest(
   { secrets: [adminSecret] },
@@ -433,19 +437,6 @@ exports.seedDemoData = onRequest(
       return;
     }
 
-    // 안전판 2: 핵심 컬렉션 모두 비어있어야 함
-    const targets = ["complaints", "workLogs", "events"];
-    for (const col of targets) {
-      const snap = await aptRef.collection(col).limit(1).get();
-      if (!snap.empty) {
-        res.status(409).json({
-          ok: false,
-          error: `${col} 컬렉션에 이미 데이터 있음. 시드 거부 (덮어쓰기 방지).`,
-        });
-        return;
-      }
-    }
-
     // 날짜 헬퍼 — KST 기준 YYYY-MM-DD
     const today = new Date();
     const dayStr = (offset) => {
@@ -454,6 +445,7 @@ exports.seedDemoData = onRequest(
       return d.toISOString().slice(0, 10);
     };
 
+    // ── 시드 데이터 정의 ────────────────────────────────────────────────────
     const complaints = [
       { date: dayStr(-7),  title: "엘리베이터 소음 민원",     content: "엘리베이터 소음 민원\n3호기에서 운행 시 금속 마찰음 발생. 엘리베이터 업체 점검 요청 예정.", status: "처리중", memo: "" },
       { date: dayStr(-5),  title: "주차장 차량 침수 신고",   content: "주차장 차량 침수 신고\n지하 1층 배수구 막힘으로 차량 1대 침수. 보험 처리 안내 완료.",       status: "완료",   memo: "보험 처리 종료" },
@@ -478,39 +470,129 @@ exports.seedDemoData = onRequest(
       { date: dayStr(28),  text: "월간 안전점검 보고서 마감" },
     ];
 
-    const batch = db.batch();
-    for (const c of complaints) {
-      const ref = aptRef.collection("complaints").doc();
-      batch.set(ref, {
-        ...c,
-        tags: [],
-        photos: [],
-        createdAt: FieldValue.serverTimestamp(),
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-    }
-    for (const w of workLogs) {
-      const ref = aptRef.collection("workLogs").doc();
-      batch.set(ref, {
-        ...w,
-        workPhotos: [],
-        tags: [],
-        timestamp: FieldValue.serverTimestamp(),
-      });
-    }
-    for (const e of events) {
-      const ref = aptRef.collection("events").doc();
-      batch.set(ref, e);
-    }
-    await batch.commit();
+    // 결재 본문 HTML 헬퍼 — 양식 픽셀 정렬 흉내내지 않고 시연 가독성 우선
+    const docHtml = (title, body) => `<div style="padding:30px; font-family:'Pretendard',sans-serif; line-height:1.8;">
+  <h2 style="text-align:center; font-size:18pt; margin-bottom:30px; letter-spacing:5px;">${title}</h2>
+  <div style="white-space:pre-line; font-size:14px;">${body}</div>
+  <p style="text-align:right; margin-top:40px; font-weight:bold; letter-spacing:2px;">${aptData.name} 관리사무소</p>
+</div>`;
+    const expHtml = (title, amount, body) => `<div style="padding:30px; font-family:'Pretendard',sans-serif; line-height:1.8;">
+  <h2 style="text-align:center; font-size:18pt; margin-bottom:24px;">지 출 품 의 서</h2>
+  <table style="width:100%; border-collapse:collapse; margin-bottom:24px;">
+    <tr><th style="border:1px solid #000; padding:8px; background:#F1F5F9; width:120px;">건명</th><td style="border:1px solid #000; padding:8px;">${title}</td></tr>
+    <tr><th style="border:1px solid #000; padding:8px; background:#F1F5F9;">금액</th><td style="border:1px solid #000; padding:8px; font-weight:bold;">${amount}</td></tr>
+  </table>
+  <div style="white-space:pre-line; font-size:14px;">${body}</div>
+  <p style="text-align:right; margin-top:40px; font-weight:bold;">${aptData.name} 관리사무소</p>
+</div>`;
 
-    const counts = {
-      complaints: complaints.length,
-      workLogs: workLogs.length,
-      events: events.length,
-    };
-    logger.info(`데모 시드 완료: ${aptId}`, counts);
-    res.json({ ok: true, aptId, seeded: counts });
+    const approvals = [
+      // 1) 결재완료 — 공문
+      {
+        title: "관리비 인상 안내 공문",
+        date: dayStr(-15), status: "승인",
+        vpStatus: "승인", presStatus: "승인",
+        html: docHtml("관리비 인상 안내", "입주민 여러분께 알려드립니다.\n\n2026년 6월부로 관리비가 5% 인상됩니다.\n자세한 내역은 관리사무소에 비치된 자료를 참고해주시기 바랍니다.\n\n감사합니다."),
+        rawData: {},
+      },
+      // 2) 결재중 (vp 승인, pres 대기) — 공문
+      {
+        title: "정기소독 시행 안내",
+        date: dayStr(-3), status: "상신",
+        vpStatus: "승인", presStatus: "대기",
+        html: docHtml("정기소독 시행 안내", "다음과 같이 정기소독을 시행합니다.\n\n- 일시: 매월 둘째 주 화요일 오전 10시\n- 대상: 공용부 전체 (계단, 복도, 지하 주차장)\n- 업체: (주)○○방역\n\n입주민 여러분의 협조 부탁드립니다."),
+        rawData: {},
+      },
+      // 3) 새로 상신 (둘 다 대기) — 공문
+      {
+        title: "공동현관 도어록 교체 공지",
+        date: dayStr(-1), status: "상신",
+        vpStatus: "대기", presStatus: "대기",
+        html: docHtml("공동현관 도어록 교체 공지", "공동현관 도어록 노후로 다음과 같이 교체합니다.\n\n- 일시: 다음 주 월요일 오전 9시 ~ 오후 6시\n- 작업 중 임시 출입카드 사용 가능\n\n불편을 드려 죄송합니다."),
+        rawData: {},
+      },
+      // 4) 결재완료 — 지출품의
+      {
+        type: "expense",
+        title: "[지출품의] 엘리베이터 와이어 교체",
+        date: dayStr(-10), status: "승인",
+        vpStatus: "승인", presStatus: "승인",
+        html: expHtml("엘리베이터 2호기 와이어 교체", "₩ 2,800,000원", "정기 점검 시 와이어 마모 발견.\n안전 운행을 위해 교체가 필요합니다.\n\n- 업체: (주)○○엘리베이터\n- 견적: 280만원 (부가세 포함)\n- 작업 일정: 다음 주 수요일"),
+        rawData: { expDate: dayStr(-10), expTitle: "엘리베이터 2호기 와이어 교체", expNote: "안전 점검 결과 즉시 교체 권장", expPhotos: [] },
+      },
+      // 5) 결재중 (vp 승인, pres 대기) — 지출품의
+      {
+        type: "expense",
+        title: "[지출품의] 옥상 방수 보수 공사",
+        date: dayStr(-2), status: "상신",
+        vpStatus: "승인", presStatus: "대기",
+        html: expHtml("옥상 방수 보수 공사", "₩ 5,500,000원", "옥상 균열 1곳 발견.\n장마철 누수 방지를 위해 시급한 보수 필요.\n\n- 업체: (주)○○방수\n- 견적: 550만원\n- 작업 기간: 약 3일"),
+        rawData: { expDate: dayStr(-2), expTitle: "옥상 방수 보수 공사", expNote: "장마 전 시급한 작업", expPhotos: [] },
+      },
+      // 6) 반려 — 지출품의
+      {
+        type: "expense",
+        title: "[지출품의] 주차장 LED 전체 교체",
+        date: dayStr(-8), status: "반려",
+        vpStatus: "반려", presStatus: "대기",
+        html: expHtml("지하 주차장 LED 전체 교체", "₩ 12,000,000원", "지하 주차장 형광등 노후로 LED로 전체 교체 제안.\n\n- 업체: (주)○○조명\n- 견적: 1,200만원"),
+        rawData: { expDate: dayStr(-8), expTitle: "지하 주차장 LED 전체 교체", expNote: "단계적 교체로 변경 검토 필요 (반려 사유)", expPhotos: [] },
+      },
+    ];
+
+    const meetings = [
+      {
+        title: "정기 동대표 회의록",
+        date: dayStr(-7), status: "등록",
+        html: `<div style="padding:30px; font-family:'Pretendard',sans-serif; line-height:1.8;"><h2 style="text-align:center; font-size:18pt; margin-bottom:24px;">정기 동대표 회의록</h2><p><b>일시:</b> ${dayStr(-7)} 오후 7시</p><p><b>장소:</b> 관리사무소 회의실</p><p><b>참석:</b> 동대표 7명, 관리소장</p><h3 style="margin-top:20px;">안건</h3><ol style="padding-left:20px;"><li>관리비 인상안 검토</li><li>옥상 방수 공사 일정 협의</li><li>주차장 LED 교체 단계적 진행 결정</li></ol><p style="text-align:center; margin-top:40px; font-size:16pt; font-weight:bold; letter-spacing:5px;">${aptData.name}</p></div>`,
+        rawData: {},
+      },
+      {
+        title: "임시 회의록 — 누수 사고 대응",
+        date: dayStr(-30), status: "등록",
+        html: `<div style="padding:30px; font-family:'Pretendard',sans-serif; line-height:1.8;"><h2 style="text-align:center; font-size:18pt; margin-bottom:24px;">임시 회의록</h2><p><b>일시:</b> ${dayStr(-30)} 오후 8시</p><p><b>안건:</b> 5층 누수 사고 대응 방안</p><p>긴급 보수 후 추가 점검 일정 확정.</p><p style="text-align:center; margin-top:40px; font-size:16pt; font-weight:bold; letter-spacing:5px;">${aptData.name}</p></div>`,
+        rawData: {},
+      },
+    ];
+
+    // ── 컬렉션별 멱등 시드 ──────────────────────────────────────────────────
+    const seeded = {};
+    const skipped = {};
+
+    async function seedIfEmpty(colName, items, transform) {
+      const existing = await aptRef.collection(colName).limit(1).get();
+      if (!existing.empty) {
+        skipped[colName] = "already has data";
+        return;
+      }
+      const batch = db.batch();
+      for (const item of items) {
+        const ref = aptRef.collection(colName).doc();
+        batch.set(ref, transform(item));
+      }
+      await batch.commit();
+      seeded[colName] = items.length;
+    }
+
+    await seedIfEmpty("complaints", complaints, (c) => ({
+      ...c, tags: [], photos: [],
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    }));
+    await seedIfEmpty("workLogs", workLogs, (w) => ({
+      ...w, workPhotos: [], tags: [],
+      timestamp: FieldValue.serverTimestamp(),
+    }));
+    await seedIfEmpty("events", events, (e) => e);
+    await seedIfEmpty("approvals", approvals, (a) => ({
+      ...a, timestamp: FieldValue.serverTimestamp(),
+    }));
+    await seedIfEmpty("meetings", meetings, (m) => ({
+      ...m, timestamp: FieldValue.serverTimestamp(),
+    }));
+
+    logger.info(`데모 시드 완료: ${aptId}`, { seeded, skipped });
+    res.json({ ok: true, aptId, seeded, skipped });
   }
 );
 

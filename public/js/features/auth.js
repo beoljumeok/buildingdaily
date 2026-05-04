@@ -14,26 +14,26 @@ import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsRe
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { clearAllDrafts } from './drafts.js';
 
-// 로그인 화면 — 프로필 카드 선택
+// 로그인 화면 — 프로필 카드 선택 (한빛 카드 + 데모 카드 공용)
 function loginPickCard(el) {
-    const grid = el.closest('#loginProfileGrid') || el.closest('.login-profile-list');
-    if (grid) grid.querySelectorAll('.lp-card, .lp-list-item').forEach(c => c.classList.remove('selected'));
+    // 카드 선택은 화면 전체에서 단일선택. 한빛 카드와 데모 카드 모두에서 해제 후 선택
+    document.querySelectorAll('.lp-card, .lp-list-item').forEach(c => c.classList.remove('selected'));
     el.classList.add('selected');
     window._selectedLoginEmail = el.dataset.email || '';
-    // 직접 입력 영역이 떠있으면 닫기
-    const wrap = document.getElementById('loginCustomEmailWrap');
-    if (wrap) wrap.style.display = 'none';
+    // 이메일 직접 입력은 비움 (카드 우선)
+    const customEmail = document.getElementById('loginCustomEmail');
+    if (customEmail) customEmail.value = '';
 }
 
-// "다른 계정으로 로그인" — 카드 선택 해제 + 이메일 직접 입력 영역 노출
+// "다른 방법으로 로그인" — 데모 시연 영역 펼치기
 function loginUseCustomEmail() {
-    document.querySelectorAll('.lp-card').forEach(c => c.classList.remove('selected'));
-    window._selectedLoginEmail = '';
-    const wrap = document.getElementById('loginCustomEmailWrap');
-    if (wrap) {
-        wrap.style.display = 'block';
-        const input = document.getElementById('loginCustomEmail');
-        if (input) { input.value = ''; input.focus(); }
+    const section = document.getElementById('loginDemoSection');
+    if (!section) return;
+    const isHidden = section.style.display === 'none' || !section.style.display;
+    section.style.display = isHidden ? 'block' : 'none';
+    if (isHidden) {
+        // 펼칠 때 이메일 입력에 포커스는 안 줌 (먼저 카드 보고 결정하도록)
+        section.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 }
 
@@ -47,10 +47,11 @@ function loginToggleEye(btn) {
 
 async function doLogin() {
     let email = window._selectedLoginEmail || '';
-    // 카드 미선택 + "다른 계정" 입력 영역이 열려있으면 거기서 이메일 읽기
-    const customWrap = document.getElementById('loginCustomEmailWrap');
-    if (!email && customWrap && customWrap.style.display !== 'none') {
-        email = (document.getElementById('loginCustomEmail').value || '').trim();
+    // 카드 미선택 + 데모 영역이 열려있고 이메일이 입력됐으면 폴백
+    const demoSection = document.getElementById('loginDemoSection');
+    if (!email && demoSection && demoSection.style.display === 'block') {
+        const customEmail = document.getElementById('loginCustomEmail');
+        if (customEmail) email = (customEmail.value || '').trim();
     }
     const pass = document.getElementById('loginPass').value;
     const errorEl = document.getElementById('loginError');
