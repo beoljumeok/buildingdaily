@@ -32,8 +32,12 @@ function loginUseCustomEmail() {
     const isHidden = section.style.display === 'none' || !section.style.display;
     section.style.display = isHidden ? 'block' : 'none';
     if (isHidden) {
-        // 펼칠 때 이메일 입력에 포커스는 안 줌 (먼저 카드 보고 결정하도록)
-        section.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        // 펼친 직후 비번 입력 필드까지 스크롤 — 화면 밖으로 밀리지 않게
+        // (login-panel이 overflow-y:auto 라 패널 내부에서만 스크롤)
+        setTimeout(() => {
+            const passInput = document.getElementById('loginPass');
+            if (passInput) passInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 50);
     }
 }
 

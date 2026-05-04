@@ -145,7 +145,8 @@ body {
 .login-panel {
     flex: 1; background: #FAFBFD;
     display: flex; flex-direction: column;
-    padding: 44px 44px 36px; overflow: hidden;
+    padding: 44px 44px 36px;
+    overflow-y: auto;  /* 데모 영역 펼칠 때 비번이 화면 밖으로 밀리지 않도록 내부 스크롤 */
 }
 .login-greeting {
     font-size: 26px; font-weight: 900;
