@@ -2225,8 +2225,20 @@ textarea { resize: vertical; line-height: 1.6; }
    ============================================ */
 .sidebar { background: var(--ds-surface); border-right: 1px solid var(--ds-border); }
 .sb-logo-area {
+    height: 52px;
+    padding: 0 16px;
     border-bottom: 1px solid var(--ds-border);
+    gap: 10px;
 }
+.sb-logo-mark {
+    width: 28px; height: 28px;
+    border-radius: 7px;
+    box-shadow: none;
+}
+.sb-logo-mark svg { width: 13px; height: 13px; }
+.sb-logo-name { font-size: 14px; font-weight: 700; color: var(--ds-text); letter-spacing: -0.2px; line-height: 1.2; }
+.sb-logo-name span { color: var(--ds-text); }
+.sb-logo-sub { font-size: 10px; color: var(--ds-text-muted); font-weight: 500; margin-top: 1px; }
 /* 기존 사용자 영역은 탑바로 이전 — 시각적으로 숨김 (마크업은 보존) */
 .sidebar .sb-user-area { display: none; }
 
