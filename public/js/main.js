@@ -25,6 +25,7 @@ import * as dash from './features/dashboard.js?v=2';
 import * as excel from './features/excel.js';
 import * as prt from './features/print.js';
 import * as ai from './features/ai.js';
+import * as monthly from './features/monthlyReport.js';
 
 // 이벤트 위임 라우터 (HTML data-action → feature 핸들러로 라우팅)
 import { registerAction, registerActions, initDispatcher } from './dispatch.js';
@@ -165,6 +166,9 @@ registerActions({
     removeMaintPhoto: (el) => dash.removeMaintPhoto(el.dataset.kind, Number(el.dataset.idx)),
     toggleMaintCardDetail: (el) => dash.toggleMaintCardDetail(el.dataset.id),
     applyMaintVendor: (el) => dash.applyMaintVendor(el.dataset.company),
+    changeReportMonth: (el) => monthly.changeReportMonth(Number(el.dataset.delta || 0)),
+    reportToThisMonth: () => monthly.reportToThisMonth(),
+    printMonthlyReport: () => monthly.printMonthlyReport(),
   });
 
 registerAction('changeTab', (el) => {
@@ -179,6 +183,11 @@ registerAction('changeTab', (el) => {
         ? el
         : document.querySelector(`.nav-item[data-tab="${tabId}"]`);
     dom.changeTab(tabId, navItem);
+
+    // 월별 보고서 탭 진입 시 자동 로드 (이번 달 또는 마지막으로 본 달)
+    if (tabId === 'tabMonthly') {
+        monthly.onMonthlyReportTabEnter();
+    }
 });
 
 initDispatcher();
