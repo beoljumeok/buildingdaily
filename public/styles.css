@@ -533,8 +533,10 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; }
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 22px;
+    margin-bottom: 16px;
 }
+/* 페이지 헤더 아이콘 박스(이모지 박스)는 모든 메뉴에서 숨김 — Linear 스타일 */
+.page-title-icon { display: none !important; }
 .page-header-left { display: flex; align-items: center; gap: 12px; }
 .page-title-icon {
     width: 36px; height: 36px; border-radius: 10px;
@@ -801,10 +803,10 @@ textarea { resize: vertical; line-height: 1.6; }
 /* ============================================
    캘린더
    ============================================ */
-.calendar-layout { 
-    display: grid; 
-    grid-template-columns: 2fr 1fr; 
-    gap: 20px; 
+.calendar-layout {
+    display: grid;
+    grid-template-columns: 3fr 1fr;
+    gap: 20px;
 }
 
 .calendar-grid { 
