@@ -361,93 +361,68 @@
             
             <!-- 종합 현황판 -->
             <div id="tabDash" class="tab-pane active admin-only">
-                <div class="page-header">
-                    <div class="page-header-left">
-                        <div class="page-title-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-                        </div>
-                        <div>
-                            <h2 class="page-title">오늘의 관리 현황</h2>
-                            <p class="page-subtitle" id="dashGreeting">관리소장님, 오늘도 수고 많으십니다</p>
-                        </div>
+                <div class="dash-header">
+                    <div>
+                        <h1 class="dash-title">관리소장님, 오늘도 수고 많으십니다</h1>
+                        <p class="dash-sub">미해결 항목 <span class="dash-pending-emph" id="dashHeaderPendingCount">0건</span>이 있습니다</p>
                     </div>
-                    <div class="page-date-badge" id="dashDate"></div>
+                    <button type="button" class="dash-cta" data-action="changeTab" data-tab="tab2">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        업무일지 작성
+                    </button>
                 </div>
-                <div class="stat-grid">
-                    <div class="stat-card accent-red">
-                        <div class="stat-label">미해결 민원</div>
-                        <div id="dashPendingCount" class="stat-value color-red">0건</div>
-                        <div class="stat-sub">실시간 업데이트</div>
-                        <div class="stat-icon">
-                            <svg viewBox="0 0 24 24" fill="#EF4444"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
-                        </div>
+
+                <div class="dash-metrics">
+                    <div class="dash-metric urgent" data-action="changeTab" data-tab="tab9">
+                        <div class="dash-metric-label">미해결 민원</div>
+                        <div class="dash-metric-value" id="dashPendingCount">0건</div>
+                        <div class="dash-metric-sub" id="dashPendingSub">실시간 업데이트</div>
                     </div>
-                    <div class="stat-card accent-blue">
-                        <div class="stat-label">가장 빠른 법정 점검</div>
-                        <div id="dashSafetyDday" class="stat-value">-</div>
-                        <div class="stat-sub">등록된 점검 일정</div>
-                        <div class="stat-icon">
-                            <svg viewBox="0 0 24 24" fill="#3B82F6"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                        </div>
+                    <div class="dash-metric" id="dashMetricSafety" data-action="changeTab" data-tab="tabSafety">
+                        <div class="dash-metric-label">가장 빠른 법정 점검</div>
+                        <div class="dash-metric-value" id="dashSafetyDday">-</div>
+                        <div class="dash-metric-sub" id="dashSafetyName">등록된 점검 일정</div>
                     </div>
-                    <div class="stat-card accent-green">
-                        <div class="stat-label">이달 보수비</div>
-                        <div id="dashMaintCost" class="stat-value">0원</div>
-                        <div class="stat-sub">이번 달 누적 지출</div>
-                        <div class="stat-icon">
-                            <svg viewBox="0 0 24 24" fill="#10B981"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
-                        </div>
+                    <div class="dash-metric" data-action="changeTab" data-tab="tabMaint">
+                        <div class="dash-metric-label">이달 보수비</div>
+                        <div class="dash-metric-value" id="dashMaintCost">0원</div>
+                        <div class="dash-metric-sub">이번 달 누적</div>
                     </div>
-                </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                    <div class="card">
-                        <div class="dash-card-header">
-                            <div class="dash-card-title">
-                                <div class="dash-card-dot dot-red"></div>
-                                미해결 민원
-                                <span class="dash-card-badge badge-red" id="dashPendingBadge">0건</span>
-                            </div>
-                            <div class="dash-card-action" data-action="changeTab" data-tab="tab9">민원 관리</div>
-                        </div>
-                        <div id="dashComplaintList" style="display:flex; flex-direction:column; gap:10px;"></div>
-                        <div id="dashComplaintEmpty" class="empty-state">
-                            <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></div>
-                            <div class="empty-text">미해결 민원이 없습니다</div>
-                            <div class="empty-sub">새 민원이 접수되면 여기에 표시됩니다</div>
-                        </div>
-                    </div>
-                    <div class="card">
-                        <div class="dash-card-header">
-                            <div class="dash-card-title">
-                                <div class="dash-card-dot dot-blue"></div>
-                                최근 보수 내역
-                            </div>
-                            <div class="dash-card-action" data-action="changeTab" data-tab="tabMaint">전체 보기</div>
-                        </div>
-                        <div id="dashRecentMaint" style="display:flex; flex-direction:column; gap:10px;"></div>
-                        <div id="dashMaintEmpty" class="empty-state">
-                            <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg></div>
-                            <div class="empty-text">최근 보수 내역이 없습니다</div>
-                            <div class="empty-sub">보수 이력을 등록하면 여기에 표시됩니다</div>
-                        </div>
+                    <div class="dash-metric" id="dashMetricApproval" data-action="changeTab" data-tab="tab6">
+                        <div class="dash-metric-label">미결재 문서</div>
+                        <div class="dash-metric-value" id="dashApprovalCount">0건</div>
+                        <div class="dash-metric-sub">결재 대기</div>
                     </div>
                 </div>
 
-                <!-- 월별 활동 보고서 진입 카드 -->
-                <div data-action="changeTab" data-tab="tabMonthly"
-                     style="margin-top:16px; cursor:pointer; background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); padding:20px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; transition:border-color .15s, background .12s;"
-                     onmouseover="this.style.borderColor='var(--ds-accent)'; this.style.background='var(--ds-surface-hov)';"
-                     onmouseout="this.style.borderColor='var(--ds-border)'; this.style.background='var(--ds-surface)';">
-                    <div style="display:flex; align-items:center; gap:14px; min-width:0;">
-                        <div style="width:44px; height:44px; border-radius:10px; background:var(--ds-accent-soft); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <div class="dash-grid">
+                    <div class="dash-card">
+                        <div class="dash-card-head">
+                            <div class="dash-card-title">법정 의무 점검</div>
+                            <span class="dash-card-action" data-action="changeTab" data-tab="tabSafety">전체보기 →</span>
                         </div>
-                        <div style="min-width:0;">
-                            <div style="font-size:16px; font-weight:700; color:var(--ds-text);">월별 활동 보고서</div>
-                            <div style="font-size:13px; color:var(--ds-text-sub); margin-top:3px;">이번 달 한 일을 한 장으로 — 회의·결재 자료로 인쇄 가능</div>
+                        <div id="dashInspList"></div>
+                        <div id="dashInspEmpty" class="dash-empty">등록된 점검 일정이 없습니다</div>
+                    </div>
+
+                    <div class="dash-stack">
+                        <div class="dash-card">
+                            <div class="dash-card-head">
+                                <div class="dash-card-title">최근 민원</div>
+                                <span class="dash-card-action" data-action="changeTab" data-tab="tab9">전체보기 →</span>
+                            </div>
+                            <div id="dashRecentComp"></div>
+                            <div id="dashCompEmpty" class="dash-empty">미해결 민원이 없습니다</div>
+                        </div>
+                        <div class="dash-card dash-card-tight">
+                            <div class="dash-today-head">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                오늘 일정
+                            </div>
+                            <div id="dashTodayList"></div>
+                            <div id="dashTodayEmpty" class="dash-empty">오늘 등록된 일정이 없습니다</div>
                         </div>
                     </div>
-                    <div style="font-size:14px; color:var(--ds-accent); font-weight:600; flex-shrink:0;">열기 →</div>
                 </div>
             </div>
 

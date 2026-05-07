@@ -51,44 +51,77 @@ function initDashboardListeners() {
     // 1. 미해결 민원 (complaints 컬렉션)
     setSubscription('dashComplaints', aptCol("complaints").limit(200).onSnapshot(snap => {
         let pending = 0;
-        const cards = [];
+        let todayNew = 0;
+        const todayStr = getTodayStr();
+        const items = [];
         snap.forEach(doc => {
             const d = doc.data();
             if (d.status !== '완료') {
                 pending++;
-                const title = d.title || (d.content || '').substring(0, 40);
-                cards.push(html`<div class="dash-complaint-card" data-action="resolveComplaintFromDash" data-id="${doc.id}">
-                    <div style="flex:1; min-width:0;">
-                        <div style="font-weight:700; font-size:15px; color:var(--danger); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${title}</div>
-                        <div style="font-size:13px; color:var(--text-sub); margin-top:4px;">${d.date || ''} 접수</div>
-                    </div>
-                    <span style="font-size:12px; color:var(--text-sub); white-space:nowrap;">클릭하여 완료</span>
-                </div>`);
+                if (d.date === todayStr) todayNew++;
+                items.push({
+                    id: doc.id,
+                    title: d.title || (d.content || '').substring(0, 40),
+                    date: d.date || '',
+                    status: d.status || '신규',
+                    createdAt: d.createdAt
+                });
             }
         });
+
+        // 메트릭 카드
         const pc = document.getElementById('dashPendingCount');
         if (pc) pc.innerText = pending + "건";
         const pb = document.getElementById('dashPendingBadge');
         if (pb) pb.textContent = pending + "건";
-        const dl = document.getElementById('dashComplaintList');
-        if (dl) dl.innerHTML = html`${cards}`;
-        const de = document.getElementById('dashComplaintEmpty');
-        if (de) de.style.display = cards.length ? 'none' : 'flex';
+        const ph = document.getElementById('dashHeaderPendingCount');
+        if (ph) ph.textContent = pending + "건";
+        const ps = document.getElementById('dashPendingSub');
+        if (ps) ps.textContent = todayNew ? `오늘 ${todayNew}건 신규` : '실시간 업데이트';
+
+        // 최근 민원 (최대 3건, createdAt desc)
+        items.sort((a, b) => {
+            const ta = a.createdAt?.seconds || 0;
+            const tb = b.createdAt?.seconds || 0;
+            return tb - ta;
+        });
+        const top = items.slice(0, 3);
+        const rows = top.map(it => {
+            const isUrgent = it.status === '신규';
+            const meta = it.date ? `${it.date} 접수` : '접수일 미지정';
+            return html`<div class="dash-comp-row" data-action="resolveComplaintFromDash" data-id="${it.id}">
+                <span class="dash-comp-dot ${isUrgent ? 'urgent' : ''}"></span>
+                <div style="flex:1; min-width:0;">
+                    <div class="dash-comp-text" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${it.title}</div>
+                    <div class="dash-comp-meta">${meta}</div>
+                </div>
+            </div>`;
+        });
+        const compList = document.getElementById('dashRecentComp');
+        if (compList) compList.innerHTML = html`${rows}`;
+        const compEmpty = document.getElementById('dashCompEmpty');
+        if (compEmpty) compEmpty.style.display = rows.length ? 'none' : 'block';
     }, err => console.error('현황판 민원 오류:', err)));
 
     // 2. 법정 점검
     setSubscription('dashSafety', aptCol("legalCheckups").orderBy("date", "asc").limit(50).onSnapshot(snap => {
         const rows = [];
+        const dashRows = [];
         let closest = Infinity;
+        let closestName = '';
         const today = new Date();
         today.setHours(0,0,0,0);
+        let dashCount = 0;
 
         snap.forEach(doc => {
             const d = doc.data();
             const checkDate = new Date(d.date);
             const diff = Math.ceil((checkDate - today) / (1000*60*60*24));
             const isCompleted = d.completed === true;
-            if (!isCompleted && diff >= 0 && diff < closest) closest = diff;
+            if (!isCompleted && diff >= 0 && diff < closest) {
+                closest = diff;
+                closestName = d.name || '';
+            }
 
             let badgeClass = 'gray';
             let badgeText = `D-${diff < 0 ? '지남' : diff}`;
@@ -117,13 +150,37 @@ function initDashboardListeners() {
                     <button class="act-btn act-btn--danger" data-action="deleteSafetyCheck" data-id="${doc.id}">삭제</button>
                 </div>
             </div>`);
+
+            // 대시보드 — 미완료 + D-day 가까운 4건
+            if (!isCompleted && diff >= 0 && dashCount < 4) {
+                const isUrgent = diff <= 7;
+                dashRows.push(html`<div class="dash-insp-row">
+                    <div class="dash-insp-dday ${isUrgent ? 'urgent' : ''}">D-${diff}</div>
+                    <div class="dash-insp-info">
+                        <div class="dash-insp-name">${d.name || ''}</div>
+                        <div class="dash-insp-date">${d.date || ''}</div>
+                    </div>
+                    ${isUrgent ? html.raw('<span class="dash-pill-urgent">긴급</span>') : ''}
+                </div>`);
+                dashCount++;
+            }
         });
 
         const ddayEl = document.getElementById('dashSafetyDday');
         if (ddayEl) {
-            if (closest === Infinity) { ddayEl.innerText = '일정없음'; ddayEl.className = 'stat-value'; }
-            else { ddayEl.innerText = 'D-' + closest; ddayEl.className = closest <= 7 ? 'stat-value color-red' : 'stat-value'; }
+            if (closest === Infinity) ddayEl.innerText = '일정없음';
+            else ddayEl.innerText = 'D-' + closest;
         }
+        const safetyMetric = document.getElementById('dashMetricSafety');
+        if (safetyMetric) safetyMetric.classList.toggle('urgent', closest !== Infinity && closest <= 7);
+        const nameEl = document.getElementById('dashSafetyName');
+        if (nameEl) nameEl.textContent = closestName || '등록된 점검 일정';
+
+        const inspList = document.getElementById('dashInspList');
+        if (inspList) inspList.innerHTML = html`${dashRows}`;
+        const inspEmpty = document.getElementById('dashInspEmpty');
+        if (inspEmpty) inspEmpty.style.display = dashRows.length ? 'none' : 'block';
+
         const listEl = document.getElementById('safetyListArea');
         if (listEl) listEl.innerHTML = rows.length
             ? html`${rows}`
@@ -133,9 +190,7 @@ function initDashboardListeners() {
     // 3. 보수 이력
     setSubscription('dashMaint', aptCol("maintHistory").orderBy("date", "desc").limit(50).onSnapshot(snap => {
         let monthTotal = 0;
-        const recent = [];
         const thisMonth = getMonthStr();
-        let count = 0;
         state.maintHistoryData = [];
 
         snap.forEach(doc => {
@@ -144,23 +199,53 @@ function initDashboardListeners() {
             if (d.date && d.date.startsWith(thisMonth)) {
                 monthTotal += Number(d.amount) || 0;
             }
-            if (count < 5) {
-                recent.push(html`<div class="item-row"><div class="item-info"><b>${d.name || ''}</b><span>${d.date || ''} | ${formatNumber(d.amount || 0)}원</span></div></div>`);
-                count++;
-            }
         });
 
         const costEl = document.getElementById('dashMaintCost');
         if (costEl) costEl.innerText = formatNumber(monthTotal) + '원';
         renderMaintHistoryList();
         renderMaintVendorSummaryList();
-        const recentEl = document.getElementById('dashRecentMaint');
-        if (recentEl) recentEl.innerHTML = html`${recent}`;
-        const me = document.getElementById('dashMaintEmpty');
-        if (me) me.style.display = recent.length ? 'none' : 'flex';
         renderMaintCompanySuggestions();
         renderMaintVendorHistory();
     }, err => console.error('보수이력 오류:', err)));
+
+    // 4. 미결재 문서 (approvals 중 status === '대기')
+    setSubscription('dashApprovals', aptCol("approvals").limit(200).onSnapshot(snap => {
+        let pending = 0;
+        snap.forEach(doc => {
+            const d = doc.data();
+            if ((d.status || '대기') === '대기' && d.status !== '임시저장') pending++;
+        });
+        const el = document.getElementById('dashApprovalCount');
+        if (el) el.textContent = pending + '건';
+        const card = document.getElementById('dashMetricApproval');
+        if (card) card.classList.toggle('urgent', pending > 0);
+    }, err => console.error('현황판 결재 오류:', err)));
+
+    // 5. 오늘 일정 (events 컬렉션에서 오늘 날짜 필터)
+    setSubscription('dashTodayEvents', aptCol("events").onSnapshot(snap => {
+        const todayStr = getTodayStr();
+        const todays = [];
+        snap.forEach(doc => {
+            const d = doc.data();
+            if (d.date === todayStr) todays.push(d.text || '');
+        });
+        // 시간 prefix(HH:MM) 있으면 정렬에 사용
+        const parsed = todays.map(t => {
+            const m = t.match(/^(\d{1,2}):(\d{2})\s*(.*)$/);
+            if (m) return { time: `${m[1].padStart(2,'0')}:${m[2]}`, text: m[3] || t, sortKey: parseInt(m[1])*60 + parseInt(m[2]) };
+            return { time: '', text: t, sortKey: 9999 };
+        }).sort((a, b) => a.sortKey - b.sortKey);
+
+        const rows = parsed.slice(0, 5).map(p => html`<div class="dash-today-row">
+            <span class="dash-today-time">${p.time || '·'}</span>
+            <span class="dash-today-text">${p.text}</span>
+        </div>`);
+        const list = document.getElementById('dashTodayList');
+        if (list) list.innerHTML = html`${rows}`;
+        const empty = document.getElementById('dashTodayEmpty');
+        if (empty) empty.style.display = rows.length ? 'none' : 'block';
+    }, err => console.error('현황판 오늘일정 오류:', err)));
 }
 
 function resolveComplaintFromDash(id) {
