@@ -2346,40 +2346,108 @@ textarea { resize: vertical; line-height: 1.6; }
 
 .journal-actions {
     display: flex;
-    gap: 10px;
+    flex-direction: column;
+    gap: 8px;
     margin-top: 8px;
 }
-.journal-btn-outline {
-    padding: 11px 18px;
+.journal-btn-link {
+    align-self: flex-end;
+    padding: 4px 10px;
     background: transparent;
-    border: 1px solid var(--ds-border);
-    border-radius: var(--ds-radius-input);
+    border: none;
     color: var(--ds-text-sub);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 500;
     cursor: pointer;
     font-family: inherit;
-    transition: border-color .12s, color .12s;
 }
-.journal-btn-outline:hover { border-color: var(--ds-text-sub); color: var(--ds-text); }
+.journal-btn-link:hover { color: var(--ds-accent); text-decoration: underline; }
 .journal-btn-primary {
-    flex: 1;
-    padding: 11px 18px;
+    width: 100%;
+    padding: 14px 18px;
     background: var(--ds-accent);
     border: none;
     border-radius: var(--ds-radius-input);
     color: #fff;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
     cursor: pointer;
     font-family: inherit;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
+    gap: 8px;
     transition: filter .12s;
 }
 .journal-btn-primary:hover { filter: brightness(0.92); }
+
+/* 최근 업무일지 헤더 + 펼치기 chevron */
+.journal-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+.journal-chevron {
+    width: 28px; height: 28px;
+    border-radius: var(--ds-radius-input);
+    border: 1px solid var(--ds-border);
+    background: var(--ds-surface);
+    color: var(--ds-text-sub);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color .12s, transform .18s;
+}
+.journal-chevron:hover { border-color: var(--ds-accent); color: var(--ds-accent); }
+.journal-chevron[data-expanded="true"] { transform: rotate(180deg); }
+
+/* 태그 선택 — Linear 스타일 정돈 */
+#tab2 .tag-selector {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: transparent;
+    padding: 0;
+    border: none;
+    margin-top: 0;
+}
+#tab2 .tag-category {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+#tab2 .tag-category-label {
+    font-size: 11px;
+    color: var(--ds-text-muted);
+    background: transparent;
+    border: none;
+    padding: 0 4px 0 0;
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 500;
+}
+#tab2 .tag-chip {
+    padding: 5px 11px;
+    border-radius: var(--ds-radius-pill);
+    border: 1px solid var(--ds-border);
+    background: var(--ds-surface);
+    color: var(--ds-text-sub);
+    font-size: 12px;
+    font-weight: 500;
+}
+#tab2 .tag-chip:hover {
+    border-color: var(--ds-accent);
+    background: var(--ds-accent-soft);
+    color: var(--ds-accent);
+}
+#tab2 .tag-chip.active {
+    background: var(--ds-accent-soft);
+    color: var(--ds-accent);
+    border-color: var(--ds-accent);
+}
 
 .journal-side {
     display: flex;
@@ -2442,12 +2510,7 @@ textarea { resize: vertical; line-height: 1.6; }
 }
 .journal-info-body b { color: var(--ds-text); }
 
-/* tag-selector inside journal — Linear style chips */
-#tab2 .tag-selector {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
+/* (구) tab2 tag-selector 룰은 위 새 룰로 대체됨 */
 
 /* 사이드바 하단 — 컴팩트 */
 .sidebar .nav-bottom { padding: 6px 8px 10px; border-top: 1px solid var(--ds-border); }

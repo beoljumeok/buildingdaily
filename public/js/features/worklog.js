@@ -126,14 +126,18 @@ function loadLogs() {
     );
 }
 
+let journalRecentExpanded = false;
+
 function renderJournalRecent() {
     const list = document.getElementById('journalRecentList');
     const empty = document.getElementById('journalRecentEmpty');
+    const chevron = document.getElementById('journalRecentChevron');
     if (!list) return;
-    const items = (state.logsData || [])
+    const all = (state.logsData || [])
         .filter(d => d.content && d.content.trim())
-        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
-        .slice(0, 3);
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const limit = journalRecentExpanded ? 20 : 3;
+    const items = all.slice(0, limit);
     const rows = items.map(d => {
         const summary = (d.content || '').split('\n').filter(Boolean).slice(0, 2).join(' ').substring(0, 80);
         const tags = Array.isArray(d.tags) ? d.tags.slice(0, 3) : [];
@@ -147,6 +151,16 @@ function renderJournalRecent() {
     });
     list.innerHTML = html`${rows}`;
     if (empty) empty.style.display = rows.length ? 'none' : 'block';
+    if (chevron) {
+        chevron.style.display = all.length > 3 ? 'inline-flex' : 'none';
+        chevron.dataset.expanded = journalRecentExpanded ? 'true' : 'false';
+        chevron.setAttribute('aria-label', journalRecentExpanded ? '접기' : '전체 보기');
+    }
+}
+
+function toggleJournalRecent() {
+    journalRecentExpanded = !journalRecentExpanded;
+    renderJournalRecent();
 }
 
 function renderLogsFiltered() {
@@ -340,4 +354,4 @@ function onMonthInputChange() {
 // complaints.js 가 dispatch 하는 `logs:refresh` 이벤트 수신 — 순환 import 회피용
 document.addEventListener('logs:refresh', () => renderLogsFiltered());
 
-export { checkExistingLog, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange };
+export { checkExistingLog, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange, toggleJournalRecent };
