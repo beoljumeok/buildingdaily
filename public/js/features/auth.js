@@ -132,17 +132,25 @@ async function doLogin() {
             avatarEl.className = 'sb-user-av ' + (avatarColors[state.currentUserRole] || 'lp-av-blue');
         }
 
+        // 탑바 사용자 영역 동기화
+        const tbAvatar = document.getElementById('topbarUserAvatar');
+        if (tbAvatar) tbAvatar.textContent = avatarLabels[state.currentUserRole] || '관리';
+        const tbName = document.getElementById('topbarUserName');
+        if (tbName) tbName.textContent = roleName;
+
         // 사이드바 단지명 동적 갱신
         const sbLogoSub = document.getElementById('sbLogoSub');
         if (sbLogoSub) sbLogoSub.textContent = aptName;
 
         // 현황판 날짜 및 인사말
+        const now = new Date();
+        const days = ['일','월','화','수','목','금','토'];
+        const dateLabel = `${now.getFullYear()}년 ${now.getMonth()+1}월 ${now.getDate()}일`;
+        const dateLabelLong = `${dateLabel} ${days[now.getDay()]}요일`;
         const dashDate = document.getElementById('dashDate');
-        if (dashDate) {
-            const now = new Date();
-            const days = ['일','월','화','수','목','금','토'];
-            dashDate.textContent = `${now.getFullYear()}년 ${now.getMonth()+1}월 ${now.getDate()}일 ${days[now.getDay()]}요일`;
-        }
+        if (dashDate) dashDate.textContent = dateLabelLong;
+        const tbDate = document.getElementById('topbarDate');
+        if (tbDate) tbDate.textContent = dateLabel;
         const dashGreeting = document.getElementById('dashGreeting');
         if (dashGreeting) dashGreeting.textContent = `${roleName}, 오늘도 수고 많으십니다`;
 

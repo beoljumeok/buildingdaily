@@ -358,7 +358,20 @@
         
         <!-- 메인 컨텐츠 영역 -->
         <div class="main-content">
-            
+
+            <!-- 탑바 -->
+            <div class="app-topbar" id="appTopbar">
+                <span class="topbar-label" id="topbarLabel">종합 현황판</span>
+                <span class="topbar-date" id="topbarDate"></span>
+                <button type="button" class="topbar-icon-btn" id="topbarBellBtn" aria-label="알림" title="알림 (준비 중)">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+                </button>
+                <div class="topbar-user-pill admin-only">
+                    <div class="topbar-user-avatar" id="topbarUserAvatar">소장</div>
+                    <span class="topbar-user-name" id="topbarUserName">관리소장</span>
+                </div>
+            </div>
+
             <!-- 종합 현황판 -->
             <div id="tabDash" class="tab-pane active admin-only">
                 <div class="dash-header">

@@ -1924,7 +1924,7 @@ textarea { resize: vertical; line-height: 1.6; }
 /* ============================================
    대시보드 — 단지ON 디자인 핸드오프 (Linear/Stripe 스타일)
    ============================================ */
-#tabDash {
+#tabDash.active {
     padding: 28px 32px;
     display: flex;
     flex-direction: column;
@@ -2152,3 +2152,100 @@ textarea { resize: vertical; line-height: 1.6; }
     font-size: 13px;
     color: var(--ds-text-muted);
 }
+
+/* ============================================
+   탑바
+   ============================================ */
+.app-topbar {
+    height: 52px;
+    background: var(--ds-surface);
+    border-bottom: 1px solid var(--ds-border);
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    gap: 10px;
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+}
+.topbar-label {
+    flex: 1;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ds-text);
+}
+.topbar-date {
+    font-size: 13px;
+    color: var(--ds-text-muted);
+    white-space: nowrap;
+}
+.topbar-icon-btn {
+    width: 32px; height: 32px;
+    border-radius: var(--ds-radius-input);
+    background: var(--ds-bg);
+    border: 1px solid var(--ds-border);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ds-text-sub);
+    position: relative;
+    transition: border-color .12s;
+}
+.topbar-icon-btn:hover { border-color: var(--ds-accent); }
+.topbar-user-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 10px 5px 5px;
+    background: var(--ds-bg);
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius-input);
+}
+.topbar-user-avatar {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--ds-accent-soft);
+    color: var(--ds-accent);
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.topbar-user-name {
+    font-size: 13px;
+    color: var(--ds-text);
+    font-weight: 500;
+}
+
+/* ============================================
+   사이드바 — Linear 스타일 정돈
+   ============================================ */
+.sidebar { background: var(--ds-surface); border-right: 1px solid var(--ds-border); }
+.sb-logo-area {
+    border-bottom: 1px solid var(--ds-border);
+}
+/* 기존 사용자 영역은 탑바로 이전 — 시각적으로 숨김 (마크업은 보존) */
+.sidebar .sb-user-area { display: none; }
+
+.nav-label {
+    color: var(--ds-text-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-size: 10px;
+    font-weight: 600;
+}
+.nav-item {
+    color: var(--ds-text-sub);
+    border-radius: var(--ds-radius-input);
+    transition: background .12s, color .12s;
+}
+.nav-item:hover { background: var(--ds-surface-hov); color: var(--ds-text); }
+.nav-item.active {
+    background: var(--ds-accent-soft);
+    color: var(--ds-accent);
+    font-weight: 600;
+}
+.nav-item.active svg { stroke: var(--ds-accent); }

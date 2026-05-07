@@ -56,11 +56,21 @@ function _stringifyHtmlValue(v) {
     return escHtml(String(v));
 }
 
+const TAB_LABELS = {
+    tabDash: '종합 현황판', tab1: '캘린더', tab2: '업무일지 작성', tab9: '민원 관리',
+    tab3: '모아보기', tabSafety: '법정 점검', tabMaint: '보수 이력',
+    tab4: '공문 기안', tab8: '지출품의', tab5: '회의록 작성',
+    tab6: '전자결재함', tab7: '정기회의록', tabMonthly: '월별 보고서'
+};
+
 function changeTab(tabId, el) {
     document.querySelectorAll('.tab-pane').forEach(c => c.classList.remove('active'));
     document.querySelectorAll('.nav-item').forEach(t => t.classList.remove('active'));
     document.getElementById(tabId).classList.add('active');
     if(el) el.classList.add('active');
+    // 탑바 라벨 갱신
+    const lbl = document.getElementById('topbarLabel');
+    if (lbl) lbl.textContent = TAB_LABELS[tabId] || tabId;
     // 모바일에서 탭 선택 시 사이드바 닫기
     const sidebar = document.getElementById('sidebar');
     const overlay = document.getElementById('sidebarOverlay');
