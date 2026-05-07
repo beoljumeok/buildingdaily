@@ -40,10 +40,24 @@ state.selectedDate = date.getTodayStr();
 
 // 탭 전환: <div data-action="changeTab" data-tab="tab1">
 // 사이드바 nav 또는 대시보드 카드의 "전체 보기" 링크 등에서 공용.
+// 글자 크기 토글 — 사이드바 하단 가/가/가 버튼 + localStorage 영구 저장
+function applyFontSize(size) {
+    if (size !== 'large' && size !== 'xlarge') size = 'normal';
+    if (size === 'normal') delete document.documentElement.dataset.fontsize;
+    else document.documentElement.dataset.fontsize = size;
+    document.querySelectorAll('.sb-fs-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.size === size);
+    });
+    try { localStorage.setItem('danjion_font_size', size); } catch (e) {}
+}
+// 페이지 로드 시 active 표시 동기화 (zoom 적용은 head의 inline script가 이미 처리)
+applyFontSize(localStorage.getItem('danjion_font_size') || 'normal');
+
 registerActions({
     loginPickCard: (el) => authMod.loginPickCard(el),
     loginToggleEye: (el) => authMod.loginToggleEye(el),
     loginUseCustomEmail: () => authMod.loginUseCustomEmail(),
+    setFontSize: (el) => applyFontSize(el.dataset.size),
     doLogin: () => authMod.doLogin(),
     closeModal: () => dom.closeModal(),
     closeImageViewer: () => dom.closeImageViewer(),

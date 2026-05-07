@@ -20,9 +20,14 @@ function loginPickCard(el) {
     document.querySelectorAll('.lp-card, .lp-list-item').forEach(c => c.classList.remove('selected'));
     el.classList.add('selected');
     window._selectedLoginEmail = el.dataset.email || '';
-    // 이메일 직접 입력은 비움 (카드 우선)
-    const customEmail = document.getElementById('loginCustomEmail');
-    if (customEmail) customEmail.value = '';
+    // 카드 선택 직후 비번 입력으로 포커스 — "비번만 치면 끝" 흐름
+    setTimeout(() => {
+        const passInput = document.getElementById('loginPass');
+        if (passInput) {
+            passInput.focus();
+            passInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }, 80);
 }
 
 // "다른 방법으로 로그인" — 데모 시연 영역 펼치기
@@ -50,18 +55,12 @@ function loginToggleEye(btn) {
 }
 
 async function doLogin() {
-    let email = window._selectedLoginEmail || '';
-    // 카드 미선택 + 데모 영역이 열려있고 이메일이 입력됐으면 폴백
-    const demoSection = document.getElementById('loginDemoSection');
-    if (!email && demoSection && demoSection.style.display === 'block') {
-        const customEmail = document.getElementById('loginCustomEmail');
-        if (customEmail) email = (customEmail.value || '').trim();
-    }
+    const email = window._selectedLoginEmail || '';
     const pass = document.getElementById('loginPass').value;
     const errorEl = document.getElementById('loginError');
 
     if (!email) {
-        errorEl.textContent = '사용자를 선택하거나 이메일을 입력해주세요.';
+        errorEl.textContent = '사용자를 선택해주세요.';
         errorEl.style.display = 'block';
         return;
     }
