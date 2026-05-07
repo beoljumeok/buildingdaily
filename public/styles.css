@@ -535,8 +535,11 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; }
     align-items: center;
     margin-bottom: 16px;
 }
-/* 페이지 헤더 아이콘 박스(이모지 박스)는 모든 메뉴에서 숨김 — Linear 스타일 */
+/* 페이지 헤더 아이콘 박스 + h2 제목은 전 메뉴에서 숨김 — 탑바 라벨로 대체 */
 .page-title-icon { display: none !important; }
+.page-title { display: none !important; }
+/* 서브타이틀은 보이게 유지 — 페이지 안내문 역할 */
+.page-subtitle { margin-top: 0; }
 .page-header-left { display: flex; align-items: center; gap: 12px; }
 .page-title-icon {
     width: 36px; height: 36px; border-radius: 10px;
