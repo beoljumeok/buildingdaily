@@ -190,6 +190,7 @@ function initDashboardListeners() {
     // 3. 보수 이력
     setSubscription('dashMaint', aptCol("maintHistory").orderBy("date", "desc").limit(50).onSnapshot(snap => {
         let monthTotal = 0;
+        let monthCount = 0;
         const thisMonth = getMonthStr();
         state.maintHistoryData = [];
 
@@ -198,11 +199,16 @@ function initDashboardListeners() {
             state.maintHistoryData.push({ id: doc.id, ...d });
             if (d.date && d.date.startsWith(thisMonth)) {
                 monthTotal += Number(d.amount) || 0;
+                monthCount++;
             }
         });
 
         const costEl = document.getElementById('dashMaintCost');
         if (costEl) costEl.innerText = formatNumber(monthTotal) + '원';
+        const mAmt = document.getElementById('maintMonthlyAmount');
+        if (mAmt) mAmt.textContent = formatNumber(monthTotal) + '원';
+        const mCnt = document.getElementById('maintMonthlyCount');
+        if (mCnt) mCnt.textContent = monthCount + '건';
         renderMaintHistoryList();
         renderMaintVendorSummaryList();
         renderMaintCompanySuggestions();
@@ -674,60 +680,55 @@ function renderMaintHistoryList() {
     const rows = state.maintHistoryData.map((item) => {
         const expanded = state.expandedMaintIds.includes(item.id);
         const reasonTags = Array.isArray(item.reasonTags) ? item.reasonTags : [];
-        const tagChips = reasonTags.map((tag) => html`<span class="maint-chip">${tag}</span>`);
         const beforePhotos = Array.isArray(item.beforePhotos) ? item.beforePhotos : [];
         const afterPhotos = Array.isArray(item.afterPhotos) ? item.afterPhotos : [];
         const files = Array.isArray(item.files) ? item.files : [];
         const vatLabel = item.vatIncluded === false ? 'VAT 별도' : 'VAT 포함';
         const companyLabel = (item.company || '').trim() || '자가 보수';
+        const dateLabel = (item.date || '-').replace(/-/g, '.');
+        const category = reasonTags.length ? reasonTags[0] : '기타';
+
         const fileLinks = files.map((url) => {
             const raw = url.split('/').pop().split('?')[0];
             let name = raw;
             try { name = decodeURIComponent(raw); } catch (e) {}
             const displayName = name.length > 18 ? name.substring(0, 15) + '...' : name;
-            return html`<a href="${url}" target="_blank" style="padding:8px 12px; border-radius:10px; background:#F8FAFC; color:#2563EB; font-size:12px; font-weight:700;">📄 ${displayName}</a>`;
+            return html`<a href="${url}" target="_blank" style="padding:6px 10px; border-radius:6px; background:var(--ds-bg); color:var(--ds-accent); font-size:12px; font-weight:500;">📄 ${displayName}</a>`;
         });
-        const beforeImages = beforePhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" style="width:100%; height:120px; object-fit:cover; border-radius:12px; cursor:pointer; border:1px solid #E5E8EB;">`);
-        const afterImages = afterPhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" style="width:100%; height:120px; object-fit:cover; border-radius:12px; cursor:pointer; border:1px solid #E5E8EB;">`);
+        const beforeImages = beforePhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" style="width:100%; height:120px; object-fit:cover; border-radius:8px; cursor:pointer; border:1px solid var(--ds-border);">`);
+        const afterImages = afterPhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" style="width:100%; height:120px; object-fit:cover; border-radius:8px; cursor:pointer; border:1px solid var(--ds-border);">`);
 
         return html`<div class="maint-record-item">
-            <div class="maint-record-row">
-                <div class="maint-record-info">
-                    <h4>${item.name || '보수 작업'}</h4>
-                    <div class="maint-record-meta">
-                        <span>${item.date || '-'}</span>
-                        <span>${companyLabel}</span>
-                        <span class="price">${formatNumber(item.amount || 0)}원 (${vatLabel})</span>
-                    </div>
-                    <div class="maint-record-desc">${item.memo || '메모 없음'}</div>
-                    ${tagChips.length ? html`<div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">${tagChips}</div>` : ''}
+            <div class="maint-record-row" data-action="toggleMaintCardDetail" data-id="${item.id}" style="cursor:pointer;">
+                <div class="maint-row-date">${dateLabel}</div>
+                <div class="maint-row-info">
+                    <div class="maint-row-name">${item.name || '보수 작업'}</div>
+                    <div class="maint-row-company">${companyLabel}</div>
                 </div>
-                <div class="maint-record-actions">
-                    <div class="act-group">
-                        <button class="act-btn act-btn--neutral" type="button" data-action="toggleMaintCardDetail" data-id="${item.id}">${expanded ? '접기' : '상세보기'}</button>
-                        <button class="act-btn act-btn--modify" data-action="editMaintHistory" data-id="${item.id}">수정</button>
-                        <button class="act-btn act-btn--danger" data-action="deleteMaintHistory" data-id="${item.id}">삭제</button>
+                <div class="maint-row-amount">${formatNumber(item.amount || 0)}원</div>
+                <div class="maint-row-cat">
+                    <span class="maint-row-cat-chip">${category}</span>
+                    <div class="maint-row-actions">
+                        <button class="maint-row-act-btn" type="button" data-action="editMaintHistory" data-id="${item.id}" title="수정">✎</button>
+                        <button class="maint-row-act-btn danger" type="button" data-action="deleteMaintHistory" data-id="${item.id}" title="삭제">×</button>
                     </div>
                 </div>
             </div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
-                <span class="maint-pill">작업 전 ${beforePhotos.length}장</span>
-                <span class="maint-pill">작업 후 ${afterPhotos.length}장</span>
-                <span class="maint-pill">첨부 ${files.length}개</span>
-            </div>
-            ${expanded ? html`<div class="maint-record-detail">
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">
-                    <div class="maint-detail-box">
-                        <div class="maint-detail-label">작업 전 사진</div>
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:10px;">${beforeImages.length ? beforeImages : html`<div style="font-size:13px; color:#8B95A1;">사진 없음</div>`}</div>
+            ${expanded ? html`<div class="maint-record-detail" style="padding:16px 20px; background:var(--ds-bg); border-top:1px solid var(--ds-divider);">
+                <div style="font-size:13px; color:var(--ds-text-sub); margin-bottom:12px;">
+                    ${vatLabel} · ${reasonTags.length ? reasonTags.join(' · ') : '선정 이유 없음'} · 메모: ${item.memo || '없음'}
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+                    <div>
+                        <div style="font-size:12px; color:var(--ds-text-muted); margin-bottom:6px;">작업 전 사진 (${beforePhotos.length}장)</div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:8px;">${beforeImages.length ? beforeImages : html`<div style="font-size:12px; color:var(--ds-text-muted);">없음</div>`}</div>
                     </div>
-                    <div class="maint-detail-box">
-                        <div class="maint-detail-label">작업 후 사진</div>
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:10px;">${afterImages.length ? afterImages : html`<div style="font-size:13px; color:#8B95A1;">사진 없음</div>`}</div>
+                    <div>
+                        <div style="font-size:12px; color:var(--ds-text-muted); margin-bottom:6px;">작업 후 사진 (${afterPhotos.length}장)</div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:8px;">${afterImages.length ? afterImages : html`<div style="font-size:12px; color:var(--ds-text-muted);">없음</div>`}</div>
                     </div>
                 </div>
-                <div class="maint-detail-box" style="margin-bottom:12px;"><b>사진 메모</b><br>${item.photoMemo || '없음'}</div>
-                <div style="display:flex; flex-wrap:wrap; gap:8px;">${fileLinks.length ? fileLinks : html`<span style="font-size:13px; color:#8B95A1;">첨부파일 없음</span>`}</div>
+                <div style="display:flex; flex-wrap:wrap; gap:6px;">${fileLinks.length ? fileLinks : html`<span style="font-size:12px; color:var(--ds-text-muted);">첨부파일 없음</span>`}</div>
             </div>` : ''}
         </div>`;
     });

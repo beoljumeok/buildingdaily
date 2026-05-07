@@ -540,8 +540,11 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; }
 /* 페이지 헤더 아이콘 박스 + h2 제목은 전 메뉴에서 숨김 — 탑바 라벨로 대체 */
 .page-title-icon { display: none !important; }
 .page-title { display: none !important; }
-/* 서브타이틀: 탑바 바로 아래에 붙도록 위로 끌어올림 */
-.page-subtitle { margin-top: 0; font-size: 13px; color: var(--ds-text-muted); }
+/* 서브타이틀도 전 메뉴 숨김 — 탑바로 충분 */
+.page-subtitle { display: none !important; }
+/* page-header가 비어보이도록 — 자식 다 숨겨졌으니 자기도 영역 차지 X */
+.page-header { margin: 0; min-height: 0; }
+.page-header:has(.page-header-left) { display: none; }
 .page-header-left { display: flex; align-items: center; gap: 12px; }
 .page-title-icon {
     width: 36px; height: 36px; border-radius: 10px;
@@ -2511,6 +2514,155 @@ textarea { resize: vertical; line-height: 1.6; }
 .journal-info-body b { color: var(--ds-text); }
 
 /* (구) tab2 tag-selector 룰은 위 새 룰로 대체됨 */
+
+/* ============================================
+   보수 이력 (tabMaint) — Linear 테이블 스타일
+   ============================================ */
+#tabMaint .maint-top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: stretch;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+#tabMaint .maint-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(180px, 220px));
+    gap: 12px;
+}
+#tabMaint .maint-stat-card {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius-card);
+    padding: 16px 20px;
+}
+#tabMaint .maint-stat-label {
+    font-size: 12px;
+    color: var(--ds-text-muted);
+    margin-bottom: 8px;
+}
+#tabMaint .maint-stat-value {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--ds-text);
+    letter-spacing: -0.5px;
+}
+#tabMaint .maint-new-btn-v2 {
+    align-self: center;
+    padding: 0 18px;
+    height: 40px;
+    background: var(--ds-accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--ds-radius-input);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+    transition: filter .12s;
+}
+#tabMaint .maint-new-btn-v2:hover { filter: brightness(0.92); }
+
+/* 테이블 */
+#tabMaint #maintRecordPane {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius-card);
+    overflow: hidden;
+}
+#tabMaint .maint-table-head {
+    display: grid;
+    grid-template-columns: 110px 1fr 140px 120px;
+    gap: 16px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--ds-divider);
+    font-size: 12px;
+    color: var(--ds-text-muted);
+    font-weight: 500;
+    background: var(--ds-bg);
+}
+#tabMaint .maint-record-list {
+    display: block !important;
+    gap: 0 !important;
+}
+#tabMaint .maint-record-item {
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border-bottom: 1px solid var(--ds-divider) !important;
+}
+#tabMaint .maint-record-item:last-child { border-bottom: none !important; }
+#tabMaint .maint-record-row {
+    display: grid !important;
+    grid-template-columns: 110px 1fr 140px 120px;
+    gap: 16px;
+    align-items: center;
+    padding: 14px 20px !important;
+}
+#tabMaint .maint-row-date {
+    font-size: 13px;
+    color: var(--ds-text-muted);
+}
+#tabMaint .maint-row-info { min-width: 0; }
+#tabMaint .maint-row-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ds-text);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#tabMaint .maint-row-company {
+    font-size: 12px;
+    color: var(--ds-text-muted);
+    margin-top: 2px;
+}
+#tabMaint .maint-row-amount {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ds-text);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+#tabMaint .maint-row-cat {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+#tabMaint .maint-row-cat-chip {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: var(--ds-radius-pill);
+    background: var(--ds-chip);
+    color: var(--ds-chip-text);
+    font-weight: 500;
+}
+#tabMaint .maint-row-actions {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+    opacity: 0;
+    transition: opacity .12s;
+}
+#tabMaint .maint-record-row:hover .maint-row-actions { opacity: 1; }
+#tabMaint .maint-row-act-btn {
+    width: 26px; height: 26px;
+    border-radius: 6px;
+    border: 1px solid var(--ds-border);
+    background: var(--ds-surface);
+    color: var(--ds-text-sub);
+    font-size: 11px;
+    cursor: pointer;
+    font-family: inherit;
+}
+#tabMaint .maint-row-act-btn:hover { border-color: var(--ds-accent); color: var(--ds-accent); }
+#tabMaint .maint-row-act-btn.danger:hover { border-color: var(--ds-urgent); color: var(--ds-urgent); }
+#tabMaint #maintHistoryList .maint-empty-state {
+    border: none;
+    background: transparent;
+    padding: 48px 20px;
+}
 
 /* 사이드바 하단 — 컴팩트 */
 .sidebar .nav-bottom { padding: 6px 8px 10px; border-top: 1px solid var(--ds-border); }

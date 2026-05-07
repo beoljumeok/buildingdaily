@@ -535,20 +535,32 @@
                 </style>
 
                 <div class="maint-shell">
-                    <div class="maint-list-header">
-                        <div>
-                            <h2 class="maint-list-title">보수 이력</h2>
-                            <p class="maint-list-subtitle">수리·공사 내역을 등록하고 이력을 관리합니다</p>
+                    <div class="maint-top-row">
+                        <div class="maint-stats">
+                            <div class="maint-stat-card">
+                                <div class="maint-stat-label">이달 보수비</div>
+                                <div class="maint-stat-value" id="maintMonthlyAmount">0원</div>
+                            </div>
+                            <div class="maint-stat-card">
+                                <div class="maint-stat-label">처리 건수</div>
+                                <div class="maint-stat-value" id="maintMonthlyCount">0건</div>
+                            </div>
                         </div>
-                        <button class="btn maint-new-btn" data-action="openMaintWizard">+ 새 작업 기록</button>
+                        <button class="maint-new-btn-v2" type="button" data-action="openMaintWizard">+ 새 작업 기록</button>
                     </div>
 
-                    <div class="maint-tab-wrapper">
+                    <div class="maint-tab-wrapper" style="display:none;">
                         <button id="maintTabRecordsBtn" class="maint-tab-btn active" type="button" data-action="setMaintListTab" data-view="records">건물 작업 이력</button>
                         <button id="maintTabVendorsBtn" class="maint-tab-btn" type="button" data-action="setMaintListTab" data-view="vendors">업체별 누적 이력</button>
                     </div>
 
                     <div id="maintRecordPane" class="maint-list-pane">
+                        <div class="maint-table-head">
+                            <div>날짜</div>
+                            <div>작업명 / 업체</div>
+                            <div style="text-align:right;">금액</div>
+                            <div>분류</div>
+                        </div>
                         <div id="maintHistoryList" class="maint-record-list"></div>
                     </div>
 
