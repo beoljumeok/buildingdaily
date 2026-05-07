@@ -1,6 +1,6 @@
 /**
- * 단지ON Cloud Functions — Phase 2
- * Custom Claims 관리 + 인프라 유틸
+ * 단지ON Cloud Functions — Phase 3
+ * Custom Claims 관리 + 아파트 프로비저닝 + 인프라 유틸
  */
 
 const { setGlobalOptions } = require("firebase-functions");
@@ -9,12 +9,15 @@ const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 
 // Admin SDK 초기화 — Cloud Functions 실행 환경에서 자동으로 서비스 계정 자격증명 사용
 initializeApp();
 
 // 비용 안전장치: 동시에 떠있을 수 있는 인스턴스 최대 10개
-setGlobalOptions({ maxInstances: 10 });
+// invoker: "public" — Gen2 기본은 비공개. HTTP 호출 자체를 받기 위해 공개.
+//                     실제 보호는 각 함수 내부의 Bearer ADMIN_SECRET 검증이 담당.
+setGlobalOptions({ maxInstances: 10, invoker: "public" });
 
 // Firebase Secret Manager에 저장된 관리자 시크릿 참조
 // 배포 전 반드시 먼저 생성: firebase functions:secrets:set ADMIN_SECRET
@@ -76,6 +79,520 @@ exports.assignInitialClaims = onRequest(
 
     const allOk = results.every((r) => r.status === "ok");
     res.status(allOk ? 200 : 207).json({ ok: allOk, results });
+  }
+);
+
+// ── 상수 ────────────────────────────────────────────────────────────────────
+const VALID_ROLES = ["staff", "officer", "viewer"];
+const VALID_PLANS = ["standard", "demo"];
+
+// ── 공통 인증 헬퍼 ──────────────────────────────────────────────────────────
+function checkAdminAuth(req, res) {
+  const provided = (req.headers["authorization"] ?? "")
+    .replace(/^Bearer\s+/i, "")
+    .trim();
+  if (!adminSecret.value() || provided !== adminSecret.value()) {
+    logger.warn("인증 실패", { ip: req.ip, path: req.path });
+    res.status(401).json({ ok: false, error: "인증 실패" });
+    return false;
+  }
+  return true;
+}
+
+/**
+ * 신규 아파트 문서 생성.
+ *
+ * 사용법:
+ *   curl -X POST \
+ *        -H "Authorization: Bearer <ADMIN_SECRET>" \
+ *        -H "Content-Type: application/json" \
+ *        -d '{"aptId":"demo-apt","name":"데모 아파트","plan":"demo"}' \
+ *        https://us-central1-buildingdaily-app.cloudfunctions.net/createApartment
+ *
+ * plan: standard(기본) | demo. demo는 seedDemoData 함수가 시드 가능한 표시
+ * 멱등성: aptId가 이미 존재하면 409 반환 (중복 생성 방지)
+ */
+exports.createApartment = onRequest(
+  { secrets: [adminSecret] },
+  async (req, res) => {
+    if (!checkAdminAuth(req, res)) return;
+    if (req.method !== "POST") {
+      res.status(405).json({ ok: false, error: "POST만 허용" });
+      return;
+    }
+
+    const { name, aptId, plan } = req.body ?? {};
+    if (!name || !aptId) {
+      res.status(400).json({ ok: false, error: "name, aptId 필수" });
+      return;
+    }
+    // 경로 인젝션 방지 — 소문자 영숫자와 하이픈만
+    if (!/^[a-z0-9-]+$/.test(aptId)) {
+      res.status(400).json({ ok: false, error: "aptId는 소문자 영숫자와 하이픈만 허용" });
+      return;
+    }
+    const planValue = plan ?? "standard";
+    if (!VALID_PLANS.includes(planValue)) {
+      res.status(400).json({ ok: false, error: `plan은 ${VALID_PLANS.join(", ")} 중 하나여야 함` });
+      return;
+    }
+
+    const db = getFirestore();
+    const aptRef = db.collection("apartments").doc(aptId);
+    const existing = await aptRef.get();
+    if (existing.exists) {
+      res.status(409).json({ ok: false, error: `이미 존재하는 aptId: ${aptId}` });
+      return;
+    }
+
+    await aptRef.set({
+      name,
+      active: true,
+      plan: planValue,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+
+    logger.info(`아파트 생성: ${aptId} (${name}, plan=${planValue})`);
+    res.json({ ok: true, aptId, name, plan: planValue });
+  }
+);
+
+/**
+ * 특정 사용자에게 Custom Claims 부여 (범용 — ACCOUNT_MAP 하드코딩 대체).
+ * 기존 claims는 merge됨 (setCustomUserClaims는 전체 교체이므로 먼저 읽어서 합침).
+ *
+ * 사용법:
+ *   curl -X POST \
+ *        -H "Authorization: Bearer <ADMIN_SECRET>" \
+ *        -H "Content-Type: application/json" \
+ *        -d '{"email":"user@example.com","aptId":"demo-apt","role":"staff"}' \
+ *        https://us-central1-buildingdaily-app.cloudfunctions.net/assignUserClaims
+ *
+ * role 허용값: staff | officer | viewer
+ * 완료 후: 사용자가 로그아웃 → 재로그인해야 토큰에 반영됨
+ */
+exports.assignUserClaims = onRequest(
+  { secrets: [adminSecret] },
+  async (req, res) => {
+    if (!checkAdminAuth(req, res)) return;
+    if (req.method !== "POST") {
+      res.status(405).json({ ok: false, error: "POST만 허용" });
+      return;
+    }
+
+    const { email, aptId, role } = req.body ?? {};
+    if (!email || !aptId || !role) {
+      res.status(400).json({ ok: false, error: "email, aptId, role 필수" });
+      return;
+    }
+    if (!VALID_ROLES.includes(role)) {
+      res.status(400).json({ ok: false, error: `role은 ${VALID_ROLES.join(", ")} 중 하나여야 함` });
+      return;
+    }
+
+    const auth = getAuth();
+    let user;
+    try {
+      user = await auth.getUserByEmail(email);
+    } catch (err) {
+      res.status(404).json({ ok: false, error: `계정 없음: ${email}` });
+      return;
+    }
+
+    // 기존 claims 읽어서 merge — setCustomUserClaims는 전체 교체이므로 필수
+    const existingClaims = (await auth.getUser(user.uid)).customClaims ?? {};
+    const newClaims = { ...existingClaims, aptId, role };
+    await auth.setCustomUserClaims(user.uid, newClaims);
+
+    logger.info(`claims 설정: ${email}`, newClaims);
+    res.json({ ok: true, email, uid: user.uid, claims: newClaims });
+  }
+);
+
+/**
+ * users/{uid} Firestore 문서 생성.
+ * 클라이언트 auth.js가 로그인 시 이 문서를 읽어 role/title을 화면에 반영함.
+ * 보안규칙상 클라이언트는 users/* write 불가 → Admin SDK로만 생성 가능.
+ *
+ * 사용법:
+ *   curl -X POST \
+ *        -H "Authorization: Bearer <ADMIN_SECRET>" \
+ *        -H "Content-Type: application/json" \
+ *        -d '{"email":"user@example.com","aptId":"demo-apt","role":"staff","title":"관리소장"}' \
+ *        https://us-central1-buildingdaily-app.cloudfunctions.net/createUserDoc
+ *
+ * role 허용값: staff | officer | viewer
+ * title: 자유 문자열 (예: 관리소장, 회장, 부회장, 감사)
+ * 이미 존재하면 409 반환 (실수로 덮어쓰기 방지)
+ */
+exports.createUserDoc = onRequest(
+  { secrets: [adminSecret] },
+  async (req, res) => {
+    if (!checkAdminAuth(req, res)) return;
+    if (req.method !== "POST") {
+      res.status(405).json({ ok: false, error: "POST만 허용" });
+      return;
+    }
+
+    const { email, aptId, role, title } = req.body ?? {};
+    if (!email || !aptId || !role || !title) {
+      res.status(400).json({ ok: false, error: "email, aptId, role, title 필수" });
+      return;
+    }
+    if (!VALID_ROLES.includes(role)) {
+      res.status(400).json({ ok: false, error: `role은 ${VALID_ROLES.join(", ")} 중 하나여야 함` });
+      return;
+    }
+
+    const auth = getAuth();
+    let user;
+    try {
+      user = await auth.getUserByEmail(email);
+    } catch (err) {
+      res.status(404).json({ ok: false, error: `계정 없음: ${email}` });
+      return;
+    }
+
+    const db = getFirestore();
+    const userRef = db.collection("users").doc(user.uid);
+    const existing = await userRef.get();
+    if (existing.exists) {
+      res.status(409).json({ ok: false, error: `이미 존재하는 user 문서: ${email}` });
+      return;
+    }
+
+    await userRef.set({
+      aptId,
+      role,
+      title,
+      email,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+
+    logger.info(`user 문서 생성: ${email} (${user.uid})`, { aptId, role, title });
+    res.json({ ok: true, email, uid: user.uid, aptId, role, title });
+  }
+);
+
+/**
+ * 데모/신규 아파트 셋업 한 방에 끝내는 묶음 함수.
+ * createApartment + assignUserClaims + createUserDoc을 순차 실행.
+ * 각 단계 멱등: 이미 처리된 상태면 스킵하고 다음으로 진행 (재시도 안전).
+ *
+ * 전제조건: Firebase Console에서 계정(email)이 이미 만들어져 있어야 함.
+ *
+ * 사용법:
+ *   curl -X POST \
+ *        -H "Authorization: Bearer <ADMIN_SECRET>" \
+ *        -H "Content-Type: application/json" \
+ *        -d '{"aptId":"demo-apt","name":"데모 아파트","email":"demo@example.com","role":"staff","title":"관리소장","plan":"demo"}' \
+ *        https://us-central1-buildingdaily-app.cloudfunctions.net/provisionApartment
+ *
+ * plan: standard(기본) | demo. 데모 아파트면 "demo" 명시 → seedDemoData 호출 가능
+ * 응답 예: { ok: true, steps: { apartment: {status:"created"}, claims: {...}, userDoc: {status:"created"} } }
+ */
+exports.provisionApartment = onRequest(
+  { secrets: [adminSecret] },
+  async (req, res) => {
+    if (!checkAdminAuth(req, res)) return;
+    if (req.method !== "POST") {
+      res.status(405).json({ ok: false, error: "POST만 허용" });
+      return;
+    }
+
+    const { aptId, name, email, role, title, plan } = req.body ?? {};
+    if (!aptId || !name || !email || !role || !title) {
+      res.status(400).json({ ok: false, error: "aptId, name, email, role, title 필수" });
+      return;
+    }
+    if (!/^[a-z0-9-]+$/.test(aptId)) {
+      res.status(400).json({ ok: false, error: "aptId는 소문자 영숫자와 하이픈만 허용" });
+      return;
+    }
+    if (!VALID_ROLES.includes(role)) {
+      res.status(400).json({ ok: false, error: `role은 ${VALID_ROLES.join(", ")} 중 하나여야 함` });
+      return;
+    }
+    const planValue = plan ?? "standard";
+    if (!VALID_PLANS.includes(planValue)) {
+      res.status(400).json({ ok: false, error: `plan은 ${VALID_PLANS.join(", ")} 중 하나여야 함` });
+      return;
+    }
+
+    const auth = getAuth();
+    const db = getFirestore();
+
+    // 0) 사용자 계정 사전 확인 — 없으면 다른 단계 시작 안 함
+    let user;
+    try {
+      user = await auth.getUserByEmail(email);
+    } catch (err) {
+      res.status(404).json({
+        ok: false,
+        error: `계정 없음: ${email}. Firebase Console → Authentication에서 먼저 생성하세요.`,
+      });
+      return;
+    }
+
+    const steps = {};
+
+    // 1) 아파트 문서 — 이미 있으면 스킵
+    const aptRef = db.collection("apartments").doc(aptId);
+    const aptSnap = await aptRef.get();
+    if (aptSnap.exists) {
+      steps.apartment = { status: "exists", name: aptSnap.data().name, plan: aptSnap.data().plan };
+    } else {
+      await aptRef.set({
+        name,
+        active: true,
+        plan: planValue,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      steps.apartment = { status: "created", name, plan: planValue };
+    }
+
+    // 2) Custom Claims merge — 항상 set (멱등, 같은 값이어도 OK)
+    const existingClaims = (await auth.getUser(user.uid)).customClaims ?? {};
+    const newClaims = { ...existingClaims, aptId, role };
+    await auth.setCustomUserClaims(user.uid, newClaims);
+    steps.claims = { status: "set", claims: newClaims };
+
+    // 3) users/{uid} 문서 — 이미 있으면 스킵
+    const userRef = db.collection("users").doc(user.uid);
+    const userSnap = await userRef.get();
+    if (userSnap.exists) {
+      steps.userDoc = { status: "exists" };
+    } else {
+      await userRef.set({
+        aptId,
+        role,
+        title,
+        email,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      steps.userDoc = { status: "created" };
+    }
+
+    logger.info(`프로비저닝 완료: ${aptId} ← ${email}`, steps);
+    res.json({ ok: true, aptId, email, uid: user.uid, steps });
+  }
+);
+
+/**
+ * 데모 아파트에 영업 시연용 샘플 데이터 시드.
+ *
+ * 안전판:
+ *   1) apartments/{aptId}.plan === "demo" 만 허용 (실 운영 데이터 보호)
+ *   2) 컬렉션별 멱등 — 이미 데이터 있는 컬렉션은 스킵, 비어있는 컬렉션만 채움
+ *      → 결재 데이터 추가하려고 재호출해도 기존 민원/업무일지/일정은 유지됨
+ *
+ * 시드 내용:
+ *   - complaints 5건, workLogs 5건, events 5건
+ *   - approvals 6건 (공문 3건 + 지출품의서 3건, 다양한 결재 상태)
+ *   - meetings 2건
+ *
+ * 사용법:
+ *   curl -X POST \
+ *        -H "Authorization: Bearer <ADMIN_SECRET>" \
+ *        -H "Content-Type: application/json" \
+ *        -d '{"aptId":"demo-apt"}' \
+ *        https://us-central1-buildingdaily-app.cloudfunctions.net/seedDemoData
+ *
+ * 응답: { ok: true, seeded: {...추가된 컬렉션}, skipped: {...이미 있어 건너뛴 컬렉션} }
+ */
+exports.seedDemoData = onRequest(
+  { secrets: [adminSecret] },
+  async (req, res) => {
+    if (!checkAdminAuth(req, res)) return;
+    if (req.method !== "POST") {
+      res.status(405).json({ ok: false, error: "POST만 허용" });
+      return;
+    }
+
+    const { aptId } = req.body ?? {};
+    if (!aptId) {
+      res.status(400).json({ ok: false, error: "aptId 필수" });
+      return;
+    }
+    if (!/^[a-z0-9-]+$/.test(aptId)) {
+      res.status(400).json({ ok: false, error: "aptId 형식 오류" });
+      return;
+    }
+
+    const db = getFirestore();
+    const aptRef = db.collection("apartments").doc(aptId);
+
+    // 안전판 1: 아파트 존재 + plan === "demo"
+    const aptSnap = await aptRef.get();
+    if (!aptSnap.exists) {
+      res.status(404).json({ ok: false, error: `아파트 없음: ${aptId}` });
+      return;
+    }
+    const aptData = aptSnap.data();
+    if (aptData.plan !== "demo") {
+      res.status(403).json({
+        ok: false,
+        error: `plan이 "demo"인 아파트에만 시드 가능 (현재: ${aptData.plan}). 실 운영 데이터 보호용 안전장치.`,
+      });
+      return;
+    }
+
+    // 날짜 헬퍼 — KST 기준 YYYY-MM-DD
+    const today = new Date();
+    const dayStr = (offset) => {
+      const d = new Date(today);
+      d.setDate(d.getDate() + offset);
+      return d.toISOString().slice(0, 10);
+    };
+
+    // ── 시드 데이터 정의 ────────────────────────────────────────────────────
+    const complaints = [
+      { date: dayStr(-7),  title: "엘리베이터 소음 민원",     content: "엘리베이터 소음 민원\n3호기에서 운행 시 금속 마찰음 발생. 엘리베이터 업체 점검 요청 예정.", status: "처리중", memo: "" },
+      { date: dayStr(-5),  title: "주차장 차량 침수 신고",   content: "주차장 차량 침수 신고\n지하 1층 배수구 막힘으로 차량 1대 침수. 보험 처리 안내 완료.",       status: "완료",   memo: "보험 처리 종료" },
+      { date: dayStr(-3),  title: "복도 전등 교체 요청",     content: "복도 전등 교체 요청\n5층 동쪽 복도 LED 전등 3개 깜빡임. 교체 예정.",                 status: "완료",   memo: "" },
+      { date: dayStr(-2),  title: "층간 소음 신고",          content: "층간 소음 신고\n12층 → 11층 야간 소음. 안내문 부착 후 경과 관찰.",                  status: "처리중", memo: "" },
+      { date: dayStr(-1),  title: "택배함 수리 요청",        content: "택배함 수리 요청\n지하 1층 무인택배함 도어 잠금 불량. 업체 출장 예정.",            status: "처리중", memo: "" },
+    ];
+
+    const workLogs = [
+      { date: dayStr(-7), content: "엘리베이터 정기 점검 입회. 2호기 와이어 마모 발견 → 교체 견적 요청." },
+      { date: dayStr(-5), content: "주차장 배수구 청소 + CCTV 점검. 지하 1층 배수구 막힘 해소." },
+      { date: dayStr(-3), content: "복도 LED 전등 12개 교체. 5층 동쪽 라인 완료." },
+      { date: dayStr(-2), content: "옥상 방수 점검. 균열 1곳 발견, 보수 견적 의뢰." },
+      { date: dayStr(-1), content: "공동현관 도어록 배터리 교체. 동대표 정기회의 자료 정리." },
+    ];
+
+    const events = [
+      { date: dayStr(0),   text: "관리비 고지서 배포일" },
+      { date: dayStr(3),   text: "동대표 정기회의 (오후 7시)" },
+      { date: dayStr(7),   text: "소방시설 점검 (오전 10시)" },
+      { date: dayStr(14),  text: "엘리베이터 정기검사" },
+      { date: dayStr(28),  text: "월간 안전점검 보고서 마감" },
+    ];
+
+    // 결재 본문 HTML 헬퍼 — 양식 픽셀 정렬 흉내내지 않고 시연 가독성 우선
+    const docHtml = (title, body) => `<div style="padding:30px; font-family:'Pretendard',sans-serif; line-height:1.8;">
+  <h2 style="text-align:center; font-size:18pt; margin-bottom:30px; letter-spacing:5px;">${title}</h2>
+  <div style="white-space:pre-line; font-size:14px;">${body}</div>
+  <p style="text-align:right; margin-top:40px; font-weight:bold; letter-spacing:2px;">${aptData.name} 관리사무소</p>
+</div>`;
+    const expHtml = (title, amount, body) => `<div style="padding:30px; font-family:'Pretendard',sans-serif; line-height:1.8;">
+  <h2 style="text-align:center; font-size:18pt; margin-bottom:24px;">지 출 품 의 서</h2>
+  <table style="width:100%; border-collapse:collapse; margin-bottom:24px;">
+    <tr><th style="border:1px solid #000; padding:8px; background:#F1F5F9; width:120px;">건명</th><td style="border:1px solid #000; padding:8px;">${title}</td></tr>
+    <tr><th style="border:1px solid #000; padding:8px; background:#F1F5F9;">금액</th><td style="border:1px solid #000; padding:8px; font-weight:bold;">${amount}</td></tr>
+  </table>
+  <div style="white-space:pre-line; font-size:14px;">${body}</div>
+  <p style="text-align:right; margin-top:40px; font-weight:bold;">${aptData.name} 관리사무소</p>
+</div>`;
+
+    const approvals = [
+      // 1) 결재완료 — 공문
+      {
+        title: "관리비 인상 안내 공문",
+        date: dayStr(-15), status: "승인",
+        vpStatus: "승인", presStatus: "승인",
+        html: docHtml("관리비 인상 안내", "입주민 여러분께 알려드립니다.\n\n2026년 6월부로 관리비가 5% 인상됩니다.\n자세한 내역은 관리사무소에 비치된 자료를 참고해주시기 바랍니다.\n\n감사합니다."),
+        rawData: {},
+      },
+      // 2) 결재중 (vp 승인, pres 대기) — 공문
+      {
+        title: "정기소독 시행 안내",
+        date: dayStr(-3), status: "상신",
+        vpStatus: "승인", presStatus: "대기",
+        html: docHtml("정기소독 시행 안내", "다음과 같이 정기소독을 시행합니다.\n\n- 일시: 매월 둘째 주 화요일 오전 10시\n- 대상: 공용부 전체 (계단, 복도, 지하 주차장)\n- 업체: (주)○○방역\n\n입주민 여러분의 협조 부탁드립니다."),
+        rawData: {},
+      },
+      // 3) 새로 상신 (둘 다 대기) — 공문
+      {
+        title: "공동현관 도어록 교체 공지",
+        date: dayStr(-1), status: "상신",
+        vpStatus: "대기", presStatus: "대기",
+        html: docHtml("공동현관 도어록 교체 공지", "공동현관 도어록 노후로 다음과 같이 교체합니다.\n\n- 일시: 다음 주 월요일 오전 9시 ~ 오후 6시\n- 작업 중 임시 출입카드 사용 가능\n\n불편을 드려 죄송합니다."),
+        rawData: {},
+      },
+      // 4) 결재완료 — 지출품의
+      {
+        type: "expense",
+        title: "[지출품의] 엘리베이터 와이어 교체",
+        date: dayStr(-10), status: "승인",
+        vpStatus: "승인", presStatus: "승인",
+        html: expHtml("엘리베이터 2호기 와이어 교체", "₩ 2,800,000원", "정기 점검 시 와이어 마모 발견.\n안전 운행을 위해 교체가 필요합니다.\n\n- 업체: (주)○○엘리베이터\n- 견적: 280만원 (부가세 포함)\n- 작업 일정: 다음 주 수요일"),
+        rawData: { expDate: dayStr(-10), expTitle: "엘리베이터 2호기 와이어 교체", expNote: "안전 점검 결과 즉시 교체 권장", expPhotos: [] },
+      },
+      // 5) 결재중 (vp 승인, pres 대기) — 지출품의
+      {
+        type: "expense",
+        title: "[지출품의] 옥상 방수 보수 공사",
+        date: dayStr(-2), status: "상신",
+        vpStatus: "승인", presStatus: "대기",
+        html: expHtml("옥상 방수 보수 공사", "₩ 5,500,000원", "옥상 균열 1곳 발견.\n장마철 누수 방지를 위해 시급한 보수 필요.\n\n- 업체: (주)○○방수\n- 견적: 550만원\n- 작업 기간: 약 3일"),
+        rawData: { expDate: dayStr(-2), expTitle: "옥상 방수 보수 공사", expNote: "장마 전 시급한 작업", expPhotos: [] },
+      },
+      // 6) 반려 — 지출품의
+      {
+        type: "expense",
+        title: "[지출품의] 주차장 LED 전체 교체",
+        date: dayStr(-8), status: "반려",
+        vpStatus: "반려", presStatus: "대기",
+        html: expHtml("지하 주차장 LED 전체 교체", "₩ 12,000,000원", "지하 주차장 형광등 노후로 LED로 전체 교체 제안.\n\n- 업체: (주)○○조명\n- 견적: 1,200만원"),
+        rawData: { expDate: dayStr(-8), expTitle: "지하 주차장 LED 전체 교체", expNote: "단계적 교체로 변경 검토 필요 (반려 사유)", expPhotos: [] },
+      },
+    ];
+
+    const meetings = [
+      {
+        title: "정기 동대표 회의록",
+        date: dayStr(-7), status: "등록",
+        html: `<div style="padding:30px; font-family:'Pretendard',sans-serif; line-height:1.8;"><h2 style="text-align:center; font-size:18pt; margin-bottom:24px;">정기 동대표 회의록</h2><p><b>일시:</b> ${dayStr(-7)} 오후 7시</p><p><b>장소:</b> 관리사무소 회의실</p><p><b>참석:</b> 동대표 7명, 관리소장</p><h3 style="margin-top:20px;">안건</h3><ol style="padding-left:20px;"><li>관리비 인상안 검토</li><li>옥상 방수 공사 일정 협의</li><li>주차장 LED 교체 단계적 진행 결정</li></ol><p style="text-align:center; margin-top:40px; font-size:16pt; font-weight:bold; letter-spacing:5px;">${aptData.name}</p></div>`,
+        rawData: {},
+      },
+      {
+        title: "임시 회의록 — 누수 사고 대응",
+        date: dayStr(-30), status: "등록",
+        html: `<div style="padding:30px; font-family:'Pretendard',sans-serif; line-height:1.8;"><h2 style="text-align:center; font-size:18pt; margin-bottom:24px;">임시 회의록</h2><p><b>일시:</b> ${dayStr(-30)} 오후 8시</p><p><b>안건:</b> 5층 누수 사고 대응 방안</p><p>긴급 보수 후 추가 점검 일정 확정.</p><p style="text-align:center; margin-top:40px; font-size:16pt; font-weight:bold; letter-spacing:5px;">${aptData.name}</p></div>`,
+        rawData: {},
+      },
+    ];
+
+    // ── 컬렉션별 멱등 시드 ──────────────────────────────────────────────────
+    const seeded = {};
+    const skipped = {};
+
+    async function seedIfEmpty(colName, items, transform) {
+      const existing = await aptRef.collection(colName).limit(1).get();
+      if (!existing.empty) {
+        skipped[colName] = "already has data";
+        return;
+      }
+      const batch = db.batch();
+      for (const item of items) {
+        const ref = aptRef.collection(colName).doc();
+        batch.set(ref, transform(item));
+      }
+      await batch.commit();
+      seeded[colName] = items.length;
+    }
+
+    await seedIfEmpty("complaints", complaints, (c) => ({
+      ...c, tags: [], photos: [],
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    }));
+    await seedIfEmpty("workLogs", workLogs, (w) => ({
+      ...w, workPhotos: [], tags: [],
+      timestamp: FieldValue.serverTimestamp(),
+    }));
+    await seedIfEmpty("events", events, (e) => e);
+    await seedIfEmpty("approvals", approvals, (a) => ({
+      ...a, timestamp: FieldValue.serverTimestamp(),
+    }));
+    await seedIfEmpty("meetings", meetings, (m) => ({
+      ...m, timestamp: FieldValue.serverTimestamp(),
+    }));
+
+    logger.info(`데모 시드 완료: ${aptId}`, { seeded, skipped });
+    res.json({ ok: true, aptId, seeded, skipped });
   }
 );
 

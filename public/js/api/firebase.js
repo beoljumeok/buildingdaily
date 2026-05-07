@@ -8,16 +8,21 @@ export const auth = firebase.auth();
 export const storage = firebase.storage();
 
 // ============================================
-// 멀티 테넌시 헬퍼 (Phase 2)
+// 멀티 테넌시 헬퍼 (Phase 2 / 3)
 // ============================================
-// 로그인 시 Custom Claims에서 aptId를 읽어 setAptId()로 설정.
-// 로그인 전에는 null — aptCol()/aptStorageRef() 호출 시 에러 발생하므로
-// 반드시 로그인 후 데이터 로드해야 함 (현재 흐름 그대로).
+// 로그인 시:
+//   - Custom Claims에서 aptId 읽고 setAptId()
+//   - apartments/{aptId} 문서에서 name 읽고 setAptName() (사이드바/양식 표시용)
+// 로그인 전에는 둘 다 비어있음.
 let APT_ID = null;
+let APT_NAME = '';
 
-export { APT_ID };
+export { APT_ID, APT_NAME };
 
 export function setAptId(id) { APT_ID = id; }
+export function setAptName(name) { APT_NAME = name || ''; }
+// 양식/사이드바에서 매번 최신 값을 읽기 위한 getter (live binding 의존 X)
+export function getAptName() { return APT_NAME; }
 
 // 아파트 스코프 컬렉션: apartments/{aptId}/{collectionName}
 export function aptCol(collectionName) {

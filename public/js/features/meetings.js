@@ -1,5 +1,5 @@
 import { state } from '../store.js';
-import { db, auth, storage, aptCol } from '../api/firebase.js';
+import { db, auth, storage, aptCol, getAptName } from '../api/firebase.js';
 import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -290,7 +290,7 @@ function generateMeetDoc() {
                 </tr>` : ''}
             </table>
             
-            <div style="margin-top: auto; margin-bottom: 0; text-align: center; font-size: 20pt; font-weight: bold; letter-spacing: 5px;">한빛프라자 Ⅰ</div>
+            <div style="margin-top: auto; margin-bottom: 0; text-align: center; font-size: 20pt; font-weight: bold; letter-spacing: 5px;">${escHtml(getAptName())}</div>
         </div>
         ${attachedImagesHtml}
     `;

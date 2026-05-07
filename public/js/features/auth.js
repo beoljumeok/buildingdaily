@@ -6,7 +6,7 @@ import { loadLogs, checkExistingLog } from './worklog.js';
 import { loadApprovals } from './approvals.js';
 import { loadMeetings } from './meetings.js';
 import { state } from '../store.js';
-import { db, auth, storage, setAptId } from '../api/firebase.js';
+import { db, auth, storage, setAptId, setAptName } from '../api/firebase.js';
 import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -14,12 +14,36 @@ import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsRe
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { clearAllDrafts } from './drafts.js';
 
-// 로그인 화면 — 프로필 카드 선택
+// 로그인 화면 — 프로필 카드 선택 (한빛 카드 + 데모 카드 공용)
 function loginPickCard(el) {
-    const grid = el.closest('#loginProfileGrid') || el.closest('.login-profile-list');
-    if (grid) grid.querySelectorAll('.lp-card, .lp-list-item').forEach(c => c.classList.remove('selected'));
+    // 카드 선택은 화면 전체에서 단일선택. 한빛 카드와 데모 카드 모두에서 해제 후 선택
+    document.querySelectorAll('.lp-card, .lp-list-item').forEach(c => c.classList.remove('selected'));
     el.classList.add('selected');
     window._selectedLoginEmail = el.dataset.email || '';
+    // 카드 선택 직후 비번 입력으로 포커스 — "비번만 치면 끝" 흐름
+    setTimeout(() => {
+        const passInput = document.getElementById('loginPass');
+        if (passInput) {
+            passInput.focus();
+            passInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }, 80);
+}
+
+// "다른 방법으로 로그인" — 데모 시연 영역 펼치기
+function loginUseCustomEmail() {
+    const section = document.getElementById('loginDemoSection');
+    if (!section) return;
+    const isHidden = section.style.display === 'none' || !section.style.display;
+    section.style.display = isHidden ? 'block' : 'none';
+    if (isHidden) {
+        // 펼친 직후 비번 입력 필드까지 스크롤 — 화면 밖으로 밀리지 않게
+        // (login-panel이 overflow-y:auto 라 패널 내부에서만 스크롤)
+        setTimeout(() => {
+            const passInput = document.getElementById('loginPass');
+            if (passInput) passInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 50);
+    }
 }
 
 // 로그인 화면 — 비밀번호 눈 토글
@@ -60,6 +84,17 @@ async function doLogin() {
         }
         setAptId(aptId);
 
+        // 아파트 메타 (이름) 읽기 — 사이드바/양식 동적 표시용
+        let aptName = '';
+        try {
+            const aptDoc = await db.collection('apartments').doc(aptId).get();
+            if (aptDoc.exists) aptName = aptDoc.data().name || '';
+        } catch (err) {
+            // 아파트 문서 못 읽어도 로그인은 진행 (단지명만 비어보임)
+            console.warn('apartments doc 읽기 실패:', err);
+        }
+        setAptName(aptName);
+
         const userDoc = await db.collection('users').doc(user.uid).get();
         
         if (!userDoc.exists) {
@@ -96,6 +131,10 @@ async function doLogin() {
             avatarEl.textContent = avatarLabels[state.currentUserRole] || '관리';
             avatarEl.className = 'sb-user-av ' + (avatarColors[state.currentUserRole] || 'lp-av-blue');
         }
+
+        // 사이드바 단지명 동적 갱신
+        const sbLogoSub = document.getElementById('sbLogoSub');
+        if (sbLogoSub) sbLogoSub.textContent = aptName;
 
         // 현황판 날짜 및 인사말
         const dashDate = document.getElementById('dashDate');
@@ -175,4 +214,4 @@ function doLogout() {
     });
 }
 
-export { doLogin, doLogout, loginPickCard, loginToggleEye };
+export { doLogin, doLogout, loginPickCard, loginToggleEye, loginUseCustomEmail };

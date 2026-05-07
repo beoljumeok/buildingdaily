@@ -1,5 +1,5 @@
 import { state } from '../store.js';
-import { db, auth, storage, aptCol } from '../api/firebase.js';
+import { db, auth, storage, aptCol, getAptName } from '../api/firebase.js';
 import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -296,7 +296,7 @@ function generateHWPDoc() {
                     <th style="border: 1px solid #000; padding: 2px 4px; line-height: 1.2;">경유<br>수신<br>참조</th>
                     <td colspan="2" style="border: 1px solid #000; padding: 2px 4px;"></td>
                     <th style="border: 1px solid #000; padding: 2px 4px;">발 신</th>
-                    <td style="border: 1px solid #000; border-right: none; padding: 2px 4px;">한빛프라자</td>
+                    <td style="border: 1px solid #000; border-right: none; padding: 2px 4px;">${escHtml(getAptName())}</td>
                 </tr>
                 <tr>
                     <th style="border: 1px solid #000; border-left: none; border-bottom: none; padding: 6px 4px;">제 목</th>
@@ -317,7 +317,7 @@ function generateHWPDoc() {
                     <div style="font-weight:bold; font-size: 15px; text-align: left; margin-bottom: 20px;">
                         # 첨부서류 : <br> ${formattedAttach}
                     </div>
-                    <div style="text-align: right; font-size: 15px; font-weight: bold; letter-spacing: 2px;">한빛프라자 관리사무소</div>
+                    <div style="text-align: right; font-size: 15px; font-weight: bold; letter-spacing: 2px;">${escHtml(getAptName())} 관리사무소</div>
                 </div>
             </div>
         </div>

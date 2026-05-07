@@ -1,7 +1,7 @@
 {
-    "name": "한빛1차 스마트 버틀러",
-    "short_name": "한빛1차",
-    "description": "한빛프라자 스마트 통합 관리 시스템",
+    "name": "단지ON 스마트 버틀러",
+    "short_name": "단지ON",
+    "description": "관리사무소를 위한 스마트 통합 관리 시스템",
     "start_url": "/index.html",
     "display": "standalone",
     "background_color": "#F2F4F6",

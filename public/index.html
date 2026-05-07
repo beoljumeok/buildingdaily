@@ -14,7 +14,7 @@
     <meta name="theme-color" content="#3182F6">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="한빛1차">
+    <meta name="apple-mobile-web-app-title" content="단지ON">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%233182F6'/%3E%3Ctext x='90' y='125' font-size='100' text-anchor='middle' fill='white'%3E🏢%3C/text%3E%3C/svg%3E">
     
     <!-- Pretendard 폰트 -->
@@ -36,7 +36,18 @@
 
     <!-- 설정 및 스타일 -->
     <script src="config.js"></script>
-    <link rel="stylesheet" href="styles.css?v=8">
+    <link rel="stylesheet" href="styles.css?v=9">
+    <!-- 글자 크기 즉시 적용 — 첫 페인트 전 (깜빡임 방지) -->
+    <script>
+        (function () {
+            try {
+                var fs = localStorage.getItem('danjion_font_size');
+                if (fs === 'large' || fs === 'xlarge') {
+                    document.documentElement.dataset.fontsize = fs;
+                }
+            } catch (e) { /* localStorage 차단 환경 무시 */ }
+        })();
+    </script>
 </head>
 <body>
 
@@ -84,7 +95,7 @@
                     <span class="login-count-badge">3명</span>
                 </div>
 
-                <!-- 프로필 카드 (3명 → 3열) -->
+                <!-- 프로필 카드 (3명 → 3열) — 한빛 1차 -->
                 <div class="login-profile-grid g3" id="loginProfileGrid">
                     <div class="lp-card" data-email="vice@example.com" data-action="loginPickCard">
                         <div class="lp-check">
@@ -109,6 +120,48 @@
                         <div class="lp-avatar lp-av-teal">소장</div>
                         <span class="lp-card-role">관리소장</span>
                         <span class="lp-card-org">관리사무소</span>
+                    </div>
+                </div>
+
+                <!-- 단지ON 직접 체험해보기 — 데모 시연 영역 펼치기 -->
+                <div style="text-align:center; margin: -4px 0 14px;">
+                    <button type="button" data-action="loginUseCustomEmail" style="background:none; border:none; color:#3B82F6; font-size:13px; font-weight:600; cursor:pointer; padding:6px 10px;">
+                        단지ON 직접 체험해보기 →
+                    </button>
+                </div>
+
+                <!-- 데모 시연 영역 (기본 숨김) -->
+                <div id="loginDemoSection" style="display:none; margin-bottom:14px; padding:16px; background:#F8FAFC; border-radius:12px; border:1px dashed #CBD5E1;">
+                    <div style="text-align:center; margin-bottom:12px;">
+                        <div style="font-size:15px; font-weight:700; color:#0F172A; letter-spacing:-0.3px;">
+                            회원가입 없이 1초 만에 시작
+                        </div>
+                        <div style="font-size:12.5px; color:#64748B; margin-top:4px; line-height:1.5;">
+                            관리소장님이 매일 쓰는 화면 그대로<br>
+                            실제 데이터로 미리 둘러보세요
+                        </div>
+                    </div>
+                    <div class="login-field-label" style="margin-top:0;">
+                        체험 계정 선택
+                        <span class="login-count-badge" style="background:#E2E8F0; color:#475569;">데모 아파트</span>
+                    </div>
+                    <div class="login-profile-grid g2">
+                        <div class="lp-card" data-email="demo@example.test" data-action="loginPickCard">
+                            <div class="lp-check">
+                                <svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6 5,9 10,3"/></svg>
+                            </div>
+                            <div class="lp-avatar lp-av-teal">소장</div>
+                            <span class="lp-card-role">관리소장</span>
+                            <span class="lp-card-org">데모 아파트</span>
+                        </div>
+                        <div class="lp-card" data-email="demo-chair@example.test" data-action="loginPickCard">
+                            <div class="lp-check">
+                                <svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6 5,9 10,3"/></svg>
+                            </div>
+                            <div class="lp-avatar lp-av-blue">회장</div>
+                            <span class="lp-card-role">회장</span>
+                            <span class="lp-card-org">데모 아파트</span>
+                        </div>
                     </div>
                 </div>
 
@@ -203,7 +256,7 @@
                 </div>
                 <div>
                     <div class="sb-logo-name">단지<span>ON</span></div>
-                    <div class="sb-logo-sub">한빛프라자</div>
+                    <div class="sb-logo-sub" id="sbLogoSub">한빛프라자</div>
                 </div>
             </div>
 
@@ -290,6 +343,12 @@
             </div>
 
             <div class="nav-bottom">
+                <!-- 글자 크기 — 보통 / 크게 / 아주 크게 -->
+                <div class="sb-fontsize-row" role="group" aria-label="글자 크기">
+                    <button type="button" class="sb-fs-btn" data-action="setFontSize" data-size="normal" aria-label="보통 크기">가</button>
+                    <button type="button" class="sb-fs-btn" data-action="setFontSize" data-size="large"  aria-label="크게">가</button>
+                    <button type="button" class="sb-fs-btn" data-action="setFontSize" data-size="xlarge" aria-label="아주 크게">가</button>
+                </div>
                 <button class="logout-btn" data-action="doLogout">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
                     로그아웃
