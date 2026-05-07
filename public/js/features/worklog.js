@@ -126,7 +126,31 @@ function loadLogs() {
     );
 }
 
+function renderJournalRecent() {
+    const list = document.getElementById('journalRecentList');
+    const empty = document.getElementById('journalRecentEmpty');
+    if (!list) return;
+    const items = (state.logsData || [])
+        .filter(d => d.content && d.content.trim())
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+        .slice(0, 3);
+    const rows = items.map(d => {
+        const summary = (d.content || '').split('\n').filter(Boolean).slice(0, 2).join(' ').substring(0, 80);
+        const tags = Array.isArray(d.tags) ? d.tags.slice(0, 3) : [];
+        const dateLabel = (d.date || '').replace(/-/g, '.');
+        const tagChips = tags.map(t => html`<span class="journal-recent-chip">${t}</span>`);
+        return html`<div class="journal-recent-row">
+            <div class="journal-recent-date">${dateLabel}</div>
+            <div class="journal-recent-summary">${summary}</div>
+            ${tags.length ? html`<div class="journal-recent-tags">${tagChips}</div>` : ''}
+        </div>`;
+    });
+    list.innerHTML = html`${rows}`;
+    if (empty) empty.style.display = rows.length ? 'none' : 'block';
+}
+
 function renderLogsFiltered() {
+    renderJournalRecent();
     const workContainer = document.getElementById('logWorkContainer');
     const complaintContainer = document.getElementById('logComplaintContainer');
     const select = document.getElementById('logSelect');

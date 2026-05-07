@@ -75,6 +75,7 @@ registerActions({
     addEvent: () => cal.addEvent(),
     importEvents: () => cal.importEvents(),
     saveWorkLog: () => wl.saveWorkLog(),
+    saveLogDraft: () => { drafts.autoSaveToLocalStorage(); dom.uiToast('임시 저장되었습니다'); },
     saveComplaint: () => comp.saveComplaint(),
     cancelComplaintEdit: () => comp.cancelComplaintEdit(),
     migrateAllLegacyComplaints: () => comp.migrateAllLegacyComplaints(),
