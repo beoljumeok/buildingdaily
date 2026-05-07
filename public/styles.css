@@ -514,9 +514,11 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; }
 
 .tab-pane.active {
     display: block;
-    padding: 28px 32px;
+    padding: 16px 32px 28px;
     animation: tabSlideIn 0.22s ease;
 }
+/* 대시보드는 토스 인사 블록을 가지므로 기존 28px 유지 */
+#tabDash.active { padding-top: 28px; }
 
 @keyframes tabSlideIn {
     from { opacity: 0; transform: translateY(8px); }
@@ -533,13 +535,13 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; }
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 16px;
+    margin-bottom: 12px;
 }
 /* 페이지 헤더 아이콘 박스 + h2 제목은 전 메뉴에서 숨김 — 탑바 라벨로 대체 */
 .page-title-icon { display: none !important; }
 .page-title { display: none !important; }
-/* 서브타이틀은 보이게 유지 — 페이지 안내문 역할 */
-.page-subtitle { margin-top: 0; }
+/* 서브타이틀: 탑바 바로 아래에 붙도록 위로 끌어올림 */
+.page-subtitle { margin-top: 0; font-size: 13px; color: var(--ds-text-muted); }
 .page-header-left { display: flex; align-items: center; gap: 12px; }
 .page-title-icon {
     width: 36px; height: 36px; border-radius: 10px;
