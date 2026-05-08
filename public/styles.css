@@ -542,9 +542,10 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; }
 .page-title { display: none !important; }
 /* 서브타이틀도 전 메뉴 숨김 — 탑바로 충분 */
 .page-subtitle { display: none !important; }
-/* page-header가 비어보이도록 — 자식 다 숨겨졌으니 자기도 영역 차지 X */
-.page-header { margin: 0; min-height: 0; }
-.page-header:has(.page-header-left) { display: none; }
+/* 좌측 page-header-left는 안의 title/subtitle/icon이 다 숨겨졌으므로 자체도 숨김 */
+.page-header-left { display: none !important; }
+.page-header { margin: 0 0 12px; min-height: 0; }
+/* 좌측 숨겨도 우측 액션(월 네비, 다운로드 버튼 등)은 보존 — flex 정렬은 자동으로 우측 정렬 */
 .page-header-left { display: flex; align-items: center; gap: 12px; }
 .page-title-icon {
     width: 36px; height: 36px; border-radius: 10px;

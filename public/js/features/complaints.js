@@ -21,11 +21,11 @@ function renderComplaintCard(card) {
         const nextStatus = s.done ? '처리중' : '완료';
         const mode = isLegacy ? 'legacy' : (card._multiSub ? 'sub' : 'single');
         const refId = isLegacy ? card._realId : card._id;
-        const text = (s.text || '').replace(/^[-•·\s]+/, '').replace(/\n+/g, ' ');
+        const text = (s.text || '').replace(/^[-•·\s]+/, '');
         return html`
             <div class="cl-row ${s.done ? 'cl-done' : ''}">
                 <span class="cl-dot ${s.done ? 'done' : ''}" role="checkbox" aria-checked="${s.done}" data-action="complaintToggleDot" data-mode="${mode}" data-id="${refId}" data-next="${nextStatus}" data-idx="${s.idx}"></span>
-                <span class="cl-text">${text}</span>
+                <span class="cl-text">${nl2br(text)}</span>
             </div>`;
     });
 
@@ -135,10 +135,25 @@ async function migrateLegacyComplaint(workLogId) {
 // 레거시 민원 전체 로드 (workLogs.complaint 필드 기반, 기존 데이터)
 state.legacyComplaintsAll = [];
 // 레거시 민원 텍스트를 개별 건으로 분리 ( - 로 시작하는 불렛 단위)
+// 명시적 bullet/inline-dash 가 없으면 단일 항목으로 유지 (Enter 줄바꿈 보존)
 function splitComplaintContent(text) {
     if (!text) return [];
-    // 1단계: 줄바꿈 + 앞의 bullet으로 1차 분리
-    const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+    const rawLines = text.split('\n');
+    const hasBulletLines = rawLines.some(l => /^[-•·]\s*/.test(l.trim()));
+
+    // bullet 라인이 없으면 줄바꿈을 보존한 단일 항목으로 처리
+    // 단, inline " - " 가 있으면 그것만 분리
+    if (!hasBulletLines) {
+        const parts = splitOnOuterDashes(text);
+        if (parts.length > 1) {
+            return parts.map(p => p.replace(/^[-•·\s]+/, '').replace(/\s+$/, '')).filter(x => x);
+        }
+        const trimmed = text.replace(/^\s+|\s+$/g, '');
+        return trimmed ? [trimmed] : [];
+    }
+
+    // 레거시: bullet 라인 단위 분리
+    const lines = rawLines.map(l => l.trim()).filter(l => l.length > 0);
     const firstPass = [];
     let buffer = '';
     lines.forEach(line => {
@@ -151,10 +166,8 @@ function splitComplaintContent(text) {
     });
     if (buffer) firstPass.push(buffer.trim());
 
-    // 2단계: 각 항목을 inline " - "(공백-하이픈-공백) 기준으로 한번 더 분리
     const items = [];
     firstPass.forEach(s => {
-        // 괄호 안의 하이픈은 보존하기 위해 괄호 밖의 " - " 만 분리
         const parts = splitOnOuterDashes(s);
         parts.forEach(p => {
             const t = p.replace(/^[-•·\s]+/, '').trim();
