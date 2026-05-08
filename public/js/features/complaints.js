@@ -21,11 +21,11 @@ function renderComplaintCard(card) {
         const nextStatus = s.done ? '처리중' : '완료';
         const mode = isLegacy ? 'legacy' : (card._multiSub ? 'sub' : 'single');
         const refId = isLegacy ? card._realId : card._id;
-        const text = (s.text || '').replace(/^[-•·\s]+/, '');
+        const text = (s.text || '').replace(/^[-•·\s]+/, '').replace(/\n+/g, ' ');
         return html`
             <div class="cl-row ${s.done ? 'cl-done' : ''}">
                 <span class="cl-dot ${s.done ? 'done' : ''}" role="checkbox" aria-checked="${s.done}" data-action="complaintToggleDot" data-mode="${mode}" data-id="${refId}" data-next="${nextStatus}" data-idx="${s.idx}"></span>
-                <span class="cl-text">${nl2br(text)}</span>
+                <span class="cl-text">${text}</span>
             </div>`;
     });
 
@@ -134,47 +134,23 @@ async function migrateLegacyComplaint(workLogId) {
 
 // 레거시 민원 전체 로드 (workLogs.complaint 필드 기반, 기존 데이터)
 state.legacyComplaintsAll = [];
-// 레거시 민원 텍스트를 개별 건으로 분리 ( - 로 시작하는 불렛 단위)
-// 명시적 bullet/inline-dash 가 없으면 단일 항목으로 유지 (Enter 줄바꿈 보존)
+// 민원 텍스트를 개별 건으로 분리:
+//   - 줄바꿈(\n) 한 줄 = 한 항목 (= 체크박스 1개)
+//   - 한 줄 안에 inline " - " 가 있으면 그것도 분리
+//   - 줄 앞의 bullet(- / • / ·) 은 제거
 function splitComplaintContent(text) {
     if (!text) return [];
-    const rawLines = text.split('\n');
-    const hasBulletLines = rawLines.some(l => /^[-•·]\s*/.test(l.trim()));
-
-    // bullet 라인이 없으면 줄바꿈을 보존한 단일 항목으로 처리
-    // 단, inline " - " 가 있으면 그것만 분리
-    if (!hasBulletLines) {
-        const parts = splitOnOuterDashes(text);
-        if (parts.length > 1) {
-            return parts.map(p => p.replace(/^[-•·\s]+/, '').replace(/\s+$/, '')).filter(x => x);
-        }
-        const trimmed = text.replace(/^\s+|\s+$/g, '');
-        return trimmed ? [trimmed] : [];
-    }
-
-    // 레거시: bullet 라인 단위 분리
-    const lines = rawLines.map(l => l.trim()).filter(l => l.length > 0);
-    const firstPass = [];
-    let buffer = '';
-    lines.forEach(line => {
-        if (/^[-•·]\s*/.test(line)) {
-            if (buffer) firstPass.push(buffer.trim());
-            buffer = line.replace(/^[-•·]\s*/, '');
-        } else {
-            buffer = buffer ? (buffer + ' ' + line) : line;
-        }
-    });
-    if (buffer) firstPass.push(buffer.trim());
-
+    const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
     const items = [];
-    firstPass.forEach(s => {
-        const parts = splitOnOuterDashes(s);
+    lines.forEach(line => {
+        const stripped = line.replace(/^[-•·]\s*/, '');
+        const parts = splitOnOuterDashes(stripped);
         parts.forEach(p => {
             const t = p.replace(/^[-•·\s]+/, '').trim();
             if (t) items.push(t);
         });
     });
-    return items.filter(x => x.length > 0);
+    return items;
 }
 
 // 괄호 밖의 " - " 만 split (예: "A(4/9 일수-계산) - B" → ["A(4/9 일수-계산)", "B"])
