@@ -385,6 +385,8 @@ exports.provisionApartment = onRequest(
  *   1) apartments/{aptId}.plan === "demo" 만 허용 (실 운영 데이터 보호)
  *   2) 컬렉션별 멱등 — 이미 데이터 있는 컬렉션은 스킵, 비어있는 컬렉션만 채움
  *      → 결재 데이터 추가하려고 재호출해도 기존 민원/업무일지/일정은 유지됨
+ *   3) overwrite:true 옵션 — 기존 문서를 전부 삭제하고 새 시드로 교체 (데모 데이터 갱신용)
+ *      → 시드 내용을 바꾼 뒤 재시드할 때 사용. 안전판 1(plan==demo)은 그대로 적용
  *
  * 시드 내용:
  *   - complaints 5건, workLogs 5건, events 5건
@@ -409,7 +411,7 @@ exports.seedDemoData = onRequest(
       return;
     }
 
-    const { aptId } = req.body ?? {};
+    const { aptId, overwrite } = req.body ?? {};
     if (!aptId) {
       res.status(400).json({ ok: false, error: "aptId 필수" });
       return;
@@ -447,27 +449,27 @@ exports.seedDemoData = onRequest(
 
     // ── 시드 데이터 정의 ────────────────────────────────────────────────────
     const complaints = [
-      { date: dayStr(-7),  title: "엘리베이터 소음 민원",     content: "엘리베이터 소음 민원\n3호기에서 운행 시 금속 마찰음 발생. 엘리베이터 업체 점검 요청 예정.", status: "처리중", memo: "" },
-      { date: dayStr(-5),  title: "주차장 차량 침수 신고",   content: "주차장 차량 침수 신고\n지하 1층 배수구 막힘으로 차량 1대 침수. 보험 처리 안내 완료.",       status: "완료",   memo: "보험 처리 종료" },
-      { date: dayStr(-3),  title: "복도 전등 교체 요청",     content: "복도 전등 교체 요청\n5층 동쪽 복도 LED 전등 3개 깜빡임. 교체 예정.",                 status: "완료",   memo: "" },
-      { date: dayStr(-2),  title: "층간 소음 신고",          content: "층간 소음 신고\n12층 → 11층 야간 소음. 안내문 부착 후 경과 관찰.",                  status: "처리중", memo: "" },
-      { date: dayStr(-1),  title: "택배함 수리 요청",        content: "택배함 수리 요청\n지하 1층 무인택배함 도어 잠금 불량. 업체 출장 예정.",            status: "처리중", memo: "" },
+      { date: dayStr(-7),  title: "승강기 소음 민원",        content: "승강기 소음 민원\n2호기 운행 시 금속 마찰음 발생. 입점 매장에서 응대 중 소음 호소. 승강기 업체 점검 요청 예정.", status: "처리중", memo: "" },
+      { date: dayStr(-5),  title: "공용화장실 누수 신고",     content: "공용화장실 누수 신고\n4층 공용화장실 천장에서 누수. 위층 5층 식당 바닥 배수관 문제로 추정. 임차인 입회하에 점검 완료.", status: "완료",   memo: "배수관 보수 종료" },
+      { date: dayStr(-3),  title: "간판 무단 설치 신고",     content: "간판 무단 설치 신고\n3층 신규 입점 매장이 공용 외벽에 무단으로 돌출 간판 설치. 옥외광고물 신고 및 위치 조정 안내.", status: "완료",   memo: "" },
+      { date: dayStr(-2),  title: "야간 영업 소음 분쟁",     content: "야간 영업 소음 분쟁\n1층 주점 야간 영업 소음으로 인근 입점주 항의. 영업시간·방음 관련 안내문 전달 후 경과 관찰.", status: "처리중", memo: "" },
+      { date: dayStr(-1),  title: "주차 분쟁 민원",          content: "주차 분쟁 민원\n지하 주차장 상주 직원 구역에 방문 고객 차량 장시간 주차. 주차 구획·시간 안내 재공지 예정.", status: "처리중", memo: "" },
     ];
 
     const workLogs = [
-      { date: dayStr(-7), content: "엘리베이터 정기 점검 입회. 2호기 와이어 마모 발견 → 교체 견적 요청." },
-      { date: dayStr(-5), content: "주차장 배수구 청소 + CCTV 점검. 지하 1층 배수구 막힘 해소." },
-      { date: dayStr(-3), content: "복도 LED 전등 12개 교체. 5층 동쪽 라인 완료." },
-      { date: dayStr(-2), content: "옥상 방수 점검. 균열 1곳 발견, 보수 견적 의뢰." },
-      { date: dayStr(-1), content: "공동현관 도어록 배터리 교체. 동대표 정기회의 자료 정리." },
+      { date: dayStr(-7), content: "승강기 정기 점검 입회. 2호기 와이어 마모 발견 → 교체 견적 요청." },
+      { date: dayStr(-5), content: "공용화장실 4개 층 청소 상태 점검 + 소모품 보충. 4층 배수관 누수 업체 접수." },
+      { date: dayStr(-3), content: "공용부 LED 전등 12개 교체. 2~3층 복도 라인 완료." },
+      { date: dayStr(-2), content: "옥상 방수 및 외벽 간판 안전 점검. 옥상 균열 1곳 발견, 보수 견적 의뢰." },
+      { date: dayStr(-1), content: "공동현관 자동문 센서 점검. 관리단 회의 자료 정리 및 공실 매장 임대 문의 응대." },
     ];
 
     const events = [
-      { date: dayStr(0),   text: "관리비 고지서 배포일" },
-      { date: dayStr(3),   text: "동대표 정기회의 (오후 7시)" },
-      { date: dayStr(7),   text: "소방시설 점검 (오전 10시)" },
-      { date: dayStr(14),  text: "엘리베이터 정기검사" },
-      { date: dayStr(28),  text: "월간 안전점검 보고서 마감" },
+      { date: dayStr(0),   text: "공용 관리비 고지서 발송일" },
+      { date: dayStr(3),   text: "관리단 회의 (오후 7시)" },
+      { date: dayStr(7),   text: "소방시설 종합점검 (오전 10시)" },
+      { date: dayStr(14),  text: "승강기 정기검사" },
+      { date: dayStr(28),  text: "정화조 청소 + 월간 안전점검 보고 마감" },
     ];
 
     // 결재 본문 HTML 헬퍼 — 양식 픽셀 정렬 흉내내지 않고 시연 가독성 우선
@@ -489,36 +491,36 @@ exports.seedDemoData = onRequest(
     const approvals = [
       // 1) 결재완료 — 공문
       {
-        title: "관리비 인상 안내 공문",
+        title: "공용 관리비 조정 안내 공문",
         date: dayStr(-15), status: "승인",
         vpStatus: "승인", presStatus: "승인",
-        html: docHtml("관리비 인상 안내", "입주민 여러분께 알려드립니다.\n\n2026년 6월부로 관리비가 5% 인상됩니다.\n자세한 내역은 관리사무소에 비치된 자료를 참고해주시기 바랍니다.\n\n감사합니다."),
+        html: docHtml("공용 관리비 조정 안내", "입점주 및 임차인 여러분께 알려드립니다.\n\n2026년 6월부로 공용 관리비 단가가 일부 조정됩니다.\n공용 전기료 인상 및 청소·경비 용역비 변동에 따른 것으로,\n세부 산출 내역은 관리사무소에 비치된 자료를 참고해주시기 바랍니다.\n\n감사합니다."),
         rawData: {},
       },
       // 2) 결재중 (vp 승인, pres 대기) — 공문
       {
-        title: "정기소독 시행 안내",
+        title: "정기 방역소독 시행 안내",
         date: dayStr(-3), status: "상신",
         vpStatus: "승인", presStatus: "대기",
-        html: docHtml("정기소독 시행 안내", "다음과 같이 정기소독을 시행합니다.\n\n- 일시: 매월 둘째 주 화요일 오전 10시\n- 대상: 공용부 전체 (계단, 복도, 지하 주차장)\n- 업체: (주)○○방역\n\n입주민 여러분의 협조 부탁드립니다."),
+        html: docHtml("정기 방역소독 시행 안내", "다음과 같이 공용부 정기 방역소독을 시행합니다.\n\n- 일시: 매월 둘째 주 화요일 오전 10시 (영업 시작 전)\n- 대상: 공용부 전체 (계단, 복도, 공용화장실, 지하 주차장)\n- 식당가 입점 매장은 별도 일정 협의\n- 업체: (주)○○방역\n\n입점주 여러분의 협조 부탁드립니다."),
         rawData: {},
       },
       // 3) 새로 상신 (둘 다 대기) — 공문
       {
-        title: "공동현관 도어록 교체 공지",
+        title: "소방시설 종합점검 협조 공지",
         date: dayStr(-1), status: "상신",
         vpStatus: "대기", presStatus: "대기",
-        html: docHtml("공동현관 도어록 교체 공지", "공동현관 도어록 노후로 다음과 같이 교체합니다.\n\n- 일시: 다음 주 월요일 오전 9시 ~ 오후 6시\n- 작업 중 임시 출입카드 사용 가능\n\n불편을 드려 죄송합니다."),
+        html: docHtml("소방시설 종합점검 협조 공지", "법정 소방시설 종합점검을 다음과 같이 실시합니다.\n\n- 일시: 다음 주 월요일 오전 9시 ~ 오후 6시\n- 점검 중 일부 층 화재 셔터·스프링클러 작동 시험\n- 각 매장 내 소화기 및 피난통로 확보 점검 동반\n\n점검 시 입점 매장 출입이 필요하니 협조 부탁드립니다."),
         rawData: {},
       },
       // 4) 결재완료 — 지출품의
       {
         type: "expense",
-        title: "[지출품의] 엘리베이터 와이어 교체",
+        title: "[지출품의] 승강기 와이어 교체",
         date: dayStr(-10), status: "승인",
         vpStatus: "승인", presStatus: "승인",
-        html: expHtml("엘리베이터 2호기 와이어 교체", "₩ 2,800,000원", "정기 점검 시 와이어 마모 발견.\n안전 운행을 위해 교체가 필요합니다.\n\n- 업체: (주)○○엘리베이터\n- 견적: 280만원 (부가세 포함)\n- 작업 일정: 다음 주 수요일"),
-        rawData: { expDate: dayStr(-10), expTitle: "엘리베이터 2호기 와이어 교체", expNote: "안전 점검 결과 즉시 교체 권장", expPhotos: [] },
+        html: expHtml("승강기 2호기 와이어 교체", "₩ 2,800,000원", "정기 점검 시 와이어 마모 발견.\n입점 매장 이용객 안전 운행을 위해 교체가 필요합니다.\n\n- 업체: (주)○○승강기\n- 견적: 280만원 (부가세 포함)\n- 작업 일정: 다음 주 수요일 영업 시작 전"),
+        rawData: { expDate: dayStr(-10), expTitle: "승강기 2호기 와이어 교체", expNote: "안전 점검 결과 즉시 교체 권장", expPhotos: [] },
       },
       // 5) 결재중 (vp 승인, pres 대기) — 지출품의
       {
@@ -526,7 +528,7 @@ exports.seedDemoData = onRequest(
         title: "[지출품의] 옥상 방수 보수 공사",
         date: dayStr(-2), status: "상신",
         vpStatus: "승인", presStatus: "대기",
-        html: expHtml("옥상 방수 보수 공사", "₩ 5,500,000원", "옥상 균열 1곳 발견.\n장마철 누수 방지를 위해 시급한 보수 필요.\n\n- 업체: (주)○○방수\n- 견적: 550만원\n- 작업 기간: 약 3일"),
+        html: expHtml("옥상 방수 보수 공사", "₩ 5,500,000원", "옥상 균열 1곳 발견.\n장마철 최상층 매장 누수 방지를 위해 시급한 보수 필요.\n\n- 업체: (주)○○방수\n- 견적: 550만원\n- 작업 기간: 약 3일"),
         rawData: { expDate: dayStr(-2), expTitle: "옥상 방수 보수 공사", expNote: "장마 전 시급한 작업", expPhotos: [] },
       },
       // 6) 반려 — 지출품의
@@ -542,28 +544,52 @@ exports.seedDemoData = onRequest(
 
     const meetings = [
       {
-        title: "정기 동대표 회의록",
+        title: "정기 관리단 회의록",
         date: dayStr(-7), status: "등록",
-        html: `<div style="padding:30px; font-family:'Pretendard',sans-serif; line-height:1.8;"><h2 style="text-align:center; font-size:18pt; margin-bottom:24px;">정기 동대표 회의록</h2><p><b>일시:</b> ${dayStr(-7)} 오후 7시</p><p><b>장소:</b> 관리사무소 회의실</p><p><b>참석:</b> 동대표 7명, 관리소장</p><h3 style="margin-top:20px;">안건</h3><ol style="padding-left:20px;"><li>관리비 인상안 검토</li><li>옥상 방수 공사 일정 협의</li><li>주차장 LED 교체 단계적 진행 결정</li></ol><p style="text-align:center; margin-top:40px; font-size:16pt; font-weight:bold; letter-spacing:5px;">${aptData.name}</p></div>`,
+        html: `<div style="padding:30px; font-family:'Pretendard',sans-serif; line-height:1.8;"><h2 style="text-align:center; font-size:18pt; margin-bottom:24px;">정기 관리단 회의록</h2><p><b>일시:</b> ${dayStr(-7)} 오후 7시</p><p><b>장소:</b> 관리사무소 회의실</p><p><b>참석:</b> 구분소유자·입점주 대표 7명, 관리소장</p><h3 style="margin-top:20px;">안건</h3><ol style="padding-left:20px;"><li>공용 관리비 조정안 검토</li><li>옥상 방수 공사 일정 협의</li><li>지하 주차장 LED 교체 단계적 진행 결정</li></ol><p style="text-align:center; margin-top:40px; font-size:16pt; font-weight:bold; letter-spacing:5px;">${aptData.name}</p></div>`,
         rawData: {},
       },
       {
-        title: "임시 회의록 — 누수 사고 대응",
+        title: "임시 회의록 — 식당가 누수 사고 대응",
         date: dayStr(-30), status: "등록",
-        html: `<div style="padding:30px; font-family:'Pretendard',sans-serif; line-height:1.8;"><h2 style="text-align:center; font-size:18pt; margin-bottom:24px;">임시 회의록</h2><p><b>일시:</b> ${dayStr(-30)} 오후 8시</p><p><b>안건:</b> 5층 누수 사고 대응 방안</p><p>긴급 보수 후 추가 점검 일정 확정.</p><p style="text-align:center; margin-top:40px; font-size:16pt; font-weight:bold; letter-spacing:5px;">${aptData.name}</p></div>`,
+        html: `<div style="padding:30px; font-family:'Pretendard',sans-serif; line-height:1.8;"><h2 style="text-align:center; font-size:18pt; margin-bottom:24px;">임시 회의록</h2><p><b>일시:</b> ${dayStr(-30)} 오후 8시</p><p><b>안건:</b> 5층 식당 → 4층 공용화장실 누수 사고 대응 방안</p><p>긴급 배수관 보수 후 추가 점검 일정 확정. 임차인 영업 피해 최소화 위해 야간 작업 진행.</p><p style="text-align:center; margin-top:40px; font-size:16pt; font-weight:bold; letter-spacing:5px;">${aptData.name}</p></div>`,
         rawData: {},
       },
     ];
 
     // ── 컬렉션별 멱등 시드 ──────────────────────────────────────────────────
+    //   overwrite=true 면 기존 문서를 전부 삭제하고 새로 시드 (데모 데이터 교체용).
+    //   안전판은 그대로 — plan === "demo" 아파트에만 동작하므로 실 운영 데이터는 영향 없음.
     const seeded = {};
     const skipped = {};
+    const overwritten = {};
+
+    async function clearCollection(colName) {
+      const snap = await aptRef.collection(colName).get();
+      if (snap.empty) return 0;
+      // batch 최대 500 write 제한 대비 청크 분할
+      let removed = 0;
+      let batch = db.batch();
+      let count = 0;
+      for (const doc of snap.docs) {
+        batch.delete(doc.ref);
+        removed++; count++;
+        if (count === 450) { await batch.commit(); batch = db.batch(); count = 0; }
+      }
+      if (count > 0) await batch.commit();
+      return removed;
+    }
 
     async function seedIfEmpty(colName, items, transform) {
-      const existing = await aptRef.collection(colName).limit(1).get();
-      if (!existing.empty) {
-        skipped[colName] = "already has data";
-        return;
+      if (overwrite) {
+        const removed = await clearCollection(colName);
+        if (removed > 0) overwritten[colName] = removed;
+      } else {
+        const existing = await aptRef.collection(colName).limit(1).get();
+        if (!existing.empty) {
+          skipped[colName] = "already has data";
+          return;
+        }
       }
       const batch = db.batch();
       for (const item of items) {
@@ -591,8 +617,8 @@ exports.seedDemoData = onRequest(
       ...m, timestamp: FieldValue.serverTimestamp(),
     }));
 
-    logger.info(`데모 시드 완료: ${aptId}`, { seeded, skipped });
-    res.json({ ok: true, aptId, seeded, skipped });
+    logger.info(`데모 시드 완료: ${aptId}`, { seeded, skipped, overwritten });
+    res.json({ ok: true, aptId, seeded, skipped, overwritten });
   }
 );
 
