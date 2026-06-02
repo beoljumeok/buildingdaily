@@ -26,6 +26,7 @@ import * as excel from './features/excel.js';
 import * as prt from './features/print.js';
 import * as ai from './features/ai.js';
 import * as monthly from './features/monthlyReport.js';
+import * as rec from './features/record.js';
 
 // 이벤트 위임 라우터 (HTML data-action → feature 핸들러로 라우팅)
 import { registerAction, registerActions, initDispatcher } from './dispatch.js';
@@ -77,6 +78,12 @@ registerActions({
     saveWorkLog: () => wl.saveWorkLog(),
     saveLogDraft: () => { drafts.autoSaveToLocalStorage(); dom.uiToast('임시 저장되었습니다'); },
     toggleJournalRecent: () => wl.toggleJournalRecent(),
+    recordPrevDay: () => rec.recordPrevDay(),
+    recordNextDay: () => rec.recordNextDay(),
+    recordToday: () => rec.recordToday(),
+    setComplaintSubject: (el) => rec.setComplaintSubject(el.dataset.subj),
+    setRecordComplaintTab: (el) => rec.setRecordComplaintTab(el.dataset.tab),
+    recordChangeStatus: (el, ev) => { ev.stopPropagation(); /* handled via change listener */ },
     saveComplaint: () => comp.saveComplaint(),
     cancelComplaintEdit: () => comp.cancelComplaintEdit(),
     migrateAllLegacyComplaints: () => comp.migrateAllLegacyComplaints(),
@@ -135,6 +142,7 @@ registerActions({
     },
 
     // --- approvals ---
+    setApprovalTab: (el) => appr.setApprovalTab(el.dataset.tab),
     viewApproval: (el) => appr.viewApproval(el.dataset.id, el.dataset.type || 'approval'),
     updateApprovalStatus: (el) => appr.updateApprovalStatus(el.dataset.id, el.dataset.status),
     editRejectedApproval: (el) => appr.editRejectedApproval(el.dataset.id),
@@ -239,8 +247,24 @@ function bindStaticEvents() {
     bind('maintAfterPhotos', 'change', (event) => dash.handleMaintPhotoFiles(event.currentTarget, 'after'));
     bind('maintCompany', 'input', () => dash.renderMaintVendorHistory());
     bind('logDate', 'change', () => wl.checkExistingLog());
-    bind('logContent', 'focus', (event) => text.initHyphen(event.currentTarget));
-    bind('logContent', 'keydown', (event) => text.handleKeydownHyphen(event));
+    // 하이픈 오버레이는 record.js 가 직접 textarea 에 input/scroll 리스너 등록
+    rec.initHyphenOverlay();
+    // 민원 status select 변경 위임 (동적으로 생성되는 select 대응)
+    const recList = document.getElementById('recordComplaintList');
+    if (recList) {
+        recList.addEventListener('change', (ev) => {
+            const sel = ev.target.closest('select[data-action="recordChangeStatus"]');
+            if (!sel) return;
+            ev.stopPropagation();
+            rec.recordChangeStatus(sel.dataset.id, sel.value);
+        });
+        recList.addEventListener('click', (ev) => {
+            // select 클릭 시 row 의 editComplaint 가 발동되지 않도록
+            if (ev.target.closest('select[data-action="recordChangeStatus"]')) {
+                ev.stopPropagation();
+            }
+        }, true);
+    }
     bindPhotoInput('workFiles', 'work');
     bindPhotoInput('complaintFiles2', 'complaint');
     bind('complaintSearch', 'input', () => comp.renderComplaints());
@@ -270,7 +294,7 @@ bindStaticEvents();
 Object.assign(
     window,
     dom, date, text,
-    authMod, drafts, tags, cal, wl, comp, ph, docs, meet, appr, exp, dash, excel, prt, ai
+    authMod, drafts, tags, cal, wl, comp, ph, docs, meet, appr, exp, dash, excel, prt, ai, rec
 );
 
 // Also expose state/db/auth/storage for debugging parity with the old globals.
@@ -285,6 +309,8 @@ window.toggleSidebar = toggleSidebar;
 // ============================================
 window.addEventListener('load', function() {
     document.getElementById('logDate').value = date.getTodayStr();
+    rec.setRecordDate(date.getTodayStr(), { skipLogLoad: true });
+    rec.setComplaintSubject('tenant');
     document.getElementById('searchMonth').value = date.getMonthStr();
     document.getElementById('eventInput').placeholder = `${state.selectedDate} 일정 추가`;
     document.getElementById('docDraftDate').value = date.getTodayStr();

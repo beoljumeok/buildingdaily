@@ -63,7 +63,6 @@ function loadApprovals() {
 
     setSubscription('approvals', aptCol("approvals").orderBy("timestamp", "desc").limit(50).onSnapshot(snapshot => {
         state.approvalsData = [];
-        const listContainer  = document.getElementById('approvalListContainer');
         const draftContainer = document.getElementById('draftListContainer');
 
         const pendingCards = [];
@@ -137,14 +136,37 @@ function loadApprovals() {
             }
         });
 
-        const officialCards = [...pendingCards, ...finalizedCards];
-        listContainer.innerHTML  = officialCards.length
-            ? html`${officialCards}`
-            : html`<p style="text-align:center; color:var(--text-sub); padding:30px;">상신된 문서가 없습니다.</p>`;
+        const pendingEl   = document.getElementById('approvalPendingContainer');
+        const finalizedEl = document.getElementById('approvalFinalizedContainer');
+        if (pendingEl) pendingEl.innerHTML = pendingCards.length
+            ? html`${pendingCards}`
+            : html`<p style="text-align:center; color:var(--text-sub); padding:30px;">진행중인 문서가 없습니다.</p>`;
+        if (finalizedEl) finalizedEl.innerHTML = finalizedCards.length
+            ? html`${finalizedCards}`
+            : html`<p style="text-align:center; color:var(--text-sub); padding:30px;">완료된 문서가 없습니다.</p>`;
+
+        const pendingCount   = document.getElementById('approvalTabCountPending');
+        const finalizedCount = document.getElementById('approvalTabCountFinalized');
+        if (pendingCount)   pendingCount.textContent   = pendingCards.length;
+        if (finalizedCount) finalizedCount.textContent = finalizedCards.length;
+
         draftContainer.innerHTML = draftCards.length
             ? html`${draftCards}`
             : html`<p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 문서가 없습니다.</p>`;
     }));
+}
+
+// 전자결재함 진행중/완료 탭 전환
+function setApprovalTab(tab) {
+    state.approvalTab = tab;
+    const pendingEl   = document.getElementById('approvalPendingContainer');
+    const finalizedEl = document.getElementById('approvalFinalizedContainer');
+    if (pendingEl)   pendingEl.style.display   = tab === 'pending'   ? 'flex' : 'none';
+    if (finalizedEl) finalizedEl.style.display = tab === 'finalized' ? 'flex' : 'none';
+
+    document.querySelectorAll('[data-action="setApprovalTab"]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
+    });
 }
 
 function viewApproval(id, type = 'approval') {
@@ -221,8 +243,9 @@ function viewApproval(id, type = 'approval') {
                     else if(vpStatus === '대기' && presStatus === '승인') statusText = '부회장 결재 대기중';
                     else statusText = '결재 대기중';
                     actionHtml = `
-                        <div style="display:flex; align-items:center; gap:12px; justify-content:center;">
+                        <div style="display:flex; align-items:center; gap:12px; justify-content:center; flex-wrap:wrap;">
                             <span style="background:#F1F5F9; color:#64748B; padding:10px 18px; border-radius:10px; font-weight:700; font-size:13px;">${statusText}</span>
+                            <button data-action="printApproval" style="${BTN_SEC}">인쇄 / PDF 저장</button>
                             <button data-action="deleteApproval" data-id="${id}" style="${BTN_DEL}">상신 취소</button>
                         </div>
                     `;
@@ -511,4 +534,4 @@ function updateApprovalStatus(id, actionType) {
     });
 }
 
-export { loadApprovals, viewApproval, deleteApproval, editApprovalPhotos, renderEditPhotos, removeEditPhoto, addEditPhotos, saveApprovalPhotos, printApproval, loadDraftDoc, editRejectedApproval, updateApprovalStatus };
+export { loadApprovals, setApprovalTab, viewApproval, deleteApproval, editApprovalPhotos, renderEditPhotos, removeEditPhoto, addEditPhotos, saveApprovalPhotos, printApproval, loadDraftDoc, editRejectedApproval, updateApprovalStatus };
