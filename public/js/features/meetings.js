@@ -307,8 +307,10 @@ function generateMeetDoc() {
 }
 
 function submitMeeting(action) {
+    // 저장 직전 최신 입력·사진으로 회의록 본문을 다시 생성 (미리보기 후 사진을 추가해도 누락 방지)
+    generateMeetDoc();
     const docHtml = document.getElementById('meetPreviewArea').innerHTML;
-    if(docHtml.includes("화면 렌더링' 버튼을 누르세요")) return uiAlert('문서 렌더링을 먼저 진행하십시오.');
+    if(docHtml.includes("버튼을 누르세요")) return uiAlert('먼저 [문서 미리보기] 버튼을 눌러 문서를 확인해 주세요.');
     
     const title = document.getElementById('agendaTitle').value || "정기운영 회의록";
     const date = getTodayStr();
@@ -527,7 +529,7 @@ function editMeeting(id) {
         document.getElementById('meetViewArea').style.display = 'none';
         changeTab('tab5', document.querySelector('.nav-item[data-tab="tab5"]'));
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        uiAlert('데이터를 불러왔습니다. 내용 수정 후 화면 렌더링을 진행해 주십시오.');
+        uiAlert('데이터를 불러왔습니다. 내용 수정 후 [문서 미리보기] 버튼을 눌러 주세요.');
     });
 }
 
@@ -553,7 +555,7 @@ async function aiRefineMeet(targetId) {
 
 // 회의록 작성 폼 전체 초기화
 function resetMeetForm() {
-    uiConfirm('작성 중인 회의록 내용을 모두 초기화하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:13px;">※ 임시저장 데이터도 함께 삭제됩니다.</span>', () => {
+    uiConfirm('작성 중인 회의록 내용을 초기화하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:13px;">※ 임시저장 데이터도 함께 삭제됩니다.</span>', () => {
         // 회의 유형: 기본 정기회의로
         setMeetType('regular');
 
@@ -583,7 +585,7 @@ function resetMeetForm() {
 
         // 미리보기 영역 안내문 복원
         const preview = document.getElementById('meetPreviewArea');
-        if (preview) preview.innerHTML = '<p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 \'화면 렌더링\' 버튼을 누르세요.</p>';
+        if (preview) preview.innerHTML = '<p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 \'문서 미리보기\' 버튼을 누르세요.</p>';
 
         // localStorage 초안 삭제
         clearLocalStorageDraft('meet');

@@ -599,11 +599,12 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; }
 }
 .dash-card-title {
     display: flex; align-items: center; gap: 8px;
-    font-size: 13px; font-weight: 800; color: #0F172A;
+    font-size: 16px; font-weight: 800; color: #0F172A;
     margin-bottom: 16px;
 }
+/* 소제목 앞 색깔 점 제거 — 가독성 위해 글씨만 강조 */
 .dash-card-dot {
-    width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+    display: none;
 }
 .dot-red   { background: #EF4444; }
 .dot-blue  { background: #3B82F6; }
@@ -655,12 +656,21 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; }
 
 .btn:hover { background-color: var(--primary-hover); }
 
-.btn.outline { 
-    background-color: var(--surface); 
-    color: var(--text-main); 
-    border: 1px solid var(--border); 
+.btn.outline {
+    background-color: var(--surface);
+    color: var(--text-main);
+    border: 1px solid var(--border);
 }
 .btn.outline:hover { background-color: var(--bg); }
+
+/* 주요 작성/액션 버튼 공통 강조색 — 보수이력 "+ 새 작업 기록"과 동일 톤(#2563eb, 흰 글씨) */
+.btn-accent {
+    background: var(--ds-accent) !important;
+    color: #fff !important;
+    border: none !important;
+    transition: filter .12s;
+}
+.btn-accent:hover { filter: brightness(0.92); }
 
 .action-btn {
     width: 100%;
@@ -679,11 +689,11 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; }
 
 /* ── 폼 필드 레이블 (공통) ── */
 .wl-label {
-    font-size: 13px; font-weight: 800; color: #0F172A;
+    font-size: 16px; font-weight: 800; color: #0F172A;
     margin-bottom: 8px; margin-top: 0;
     display: flex; align-items: center; gap: 6px;
 }
-.wl-label-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.wl-label-dot { display: none; }
 .wl-label-hint { font-size: 12px; color: #CBD5E1; font-weight: 500; }
 
 /* ── 캘린더 연동 버튼 ── */
@@ -891,6 +901,14 @@ textarea { resize: vertical; line-height: 1.6; }
 
 .log-item:last-child {
     margin-bottom: 0;
+}
+
+/* 모아보기 — 업무 기록(파랑) / 민원(빨강) 좌측 액센트로 카드 구별 */
+#logWorkContainer .log-item {
+    border-left: 4px solid #3B82F6;
+}
+#logComplaintContainer .log-item {
+    border-left: 4px solid #EF4444;
 }
 
 .log-complaint-item { 
@@ -2043,8 +2061,8 @@ textarea { resize: vertical; line-height: 1.6; }
     margin: 0;
 }
 #tabDash .dash-card-title {
-    font-size: 15px;
-    font-weight: 600;
+    font-size: 16px;
+    font-weight: 700;
     color: var(--ds-text);
     display: block;
 }
@@ -2761,7 +2779,7 @@ textarea { resize: vertical; line-height: 1.6; }
 }
 .record-card-head-icon { color: var(--ds-accent); flex-shrink: 0; }
 .record-complaint .record-card-head-icon { color: var(--ds-text); }
-.record-card-head-title { font-size: 14px; font-weight: 600; color: var(--ds-text); }
+.record-card-head-title { font-size: 16px; font-weight: 700; color: var(--ds-text); }
 .record-card-head-meta { font-size: 12px; color: var(--ds-text-muted); margin-left: auto; }
 
 /* 좌측: 업무일지 */

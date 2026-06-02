@@ -211,7 +211,7 @@
     <!-- 모달 -->
     <div id="uiModal">
         <div class="modal-inner">
-            <div id="uiModalMsg" style="font-size: 18px; margin-bottom: 30px; line-height: 1.6; font-weight: 700; color: var(--text-main);">내용</div>
+            <div id="uiModalMsg" style="font-size: 18px; margin-bottom: 30px; line-height: 1.6; font-weight: 700; color: var(--text-main); word-break: keep-all;">내용</div>
             <div style="display: flex; gap: 10px; justify-content: center;">
                 <button id="modalCancel" data-action="closeModal" style="flex:1; background:var(--bg); color:var(--text-sub); border:none; padding:16px; border-radius:12px; cursor:pointer; font-size:16px; font-weight:bold;">취소</button>
                 <button id="modalConfirm" style="flex:1; background:var(--primary); color:white; border:none; padding:16px; border-radius:12px; cursor:pointer; font-size:16px; font-weight:bold;">확인</button>
@@ -279,7 +279,7 @@
                 </div>
                 <div class="nav-item" data-tab="tab2" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                    오늘의 기록
+                    업무 기록
                 </div>
                 <div class="nav-item" data-tab="tab3" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
@@ -450,7 +450,7 @@
                     <div style="display:grid; grid-template-columns: 2fr 1fr 120px; gap:12px; margin-bottom:24px; align-items:stretch;">
                         <input type="text" id="safetyName" placeholder="점검명 (예: 승강기 정기검사)" style="height:46px; box-sizing:border-box; font-size:14px; font-family:inherit;">
                         <input type="date" id="safetyDate" style="height:46px; box-sizing:border-box; font-size:14px; font-weight:600; font-family:inherit;">
-                        <button class="btn" id="safetySubmitBtn" data-action="addSafetyCheck" style="height:46px; font-size:14px; font-weight:700; border-radius:10px;">등록</button>
+                        <button class="btn btn-accent" id="safetySubmitBtn" data-action="addSafetyCheck" style="height:46px; font-size:14px; font-weight:700; border-radius:10px;">등록</button>
                     </div>
                     <input type="hidden" id="editingSafetyId" value="">
                     <div id="safetyListArea" style="display:flex; flex-direction:column; gap:12px;"></div>
@@ -721,7 +721,7 @@
                         <div class="calendar-grid" id="calGrid"></div>
                         <div style="margin-top:20px; display:flex; gap:10px; align-items:stretch;">
                             <input type="text" id="eventInput" placeholder="날짜를 선택하세요" style="flex:1; height:46px; box-sizing:border-box; padding:0 14px; font-size:14px; font-family:inherit;">
-                            <button class="btn" data-action="addEvent" style="height:46px; padding:0 22px; font-size:14px; font-weight:700; white-space:nowrap; border-radius:10px;">일정 추가</button>
+                            <button class="btn btn-accent" data-action="addEvent" style="height:46px; padding:0 22px; font-size:14px; font-weight:700; white-space:nowrap; border-radius:10px;">일정 추가</button>
                         </div>
                     </div>
                     <div class="card" style="background:var(--bg);">
@@ -937,10 +937,9 @@
                 </div>
 
                 <div style="display: grid; grid-template-columns: 2.2fr 1fr; gap: 20px;">
-                    <div class="card" style="background:var(--bg);">
+                    <div class="card" style="background:#F4F8FF; border:1px solid #DBEAFE;">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
                             <div class="dash-card-title">
-                                <div class="dash-card-dot" style="background:#3B82F6;"></div>
                                 현장 업무 기록
                             </div>
                         </div>
@@ -949,7 +948,6 @@
                     <div class="card" style="background:#FFF8F8; border:1px solid #FFE4E6;">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
                             <div class="dash-card-title">
-                                <div class="dash-card-dot" style="background:#EF4444;"></div>
                                 민원 사항
                             </div>
                             <label style="font-size:12px; color:var(--text-sub); display:flex; align-items:center; gap:5px; cursor:pointer; font-weight:600;">
@@ -1025,7 +1023,7 @@
                             -아래- 항목
                             <span style="font-size:12px; color:#94A3B8; font-weight:500;">자유롭게 추가/삭제</span>
                         </div>
-                        <button type="button" data-action="addDocItem" class="btn" style="height:36px; padding:0 16px; font-size:13px;">+ 항목 추가</button>
+                        <button type="button" data-action="addDocItem" class="btn btn-accent" style="height:36px; padding:0 16px; font-size:13px;">+ 항목 추가</button>
                     </div>
                     <div id="docItemList" style="display:flex; flex-direction:column; gap:8px;"></div>
 
@@ -1069,17 +1067,17 @@
                     </div>
                     <div id="docPreviewPhotos" class="photo-preview"></div>
 
-                    <!-- 렌더링 버튼 (작성 폼 내부) -->
+                    <!-- 문서 미리보기 버튼 (작성 폼 내부) -->
                     <div style="margin-top:24px; padding-top:18px; border-top:1px solid #F1F5F9;">
                         <button class="wl-save-btn" style="width:100%; justify-content:center; padding:15px;" data-action="generateHWPDoc">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:16px;height:16px;"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                            문서 화면 렌더링
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:16px;height:16px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            문서 미리보기
                         </button>
                     </div>
                 </div>
 
                 <div class="card hwp-preview" id="docPreviewArea" style="margin-top:20px;">
-                    <p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 '문서 화면 렌더링' 버튼을 누르세요.</p>
+                    <p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 '문서 미리보기' 버튼을 누르세요.</p>
                 </div>
 
                 <!-- 결재 상신 / 임시 저장 / 인쇄 액션 버튼 (렌더링 결과 하단) -->
@@ -1087,7 +1085,7 @@
                     <div style="display:flex; gap:10px;">
                         <button class="btn" style="flex:1; height:46px; font-size:14px; font-weight:700; background:#EFF6FF; color:#1D4ED8; border:1.5px solid #BFDBFE;" data-action="submitDoc" data-status="대기" data-area="docPreviewArea" data-title-id="docTitle">관리단 결재 상신</button>
                         <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="submitDoc" data-status="임시저장" data-area="docPreviewArea" data-title-id="docTitle">임시 저장</button>
-                        <button class="btn" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="printDoc" data-area="docPreviewArea">PDF 저장 및 인쇄</button>
+                        <button class="btn btn-accent" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="printDoc" data-area="docPreviewArea">PDF 저장 및 인쇄</button>
                     </div>
                     <div id="updateApprovedDocBtn" style="display:none;">
                         <button class="btn" style="width:100%; height:46px; font-size:14px; font-weight:700; background:#D1FAE5; color:#065F46; border:1.5px solid #A7F3D0;" data-action="updateApprovedDoc">승인 문서 업데이트 (재결재 없이 저장)</button>
@@ -1149,9 +1147,9 @@
                     <div style="margin-top:24px; padding-top:18px; border-top:1px solid #F1F5F9; display:flex; flex-direction:column; gap:10px;">
                         <button class="wl-save-btn" style="width:100%; justify-content:center; padding:15px;" data-action="previewExpDoc">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:16px;height:16px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                            미리보기
+                            문서 미리보기
                         </button>
-                        <div id="expActionBtns" style="display:none; gap:10px;">
+                        <div id="expActionBtns" style="display:flex; gap:10px;">
                             <button class="btn" style="flex:1; height:46px; font-size:14px; font-weight:700; background:#EFF6FF; color:#1D4ED8; border:1.5px solid #BFDBFE;" data-action="submitExpDoc" data-status="대기">관리단 결재 상신</button>
                             <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="submitExpDoc" data-status="임시저장">임시 저장</button>
                         </div>
@@ -1240,20 +1238,6 @@
                         </button>
                     </div>
 
-                    <!-- 업무일지 불러오기 -->
-                    <div style="background:var(--bg); padding:16px 20px; border-radius:12px; margin-top:16px; border:1px solid var(--border);">
-                        <div class="wl-label" style="margin-bottom:10px;">
-                            <div class="wl-label-dot" style="background:#94A3B8;"></div>
-                            기존 업무일지 불러오기
-                            <span class="wl-label-hint">자동 원숫자 표기</span>
-                        </div>
-                        <div style="display:flex; gap:10px; align-items:center;">
-                            <select id="logSelect" style="flex:1; background:var(--surface); height:42px; font-size:14px; font-family:inherit;"><option value="">-- 일지를 선택하세요 --</option></select>
-                            <button id="btnLoadToReport" data-action="loadLogToTarget" data-target="lastMonthReport" class="btn" style="height:42px; padding:0 16px; font-size:13px; font-weight:700; background:var(--text-main); white-space:nowrap;">전월 업무보고에 추가</button>
-                            <button data-action="loadLogToTarget" data-target="thisMonthResolution" class="btn" style="height:42px; padding:0 16px; font-size:13px; font-weight:700; white-space:nowrap;">당월 의결사항에 추가</button>
-                        </div>
-                    </div>
-
                     <div class="wl-divider"></div>
 
                     <!-- 전월 회계보고 -->
@@ -1314,25 +1298,25 @@
                     </div>
                     <div id="meetPreviewPhotos" class="photo-preview"></div>
 
-                    <!-- 렌더링 버튼 (작성 폼 내부) -->
+                    <!-- 문서 미리보기 버튼 (작성 폼 내부) -->
                     <div style="margin-top:24px; padding-top:18px; border-top:1px solid #F1F5F9;">
                         <button class="wl-save-btn" style="width:100%; justify-content:center; padding:15px;" data-action="generateMeetDoc">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:16px;height:16px;"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                            회의록 화면 렌더링
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:16px;height:16px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            문서 미리보기
                         </button>
                     </div>
                 </div>
 
                 <div class="card hwp-preview" id="meetPreviewArea" style="margin-top:20px;">
-                    <p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 '화면 렌더링' 버튼을 누르세요.</p>
+                    <p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 '문서 미리보기' 버튼을 누르세요.</p>
                 </div>
 
                 <!-- 최종 저장 / 저장 대기 / 인쇄 액션 버튼 (렌더링 결과 하단) -->
                 <div class="card" style="margin-top:16px; display:flex; flex-direction:column; gap:10px;">
                     <div style="display:flex; gap:10px;">
                         <button class="btn" style="flex:1; height:46px; font-size:14px; font-weight:700; background:#EFF6FF; color:#1D4ED8; border:1.5px solid #BFDBFE;" data-action="submitMeeting" data-status="최종저장">최종 저장 (관리단 공유)</button>
-                        <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="submitMeeting" data-status="임시저장">저장 대기</button>
-                        <button class="btn" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="printDoc" data-area="meetPreviewArea">PDF 인쇄</button>
+                        <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="submitMeeting" data-status="임시저장">임시저장</button>
+                        <button class="btn btn-accent" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="printDoc" data-area="meetPreviewArea">PDF 인쇄</button>
                     </div>
                 </div>
             </div>
@@ -1458,7 +1442,7 @@
                         <button class="btn outline" data-action="changeReportMonth" data-delta="-1" style="height:38px; padding:0 14px;">← 이전 달</button>
                         <button class="btn outline" data-action="reportToThisMonth" style="height:38px; padding:0 14px;">이번 달</button>
                         <button class="btn outline" data-action="changeReportMonth" data-delta="1" style="height:38px; padding:0 14px;">다음 달 →</button>
-                        <button class="btn primary" data-action="printMonthlyReport" style="height:38px; padding:0 16px; margin-left:8px;">🖨️ 인쇄</button>
+                        <button class="btn btn-accent" data-action="printMonthlyReport" style="height:38px; padding:0 16px; margin-left:8px;">인쇄</button>
                     </div>
                 </div>
 

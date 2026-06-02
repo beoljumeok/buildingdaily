@@ -334,8 +334,10 @@ function generateHWPDoc() {
 }
 
 function submitDoc(action, areaId, titleId) {
+    // 저장 직전 최신 입력·사진으로 문서 본문을 다시 생성 (미리보기 후 사진을 추가해도 누락 방지)
+    if (areaId === 'docPreviewArea') generateHWPDoc();
     const docHtml = document.getElementById(areaId).innerHTML;
-    if(docHtml.includes("화면 렌더링' 버튼을 누르세요")) return uiAlert('문서 렌더링을 먼저 진행하십시오.');
+    if(docHtml.includes("버튼을 누르세요")) return uiAlert('먼저 [문서 미리보기] 버튼을 눌러 문서를 확인해 주세요.');
     
     const title = document.getElementById(titleId).value || "제목 없음";
     const date = getTodayStr();
@@ -387,8 +389,10 @@ function submitDoc(action, areaId, titleId) {
 async function updateApprovedDoc() {
     if(!window.editingApprovedDocId) return uiAlert('수정 중인 승인 문서가 없습니다.');
 
+    // 저장 직전 최신 입력·사진으로 문서 본문을 다시 생성
+    generateHWPDoc();
     const docHtml = document.getElementById('docPreviewArea').innerHTML;
-    if(docHtml.includes("화면 렌더링' 버튼을 누르세요")) return uiAlert('문서 렌더링을 먼저 진행하십시오.');
+    if(docHtml.includes("버튼을 누르세요")) return uiAlert('먼저 [문서 미리보기] 버튼을 눌러 문서를 확인해 주세요.');
 
     const title = document.getElementById('docTitle').value || "제목 없음";
 
@@ -445,7 +449,7 @@ async function updateApprovedDoc() {
 
 // 작성 폼 전체 초기화 (사용자 명시 클릭 시에만)
 function resetDocForm() {
-    uiConfirm('작성 중인 기안서 내용을 모두 초기화하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:13px;">※ 임시저장 데이터도 함께 삭제됩니다.</span>', () => {
+    uiConfirm('작성 중인 기안서 내용을 초기화하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:13px;">※ 임시저장 데이터도 함께 삭제됩니다.</span>', () => {
         // 기본 입력 필드
         const todayStr = getTodayStr();
         document.getElementById('docDraftDate').value   = todayStr;
@@ -456,6 +460,8 @@ function resetDocForm() {
         document.getElementById('docPurpose').value     = '';
         document.getElementById('docRetention').value   = '5년';
         document.getElementById('docAttach').value      = '';
+        // 문서번호 자동 접두어(한빛 YY-) 다시 채우기 — 비워두면 문서번호 칸이 사라져 보임
+        updateDocNoPrefix();
 
         // -아래- 항목 기본값으로 리셋
         document.getElementById('docItemList').innerHTML = '';
@@ -472,7 +478,7 @@ function resetDocForm() {
 
         // 미리보기 영역 기본 안내문 복원
         const preview = document.getElementById('docPreviewArea');
-        if (preview) preview.innerHTML = '<p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 \'문서 화면 렌더링\' 버튼을 누르세요.</p>';
+        if (preview) preview.innerHTML = '<p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 \'문서 미리보기\' 버튼을 누르세요.</p>';
 
         // 승인본 편집 상태 해제
         window.editingApprovedDocId = null;

@@ -177,6 +177,15 @@ function toggleJournalRecent() {
     renderJournalRecent();
 }
 
+// 업무일지 본문 줄 앞에 "— " 붙이기 (입력 화면 하이픈 오버레이와 표시 일치).
+// 빈 줄은 유지, 이미 글머리 기호(- — – • ·)로 시작하면 중복 방지로 그대로 둠.
+function addLogHyphen(line) {
+    const t = line.trim();
+    if (t === '') return line;
+    if (/^[-—–•·]/.test(t)) return line;
+    return '— ' + line;
+}
+
 function renderLogsFiltered() {
     renderJournalRecent();
     const workContainer = document.getElementById('logWorkContainer');
@@ -216,8 +225,8 @@ function renderLogsFiltered() {
 
             const tagHtml = renderTagChipsReadonly(data.tags || []);
 
-            // 4줄 초과 시 접기
-            const lines = (data.content || '').split('\n');
+            // 4줄 초과 시 접기 (입력 화면의 하이픈 오버레이와 동일하게 줄마다 "— " 표시)
+            const lines = (data.content || '').split('\n').map(addLogHyphen);
             const MAX_LINES = 4;
             let contentHtml;
             if (lines.length > MAX_LINES) {
@@ -229,7 +238,7 @@ function renderLogsFiltered() {
                     <br><button class="log-expand-btn" data-action="toggleLogMore" data-id="${data.id}">더 보기 ▾</button>
                 </div>`;
             } else {
-                contentHtml = html`<div style="font-size:15px; line-height:1.6; margin-top:8px;">${nl2br(data.content)}</div>`;
+                contentHtml = html`<div style="font-size:15px; line-height:1.6; margin-top:8px;">${nl2br(lines.join('\n'))}</div>`;
             }
 
             return html`<div class="log-item">

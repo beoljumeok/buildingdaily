@@ -82,9 +82,9 @@ function previewExpDoc() {
     const expTitle = document.getElementById('expTitle').value;
     const expNote = document.getElementById('expNote').value;
     
-    if(!expDate) return uiAlert('품의 일자를 입력해주세요.');
-    if(!expTitle) return uiAlert('제목을 입력해주세요.');
-    if(state.currentExpPhotos.length === 0) return uiAlert('지출품의서 파일을 첨부해주세요.');
+    if(!expDate) { uiAlert('품의 일자를 입력해주세요.'); return false; }
+    if(!expTitle) { uiAlert('제목을 입력해주세요.'); return false; }
+    if(state.currentExpPhotos.length === 0) { uiAlert('지출품의서 파일을 첨부해주세요.'); return false; }
     
     const formattedDate = expDate.replace(/-/g, '.');
 
@@ -126,18 +126,20 @@ function previewExpDoc() {
     if (updateBtn) {
         updateBtn.style.display = window.editingApprovedDocId ? 'block' : 'none';
     }
+    return true;
 }
 
 // 승인된 지출품의서를 재결재 없이 업데이트 (상태 유지)
 async function updateApprovedExp() {
     if (!window.editingApprovedDocId) return uiAlert('수정 중인 승인 문서가 없습니다.');
 
+    // 저장 직전 최신 입력·사진으로 문서 본문을 다시 생성
+    if (!previewExpDoc()) return;
+
     const expDate = document.getElementById('expDate').value;
     const expTitle = document.getElementById('expTitle').value;
     const expNote = document.getElementById('expNote').value;
     const previewHtml = document.getElementById('expPreviewArea').innerHTML;
-
-    if (!previewHtml) return uiAlert('먼저 미리보기를 확인해주세요.');
 
     uiConfirm('승인된 지출품의서를 업데이트하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:14px;">※ 결재 상태(최종 승인)는 유지됩니다.</span>', async () => {
         showLoading('사진 업로드 중...');
@@ -168,7 +170,7 @@ async function updateApprovedExp() {
             state.currentExpPhotos = [];
             renderExpPhotos();
             document.getElementById('expPreviewArea').style.display = 'none';
-            document.getElementById('expActionBtns').style.display = 'none';
+            document.getElementById('expActionBtns').style.display = 'flex';
         } catch (err) {
             uiAlert('오류 발생: ' + err.message);
         } finally {
@@ -178,12 +180,13 @@ async function updateApprovedExp() {
 }
 
 async function submitExpDoc(status) {
+    // 저장 직전 최신 입력·사진으로 문서 본문을 다시 생성 (미리보기 후 사진을 추가해도 누락 방지)
+    if (!previewExpDoc()) return;
+
     const expDate = document.getElementById('expDate').value;
     const expTitle = document.getElementById('expTitle').value;
     const expNote = document.getElementById('expNote').value;
     const previewHtml = document.getElementById('expPreviewArea').innerHTML;
-    
-    if(!previewHtml) return uiAlert('먼저 미리보기를 확인해주세요.');
     
     showLoading('사진 업로드 중...');
     
@@ -247,7 +250,7 @@ async function submitExpDoc(status) {
         state.currentExpPhotos = [];
         renderExpPhotos();
         document.getElementById('expPreviewArea').style.display = 'none';
-        document.getElementById('expActionBtns').style.display = 'none';
+        document.getElementById('expActionBtns').style.display = 'flex';
 
         // 임시저장 경로로도 편집 상태를 확실히 종료 (다음 작성이 승인본 모드로 잘못 동작 방지)
         window.editingApprovedDocId = null;
