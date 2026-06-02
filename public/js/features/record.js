@@ -1,0 +1,201 @@
+// ============================================
+// 오늘의 기록 (#tab2) — 업무일지 + 민원 통합 UI
+// ============================================
+import { state } from '../store.js';
+import { html } from '../utils/dom.js';
+
+const WEEKDAYS = ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+
+const SUBJ_PLACEHOLDERS = {
+    tenant:  ['호수 (예: 101호)', '성명 (선택)'],
+    visitor: ['이름 또는 구분',    '연락처 (선택)'],
+    agency:  ['기관명',            '담당자 (선택)']
+};
+const SUBJ_LABELS = { tenant: '임차인', visitor: '건물이용자', agency: '외부기관' };
+
+function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+state.recordDate = state.recordDate || todayStr();
+state.recordComplaintTab = state.recordComplaintTab || '진행중';
+state.complaintSubjectType = state.complaintSubjectType || 'tenant';
+
+function setRecordDate(dateStr, opts = {}) {
+    state.recordDate = dateStr || todayStr();
+    const [y, m, d] = state.recordDate.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    const dateEl = document.getElementById('recordDateLabel');
+    const wkEl = document.getElementById('recordDateWeekday');
+    const miniEl = document.getElementById('recordJournalDateMini');
+    const logDateInput = document.getElementById('logDate');
+    const complaintDateInput = document.getElementById('complaintDate');
+    if (dateEl) dateEl.textContent = `${y}년 ${m}월 ${d}일`;
+    if (wkEl) wkEl.textContent = WEEKDAYS[dt.getDay()];
+    if (miniEl) miniEl.textContent = `${m}월 ${d}일`;
+    if (logDateInput) logDateInput.value = state.recordDate;
+    if (complaintDateInput) complaintDateInput.value = state.recordDate;
+    if (!opts.skipLogLoad && typeof window.checkExistingLog === 'function') {
+        window.checkExistingLog();
+    }
+    renderRecordComplaintList();
+    updateRecordCounts();
+    updateHyphenOverlay();
+}
+
+function shiftRecordDate(delta) {
+    const [y, m, d] = (state.recordDate || todayStr()).split('-').map(Number);
+    const dt = new Date(y, m - 1, d + delta);
+    const next = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+    setRecordDate(next);
+}
+
+function recordPrevDay() { shiftRecordDate(-1); }
+function recordNextDay() { shiftRecordDate(1); }
+function recordToday()   { setRecordDate(todayStr()); }
+
+// ── 하이픈 오버레이 ─────────────────────────────────
+function updateHyphenOverlay() {
+    const ta = document.getElementById('logContent');
+    const ov = document.getElementById('hyphenOverlay');
+    if (!ta || !ov) return;
+    const lineCount = (ta.value || '').split('\n').length || 1;
+    let s = '';
+    for (let i = 0; i < lineCount; i++) s += (i ? '\n' : '') + '—';
+    ov.textContent = s;
+    ov.scrollTop = ta.scrollTop;
+}
+function initHyphenOverlay() {
+    const ta = document.getElementById('logContent');
+    if (!ta || ta.dataset.hyphenInit === '1') return;
+    ta.dataset.hyphenInit = '1';
+    ta.addEventListener('input', updateHyphenOverlay);
+    ta.addEventListener('scroll', () => {
+        const ov = document.getElementById('hyphenOverlay');
+        if (ov) ov.scrollTop = ta.scrollTop;
+    });
+    updateHyphenOverlay();
+}
+
+// ── 민원 주체 토글 ─────────────────────────────────
+function setComplaintSubject(subj) {
+    if (!SUBJ_LABELS[subj]) subj = 'tenant';
+    state.complaintSubjectType = subj;
+    const typeInput = document.getElementById('complaintSubjectType');
+    if (typeInput) typeInput.value = subj;
+    document.querySelectorAll('[data-action="setComplaintSubject"]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.subj === subj);
+    });
+    const [p1, p2] = SUBJ_PLACEHOLDERS[subj] || SUBJ_PLACEHOLDERS.tenant;
+    const mainEl = document.getElementById('complaintSubjectMain');
+    const subEl = document.getElementById('complaintSubjectSub');
+    if (mainEl) mainEl.placeholder = p1;
+    if (subEl) subEl.placeholder = p2;
+}
+
+// ── 진행중/완료 탭 ─────────────────────────────────
+function setRecordComplaintTab(tab) {
+    state.recordComplaintTab = (tab === '완료') ? '완료' : '진행중';
+    document.querySelectorAll('[data-action="setRecordComplaintTab"]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === state.recordComplaintTab);
+    });
+    renderRecordComplaintList();
+}
+
+// ── 민원 리스트 렌더 ────────────────────────────────
+function formatComplaintTime(c) {
+    const t = c.createdAt || c.updatedAt;
+    if (!t) return '';
+    let d;
+    if (typeof t.toDate === 'function') d = t.toDate();
+    else if (t.seconds) d = new Date(t.seconds * 1000);
+    else d = new Date(t);
+    if (!d || isNaN(d.getTime())) return '';
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function renderRecordComplaintList() {
+    const listEl = document.getElementById('recordComplaintList');
+    if (!listEl) return;
+    const date = state.recordDate;
+    const all = (state.complaintsData || []).filter(c => c.date === date);
+    const pending = all.filter(c => c.status !== '완료');
+    const done    = all.filter(c => c.status === '완료');
+
+    const pCount = document.getElementById('recordTabCountPending');
+    const dCount = document.getElementById('recordTabCountDone');
+    const totalEl = document.getElementById('recordComplaintTotal');
+    if (pCount) pCount.textContent = pending.length;
+    if (dCount) dCount.textContent = done.length;
+    if (totalEl) totalEl.textContent = `오늘 접수 ${all.length}건`;
+
+    const items = state.recordComplaintTab === '완료' ? done : pending;
+    if (items.length === 0) {
+        const msg = state.recordComplaintTab === '완료' ? '완료된 민원이 없습니다' : '진행중인 민원이 없습니다';
+        listEl.innerHTML = html`<div class="record-complaint-empty">${msg}</div>`;
+        return;
+    }
+    const rows = items.map(c => {
+        const subjType = c.subjectType || 'tenant';
+        const label = SUBJ_LABELS[subjType] || '';
+        const main = c.subjectMain || '';
+        const sub  = c.subjectSub || '';
+        const time = formatComplaintTime(c);
+        const metaParts = [];
+        if (label) metaParts.push(label);
+        if (main) metaParts.push(main);
+        if (sub) metaParts.push(sub);
+        if (time) metaParts.push(time);
+        const meta = metaParts.join(' · ');
+        const title = ((c.content || c.title || '').split('\n')[0] || '').trim() || '(내용 없음)';
+        const status = c.status || '처리중';
+        const isNew = status === '신규';
+        const statusClass = isNew ? 'status-new' : '';
+        return html`<div class="record-complaint-row" data-action="editComplaint" data-id="${c.id}">
+            <span class="record-row-dot ${isNew ? 'urgent' : ''}"></span>
+            <div class="record-row-body">
+                <div class="record-row-title">${title}</div>
+                ${meta ? html`<div class="record-row-meta">${meta}</div>` : ''}
+            </div>
+            <select class="record-row-status ${statusClass}" data-action="recordChangeStatus" data-id="${c.id}" data-stop="1">
+                <option ${status === '신규' ? 'selected' : ''}>신규</option>
+                <option ${status === '처리중' ? 'selected' : ''}>처리중</option>
+                <option ${status === '완료' ? 'selected' : ''}>완료</option>
+            </select>
+        </div>`;
+    });
+    listEl.innerHTML = html`${rows}`;
+}
+
+function updateRecordCounts() {
+    const sum = document.getElementById('recordCountsSummary');
+    if (!sum) return;
+    const date = state.recordDate;
+    const wlCount = (state.logsData || []).filter(l => l.date === date && (l.content || '').trim()).length;
+    const cpCount = (state.complaintsData || []).filter(c => c.date === date).length;
+    sum.textContent = `업무일지 ${wlCount}건 · 민원 ${cpCount}건`;
+}
+
+// 민원 데이터 변경 시 외부에서 호출 (complaints.js 의 onSnapshot 콜백에서 부름)
+function refreshRecord() {
+    renderRecordComplaintList();
+    updateRecordCounts();
+}
+document.addEventListener('record:refresh', refreshRecord);
+
+// status select 변경 핸들러
+async function recordChangeStatus(id, newStatus) {
+    if (typeof window.updateComplaintStatus === 'function') {
+        await window.updateComplaintStatus(id, newStatus);
+    }
+}
+
+export {
+    todayStr, setRecordDate, shiftRecordDate,
+    recordPrevDay, recordNextDay, recordToday,
+    initHyphenOverlay, updateHyphenOverlay,
+    setComplaintSubject, setRecordComplaintTab,
+    renderRecordComplaintList, updateRecordCounts, refreshRecord,
+    recordChangeStatus
+};

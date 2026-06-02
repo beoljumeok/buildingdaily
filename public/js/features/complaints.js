@@ -42,13 +42,30 @@ function renderComplaintCard(card) {
         ? html`<span class="card-progress-badge ${allDone ? 'done' : ''}">${doneCount}/${total} 완료</span>`
         : '';
 
+    const subjectLine = renderSubjectLine(card);
+
     return html`<div class="log-item card-complaint${allDone ? ' card-complaint-done' : ''}">
         <div class="card-action-row">${actionBtns}</div>
         <div class="log-date" style="display:flex; align-items:center; gap:8px;">${card.date || ''}${progressBadge}</div>
+        ${subjectLine}
         <div class="cl-lines">${itemsHtml}</div>
         ${memoBottom}
         ${tagsBottom ? html`<div style="margin-top:10px;">${html.raw(tagsBottom)}</div>` : ''}
     </div>`;
+}
+
+const SUBJECT_LABELS = { tenant: '임차인', visitor: '건물이용자', agency: '외부기관' };
+function renderSubjectLine(card) {
+    const t = card.subjectType;
+    const main = (card.subjectMain || '').trim();
+    const sub  = (card.subjectSub  || '').trim();
+    if (!t && !main && !sub) return '';
+    const parts = [];
+    if (t && SUBJECT_LABELS[t]) parts.push(SUBJECT_LABELS[t]);
+    if (main) parts.push(main);
+    if (sub) parts.push(sub);
+    if (parts.length === 0) return '';
+    return html`<div class="card-subject-line">${parts.join(' · ')}</div>`;
 }
 
 // ============================================
@@ -265,6 +282,8 @@ function loadComplaints() {
             // 클라이언트 정렬: date 내림차순, date 없으면 맨 뒤
             state.complaintsData.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
             renderComplaints();
+            // 통합 탭(오늘의 기록)도 리렌더
+            document.dispatchEvent(new CustomEvent('record:refresh'));
             // 모아보기에도 반영
             if (document.getElementById('logComplaintContainer')) {
                 document.dispatchEvent(new CustomEvent('logs:refresh'));
@@ -490,6 +509,9 @@ async function saveComplaint() {
     const content = document.getElementById('complaintContent').value.trim();
     const status = document.getElementById('complaintStatus').value || '처리중';
     const memo = document.getElementById('complaintMemo').value;
+    const subjectType = (document.getElementById('complaintSubjectType') || {}).value || 'tenant';
+    const subjectMain = (document.getElementById('complaintSubjectMain') || {}).value || '';
+    const subjectSub  = (document.getElementById('complaintSubjectSub') || {}).value || '';
 
     if (!date) return uiAlert('접수 일자를 선택해주세요.');
     if (!content) return uiAlert('민원 내용을 입력해주세요.');
@@ -508,6 +530,9 @@ async function saveComplaint() {
             content: content,
             status: status,
             memo: memo,
+            subjectType: subjectType,
+            subjectMain: subjectMain.trim(),
+            subjectSub: subjectSub.trim(),
             tags: [...state.selectedComplaintTags],
             photos: photoUrls,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -532,35 +557,50 @@ function editComplaint(id) {
     if (!c) { uiAlert('해당 민원을 찾을 수 없습니다.'); return; }
     state.editingComplaintId = id;
 
-    // 모아보기 등 다른 탭에서 수정 버튼을 눌렀을 때를 대비해 민원 등록 탭으로 전환
-    const navItem = document.querySelector('.nav-item[data-tab="tab9"]');
-    if (navItem) changeTab('tab9', navItem);
+    // 통합 탭(tab2)으로 전환
+    const navItem = document.querySelector('.nav-item[data-tab="tab2"]');
+    if (navItem) changeTab('tab2', navItem);
 
     document.getElementById('complaintDate').value = c.date || '';
     document.getElementById('complaintContent').value = c.content || '';
     document.getElementById('complaintStatus').value = c.status || '처리중';
     document.getElementById('complaintMemo').value = c.memo || '';
+    const mainEl = document.getElementById('complaintSubjectMain');
+    const subEl = document.getElementById('complaintSubjectSub');
+    if (mainEl) mainEl.value = c.subjectMain || '';
+    if (subEl) subEl.value = c.subjectSub || '';
+    if (typeof window.setComplaintSubject === 'function') {
+        window.setComplaintSubject(c.subjectType || 'tenant');
+    }
     state.currentComplaintPhotos = [...(c.photos || [])];
     renderPhotos('complaint');
     setTags('complaint', c.tags || []);
 
     document.getElementById('btnSaveComplaint').innerHTML = '수정 저장';
-    document.getElementById('btnCancelComplaint').style.display = 'inline-block';
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function cancelComplaintEdit() {
     state.editingComplaintId = null;
-    document.getElementById('complaintDate').value = getTodayStr();
+    document.getElementById('complaintDate').value = state.recordDate || getTodayStr();
     document.getElementById('complaintContent').value = '';
     document.getElementById('complaintStatus').value = '처리중';
     document.getElementById('complaintMemo').value = '';
+    const mainEl = document.getElementById('complaintSubjectMain');
+    const subEl = document.getElementById('complaintSubjectSub');
+    if (mainEl) mainEl.value = '';
+    if (subEl) subEl.value = '';
+    if (typeof window.setComplaintSubject === 'function') {
+        window.setComplaintSubject('tenant');
+    }
     state.currentComplaintPhotos = [];
     renderPhotos('complaint');
     setTags('complaint', []);
 
-    document.getElementById('btnSaveComplaint').innerHTML = '등록';
-    document.getElementById('btnCancelComplaint').style.display = 'none';
+    const saveBtn = document.getElementById('btnSaveComplaint');
+    if (saveBtn) {
+        saveBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg> 민원 등록';
+    }
 }
 
 function deleteComplaint(id) {

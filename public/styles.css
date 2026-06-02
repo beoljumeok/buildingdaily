@@ -2692,3 +2692,416 @@ textarea { resize: vertical; line-height: 1.6; }
 }
 .sidebar .logout-btn svg { width: 12px; height: 12px; }
 .sidebar .logout-btn:hover { background: var(--ds-urgent-soft); color: var(--ds-urgent); }
+
+/* ============================================
+   오늘의 기록 (#tab2) — 업무일지 + 민원 통합
+   ============================================ */
+#tab2.active { display: flex; flex-direction: column; gap: 16px; padding: 16px 32px 28px; }
+
+.record-dateheader {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius-card);
+    padding: 18px 22px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.record-date-nav {
+    width: 36px; height: 36px;
+    border-radius: var(--ds-radius-input);
+    border: 1px solid var(--ds-border);
+    background: var(--ds-bg);
+    color: var(--ds-text-sub);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: border-color .12s, color .12s;
+}
+.record-date-nav:hover { border-color: var(--ds-accent); color: var(--ds-accent); }
+.record-date-main { flex: 1; display: flex; align-items: center; gap: 10px; }
+.record-date-icon { color: var(--ds-accent); flex-shrink: 0; }
+.record-date-title { font-size: 20px; font-weight: 700; color: var(--ds-text); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.record-date-weekday { font-size: 14px; font-weight: 500; color: var(--ds-text-sub); }
+.record-date-sub { font-size: 13px; color: var(--ds-text-muted); margin-top: 2px; }
+.record-today-btn {
+    padding: 9px 14px;
+    border-radius: var(--ds-radius-input);
+    border: 1px solid var(--ds-border);
+    background: var(--ds-bg);
+    font-size: 13px;
+    color: var(--ds-text-sub);
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color .12s, color .12s;
+}
+.record-today-btn:hover { border-color: var(--ds-accent); color: var(--ds-accent); }
+
+.record-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+}
+.record-card {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius-card);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+.record-card-head {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--ds-divider);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.record-card-head-icon { color: var(--ds-accent); flex-shrink: 0; }
+.record-complaint .record-card-head-icon { color: var(--ds-text); }
+.record-card-head-title { font-size: 14px; font-weight: 600; color: var(--ds-text); }
+.record-card-head-meta { font-size: 12px; color: var(--ds-text-muted); margin-left: auto; }
+
+/* 좌측: 업무일지 */
+.record-journal-body {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.record-info-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 10px 13px;
+    background: var(--ds-accent-soft);
+    border-radius: var(--ds-radius-input);
+    border: 1px solid rgba(37,99,235,0.13);
+}
+.record-info-banner svg { color: var(--ds-accent); flex-shrink: 0; margin-top: 1px; }
+.record-info-title { font-size: 13px; font-weight: 600; color: var(--ds-accent); }
+.record-info-body { font-size: 12px; color: var(--ds-text-sub); margin-top: 2px; line-height: 1.5; }
+
+.record-hyphen-wrap { position: relative; }
+.record-hyphen-overlay {
+    position: absolute;
+    top: 12px; left: 14px;
+    width: 18px;
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--ds-text-muted);
+    pointer-events: none;
+    user-select: none;
+    font-family: inherit;
+    overflow: hidden;
+    white-space: pre;
+}
+.record-hyphen-textarea {
+    width: 100%;
+    padding: 12px 14px 12px 38px;
+    background: var(--ds-bg);
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius-input);
+    font-size: 14px;
+    outline: none;
+    line-height: 1.65;
+    font-family: inherit;
+    color: var(--ds-text);
+    resize: vertical;
+    min-height: 160px;
+    box-sizing: border-box;
+}
+.record-hyphen-textarea:focus { border-color: var(--ds-accent); }
+
+.record-field-group { display: flex; flex-direction: column; gap: 7px; }
+.record-field-label { font-size: 12px; color: var(--ds-text-muted); }
+.record-tag-row { display: flex; gap: 6px; flex-wrap: wrap; flex-direction: row !important; }
+#tab2 .record-tag-row .tag-category { display: contents; }
+#tab2 .record-tag-row .tag-category-label { display: none; }
+.record-tag-row .tag-chip {
+    padding: 7px 12px;
+    border-radius: 14px;
+    font-size: 12px;
+    cursor: pointer;
+    border: 1px solid var(--ds-border);
+    background: var(--ds-surface);
+    color: var(--ds-text-sub);
+    font-weight: 400;
+    transition: all .12s;
+}
+.record-tag-row .tag-chip.active {
+    border-color: rgba(37,99,235,0.4);
+    background: var(--ds-accent-soft);
+    color: var(--ds-accent);
+    font-weight: 600;
+}
+
+.record-journal-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--ds-divider);
+}
+.record-attach-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 13px;
+    background: var(--ds-bg);
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius-input);
+    font-size: 13px;
+    color: var(--ds-text-sub);
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color .12s, color .12s;
+}
+.record-attach-btn:hover { border-color: var(--ds-accent); color: var(--ds-accent); }
+.record-btn-ghost {
+    padding: 9px 18px;
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius-input);
+    font-size: 14px;
+    color: var(--ds-text-sub);
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color .12s, color .12s;
+}
+.record-btn-ghost:hover { border-color: var(--ds-accent); color: var(--ds-accent); }
+.record-btn-primary {
+    padding: 9px 20px;
+    background: var(--ds-accent);
+    border: none;
+    border-radius: var(--ds-radius-input);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: filter .12s;
+}
+.record-btn-primary:hover { filter: brightness(0.92); }
+
+.record-recent-head {
+    border-top: 1px solid var(--ds-divider);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ds-text-sub);
+}
+.record-recent-action {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--ds-text-muted);
+    cursor: pointer;
+}
+.record-recent-action:hover { color: var(--ds-accent); }
+.record-recent-empty { padding: 14px 20px; font-size: 12px; color: var(--ds-text-muted); }
+.record-recent-row {
+    padding: 11px 20px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    cursor: pointer;
+    border-top: 1px solid var(--ds-divider);
+}
+.record-recent-row:hover { background: var(--ds-surface-hov); }
+.record-recent-date { font-size: 12px; color: var(--ds-text-muted); width: 60px; flex-shrink: 0; padding-top: 1px; }
+.record-recent-summary { flex: 1; font-size: 13px; color: var(--ds-text); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.record-recent-chip { font-size: 11px; color: var(--ds-accent); background: var(--ds-accent-soft); padding: 2px 7px; border-radius: 12px; white-space: nowrap; }
+
+/* 우측: 민원 */
+.record-complaint-form {
+    padding: 18px;
+    background: var(--ds-surface-hov);
+    border-bottom: 1px solid var(--ds-divider);
+}
+.record-subj-row { display: flex; gap: 6px; margin-bottom: 11px; margin-top: 6px; }
+.record-subj-btn {
+    flex: 1;
+    padding: 9px 6px;
+    border-radius: var(--ds-radius-input);
+    border: 1px solid var(--ds-border);
+    background: var(--ds-surface);
+    color: var(--ds-text-sub);
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all .12s;
+}
+.record-subj-btn svg { color: var(--ds-text-muted); }
+.record-subj-btn.active {
+    border-color: var(--ds-accent);
+    background: var(--ds-accent-soft);
+    color: var(--ds-accent);
+    font-weight: 600;
+}
+.record-subj-btn.active svg { color: var(--ds-accent); }
+
+.record-subj-inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+    margin-bottom: 9px;
+}
+.record-input {
+    padding: 10px 12px;
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius-input);
+    font-size: 13px;
+    outline: none;
+    font-family: inherit;
+    color: var(--ds-text);
+    box-sizing: border-box;
+    width: 100%;
+}
+.record-input:focus { border-color: var(--ds-accent); }
+.record-complaint-textarea {
+    line-height: 1.5;
+    margin-bottom: 11px;
+    resize: vertical;
+    min-height: 56px;
+}
+.record-complaint-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.record-complaint-more { margin-top: 12px; }
+.record-complaint-more summary {
+    cursor: pointer;
+    color: var(--ds-text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    list-style: none;
+}
+.record-complaint-more summary::-webkit-details-marker { display: none; }
+.record-complaint-extra { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+
+.record-complaint-tabs {
+    padding: 12px 20px 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.record-complaint-tab {
+    padding: 7px 14px;
+    border-radius: var(--ds-radius-input);
+    border: 1px solid var(--ds-border);
+    background: transparent;
+    color: var(--ds-text-sub);
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all .12s;
+}
+.record-complaint-tab.active {
+    border-color: var(--ds-accent);
+    background: var(--ds-accent-soft);
+    color: var(--ds-accent);
+    font-weight: 600;
+}
+.record-tab-count { font-size: 12px; opacity: 0.85; }
+.record-complaint-meta { margin-left: auto; font-size: 12px; color: var(--ds-text-muted); }
+
+.record-complaint-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 8px 0;
+}
+.record-complaint-row {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--ds-divider);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: background .12s;
+}
+.record-complaint-row:last-child { border-bottom: none; }
+.record-complaint-row:hover { background: var(--ds-surface-hov); }
+.record-row-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--ds-text-muted);
+    flex-shrink: 0;
+}
+.record-row-dot.urgent { background: var(--ds-urgent); }
+.record-row-body { flex: 1; min-width: 0; }
+.record-row-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ds-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.record-row-meta {
+    font-size: 12px;
+    color: var(--ds-text-muted);
+    margin-top: 2px;
+}
+.record-row-meta svg { color: var(--ds-text-muted); }
+.record-complaint-list .record-row-status {
+    width: auto;
+    flex-shrink: 0;
+    padding: 5px 22px 5px 8px;
+    border: 1px solid var(--ds-border);
+    background: var(--ds-surface);
+    border-radius: var(--ds-radius-pill);
+    font-size: 12px;
+    color: var(--ds-text-sub);
+    outline: none;
+    cursor: pointer;
+    font-family: inherit;
+    min-height: 0;
+}
+.record-row-meta {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.record-row-status.status-new { color: var(--ds-urgent); }
+.record-complaint-empty {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--ds-text-muted);
+    font-size: 13px;
+}
+
+@media (max-width: 1024px) {
+    .record-layout { grid-template-columns: 1fr; }
+}
+
+.card-subject-line {
+    font-size: 12px;
+    color: var(--ds-text-sub);
+    margin-top: 4px;
+    margin-bottom: 6px;
+    padding: 4px 9px;
+    background: var(--ds-chip);
+    border-radius: var(--ds-radius-pill);
+    display: inline-block;
+    font-weight: 500;
+}

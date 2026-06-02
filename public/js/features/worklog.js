@@ -27,8 +27,8 @@ async function checkExistingLog() {
 
         setTags('log', doc.data().tags || []);
 
-        btn.innerHTML = '💾 수정 내역 저장';
-        btn.style.background = 'var(--text-main)';
+        btn.innerHTML = '수정 저장';
+        btn.style.background = '';
     } else {
         state.editingLogId = null;
         document.getElementById('logContent').value = '';
@@ -36,9 +36,11 @@ async function checkExistingLog() {
         renderPhotos('work');
         setTags('log', []);
 
-        btn.innerHTML = '💾 데이터 클라우드 저장';
-        btn.style.background = 'var(--primary)';
+        btn.innerHTML = '저장';
+        btn.style.background = '';
     }
+    // 하이픈 오버레이 동기화
+    if (typeof window.updateHyphenOverlay === 'function') window.updateHyphenOverlay();
 }
 
 async function saveWorkLog() {
@@ -133,20 +135,21 @@ function renderJournalRecent() {
     const empty = document.getElementById('journalRecentEmpty');
     const chevron = document.getElementById('journalRecentChevron');
     if (!list) return;
+    const today = state.recordDate;
     const all = (state.logsData || [])
-        .filter(d => d.content && d.content.trim())
+        .filter(d => d.content && d.content.trim() && d.date !== today)
         .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     const limit = journalRecentExpanded ? 20 : 3;
     const items = all.slice(0, limit);
     const rows = items.map(d => {
         const summary = (d.content || '').split('\n').filter(Boolean).slice(0, 2).join(' ').substring(0, 80);
-        const tags = Array.isArray(d.tags) ? d.tags.slice(0, 3) : [];
-        const dateLabel = (d.date || '').replace(/-/g, '.');
-        const tagChips = tags.map(t => html`<span class="journal-recent-chip">${t}</span>`);
-        return html`<div class="journal-recent-row">
-            <div class="journal-recent-date">${dateLabel}</div>
-            <div class="journal-recent-summary">${summary}</div>
-            ${tags.length ? html`<div class="journal-recent-tags">${tagChips}</div>` : ''}
+        const tags = Array.isArray(d.tags) ? d.tags.slice(0, 1) : [];
+        const dateLabel = formatRecentDate(d.date || '');
+        const tagChip = tags.length ? html`<span class="record-recent-chip">${tags[0]}</span>` : '';
+        return html`<div class="record-recent-row">
+            <div class="record-recent-date">${dateLabel}</div>
+            <div class="record-recent-summary">${summary}</div>
+            ${tagChip}
         </div>`;
     });
     list.innerHTML = html`${rows}`;
@@ -156,6 +159,17 @@ function renderJournalRecent() {
         chevron.dataset.expanded = journalRecentExpanded ? 'true' : 'false';
         chevron.setAttribute('aria-label', journalRecentExpanded ? '접기' : '전체 보기');
     }
+    // 헤더 카운트도 갱신
+    if (typeof window.updateRecordCounts === 'function') window.updateRecordCounts();
+}
+
+function formatRecentDate(dateStr) {
+    if (!dateStr) return '';
+    const [y, m, d] = dateStr.split('-').map(Number);
+    if (!y) return dateStr;
+    const dt = new Date(y, m - 1, d);
+    const wk = ['일','월','화','수','목','금','토'][dt.getDay()];
+    return `${m}.${d} (${wk})`;
 }
 
 function toggleJournalRecent() {
@@ -291,7 +305,10 @@ function renderLogsFiltered() {
                 date: c.date, _legacy: false, _id: c.id,
                 status: subItems.every(s => s.done) ? '완료' : '처리중',
                 subItems, _multiSub: finalParts.length > 1,
-                tags: c.tags || [], memo: c.memo
+                tags: c.tags || [], memo: c.memo,
+                subjectType: c.subjectType,
+                subjectMain: c.subjectMain,
+                subjectSub: c.subjectSub
             });
         });
 

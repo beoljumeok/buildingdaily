@@ -57,7 +57,7 @@ function _stringifyHtmlValue(v) {
 }
 
 const TAB_LABELS = {
-    tabDash: '종합 현황판', tab1: '캘린더', tab2: '업무일지 작성', tab9: '민원 관리',
+    tabDash: '종합 현황판', tab1: '캘린더', tab2: '오늘의 기록', tab9: '오늘의 기록',
     tab3: '모아보기', tabSafety: '법정 점검', tabMaint: '보수 이력',
     tab4: '공문 기안', tab8: '지출품의', tab5: '회의록 작성',
     tab6: '전자결재함', tab7: '정기회의록', tabMonthly: '월별 보고서'
