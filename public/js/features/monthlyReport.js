@@ -80,6 +80,9 @@ async function loadMonthlyReport(monthStr) {
             approvedExpenses.push({ id: doc.id, ...d, raw });
         });
 
+        // 인쇄용으로도 쓰일 데이터 보관
+        state.reportData = { complaints, worklogs, maint, meetings, approvedExpenses, monthStr };
+
         renderSummary({ complaints, worklogs, maint, meetings, approvedExpenses });
         renderApprovedExpenses(approvedExpenses);
         renderMaintSection(maint);
@@ -220,7 +223,7 @@ function renderPhotoGallery({ complaints, worklogs, maint, meetings, approvedExp
     if (totalEl) totalEl.textContent = collected.length + '장';
 
     if (!collected.length) {
-        el.innerHTML = html`<div style="padding:24px; text-align:center; color:var(--ds-text-muted); font-size:14px;">이 달에 등록된 사진이 없습니다.</div>`;
+        el.innerHTML = html`<div style="grid-column:1/-1; padding:24px; text-align:center; color:var(--ds-text-muted); font-size:14px;">이 달에 등록된 사진이 없습니다.</div>`;
         return;
     }
 
@@ -254,44 +257,222 @@ function reportToThisMonth() {
 }
 
 function printMonthlyReport() {
-    const area = document.getElementById('monthlyReportPrintArea');
-    if (!area) return;
+    const data = state.reportData;
+    if (!data) { uiAlert('보고서 데이터를 먼저 불러오세요.'); return; }
 
-    const monthLabel = formatMonthLabel(state.reportMonth || getThisMonthStr());
+    const { complaints, worklogs, maint, meetings, approvedExpenses, monthStr } = data;
+    const monthLabel = formatMonthLabel(monthStr);
     const aptName = state.currentAptName || '한빛프라자';
+    const today = new Date().toLocaleDateString('ko-KR');
+
+    // 요약 메트릭 (지출품의서엔 금액 필드가 없으므로 지출 합계는 집계하지 않음)
+    const maintTotal = maint.reduce((s, m) => s + (Number(m.amount) || 0), 0);
+    const complaintsDone = complaints.filter(c => c.status === '완료').length;
+    const complaintsOpen = complaints.length - complaintsDone;
+
+    // 사진 모음
+    const photos = [];
+    const pushAll = (arr, label) => { if (Array.isArray(arr)) arr.forEach(url => { if (typeof url === 'string') photos.push({ url, label }); }); };
+    complaints.forEach(c => pushAll(c.photos, '민원'));
+    worklogs.forEach(w => { pushAll(w.photos, '일지'); pushAll(w.workPhotos, '일지'); });
+    maint.forEach(m => { pushAll(m.beforePhotos, '보수 전'); pushAll(m.afterPhotos, '보수 후'); });
+    meetings.forEach(mt => pushAll(mt.photos, '회의'));
+    approvedExpenses.forEach(e => pushAll(e.raw?.expPhotos || e.rawData?.expPhotos, '영수증'));
+
+    // 표 행 빌더
+    const expenseRows = approvedExpenses.length
+        ? approvedExpenses.map((e, i) => {
+            const r = e.raw || e.rawData || {};
+            return `<tr>
+                <td class="dim">${i + 1}</td>
+                <td>${escHtml(r.expTitle || '(제목 없음)')}</td>
+                <td class="dim">${escHtml(r.expDate || e.date || '')}</td>
+            </tr>`;
+        }).join('')
+        : `<tr><td colspan="3" class="empty">이 달에 결재 완료된 지출이 없습니다.</td></tr>`;
+
+    const maintRows = maint.length
+        ? maint.map((m, i) => `<tr>
+            <td class="dim">${i + 1}</td>
+            <td>${escHtml(m.name || '보수 작업')}</td>
+            <td class="dim">${escHtml((m.company || '').trim() || '자가 보수')}</td>
+            <td class="dim">${escHtml(m.date || '')}</td>
+            <td class="right">${formatNumber(Number(m.amount) || 0)}원</td>
+        </tr>`).join('')
+        : `<tr><td colspan="5" class="empty">이 달에 진행된 시설 보수가 없습니다.</td></tr>`;
+
+    const photoLimit = 18;
+    const photoTiles = photos.slice(0, photoLimit).map(p => `
+        <div class="photo-tile">
+            <img src="${escHtml(p.url)}" alt="${escHtml(p.label)}">
+            <span class="tag">${escHtml(p.label)}</span>
+        </div>
+    `).join('');
+    const photoMore = photos.length > photoLimit
+        ? `<div class="photo-more">외 ${photos.length - photoLimit}장</div>`
+        : '';
+
+    const photoSection = photos.length
+        ? `<h2>현장 사진 <span class="count">${photos.length}장</span></h2>
+           <div class="photo-grid">${photoTiles}</div>
+           ${photoMore}`
+        : '';
+
+    const html = `<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>${escHtml(aptName)} ${escHtml(monthLabel)} 업무 활동 보고</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm 20mm 14mm; }
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { margin: 0; padding: 0; }
+  }
+  body {
+    font-family: 'Pretendard','Malgun Gothic','맑은 고딕',sans-serif;
+    color: #0f172a; font-size: 10.5pt; line-height: 1.55; margin: 0;
+  }
+  .doc-header {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    padding-bottom: 12px; border-bottom: 2px solid #0f172a; margin-bottom: 4px;
+  }
+  .doc-header h1 { font-size: 18pt; font-weight: 700; margin: 0; color: #0f172a; }
+  .doc-header .sub { font-size: 9.5pt; color: #64748b; margin-top: 4px; }
+  .doc-header .right { text-align: right; font-size: 9.5pt; color: #475569; line-height: 1.7; }
+  .doc-header .right b { color: #0f172a; }
+
+  .stamp-row {
+    display: flex; justify-content: flex-end; align-items: center; gap: 10px;
+    margin-top: 6px; margin-bottom: 22px; font-size: 10pt; color: #475569;
+  }
+  .stamp-row .stamp-box {
+    width: 50px; height: 50px; border: 1.5px solid #0f172a;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 8pt; color: #94a3b8;
+  }
+
+  .summary {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 26px;
+  }
+  .sum-card {
+    border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 14px; background: #fafbfc;
+  }
+  .sum-card .lbl { font-size: 9pt; color: #64748b; font-weight: 500; }
+  .sum-card .val { font-size: 18pt; font-weight: 700; color: #0f172a; margin-top: 2px; letter-spacing: -0.5px; }
+  .sum-card .sub { font-size: 9pt; color: #94a3b8; margin-top: 2px; }
+
+  h2 {
+    font-size: 12pt; font-weight: 700; color: #0f172a;
+    margin: 22px 0 10px 0; padding-bottom: 6px;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex; align-items: center; gap: 8px;
+  }
+  h2::before { content: ''; width: 3px; height: 14px; background: #0f172a; display: inline-block; }
+  h2 .count { font-size: 9.5pt; color: #64748b; font-weight: 500; }
+
+  table.data { width: 100%; border-collapse: collapse; font-size: 10pt; }
+  table.data th {
+    background: #f8fafc; color: #475569; font-weight: 600; text-align: left;
+    padding: 8px 10px; border-bottom: 1.5px solid #cbd5e1; border-top: 1.5px solid #cbd5e1;
+  }
+  table.data td {
+    padding: 8px 10px; border-bottom: 1px solid #e2e8f0; color: #0f172a;
+  }
+  table.data td.right { text-align: right; font-variant-numeric: tabular-nums; }
+  table.data td.dim { color: #64748b; font-size: 9.5pt; }
+  table.data td.empty {
+    text-align: center; color: #94a3b8; padding: 18px 10px; font-size: 9.5pt;
+  }
+
+  .photo-grid {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 6px;
+  }
+  .photo-tile {
+    aspect-ratio: 1/1; border: 1px solid #cbd5e1; border-radius: 4px;
+    overflow: hidden; position: relative; background: #f1f5f9;
+  }
+  .photo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo-tile .tag {
+    position: absolute; bottom: 3px; left: 3px;
+    background: rgba(15,23,42,0.78); color: white;
+    font-size: 7.5pt; font-weight: 600; padding: 1px 5px; border-radius: 8px;
+  }
+  .photo-more {
+    text-align: center; color: #64748b; font-size: 9pt; margin-top: 6px;
+  }
+
+  .doc-footer {
+    margin-top: 28px; padding-top: 12px; border-top: 1px solid #e2e8f0;
+    display: flex; justify-content: space-between; font-size: 9pt; color: #64748b;
+  }
+</style>
+</head>
+<body>
+
+<div class="doc-header">
+  <div>
+    <h1>${escHtml(monthLabel)} 업무 활동 보고</h1>
+    <div class="sub">${escHtml(aptName)} 관리사무소</div>
+  </div>
+  <div class="right">
+    <div>보고 기간 &nbsp; <b>${escHtml(monthLabel)}</b></div>
+    <div>작 성 자 &nbsp;&nbsp; <b>관리소장 _____________</b></div>
+    <div>출 력 일 &nbsp;&nbsp; ${escHtml(today)}</div>
+  </div>
+</div>
+
+<div class="stamp-row">
+  결재 &nbsp;
+  <span class="stamp-box">(인)</span>
+</div>
+
+<div class="summary">
+  <div class="sum-card"><div class="lbl">민원</div><div class="val">${complaints.length}</div><div class="sub">접수 (진행 ${complaintsOpen} / 완료 ${complaintsDone})</div></div>
+  <div class="sum-card"><div class="lbl">업무일지</div><div class="val">${worklogs.length}</div><div class="sub">작성</div></div>
+  <div class="sum-card"><div class="lbl">결재 완료 지출</div><div class="val">${approvedExpenses.length}</div><div class="sub">승인 완료</div></div>
+  <div class="sum-card"><div class="lbl">시설 보수</div><div class="val">${maint.length}</div><div class="sub">${formatNumber(maintTotal)}원</div></div>
+  <div class="sum-card"><div class="lbl">회의</div><div class="val">${meetings.length}</div><div class="sub">진행</div></div>
+</div>
+
+<h2>결재 완료 지출 <span class="count">${approvedExpenses.length}건</span></h2>
+<table class="data">
+  <thead>
+    <tr>
+      <th style="width:5%">#</th>
+      <th>항목</th>
+      <th style="width:18%">결재일</th>
+    </tr>
+  </thead>
+  <tbody>${expenseRows}</tbody>
+</table>
+
+<h2>시설 보수 <span class="count">${maint.length}건${maint.length ? ' · 합계 ' + formatNumber(maintTotal) + '원' : ''}</span></h2>
+<table class="data">
+  <thead>
+    <tr>
+      <th style="width:5%">#</th>
+      <th>작업명</th>
+      <th style="width:20%">업체</th>
+      <th style="width:12%">일자</th>
+      <th style="width:16%; text-align:right;">금액</th>
+    </tr>
+  </thead>
+  <tbody>${maintRows}</tbody>
+</table>
+
+${photoSection}
+
+<div class="doc-footer">
+  <div>${escHtml(aptName)} 관리사무소 · 단지ON</div>
+  <div>${escHtml(today)} 출력</div>
+</div>
+
+</body>
+</html>`;
 
     const win = window.open('', '_blank');
-    win.document.write(`
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <meta charset="UTF-8">
-            <title>${escHtml(aptName)} ${escHtml(monthLabel)} 활동 보고</title>
-            <style>
-                @media print {
-                    * { -webkit-print-color-adjust: exact !important; color-adjust: exact !important; print-color-adjust: exact !important; }
-                    @page { size: A4; margin: 12mm; }
-                    body { margin: 0; padding: 0; }
-                    .no-print { display: none !important; }
-                }
-                body { font-family: 'Pretendard','Malgun Gothic','맑은 고딕',sans-serif; color:#0f172a; padding:0; margin:0; }
-                .print-wrap { padding: 0 4mm; }
-                h1 { font-size: 20px; margin: 0 0 6px 0; }
-                h2 { font-size: 15px; margin: 18px 0 10px 0; padding-bottom:6px; border-bottom:1px solid #e5e8eb; }
-                .meta { font-size: 12px; color:#64748b; margin-bottom: 18px; }
-                .grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:14px; }
-                img { max-width: 100%; }
-            </style>
-        </head>
-        <body>
-            <div class="print-wrap">
-                <h1>${escHtml(aptName)} — ${escHtml(monthLabel)} 활동 보고</h1>
-                <div class="meta">출력일: ${new Date().toLocaleDateString('ko-KR')}</div>
-                ${area.innerHTML}
-            </div>
-        </body>
-        </html>
-    `);
+    win.document.write(html);
     win.document.close();
     win.onload = () => win.print();
 }
