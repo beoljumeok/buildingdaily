@@ -820,6 +820,42 @@ textarea { resize: vertical; line-height: 1.6; }
 .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px; }
 
 /* ============================================
+   문서 작성 2단 레이아웃 (회의록·공문 등) — 왼쪽 폼 / 오른쪽 미리보기
+   기본은 1단(전체폭). 넓은 화면에서만 2단으로 전환한다.
+   ============================================ */
+.doc-layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 20px;
+    align-items: start;
+}
+.doc-col-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* 넓은 화면에서만 2단. 폼/문서가 둘 다 충분히 넓을 때만 켜야 글씨가 안 눌림.
+   오른쪽 미리보기는 A4 원본(794px) 그대로 렌더한 뒤 통째로 축소(zoom)해서
+   표·글자 비율을 유지한 채 작게 보여준다(줄바꿈으로 욱여넣지 않음 → 안 잘림).
+   ※ 인쇄(printDoc)는 innerHTML만 복사하므로 이 축소는 인쇄물에 영향 없음. */
+@media (min-width: 1381px) {
+    .doc-layout {
+        grid-template-columns: minmax(0, 1fr) 520px;
+    }
+    .doc-col-preview {
+        position: sticky;
+        top: 16px;
+        max-height: calc(100vh - 32px);
+        overflow-y: auto;
+    }
+    .doc-col-preview .hwp-preview {
+        width: 794px;
+        zoom: 0.65;   /* 794 × 0.65 ≈ 516px → 520 칸에 들어감 */
+    }
+}
+
+/* ============================================
    캘린더
    ============================================ */
 .calendar-layout {
