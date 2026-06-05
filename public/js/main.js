@@ -102,7 +102,6 @@ registerActions({
     updateApprovedExp: () => exp.updateApprovedExp(),
     setMeetType: (el) => meet.setMeetType(el.dataset.type),
     aiRefineMeet: (el) => meet.aiRefineMeet(el.dataset.target),
-    loadLogToTarget: (el) => meet.loadLogToTarget(el.dataset.target),
     generateMeetDoc: () => meet.generateMeetDoc(),
     submitMeeting: (el) => meet.submitMeeting(el.dataset.status),
     resetDocForm: () => docs.resetDocForm(),

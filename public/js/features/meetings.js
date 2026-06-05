@@ -93,22 +93,6 @@ function getAccVal(id) {
     return el ? parseAccValue(el) : 0; 
 }
 
-function loadLogToTarget(targetId) {
-    const id = document.getElementById('logSelect').value;
-    const log = state.logsData.find(l => l.id === id);
-    if(log) {
-        const el = document.getElementById(targetId);
-        const lines = el.value.split('\n').filter(l => l.trim() !== '');
-        const nextNum = lines.length + 1;
-        const circleNum = String.fromCharCode(0x245F + nextNum); 
-        
-        let prefix = nextNum <= 20 ? circleNum : `${nextNum}.`;
-        let appendText = `${prefix} [${log.date}] ${log.content}`;
-        
-        el.value += (el.value.trim() === '' ? '' : '\n') + appendText;
-    }
-}
-
 // ============================================
 // 회의록 렌더링 - 서식 100% 유지
 // ============================================
@@ -594,4 +578,4 @@ function resetMeetForm() {
     });
 }
 
-export { setMeetType, formatAccInput, parseAccValue, calcAcc, getAccVal, loadLogToTarget, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, publishMeetingDraft, loadDraftMeet, editMeeting, aiRefineMeet, resetMeetForm };
+export { setMeetType, formatAccInput, parseAccValue, calcAcc, getAccVal, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, publishMeetingDraft, loadDraftMeet, editMeeting, aiRefineMeet, resetMeetForm };
