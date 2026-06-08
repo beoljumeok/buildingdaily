@@ -124,9 +124,16 @@
                 </div>
 
                 <!-- 단지ON 직접 체험해보기 — 데모 시연 영역 펼치기 -->
-                <div style="text-align:center; margin: -4px 0 14px;">
-                    <button type="button" data-action="loginUseCustomEmail" style="background:none; border:none; color:#3B82F6; font-size:13px; font-weight:600; cursor:pointer; padding:6px 10px;">
-                        단지ON 직접 체험해보기 →
+                <div style="margin: 6px 0 16px;">
+                    <button type="button" data-action="loginUseCustomEmail" class="login-demo-cta">
+                        <span class="login-demo-cta-icon">
+                            <svg viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>
+                        </span>
+                        <span class="login-demo-cta-text">
+                            <span class="login-demo-cta-title">단지ON 직접 체험해보기</span>
+                            <span class="login-demo-cta-sub">회원가입 없이 실제 화면 무료로 둘러보기</span>
+                        </span>
+                        <span class="login-demo-cta-arrow">→</span>
                     </button>
                 </div>
 
@@ -1260,6 +1267,7 @@
                                     <span style="font-weight:bold; font-size:14px;">부과차익</span><input type="text" class="acc-input" id="inc4_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc4_acc" inputmode="numeric">
                                     <span style="font-weight:bold; font-size:14px;">광고수입</span><input type="text" class="acc-input" id="inc5_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc5_acc" inputmode="numeric">
                                     <span style="font-weight:bold; font-size:14px;">주차수입</span><input type="text" class="acc-input" id="inc6_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc6_acc" inputmode="numeric">
+                                    <input type="text" id="inc7_label" placeholder="+항목명" maxlength="8" title="추가 수익 항목명을 직접 입력하세요" style="font-size:12px; font-weight:bold; text-align:center; border:1px dashed #94A3B8; border-radius:6px; padding:6px 2px; font-family:inherit; background:#fff;"><input type="text" class="acc-input" id="inc7_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc7_acc" inputmode="numeric">
                                     <strong style="margin-top:10px;">합 계</strong><input type="text" id="incCurTotal" readonly style="font-weight:bold; color:var(--primary); background:#E8F3FF; margin-top:10px;"><input type="text" id="incAccTotal" readonly style="font-weight:bold; color:var(--primary); background:#E8F3FF; margin-top:10px;">
                                 </div>
                             </div>
@@ -1274,6 +1282,7 @@
                                     <span style="font-weight:bold; font-size:14px;">부과차손</span><input type="text" class="acc-input" id="exp2_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp2_acc" inputmode="numeric">
                                     <span style="font-weight:bold; font-size:14px;">주차운영비</span><input type="text" class="acc-input" id="exp3_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp3_acc" inputmode="numeric">
                                     <span style="font-weight:bold; font-size:14px;">기 타</span><input type="text" class="acc-input" id="exp4_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp4_acc" inputmode="numeric">
+                                    <input type="text" id="exp5_label" placeholder="+항목명" maxlength="8" title="추가 비용 항목명을 직접 입력하세요" style="font-size:12px; font-weight:bold; text-align:center; border:1px dashed #94A3B8; border-radius:6px; padding:6px 2px; font-family:inherit; background:#fff;"><input type="text" class="acc-input" id="exp5_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp5_acc" inputmode="numeric">
                                     <div style="height:62px;"></div><div></div><div></div>
                                     <strong style="margin-top:10px;">합 계</strong><input type="text" id="expCurTotal" readonly style="font-weight:bold; color:var(--danger); background:#FEECEF; margin-top:10px;"><input type="text" id="expAccTotal" readonly style="font-weight:bold; color:var(--danger); background:#FEECEF; margin-top:10px;">
                                 </div>
@@ -1499,7 +1508,7 @@
     </div>
 
     <!-- 앱 스크립트 -->
-    <script type="module" src="./js/main.js?v=8"></script>
+    <script type="module" src="./js/main.js?v=9"></script>
     
     <!-- PWA 서비스워커 등록 -->
     <script>

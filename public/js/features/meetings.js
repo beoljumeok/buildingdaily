@@ -62,22 +62,22 @@ function calcAcc() {
     let incCurSum = 0; let incAccSum = 0; let expCurSum = 0; let expAccSum = 0;
     
     // 수익 - 당월
-    ['inc1_cur', 'inc2_cur', 'inc3_cur', 'inc4_cur', 'inc5_cur', 'inc6_cur'].forEach(id => {
+    ['inc1_cur', 'inc2_cur', 'inc3_cur', 'inc4_cur', 'inc5_cur', 'inc6_cur', 'inc7_cur'].forEach(id => {
         const el = document.getElementById(id);
         if (el) incCurSum += parseAccValue(el);
     });
     // 수익 - 누적
-    ['inc1_acc', 'inc2_acc', 'inc3_acc', 'inc4_acc', 'inc5_acc', 'inc6_acc'].forEach(id => {
+    ['inc1_acc', 'inc2_acc', 'inc3_acc', 'inc4_acc', 'inc5_acc', 'inc6_acc', 'inc7_acc'].forEach(id => {
         const el = document.getElementById(id);
         if (el) incAccSum += parseAccValue(el);
     });
     // 비용 - 당월
-    ['exp1_cur', 'exp2_cur', 'exp3_cur', 'exp4_cur'].forEach(id => {
+    ['exp1_cur', 'exp2_cur', 'exp3_cur', 'exp4_cur', 'exp5_cur'].forEach(id => {
         const el = document.getElementById(id);
         if (el) expCurSum += parseAccValue(el);
     });
     // 비용 - 누적
-    ['exp1_acc', 'exp2_acc', 'exp3_acc', 'exp4_acc'].forEach(id => {
+    ['exp1_acc', 'exp2_acc', 'exp3_acc', 'exp4_acc', 'exp5_acc'].forEach(id => {
         const el = document.getElementById(id);
         if (el) expAccSum += parseAccValue(el);
     });
@@ -120,16 +120,24 @@ function generateMeetDoc() {
     const ic4=getAccVal('inc4_cur'), ia4=getAccVal('inc4_acc');
     const ic5=getAccVal('inc5_cur'), ia5=getAccVal('inc5_acc');
     const ic6=getAccVal('inc6_cur'), ia6=getAccVal('inc6_acc');
-    
+    const ic7=getAccVal('inc7_cur'), ia7=getAccVal('inc7_acc');
+
     const ec1=getAccVal('exp1_cur'), ea1=getAccVal('exp1_acc');
     const ec2=getAccVal('exp2_cur'), ea2=getAccVal('exp2_acc');
     const ec3=getAccVal('exp3_cur'), ea3=getAccVal('exp3_acc');
     const ec4=getAccVal('exp4_cur'), ea4=getAccVal('exp4_acc');
-    
-    const iCurTotal = ic1+ic2+ic3+ic4+ic5+ic6;
-    const iAccTotal = ia1+ia2+ia3+ia4+ia5+ia6;
-    const eCurTotal = ec1+ec2+ec3+ec4;
-    const eAccTotal = ea1+ea2+ea3+ea4;
+    const ec5=getAccVal('exp5_cur'), ea5=getAccVal('exp5_acc');
+
+    // 사용자가 직접 입력하는 추가 항목명 (XSS escape) — 값/이름이 있을 때만 표시
+    const inc7Label = escHtml(document.getElementById('inc7_label')?.value || '');
+    const exp5Label = escHtml(document.getElementById('exp5_label')?.value || '');
+    const showInc7 = !!(inc7Label || ic7 || ia7);
+    const showExp5 = !!(exp5Label || ec5 || ea5);
+
+    const iCurTotal = ic1+ic2+ic3+ic4+ic5+ic6+ic7;
+    const iAccTotal = ia1+ia2+ia3+ia4+ia5+ia6+ia7;
+    const eCurTotal = ec1+ec2+ec3+ec4+ec5;
+    const eAccTotal = ea1+ea2+ea3+ea4+ea5;
 
     let attachedImagesHtml = '';
     if (state.currentMeetPhotos && state.currentMeetPhotos.length > 0) {
@@ -143,7 +151,7 @@ function generateMeetDoc() {
     }
 
     const meetDocHtml = `
-        <div id="meetDocInner" style="border: 1px solid #000; padding: 40px; padding-bottom: 40px; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; width: 100%; max-width: 210mm; height: calc(297mm - 20mm); margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden;">
+        <div id="meetDocInner" style="border: 1px solid #000; padding: 40px; padding-bottom: 40px; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; width: 100%; max-width: 210mm; min-height: calc(297mm - 24mm); margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column;">
             
             <div style="text-align: center; font-size: 18pt; font-weight: bold; background-color: #E8EAF6; border: 1px solid #000; padding: 12px; margin-bottom: 20px; -webkit-print-color-adjust: exact;">
                 ${docTitle}
@@ -179,20 +187,20 @@ function generateMeetDoc() {
                 </tr>
                 ${!isTemp ? `<tr>
                     <td style="background-color: #E8EAF6; border: 1px solid #000; text-align: center; padding: 8px; font-weight: bold; -webkit-print-color-adjust: exact;">전월<br>업무보고</td>
-                    <td colspan="5" style="border: 1px solid #000; padding: 15px; font-size: 13pt; line-height: 1.6; vertical-align: middle; text-align: left; height: 150px;">
+                    <td colspan="5" style="border: 1px solid #000; padding: 15px; font-size: 13pt; line-height: 1.6; vertical-align: top; text-align: left; min-height: 90px;">
                         ${lastReport}
                     </td>
                 </tr>` : ''}
                 ${isTemp ? `
                 <tr>
                     <td style="background-color: #E8EAF6; border: 1px solid #000; text-align: center; padding: 8px; font-weight: bold; -webkit-print-color-adjust: exact;">의결<br>사항</td>
-                    <td colspan="5" style="border: 1px solid #000; padding: 15px; font-size: 13pt; line-height: 1.6; vertical-align: middle; text-align: left; height: 580px; max-height: 580px; overflow: hidden;">
+                    <td colspan="5" style="border: 1px solid #000; padding: 15px; font-size: 13pt; line-height: 1.6; vertical-align: top; text-align: left; min-height: 480px;">
                         ${thisRes}
                     </td>
                 </tr>` : `
                 <tr>
                     <td style="background-color: #E8EAF6; border: 1px solid #000; text-align: center; padding: 8px; font-weight: bold; -webkit-print-color-adjust: exact;">당월<br>의결사항</td>
-                    <td colspan="5" style="border: 1px solid #000; padding: 15px; font-size: 13pt; line-height: 1.6; vertical-align: middle; text-align: left; height: 150px;">
+                    <td colspan="5" style="border: 1px solid #000; padding: 15px; font-size: 13pt; line-height: 1.6; vertical-align: top; text-align: left; min-height: 90px;">
                         ${thisRes}
                     </td>
                 </tr>`}
@@ -248,9 +256,9 @@ function generateMeetDoc() {
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">광고수입</td>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ic5===0?'-':formatNumber(ic5)}</td>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ia5===0?'-':formatNumber(ia5)}</td>
-                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;"></td>
-                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;"></td>
-                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;"></td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">${showExp5 ? exp5Label : ''}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${showExp5 ? (ec5===0?'-':formatNumber(ec5)) : ''}</td>
+                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;">${showExp5 ? (ea5===0?'-':formatNumber(ea5)) : ''}</td>
                             </tr>
                             <tr>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">주차수입</td>
@@ -260,6 +268,14 @@ function generateMeetDoc() {
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;"></td>
                                 <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;"></td>
                             </tr>
+                            ${showInc7 ? `<tr>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">${inc7Label}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ic7===0?'-':formatNumber(ic7)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ia7===0?'-':formatNumber(ia7)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;"></td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;"></td>
+                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;"></td>
+                            </tr>` : ''}
                             <tr style="font-weight: bold; background-color: #f9f9f9; border-top: 2px solid #000; -webkit-print-color-adjust: exact;">
                                 <td style="border-right: 1px solid #000; padding: 4px;">합 계</td>
                                 <td style="border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${iCurTotal===0?'-':formatNumber(iCurTotal)}</td>
@@ -279,15 +295,6 @@ function generateMeetDoc() {
         ${attachedImagesHtml}
     `;
     document.getElementById('meetPreviewArea').innerHTML = meetDocHtml;
-
-    const inner = document.getElementById('meetDocInner');
-    if (inner) {
-        let fontSize = 12;
-        while (inner.scrollHeight > inner.clientHeight && fontSize > 7) {
-            fontSize -= 0.5;
-            inner.style.fontSize = fontSize + 'pt';
-        }
-    }
 }
 
 function submitMeeting(action) {
@@ -317,10 +324,12 @@ function submitMeeting(action) {
                 inc4_cur: getAccVal('inc4_cur'), inc4_acc: getAccVal('inc4_acc'),
                 inc5_cur: getAccVal('inc5_cur'), inc5_acc: getAccVal('inc5_acc'),
                 inc6_cur: getAccVal('inc6_cur'), inc6_acc: getAccVal('inc6_acc'),
+                inc7_cur: getAccVal('inc7_cur'), inc7_acc: getAccVal('inc7_acc'), inc7_label: (document.getElementById('inc7_label')?.value || ''),
                 exp1_cur: getAccVal('exp1_cur'), exp1_acc: getAccVal('exp1_acc'),
                 exp2_cur: getAccVal('exp2_cur'), exp2_acc: getAccVal('exp2_acc'),
                 exp3_cur: getAccVal('exp3_cur'), exp3_acc: getAccVal('exp3_acc'),
                 exp4_cur: getAccVal('exp4_cur'), exp4_acc: getAccVal('exp4_acc'),
+                exp5_cur: getAccVal('exp5_cur'), exp5_acc: getAccVal('exp5_acc'), exp5_label: (document.getElementById('exp5_label')?.value || ''),
                 meetPhotos: meetPhotoUrls  // URL로 저장
             };
             
@@ -462,6 +471,9 @@ function loadDraftMeet(id) {
     document.getElementById('inc5_acc').value = r.inc5_acc || '';
     document.getElementById('inc6_cur').value = r.inc6_cur || '';
     document.getElementById('inc6_acc').value = r.inc6_acc || '';
+    document.getElementById('inc7_cur').value = r.inc7_cur || '';
+    document.getElementById('inc7_acc').value = r.inc7_acc || '';
+    document.getElementById('inc7_label').value = r.inc7_label || '';
     document.getElementById('exp1_cur').value = r.exp1_cur || '';
     document.getElementById('exp1_acc').value = r.exp1_acc || '';
     document.getElementById('exp2_cur').value = r.exp2_cur || '';
@@ -470,9 +482,12 @@ function loadDraftMeet(id) {
     document.getElementById('exp3_acc').value = r.exp3_acc || '';
     document.getElementById('exp4_cur').value = r.exp4_cur || '';
     document.getElementById('exp4_acc').value = r.exp4_acc || '';
-    
+    document.getElementById('exp5_cur').value = r.exp5_cur || '';
+    document.getElementById('exp5_acc').value = r.exp5_acc || '';
+    document.getElementById('exp5_label').value = r.exp5_label || '';
+
     calcAcc();
-    
+
     state.currentMeetPhotos = r.meetPhotos || [];
     renderPhotos('meet');
     
@@ -500,11 +515,13 @@ function editMeeting(id) {
         document.getElementById('inc4_cur').value = doc.rawData.inc4_cur || ''; document.getElementById('inc4_acc').value = doc.rawData.inc4_acc || '';
         document.getElementById('inc5_cur').value = doc.rawData.inc5_cur || ''; document.getElementById('inc5_acc').value = doc.rawData.inc5_acc || '';
         document.getElementById('inc6_cur').value = doc.rawData.inc6_cur || ''; document.getElementById('inc6_acc').value = doc.rawData.inc6_acc || '';
-        
+        document.getElementById('inc7_cur').value = doc.rawData.inc7_cur || ''; document.getElementById('inc7_acc').value = doc.rawData.inc7_acc || ''; document.getElementById('inc7_label').value = doc.rawData.inc7_label || '';
+
         document.getElementById('exp1_cur').value = doc.rawData.exp1_cur || ''; document.getElementById('exp1_acc').value = doc.rawData.exp1_acc || '';
         document.getElementById('exp2_cur').value = doc.rawData.exp2_cur || ''; document.getElementById('exp2_acc').value = doc.rawData.exp2_acc || '';
         document.getElementById('exp3_cur').value = doc.rawData.exp3_cur || ''; document.getElementById('exp3_acc').value = doc.rawData.exp3_acc || '';
         document.getElementById('exp4_cur').value = doc.rawData.exp4_cur || ''; document.getElementById('exp4_acc').value = doc.rawData.exp4_acc || '';
+        document.getElementById('exp5_cur').value = doc.rawData.exp5_cur || ''; document.getElementById('exp5_acc').value = doc.rawData.exp5_acc || ''; document.getElementById('exp5_label').value = doc.rawData.exp5_label || '';
         calcAcc();
         
         state.currentMeetPhotos = doc.rawData.meetPhotos || [];
@@ -555,10 +572,12 @@ function resetMeetForm() {
 
         // 회계 입력 모두 비우고 합계 재계산
         const accIds = [
-            'inc1_cur','inc2_cur','inc3_cur','inc4_cur','inc5_cur','inc6_cur',
-            'inc1_acc','inc2_acc','inc3_acc','inc4_acc','inc5_acc','inc6_acc',
-            'exp1_cur','exp2_cur','exp3_cur','exp4_cur',
-            'exp1_acc','exp2_acc','exp3_acc','exp4_acc'
+            'inc1_cur','inc2_cur','inc3_cur','inc4_cur','inc5_cur','inc6_cur','inc7_cur',
+            'inc1_acc','inc2_acc','inc3_acc','inc4_acc','inc5_acc','inc6_acc','inc7_acc',
+            'inc7_label',
+            'exp1_cur','exp2_cur','exp3_cur','exp4_cur','exp5_cur',
+            'exp1_acc','exp2_acc','exp3_acc','exp4_acc','exp5_acc',
+            'exp5_label'
         ];
         accIds.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
         calcAcc();

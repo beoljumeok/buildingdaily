@@ -183,21 +183,27 @@ function viewApproval(id, type = 'approval') {
         if (type === 'meeting') {
             setSanitizedHtml('meetDocContent', doc.html);
             const docStatus = doc.status || '대기';
+            const printBtn = `<button data-action="printDoc" data-area="meetDocContent" style="${BTN_SEC}">인쇄 / PDF 저장</button>`;
             let actionHtml = '';
-            
+
             if (state.currentUserRole === 'manager') {
                 if(docStatus === '임시저장') {
                     actionHtml = `
                         <button data-action="editMeeting" data-id="${id}" style="${BTN_SEC}">이어서 작성</button>
                         <button data-action="publishMeetingDraft" data-id="${id}" style="${BTN_PRI}">관리단 공유</button>
+                        ${printBtn}
                         <button data-action="deleteMeeting" data-id="${id}" style="${BTN_DEL}">삭제</button>
                     `;
                 } else {
                     actionHtml = `
                         <button data-action="editMeeting" data-id="${id}" style="${BTN_SEC}">문서 수정</button>
+                        ${printBtn}
                         <button data-action="deleteMeeting" data-id="${id}" style="${BTN_DEL}">삭제</button>
                     `;
                 }
+            } else {
+                // 관리단(officer) 등도 공유된 회의록을 인쇄/PDF 저장할 수 있게
+                actionHtml = printBtn;
             }
             document.getElementById('meetActionArea').innerHTML = actionHtml;
             document.getElementById('meetViewArea').style.display = 'block';
