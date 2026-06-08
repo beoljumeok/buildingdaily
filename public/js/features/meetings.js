@@ -151,7 +151,7 @@ function generateMeetDoc() {
     }
 
     const meetDocHtml = `
-        <div id="meetDocInner" style="border: 1px solid #000; padding: 40px; padding-bottom: 40px; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; width: 100%; max-width: 210mm; min-height: calc(297mm - 24mm); margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column;">
+        <div id="meetDocInner" style="border: 1px solid #000; padding: 40px; padding-bottom: 40px; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; width: 100%; max-width: 210mm; min-height: calc(297mm - 24mm); margin: 0 auto; box-sizing: border-box;">
             
             <div style="text-align: center; font-size: 18pt; font-weight: bold; background-color: #E8EAF6; border: 1px solid #000; padding: 12px; margin-bottom: 20px; -webkit-print-color-adjust: exact;">
                 ${docTitle}
@@ -290,7 +290,7 @@ function generateMeetDoc() {
                 </tr>` : ''}
             </table>
             
-            <div style="margin-top: auto; margin-bottom: 0; text-align: center; font-size: 20pt; font-weight: bold; letter-spacing: 5px;">${escHtml(getAptName())}</div>
+            <div style="margin-top: 40px; margin-bottom: 0; text-align: center; font-size: 20pt; font-weight: bold; letter-spacing: 5px; page-break-inside: avoid;">${escHtml(getAptName())}</div>
         </div>
         ${attachedImagesHtml}
     `;
