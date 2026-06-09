@@ -18,7 +18,7 @@ import * as wl from './features/worklog.js';
 import * as comp from './features/complaints.js?v=4';
 import * as ph from './features/photos.js';
 import * as docs from './features/docs.js?v=2';
-import * as meet from './features/meetings.js?v=6';
+import * as meet from './features/meetings.js?v=7';
 import * as appr from './features/approvals.js?v=7';
 import * as exp from './features/expenses.js';
 import * as dash from './features/dashboard.js?v=2';
