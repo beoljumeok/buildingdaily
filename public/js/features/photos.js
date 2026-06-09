@@ -180,6 +180,19 @@ function movePhoto(type, idx, dir) {
     renderPhotos(type);
 }
 
+// 타입별 사진 배열 반환 (드래그 재정렬용)
+function getPhotoArr(type) {
+    if(type === 'work') return state.currentWorkPhotos;
+    if(type === 'complaint') return state.currentComplaintPhotos;
+    if(type === 'doc') return state.currentDocPhotos;
+    if(type === 'meet') return state.currentMeetPhotos;
+    if(type === 'exp') return state.currentExpPhotos;
+    return null;
+}
+
+// 드래그 재정렬 상태 (모듈 내부)
+let _dragType = null, _dragIdx = null;
+
 function renderPhotos(type) {
     let container, arr;
     if(type === 'work') { container = document.getElementById('workPreview'); arr = state.currentWorkPhotos; }
@@ -188,19 +201,49 @@ function renderPhotos(type) {
     else if(type === 'meet') { container = document.getElementById('meetPreviewPhotos'); arr = state.currentMeetPhotos; }
     else if(type === 'exp') { container = document.getElementById('expPreviewPhotos'); arr = state.currentExpPhotos; }
     if(!container) return;
-    
+
     container.innerHTML = '';
     arr.forEach((src, idx) => {
         const wrap = document.createElement('div');
         wrap.className = 'photo-wrap';
+        wrap.draggable = true;          // 끌어서 순서 변경
+        wrap.style.cursor = 'grab';
         wrap.innerHTML = html`
-            <img src="${src}" data-action="openImageViewer">
+            <img src="${src}" data-action="openImageViewer" draggable="false">
             <button class="photo-remove" data-action="removePhoto" data-kind="${type}" data-idx="${idx}">✕</button>
             <div class="photo-controls">
                 <button data-action="movePhoto" data-kind="${type}" data-idx="${idx}" data-delta="-1">◀</button>
                 <button data-action="movePhoto" data-kind="${type}" data-idx="${idx}" data-delta="1">▶</button>
             </div>
         `;
+        // ── 드래그 앤 드롭 재정렬 (◀▶ 버튼은 그대로 유지, 터치기기 대비) ──
+        wrap.addEventListener('dragstart', (e) => {
+            _dragType = type; _dragIdx = idx;
+            wrap.style.opacity = '0.4';
+            if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+        });
+        wrap.addEventListener('dragend', () => {
+            wrap.style.opacity = '';
+            _dragType = null; _dragIdx = null;
+            container.querySelectorAll('.photo-wrap').forEach(w => w.style.outline = '');
+        });
+        wrap.addEventListener('dragover', (e) => {
+            if (_dragType !== type) return;       // 같은 영역 안에서만
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            if (_dragIdx !== idx) wrap.style.outline = '2px dashed var(--primary)';
+        });
+        wrap.addEventListener('dragleave', () => { wrap.style.outline = ''; });
+        wrap.addEventListener('drop', (e) => {
+            e.preventDefault();
+            wrap.style.outline = '';
+            if (_dragType !== type || _dragIdx === null || _dragIdx === idx) return;
+            const a = getPhotoArr(type);
+            if (!a) return;
+            const [moved] = a.splice(_dragIdx, 1);
+            a.splice(idx, 0, moved);
+            renderPhotos(type);
+        });
         container.appendChild(wrap);
     });
 }
