@@ -590,6 +590,10 @@ function resetMeetForm() {
         const preview = document.getElementById('meetPreviewArea');
         if (preview) preview.innerHTML = '<p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 \'문서 미리보기\' 버튼을 누르세요.</p>';
 
+        // 편집 상태 해제 — 안 비우면 초기화 후 새로 작성해 저장 시
+        // 직전 편집하던(공유된) 회의록을 덮어쓰는 사고가 남
+        state.editingMeetId = null;
+
         // localStorage 초안 삭제
         clearLocalStorageDraft('meet');
 
