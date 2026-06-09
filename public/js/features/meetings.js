@@ -37,6 +37,13 @@ function setMeetType(type) {
     }
 }
 
+// 저장 버튼 라벨 전환 — 공유된(기존) 회의록 수정 중이면 '수정 저장'으로
+// (새 작성·임시저장 편집은 '최종 저장 (관리단 공유)' 유지)
+function setMeetSaveLabel(isEditingShared) {
+    const btn = document.getElementById('meetFinalSaveBtn');
+    if (btn) btn.textContent = isEditingShared ? '수정 저장' : '최종 저장 (관리단 공유)';
+}
+
 // ============================================
 // 회계 계산
 // ============================================
@@ -358,6 +365,7 @@ function submitMeeting(action) {
             uiToast(action === '임시저장' ? '임시저장 되었습니다.' : '회의록이 등록되어 관리단과 공유됩니다.');
             state.currentMeetPhotos = [];
             renderPhotos('meet');
+            setMeetSaveLabel(false);
         } catch (err) { uiAlert('오류가 발생했습니다: ' + err.message); } finally { hideLoading(); }
     });
 }
@@ -450,7 +458,8 @@ function loadDraftMeet(id) {
     
     const r = data.rawData;
     state.editingMeetId = id;
-    
+    setMeetSaveLabel(false); // 임시저장 문서 편집 → '최종 저장 (관리단 공유)' 유지
+
     setMeetType(r.meetType || 'regular');
     document.getElementById('meetDate').value = r.meetDate || '';
     document.getElementById('meetTime').value = r.meetTime || '';
@@ -501,6 +510,7 @@ function editMeeting(id) {
 
     uiConfirm('작성 폼으로 데이터를 불러오시겠습니까?', () => {
         state.editingMeetId = id;
+        setMeetSaveLabel(doc.status === '최종저장'); // 공유된 문서 수정이면 '수정 저장'
         setMeetType(doc.rawData.meetType || 'regular');
         document.getElementById('meetDate').value = doc.rawData.meetDate || '';
         document.getElementById('meetTime').value = doc.rawData.meetTime || '';
@@ -593,6 +603,7 @@ function resetMeetForm() {
         // 편집 상태 해제 — 안 비우면 초기화 후 새로 작성해 저장 시
         // 직전 편집하던(공유된) 회의록을 덮어쓰는 사고가 남
         state.editingMeetId = null;
+        setMeetSaveLabel(false);
 
         // localStorage 초안 삭제
         clearLocalStorageDraft('meet');

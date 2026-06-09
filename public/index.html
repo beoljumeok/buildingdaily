@@ -1323,7 +1323,7 @@
                 <!-- 최종 저장 / 저장 대기 / 인쇄 액션 버튼 (렌더링 결과 하단) -->
                 <div class="card" style="margin-top:16px; display:flex; flex-direction:column; gap:10px;">
                     <div style="display:flex; gap:10px;">
-                        <button class="btn" style="flex:1; height:46px; font-size:14px; font-weight:700; background:#EFF6FF; color:#1D4ED8; border:1.5px solid #BFDBFE;" data-action="submitMeeting" data-status="최종저장">최종 저장 (관리단 공유)</button>
+                        <button id="meetFinalSaveBtn" class="btn" style="flex:1; height:46px; font-size:14px; font-weight:700; background:#EFF6FF; color:#1D4ED8; border:1.5px solid #BFDBFE;" data-action="submitMeeting" data-status="최종저장">최종 저장 (관리단 공유)</button>
                         <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="submitMeeting" data-status="임시저장">임시저장</button>
                         <button class="btn btn-accent" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="printDoc" data-area="meetPreviewArea">PDF 인쇄</button>
                     </div>
@@ -1508,7 +1508,7 @@
     </div>
 
     <!-- 앱 스크립트 -->
-    <script type="module" src="./js/main.js?v=13"></script>
+    <script type="module" src="./js/main.js?v=14"></script>
     
     <!-- PWA 서비스워커 등록 -->
     <script>
