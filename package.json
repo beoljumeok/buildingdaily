@@ -5,7 +5,8 @@
   "description": "단지ON - 아파트 관리 앱 (Firebase Hosting 정적 사이트)",
   "scripts": {
     "lint": "eslint \"public/js/**/*.js\"",
-    "lint:fix": "eslint \"public/js/**/*.js\" --fix"
+    "lint:fix": "eslint \"public/js/**/*.js\" --fix",
+    "generate:plan": "node scripts/generate-business-plan.js"
   },
   "dependencies": {
     "firebase-admin": "^13.8.0"
