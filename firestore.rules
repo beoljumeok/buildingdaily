@@ -17,10 +17,32 @@ service cloud.firestore {
       return request.auth != null
         && request.auth.token.aptId == aptId;
     }
+    // 소장(staff) — 단지 멤버 + role 'staff'. 모든 데이터 쓰기 권한
+    function isStaff(aptId) {
+      return isAptMember(aptId) && request.auth.token.role == 'staff';
+    }
 
-    // 아파트별 데이터 — aptId claim이 경로와 일치해야 접근 가능
+    // 읽기 — 단지 멤버 전원 (staff/officer/viewer)
     match /apartments/{aptId}/{document=**} {
-      allow read, write: if isAptMember(aptId);
+      allow read: if isAptMember(aptId);
+    }
+
+    // 쓰기 — 대부분 컬렉션은 staff(소장)만
+    //   officer/viewer는 read-only (아래 approvals 예외 제외)
+    match /apartments/{aptId}/{col}/{docId} {
+      allow write: if isStaff(aptId);
+    }
+
+    // approvals 예외 — officer는 결재 상태 3필드만 update 가능
+    //   생성/삭제는 staff만. (approvals.js updateApprovalStatus가 쓰는 필드)
+    //   {col}/{docId} 규칙과 OR 평가 → staff는 양쪽 다 allow, officer는 여기서만 allow
+    match /apartments/{aptId}/approvals/{docId} {
+      allow create, delete: if isStaff(aptId);
+      allow update: if isStaff(aptId)
+        || (isAptMember(aptId)
+            && request.auth.token.role == 'officer'
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['status', 'vpStatus', 'presStatus']));
     }
 
     // 사용자 메타데이터 — 자기 문서 읽기만 허용
