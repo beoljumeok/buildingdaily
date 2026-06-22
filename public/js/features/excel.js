@@ -9,6 +9,20 @@ import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorag
 // ============================================
 // 엑셀 다운로드
 // ============================================
+
+// 업무 내용 각 줄 앞 글머리 기호를 "- "로 통일.
+// 빈 줄은 유지하고, 기존에 강제로 붙은 글머리(- — – • ·)는 떼어낸 뒤 다시 "- "를 붙여
+// 줄마다 하이픈 누락/중복(충돌) 없이 일관되게 출력한다.
+function normalizeLogHyphen(text) {
+    return String(text || '')
+        .split('\n')
+        .map(line => {
+            if (line.trim() === '') return line;
+            return '- ' + line.replace(/^\s*[-—–•·]+\s*/, '');
+        })
+        .join('\n');
+}
+
 async function downloadExcel() {
     const month = document.getElementById('searchMonth').value;
     const sortedLogs = state.logsData.filter(l => l.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date));
@@ -63,7 +77,7 @@ async function downloadExcel() {
         const formattedDate = `${String(d.getMonth()+1).padStart(2,'0')}월 ${String(d.getDate()).padStart(2,'0')}일\n(${dayStr})`;
 
         let contentText = "";
-        if(log.content) contentText += log.content;
+        if(log.content) contentText += normalizeLogHyphen(log.content);
         if(log.tags && log.tags.length > 0) contentText += "\n\n[태그] " + log.tags.join(', ');
 
         let attachText = "";

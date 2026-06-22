@@ -714,11 +714,11 @@ function renderMaintHistoryList() {
                     </div>
                 </div>
             </div>
-            ${expanded ? html`<div class="maint-record-detail" style="padding:16px 20px; background:var(--ds-bg); border-top:1px solid var(--ds-divider);">
-                <div style="font-size:13px; color:var(--ds-text-sub); margin-bottom:12px;">
+            ${expanded ? html`<div class="maint-record-detail" style="padding:14px 20px; background:var(--ds-bg); border-top:1px solid var(--ds-divider); margin-top:0;">
+                <div style="font-size:13px; color:var(--ds-text-sub);">
                     ${vatLabel} · ${reasonTags.length ? reasonTags.join(' · ') : '선정 이유 없음'} · 메모: ${item.memo || '없음'}
                 </div>
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+                ${(beforePhotos.length || afterPhotos.length) ? html`<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
                     <div>
                         <div style="font-size:12px; color:var(--ds-text-muted); margin-bottom:6px;">작업 전 사진 (${beforePhotos.length}장)</div>
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:8px;">${beforeImages.length ? beforeImages : html`<div style="font-size:12px; color:var(--ds-text-muted);">없음</div>`}</div>
@@ -727,8 +727,9 @@ function renderMaintHistoryList() {
                         <div style="font-size:12px; color:var(--ds-text-muted); margin-bottom:6px;">작업 후 사진 (${afterPhotos.length}장)</div>
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:8px;">${afterImages.length ? afterImages : html`<div style="font-size:12px; color:var(--ds-text-muted);">없음</div>`}</div>
                     </div>
-                </div>
-                <div style="display:flex; flex-wrap:wrap; gap:6px;">${fileLinks.length ? fileLinks : html`<span style="font-size:12px; color:var(--ds-text-muted);">첨부파일 없음</span>`}</div>
+                </div>` : ''}
+                ${fileLinks.length ? html`<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:12px;">${fileLinks}</div>` : ''}
+                ${(!beforePhotos.length && !afterPhotos.length && !fileLinks.length) ? html`<div style="font-size:12px; color:var(--ds-text-muted); margin-top:6px;">첨부된 사진·파일 없음</div>` : ''}
             </div>` : ''}
         </div>`;
     });

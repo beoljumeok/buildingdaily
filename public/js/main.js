@@ -142,6 +142,7 @@ registerActions({
 
     // --- approvals ---
     setApprovalTab: (el) => appr.setApprovalTab(el.dataset.tab),
+    setApprovalTypeFilter: (el) => appr.setApprovalTypeFilter(el.dataset.type),
     viewApproval: (el) => appr.viewApproval(el.dataset.id, el.dataset.type || 'approval'),
     updateApprovalStatus: (el) => appr.updateApprovalStatus(el.dataset.id, el.dataset.status),
     editRejectedApproval: (el) => appr.editRejectedApproval(el.dataset.id),
@@ -329,4 +330,19 @@ window.addEventListener('load', function() {
 
     // 1분마다 자동 저장
     setInterval(drafts.autoSaveToLocalStorage, 60000);
+
+    // 콘텐츠가 많이 내려가면 '맨 위로' 버튼 표시 (.main-content 내부 스크롤, 모바일은 window)
+    const mainEl = document.querySelector('.main-content');
+    const topBtn = document.getElementById('scrollTopBtn');
+    if (topBtn) {
+        const topOf = () => Math.max(mainEl ? mainEl.scrollTop : 0, window.scrollY || 0);
+        const toggleTop = () => topBtn.classList.toggle('show', topOf() > 400);
+        if (mainEl) mainEl.addEventListener('scroll', toggleTop, { passive: true });
+        window.addEventListener('scroll', toggleTop, { passive: true });
+        topBtn.addEventListener('click', () => {
+            if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        toggleTop();
+    }
 });

@@ -55,12 +55,21 @@ async function loadMonthlyReport(monthStr) {
 
     showLoading('월별 보고서 불러오는 중...');
     try {
+        // 전체 컬렉션을 받아 클라이언트에서 거르던 방식 → 해당 월(date 문자열) 범위만 서버 쿼리.
+        // date 필드는 모두 YYYY-MM-DD 문자열이라 worklog.js와 동일하게 '-01'~'-31'로 잘라낸다.
+        // (단일 필드 범위 쿼리라 복합 인덱스 불필요. 아래 filterByMonth가 한 번 더 검증해 안전망 역할.)
+        const startDate = monthStr + '-01';
+        const endDate = monthStr + '-31';
+        const monthQuery = (col) => aptCol(col)
+            .where('date', '>=', startDate)
+            .where('date', '<=', endDate)
+            .get();
         const [complaintsSnap, worklogsSnap, maintSnap, meetingsSnap, approvalsSnap] = await Promise.all([
-            aptCol('complaints').get(),
-            aptCol('workLogs').get(),
-            aptCol('maintHistory').get(),
-            aptCol('meetings').get(),
-            aptCol('approvals').get(),
+            monthQuery('complaints'),
+            monthQuery('workLogs'),
+            monthQuery('maintHistory'),
+            monthQuery('meetings'),
+            monthQuery('approvals'),
         ]);
 
         const complaints = filterByMonth(complaintsSnap, monthStr);
@@ -122,6 +131,9 @@ function renderApprovedExpenses(items) {
     const el = document.getElementById('monthlyReportExpenses');
     if (!el) return;
 
+    const countEl = document.getElementById('monthlyReportExpenseCount');
+    if (countEl) countEl.textContent = items.length + '건';
+
     if (!items.length) {
         el.innerHTML = html`<div style="padding:24px; text-align:center; color:var(--ds-text-muted); font-size:14px;">이 달에 결재 완료된 지출이 없습니다.</div>`;
         return;
@@ -159,6 +171,12 @@ function renderApprovedExpenses(items) {
 function renderMaintSection(items) {
     const el = document.getElementById('monthlyReportMaint');
     if (!el) return;
+
+    const countEl = document.getElementById('monthlyReportMaintCount');
+    if (countEl) {
+        const total = items.reduce((s, m) => s + (Number(m.amount) || 0), 0);
+        countEl.textContent = items.length + '건' + (items.length ? ' · 합계 ' + formatNumber(total) + '원' : '');
+    }
 
     if (!items.length) {
         el.innerHTML = html`<div style="padding:24px; text-align:center; color:var(--ds-text-muted); font-size:14px;">이 달에 진행된 시설 보수가 없습니다.</div>`;

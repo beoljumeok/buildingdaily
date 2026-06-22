@@ -121,7 +121,7 @@ function uiToast(msg, type = 'success', duration = 2500) {
 
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
-    toast.innerHTML = `<span class="toast-icon">${icons[type] || '✅'}</span><span>${msg}</span>`;
+    toast.innerHTML = `<span class="toast-icon">${icons[type] || '✅'}</span><span>${escHtml(msg)}</span>`;
     container.appendChild(toast);
 
     setTimeout(() => {

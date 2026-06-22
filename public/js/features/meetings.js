@@ -375,7 +375,7 @@ function submitMeeting(action) {
 // ============================================
 function loadMeetings() {
     const BADGE = 'padding:5px 12px; border-radius:20px; font-size:12px; font-weight:700; white-space:nowrap;';
-    const CARD  = 'padding:16px 20px; background:var(--surface); border:1px solid var(--border); border-radius:12px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; transition:box-shadow 0.15s;';
+    const CARD  = 'padding:12px 16px; background:var(--surface); border:1px solid var(--border); border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; transition:box-shadow 0.15s;';
 
     setSubscription('meetings', aptCol("meetings").orderBy("timestamp", "desc").onSnapshot(snapshot => {
         state.meetingsData = [];
@@ -394,9 +394,9 @@ function loadMeetings() {
             if (data.status === '임시저장') {
                 if (state.currentUserRole === 'manager') {
                     draftCards.push(html`
-                        <div style="${html.raw(CARD)} border-left:4px solid #CBD5E1;" data-action="viewApproval" data-id="${data.id}" data-type="meeting" class="card-hover-shadow">
+                        <div style="${html.raw(CARD)}" data-action="viewApproval" data-id="${data.id}" data-type="meeting" class="card-hover-shadow">
                             <div>
-                                <div style="font-weight:700; font-size:15px; color:var(--text-main);">${data.title}</div>
+                                <div style="font-weight:700; font-size:14px; color:var(--text-main); min-width:0; overflow-wrap:anywhere;">${data.title}</div>
                                 <div style="font-size:12px; color:var(--text-sub); margin-top:3px;">${data.date}</div>
                             </div>
                             <span style="${html.raw(BADGE)} background:#F1F5F9; color:#64748B;">임시저장</span>
@@ -404,12 +404,12 @@ function loadMeetings() {
                 }
             } else {
                 officialCards.push(html`
-                    <div style="${html.raw(CARD)} border-left:4px solid #10B981;" data-action="viewApproval" data-id="${data.id}" data-type="meeting" class="card-hover-shadow">
+                    <div style="${html.raw(CARD)}" data-action="viewApproval" data-id="${data.id}" data-type="meeting" class="card-hover-shadow">
                         <div>
-                            <div style="font-weight:700; font-size:15px; color:var(--text-main);">${data.title}</div>
+                            <div style="font-weight:700; font-size:14px; color:var(--text-main); min-width:0; overflow-wrap:anywhere;">${data.title}</div>
                             <div style="font-size:12px; color:var(--text-sub); margin-top:4px;">${data.date}</div>
                         </div>
-                        <span style="${html.raw(BADGE)} background:#D1FAE5; color:#065F46;">공유됨</span>
+                        <span style="${html.raw(BADGE)} background:#F1F5F9; color:#64748B;">공유됨</span>
                     </div>`);
             }
         });
@@ -554,7 +554,7 @@ async function aiRefineMeet(targetId) {
     const systemPrompt = `입력된 텍스트를 회의 안건 형식에 맞게 명확한 개조식(번호 매기기 등)으로 요약 및 변환하시오. 격식 있는 문어체를 사용하며 불필요한 사담은 배제할 것. 결과 텍스트만 출력할 것.`;
 
     try {
-        const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${CONFIG.geminiApiKey}`, {
+        const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${CONFIG.geminiApiKey}`, {
             method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({ contents: [{ parts: [{ text: content }] }], systemInstruction: { parts: [{ text: systemPrompt }] }, generationConfig: { temperature: 0.3 } })
         }, 30000);
@@ -611,5 +611,33 @@ function resetMeetForm() {
         uiToast('초기화되었습니다.');
     });
 }
+
+// ── 회의록 미리보기 축소(fit-to-width) ─────────────────────────────
+// 정식 A4 서식 문서를 우측 칸 폭에 맞춰 "작은 페이지"처럼 축소. transform 만 적용하므로
+// meetDocContent.innerHTML 은 원본 그대로 → printDoc(인쇄/PDF)에는 영향 없음.
+// ponytail: 페이지 폭을 794px(A4 96dpi 근사)로 가정. 서식이 크게 바뀌면 이 값만 조정.
+const MEET_PREVIEW_PAGE_W = 794;
+function fitMeetDocPreview() {
+    const doc = document.getElementById('meetDocContent');
+    const scaler = document.getElementById('meetDocScaler');
+    if (!doc || !scaler || !doc.innerHTML.trim()) return;
+    const avail = scaler.clientWidth;
+    if (!avail) return; // 숨겨진 상태(placeholder)면 패스 — 표시될 때 다시 호출됨
+    doc.style.width = MEET_PREVIEW_PAGE_W + 'px';
+    doc.style.transformOrigin = 'top left';
+    const scale = Math.min(1, avail / MEET_PREVIEW_PAGE_W);
+    doc.style.transform = 'scale(' + scale + ')';
+    scaler.style.height = (doc.offsetHeight * scale) + 'px';
+}
+(function initMeetDocScaler() {
+    const doc = document.getElementById('meetDocContent');
+    if (!doc) return;
+    new MutationObserver(() => {
+        fitMeetDocPreview();
+        // 사진 등 늦게 로드되는 요소가 있으면 로드 후 한 번 더 맞춤
+        doc.querySelectorAll('img').forEach(img => { if (!img.complete) img.addEventListener('load', fitMeetDocPreview, { once: true }); });
+    }).observe(doc, { childList: true });
+    window.addEventListener('resize', fitMeetDocPreview);
+})();
 
 export { setMeetType, formatAccInput, parseAccValue, calcAcc, getAccVal, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, publishMeetingDraft, loadDraftMeet, editMeeting, aiRefineMeet, resetMeetForm };

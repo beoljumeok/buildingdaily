@@ -59,7 +59,8 @@ function setSanitizedHtml(elementId, html) {
 
 function loadApprovals() {
     const BADGE = 'padding:5px 12px; border-radius:20px; font-size:12px; font-weight:700; white-space:nowrap;';
-    const CARD  = 'padding:16px 20px; background:var(--surface); border:1px solid var(--border); border-radius:12px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; transition:box-shadow 0.15s;';
+    const CARD  = 'padding:12px 16px; background:var(--surface); border:1px solid var(--border); border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; transition:box-shadow 0.15s;';
+    const KINDBADGE = 'font-size:11px; padding:1px 7px; border-radius:6px; background:#F1F5F9; color:#64748B; white-space:nowrap;';
 
     setSubscription('approvals', aptCol("approvals").orderBy("timestamp", "desc").limit(50).onSnapshot(snapshot => {
         state.approvalsData = [];
@@ -72,13 +73,20 @@ function loadApprovals() {
         snapshot.forEach(doc => {
             const data = doc.data(); data.id = doc.id; state.approvalsData.push(data);
 
+            const isExpense = !!(data.rawData && data.rawData.expTitle) || data.type === 'expense';
+            const kind = isExpense ? 'expense' : 'official';
+            const kindLabel = isExpense ? '지출' : '공문';
+
             if (data.status === '임시저장') {
                 if (state.currentUserRole === 'manager') {
                     draftCards.push(html`
-                        <div style="${html.raw(CARD)} border-left:4px solid #CBD5E1;" data-action="viewApproval" data-id="${data.id}" class="card-hover-shadow">
-                            <div>
-                                <div style="font-weight:700; font-size:15px; color:var(--text-main);">${data.title}</div>
-                                <div style="font-size:12px; color:var(--text-sub); margin-top:3px;">${data.date}</div>
+                        <div style="${html.raw(CARD)} border-left:4px solid #CBD5E1;" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}" class="card-hover-shadow">
+                            <div style="min-width:0;">
+                                <div style="font-weight:700; font-size:14px; color:var(--text-main); min-width:0; overflow-wrap:anywhere;">${data.title}</div>
+                                <div style="display:flex; align-items:center; gap:6px; margin-top:4px;">
+                                    <span style="${html.raw(KINDBADGE)}">${kindLabel}</span>
+                                    <span style="font-size:12px; color:var(--text-sub);">${data.date}</span>
+                                </div>
                             </div>
                             <span style="${html.raw(BADGE)} background:#F1F5F9; color:#64748B;">임시저장</span>
                         </div>`);
@@ -123,10 +131,13 @@ function loadApprovals() {
                     data.vpStatus === '반려' || data.presStatus === '반려';
 
                 const card = html`
-                    <div style="${html.raw(CARD)} border-left:4px solid ${borderColor};" data-action="viewApproval" data-id="${data.id}" class="card-hover-shadow">
-                        <div>
-                            <div style="font-weight:700; font-size:15px; color:var(--text-main);">${data.title}</div>
-                            <div style="font-size:12px; color:var(--text-sub); margin-top:4px;">${data.date}</div>
+                    <div style="${html.raw(CARD)} border-left:4px solid ${borderColor};" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}" class="card-hover-shadow">
+                        <div style="min-width:0;">
+                            <div style="font-weight:700; font-size:14px; color:var(--text-main); min-width:0; overflow-wrap:anywhere;">${data.title}</div>
+                            <div style="display:flex; align-items:center; gap:6px; margin-top:4px;">
+                                <span style="${html.raw(KINDBADGE)}">${kindLabel}</span>
+                                <span style="font-size:12px; color:var(--text-sub);">${data.date}</span>
+                            </div>
                         </div>
                         <span style="${html.raw(badgeStyle)}">${badgeText}</span>
                     </div>`;
@@ -540,4 +551,44 @@ function updateApprovalStatus(id, actionType) {
     });
 }
 
-export { loadApprovals, setApprovalTab, viewApproval, deleteApproval, editApprovalPhotos, renderEditPhotos, removeEditPhoto, addEditPhotos, saveApprovalPhotos, printApproval, loadDraftDoc, editRejectedApproval, updateApprovalStatus };
+// ── 결재함 타입 필터 (전체/공문/지출) ──────────────────────────
+// CSS 클래스로 카드만 숨김 — onSnapshot 재렌더 없이 즉시 전환.
+function setApprovalTypeFilter(type) {
+    const card = document.getElementById('apprListCard');
+    if (card) {
+        card.classList.remove('filter-official', 'filter-expense');
+        if (type === 'official') card.classList.add('filter-official');
+        else if (type === 'expense') card.classList.add('filter-expense');
+    }
+    document.querySelectorAll('[data-action="setApprovalTypeFilter"]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.type === (type || 'all'));
+    });
+}
+
+// ── 결재 문서 미리보기 축소(fit-to-width) ──────────────────────
+// 정식 서식 문서를 우측 칸 폭에 맞춰 축소. transform 만 적용 → printApproval(인쇄)엔 영향 없음.
+// ponytail: 페이지 폭 794px(A4 근사) 가정. (meetings.js fitMeetDocPreview 와 동일 패턴)
+const APPR_PREVIEW_PAGE_W = 794;
+function fitApprovalDocPreview() {
+    const doc = document.getElementById('approvalDocContent');
+    const scaler = document.getElementById('approvalDocScaler');
+    if (!doc || !scaler || !doc.innerHTML.trim()) return;
+    const avail = scaler.clientWidth;
+    if (!avail) return;
+    doc.style.width = APPR_PREVIEW_PAGE_W + 'px';
+    doc.style.transformOrigin = 'top left';
+    const scale = Math.min(1, avail / APPR_PREVIEW_PAGE_W);
+    doc.style.transform = 'scale(' + scale + ')';
+    scaler.style.height = (doc.offsetHeight * scale) + 'px';
+}
+(function initApprovalDocScaler() {
+    const doc = document.getElementById('approvalDocContent');
+    if (!doc) return;
+    new MutationObserver(() => {
+        fitApprovalDocPreview();
+        doc.querySelectorAll('img').forEach(img => { if (!img.complete) img.addEventListener('load', fitApprovalDocPreview, { once: true }); });
+    }).observe(doc, { childList: true });
+    window.addEventListener('resize', fitApprovalDocPreview);
+})();
+
+export { loadApprovals, setApprovalTab, setApprovalTypeFilter, viewApproval, deleteApproval, editApprovalPhotos, renderEditPhotos, removeEditPhoto, addEditPhotos, saveApprovalPhotos, printApproval, loadDraftDoc, editRejectedApproval, updateApprovalStatus };

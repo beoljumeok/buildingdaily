@@ -172,6 +172,14 @@ function formatRecentDate(dateStr) {
     return `${m}.${d} (${wk})`;
 }
 
+// 모아보기 일지 카드 날짜 옆 요일 표시용 — " (월)" 형태 반환 (날짜 뒤에 붙임).
+function logDateWeekday(dateStr) {
+    const [y, m, d] = (dateStr || '').split('-').map(Number);
+    if (!y) return '';
+    const wk = ['일','월','화','수','목','금','토'][new Date(y, m - 1, d).getDay()];
+    return ` (${wk})`;
+}
+
 function toggleJournalRecent() {
     journalRecentExpanded = !journalRecentExpanded;
     renderJournalRecent();
@@ -244,9 +252,9 @@ function renderLogsFiltered() {
             return html`<div class="log-item">
                 <button class="btn-small btn-modify" data-action="editLogFromList" data-date="${data.date}">수정</button>
                 <button class="btn-small btn-delete" data-action="deleteLogEntry" data-id="${data.id}">삭제</button>
-                <div class="log-date-row"><span class="log-date">${data.date}</span></div>
+                <div class="log-date-row"><span class="log-date">${data.date}${logDateWeekday(data.date)}</span></div>
                 ${contentHtml}
-                <div class="photo-preview">${photoHtml}</div>
+                ${photoHtml.length ? html`<div class="photo-preview">${photoHtml}</div>` : ''}
                 ${tagHtml ? html`<div style="margin-top:10px;">${html.raw(tagHtml)}</div>` : ''}
             </div>`;
         });
@@ -308,7 +316,8 @@ function renderLogsFiltered() {
                 else done = subResolved.length > 0 ? subResolved.includes(idx) : parentDone;
                 return { text, idx, done };
             });
-            const anyMatch = subItems.some(s => matchFilter(c.date, s.text, c.tags || [], s.done ? '완료' : '처리중'));
+            const subjectText = `${c.subjectMain || ''} ${c.subjectSub || ''}`.trim();
+            const anyMatch = subItems.some(s => matchFilter(c.date, (s.text || '') + ' ' + subjectText, c.tags || [], s.done ? '완료' : '처리중'));
             if (!anyMatch) return;
             cards.push({
                 date: c.date, _legacy: false, _id: c.id,

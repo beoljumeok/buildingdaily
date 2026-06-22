@@ -476,18 +476,11 @@
                     #tabMaint .maint-tab-btn { border: none; background: transparent; color: #7B8794; min-width: 152px; height: 46px; padding: 0 24px; border-radius: 14px; font-size: 14px; font-weight: 800; cursor: pointer; font-family: inherit; transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease; }
                     #tabMaint .maint-tab-btn:hover { color: #4E5968; }
                     #tabMaint .maint-tab-btn.active { background: #FFFFFF; color: var(--text-main); box-shadow: 0 6px 18px rgba(15,23,42,0.08), 0 1px 2px rgba(15,23,42,0.04); transform: translateY(-1px); }
-                    #tabMaint .maint-list-pane { min-height: 320px; }
-                    #tabMaint .maint-record-list,
+                    #tabMaint .maint-list-pane { min-height: 0; }
+                    /* 보수 이력 목록은 styles.css의 Linear 테이블 스타일이 담당 — 옛 카드 규칙은 충돌하므로 제거.
+                       업체별 누적 이력(.maint-vendor-*)은 아직 카드 디자인이라 유지. */
                     #tabMaint .maint-vendor-list { display: flex; flex-direction: column; gap: 12px; }
-                    #tabMaint .maint-record-item,
                     #tabMaint .maint-vendor-card { background: #FFFFFF; border: 1px solid #E5E8EB; border-radius: 18px; padding: 22px 24px; box-shadow: 0 4px 16px rgba(15,23,42,0.04); }
-                    #tabMaint .maint-record-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; }
-                    #tabMaint .maint-record-info { flex: 1; min-width: 0; }
-                    #tabMaint .maint-record-info h4 { margin: 0 0 8px; font-size: 19px; font-weight: 800; color: var(--text-main); }
-                    #tabMaint .maint-record-meta { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; color: #6B7684; }
-                    #tabMaint .maint-record-meta .price { color: #3182F6; font-weight: 700; }
-                    #tabMaint .maint-record-desc { margin-top: 10px; font-size: 14px; color: #4E5968; line-height: 1.7; }
-                    #tabMaint .maint-record-actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
                     #tabMaint .maint-record-detail { margin-top: 18px; padding-top: 18px; border-top: 1px solid #EEF2F6; }
                     #tabMaint .maint-detail-box { padding: 14px; border-radius: 16px; background: #FCFDFF; border: 1px solid #E8EEF5; font-size: 13px; color: #4E5968; line-height: 1.7; }
                     #tabMaint .maint-detail-label { font-size: 13px; font-weight: 800; color: #6B7684; margin-bottom: 10px; }
@@ -925,7 +918,6 @@
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
                             </button>
                         </div>
-                        <button class="btn" data-action="downloadExcel" style="background:#E5F6EB; color:#059669; border:1.5px solid #A7F3D0; font-weight:700;">엑셀 다운로드</button>
                     </div>
                 </div>
 
@@ -935,24 +927,25 @@
                     <span class="moa-divider">·</span>
                     <span class="moa-stat">민원 <b id="moaComplaintTotal">0</b>건</span>
                     <span id="moaComplaintDetail" class="moa-stat-sub"></span>
+                    <button class="btn" data-action="downloadExcel" style="margin-left:auto; background:#E5F6EB; color:#059669; border:1px solid #A7F3D0; font-weight:600; height:30px; padding:0 13px; font-size:12px; white-space:nowrap;">엑셀 다운로드</button>
                 </div>
 
                 <!-- 검색 + 태그 필터 -->
                 <div class="card" style="background:var(--bg); margin-bottom:20px; padding:16px 20px;">
-                    <input type="text" id="logSearchInput" placeholder="내용 검색" style="width:100%; padding:11px 14px; border-radius:10px; border:1px solid var(--border); font-size:14px; box-sizing:border-box; margin-bottom:10px;">
+                    <input type="text" id="logSearchInput" placeholder="이 달 검색 (내용 · 민원 주체 · 태그)" style="width:100%; padding:11px 14px; border-radius:10px; border:1px solid var(--border); font-size:14px; box-sizing:border-box; margin-bottom:10px;">
                     <div id="logTagFilterContainer" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; min-height:24px;"></div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 2.2fr 1fr; gap: 20px;">
-                    <div class="card" style="background:#F4F8FF; border:1px solid #DBEAFE;">
+                    <div class="card" style="background:#F2F7F3; border:1px solid #DFEBE2;">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
                             <div class="dash-card-title">
-                                현장 업무 기록
+                                업무 기록
                             </div>
                         </div>
                         <div id="logWorkContainer"></div>
                     </div>
-                    <div class="card" style="background:#FFF8F8; border:1px solid #FFE4E6;">
+                    <div class="card" style="background:#FCF8F0; border:1px solid #F0E8D8;">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
                             <div class="dash-card-title">
                                 민원 사항
@@ -1344,47 +1337,79 @@
                     </div>
                 </div>
 
-                <div class="card" id="draftSection" style="display:none;">
-                    <div class="dash-card-title">
-                        <div class="dash-card-dot" style="background:#CBD5E1;"></div>
-                        임시 저장함
-                    </div>
-                    <div id="draftListContainer" style="display:flex; flex-direction:column; gap:10px;">
-                        <p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 문서가 없습니다.</p>
-                    </div>
-                </div>
+                <style>
+                    #tab6 .appr-two-pane { display:grid; grid-template-columns:minmax(340px,1fr) 800px; gap:20px; align-items:start; }
+                    #tab6 .appr-left { display:flex; flex-direction:column; gap:20px; min-width:0; }
+                    #tab6 .appr-right { min-width:0; }
+                    #tab6 .appr-right #approvalViewArea { margin-top:0; }
+                    #tab6 .appr-placeholder { border:1px dashed var(--border); border-radius:12px; background:var(--surface); padding:72px 24px; text-align:center; color:var(--text-sub); font-size:14px; line-height:1.7; }
+                    #tab6 .appr-right:has(#approvalViewArea[style*="display: block"]) .appr-placeholder { display:none; }
+                    #tab6 #approvalActionArea button { transition:filter .12s, transform .08s; }
+                    #tab6 #approvalActionArea button:hover { filter:brightness(0.93); }
+                    #tab6 #approvalActionArea button:active { transform:scale(0.98); }
+                    #tab6 .appr-type-filter { display:inline-flex; background:#F1F5F9; border-radius:10px; padding:3px; gap:2px; margin-bottom:16px; }
+                    #tab6 .appr-type-chip { font-size:12.5px; padding:6px 15px; border-radius:8px; border:none; background:transparent; color:var(--text-sub); cursor:pointer; font-family:inherit; font-weight:600; transition:background .12s, color .12s; }
+                    #tab6 .appr-type-chip.active { background:var(--surface); color:#2563EB; box-shadow:0 1px 2px rgba(15,23,42,0.10); }
+                    #tab6 #apprListCard.filter-official [data-kind="expense"],
+                    #tab6 #apprListCard.filter-expense [data-kind="official"] { display:none !important; }
+                    @media (max-width:1180px) { #tab6 .appr-two-pane { grid-template-columns:1fr; } }
+                </style>
 
-                <div class="card">
-                    <div class="dash-card-title">
-                        <div class="dash-card-dot" style="background:#3B82F6;"></div>
-                        문서 목록
-                    </div>
-                    <div class="record-complaint-tabs" style="padding:0 0 14px;">
-                        <button type="button" class="record-complaint-tab active" data-action="setApprovalTab" data-tab="pending">
-                            진행중 <span class="record-tab-count" id="approvalTabCountPending">0</span>
-                        </button>
-                        <button type="button" class="record-complaint-tab" data-action="setApprovalTab" data-tab="finalized">
-                            완료 <span class="record-tab-count" id="approvalTabCountFinalized">0</span>
-                        </button>
-                    </div>
-                    <div id="approvalPendingContainer" style="display:flex; flex-direction:column; gap:10px;">
-                        <p style="text-align:center; color:var(--text-sub); padding:30px;">진행중인 문서가 없습니다.</p>
-                    </div>
-                    <div id="approvalFinalizedContainer" style="display:none; flex-direction:column; gap:10px;">
-                        <p style="text-align:center; color:var(--text-sub); padding:30px;">완료된 문서가 없습니다.</p>
-                    </div>
-                </div>
-
-                <div id="approvalViewArea" class="card" style="display:none; margin-top:20px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-                        <div class="dash-card-title" style="margin-bottom:0;">
-                            <div class="dash-card-dot" style="background:#3B82F6;"></div>
-                            문서 열람
+                <div class="appr-two-pane">
+                    <div class="appr-left">
+                        <div class="card" id="draftSection" style="display:none;">
+                            <div class="dash-card-title">
+                                <div class="dash-card-dot" style="background:#CBD5E1;"></div>
+                                임시 저장함
+                            </div>
+                            <div id="draftListContainer" style="display:flex; flex-direction:column; gap:10px;">
+                                <p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 문서가 없습니다.</p>
+                            </div>
                         </div>
-                        <button class="btn outline" data-action="hideElement" data-target="approvalViewArea">닫기</button>
+
+                        <div class="card" id="apprListCard">
+                            <div class="dash-card-title">
+                                <div class="dash-card-dot" style="background:#3B82F6;"></div>
+                                문서 목록
+                            </div>
+                            <div class="appr-type-filter">
+                                <button type="button" class="appr-type-chip active" data-action="setApprovalTypeFilter" data-type="all">전체</button>
+                                <button type="button" class="appr-type-chip" data-action="setApprovalTypeFilter" data-type="official">공문</button>
+                                <button type="button" class="appr-type-chip" data-action="setApprovalTypeFilter" data-type="expense">지출</button>
+                            </div>
+                            <div class="record-complaint-tabs" style="padding:0 0 14px;">
+                                <button type="button" class="record-complaint-tab active" data-action="setApprovalTab" data-tab="pending">
+                                    진행중 <span class="record-tab-count" id="approvalTabCountPending">0</span>
+                                </button>
+                                <button type="button" class="record-complaint-tab" data-action="setApprovalTab" data-tab="finalized">
+                                    완료 <span class="record-tab-count" id="approvalTabCountFinalized">0</span>
+                                </button>
+                            </div>
+                            <div id="approvalPendingContainer" style="display:flex; flex-direction:column; gap:10px;">
+                                <p style="text-align:center; color:var(--text-sub); padding:30px;">진행중인 문서가 없습니다.</p>
+                            </div>
+                            <div id="approvalFinalizedContainer" style="display:none; flex-direction:column; gap:10px;">
+                                <p style="text-align:center; color:var(--text-sub); padding:30px;">완료된 문서가 없습니다.</p>
+                            </div>
+                        </div>
                     </div>
-                    <div id="approvalDocContent" class="hwp-preview" style="margin-top:0; border:1px solid var(--border); padding:40px; box-sizing:border-box;"></div>
-                    <div id="approvalActionArea" style="text-align:center; margin-top:40px; margin-bottom:20px; display:flex; gap:10px; justify-content:center;"></div>
+
+                    <div class="appr-right">
+                        <div class="appr-placeholder">왼쪽 목록에서 문서를 선택하면<br>여기에 내용이 표시됩니다.</div>
+                        <div id="approvalViewArea" class="card" style="display:none;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                                <div class="dash-card-title" style="margin-bottom:0;">
+                                    <div class="dash-card-dot" style="background:#3B82F6;"></div>
+                                    문서 열람
+                                </div>
+                                <button class="btn outline" data-action="hideElement" data-target="approvalViewArea" style="height:30px; padding:0 13px; font-size:12px;">닫기</button>
+                            </div>
+                            <div id="approvalDocScaler" style="overflow:hidden;">
+                                <div id="approvalDocContent" class="hwp-preview" style="margin-top:0; border:1px solid var(--border); padding:40px; box-sizing:border-box;"></div>
+                            </div>
+                            <div id="approvalActionArea" style="text-align:center; margin-top:40px; margin-bottom:20px; display:flex; flex-wrap:wrap; gap:10px; justify-content:center;"></div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -1402,36 +1427,59 @@
                     </div>
                 </div>
 
-                <div class="card" id="meetDraftSection" style="display:none;">
-                    <div class="dash-card-title">
-                        <div class="dash-card-dot" style="background:#CBD5E1;"></div>
-                        임시 저장함
-                    </div>
-                    <div id="meetDraftListContainer" style="display:flex; flex-direction:column; gap:10px;">
-                        <p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 회의록이 없습니다.</p>
-                    </div>
-                </div>
+                <style>
+                    #tab7 .meet-two-pane { display:grid; grid-template-columns:minmax(340px,1fr) 800px; gap:20px; align-items:start; }
+                    #tab7 .meet-left { display:flex; flex-direction:column; gap:20px; min-width:0; }
+                    #tab7 .meet-right { min-width:0; }
+                    #tab7 .meet-right #meetViewArea { margin-top:0; overflow-x:auto; }
+                    #tab7 .meet-placeholder { border:1px dashed var(--border); border-radius:12px; background:var(--surface); padding:72px 24px; text-align:center; color:var(--text-sub); font-size:14px; line-height:1.7; }
+                    /* meetViewArea 가 보일 때만 안내문 숨김 — viewApproval 이 인라인 display:block 설정 → :has 로 감지 (닫기 시 다시 표시) */
+                    #tab7 .meet-right:has(#meetViewArea[style*="display: block"]) .meet-placeholder { display:none; }
+                    #tab7 #meetActionArea button { transition:filter .12s, transform .08s; }
+                    #tab7 #meetActionArea button:hover { filter:brightness(0.93); }
+                    #tab7 #meetActionArea button:active { transform:scale(0.98); }
+                    @media (max-width:1180px) { #tab7 .meet-two-pane { grid-template-columns:1fr; } }
+                </style>
 
-                <div class="card">
-                    <div class="dash-card-title">
-                        <div class="dash-card-dot" style="background:#7C3AED;"></div>
-                        공유된 회의록 목록
-                    </div>
-                    <div id="meetHistoryListContainer" style="display:flex; flex-direction:column; gap:10px;">
-                        <p style="text-align:center; color:var(--text-sub); padding:20px;">조회된 정기회의 자료가 없습니다.</p>
-                    </div>
-                </div>
-
-                <div id="meetViewArea" class="card" style="display:none; margin-top:20px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-                        <div class="dash-card-title" style="margin-bottom:0;">
-                            <div class="dash-card-dot" style="background:#7C3AED;"></div>
-                            회의록 열람
+                <div class="meet-two-pane">
+                    <div class="meet-left">
+                        <div class="card" id="meetDraftSection" style="display:none;">
+                            <div class="dash-card-title">
+                                <div class="dash-card-dot" style="background:#CBD5E1;"></div>
+                                임시 저장함
+                            </div>
+                            <div id="meetDraftListContainer" style="display:flex; flex-direction:column; gap:10px;">
+                                <p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 회의록이 없습니다.</p>
+                            </div>
                         </div>
-                        <button class="btn outline" data-action="hideElement" data-target="meetViewArea">닫기</button>
+
+                        <div class="card">
+                            <div class="dash-card-title">
+                                <div class="dash-card-dot" style="background:#7C3AED;"></div>
+                                공유된 회의록 목록
+                            </div>
+                            <div id="meetHistoryListContainer" style="display:flex; flex-direction:column; gap:10px;">
+                                <p style="text-align:center; color:var(--text-sub); padding:20px;">조회된 정기회의 자료가 없습니다.</p>
+                            </div>
+                        </div>
                     </div>
-                    <div id="meetDocContent" class="hwp-preview" style="margin-top:0; border:1px solid var(--border); padding:40px; box-sizing:border-box;"></div>
-                    <div id="meetActionArea" style="text-align:center; margin-top:40px; margin-bottom:20px; display:flex; gap:10px; justify-content:center;"></div>
+
+                    <div class="meet-right">
+                        <div class="meet-placeholder">왼쪽 목록에서 회의록을 선택하면<br>여기에 내용이 표시됩니다.</div>
+                        <div id="meetViewArea" class="card" style="display:none;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                                <div class="dash-card-title" style="margin-bottom:0;">
+                                    <div class="dash-card-dot" style="background:#7C3AED;"></div>
+                                    회의록 열람
+                                </div>
+                                <button class="btn outline" data-action="hideElement" data-target="meetViewArea" style="height:30px; padding:0 13px; font-size:12px;">닫기</button>
+                            </div>
+                            <div id="meetDocScaler" style="overflow:hidden;">
+                                <div id="meetDocContent" class="hwp-preview" style="margin-top:0; border:1px solid var(--border); padding:40px; box-sizing:border-box;"></div>
+                            </div>
+                            <div id="meetActionArea" style="text-align:center; margin-top:40px; margin-bottom:20px; display:flex; flex-wrap:wrap; gap:10px; justify-content:center;"></div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -1457,12 +1505,10 @@
 
                 <!-- 인쇄 영역 시작 — 출력 시 그대로 종이로 -->
                 <div id="monthlyReportPrintArea" style="background:var(--ds-bg); padding:4px;">
-                    <!-- 헤더 카드 -->
-                    <div style="background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); padding:20px 24px; margin-bottom:14px;">
-                        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:16px; flex-wrap:wrap;">
-                            <div style="font-size:20px; font-weight:700; color:var(--ds-text);" id="monthlyReportTitle">활동 보고</div>
-                            <div style="font-size:13px; color:var(--ds-text-sub);"><span id="monthlyReportApt">한빛프라자</span></div>
-                        </div>
+                    <!-- 헤더 카드 (마스트헤드) -->
+                    <div style="background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); padding:22px 26px; margin-bottom:14px;">
+                        <div style="font-size:26px; font-weight:800; color:var(--ds-text); letter-spacing:-0.5px; line-height:1.2;" id="monthlyReportTitle">활동 보고</div>
+                        <div style="font-size:13px; color:var(--ds-text-sub); margin-top:6px;"><span id="monthlyReportApt">한빛프라자</span> 관리사무소</div>
                     </div>
 
                     <!-- 요약 메트릭 -->
@@ -1473,8 +1519,8 @@
                     <!-- 결재 완료 지출 -->
                     <div style="background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); margin-bottom:14px; overflow:hidden;">
                         <div style="padding:16px 20px; border-bottom:1px solid var(--ds-divider); display:flex; align-items:center; gap:8px;">
-                            <span style="font-size:15px; font-weight:700; color:var(--ds-text);">💸 결재 완료 지출</span>
-                            <span style="font-size:12px; color:var(--ds-text-muted);">항목 + 영수증 사진</span>
+                            <span style="font-size:15px; font-weight:700; color:var(--ds-text);">결재 완료 지출</span>
+                            <span id="monthlyReportExpenseCount" style="font-size:12px; color:var(--ds-text-sub); font-weight:600; margin-left:auto;"></span>
                         </div>
                         <div id="monthlyReportExpenses"></div>
                     </div>
@@ -1482,8 +1528,8 @@
                     <!-- 시설 보수 -->
                     <div style="background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); margin-bottom:14px; overflow:hidden;">
                         <div style="padding:16px 20px; border-bottom:1px solid var(--ds-divider); display:flex; align-items:center; gap:8px;">
-                            <span style="font-size:15px; font-weight:700; color:var(--ds-text);">🔧 시설 보수</span>
-                            <span style="font-size:12px; color:var(--ds-text-muted);">작업명 · 업체 · 금액 · 작업 전/후 사진</span>
+                            <span style="font-size:15px; font-weight:700; color:var(--ds-text);">시설 보수</span>
+                            <span id="monthlyReportMaintCount" style="font-size:12px; color:var(--ds-text-sub); font-weight:600; margin-left:auto;"></span>
                         </div>
                         <div id="monthlyReportMaint"></div>
                     </div>
@@ -1492,8 +1538,7 @@
                     <div style="background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); overflow:hidden;">
                         <div style="padding:16px 20px; border-bottom:1px solid var(--ds-divider); display:flex; align-items:center; justify-content:space-between; gap:8px;">
                             <div style="display:flex; align-items:center; gap:8px;">
-                                <span style="font-size:15px; font-weight:700; color:var(--ds-text);">📸 이번 달 현장</span>
-                                <span style="font-size:12px; color:var(--ds-text-muted);">민원·일지·보수·회의·영수증의 사진을 한곳에</span>
+                                <span style="font-size:15px; font-weight:700; color:var(--ds-text);">이번 달 현장</span>
                             </div>
                             <span id="monthlyReportGalleryCount" style="font-size:12px; color:var(--ds-text-sub); font-weight:600;">0장</span>
                         </div>
@@ -1506,6 +1551,17 @@
 
         </div>
     </div>
+
+    <!-- 맨 위로 버튼 -->
+    <style>
+        #scrollTopBtn { position:fixed; right:24px; bottom:24px; width:44px; height:44px; border-radius:50%; border:1px solid var(--border); background:var(--surface); color:var(--text-main); box-shadow:0 4px 14px rgba(15,23,42,0.14); cursor:pointer; display:flex; align-items:center; justify-content:center; opacity:0; visibility:hidden; transform:translateY(10px); transition:opacity .18s ease, transform .18s ease, visibility .18s; z-index:50; }
+        #scrollTopBtn.show { opacity:1; visibility:visible; transform:translateY(0); }
+        #scrollTopBtn:hover { border-color:#2563eb; color:#2563eb; }
+        @media (max-width:768px) { #scrollTopBtn { right:16px; bottom:16px; } }
+    </style>
+    <button id="scrollTopBtn" aria-label="맨 위로" title="맨 위로">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+    </button>
 
     <!-- 앱 스크립트 -->
     <script type="module" src="./js/main.js?v=14"></script>
