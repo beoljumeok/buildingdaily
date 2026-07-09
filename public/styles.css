@@ -3219,6 +3219,9 @@ textarea { resize: vertical; line-height: 1.6; }
    ============================================ */
 .m-tabbar { display: none; }
 
+/* 알림 벨 — 미구현 자리표시자(눌러도 무반응)라 숨김. 알림 기능 붙일 때 이 줄 제거 */
+#topbarBellBtn { display: none; }
+
 @media (max-width: 640px) {
     /* ── 하단 탭바 ── */
     .m-tabbar {
@@ -3274,4 +3277,7 @@ textarea { resize: vertical; line-height: 1.6; }
     /* ── 한글 낱자 꺾임 방지: 단어 단위 줄바꿈 ("업무일/지" 같은 중간 꺾임 제거) ── */
     #mainDashboard { word-break: keep-all; }
     .moa-stat { white-space: nowrap; }
+
+    /* ── 상단바 사용자 칩: "소장"+"관리소장" 중복 → 아바타 배지만 (역할 표시는 유지) ── */
+    .topbar-user-name { display: none; }
 }
