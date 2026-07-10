@@ -3203,8 +3203,14 @@ textarea { resize: vertical; line-height: 1.6; }
     #tab4 .doc-cmp-table { overflow-x: auto; }
     #tab4 #docTableHeader, #tab4 .doc-table-row { min-width: 420px; }
 
-    /* 업무기록 날짜바: 좁은 폰에서 날짜가 4줄로 뭉개짐 → 폰트 축소·아이콘 숨김·한 줄 유지 */
-    #tab2 .record-dateheader { padding: 14px 14px; gap: 8px; }
+    /* 업무기록 날짜바: 전폭·슬림 바 (카드 여백 제거, 상단바처럼 가로 꽉 차게) */
+    #tab2 .record-dateheader {
+        margin: 0 -14px 12px;
+        border-radius: 0;
+        border-left: none; border-right: none;
+        padding: 6px 12px;
+        gap: 6px;
+    }
     #tab2 .record-date-icon { display: none; }
     #tab2 .record-date-title { font-size: 15px; flex-wrap: nowrap; }
     #tab2 #recordDateLabel, #tab2 .record-date-weekday { white-space: nowrap; }
@@ -3252,6 +3258,9 @@ textarea { resize: vertical; line-height: 1.6; }
 
     /* 탭바에 가리지 않게 본문 들어올림 + 상단바가 화면 최상단에 붙도록 상단 패딩 0 */
     .main-content { padding: 0 14px 92px; }
+    /* tab-pane 자체 좌우 32px 패딩 제거 — main-content 14px만 단일 여백으로 (좌우 46px→14px)
+       #mainDashboard 접두 = #tab2.active 같은 ID 규칙(특이도 1-1-0)을 이기기 위함 */
+    #mainDashboard .tab-pane.active { padding: 12px 0 24px; }
     #scrollTopBtn { bottom: 76px; }
 
     /* 탭바의 "전체"가 햄버거를 대체 → 플로팅 햄버거 숨김 */
