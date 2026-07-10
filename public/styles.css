@@ -3262,8 +3262,11 @@ textarea { resize: vertical; line-height: 1.6; }
     /* 사용자 칩: 네모 배경 제거, 원 배지만 우측 끝에 */
     .topbar-user-pill { background: none; border: none; padding: 0; }
     .topbar-user-avatar { width: 28px; height: 28px; font-size: 11px; }
-    /* 카드 헤더(법정점검·최근민원): 제목-밑줄 간격 축소 */
-    #tabDash .dash-card-head { padding: 12px 16px; }
+    /* 카드 헤더(법정점검·최근민원): 제목-밑줄 간격 축소 + 제목·전체보기 같은 줄 정렬
+       (기본 .dash-card-title의 margin-bottom:16px이 flex 안에서 제목만 위로 밀어 두 줄처럼 보임) */
+    #tabDash .dash-card-head { padding: 12px 16px; gap: 8px; }
+    #tabDash .dash-card-head .dash-card-title { margin-bottom: 0; }
+    #tabDash .dash-card-action { white-space: nowrap; flex-shrink: 0; }
 
     /* ── 터치 타겟 44px (실측 25~36px였던 버튼들) ── */
     .btn,
