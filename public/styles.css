@@ -3208,6 +3208,8 @@ textarea { resize: vertical; line-height: 1.6; }
         padding: 8px 12px;
         gap: 6px;
     }
+    /* 날짜는 방향키 사이 가운데 정렬 */
+    #tab2 .record-date-main { justify-content: center; }
     /* 방향키·오늘 버튼 축소 */
     #tab2 .record-date-nav { width: 30px; height: 30px; min-width: 30px; }
     #tab2 .record-date-nav svg { width: 14px; height: 14px; }
