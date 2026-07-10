@@ -3203,14 +3203,17 @@ textarea { resize: vertical; line-height: 1.6; }
     #tab4 .doc-cmp-table { overflow-x: auto; }
     #tab4 #docTableHeader, #tab4 .doc-table-row { min-width: 420px; }
 
-    /* 업무기록 날짜바: 전폭·슬림 바 (카드 여백 제거, 상단바처럼 가로 꽉 차게) */
+    /* 업무기록 날짜바: 업무일지 카드와 같은 폭·테두리(카드 스타일 유지), 내용만 슬림 */
     #tab2 .record-dateheader {
-        margin: 0 -14px 12px;
-        border-radius: 0;
-        border-left: none; border-right: none;
-        padding: 6px 12px;
+        padding: 8px 12px;
         gap: 6px;
     }
+    /* 방향키·오늘 버튼 축소 */
+    #tab2 .record-date-nav { width: 30px; height: 30px; min-width: 30px; }
+    #tab2 .record-date-nav svg { width: 14px; height: 14px; }
+    #tab2 .record-today-btn { height: 30px; padding: 0 10px; font-size: 12px; display: flex; align-items: center; }
+    /* "업무일지 0건 · 민원 0건" 요약은 모바일에서 불필요 */
+    #tab2 .record-date-sub { display: none; }
     #tab2 .record-date-icon { display: none; }
     #tab2 .record-date-title { font-size: 15px; flex-wrap: nowrap; }
     #tab2 #recordDateLabel, #tab2 .record-date-weekday { white-space: nowrap; }
