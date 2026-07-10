@@ -3250,20 +3250,27 @@ textarea { resize: vertical; line-height: 1.6; }
     body:has(#tab2.tab-pane.active)    .m-tabbar [data-tab="tab2"],
     body:has(#tab3.tab-pane.active)    .m-tabbar [data-tab="tab3"] { color: var(--primary, #3182F6); }
 
-    /* 탭바에 가리지 않게 본문·플로팅 버튼 들어올림 */
-    .main-content { padding-bottom: 92px; }
+    /* 탭바에 가리지 않게 본문 들어올림 + 상단바가 화면 최상단에 붙도록 상단 패딩 0 */
+    .main-content { padding: 0 14px 92px; }
     #scrollTopBtn { bottom: 76px; }
 
-    /* 탭바의 "전체"가 햄버거를 대체 → 플로팅 햄버거 숨기고 상단 여백 회수 */
+    /* 탭바의 "전체"가 햄버거를 대체 → 플로팅 햄버거 숨김 */
     .hamburger-btn { display: none; }
-    .main-content { padding-top: 16px; }
+
+    /* 상단바: 본문 패딩 상쇄해 전폭·최상단 부착 (sticky 유지) */
+    .app-topbar { margin: 0 -14px 14px; padding: 0 14px; }
+    /* 사용자 칩: 네모 배경 제거, 원 배지만 우측 끝에 */
+    .topbar-user-pill { background: none; border: none; padding: 0; }
+    .topbar-user-avatar { width: 28px; height: 28px; font-size: 11px; }
+    /* 카드 헤더(법정점검·최근민원): 제목-밑줄 간격 축소 */
+    #tabDash .dash-card-head { padding: 12px 16px; }
 
     /* ── 터치 타겟 44px (실측 25~36px였던 버튼들) ── */
     .btn,
     .record-date-nav, .record-today-btn,
     .record-btn-ghost, .record-btn-primary, .record-attach-btn,
     .record-complaint-tab,
-    .dash-card-action, .month-nav-btn { min-height: 44px; }
+    .month-nav-btn { min-height: 44px; } /* dash-card-action(전체보기)은 작은 텍스트칩 유지 — 사용자 요청 */
     .record-date-nav { min-width: 44px; }
     /* 사이드바 서랍 메뉴 항목 (실측 34px) */
     .sidebar .nav-item { min-height: 48px; display: flex; align-items: center; }
