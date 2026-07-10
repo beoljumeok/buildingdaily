@@ -3279,11 +3279,9 @@ textarea { resize: vertical; line-height: 1.6; }
 
     /* ── 터치 타겟 44px (실측 25~36px였던 버튼들) ── */
     .btn,
-    .record-date-nav, .record-today-btn,
     .record-btn-ghost, .record-btn-primary, .record-attach-btn,
     .record-complaint-tab,
-    .month-nav-btn { min-height: 44px; } /* dash-card-action(전체보기)은 작은 텍스트칩 유지 — 사용자 요청 */
-    .record-date-nav { min-width: 44px; }
+    .month-nav-btn { min-height: 44px; } /* dash-card-action(전체보기)·날짜바 방향키·오늘 버튼은 원래 크기 유지 — 사용자 요청 */
     /* 사이드바 서랍 메뉴 항목 (실측 34px) */
     .sidebar .nav-item { min-height: 48px; display: flex; align-items: center; }
 
