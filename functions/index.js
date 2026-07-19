@@ -632,3 +632,6 @@ exports.ping = onRequest((req, res) => {
     node: process.version,
   });
 });
+
+// ── 분쟁 도우미 (참고챗봇 → Firebase+Gemini 이식, functions/dispute.js) ──────
+exports.disputeChat = require("./dispute").disputeChat;
