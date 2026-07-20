@@ -3304,3 +3304,127 @@ textarea { resize: vertical; line-height: 1.6; }
     /* ── 상단바 사용자 칩: "소장"+"관리소장" 중복 → 아바타 배지만 (역할 표시는 유지) ── */
     .topbar-user-name { display: none; }
 }
+
+/* ============================================
+   분쟁 도우미 — 우측 하단 플로팅 챗 (FAB + 패널)
+   .main-content 밖 fixed 오버레이라 글자확대 zoom(1.13/1.25)의 영향을 안 받음.
+   글자 확대 모드는 --dsp-fs 변수로 패널 내부 폰트만 키운다.
+   ============================================ */
+.dsp-fab {
+    position: fixed; right: 24px; bottom: 24px; z-index: 900;
+    width: 56px; height: 56px; border-radius: 50%;
+    border: none; cursor: pointer;
+    background: var(--primary); color: #fff;
+    box-shadow: 0 6px 20px rgba(49, 130, 246, 0.42);
+    display: flex; align-items: center; justify-content: center;
+}
+.dsp-fab:hover { background: var(--primary-hover); }
+/* 챗 FAB가 코너를 차지 → 기존 "맨 위로" 버튼은 그 위로.
+   (index.html 인라인 <style>의 #scrollTopBtn 규칙보다 특이도 높은 button# 선택자로 이김) */
+button#scrollTopBtn { bottom: 92px; }
+
+.dsp-panel {
+    position: fixed; right: 24px; bottom: 24px; z-index: 980; /* uiModal(10000) 아래, 모바일 탭바(950) 위 */
+    width: min(420px, calc(100vw - 48px));
+    height: min(660px, calc(100vh - 48px));
+    height: min(660px, calc(100dvh - 48px));
+    display: flex; flex-direction: column;
+    background: var(--ds-bg);
+    border: 1px solid var(--ds-border); border-radius: 16px;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
+    overflow: hidden;
+    --dsp-fs: 15px;
+}
+.dsp-panel[hidden] { display: none; } /* display:flex가 hidden 속성을 무력화하는 것 방지 */
+html[data-fontsize="large"]  .dsp-panel { --dsp-fs: 17px; }
+html[data-fontsize="xlarge"] .dsp-panel { --dsp-fs: 19px; }
+
+.dsp-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 14px; flex-shrink: 0;
+    background: var(--ds-surface); border-bottom: 1px solid var(--ds-border);
+}
+.dsp-head-title { font-size: 15px; font-weight: 800; color: var(--ds-text); margin-right: auto; }
+.dsp-new-btn {
+    flex-shrink: 0; min-height: 30px; padding: 4px 12px;
+    background: var(--ds-surface); color: var(--ds-text-sub);
+    border: 1px solid var(--ds-border); border-radius: 15px;
+    font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.dsp-new-btn:hover { background: var(--ds-surface-hov); color: var(--ds-text); }
+.dsp-close-btn {
+    width: 32px; height: 32px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: none; border-radius: 8px; background: none; cursor: pointer;
+    color: var(--ds-text-sub);
+}
+.dsp-close-btn:hover { background: var(--ds-surface-hov); color: var(--ds-text); }
+
+.dsp-disclaimer {
+    padding: 7px 14px; flex-shrink: 0;
+    background: var(--ds-chip); color: var(--ds-chip-text);
+    font-size: 12px; font-weight: 600;
+}
+
+.dsp-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 12px; }
+
+/* 첫 화면 — 안내 + 예시 질문 */
+.dsp-empty { text-align: center; padding: 22px 8px 8px; color: var(--ds-text-sub); }
+.dsp-empty-title { font-size: 18px; font-weight: 800; color: var(--ds-text); margin-bottom: 6px; }
+.dsp-empty p { font-size: 13px; line-height: 1.5; }
+.dsp-examples { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.dsp-examples button {
+    text-align: left; padding: 11px 13px;
+    background: var(--ds-surface); color: var(--ds-text-label, #4E5968);
+    border: 1px solid var(--ds-border); border-radius: 10px;
+    font-family: inherit; font-size: 13.5px; line-height: 1.4; cursor: pointer;
+}
+.dsp-examples button:hover { background: var(--ds-surface-hov); border-color: var(--ds-accent); }
+
+/* 말풍선 */
+.dsp-bubble {
+    width: fit-content; max-width: 88%;
+    padding: 9px 13px; margin-bottom: 10px;
+    border-radius: 14px;
+    font-size: var(--dsp-fs); line-height: 1.55; word-break: break-word;
+}
+.dsp-bubble.user { margin-left: auto; background: var(--primary); color: #fff; border-bottom-right-radius: 4px; }
+.dsp-bubble.assistant { margin-right: auto; background: var(--ds-surface); color: var(--ds-text); border: 1px solid var(--ds-border); border-bottom-left-radius: 4px; }
+.dsp-bubble.dsp-error { background: var(--danger-light); color: var(--danger); border-color: transparent; }
+.dsp-bubble.dsp-thinking { color: var(--ds-text-sub); animation: dspPulse 1.2s ease-in-out infinite; }
+@keyframes dspPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+/* 참고 자료 접기 */
+.dsp-refs { margin-top: 10px; font-size: 12.5px; color: var(--ds-text-sub); }
+.dsp-refs summary { cursor: pointer; font-weight: 600; }
+.dsp-refs ul { margin: 6px 0 0 18px; }
+
+/* 입력줄 */
+.dsp-composer {
+    display: flex; gap: 8px; align-items: flex-end;
+    padding: 10px; flex-shrink: 0;
+    background: var(--ds-surface); border-top: 1px solid var(--ds-border);
+}
+.dsp-composer textarea {
+    flex: 1; border: none; outline: none; resize: none;
+    background: transparent; color: var(--ds-text);
+    font-family: inherit; font-size: max(16px, var(--dsp-fs)); line-height: 1.45; /* 16px 미만이면 iOS가 포커스 시 화면 자동확대 */
+    padding: 8px 6px; max-height: 132px;
+}
+.dsp-send {
+    width: 40px; height: 40px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--primary); color: #fff;
+    border: none; border-radius: 10px; cursor: pointer;
+}
+.dsp-send:hover { background: var(--primary-hover); }
+.dsp-send:disabled { opacity: .45; cursor: default; }
+
+@media (max-width: 640px) {
+    /* FAB는 하단 탭바(56px+홈바) 위로 */
+    .dsp-fab { right: 16px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+    button#scrollTopBtn { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); } /* FAB 위 */
+    /* 패널은 풀스크린 (탭바까지 덮음 — 닫기는 우상단 X) */
+    .dsp-panel { inset: 0; width: 100%; height: 100%; border-radius: 0; border: none; }
+}
+@media print { .dsp-fab, .dsp-panel { display: none !important; } }

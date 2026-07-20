@@ -46,6 +46,16 @@ function nl2br(str) {
     return { __html: escHtml(String(str)).replace(/\n/g, '<br>') };
 }
 
+/**
+ * 초경량 마크다운: escape 후 **굵게** → <b>, \n → <br> 만 변환.
+ * 분쟁 도우미 등 LLM 응답 표시용 — 프롬프트가 서식을 굵게·목록으로 제한하므로 이거면 충분.
+ * ponytail: 그 밖의 md 문법(링크·헤딩 등)은 평문 그대로 노출이 의도된 동작
+ */
+function mdLite(str) {
+    if (str == null) return { __html: '' };
+    return { __html: escHtml(String(str)).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>') };
+}
+
 function _stringifyHtmlValue(v) {
     if (v == null || v === false) return '';
     // 안전 마커 (html`...` 의 결과 또는 html.raw)
@@ -158,4 +168,4 @@ function showSkeleton(containerId, count = 3) {
     el.innerHTML = card.repeat(count);
 }
 
-export { escHtml, html, nl2br, changeTab, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, showSkeleton, uiToast, toggleSidebar };
+export { escHtml, html, nl2br, mdLite, changeTab, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, showSkeleton, uiToast, toggleSidebar };

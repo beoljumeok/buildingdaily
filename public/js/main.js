@@ -27,6 +27,7 @@ import * as prt from './features/print.js';
 import * as ai from './features/ai.js';
 import * as monthly from './features/monthlyReport.js';
 import * as rec from './features/record.js';
+import * as dispute from './features/dispute.js';
 
 // 이벤트 위임 라우터 (HTML data-action → feature 핸들러로 라우팅)
 import { registerAction, registerActions, initDispatcher } from './dispatch.js';
@@ -194,6 +195,11 @@ registerActions({
     changeReportMonth: (el) => monthly.changeReportMonth(Number(el.dataset.delta || 0)),
     reportToThisMonth: () => monthly.reportToThisMonth(),
     printMonthlyReport: () => monthly.printMonthlyReport(),
+    // 분쟁 도우미
+    toggleDisputeChat: () => dispute.toggleDisputeChat(),
+    sendDisputeMsg: () => dispute.sendDisputeMsg(),
+    askDisputeExample: (el) => dispute.askDisputeExample(el),
+    newDisputeChat: () => dispute.newDisputeChat(),
   });
 
 registerAction('changeTab', (el) => {
