@@ -528,9 +528,12 @@ body {
 /* zoom은 .main-content 에만 적용 — body 전체에 zoom 걸면 #mainDashboard
    가 1.25배 커지면서 body의 100vh + overflow:hidden 때문에 잘림.
    메인 영역은 자체 overflow-y:auto 라 콘텐츠 커져도 내부 스크롤로 처리됨.
-   사이드바는 그대로 — 메뉴 글자는 본문보다 작아도 자연스러움. */
-html[data-fontsize="large"]  .main-content { zoom: 1.13; }
-html[data-fontsize="xlarge"] .main-content { zoom: 1.25; }
+   사이드바는 그대로 — 메뉴 글자는 본문보다 작아도 자연스러움.
+   height 보정: zoom 컨텍스트에서 100vh는 zoom배로 확대 렌더됨(실측) —
+   보정 없으면 실높이가 뷰포트를 초과해 하단 (1-1/zoom)만큼 잘리고 스크롤로도 도달 불가.
+   height를 /zoom 하면 확대 후 실높이 = 뷰포트. zoom 배율 바꾸면 여기도 같이 바꿀 것. */
+html[data-fontsize="large"]  .main-content { zoom: 1.13; height: calc(100vh / 1.13); }
+html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.25); }
 
 /* ── 메인 컨텐츠 영역 ── */
 .main-content {
