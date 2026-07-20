@@ -1,6 +1,6 @@
 {
-    "name": "단지ON 스마트 버틀러",
-    "short_name": "단지ON",
+    "name": "건물데일리",
+    "short_name": "건물데일리",
     "description": "관리사무소를 위한 스마트 통합 관리 시스템",
     "start_url": "/index.html",
     "display": "standalone",

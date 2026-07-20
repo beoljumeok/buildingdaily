@@ -482,7 +482,7 @@ function printMonthlyReport() {
 ${photoSection}
 
 <div class="doc-footer">
-  <div>${escHtml(aptName)} 관리사무소 · 단지ON</div>
+  <div>${escHtml(aptName)} 관리사무소 · 건물데일리</div>
   <div>${escHtml(today)} 출력</div>
 </div>
 

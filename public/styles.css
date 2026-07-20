@@ -3366,7 +3366,7 @@ html[data-fontsize="xlarge"] .dsp-panel { --dsp-fs: 19px; }
     font-size: 12px; font-weight: 600;
 }
 
-.dsp-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 12px; }
+.dsp-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 12px; overflow-anchor: none; /* 타자기 중 브라우저가 자라는 꼬리를 따라가는 것 방지 */ }
 
 /* 첫 화면 — 안내 + 예시 질문 */
 .dsp-empty { text-align: center; padding: 22px 8px 8px; color: var(--ds-text-sub); }

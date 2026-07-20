@@ -19,9 +19,55 @@ function renderRefs(refs) {
         html`<li>(${r.type}) ${r.source}${r.title ? ` — ${r.title}` : ''}</li>`)}</ul></details>`;
 }
 
+// ── 타자기 연출: 전문은 이미 state에 있고(진짜 스트리밍 아님) 표시만 점진 ──
+const TYPE_CHUNK = 4, TYPE_MS = 20; // ≈초당 200자
+let typingTimer = null;
+
+function finishTyping() {
+    if (typingTimer) { clearInterval(typingTimer); typingTimer = null; }
+}
+
+// 방금 질문 버블의 스크롤 목표 위치 (질문이 스크롤 상단에 오는 scrollTop)
+function lastQuestionOffset() {
+    const sc = document.getElementById('dspScroll');
+    const qs = document.querySelectorAll('#dspThread .dsp-bubble.user');
+    const q = qs[qs.length - 1];
+    if (!sc || !q) return null;
+    return q.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 8;
+}
+
+// 마지막 assistant 버블을 비우고 점진 표시. refs 접기는 다 친 뒤에 붙임.
+// 스크롤: 답변은 처음부터 읽도록, 내용이 자라는 동안 질문을 상단까지 끌어올려 고정하고
+// (도착 직후엔 내용이 짧아 한 번에 못 올림) 목표 도달 후엔 손대지 않는다(사용자 스크롤 자유).
+function typeOutLast() {
+    const bubbles = document.querySelectorAll('#dspThread .dsp-bubble.assistant');
+    const el = bubbles[bubbles.length - 1];
+    const msg = state.disputeMsgs[state.disputeMsgs.length - 1];
+    if (!el || !msg || msg.role !== 'assistant') return;
+    const refsEl = el.querySelector('.dsp-refs');
+    const refsHtml = refsEl ? refsEl.outerHTML : '';
+    const sc = document.getElementById('dspScroll');
+    const full = msg.content;
+    let pos = 0;
+    let pin = lastQuestionOffset();
+    el.innerHTML = '';
+    if (sc && pin != null) sc.scrollTop = pin; // 지금 가능한 만큼 위로 (부족분은 틱에서)
+    typingTimer = setInterval(() => {
+        pos += TYPE_CHUNK;
+        el.innerHTML = mdLite(full.slice(0, pos)).__html + (pos >= full.length ? refsHtml : '');
+        if (sc && pin != null) {
+            const max = sc.scrollHeight - sc.clientHeight;
+            sc.scrollTop = Math.min(pin, Math.max(0, max));
+            if (max >= pin) pin = null;
+        }
+        if (pos >= full.length) finishTyping();
+    }, TYPE_MS);
+}
+
 function render() {
     const thread = document.getElementById('dspThread');
     if (!thread) return;
+    finishTyping(); // 진행 중이던 타자기는 즉시 전문 표시로 (재렌더가 전문을 그림)
     const empty = document.getElementById('dspEmpty');
     if (empty) empty.style.display = state.disputeMsgs.length || state.disputeSending ? 'none' : '';
 
@@ -70,6 +116,7 @@ export async function sendDisputeMsg() {
     state.disputeSending = true;
     render();
 
+    let replied = false;
     try {
         const token = await auth.currentUser.getIdToken();
         const res = await fetch(FN_URL, {
@@ -80,12 +127,14 @@ export async function sendDisputeMsg() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
         state.disputeMsgs.push({ role: 'assistant', content: data.reply, refs: data.refs || [] });
+        replied = true;
     } catch (e) {
         console.error('disputeChat 오류:', e);
         state.disputeMsgs.push({ role: 'assistant', error: true, content: '일시적인 오류로 답변을 받지 못했어요. 잠시 후 다시 시도해주세요.' });
     } finally {
         state.disputeSending = false;
         render();
+        if (replied) typeOutLast();
     }
 }
 
