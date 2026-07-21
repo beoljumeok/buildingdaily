@@ -3579,7 +3579,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy-dot { width: 7px; height: 7px; border-radius: 50%; background: #CBD5E1; }
 .tdy-dot.urgent { background: var(--danger); }
 .tdy-dot.done { background: var(--success); }
-.tdy-tt { font-size: 16.5px; font-weight: 800; color: var(--ds-text); line-height: 1.4; }
+.tdy-tt { font-size: 16.5px; font-weight: 700; color: var(--ds-text); line-height: 1.4; }
 .tdy-ds { font-size: 14px; color: var(--ds-text-sub); margin-top: 4px; line-height: 1.45; }
 .tdy-dday { float: right; color: var(--danger); font-size: 14px; font-weight: 800; margin-left: 8px; }
 .tdy-more {
