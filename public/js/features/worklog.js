@@ -8,6 +8,7 @@ import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorag
 
 import { renderComplaintCard, splitComplaintContent } from './complaints.js';
 import { setSubscription } from '../subscriptions.js';
+import { renderTodayFeed } from './today.js';
 
 // ============================================
 // 업무일지 관련
@@ -124,6 +125,7 @@ function loadLogs() {
                 const data = doc.data(); data.id = doc.id; state.logsData.push(data);
             });
             renderLogsFiltered();
+        renderTodayFeed();  // '오늘' 화면의 어제 일지 카드도 같이 갱신
         })
     );
 }

@@ -28,6 +28,7 @@ import * as ai from './features/ai.js';
 import * as monthly from './features/monthlyReport.js';
 import * as rec from './features/record.js';
 import * as dispute from './features/dispute.js';
+import * as today from './features/today.js';
 
 // 이벤트 위임 라우터 (HTML data-action → feature 핸들러로 라우팅)
 import { registerAction, registerActions, initDispatcher } from './dispatch.js';
@@ -195,6 +196,11 @@ registerActions({
     changeReportMonth: (el) => monthly.changeReportMonth(Number(el.dataset.delta || 0)),
     reportToThisMonth: () => monthly.reportToThisMonth(),
     printMonthlyReport: () => monthly.printMonthlyReport(),
+    // 오늘 (간편 화면)
+    setTodayTab: (el) => today.setTodayTab(el),
+    sendTodayMsg: () => today.sendTodayMsg(),
+    saveTodayDraft: () => today.saveTodayDraft(),
+    fixTodayDraft: () => today.fixTodayDraft(),
     // 분쟁 도우미
     toggleDisputeChat: () => dispute.toggleDisputeChat(),
     sendDisputeMsg: () => dispute.sendDisputeMsg(),
@@ -218,6 +224,10 @@ registerAction('changeTab', (el) => {
     // 월별 보고서 탭 진입 시 자동 로드 (이번 달 또는 마지막으로 본 달)
     if (tabId === 'tabMonthly') {
         monthly.onMonthlyReportTabEnter();
+    }
+    // 오늘(간편) 탭 진입 시 피드·스레드 렌더
+    if (tabId === 'tabToday') {
+        today.onTodayTabEnter();
     }
 });
 
@@ -300,7 +310,7 @@ bindStaticEvents();
 Object.assign(
     window,
     dom, date, text,
-    authMod, drafts, tags, cal, wl, comp, ph, docs, meet, appr, exp, dash, excel, prt, ai, rec
+    authMod, drafts, tags, cal, wl, comp, ph, docs, meet, appr, exp, dash, excel, prt, ai, rec, today
 );
 
 // Also expose state/db/auth/storage for debugging parity with the old globals.

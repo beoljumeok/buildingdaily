@@ -1,4 +1,5 @@
 import { initDashboardListeners } from './dashboard.js';
+import { initTodayListeners, onTodayTabEnter } from './today.js';
 import { initComplaintTab } from './complaints.js';
 import { renderCalendar, loadEvents } from './calendar.js';
 import { clearAllSubscriptions } from '../subscriptions.js';
@@ -171,10 +172,12 @@ async function doLogin() {
         if (state.currentUserRole === 'manager') {
             document.getElementById('draftSection').style.display = 'block';
             document.querySelectorAll('.admin-only').forEach(t => t.style.display = '');
-            changeTab('tabDash', document.querySelector('.nav-item[data-tab="tabDash"]'));
+            changeTab('tabToday', document.querySelector('.nav-item[data-tab="tabToday"]'));
         } else {
             document.getElementById('draftSection').style.display = 'none';
             document.querySelectorAll('.admin-only').forEach(t => t.style.display = 'none');
+            // 관리단은 admin-only가 다 숨겨져 서랍이 거의 비므로 펼쳐 둔다(빈 사이드바 인상 방지)
+            document.getElementById('navFold')?.setAttribute('open', '');
             changeTab('tab6', document.getElementById('navApproval'));
         }
         
@@ -190,6 +193,9 @@ async function doLogin() {
         if (state.currentUserRole === 'manager') {
             initComplaintTab();
             initDashboardListeners();
+            initTodayListeners();
+            // auth는 dom.changeTab을 직접 불러 main.js의 탭 진입 훅을 안 거친다 → 첫 화면 렌더 직접 호출
+            onTodayTabEnter();
         }
 
         errorEl.style.display = 'none';

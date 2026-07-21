@@ -67,6 +67,7 @@ function _stringifyHtmlValue(v) {
 }
 
 const TAB_LABELS = {
+    tabToday: '오늘',
     tabDash: '종합 현황판', tab1: '캘린더', tab2: '업무 기록', tab9: '업무 기록',
     tab3: '모아보기', tabSafety: '법정 점검', tabMaint: '보수 이력',
     tab4: '공문 기안', tab8: '지출품의', tab5: '회의록 작성',
@@ -78,6 +79,8 @@ function changeTab(tabId, el) {
     document.querySelectorAll('.nav-item').forEach(t => t.classList.remove('active'));
     document.getElementById(tabId).classList.add('active');
     if(el) el.classList.add('active');
+    // 접힌 '전체 메뉴' 안의 화면으로 이동하면 서랍을 펼쳐 현재 위치를 보이게 (어디로 갔는지 잃지 않도록)
+    el?.closest('details')?.setAttribute('open', '');
     // 탑바 라벨 갱신
     const lbl = document.getElementById('topbarLabel');
     if (lbl) lbl.textContent = TAB_LABELS[tabId] || tabId;

@@ -252,9 +252,9 @@
 
         <!-- 모바일 하단 탭바 (≤640px 전용, JS 없음 — 기존 changeTab/toggleSidebar 디스패치 재사용) -->
         <nav class="m-tabbar" aria-label="주요 메뉴">
-            <button type="button" data-action="changeTab" data-tab="tabDash">
+            <button type="button" class="admin-only" data-action="changeTab" data-tab="tabToday">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
-                <span>현황판</span>
+                <span>오늘</span>
             </button>
             <button type="button" data-action="changeTab" data-tab="tab2">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -290,27 +290,39 @@
                 </div>
             </div>
 
-            <!-- 관리소장 전용 메뉴 -->
-            <div class="nav-section admin-only">
-                <div class="nav-item active" data-tab="tabDash" data-action="changeTab">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-                    종합 현황판
+            <!-- 상시 노출 4줄 — 실측 사용의 대부분(일지 월19.7·민원 월9.7)이 여기서 일어난다.
+                 나머지는 아래 <details class="nav-fold"> 서랍으로. 되돌리려면 서랍 태그만 지우면 됨 -->
+            <div class="nav-section">
+                <div class="nav-item active admin-only" data-tab="tabToday" data-action="changeTab">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
+                    오늘
                 </div>
-            </div>
-
-            <div class="nav-section admin-only">
-                <div class="nav-label">업무 관리</div>
-                <div class="nav-item" data-tab="tab1" data-action="changeTab">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                    캘린더
-                </div>
-                <div class="nav-item" data-tab="tab2" data-action="changeTab">
+                <div class="nav-item admin-only" data-tab="tab2" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                     업무 기록
                 </div>
-                <div class="nav-item" data-tab="tab3" data-action="changeTab">
+                <div class="nav-item admin-only" data-tab="tab3" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
                     모아보기
+                </div>
+                <div class="nav-item" id="navApproval" data-tab="tab6" data-action="changeTab">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>
+                    <span id="navApprovalText">전자결재함</span>
+                </div>
+            </div>
+
+            <details class="nav-fold" id="navFold">
+                <summary>전체 메뉴</summary>
+
+            <div class="nav-section admin-only">
+                <div class="nav-label">현황·일정</div>
+                <div class="nav-item" data-tab="tabDash" data-action="changeTab">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                    종합 현황판
+                </div>
+                <div class="nav-item" data-tab="tab1" data-action="changeTab">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    캘린더
                 </div>
             </div>
 
@@ -342,22 +354,20 @@
                 </div>
             </div>
 
-            <!-- 공용 메뉴 -->
+            <!-- 공용 메뉴 (전자결재함은 상시 노출로 올라감) -->
             <div class="nav-section">
                 <div class="nav-label">결재/조회</div>
-                <div class="nav-item" id="navApproval" data-tab="tab6" data-action="changeTab">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>
-                    <span id="navApprovalText">전자결재함</span>
-                </div>
                 <div class="nav-item" id="navMeeting" data-tab="tab7" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
                     <span id="navMeetingText">정기회의록</span>
                 </div>
-                <div class="nav-item" data-tab="tabMonthly" data-action="changeTab">
+                <div class="nav-item admin-only" data-tab="tabMonthly" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 14h2"/><path d="M14 14h2"/><path d="M8 18h2"/><path d="M14 18h2"/></svg>
                     월별 보고서
                 </div>
             </div>
+
+            </details>
 
             <div class="nav-bottom">
                 <!-- 글자 크기 — 보통 / 크게 / 아주 크게 -->
@@ -378,7 +388,7 @@
 
             <!-- 탑바 -->
             <div class="app-topbar" id="appTopbar">
-                <span class="topbar-label" id="topbarLabel">종합 현황판</span>
+                <span class="topbar-label" id="topbarLabel">오늘</span>
                 <span class="topbar-date" id="topbarDate"></span>
                 <button type="button" class="topbar-icon-btn" id="topbarBellBtn" aria-label="알림" title="알림 (준비 중)">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
@@ -389,8 +399,35 @@
                 </div>
             </div>
 
+            <!-- 오늘 (간편 화면) — 기록·알림. 렌더/저장은 js/features/today.js -->
+            <div id="tabToday" class="tab-pane active admin-only" data-ttab="record">
+                <div class="today-seg">
+                    <button type="button" class="on" data-action="setTodayTab" data-ttab="record">기록하기</button>
+                    <button type="button" data-action="setTodayTab" data-ttab="notice">알림<span class="today-seg-dot" id="todayNoticeDot" style="display:none;"></span></button>
+                </div>
+                <div class="today-grid">
+                    <section class="today-panel today-rec">
+                        <div class="today-panel-hd">오늘 기록 <span>말하듯 적으면 일지가 됩니다 · 고치기·찾기는 [업무 기록]</span></div>
+                        <div class="today-chat">
+                            <div class="tdy-b ai">소장님, 오늘 있었던 일을 말씀해 주세요.<br>"어제 …"라고 하면 어제 일지로 들어갑니다.</div>
+                            <div id="todayThread"></div>
+                        </div>
+                        <div class="today-inbar">
+                            <textarea id="todayInput" rows="1" placeholder="말하듯 적어 주세요…"></textarea>
+                            <button type="button" class="today-send" id="todaySendBtn" data-action="sendTodayMsg" aria-label="보내기">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                            </button>
+                        </div>
+                    </section>
+                    <section class="today-panel today-not">
+                        <div class="today-panel-hd">오늘 챙길 일 <span class="today-count" id="todayFeedCount"></span><span class="tdy-hd-link" data-action="changeTab" data-tab="tabDash">이달 전체 현황 ›</span></div>
+                        <div class="today-feed" id="todayFeed"></div>
+                    </section>
+                </div>
+            </div>
+
             <!-- 종합 현황판 -->
-            <div id="tabDash" class="tab-pane active admin-only">
+            <div id="tabDash" class="tab-pane admin-only">
                 <div class="dash-header">
                     <div>
                         <h1 class="dash-title">관리소장님, 오늘도 수고 많으십니다</h1>

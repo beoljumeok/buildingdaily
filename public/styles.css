@@ -3258,7 +3258,7 @@ textarea { resize: vertical; line-height: 1.6; }
     }
     .m-tabbar svg { width: 22px; height: 22px; }
     /* 활성 하이라이트 — JS 없이 현재 탭 pane 상태로 판정 */
-    body:has(#tabDash.tab-pane.active) .m-tabbar [data-tab="tabDash"],
+    body:has(#tabToday.tab-pane.active) .m-tabbar [data-tab="tabToday"],
     body:has(#tab2.tab-pane.active)    .m-tabbar [data-tab="tab2"],
     body:has(#tab3.tab-pane.active)    .m-tabbar [data-tab="tab3"] { color: var(--primary, #3182F6); }
 
@@ -3428,3 +3428,210 @@ html[data-fontsize="xlarge"] .dsp-panel { --dsp-fs: 19px; }
     .dsp-panel { inset: 0; width: 100%; height: 100%; border-radius: 0; border: none; }
 }
 @media print { .dsp-fab, .dsp-panel { display: none !important; } }
+
+/* ============================================
+   오늘 (tabToday, 간편 화면) — 기록·알림
+   데스크톱: 두 패널 나란히 / 모바일: 상단 세그먼트로 전환
+   색 절제: 흰 카드 + 회색 점, 긴급만 빨강, 포인트는 파랑
+   ============================================ */
+.nav-badge-simple {
+    font-size: 10.5px; font-weight: 700; color: #fff;
+    background: var(--primary); border-radius: 5px;
+    padding: 2px 6px; margin-left: 6px; vertical-align: 1px;
+}
+
+/* 세그먼트 — 기본(데스크톱) 숨김, 모바일에서만 */
+.today-seg { display: none; }
+.today-seg-dot {
+    display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--danger); margin-left: 6px; vertical-align: 6px;
+}
+
+/* 화면 높이에 딱 맞춰 두 패널이 각자 내부 스크롤 — 페이지가 스크롤되면 입력창이 화면 밖으로 밀린다.
+   52px=탑바, 44px=.tab-pane.active 위아래 패딩 */
+#tabToday.active {
+    display: flex; flex-direction: column;
+    height: calc(100dvh - 96px);
+    min-height: 460px;
+}
+/* 글자 확대 시 zoom 컨텍스트 안에서 100dvh가 배율만큼 커져 하단이 잘리는 앱 전역 특성 보정(§4.12) */
+html[data-fontsize="large"]  #tabToday.active { height: calc((100dvh - 96px) / 1.13); }
+html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1.25); }
+
+.today-grid {
+    display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px;
+    max-width: 1180px; margin: 0 auto;
+    flex: 1; min-height: 0; width: 100%;
+}
+/* 두 패널은 그리드 stretch로 같은 높이가 된다. 내부를 flex 컬럼으로 둬야 남는 높이를
+   대화 영역이 먹고 입력창이 패널 바닥에 붙는다. (안 하면 입력창 아래가 통째로 빈다) */
+.today-panel {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border); border-radius: 16px;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+    min-height: 0;
+}
+.today-panel-hd {
+    display: flex; align-items: center; gap: 8px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--ds-border);
+    font-size: 16px; font-weight: 800; color: var(--ds-text);
+    flex-shrink: 0;
+}
+.today-panel-hd span { font-size: 13px; font-weight: 600; color: var(--ds-text-sub); margin-left: auto; }
+.today-panel-hd .today-count { color: var(--ds-accent); font-size: 15px; font-weight: 800; margin-left: 0; }
+
+/* ── 기록: 챗 ── */
+.today-chat {
+    background: var(--ds-bg);
+    padding: 16px 14px;
+    display: flex; flex-direction: column; gap: 12px;
+    flex: 1; min-height: 300px;
+    overflow-y: auto;
+}
+#todayThread { display: flex; flex-direction: column; gap: 12px; }
+.tdy-b {
+    width: fit-content; max-width: 86%;
+    padding: 11px 14px; border-radius: 15px;
+    font-size: 15.5px; line-height: 1.55; word-break: break-word;
+}
+.tdy-b.ai { background: var(--ds-surface); color: var(--ds-text); border: 1px solid var(--ds-border); border-bottom-left-radius: 5px; }
+.tdy-b.me { background: var(--primary); color: #fff; margin-left: auto; border-bottom-right-radius: 5px; }
+.tdy-thinking { color: var(--ds-text-sub); animation: dspPulse 1.2s ease-in-out infinite; }
+
+/* 초안 카드 */
+.tdy-draft {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: 15px; border-bottom-left-radius: 5px;
+    padding: 14px 15px; max-width: 94%;
+}
+.tdy-draft-hd { font-size: 14px; font-weight: 800; color: var(--ds-text-sub); margin-bottom: 10px; }
+.tdy-draft table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+.tdy-draft th { text-align: left; color: var(--ds-text-sub); font-weight: 600; padding: 5px 0; width: 60px; }
+.tdy-draft td { color: var(--ds-text); font-weight: 600; padding: 5px 0; }
+.tdy-draft td.tdy-date-past { color: var(--primary); }
+.tdy-chip {
+    display: inline-block; background: var(--ds-chip); color: var(--ds-chip-text);
+    font-size: 13.5px; font-weight: 700; border-radius: 6px; padding: 2px 8px;
+}
+.tdy-draft-btns { display: flex; gap: 8px; margin-top: 12px; }
+.tdy-save {
+    flex: 2; min-height: 46px; border: none; border-radius: 10px;
+    background: var(--primary); color: #fff;
+    font-family: inherit; font-size: 16px; font-weight: 800; cursor: pointer;
+}
+.tdy-save:hover { background: var(--primary-hover); }
+.tdy-fix {
+    flex: 1; min-height: 46px;
+    border: 1px solid var(--ds-border); border-radius: 10px;
+    background: var(--ds-surface); color: var(--ds-text-sub);
+    font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.tdy-fix:hover { background: var(--ds-surface-hov); color: var(--ds-text); }
+
+/* 입력줄 */
+.today-inbar {
+    display: flex; gap: 8px; align-items: flex-end;
+    padding: 10px 12px;
+    border-top: 1px solid var(--ds-border);
+    background: var(--ds-surface);
+    flex-shrink: 0;
+}
+.today-inbar textarea {
+    flex: 1; border: none; outline: none; resize: none;
+    background: var(--ds-bg); border-radius: 12px;
+    color: var(--ds-text);
+    font-family: inherit; font-size: 16px; line-height: 1.45;
+    padding: 12px 14px; max-height: 132px;
+}
+.today-send {
+    width: 46px; height: 46px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--primary); color: #fff;
+    border: none; border-radius: 12px; cursor: pointer;
+}
+.today-send:hover { background: var(--primary-hover); }
+.today-send:disabled { opacity: .45; cursor: default; }
+
+/* ── 알림 피드 ── */
+.today-feed {
+    background: var(--ds-bg);
+    padding: 14px;
+    display: flex; flex-direction: column; gap: 11px;
+    flex: 1; min-height: 300px;
+    overflow-y: auto;
+}
+.tdy-card {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border); border-radius: 14px;
+    padding: 14px 16px; cursor: pointer;
+}
+.tdy-card:hover { background: var(--ds-surface-hov); }
+.tdy-card.tdy-quiet { cursor: default; }
+.tdy-card.tdy-quiet:hover { background: var(--ds-surface); }
+.tdy-tag {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12.5px; font-weight: 700; color: var(--ds-text-sub);
+    margin-bottom: 5px;
+}
+.tdy-dot { width: 7px; height: 7px; border-radius: 50%; background: #CBD5E1; }
+.tdy-dot.urgent { background: var(--danger); }
+.tdy-dot.done { background: var(--success); }
+.tdy-tt { font-size: 16.5px; font-weight: 800; color: var(--ds-text); line-height: 1.4; }
+.tdy-ds { font-size: 14px; color: var(--ds-text-sub); margin-top: 4px; line-height: 1.45; }
+.tdy-dday { float: right; color: var(--danger); font-size: 14px; font-weight: 800; margin-left: 8px; }
+.tdy-more {
+    text-align: center; padding: 10px;
+    font-size: 14px; font-weight: 700; color: var(--ds-accent); cursor: pointer;
+}
+
+@media (max-width: 640px) {
+    /* 세그먼트 표시 + 패널 전환 */
+    .today-seg {
+        display: flex; gap: 4px;
+        background: var(--ds-chip); border-radius: 12px; padding: 4px;
+        margin-bottom: 12px;
+    }
+    .today-seg button {
+        flex: 1; min-height: 46px; border: none; border-radius: 9px;
+        background: none; font-family: inherit;
+        font-size: 16.5px; font-weight: 700; color: var(--ds-text-sub); cursor: pointer;
+    }
+    .today-seg button.on { background: var(--ds-surface); color: var(--ds-text); box-shadow: 0 2px 8px rgba(15,23,42,.10); }
+    /* 모바일은 세그먼트로 한 패널씩 보므로 화면 높이 고정 해제 — 내용만큼 흐르게 */
+    #tabToday.active,
+    html[data-fontsize="large"]  #tabToday.active,
+    html[data-fontsize="xlarge"] #tabToday.active { height: auto; min-height: 0; display: block; }
+    .today-grid { display: block; }
+    .today-panel { border-radius: 14px; }
+    .today-panel-hd { display: none; } /* 세그먼트가 제목 역할 */
+    #tabToday[data-ttab="record"] .today-not { display: none; }
+    #tabToday[data-ttab="notice"] .today-rec { display: none; }
+    .today-chat, .today-feed { min-height: 0; }
+}
+
+/* ── 사이드바 '전체 메뉴' 서랍 ─────────────────────────────
+   상시 4줄(오늘·업무 기록·모아보기·전자결재함) 외 나머지를 접는다.
+   되돌리기: index.html의 <details class="nav-fold">에 open 속성을 주면 항상 펼침,
+             태그 두 줄을 지우면 예전처럼 12개 상시 노출. */
+.nav-fold { padding: 0 10px; margin-bottom: 4px; }
+.nav-fold > summary {
+    display: flex; align-items: center; gap: 8px;
+    min-height: 44px; padding: 9px 10px;
+    border-radius: 9px; cursor: pointer; list-style: none;
+    font-size: 13.5px; font-weight: 700; color: var(--ds-text-sub, #64748B);
+}
+.nav-fold > summary::-webkit-details-marker { display: none; }
+.nav-fold > summary::after { content: '▾'; margin-left: auto; transition: transform .15s; }
+.nav-fold[open] > summary::after { transform: rotate(180deg); }
+.nav-fold > summary:hover { background: var(--ds-surface-hov, #F8FAFC); color: var(--ds-text); }
+/* 접힌 상태에서도 현재 보고 있는 화면이 이 안에 있으면 표시 */
+.nav-fold:has(.nav-item.active) > summary { color: var(--ds-accent); }
+/* 서랍 안 그룹 라벨은 분류 단서라 읽혀야 함 — 기존 9.5px/연회색은 노안에 판독 불가 */
+.nav-fold .nav-label { font-size: 11.5px; letter-spacing: 0; text-transform: none; color: var(--ds-text-sub, #64748B); }
+
+/* 알림 패널 헤더의 현황판 진입로 */
+.today-panel-hd .tdy-hd-link { color: var(--ds-accent); cursor: pointer; font-weight: 700; }
+.today-panel-hd .tdy-hd-link:hover { text-decoration: underline; }
