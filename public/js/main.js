@@ -201,6 +201,7 @@ registerActions({
     sendTodayMsg: () => today.sendTodayMsg(),
     saveTodayDraft: () => today.saveTodayDraft(),
     fixTodayDraft: () => today.fixTodayDraft(),
+    removeTodayDraftItem: (el) => today.removeTodayDraftItem(el),
     // 분쟁 도우미
     toggleDisputeChat: () => dispute.toggleDisputeChat(),
     sendDisputeMsg: () => dispute.sendDisputeMsg(),

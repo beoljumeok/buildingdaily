@@ -12,7 +12,8 @@ import { setSubscription } from '../subscriptions.js';
 import { geminiText } from '../api/gemini.js';
 
 state.todayMsgs = [];        // {role:'user'|'ai', content}
-state.todayDraft = null;     // {kind, summary, location, category, date, raw}
+state.todayDrafts = [];      // [{kind, summary, location, category, date}] — 한 입력이 여러 건일 수 있음
+state.todayDraftRaw = '';    // 이 초안들을 만든 원문 (고치기용)
 state.todayBusy = false;     // 추출 or 저장 중
 state.todayComplaints = [];  // 미해결 민원
 state.todaySafety = [];      // 미완료 점검
@@ -47,20 +48,24 @@ function renderThread() {
             ? html`<div class="tdy-b me">${m.content}</div>`
             : html`<div class="tdy-b ai">${m.content}</div>`
     );
-    if (state.todayDraft) {
-        const d = state.todayDraft;
-        parts.push(html`<div class="tdy-draft">
-            <div class="tdy-draft-hd">${d.kind === '민원'
-                ? '민원 접수 초안을 만들었어요'
-                : diffFromToday(d.date) === 0 ? '일지 초안을 만들었어요' : `${dateLabel(d.date).split(' ')[0]} 일지에 붙일게요`}</div>
+    if (state.todayDrafts.length) {
+        const n = state.todayDrafts.length;
+        const items = state.todayDrafts.map((d, i) => html`<div class="tdy-item">
+            ${n > 1 ? html`<button type="button" class="tdy-item-x" data-action="removeTodayDraftItem" data-idx="${i}" aria-label="이 항목 빼기">✕</button>` : ''}
             <table>
                 <tr><th>날짜</th><td class="${diffFromToday(d.date) !== 0 ? 'tdy-date-past' : ''}">${dateLabel(d.date)}</td></tr>
                 <tr><th>구분</th><td><span class="tdy-chip">${d.kind}${d.category ? ' · ' + d.category : ''}</span></td></tr>
                 ${d.location ? html`<tr><th>위치</th><td>${d.location}</td></tr>` : ''}
                 <tr><th>내용</th><td>${d.summary}</td></tr>
             </table>
+        </div>`);
+        // 여러 건이면 몇 건인지 알려 준다 — AI가 한 문장을 쪼갠 것이므로 사용자가 검토하고 저장
+        const head = n > 1 ? `${n}건으로 나눴어요` : (state.todayDrafts[0].kind === '민원' ? '민원 접수 초안을 만들었어요' : '일지 초안을 만들었어요');
+        parts.push(html`<div class="tdy-draft">
+            <div class="tdy-draft-hd">${head}</div>
+            ${items}
             <div class="tdy-draft-btns">
-                <button type="button" class="tdy-save" data-action="saveTodayDraft">이대로 저장</button>
+                <button type="button" class="tdy-save" data-action="saveTodayDraft">${n > 1 ? `${n}건 모두 저장` : '이대로 저장'}</button>
                 <button type="button" class="tdy-fix" data-action="fixTodayDraft">고치기</button>
             </div>
         </div>`);
@@ -75,22 +80,38 @@ function renderThread() {
 }
 
 // ── 기록: 추출 ───────────────────────────────────
+// 한 번에 여러 건을 말할 수 있으므로 items 배열로 받는다 (누수 확인 + 주차등록 = 2건).
 async function extractDraft(text) {
     const prompt = `당신은 건물 관리소장의 업무일지 비서다. 아래 입력을 분석해 JSON만 출력하라.
-{"kind":"일지"|"민원","summary":"개조식 한 줄(존댓말 금지, ~함/~완료/~예정 꼴)","location":"장소·호수(없으면 빈문자열)","category":"누수/전기/배수/소방/승강기/주차/소음/청소/기타 중 하나","dateOffset":0,"dateISO":null}
+소장은 한 번에 여러 건을 말할 수 있다. 서로 다른 일이면 각각 나눠라(예: "옥상 누수 확인했고 203호 주차등록 해줬어" → 2건). 같은 일의 부연 설명이면 합쳐라.
+{"items":[{"kind":"일지"|"민원","summary":"개조식 한 줄(존댓말 금지, ~함/~완료/~예정 꼴)","location":"장소·호수(없으면 빈문자열)","category":"누수/전기/배수/소방/승강기/주차/소음/청소/기타 중 하나","dateOffset":0,"dateISO":null}]}
 규칙:
 - 민원 = 입주민·세입자·상가가 불편이나 요구를 제기한 건. 소장이 스스로 한 작업은 일지.
-- "어제"면 dateOffset -1, "그저께"면 -2, 그 외 오늘이면 0.
-- "7월 10일" 같은 명시적 날짜가 있으면 dateISO에 "2026-07-10" 형식으로. 없으면 null.
+- 각 건마다 날짜를 따로 판단: "어제"면 dateOffset -1, "그저께"면 -2, 그 외 오늘이면 0. "7월 10일"처럼 명시하면 dateISO에 "2026-07-10" 형식으로(없으면 null).
 - summary에 날짜 표현("어제" 등)은 넣지 말 것.
+- 애매하면 나누지 말고 한 건으로 둘 것(과하게 쪼개지 말 것).
 입력: ${text}`;
-    // 모델·키는 서버(functions/gemini.js)가 쥔다 — 클라이언트에 키를 두지 않기 위함
-    // maxOutputTokens는 서버 기본값(8192)에 맡긴다 — Gemini 3계열은 thinking이 이 예산에서 차감돼(§4.11)
-    // 임의로 줄이면 JSON이 중간에 끊길 수 있고, 상한일 뿐이라 실제 비용은 출력 길이만큼만 든다
+    // 모델·키는 서버(functions/gemini.js)가 쥔다. maxOutputTokens는 서버 기본값(8192).
     const raw = await geminiText({ prompt, temperature: 0, json: true });
-    const x = JSON.parse(raw);
-    if (!x || typeof x.summary !== 'string' || !x.summary.trim()) throw new Error('empty summary');
-    return x;
+    const parsed = JSON.parse(raw);
+    const items = Array.isArray(parsed?.items) ? parsed.items : (parsed?.summary ? [parsed] : []);
+    const valid = items.filter(x => x && typeof x.summary === 'string' && x.summary.trim());
+    if (!valid.length) throw new Error('empty items');
+    return valid;
+}
+
+// 추출 항목(dateOffset/dateISO 포함) → 저장용 draft(확정 date)로 정규화
+function toDraft(x) {
+    let date = getTodayStr();
+    if (x.dateISO && /^\d{4}-\d{2}-\d{2}$/.test(x.dateISO) && diffFromToday(x.dateISO) <= 0) date = x.dateISO;
+    else if (x.dateOffset === -1 || x.dateOffset === -2) date = shiftDateStr(date, x.dateOffset);
+    return {
+        kind: x.kind === '민원' ? '민원' : '일지',
+        summary: String(x.summary).trim().slice(0, 300),
+        location: String(x.location || '').trim().slice(0, 40),
+        category: String(x.category || '').trim().slice(0, 12),
+        date,
+    };
 }
 
 export async function sendTodayMsg() {
@@ -100,84 +121,86 @@ export async function sendTodayMsg() {
     input.value = '';
     autoGrow();
     state.todayMsgs.push({ role: 'user', content: text });
-    state.todayDraft = null; // 새 입력이 오면 이전 미저장 초안은 대체
+    state.todayDrafts = []; // 새 입력이 오면 이전 미저장 초안은 대체
+    state.todayDraftRaw = text;
     state.todayBusy = true;
     renderThread();
 
-    let x;
+    let items;
     try {
-        x = await extractDraft(text);
+        items = await extractDraft(text);
     } catch (e) {
-        // 추출 실패 → 원문 그대로 초안 (무중단 강등)
+        // 추출 실패 → 원문 그대로 한 건 (무중단 강등: AI가 죽어도 기록은 남는다)
         console.warn('간편기록 추출 폴백:', String(e).slice(0, 120));
-        x = { kind: '일지', summary: text, location: '', category: '', dateOffset: 0, dateISO: null };
+        items = [{ kind: '일지', summary: text, location: '', category: '', dateOffset: 0, dateISO: null }];
     }
-    let date = getTodayStr();
-    if (x.dateISO && /^\d{4}-\d{2}-\d{2}$/.test(x.dateISO) && diffFromToday(x.dateISO) <= 0) date = x.dateISO;
-    else if (x.dateOffset === -1 || x.dateOffset === -2) date = shiftDateStr(date, x.dateOffset);
-    state.todayDraft = {
-        kind: x.kind === '민원' ? '민원' : '일지',
-        summary: String(x.summary).trim().slice(0, 300),
-        location: String(x.location || '').trim().slice(0, 40),
-        category: String(x.category || '').trim().slice(0, 12),
-        date,
-        raw: text,
-    };
+    state.todayDrafts = items.map(toDraft);
     state.todayBusy = false;
     renderThread();
 }
 
+// AI가 과하게 쪼갠 경우 특정 항목만 제거 (여러 건일 때만 ✕ 노출)
+export function removeTodayDraftItem(el) {
+    const i = Number(el.dataset.idx);
+    if (Number.isInteger(i)) state.todayDrafts.splice(i, 1);
+    renderThread();
+}
+
 export function fixTodayDraft() {
-    const d = state.todayDraft;
-    if (!d) return;
+    if (!state.todayDrafts.length) return;
     const input = document.getElementById('todayInput');
-    if (input) { input.value = d.raw; autoGrow(); input.focus(); }
-    state.todayDraft = null;
+    if (input) { input.value = state.todayDraftRaw; autoGrow(); input.focus(); }
+    state.todayDrafts = [];
     renderThread();
 }
 
 // ── 기록: 저장 ───────────────────────────────────
-async function persistDraft(d) {
+// 위치를 앞에 붙이되, AI가 summary에 이미 위치를 넣었으면 중복 방지 ("203호 203호 ..." 방지)
+const lineOf = (d) => (d.location && !d.summary.startsWith(d.location)) ? `${d.location} ${d.summary}` : d.summary;
+
+async function addComplaint(d) {
     const sv = () => firebase.firestore.FieldValue.serverTimestamp();
-    if (d.kind === '민원') {
-        const content = d.location ? `${d.location} ${d.summary}` : d.summary;
-        await aptCol('complaints').add({
-            date: d.date,
-            title: content.split('\n')[0].substring(0, 80),
-            content,
-            status: '처리중',
-            memo: '',
-            subjectType: 'tenant',
-            subjectMain: '',
-            subjectSub: '',
-            tags: [],
-            photos: [],
-            createdAt: sv(),
-            updatedAt: sv(),
-        });
+    const content = lineOf(d);
+    await aptCol('complaints').add({
+        date: d.date, title: content.split('\n')[0].substring(0, 80), content,
+        status: '처리중', memo: '', subjectType: 'tenant', subjectMain: '', subjectSub: '',
+        tags: [], photos: [], createdAt: sv(), updatedAt: sv(),
+    });
+}
+
+// 같은 날짜의 일지 여러 줄은 그 날짜 문서 하나에 모아서 한 번에 append (날짜당 1문서 유지 → 모아보기 통합)
+async function appendLogLines(date, lines) {
+    const sv = () => firebase.firestore.FieldValue.serverTimestamp();
+    const joined = lines.join('\n');
+    const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
+    if (snap.empty) {
+        await aptCol('workLogs').add({ date, content: joined, workPhotos: [], tags: [], timestamp: sv() });
     } else {
-        // 하이픈은 화면 오버레이 전용 — 저장은 plain 줄 (기존 컨벤션)
-        const line = d.location ? `${d.location} ${d.summary}` : d.summary;
-        const snap = await aptCol('workLogs').where('date', '==', d.date).limit(1).get();
-        if (snap.empty) {
-            await aptCol('workLogs').add({ date: d.date, content: line, workPhotos: [], tags: [], timestamp: sv() });
-        } else {
-            const prev = (snap.docs[0].data().content || '').trim();
-            await snap.docs[0].ref.update({ content: prev ? prev + '\n' + line : line, timestamp: sv() });
-        }
+        const prev = (snap.docs[0].data().content || '').trim();
+        await snap.docs[0].ref.update({ content: prev ? prev + '\n' + joined : joined, timestamp: sv() });
     }
 }
 
 export async function saveTodayDraft() {
-    const d = state.todayDraft;
-    if (!d || state.todayBusy) return;
+    const drafts = state.todayDrafts;
+    if (!drafts.length || state.todayBusy) return;
     const doSave = async () => {
         state.todayBusy = true;
         renderThread();
         try {
-            await persistDraft(d);
-            state.todayDraft = null;
-            state.todayMsgs.push({ role: 'ai', content: `${dateLabel(d.date)} ${d.kind === '민원' ? '민원으로 접수했어요.' : '일지에 저장했어요.'}` });
+            // 민원은 건별 add, 일지는 날짜별로 묶어 append
+            const logsByDate = new Map();
+            for (const d of drafts) {
+                if (d.kind === '민원') await addComplaint(d);
+                else (logsByDate.get(d.date) || logsByDate.set(d.date, []).get(d.date)).push(lineOf(d));
+            }
+            for (const [date, lines] of logsByDate) await appendLogLines(date, lines);
+
+            const nComp = drafts.filter(d => d.kind === '민원').length;
+            const nLog = drafts.length - nComp;
+            const msg = [nLog && `일지 ${nLog}건`, nComp && `민원 ${nComp}건`].filter(Boolean).join(' · ');
+            state.todayDrafts = [];
+            state.todayMsgs.push({ role: 'ai', content: `${msg} 저장했어요.` });
             uiToast('저장되었습니다.');
         } catch (e) {
             console.error('간편기록 저장 오류:', e);
@@ -188,8 +211,9 @@ export async function saveTodayDraft() {
             renderTodayFeed();
         }
     };
-    // 사흘 이상 지난 날짜는 잘못 알아들었을 수 있으니 한 번 확인 (조용한 과거 일지 수정 방지)
-    if (diffFromToday(d.date) < -2) uiConfirm(`${dateLabel(d.date)} 일지에 저장할까요?`, doSave);
+    // 어느 한 건이라도 사흘 이상 과거면 확인 (오인식으로 과거 일지가 조용히 바뀌는 사고 방지)
+    const oldest = drafts.reduce((a, d) => Math.min(a, diffFromToday(d.date)), 0);
+    if (oldest < -2) uiConfirm('사흘 이상 지난 날짜가 포함되어 있어요. 그대로 저장할까요?', doSave);
     else doSave();
 }
 

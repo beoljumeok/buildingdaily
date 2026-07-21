@@ -3508,6 +3508,15 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     padding: 14px 15px; max-width: 94%;
 }
 .tdy-draft-hd { font-size: 14px; font-weight: 800; color: var(--ds-text-sub); margin-bottom: 10px; }
+/* 여러 건일 때 항목 카드 — 두 번째부터 구분선 */
+.tdy-item { position: relative; }
+.tdy-item + .tdy-item { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--ds-border); }
+.tdy-item-x {
+    position: absolute; top: 2px; right: 0; z-index: 1;
+    width: 26px; height: 26px; border: none; border-radius: 7px;
+    background: none; color: var(--ds-text-muted); font-size: 15px; cursor: pointer;
+}
+.tdy-item-x:hover { background: var(--ds-chip); color: var(--danger); }
 .tdy-draft table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
 .tdy-draft th { text-align: left; color: var(--ds-text-sub); font-weight: 600; padding: 5px 0; width: 60px; }
 .tdy-draft td { color: var(--ds-text); font-weight: 600; padding: 5px 0; }
