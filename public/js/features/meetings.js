@@ -7,6 +7,7 @@ import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsRe
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { clearLocalStorageDraft } from './drafts.js';
 import { setSubscription } from '../subscriptions.js';
+import { geminiText } from '../api/gemini.js';
 
 // ============================================
 // 회의 유형 토글
@@ -547,20 +548,14 @@ function editMeeting(id) {
 
 async function aiRefineMeet(targetId) {
     const content = document.getElementById(targetId).value;
-    if(!CONFIG.geminiApiKey) return uiAlert('API 키 오류');
     if(!content.trim()) return uiAlert('내용을 입력해주세요.');
     showLoading('AI 회의 안건 생성 중...');
     
     const systemPrompt = `입력된 텍스트를 회의 안건 형식에 맞게 명확한 개조식(번호 매기기 등)으로 요약 및 변환하시오. 격식 있는 문어체를 사용하며 불필요한 사담은 배제할 것. 결과 텍스트만 출력할 것.`;
 
     try {
-        const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${CONFIG.geminiApiKey}`, {
-            method: 'POST', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ contents: [{ parts: [{ text: content }] }], systemInstruction: { parts: [{ text: systemPrompt }] }, generationConfig: { temperature: 0.3 } })
-        }, 30000);
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error ? data.error.message : '오류');
-        if(data.candidates) document.getElementById(targetId).value = data.candidates[0].content.parts[0].text.trim();
+        const text = await geminiText({ prompt: content, system: systemPrompt, temperature: 0.3, quality: 'high' });
+        document.getElementById(targetId).value = text.trim();
     } catch (err) { uiAlert(err.message); } finally { hideLoading(); }
 }
 

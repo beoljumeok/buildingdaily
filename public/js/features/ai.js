@@ -5,6 +5,7 @@ import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWith
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { geminiText } from '../api/gemini.js';
 
 // ============================================
 // AI 기능
@@ -34,27 +35,8 @@ async function aiRefineDoc(targetId) {
 원본 내용:
 ${original}`;
 
-        const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${CONFIG.geminiApiKey}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-        }, 30000);
-
-        if (!response.ok) {
-            const errData = await response.json();
-            throw new Error(errData.error?.message || '서버 오류');
-        }
-
-        const data = await response.json();
-        
-        if(data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) {
-            el.value = data.candidates[0].content.parts[0].text.trim();
-        } else if (data.candidates && data.candidates[0] && data.candidates[0].text) {
-            el.value = data.candidates[0].text.trim();
-        } else {
-            console.error('예상치 못한 응답 구조:', data);
-            throw new Error('AI 응답 형식이 올바르지 않습니다.');
-        }
+        // quality:'high' — 공문체 문장이 결과물의 전부라 기존 등급(3.5-flash) 유지. 월 몇 건이라 비용 영향 미미
+        el.value = (await geminiText({ prompt, quality: 'high' })).trim();
     } catch(e) {
         uiAlert('AI 처리 중 오류가 발생했습니다: ' + e.message);
     } finally {

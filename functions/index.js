@@ -635,3 +635,5 @@ exports.ping = onRequest((req, res) => {
 
 // ── 분쟁 도우미 (참고챗봇 → Firebase+Gemini 이식, functions/dispute.js) ──────
 exports.disputeChat = require("./dispute").disputeChat;
+// 앱 AI 공통 프록시 (공문 다듬기·회의 안건·간편기록 추출) — 클라이언트 키 노출 제거
+exports.geminiText = require("./gemini").geminiText;

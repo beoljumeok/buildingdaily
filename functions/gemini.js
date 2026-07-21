@@ -1,0 +1,124 @@
+/**
+ * functions/gemini.js — 앱 AI 공통 프록시 `geminiText`
+ *
+ * 왜 있나: 클라이언트(config.js)에 Gemini 키를 심는 구조를 없애기 위함.
+ *  - 요즘 발급되는 Gemini 키는 전부 "서비스 계정 바인딩"이라 HTTP 리퍼러 제한을
+ *    걸 수 없다(콘솔에서 옵션 자체가 비활성). 제한 없는 키를 공개 파일에 둘 수 없으므로
+ *    클라이언트 직접 호출 자체를 폐기하고 서버가 Secret Manager 키로 대신 호출한다.
+ *  - 덤으로 앱 AI가 disputeChat과 같은 지갑(business plan agent 프로젝트)을 쓰게 된다.
+ *
+ * 사용처: ai.js(공문 다듬기), meetings.js(회의 안건), today.js(간편기록 추출)
+ * 계약: POST { prompt, system?, temperature?, json?, maxOutputTokens?, quality? } → { text }
+ *       quality:'high' → 문체 품질용 상위 모델. 생략하면 lite.
+ * 인증: Firebase ID 토큰 + aptId claim (disputeChat과 동일)
+ */
+const { onRequest } = require("firebase-functions/https");
+const { defineSecret } = require("firebase-functions/params");
+const admin = require("firebase-admin");
+
+const geminiKey = defineSecret("GEMINI_KEY");
+// GA 모델 핀 (운영 가이드 §4.11). -latest 별칭은 예고 없이 다른 모델로 이동하고 preview는 프로덕션 금지.
+//  - 기본(lite): 분류·추출처럼 정답이 정형화된 작업. 물량이 많은 쪽(간편기록 월 40회)
+//  - high(3.5-flash): 문체·요약 품질이 결과물의 전부인 작업(공문 다듬기·회의 안건). 6배 비싸지만
+//    월 몇 건이라 총액 영향이 없고, 원래 gemini-flash-latest(=이 모델)를 쓰던 기능이라 등급 유지.
+//    ★모델은 서버가 정한다 — 클라이언트는 quality 플래그만 보낸다(임의 모델 지정 차단).
+const MODEL = "gemini-3.1-flash-lite";
+const MODEL_HIGH = "gemini-3.5-flash";
+// dispute.js와 동일하게 유지 — 지금 이 키는 리퍼러 제한이 없지만, 나중에 제한 걸린 키로
+// 교체되면 이 헤더가 없는 쪽만 403으로 죽는다. 제한 없는 키에 붙여도 무해하므로 항상 붙인다.
+const REFERER = "https://buildingdaily-app.web.app/";
+const ALLOWED_ORIGINS = new Set([
+  "https://buildingdaily-app.web.app",
+  "https://buildingdaily-app.firebaseapp.com",
+  "http://localhost:5000",
+  "http://localhost:5599",
+]);
+
+// 비용 상한 — 로그인 사용자만 호출 가능하지만, 실수/폭주로 지갑이 새지 않도록 서버에서 자른다.
+// ponytail: 1회 호출당 상한만 있고 사용자별 횟수 제한은 없다. 로그인 사용자가 이 프록시로
+//   임의 프롬프트를 돌릴 수 있다는 뜻 — 현재는 소장 1~2명이라 수용. 테넌트가 늘면
+//   aptCol('aiUsage')에 uid+날짜 카운터를 두고 일일 한도로 막는 것이 업그레이드 경로.
+const MAX_PROMPT_CHARS = 20000;
+const MAX_SYSTEM_CHARS = 4000;
+const MAX_OUTPUT_TOKENS = 8192; // Gemini 3계열은 thinking 토큰이 이 예산에서 차감됨(§4.11)
+
+exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
+  const origin = req.headers.origin;
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.set("Access-Control-Allow-Origin", origin);
+    res.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    res.set("Access-Control-Allow-Methods", "POST");
+  }
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+
+  // 사용자에게 그대로 보여줄 문구만 error에 담는다.
+  // 상세(모델·할당량·업스트림 JSON)는 console에만 — 소장님 화면에 영문 원문이 뜨면 안 됨.
+  const AUTH_MSG = "로그인이 만료되었습니다. 새로고침 후 다시 로그인해 주세요.";
+
+  // 🔒 앱 로그인 사용자만 (aptId claim 필수)
+  try {
+    const idToken = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+    const decoded = await admin.auth().verifyIdToken(idToken);
+    if (!decoded.aptId) return res.status(403).json({ error: AUTH_MSG });
+  } catch (e) {
+    return res.status(401).json({ error: AUTH_MSG });
+  }
+
+  const { prompt, system, temperature, json, maxOutputTokens, quality } = req.body || {};
+  if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
+    return res.status(400).json({ error: "내용이 비어 있습니다." });
+  }
+  if (prompt.length > MAX_PROMPT_CHARS) {
+    return res.status(413).json({ error: "내용이 너무 깁니다. 조금 줄여서 다시 시도해 주세요." });
+  }
+
+  // 음수·NaN·과대값 전부 유효 범위로 접는다 (클라이언트가 보낸 값을 그대로 믿지 않음)
+  const generationConfig = {
+    maxOutputTokens: Math.min(Math.max(Number(maxOutputTokens) || MAX_OUTPUT_TOKENS, 1), MAX_OUTPUT_TOKENS),
+  };
+  // temperature는 0이 유효값이라 ?? 사용 (|| 쓰면 0이 기본값으로 덮여 추출 정확도가 떨어짐)
+  const t = Number(temperature);
+  if (Number.isFinite(t)) generationConfig.temperature = Math.min(Math.max(t, 0), 2);
+  if (json === true) generationConfig.responseMimeType = "application/json";
+
+  const body = {
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig,
+  };
+  if (system && typeof system === "string" && system.trim()) {
+    body.systemInstruction = { parts: [{ text: system.slice(0, MAX_SYSTEM_CHARS) }] };
+  }
+
+  // 클라이언트는 모델명을 못 고른다 — 두 등급 중 하나만 고를 수 있다
+  const model = quality === 'high' ? MODEL_HIGH : MODEL;
+
+  try {
+    const key = geminiKey.value();
+    // 일시 오류(503 과부하) 1회 재시도 — 1인 운영이라 죽는 것보다 늦는 게 낫다(§4.11)
+    let gen, data;
+    for (let attempt = 1; ; attempt++) {
+      gen = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Referer: REFERER },
+          body: JSON.stringify(body),
+        }
+      );
+      data = await gen.json();
+      if (gen.ok || gen.status !== 503 || attempt >= 2) break;
+      // 재시도 대기 2초 — 클라이언트 타임아웃(45초) 안에 재시도까지 끝나야 의미가 있다
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    if (!gen.ok) throw new Error(`generate ${gen.status}: ${JSON.stringify(data).slice(0, 200)}`);
+
+    const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") ?? "";
+    if (!text.trim()) throw new Error("empty response: " + JSON.stringify(data).slice(0, 200));
+    return res.json({ text });
+  } catch (e) {
+    // 원인 추적은 여기(Cloud Logging)에서. 사용자에겐 고정 문구만 — 429/503/모델명 등 내부 정보 비노출
+    console.error("geminiText error:", e);
+    return res.status(500).json({ error: "AI 처리에 실패했습니다. 잠시 후 다시 시도해 주세요." });
+  }
+});
