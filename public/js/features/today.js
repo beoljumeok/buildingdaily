@@ -94,7 +94,11 @@ async function extractDraft(text) {
     // 모델·키는 서버(functions/gemini.js)가 쥔다. maxOutputTokens는 서버 기본값(8192).
     const raw = await geminiText({ prompt, temperature: 0, json: true });
     const parsed = JSON.parse(raw);
-    const items = Array.isArray(parsed?.items) ? parsed.items : (parsed?.summary ? [parsed] : []);
+    // 모델이 {items:[...]} / 배열 그대로 [...] / 단일 객체 {...} 중 무엇을 줘도 배열로 정규화
+    const items = Array.isArray(parsed) ? parsed
+        : Array.isArray(parsed?.items) ? parsed.items
+        : parsed?.summary ? [parsed]
+        : [];
     const valid = items.filter(x => x && typeof x.summary === 'string' && x.summary.trim());
     if (!valid.length) throw new Error('empty items');
     return valid;
