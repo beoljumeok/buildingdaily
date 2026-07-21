@@ -88,7 +88,7 @@ async function extractDraft(text) {
 규칙:
 - 민원 = 입주민·세입자·상가가 불편이나 요구를 제기한 건. 소장이 스스로 한 작업은 일지.
 - 각 건마다 날짜를 따로 판단: "어제"면 dateOffset -1, "그저께"면 -2, 그 외 오늘이면 0. "7월 10일"처럼 명시하면 dateISO에 "2026-07-10" 형식으로(없으면 null).
-- summary에 날짜 표현("어제" 등)은 넣지 말 것.
+- summary에 날짜 표현("어제" 등)이나 위치(호수·장소)를 넣지 말 것 — 위치는 location 필드에만. summary는 무엇을 했는지 행동만 적어라.
 - 애매하면 나누지 말고 한 건으로 둘 것(과하게 쪼개지 말 것).
 입력: ${text}`;
     // 모델·키는 서버(functions/gemini.js)가 쥔다. maxOutputTokens는 서버 기본값(8192).
@@ -159,8 +159,9 @@ export function fixTodayDraft() {
 }
 
 // ── 기록: 저장 ───────────────────────────────────
-// 위치를 앞에 붙이되, AI가 summary에 이미 위치를 넣었으면 중복 방지 ("203호 203호 ..." 방지)
-const lineOf = (d) => (d.location && !d.summary.startsWith(d.location)) ? `${d.location} ${d.summary}` : d.summary;
+// 위치를 앞에 붙이되, summary 어디에든 위치가 이미 들어있으면 안 붙인다("옥상 … 옥상 …" 중복 방지).
+// startsWith가 아니라 includes — AI가 문장 중간에 위치를 넣는 경우까지 잡는다.
+const lineOf = (d) => (d.location && !d.summary.includes(d.location)) ? `${d.location} ${d.summary}` : d.summary;
 
 async function addComplaint(d) {
     const sv = () => firebase.firestore.FieldValue.serverTimestamp();
