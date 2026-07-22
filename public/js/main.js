@@ -202,7 +202,13 @@ registerActions({
     saveTodayDraft: () => today.saveTodayDraft(),
     fixTodayDraft: () => today.fixTodayDraft(),
     removeTodayDraftItem: (el) => today.removeTodayDraftItem(el),
+    editTodayDraftItem: (el) => today.editTodayDraftItem(el),
+    commitTodayDraftItem: () => today.commitTodayDraftItem(),
     resolveTodayComplaint: (el) => today.resolveTodayComplaint(el),
+    editSavedItem: (el) => today.editSavedItem(el),
+    deleteSavedItem: (el) => today.deleteSavedItem(el),
+    chooseTodayTarget: (el) => today.chooseTodayTarget(el),
+    cancelTodayPending: () => today.cancelTodayPending(),
     // 분쟁 도우미
     toggleDisputeChat: () => dispute.toggleDisputeChat(),
     sendDisputeMsg: () => dispute.sendDisputeMsg(),

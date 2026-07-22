@@ -11,13 +11,24 @@ import { getTodayStr } from '../utils/date.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText } from '../api/gemini.js';
 
-state.todayMsgs = [];        // {role:'user'|'ai', content}
+state.todayMsgs = [];        // {role:'user'|'ai', content} | {role:'saved', head, keys} | {role:'choose', keys}
 state.todayDrafts = [];      // [{kind, summary, location, category, date}] — 한 입력이 여러 건일 수 있음
 state.todayDraftRaw = '';    // 이 초안들을 만든 원문 (고치기용)
 state.todayBusy = false;     // 추출 or 저장 중
 state.todayComplaints = [];  // 미해결 민원
 state.todaySafety = [];      // 미완료 점검
 state.todayApprovalCount = 0;
+// ── 말로 수정/삭제용 세션 맥락 ──
+// todayRecent: 이번 세션에 저장(또는 후보로 떠오른) 항목의 앵커 스택. 새로고침 시 휘발 —
+//   그 전 것은 "탭에서 직접"으로 안내 (원거리 텍스트 매칭이 오삭제 최대 위험이라 의도적 제한)
+state.todayRecent = [];      // [{k, kind:'일지'|'민원', id?, logDate?, line, date, deleted?}]
+state.todayPending = null;   // 수정 대기 앵커 — 다음 입력을 교체 내용으로 소비
+state.todayChoose = null;    // 후보 2건+ 선택 대기 {op, newText}
+state.todayDraftEditIdx = null; // 초안 항목 인라인 편집 중인 인덱스
+
+let anchorSeq = 0;
+const mkAnchor = (o) => { const a = { ...o, k: 'a' + (++anchorSeq) }; state.todayRecent.unshift(a); return a; };
+const findAnchor = (k) => state.todayRecent.find(a => a.k === k);
 
 // ── 날짜 유틸 ────────────────────────────────────
 function pad2(n) { return String(n).padStart(2, '0'); }
@@ -43,21 +54,63 @@ function dateLabel(dateStr) {
 function renderThread() {
     const thread = document.getElementById('todayThread');
     if (!thread) return;
-    const parts = state.todayMsgs.map(m =>
-        m.role === 'user'
-            ? html`<div class="tdy-b me">${m.content}</div>`
-            : html`<div class="tdy-b ai">${m.content}</div>`
-    );
+    const parts = state.todayMsgs.map(m => {
+        if (m.role === 'user') return html`<div class="tdy-b me">${m.content}</div>`;
+        if (m.role === 'saved') {
+            // 방금 저장한 항목 카드 — [수정]/[삭제] 1탭 버튼 (대상이 명시적이라 오인식 없음)
+            const rows = m.keys.map(k => {
+                const a = findAnchor(k);
+                if (!a) return '';
+                return html`<div class="tdy-sv-row${a.deleted ? ' del' : ''}">
+                    <span class="tdy-chip">${a.kind}</span>
+                    <span class="tdy-sv-line">${a.line}</span>
+                    ${a.deleted
+                        ? html`<span class="tdy-sv-gone">삭제됨</span>`
+                        : html`<span class="tdy-sv-btns">
+                            <button type="button" data-action="editSavedItem" data-k="${a.k}">수정</button>
+                            <button type="button" data-action="deleteSavedItem" data-k="${a.k}">삭제</button>
+                          </span>`}
+                </div>`;
+            });
+            return html`<div class="tdy-draft tdy-savedcard"><div class="tdy-draft-hd">${m.head}</div>${rows}</div>`;
+        }
+        if (m.role === 'choose') {
+            if (m.done) return html`<div class="tdy-b ai tdy-donemsg">(지난 요청이에요)</div>`;
+            // 후보 2건+ — 자동선택 금지, 탭으로만 진행 (확인창 반사탭 방어)
+            const rows = m.keys.map(k => {
+                const a = findAnchor(k);
+                if (!a || a.deleted) return '';
+                return html`<button type="button" class="tdy-choose-btn" data-action="chooseTodayTarget" data-k="${a.k}">
+                    <span class="tdy-chip">${a.kind}</span> ${a.line}</button>`;
+            });
+            return html`<div class="tdy-draft"><div class="tdy-draft-hd">어느 것을 말씀하시는 거예요? 눌러서 골라 주세요.</div>${rows}</div>`;
+        }
+        return html`<div class="tdy-b ai">${m.content}</div>`;
+    });
+    if (state.todayPending) {
+        parts.push(html`<div class="tdy-pending">
+            <div>✏️ 고치는 중: <b>${state.todayPending.line}</b></div>
+            <div class="tdy-pending-hint">아래에 새 내용을 적어 보내면 바뀌어요.
+                <button type="button" data-action="cancelTodayPending">취소</button></div>
+        </div>`);
+    }
     if (state.todayDrafts.length) {
         const n = state.todayDrafts.length;
         const items = state.todayDrafts.map((d, i) => html`<div class="tdy-item">
-            ${n > 1 ? html`<button type="button" class="tdy-item-x" data-action="removeTodayDraftItem" data-idx="${i}" aria-label="이 항목 빼기">✕</button>` : ''}
+            <span class="tdy-item-acts">
+                <button type="button" class="tdy-item-edit" data-action="editTodayDraftItem" data-idx="${i}" aria-label="이 항목 고치기">✏️</button>
+                ${n > 1 ? html`<button type="button" class="tdy-item-x" data-action="removeTodayDraftItem" data-idx="${i}" aria-label="이 항목 빼기">✕</button>` : ''}
+            </span>
             <table>
                 <tr><th>날짜</th><td class="${diffFromToday(d.date) !== 0 ? 'tdy-date-past' : ''}">${dateLabel(d.date)}</td></tr>
                 <tr><th>구분</th><td><span class="tdy-chip">${d.kind}${d.category ? ' · ' + d.category : ''}</span></td></tr>
                 ${d.location ? html`<tr><th>위치</th><td>${d.location}</td></tr>` : ''}
-                <tr><th>내용</th><td>${d.summary}</td></tr>
+                ${state.todayDraftEditIdx === i
+                    ? html`<tr><th>내용</th><td><textarea class="tdy-item-editta" rows="2">${d.summary}</textarea>
+                        <button type="button" class="tdy-item-ok" data-action="commitTodayDraftItem">확인</button></td></tr>`
+                    : html`<tr><th>내용</th><td>${d.summary}</td></tr>`}
             </table>
+            ${d.ask ? html`<div class="tdy-ask">❓ ${d.ask} 다르면 ✏️로 고쳐 주세요.</div>` : ''}
         </div>`);
         // 여러 건이면 몇 건인지 알려 준다 — AI가 한 문장을 쪼갠 것이므로 사용자가 검토하고 저장
         const head = n > 1 ? `${n}건으로 나눴어요` : (state.todayDrafts[0].kind === '민원' ? '민원 접수 초안을 만들었어요' : '일지 초안을 만들었어요');
@@ -81,19 +134,33 @@ function renderThread() {
 
 // ── 기록: 추출 ───────────────────────────────────
 // 한 번에 여러 건을 말할 수 있으므로 items 배열로 받는다 (누수 확인 + 주차등록 = 2건).
+// op 분류를 얹어 "저장해줘/그거 지워/바꿔줘" 같은 명령을 새 기록과 구분한다.
+// 정규식 게이트를 쓰지 않는 이유: "502호 형광등 갈아줌" 류가 명령으로 오분류되면 기록이
+// 조용히 유실된다. LLM 분류는 실패해도 op:add 초안으로 강등되어 무해.
 async function extractDraft(text) {
     const prompt = `당신은 건물 관리소장의 업무일지 비서다. 아래 입력을 분석해 JSON만 출력하라.
-소장은 한 번에 여러 건을 말할 수 있다. 서로 다른 일이면 각각 나눠라(예: "옥상 누수 확인했고 203호 주차등록 해줬어" → 2건). 같은 일의 부연 설명이면 합쳐라.
-{"items":[{"kind":"일지"|"민원","summary":"개조식 한 줄(존댓말 금지, ~함/~완료/~예정 꼴)","location":"장소·호수(없으면 빈문자열)","category":"누수/전기/배수/소방/승강기/주차/소음/청소/기타 중 하나","dateOffset":0,"dateISO":null}]}
+입력은 넷 중 하나다:
+1) 새 업무·민원 서술 → {"op":"add","items":[항목,...]}
+2) 새 사실 없이 저장하라는 말만(예: "저장해줘","이대로 저장","위에 거랑 연결해서 저장해줘") → {"op":"save"}
+3) 이미 저장한 것을 고치라는 말(예: "아까 507호 거 누수 아니고 결로로 바꿔줘") → {"op":"edit","ref":"대상을 가리키는 말(호수·장소·키워드만)","newText":"바꿀 내용 개조식 한 줄(새 내용을 말 안 했으면 빈문자열)"}
+4) 이미 저장한 것을 지우라는 말(예: "아까 그거 지워","507호 민원 삭제해줘") → {"op":"delete","ref":"대상을 가리키는 말"}
+항목 = {"kind":"일지"|"민원","summary":"개조식 한 줄(존댓말 금지, ~함/~완료/~예정 꼴)","location":"장소·호수(없으면 빈문자열)","category":"누수/전기/배수/소방/승강기/주차/소음/청소/기타 중 하나","dateOffset":0,"dateISO":null,"ask":"소장에게 확인할 짧은 질문 한 문장(중의적 구절을 원문대로 남겼을 때만, 그 외엔 빈문자열)"}
 규칙:
-- 민원 = 입주민·세입자·상가가 불편이나 요구를 제기한 건. 소장이 스스로 한 작업은 일지.
+- 서술과 "저장해줘"가 한 입력에 섞이면 op는 "add"로 하고, 저장 명령 문구는 items의 summary에 절대 넣지 말 것.
+- 소장은 한 번에 여러 건을 말할 수 있다. 서로 다른 일이면 각각 나눠라(예: "옥상 누수 확인했고 203호 주차등록 해줬어" → 2건). 같은 일의 부연 설명이면 합쳐라.
+- 민원 = 입주민·세입자·상가가 먼저 불편이나 요구를 제기해 접수된 건("~민원 들어옴", "~해달라고 함"). 소장이 스스로 한 일(통화·전달·점검·수리·수납·검색)은 상대가 세입자·소유주·업체여도 전부 일지다. 예: "213호 소유주와 세입자에게 미납 관리비 건으로 통화함" → 일지, "조경업체 사장과 화단 건으로 통화함" → 일지, "507호에서 천정 누수 민원 들어옴" → 민원.
 - 각 건마다 날짜를 따로 판단: "어제"면 dateOffset -1, "그저께"면 -2, 그 외 오늘이면 0. "7월 10일"처럼 명시하면 dateISO에 "2026-07-10" 형식으로(없으면 null).
 - summary에 날짜 표현("어제" 등)이나 위치(호수·장소)를 넣지 말 것 — 위치는 location 필드에만. summary는 무엇을 했는지 행동만 적어라.
-- 애매하면 나누지 말고 한 건으로 둘 것(과하게 쪼개지 말 것).
+- 다듬되 뜻은 바꾸지 말 것: 원문에 없는 사실을 만들어 넣지 말 것. 특히 여러 뜻으로 읽히는 구절은 한쪽으로 확정하지 말고 그 구절만 원문 표현 그대로 둘 것. 예: "소유주와 세입자 관리비 미납건으로 통화했어"는 통화 상대가 소유주 한쪽인지 둘 다인지 원문이 애매하므로 "소유주 및 세입자 대상 통화"로 확정하지 말고 "소유주와 세입자 관리비 미납건 통화 완료"처럼 애매함을 유지하고, 그 항목의 ask에 "통화 상대가 소유주 한 분인가요, 세입자도 포함인가요?"처럼 짧은 확인 질문을 넣어라. 뜻이 분명한 항목은 ask를 반드시 빈문자열로(사소한 것까지 묻지 말 것).
+- 애매하면 나누지 말고 한 건으로 둘 것(과하게 쪼개지 말 것). 수정/삭제인지 애매하면 "add"로 둘 것(기록이 남는 쪽이 안전).
 입력: ${text}`;
     // 모델·키는 서버(functions/gemini.js)가 쥔다. maxOutputTokens는 서버 기본값(8192).
     const raw = await geminiText({ prompt, temperature: 0, json: true });
     const parsed = JSON.parse(raw);
+    const op = ['save', 'edit', 'delete'].includes(parsed?.op) ? parsed.op : 'add';
+    if (op !== 'add') {
+        return { op, ref: String(parsed?.ref || '').trim(), newText: String(parsed?.newText || '').trim(), items: [] };
+    }
     // 모델이 {items:[...]} / 배열 그대로 [...] / 단일 객체 {...} 중 무엇을 줘도 배열로 정규화
     const items = Array.isArray(parsed) ? parsed
         : Array.isArray(parsed?.items) ? parsed.items
@@ -101,7 +168,7 @@ async function extractDraft(text) {
         : [];
     const valid = items.filter(x => x && typeof x.summary === 'string' && x.summary.trim());
     if (!valid.length) throw new Error('empty items');
-    return valid;
+    return { op: 'add', ref: '', newText: '', items: valid };
 }
 
 // 추출 항목(dateOffset/dateISO 포함) → 저장용 draft(확정 date)로 정규화
@@ -114,6 +181,7 @@ function toDraft(x) {
         summary: String(x.summary).trim().slice(0, 300),
         location: String(x.location || '').trim().slice(0, 40),
         category: String(x.category || '').trim().slice(0, 12),
+        ask: String(x.ask || '').trim().slice(0, 120), // 중의성 확인 질문 — 초안 카드 힌트로만 쓰고 저장 안 함
         date,
     };
 }
@@ -125,21 +193,74 @@ export async function sendTodayMsg() {
     input.value = '';
     autoGrow();
     state.todayMsgs.push({ role: 'user', content: text });
-    state.todayDrafts = []; // 새 입력이 오면 이전 미저장 초안은 대체
-    state.todayDraftRaw = text;
-    state.todayBusy = true;
-    renderThread();
 
-    let items;
-    try {
-        items = await extractDraft(text);
-    } catch (e) {
-        // 추출 실패 → 원문 그대로 한 건 (무중단 강등: AI가 죽어도 기록은 남는다)
-        console.warn('간편기록 추출 폴백:', String(e).slice(0, 120));
-        items = [{ kind: '일지', summary: text, location: '', category: '', dateOffset: 0, dateISO: null }];
+    // ① 수정 대기 중이면 이 입력은 교체 내용 (취소어면 취소) — 추출 안 거침
+    if (state.todayPending) {
+        const a = state.todayPending;
+        state.todayPending = null;
+        if (/^(아니|취소|됐어|그만|냅둬|놔둬|말아|안\s*할|하지\s*마|그냥\s*둬)/.test(text)) {
+            state.todayMsgs.push({ role: 'ai', content: '수정을 취소했어요.' });
+            renderThread();
+            return;
+        }
+        await applyEdit(a, text, false); // 버튼/선택으로 대상을 이미 확정 → 확인창 생략
+        return;
     }
-    state.todayDrafts = items.map(toDraft);
+    state.todayChoose = null; // 새 입력이 오면 이전 후보 선택은 무효
+    expireChooseCards();      // 지난 카드 버튼도 비활성 — 나중 명령의 op와 꼬이는 것 방지
+
+    state.todayBusy = true;
+    renderThread(); // ★초안은 여기서 안 버림 — 명령이면 기존 초안 유지 (실사용 초안유실 사고 방지)
+
+    let ex;
+    try {
+        ex = await extractDraft(text);
+    } catch (e) {
+        // 추출 실패 → 원문 그대로 한 건 (무중단 강등: AI가 죽어도 기록은 남는다. 파괴 동작은 절대 안 함)
+        console.warn('간편기록 추출 폴백:', String(e).slice(0, 120));
+        ex = { op: 'add', ref: '', newText: '', items: [{ kind: '일지', summary: text, location: '', category: '', dateOffset: 0, dateISO: null }] };
+    }
     state.todayBusy = false;
+
+    if (ex.op === 'save') {
+        if (state.todayDrafts.length) { renderThread(); saveTodayDraft(); }
+        else {
+            state.todayMsgs.push({ role: 'ai', content: '저장할 초안이 없어요. 방금 하신 말씀이 이미 저장됐다면 그대로 두시면 돼요.' });
+            renderThread();
+        }
+        return;
+    }
+
+    if (ex.op === 'edit' || ex.op === 'delete') {
+        const cands = matchCandidates(ex.ref);
+        if (!cands.length) {
+            state.todayMsgs.push({ role: 'ai', content: (ex.ref ? `"${ex.ref}"에 해당하는 ` : '') + '최근 기록을 찾지 못했어요. 이 화면에서는 오늘 저장한 것만 고칠 수 있어요 — 그 전 것은 업무 기록·민원 탭에서 직접 고쳐 주세요.' });
+            renderThread();
+            return;
+        }
+        if (cands.length === 1) { startCommand(ex.op, cands[0], ex.newText); return; }
+        // 2건 이상 → 자동선택 금지, 탭으로 고르게 (오삭제 방지의 핵심)
+        state.todayChoose = { op: ex.op, newText: ex.newText };
+        state.todayMsgs.push({ role: 'choose', keys: cands.slice(0, 4).map(a => a.k) });
+        renderThread();
+        return;
+    }
+
+    // add — 이제서야 이전 미저장 초안을 대체
+    state.todayDrafts = ex.items.map(toDraft);
+    state.todayDraftRaw = text;
+    state.todayDraftEditIdx = null;
+    renderThread();
+}
+
+// 대상 1건 확정 후 명령 실행 분기 (음성 1건 매칭·후보 선택 공용)
+function startCommand(op, a, newText) {
+    if (op === 'delete') { applyDelete(a); return; }
+    if (newText) { applyEdit(a, newText, true); return; } // 대상을 AI가 추론 → 바꾸기 전 확인
+    // 새 내용을 안 말함 → 수정 대기 모드 (입력창에 현재 내용을 채워 그 자리에서 고치게)
+    state.todayPending = a;
+    const input = document.getElementById('todayInput');
+    if (input) { input.value = a.line; autoGrow(); input.focus(); }
     renderThread();
 }
 
@@ -147,11 +268,42 @@ export async function sendTodayMsg() {
 export function removeTodayDraftItem(el) {
     const i = Number(el.dataset.idx);
     if (Number.isInteger(i)) state.todayDrafts.splice(i, 1);
+    state.todayDraftEditIdx = null; // 인덱스가 밀리므로 편집 중이던 칸은 닫는다
+    renderThread();
+}
+
+// ✏️ → 그 항목의 내용만 그 자리에서 고치기 (전체 다시 말하기 부담 제거)
+export function editTodayDraftItem(el) {
+    if (state.todayBusy) return;
+    state.todayDraftEditIdx = Number(el.dataset.idx);
+    renderThread();
+    const ta = document.querySelector('.tdy-item-editta');
+    if (ta) {
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+        // renderThread가 innerHTML로 다시 그리므로 리스너는 열 때마다 새로 단다 (Enter=확인, IME 조합 무시)
+        ta.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+                e.preventDefault();
+                commitTodayDraftItem();
+            }
+        });
+    }
+}
+export function commitTodayDraftItem() {
+    const ta = document.querySelector('.tdy-item-editta');
+    const i = state.todayDraftEditIdx;
+    if (ta && i != null && state.todayDrafts[i]) {
+        const v = ta.value.trim();
+        if (v) state.todayDrafts[i].summary = v.slice(0, 300); // 비우면 원래 내용 유지
+    }
+    state.todayDraftEditIdx = null;
     renderThread();
 }
 
 export function fixTodayDraft() {
     if (!state.todayDrafts.length) return;
+    state.todayPending = null; // 고치기는 초안 재작성 의도 — 수정 대기가 입력을 가로채면 안 됨
     const input = document.getElementById('todayInput');
     if (input) { input.value = state.todayDraftRaw; autoGrow(); input.focus(); }
     state.todayDrafts = [];
@@ -166,11 +318,13 @@ const lineOf = (d) => (d.location && !d.summary.includes(d.location)) ? `${d.loc
 async function addComplaint(d) {
     const sv = () => firebase.firestore.FieldValue.serverTimestamp();
     const content = lineOf(d);
-    await aptCol('complaints').add({
+    const docRef = await aptCol('complaints').add({
         date: d.date, title: content.split('\n')[0].substring(0, 80), content,
-        status: '처리중', memo: '', subjectType: 'tenant', subjectMain: '', subjectSub: '',
+        status: '처리중', memo: '', subjectType: '', subjectMain: '', subjectSub: '',
         tags: [], photos: [], createdAt: sv(), updatedAt: sv(),
     });
+    // 문서 ID를 앵커로 남긴다 — "아까 507호 거 지워" 참조해소용
+    return mkAnchor({ kind: '민원', id: docRef.id, line: content, date: d.date });
 }
 
 // 같은 날짜의 일지 여러 줄은 그 날짜 문서 하나에 모아서 한 번에 append (날짜당 1문서 유지 → 모아보기 통합)
@@ -187,25 +341,35 @@ async function appendLogLines(date, lines) {
 }
 
 export async function saveTodayDraft() {
+    // 편집 칸이 열린 채 저장을 누르면 쓰던 내용부터 반영 (조용한 유실 방지)
+    if (state.todayDraftEditIdx != null) commitTodayDraftItem();
     const drafts = state.todayDrafts;
     if (!drafts.length || state.todayBusy) return;
     const doSave = async () => {
         state.todayBusy = true;
         renderThread();
         try {
-            // 민원은 건별 add, 일지는 날짜별로 묶어 append
+            // 민원은 건별 add, 일지는 날짜별로 묶어 append. 저장 성공한 것만 앵커로 남긴다.
+            const savedAnchors = [];
             const logsByDate = new Map();
             for (const d of drafts) {
-                if (d.kind === '민원') await addComplaint(d);
+                if (d.kind === '민원') savedAnchors.push(await addComplaint(d));
                 else (logsByDate.get(d.date) || logsByDate.set(d.date, []).get(d.date)).push(lineOf(d));
             }
-            for (const [date, lines] of logsByDate) await appendLogLines(date, lines);
+            for (const [date, lines] of logsByDate) {
+                await appendLogLines(date, lines);
+                // 폴백 저장 등으로 한 draft가 여러 줄일 수 있음 — 실제 저장 줄 단위로 앵커
+                // (통짜 앵커면 findLogLine이 못 찾아 수정/삭제 버튼이 죽는다)
+                for (const raw of lines) for (const line of raw.split('\n').filter(s => s.trim())) {
+                    savedAnchors.push(mkAnchor({ kind: '일지', logDate: date, line, date }));
+                }
+            }
 
             const nComp = drafts.filter(d => d.kind === '민원').length;
             const nLog = drafts.length - nComp;
             const msg = [nLog && `일지 ${nLog}건`, nComp && `민원 ${nComp}건`].filter(Boolean).join(' · ');
             state.todayDrafts = [];
-            state.todayMsgs.push({ role: 'ai', content: `${msg} 저장했어요.` });
+            state.todayMsgs.push({ role: 'saved', head: `${msg} 저장했어요.`, keys: savedAnchors.map(a => a.k) });
             uiToast('저장되었습니다.');
         } catch (e) {
             console.error('간편기록 저장 오류:', e);
@@ -220,6 +384,142 @@ export async function saveTodayDraft() {
     const oldest = drafts.reduce((a, d) => Math.min(a, diffFromToday(d.date)), 0);
     if (oldest < -2) uiConfirm('사흘 이상 지난 날짜가 포함되어 있어요. 그대로 저장할까요?', doSave);
     else doSave();
+}
+
+// ── 말로 수정/삭제 ───────────────────────────────
+const svNow = () => firebase.firestore.FieldValue.serverTimestamp();
+
+// 참조해소 후보 = 이번 세션 저장분(todayRecent)만.
+// 세션 밖 민원(민원탭에서 작성된 장문·다건 문서)은 의도적으로 제외 — 앵커 line이 80자 제목뿐이라
+// 확인창이 제목만 보여준 채 본문 전체가 한 줄로 덮이거나 사진·메모째 삭제된다(리뷰 확정).
+// 그 전 것은 알림 카드(탭→완료)나 민원 탭에서 처리 — "오늘 저장한 것만" 안내문과 범위 일치.
+function candidateList() {
+    return state.todayRecent.filter(a => !a.deleted);
+}
+
+// ref("507호", "옥상 누수")의 토큰이 전부 들어간 항목 우선, 없으면 일부 일치로 완화.
+// ref가 비거나 지시대명사뿐이면("아까 그거") 최근 것 몇 개를 후보로 — 자동선택은 안 한다.
+function matchCandidates(ref) {
+    const cands = candidateList();
+    // "그거/아까/방금" 류는 본문과 매칭이 안 되므로 토큰에서 제거 (실측: 모델이 ref="그거"를 반환)
+    const toks = (ref || '').split(/\s+/).filter(Boolean)
+        .filter(t => !/^(그거|그것|저거|이거|이것|아까|방금|마지막|최근|항목|거|것|민원|일지|기록)$/.test(t));
+    if (!toks.length) return cands.slice(0, 4);
+    const all = cands.filter(a => toks.every(t => a.line.includes(t)));
+    return all.length ? all : cands.filter(a => toks.some(t => a.line.includes(t)));
+}
+
+// 일지 줄 찾기 — 정확히 같은 줄이 1개일 때만 성공.
+// 0개(NOT_FOUND)·2개 이상(DUP)이면 던진다: 텍스트 역매칭 오삭제가 최대 위험이라 탭으로 위임
+async function findLogLine(a) {
+    const snap = await aptCol('workLogs').where('date', '==', a.logDate).limit(1).get();
+    if (snap.empty) throw new Error('NOT_FOUND');
+    const doc = snap.docs[0];
+    const data = doc.data();
+    const lines = (data.content || '').split('\n');
+    const hits = lines.reduce((acc, s, i) => (s.trim() === a.line.trim() ? [...acc, i] : acc), []);
+    if (!hits.length) throw new Error('NOT_FOUND');
+    if (hits.length > 1) throw new Error('DUP');
+    return { doc, data, lines, idx: hits[0] };
+}
+
+const CMD_ERR = {
+    NOT_FOUND: '그 기록을 찾지 못했어요. 이미 지워졌거나 다른 화면에서 고쳐진 것 같아요. 업무 기록 탭에서 확인해 주세요.',
+    DUP: '같은 내용이 두 줄 이상 있어요. 헷갈리지 않게 업무 기록 탭에서 직접 고쳐 주세요.',
+};
+
+async function applyEdit(a, newText, confirmFirst) {
+    const run = async () => {
+        state.todayBusy = true;
+        renderThread();
+        try {
+            if (a.kind === '민원') {
+                await aptCol('complaints').doc(a.id).update({
+                    content: newText, title: newText.split('\n')[0].substring(0, 80), updatedAt: svNow(),
+                });
+            } else {
+                const { doc, lines, idx } = await findLogLine(a);
+                lines[idx] = newText;
+                await doc.ref.update({ content: lines.join('\n'), timestamp: svNow() });
+            }
+            a.line = newText;
+            state.todayMsgs.push({ role: 'ai', content: '고쳤어요.' });
+            uiToast('수정되었습니다.');
+        } catch (e) {
+            console.error('간편기록 수정 오류:', e);
+            state.todayMsgs.push({ role: 'ai', content: CMD_ERR[e.message] || '수정에 실패했어요. 잠시 후 다시 시도해주세요.' });
+        } finally {
+            state.todayBusy = false;
+            renderThread();
+            renderTodayFeed();
+        }
+    };
+    if (confirmFirst) uiConfirm(`"${escHtml(a.line)}"<br>↓<br>"${escHtml(newText)}"<br>이렇게 바꿀까요?`, run);
+    else run();
+}
+
+function applyDelete(a) {
+    // 지울 그 문장을 그대로 보여주고 확인 — 파괴 동작의 유일한 관문
+    uiConfirm(`"${escHtml(a.line)}"<br>이 ${a.kind === '민원' ? '민원을' : '기록을'} 지울까요? 되돌릴 수 없어요.`, async () => {
+        state.todayBusy = true;
+        renderThread();
+        try {
+            if (a.kind === '민원') {
+                await aptCol('complaints').doc(a.id).delete();
+            } else {
+                const { doc, data, lines, idx } = await findLogLine(a);
+                lines.splice(idx, 1);
+                const rest = lines.join('\n');
+                if (rest.trim()) await doc.ref.update({ content: rest, timestamp: svNow() });
+                // 마지막 줄이어도 사진·태그가 있으면 문서는 남긴다 (동반 소실 방지)
+                else if ((data.workPhotos || []).length || (data.tags || []).length) await doc.ref.update({ content: '', timestamp: svNow() });
+                else await doc.ref.delete();
+            }
+            a.deleted = true;
+            // 같은 항목이 수정 대기 중이었다면 해제 (유령 배너 → 다음 입력이 NOT_FOUND로 새는 것 방지)
+            if (state.todayPending && state.todayPending.k === a.k) state.todayPending = null;
+            state.todayMsgs.push({ role: 'ai', content: '지웠어요.' });
+            uiToast('삭제되었습니다.');
+        } catch (e) {
+            console.error('간편기록 삭제 오류:', e);
+            state.todayMsgs.push({ role: 'ai', content: CMD_ERR[e.message] || '삭제에 실패했어요. 잠시 후 다시 시도해주세요.' });
+        } finally {
+            state.todayBusy = false;
+            renderThread();
+            renderTodayFeed();
+        }
+    });
+}
+
+// 저장 카드의 [수정]/[삭제] 버튼 — 대상이 명시적이라 참조해소 불필요
+export function editSavedItem(el) {
+    const a = findAnchor(el.dataset.k);
+    if (!a || a.deleted || state.todayBusy) return;
+    startCommand('edit', a, '');
+}
+export function deleteSavedItem(el) {
+    const a = findAnchor(el.dataset.k);
+    if (!a || a.deleted || state.todayBusy) return;
+    applyDelete(a);
+}
+// 후보 2건+에서 하나를 탭으로 선택
+export function chooseTodayTarget(el) {
+    const sel = state.todayChoose;
+    const a = findAnchor(el.dataset.k);
+    if (!sel || !a || a.deleted) { uiToast('이미 지난 요청이에요. 다시 말씀해 주세요.'); return; }
+    state.todayChoose = null;
+    expireChooseCards();
+    startCommand(sel.op, a, sel.newText);
+}
+// 후보 카드는 최신 1장만 유효 — 소비되거나 새 입력이 오면 지난 카드로 강등
+function expireChooseCards() {
+    state.todayMsgs.forEach(m => { if (m.role === 'choose') m.done = true; });
+}
+export function cancelTodayPending() {
+    state.todayPending = null;
+    const input = document.getElementById('todayInput');
+    if (input) { input.value = ''; autoGrow(); }
+    renderThread();
 }
 
 // 알림에서 민원 카드 탭 → 완료 처리 (확인창에 어느 민원인지 이름 표시 — 오조작 방지)

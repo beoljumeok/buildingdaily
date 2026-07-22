@@ -3513,12 +3513,34 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* 여러 건일 때 항목 카드 — 두 번째부터 구분선 */
 .tdy-item { position: relative; }
 .tdy-item + .tdy-item { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--ds-border); }
-.tdy-item-x {
-    position: absolute; top: 2px; right: 0; z-index: 1;
+.tdy-item-acts { position: absolute; top: 2px; right: 0; z-index: 1; display: flex; gap: 2px; }
+.tdy-item-x, .tdy-item-edit {
     width: 26px; height: 26px; border: none; border-radius: 7px;
     background: none; color: var(--ds-text-muted); font-size: 15px; cursor: pointer;
 }
+.tdy-item-edit { font-size: 13px; }
 .tdy-item-x:hover { background: var(--ds-chip); color: var(--danger); }
+.tdy-item-edit:hover { background: var(--ds-chip); color: var(--ds-text); }
+/* 초안 항목 인라인 편집 */
+.tdy-item-editta {
+    width: 100%; box-sizing: border-box; resize: none;
+    font-family: inherit; font-size: 15.5px; line-height: 1.45;
+    padding: 8px 10px;
+    border: 1.5px solid var(--primary); border-radius: 8px;
+    background: var(--ds-bg); color: var(--ds-text);
+}
+/* 중의성 확인 힌트 — 비차단, 무시해도 됨 */
+.tdy-ask {
+    margin-top: 7px; padding: 7px 10px;
+    background: var(--ds-chip); border-radius: 8px;
+    font-size: 13.5px; line-height: 1.5; color: var(--ds-text-sub);
+}
+.tdy-item-ok {
+    margin-top: 6px; min-height: 38px; padding: 0 16px;
+    border: none; border-radius: 8px;
+    background: var(--primary); color: #fff;
+    font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
 .tdy-draft table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
 .tdy-draft th { text-align: left; color: var(--ds-text-sub); font-weight: 600; padding: 5px 0; width: 60px; }
 .tdy-draft td { color: var(--ds-text); font-weight: 600; padding: 5px 0; }
@@ -3541,6 +3563,49 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
 }
 .tdy-fix:hover { background: var(--ds-surface-hov); color: var(--ds-text); }
+
+/* 저장 카드 — 항목별 [수정]/[삭제] */
+.tdy-sv-row { display: flex; align-items: center; gap: 8px; font-size: 15.5px; font-weight: 600; color: var(--ds-text); }
+.tdy-sv-row + .tdy-sv-row { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--ds-border); }
+.tdy-sv-row.del .tdy-sv-line { text-decoration: line-through; color: var(--ds-text-muted); }
+.tdy-sv-line { flex: 1; min-width: 0; line-height: 1.45; word-break: break-word; }
+.tdy-sv-gone { flex-shrink: 0; font-size: 13.5px; font-weight: 700; color: var(--ds-text-muted); }
+.tdy-sv-btns { display: flex; gap: 6px; flex-shrink: 0; }
+.tdy-sv-btns button {
+    min-height: 38px; padding: 0 12px;
+    border: 1px solid var(--ds-border); border-radius: 9px;
+    background: var(--ds-surface); color: var(--ds-text-sub);
+    font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.tdy-sv-btns button:hover { background: var(--ds-surface-hov); color: var(--ds-text); }
+
+/* 후보 선택 버튼 (2건+ 자동선택 금지 — 탭으로만) */
+.tdy-choose-btn {
+    display: block; width: 100%; text-align: left;
+    min-height: 46px; padding: 10px 12px; margin-top: 8px;
+    border: 1px solid var(--ds-border); border-radius: 10px;
+    background: var(--ds-bg); color: var(--ds-text);
+    font-family: inherit; font-size: 15.5px; font-weight: 600; line-height: 1.45; cursor: pointer;
+}
+.tdy-choose-btn:hover { border-color: var(--primary); background: var(--ds-surface-hov); }
+
+.tdy-donemsg { color: var(--ds-text-muted); font-size: 13.5px; }
+
+/* 수정 대기 배너 */
+.tdy-pending {
+    max-width: 94%;
+    background: var(--ds-surface);
+    border: 1.5px solid var(--primary); border-radius: 15px; border-bottom-left-radius: 5px;
+    padding: 12px 14px;
+    font-size: 15px; color: var(--ds-text); line-height: 1.5; word-break: break-word;
+}
+.tdy-pending-hint { margin-top: 6px; font-size: 13.5px; color: var(--ds-text-sub); }
+.tdy-pending-hint button {
+    min-height: 34px; padding: 0 12px; margin-left: 6px;
+    border: 1px solid var(--ds-border); border-radius: 8px;
+    background: var(--ds-surface); color: var(--ds-text-sub);
+    font-family: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
+}
 
 /* 입력줄 */
 .today-inbar {
