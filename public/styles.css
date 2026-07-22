@@ -3614,16 +3614,22 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
         font-size: 16.5px; font-weight: 700; color: var(--ds-text-sub); cursor: pointer;
     }
     .today-seg button.on { background: var(--ds-surface); color: var(--ds-text); box-shadow: 0 2px 8px rgba(15,23,42,.10); }
-    /* 모바일은 세그먼트로 한 패널씩 보므로 화면 높이 고정 해제 — 내용만큼 흐르게 */
-    #tabToday.active,
-    html[data-fontsize="large"]  #tabToday.active,
-    html[data-fontsize="xlarge"] #tabToday.active { height: auto; min-height: 0; display: block; }
-    .today-grid { display: block; }
-    .today-panel { border-radius: 14px; }
+    /* 모바일: 한 패널만 보이되 화면(탑바~탭바)을 채운다 → 기록칸 입력창이 바닥에 붙고 알림은 내부 스크롤.
+       main-content의 하단 패딩 92px(탭바 회피용)가 이 탭에선 패널을 위로 밀어 빈공간을 만들므로 제거하고,
+       패널이 직접 탭바 위까지 채운다. 117 = 탑바(52)+탭바(57)+여유(8), 실측 튜닝 */
+    body:has(#tabToday.tab-pane.active) .main-content { padding-bottom: 0; }
+    #tabToday.active { display: flex; flex-direction: column; height: calc(100dvh - 117px); min-height: 360px; }
+    html[data-fontsize="large"]  #tabToday.active { height: calc((100dvh - 117px) / 1.13); }
+    html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 117px) / 1.25); }
+    .today-grid { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .today-panel { border-radius: 14px; flex: 1; min-height: 0; } /* 보이는 패널이 남는 높이 채움 */
     .today-panel-hd { display: none; } /* 세그먼트가 제목 역할 */
     #tabToday[data-ttab="record"] .today-not { display: none; }
     #tabToday[data-ttab="notice"] .today-rec { display: none; }
-    .today-chat, .today-feed { min-height: 0; }
+    .today-chat, .today-feed { min-height: 0; } /* flex 안에서 내부 스크롤 허용 */
+    /* 기록 하위탭은 입력창이 우하단에 있어 분쟁 FAB와 전송버튼이 겹친다 → 기록 화면에서만 FAB 숨김
+       (알림 하위탭·다른 탭에선 FAB 유지) */
+    body:has(#tabToday.tab-pane.active[data-ttab="record"]) #dspFab { display: none; }
 }
 
 /* ── 사이드바 '전체 메뉴' 서랍 ─────────────────────────────
