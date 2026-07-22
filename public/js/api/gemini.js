@@ -13,9 +13,10 @@ const FN_URL = 'https://us-central1-buildingdaily-app.cloudfunctions.net/geminiT
  * @param {number} timeoutMs
  * @returns {Promise<string>} 모델 응답 텍스트 (실패 시 throw)
  */
-// timeout 45초 — 서버가 503이면 2초 뒤 1회 재시도하므로(functions/gemini.js) 그 재시도까지 담을 수 있어야 한다.
-// 30초로 끊으면 재시도가 끝나기 전에 클라이언트가 포기해 서버 비용만 쓰고 사용자는 실패를 본다.
-export async function geminiText(opts, timeoutMs = 45000) {
+// timeout 63초 — 서버 timeoutSeconds가 60초라, 그보다 짧게 끊으면 서버는 계속 돌며 과금하는데
+// 클라만 포기해 유료 호출을 버리게 된다. 서버 예산(60) + 네트워크 여유(3)로 맞춘다.
+// 서버 timeoutSeconds를 바꾸면 이 값도 그보다 크게 유지할 것.
+export async function geminiText(opts, timeoutMs = 63000) {
     const user = auth.currentUser;
     if (!user) throw new Error('로그인이 필요합니다.');
     const token = await user.getIdToken();

@@ -106,9 +106,10 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
           body: JSON.stringify(body),
         }
       );
-      data = await gen.json();
+      // 인프라 레벨 503은 HTML/빈 본문일 수 있어 json()이 throw → 재시도 판정 전에 죽지 않게 방어
+      data = await gen.json().catch(() => ({}));
       if (gen.ok || gen.status !== 503 || attempt >= 2) break;
-      // 재시도 대기 2초 — 클라이언트 타임아웃(45초) 안에 재시도까지 끝나야 의미가 있다
+      // 재시도 대기 2초 — 클라이언트 타임아웃(63초) 안에 재시도까지 끝나야 의미가 있다
       await new Promise((r) => setTimeout(r, 2000));
     }
     if (!gen.ok) throw new Error(`generate ${gen.status}: ${JSON.stringify(data).slice(0, 200)}`);

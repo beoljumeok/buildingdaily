@@ -6,7 +6,7 @@
 // ============================================
 import { state } from '../store.js';
 import { aptCol } from '../api/firebase.js';
-import { html, uiConfirm, uiToast } from '../utils/dom.js';
+import { html, escHtml, uiConfirm, uiToast } from '../utils/dom.js';
 import { getTodayStr } from '../utils/date.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText } from '../api/gemini.js';
@@ -227,14 +227,15 @@ export function resolveTodayComplaint(el) {
     const id = el.dataset.id;
     const title = el.dataset.title || '이 민원';
     if (!id) return;
-    uiConfirm(`"${title}"<br>이 민원을 완료 처리할까요?`, async () => {
+    // 제목은 사용자 입력이므로 반드시 escape — uiConfirm은 innerHTML로 넣는다(§3.1). <br>은 정적부라 유지
+    uiConfirm(`"${escHtml(title)}"<br>이 민원을 완료 처리할까요?`, async () => {
         try {
             await aptCol('complaints').doc(id).update({
                 status: '완료',
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
             });
             uiToast('완료 처리했습니다.');
-            // onSnapshot 구독이 목록을 자동 갱신하지만, 즉시 반영감을 위해 한 번 더 그린다
+            // 목록 갱신은 complaints onSnapshot 구독이 자동 처리한다
         } catch (e) {
             console.error('민원 완료 처리 오류:', e);
             uiToast('처리에 실패했어요. 잠시 후 다시 시도해주세요.', 'error');
