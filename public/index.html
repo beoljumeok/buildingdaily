@@ -991,8 +991,9 @@
 
                 <!-- 검색 + 태그 필터 -->
                 <div class="card" style="background:var(--bg); margin-bottom:20px; padding:16px 20px;">
-                    <input type="text" id="logSearchInput" placeholder="이 달 검색 (내용 · 민원 주체 · 태그)" style="width:100%; padding:11px 14px; border-radius:10px; border:1px solid var(--border); font-size:14px; box-sizing:border-box; margin-bottom:10px;">
-                    <div id="logTagFilterContainer" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; min-height:24px;"></div>
+                    <input type="text" id="logSearchInput" placeholder="이 달 검색 (내용 · 민원 주체)" style="width:100%; padding:11px 14px; border-radius:10px; border:1px solid var(--border); font-size:14px; box-sizing:border-box;">
+                    <!-- 태그 필터 숨김 — 실사용자 미사용. 되돌리려면 display:flex (인라인 style이라 hidden 속성 안 먹음 주의) -->
+                    <div id="logTagFilterContainer" style="display:none; gap:6px; flex-wrap:wrap; align-items:center; min-height:24px;"></div>
                 </div>
 
                 <div class="moa-2pane" style="display: grid; grid-template-columns: 2.2fr 1fr; gap: 20px;">

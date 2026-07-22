@@ -145,9 +145,8 @@ function renderJournalRecent() {
     const items = all.slice(0, limit);
     const rows = items.map(d => {
         const summary = (d.content || '').split('\n').filter(Boolean).slice(0, 2).join(' ').substring(0, 80);
-        const tags = Array.isArray(d.tags) ? d.tags.slice(0, 1) : [];
         const dateLabel = formatRecentDate(d.date || '');
-        const tagChip = tags.length ? html`<span class="record-recent-chip">${tags[0]}</span>` : '';
+        const tagChip = ''; // 태그 숨김 — 실사용자 미사용 (데이터는 보존, 되돌리려면 f0298e2 이전 렌더 복원)
         return html`<div class="record-recent-row">
             <div class="record-recent-date">${dateLabel}</div>
             <div class="record-recent-summary">${summary}</div>
@@ -233,7 +232,7 @@ function renderLogsFiltered() {
                 html`<img src="${p}" style="width:90px; height:90px; object-fit:cover; margin-right:8px; border-radius:10px; cursor:pointer; border:1px solid var(--border);" data-action="openImageViewer">`
             );
 
-            const tagHtml = renderTagChipsReadonly(data.tags || []);
+            const tagHtml = ''; // 태그 숨김 — 실사용자 미사용 (renderTagChipsReadonly(data.tags) 복원하면 재노출)
 
             // 4줄 초과 시 접기 (입력 화면의 하이픈 오버레이와 동일하게 줄마다 "— " 표시)
             const lines = (data.content || '').split('\n').map(addLogHyphen);
