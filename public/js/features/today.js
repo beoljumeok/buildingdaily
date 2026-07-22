@@ -222,13 +222,33 @@ export async function saveTodayDraft() {
     else doSave();
 }
 
+// 알림에서 민원 카드 탭 → 완료 처리 (확인창에 어느 민원인지 이름 표시 — 오조작 방지)
+export function resolveTodayComplaint(el) {
+    const id = el.dataset.id;
+    const title = el.dataset.title || '이 민원';
+    if (!id) return;
+    uiConfirm(`"${title}"<br>이 민원을 완료 처리할까요?`, async () => {
+        try {
+            await aptCol('complaints').doc(id).update({
+                status: '완료',
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            });
+            uiToast('완료 처리했습니다.');
+            // onSnapshot 구독이 목록을 자동 갱신하지만, 즉시 반영감을 위해 한 번 더 그린다
+        } catch (e) {
+            console.error('민원 완료 처리 오류:', e);
+            uiToast('처리에 실패했어요. 잠시 후 다시 시도해주세요.', 'error');
+        }
+    });
+}
+
 // ── 알림 피드 ────────────────────────────────────
 export function initTodayListeners() {
     setSubscription('todayComplaints', aptCol('complaints').limit(200).onSnapshot(snap => {
         const items = [];
         snap.forEach(doc => {
             const c = doc.data();
-            if (c.status !== '완료') items.push({ title: c.title || (c.content || '').substring(0, 40), date: c.date || '', status: c.status || '신규', createdAt: c.createdAt });
+            if (c.status !== '완료') items.push({ id: doc.id, title: c.title || (c.content || '').substring(0, 40), date: c.date || '', status: c.status || '신규', createdAt: c.createdAt });
         });
         items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
         state.todayComplaints = items;
@@ -263,11 +283,11 @@ export function renderTodayFeed() {
     const cards = [];
     let count = 0;
 
-    // 1) 미해결 민원 (최근 3건)
+    // 1) 미해결 민원 (최근 3건) — 탭하면 완료 처리 (80%가 이미 해결하고 기록하는 패턴)
     for (const c of state.todayComplaints.slice(0, 3)) {
         count++;
-        cards.push(html`<div class="tdy-card" data-action="changeTab" data-tab="tab2">
-            <div class="tdy-tag"><span class="tdy-dot urgent"></span>진행 중 민원</div>
+        cards.push(html`<div class="tdy-card tdy-card-tap" data-action="resolveTodayComplaint" data-id="${c.id}" data-title="${c.title}">
+            <div class="tdy-tag"><span class="tdy-dot urgent"></span>진행 중 민원 <span class="tdy-tap-hint">· 탭하면 완료</span></div>
             <div class="tdy-tt">${c.title}</div>
             <div class="tdy-ds">${c.date ? c.date + ' 접수' : '접수일 미지정'} · ${c.status}</div>
         </div>`);

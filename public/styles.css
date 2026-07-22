@@ -3580,6 +3580,9 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy-card:hover { background: var(--ds-surface-hov); }
 .tdy-card.tdy-quiet { cursor: default; }
 .tdy-card.tdy-quiet:hover { background: var(--ds-surface); }
+/* 탭하면 완료되는 민원 카드 — hover 시 초록 테두리로 "완료" 어포던스 */
+.tdy-card-tap:hover { border-color: var(--success); }
+.tdy-tap-hint { color: var(--ds-text-muted); font-weight: 600; }
 .tdy-tag {
     display: flex; align-items: center; gap: 6px;
     font-size: 12.5px; font-weight: 700; color: var(--ds-text-sub);
