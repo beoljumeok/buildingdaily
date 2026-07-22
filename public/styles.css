@@ -3513,12 +3513,14 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* 여러 건일 때 항목 카드 — 두 번째부터 구분선 */
 .tdy-item { position: relative; }
 .tdy-item + .tdy-item { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--ds-border); }
-.tdy-item-acts { position: absolute; top: 2px; right: 0; z-index: 1; display: flex; gap: 2px; }
+.tdy-item-acts { position: absolute; top: 2px; right: 0; z-index: 1; display: flex; gap: 6px; }
+/* 테두리 있는 둥근 사각 버튼 + 모노톤 선 아이콘 (이모지 금지) */
 .tdy-item-x, .tdy-item-edit {
-    width: 26px; height: 26px; border: none; border-radius: 7px;
-    background: none; color: var(--ds-text-muted); font-size: 15px; cursor: pointer;
+    width: 32px; height: 32px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--ds-border); border-radius: 9px;
+    background: var(--ds-surface); color: var(--ds-text-sub); cursor: pointer;
 }
-.tdy-item-edit { font-size: 13px; }
 .tdy-item-x:hover { background: var(--ds-chip); color: var(--danger); }
 .tdy-item-edit:hover { background: var(--ds-chip); color: var(--ds-text); }
 /* 초안 항목 인라인 편집 */

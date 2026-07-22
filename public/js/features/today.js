@@ -89,7 +89,7 @@ function renderThread() {
     });
     if (state.todayPending) {
         parts.push(html`<div class="tdy-pending">
-            <div>✏️ 고치는 중: <b>${state.todayPending.line}</b></div>
+            <div>고치는 중: <b>${state.todayPending.line}</b></div>
             <div class="tdy-pending-hint">아래에 새 내용을 적어 보내면 바뀌어요.
                 <button type="button" data-action="cancelTodayPending">취소</button></div>
         </div>`);
@@ -98,8 +98,8 @@ function renderThread() {
         const n = state.todayDrafts.length;
         const items = state.todayDrafts.map((d, i) => html`<div class="tdy-item">
             <span class="tdy-item-acts">
-                <button type="button" class="tdy-item-edit" data-action="editTodayDraftItem" data-idx="${i}" aria-label="이 항목 고치기">✏️</button>
-                ${n > 1 ? html`<button type="button" class="tdy-item-x" data-action="removeTodayDraftItem" data-idx="${i}" aria-label="이 항목 빼기">✕</button>` : ''}
+                <button type="button" class="tdy-item-edit" data-action="editTodayDraftItem" data-idx="${i}" aria-label="이 항목 고치기">${html.raw('<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>')}</button>
+                ${n > 1 ? html`<button type="button" class="tdy-item-x" data-action="removeTodayDraftItem" data-idx="${i}" aria-label="이 항목 빼기">${html.raw('<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>')}</button>` : ''}
             </span>
             <table>
                 <tr><th>날짜</th><td class="${diffFromToday(d.date) !== 0 ? 'tdy-date-past' : ''}">${dateLabel(d.date)}</td></tr>
@@ -110,7 +110,7 @@ function renderThread() {
                         <button type="button" class="tdy-item-ok" data-action="commitTodayDraftItem">확인</button></td></tr>`
                     : html`<tr><th>내용</th><td>${d.summary}</td></tr>`}
             </table>
-            ${d.ask ? html`<div class="tdy-ask">❓ ${d.ask} 다르면 ✏️로 고쳐 주세요.</div>` : ''}
+            ${d.ask ? html`<div class="tdy-ask">${d.ask} 다르면 연필 버튼으로 고쳐 주세요.</div>` : ''}
         </div>`);
         // 여러 건이면 몇 건인지 알려 준다 — AI가 한 문장을 쪼갠 것이므로 사용자가 검토하고 저장
         const head = n > 1 ? `${n}건으로 나눴어요` : (state.todayDrafts[0].kind === '민원' ? '민원 접수 초안을 만들었어요' : '일지 초안을 만들었어요');
