@@ -28,6 +28,8 @@ const CHAT_MODEL = "gemini-3.1-flash-lite";
 const ALLOWED_ORIGINS = new Set([
   "https://buildingdaily-app.web.app",
   "https://buildingdaily-app.firebaseapp.com",
+  "https://buildingdaily.co.kr",
+  "https://www.buildingdaily.co.kr",
   "http://localhost:5000",
 ]);
 
