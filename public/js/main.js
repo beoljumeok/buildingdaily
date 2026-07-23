@@ -150,11 +150,6 @@ registerActions({
     editRejectedApproval: (el) => appr.editRejectedApproval(el.dataset.id),
     deleteApproval: (el) => appr.deleteApproval(el.dataset.id),
     printApproval: () => appr.printApproval(),
-    removeEditPhoto: (el) => appr.removeEditPhoto(Number(el.dataset.idx)),
-    openEditPhotoInput: () => {
-        const input = document.getElementById('editPhotoInput');
-        if (input) input.click();
-    },
     loadDraftDoc: (el) => appr.loadDraftDoc(el.dataset.id),
 
     // --- meetings (approvals.js 에서도 호출) ---

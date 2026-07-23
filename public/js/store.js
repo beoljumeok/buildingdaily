@@ -18,7 +18,6 @@ export const state = {
     editingMeetId: null,
     editingComplaintId: null,
     editingEventId: null,
-    editingApprovalId: null,
 
     complaintsData: [],
     currentComplaintFilter: 'all',

@@ -453,58 +453,6 @@ function deleteMeeting(id) {
     });
 }
 
-function loadDraftMeet(id) {
-    const data = state.meetingsData.find(m => m.id === id);
-    if(!data || !data.rawData) return;
-    
-    const r = data.rawData;
-    state.editingMeetId = id;
-    setMeetSaveLabel(false); // 임시저장 문서 편집 → '최종 저장 (관리단 공유)' 유지
-
-    setMeetType(r.meetType || 'regular');
-    document.getElementById('meetDate').value = r.meetDate || '';
-    document.getElementById('meetTime').value = r.meetTime || '';
-    document.getElementById('meetPlace').value = r.meetPlace || '';
-    document.getElementById('agendaTitle').value = r.agendaTitle || '';
-    document.getElementById('lastMonthReport').value = r.lastMonthReport || '';
-    document.getElementById('thisMonthResolution').value = r.thisMonthResolution || '';
-    
-    document.getElementById('inc1_cur').value = r.inc1_cur || '';
-    document.getElementById('inc1_acc').value = r.inc1_acc || '';
-    document.getElementById('inc2_cur').value = r.inc2_cur || '';
-    document.getElementById('inc2_acc').value = r.inc2_acc || '';
-    document.getElementById('inc3_cur').value = r.inc3_cur || '';
-    document.getElementById('inc3_acc').value = r.inc3_acc || '';
-    document.getElementById('inc4_cur').value = r.inc4_cur || '';
-    document.getElementById('inc4_acc').value = r.inc4_acc || '';
-    document.getElementById('inc5_cur').value = r.inc5_cur || '';
-    document.getElementById('inc5_acc').value = r.inc5_acc || '';
-    document.getElementById('inc6_cur').value = r.inc6_cur || '';
-    document.getElementById('inc6_acc').value = r.inc6_acc || '';
-    document.getElementById('inc7_cur').value = r.inc7_cur || '';
-    document.getElementById('inc7_acc').value = r.inc7_acc || '';
-    document.getElementById('inc7_label').value = r.inc7_label || '';
-    document.getElementById('exp1_cur').value = r.exp1_cur || '';
-    document.getElementById('exp1_acc').value = r.exp1_acc || '';
-    document.getElementById('exp2_cur').value = r.exp2_cur || '';
-    document.getElementById('exp2_acc').value = r.exp2_acc || '';
-    document.getElementById('exp3_cur').value = r.exp3_cur || '';
-    document.getElementById('exp3_acc').value = r.exp3_acc || '';
-    document.getElementById('exp4_cur').value = r.exp4_cur || '';
-    document.getElementById('exp4_acc').value = r.exp4_acc || '';
-    document.getElementById('exp5_cur').value = r.exp5_cur || '';
-    document.getElementById('exp5_acc').value = r.exp5_acc || '';
-    document.getElementById('exp5_label').value = r.exp5_label || '';
-
-    calcAcc();
-
-    state.currentMeetPhotos = r.meetPhotos || [];
-    renderPhotos('meet');
-    
-    changeTab('tab5', document.querySelector('.nav-item[data-tab="tab5"]'));
-    uiAlert('임시저장된 회의록을 불러왔습니다.');
-}
-
 function editMeeting(id) {
     const doc = state.meetingsData.find(a => a.id === id);
     if(!doc || !doc.rawData) return uiAlert('구버전 문서는 수정 데이터를 지원하지 않습니다.');
@@ -635,4 +583,4 @@ function fitMeetDocPreview() {
     window.addEventListener('resize', fitMeetDocPreview);
 })();
 
-export { setMeetType, formatAccInput, parseAccValue, calcAcc, getAccVal, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, publishMeetingDraft, loadDraftMeet, editMeeting, aiRefineMeet, resetMeetForm };
+export { setMeetType, formatAccInput, parseAccValue, calcAcc, getAccVal, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, publishMeetingDraft, editMeeting, aiRefineMeet, resetMeetForm };

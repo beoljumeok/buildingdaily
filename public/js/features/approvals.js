@@ -4,7 +4,7 @@ import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { restoreExpenseFromRawData } from './expenses.js';
 import { restoreDocFromRawData } from './docs.js';
 import { setSubscription } from '../subscriptions.js';
@@ -297,138 +297,6 @@ function deleteApproval(id) {
     });
 }
 
-// 승인된 기안서 첨부사진 수정
-state.editingApprovalId = null;
-
-function editApprovalPhotos(id) {
-    state.editingApprovalId = id;
-    const data = state.approvalsData.find(a => a.id === id);
-    if(!data) return;
-    
-    state.currentDocPhotos = (data.rawData && data.rawData.docPhotos) ? [...data.rawData.docPhotos] : [];
-    
-    document.getElementById('uiModalMsg').innerHTML = `
-        <div style="position:relative;">
-            <button data-action="closeModal" style="position:absolute; top:-10px; right:-10px; background:var(--bg); border:none; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:18px; color:var(--text-sub);">✕</button>
-            <div style="text-align:left; padding-top:10px;">
-                <label style="font-size:16px; font-weight:bold; color:var(--text-main); margin-bottom:12px; display:block;">📷 첨부사진 수정</label>
-                <p style="font-size:13px; color:var(--text-sub); margin-bottom:15px;">사진을 추가하거나 삭제할 수 있습니다. (결재 상태 유지)</p>
-                <div id="editPhotoPreview" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:15px;"></div>
-                <input type="file" id="editPhotoInput" accept="image/*,application/pdf" multiple style="display:none;">
-                <button data-action="openEditPhotoInput" style="width:100%; padding:14px; background:var(--primary-light); color:var(--primary); border:none; border-radius:10px; cursor:pointer; font-weight:bold;">+ 사진 추가</button>
-            </div>
-        </div>
-    `;
-    document.getElementById('modalCancel').style.display = 'none';
-    document.getElementById('modalConfirm').textContent = '저장';
-    document.getElementById('modalConfirm').onclick = () => { saveApprovalPhotos(); };
-    document.getElementById('uiModal').style.display = 'flex';
-    const editPhotoInput = document.getElementById('editPhotoInput');
-    if (editPhotoInput) {
-        editPhotoInput.addEventListener('change', () => addEditPhotos(editPhotoInput));
-    }
-    renderEditPhotos();
-}
-
-function renderEditPhotos() {
-    const container = document.getElementById('editPhotoPreview');
-    if(!container) return;
-    if (state.currentDocPhotos.length === 0) {
-        container.innerHTML = html`<p style="color:var(--text-sub); font-size:13px;">첨부된 사진이 없습니다.</p>`;
-        return;
-    }
-    const items = state.currentDocPhotos.map((src, idx) => html`
-        <div style="position:relative; width:80px; height:80px;">
-            <img src="${src}" style="width:80px; height:80px; object-fit:cover; border-radius:8px; border:1px solid var(--border);">
-            <button data-action="removeEditPhoto" data-idx="${idx}" style="position:absolute; top:-8px; right:-8px; background:var(--danger); color:white; border:none; width:22px; height:22px; border-radius:50%; cursor:pointer; font-size:12px;">✕</button>
-        </div>`);
-    container.innerHTML = html`${items}`;
-}
-
-function removeEditPhoto(idx) {
-    state.currentDocPhotos.splice(idx, 1);
-    renderEditPhotos();
-}
-
-async function addEditPhotos(input) {
-    if (!input.files || input.files.length === 0) return;
-    showLoading('사진 처리 중...');
-    
-    for (let file of Array.from(input.files)) {
-        if (file.type.startsWith('image/')) {
-            await new Promise((resolve) => {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const img = new Image();
-                    img.onload = function() {
-                        const canvas = document.createElement('canvas');
-                        const MAX_WIDTH = 800;
-                        let width = img.width, height = img.height;
-                        if (width > MAX_WIDTH) { height = Math.round((height * MAX_WIDTH) / width); width = MAX_WIDTH; }
-                        canvas.width = width; canvas.height = height;
-                        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-                        state.currentDocPhotos.push(compressImage(canvas, 150));
-                        resolve();
-                    };
-                    img.src = e.target.result;
-                };
-                reader.readAsDataURL(file);
-            });
-        }
-    }
-    
-    input.value = '';
-    hideLoading();
-    renderEditPhotos();
-}
-
-async function saveApprovalPhotos() {
-    if(!state.editingApprovalId) return;
-    showLoading('저장 중...');
-    
-    try {
-        const data = state.approvalsData.find(a => a.id === state.editingApprovalId);
-        if(!data) throw new Error('문서를 찾을 수 없습니다.');
-        
-        // rawData 업데이트
-        const newRawData = { ...data.rawData, docPhotos: state.currentDocPhotos };
-        
-        // HTML에서 첨부 증빙 자료 부분 업데이트
-        let newHtml = data.html;
-        
-        // 기존 첨부 증빙 자료 섹션 제거 (있으면)
-        const attachStartIdx = newHtml.indexOf('<div style="width: 100%; max-width: 210mm; margin: 0 auto; padding: 20px 0;');
-        if(attachStartIdx > -1) {
-            newHtml = newHtml.substring(0, attachStartIdx);
-        }
-        
-        // 새 첨부 증빙 자료 추가
-        if(state.currentDocPhotos.length > 0) {
-            let attachHtml = `<div style="width: 100%; max-width: 210mm; margin: 0 auto; padding: 20px 0; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; page-break-before: always; page-break-inside: avoid;">
-                <p style="font-weight:bold; font-size:18px; text-align:left; margin-top: 0; margin-bottom: 20px;">※ 첨부 증빙 자료</p>
-                <div style="display:flex; flex-direction:column; gap:15px; align-items:center;">`;
-            state.currentDocPhotos.forEach(src => {
-                attachHtml += `<img src="${src}" style="width: 100%; max-width: 750px; max-height: 230mm; object-fit: contain; border: 1px solid #ccc; border-radius: 4px; page-break-inside: avoid;">`;
-            });
-            attachHtml += `</div></div>`;
-            newHtml += attachHtml;
-        }
-        
-        await aptCol("approvals").doc(state.editingApprovalId).update({
-            html: newHtml,
-            rawData: newRawData
-        });
-        
-        closeModal();
-        uiToast('첨부사진이 수정되었습니다.');
-        state.editingApprovalId = null;
-    } catch(err) {
-        uiAlert('오류 발생: ' + err.message);
-    } finally {
-        hideLoading();
-    }
-}
-
 // 기안서 인쇄
 function printApproval() {
     const content = document.getElementById('approvalDocContent').innerHTML;
@@ -591,4 +459,4 @@ function fitApprovalDocPreview() {
     window.addEventListener('resize', fitApprovalDocPreview);
 })();
 
-export { loadApprovals, setApprovalTab, setApprovalTypeFilter, viewApproval, deleteApproval, editApprovalPhotos, renderEditPhotos, removeEditPhoto, addEditPhotos, saveApprovalPhotos, printApproval, loadDraftDoc, editRejectedApproval, updateApprovalStatus };
+export { loadApprovals, setApprovalTab, setApprovalTypeFilter, viewApproval, deleteApproval, printApproval, loadDraftDoc, editRejectedApproval, updateApprovalStatus };

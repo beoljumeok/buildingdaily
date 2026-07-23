@@ -137,18 +137,6 @@ async function migrateOneWorkLog(workLogId) {
     return finalItems.length;
 }
 
-// 단일 이관 (버튼 클릭)
-async function migrateLegacyComplaint(workLogId) {
-    if (!workLogId) return;
-    uiConfirm('이 이전 민원을 새 민원 관리 시스템으로 이관하시겠습니까?<br>(여러 건이 묶인 경우 자동으로 분리됩니다)', async () => {
-        showLoading('이관 중...');
-        try {
-            const count = await migrateOneWorkLog(workLogId);
-            uiToast(`이관 완료! (${count}건 분리)`);
-        } catch (e) { uiAlert('이관 오류: ' + e.message); } finally { hideLoading(); }
-    });
-}
-
 // 레거시 민원 전체 로드 (workLogs.complaint 필드 기반, 기존 데이터)
 state.legacyComplaintsAll = [];
 // 민원 텍스트를 개별 건으로 분리:
@@ -664,4 +652,4 @@ async function toggleComplaintSubResolved(id, newStatus, subIdx) {
     } catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
 }
 
-export { splitComplaintContent, splitOnOuterDashes, renderComplaints, renderComplaintCard, renderComplaintDateCard, loadComplaints, loadLegacyComplaintsAll, toggleLegacyResolved, toggleComplaintSubResolved, migrateOneWorkLog, migrateLegacyComplaint, migrateAllLegacyComplaints, initComplaintTab, saveComplaint, editComplaint, cancelComplaintEdit, deleteComplaint, updateComplaintStatus, filterComplaints, toggleShowAllDone };
+export { splitComplaintContent, splitOnOuterDashes, renderComplaints, renderComplaintCard, renderComplaintDateCard, loadComplaints, loadLegacyComplaintsAll, toggleLegacyResolved, toggleComplaintSubResolved, migrateOneWorkLog, migrateAllLegacyComplaints, initComplaintTab, saveComplaint, editComplaint, cancelComplaintEdit, deleteComplaint, updateComplaintStatus, filterComplaints, toggleShowAllDone };

@@ -30,27 +30,10 @@ export function setSubscription(name, unsub) {
     slots.set(name, unsub);
 }
 
-export function clearSubscription(name) {
-    const unsub = slots.get(name);
-    if (!unsub) return;
-    try { unsub(); }
-    catch (e) { console.error(`[subscriptions] "${name}" unsubscribe 오류:`, e); }
-    slots.delete(name);
-}
-
 export function clearAllSubscriptions() {
     for (const [name, unsub] of slots) {
         try { unsub(); }
         catch (e) { console.error(`[subscriptions] "${name}" unsubscribe 오류:`, e); }
     }
     slots.clear();
-}
-
-export function hasSubscription(name) {
-    return slots.has(name);
-}
-
-// 디버그용
-export function listSubscriptions() {
-    return [...slots.keys()];
 }
