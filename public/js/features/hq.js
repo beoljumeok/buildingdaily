@@ -7,6 +7,7 @@
 import { state } from '../store.js';
 import { html, nl2br } from '../utils/dom.js';
 import { fetchHqSites, fetchHqSiteData } from '../api/hq.js';
+import { DEMO_ORG, demoSites, demoSiteData } from './hq-demo.js';
 
 state.hqOrg = null;        // {id, name}
 state.hqSites = [];        // [{aptId, name, type, openComplaints, lastLogDate, todayLogLines, todayComplaints}]
@@ -14,6 +15,7 @@ state.hqToday = '';        // 서버가 준 KST 오늘 (클라 시계에 의존�
 state.hqCurrent = null;    // 열어본 현장 {aptId, name, type, lastLabel, logGroups, complaints}
 state.hqTab = 'log';       // 'log' | 'complaint'
 state.hqBusy = false;
+state.hqDemo = false;      // 데모 계정이면 auth.js가 true로 — 프론트 내장 데이터 사용
 
 // ── 날짜/라벨 유틸 ────────────────────────────────
 const WD = '일월화수목금토';
@@ -49,6 +51,15 @@ const scoreOf = (s, today) => s.openComplaints + Math.max(0, daysSince(s.lastLog
 
 // ── 데이터 로드 ────────────────────────────────
 export async function onHqEnter() {
+    // 데모 모드(본사 데모 계정) — 프론트 내장 데이터, 백엔드 호출 없음(오프라인에서도 시연 가능)
+    if (state.hqDemo) {
+        state.hqOrg = DEMO_ORG;
+        state.hqSites = demoSites();
+        state.hqToday = new Date().toISOString().slice(0, 10);
+        state.hqCurrent = null;
+        renderHq();
+        return;
+    }
     if (state.hqBusy) return;
     state.hqBusy = true;
     renderHq();
@@ -71,6 +82,18 @@ export async function openHqSite(el) {
     const aptId = el.dataset.aptId;
     const site = state.hqSites.find(s => s.aptId === aptId);
     if (!aptId || state.hqBusy) return;
+
+    // 데모 모드 — 내장 데이터에서 바로 상세 구성(이미 렌더용 형태)
+    if (state.hqDemo) {
+        const d = demoSiteData(aptId);
+        const days = site ? daysSince(site.lastLogDate, state.hqToday) : 9999;
+        state.hqTab = 'log';
+        state.hqCurrent = { aptId, name: site ? site.name : aptId, type: site ? site.type : '',
+            lastLabel: lastLabel(days), logGroups: d.logGroups, complaints: d.complaints };
+        renderHq();
+        return;
+    }
+
     state.hqBusy = true;
     state.hqTab = 'log';
     // 상세 로딩 중에도 헤더/이름은 먼저 보이게 placeholder 세팅

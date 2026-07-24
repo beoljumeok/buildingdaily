@@ -50,14 +50,6 @@ async function enterHqMode() {
     const fab = document.getElementById('dspFab');
     if (fab) fab.style.display = 'none';
     await onHqEnter();
-    if (isHidden) {
-        // 펼친 직후 비번 입력 필드까지 스크롤 — 화면 밖으로 밀리지 않게
-        // (login-panel이 overflow-y:auto 라 패널 내부에서만 스크롤)
-        setTimeout(() => {
-            const passInput = document.getElementById('loginPass');
-            if (passInput) passInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 50);
-    }
 }
 
 // 로그인 화면 — 비밀번호 눈 토글
@@ -100,6 +92,8 @@ async function doLogin() {
         // aptId가 있으므로 이 블록에 애초에 진입하지 않는다(회귀 격리).
         if (!aptId && tokenResult.claims.role === 'hq' && tokenResult.claims.orgId) {
             hideLoading();
+            // 데모 조직이면 프론트 내장 8곳 데이터 사용(백엔드 미호출) — 시연 안정성·규모감
+            state.hqDemo = tokenResult.claims.orgId === 'demo-hq';
             await enterHqMode();
             return;
         }
