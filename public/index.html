@@ -36,7 +36,7 @@
 
     <!-- 설정 및 스타일 -->
     <script src="config.js"></script>
-    <link rel="stylesheet" href="styles.css?v=34">
+    <link rel="stylesheet" href="styles.css?v=38">
     <!-- 글자 크기 즉시 적용 — 첫 페인트 전 (깜빡임 방지) -->
     <script>
         (function () {
@@ -150,16 +150,16 @@
                     </div>
                     <div class="login-field-label" style="margin-top:0;">
                         체험 계정 선택
-                        <span class="login-count-badge" style="background:#E2E8F0; color:#475569;">데모 아파트</span>
+                        <span class="login-count-badge" style="background:#E2E8F0; color:#475569;">데모 건물</span>
                     </div>
-                    <div class="login-profile-grid g2">
+                    <div class="login-profile-grid g3">
                         <div class="lp-card" data-email="demo@example.test" data-action="loginPickCard">
                             <div class="lp-check">
                                 <svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6 5,9 10,3"/></svg>
                             </div>
                             <div class="lp-avatar lp-av-teal">소장</div>
                             <span class="lp-card-role">관리소장</span>
-                            <span class="lp-card-org">데모 아파트</span>
+                            <span class="lp-card-org">데모 건물</span>
                         </div>
                         <div class="lp-card" data-email="demo-chair@example.test" data-action="loginPickCard">
                             <div class="lp-check">
@@ -167,7 +167,16 @@
                             </div>
                             <div class="lp-avatar lp-av-blue">회장</div>
                             <span class="lp-card-role">회장</span>
-                            <span class="lp-card-org">데모 아파트</span>
+                            <span class="lp-card-org">데모 건물</span>
+                        </div>
+                        <!-- 위탁관리 본사 — 산하 현장 일지·민원 열람(읽기 전용). aptId 없이 orgId claim으로 동작 -->
+                        <div class="lp-card" data-email="hq@example.com" data-action="loginPickCard">
+                            <div class="lp-check">
+                                <svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6 5,9 10,3"/></svg>
+                            </div>
+                            <div class="lp-avatar lp-av-blue">본사</div>
+                            <span class="lp-card-role">본사</span>
+                            <span class="lp-card-org">위탁관리</span>
                         </div>
                     </div>
                 </div>
@@ -234,6 +243,12 @@
 
     <!-- 토스트 컨테이너 -->
     <div id="toastContainer"></div>
+
+    <!-- 본사(HQ) 화면 — 산하 현장 목록 → 현장별 일지·민원 열람(읽기 전용).
+         소장 화면(mainDashboard)과 완전 분리: 본사 계정은 aptId claim이 없어 aptCol()을 못 쓴다. -->
+    <div id="hqScreen" style="display:none;">
+        <div id="hqView" class="hq-view"></div>
+    </div>
 
     <!-- 메인 대시보드 (사이드바 레이아웃) -->
     <div id="mainDashboard">
@@ -1658,7 +1673,7 @@
     </div>
 
     <!-- 앱 스크립트 -->
-    <script type="module" src="./js/main.js?v=15"></script>
+    <script type="module" src="./js/main.js?v=16"></script>
     
     <!-- PWA 서비스워커 등록 -->
     <script>

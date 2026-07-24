@@ -633,7 +633,86 @@ exports.ping = onRequest((req, res) => {
   });
 });
 
+/**
+ * 본사(HQ) 프로비저닝 — 조직 생성 + 산하 건물 연결 + 본사 계정 claims 발급
+ *
+ * ★이 함수는 반드시 checkAdminAuth로 시작한다.
+ *   setGlobalOptions의 invoker:"public"(§3.6) 때문에 새 함수도 자동으로 인터넷에 열린다.
+ *   admin 검증을 빠뜨리면 누구나 자기 계정에 hq claims를 발급받아 남의 건물을 열람할 수 있다.
+ *
+ * 사용:
+ *   curl -X POST -H "Authorization: Bearer $ADMIN_SECRET" -H "Content-Type: application/json" \
+ *        -d '{"orgId":"wm-hanul","name":"한울위탁관리","email":"hq@example.com","aptIds":["sample-site-1"]}' \
+ *        https://us-central1-buildingdaily-app.cloudfunctions.net/provisionOrg
+ *
+ * 멱등성: 같은 값으로 다시 호출해도 안전(merge/set). 건물 연결은 추가만 하고 기존 것을 지우지 않는다.
+ *   연결 해제는 orgs/{orgId}/buildings/{aptId} 문서를 콘솔에서 삭제.
+ */
+exports.provisionOrg = onRequest({ secrets: [adminSecret] }, async (req, res) => {
+  if (!checkAdminAuth(req, res)) return;   // ★첫 줄. 절대 빼지 말 것
+
+  const { orgId, name, email, aptIds, types } = req.body ?? {};
+  if (!orgId || !name) {
+    res.status(400).json({ ok: false, error: "orgId, name 필수" });
+    return;
+  }
+  if (!/^[a-z0-9-]+$/.test(orgId)) {
+    res.status(400).json({ ok: false, error: "orgId는 소문자 영숫자와 하이픈만 허용" });
+    return;
+  }
+
+  try {
+    const db = getFirestore();
+    const auth = getAuth();
+    const orgRef = db.collection("orgs").doc(orgId);
+    await orgRef.set({ name, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+
+    // 산하 건물 연결 — 실재하는 아파트만. 오타로 없는 건물을 엮으면 조용히 빈 카드가 뜬다.
+    const linked = [];
+    const missing = [];
+    for (const aptId of Array.isArray(aptIds) ? aptIds : []) {
+      if (!/^[a-z0-9-]+$/.test(aptId)) { missing.push(aptId); continue; }
+      const aptSnap = await db.collection("apartments").doc(aptId).get();
+      if (!aptSnap.exists) { missing.push(aptId); continue; }
+      await orgRef.collection("buildings").doc(aptId).set({
+        aptId,
+        name: aptSnap.get("name") || aptId,
+        type: (types && types[aptId]) || "",   // 상가/오피스텔/지식산업센터 (본사 마스터뷰 라벨)
+        linkedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      linked.push(aptId);
+    }
+
+    // 본사 계정 claims — ★aptId를 주지 않는다.
+    //   주는 순간 보안규칙이 그 건물을 실제로 열어주고, auth.js가 단일건물 흐름으로 빠져
+    //   마스터뷰가 아니라 소장 화면이 뜬다.
+    let claimed = null;
+    if (email) {
+      const user = await auth.getUserByEmail(email);
+      const existing = user.customClaims ?? {};
+      // setCustomUserClaims는 전체 교체 — 기존 claims를 읽어 merge (§3.5)
+      const next = { ...existing, orgId, role: "hq" };
+      delete next.aptId;                      // 소장→본사 전환 시 잔존 aptId 제거
+      await auth.setCustomUserClaims(user.uid, next);
+      await db.collection("users").doc(user.uid).set({
+        orgId, role: "hq", title: "본사", email, updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      claimed = user.uid;
+    }
+
+    logger.info(`본사 프로비저닝: ${orgId}`, { linked: linked.length, missing: missing.length, claimed });
+    res.json({ ok: true, orgId, name, linked, missing, claimed,
+      note: claimed ? "해당 계정은 로그아웃 후 재로그인해야 본사 화면이 뜹니다." : "계정 미지정(조직·건물만 생성)" });
+  } catch (e) {
+    logger.error("provisionOrg 오류", e);
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
 // ── 분쟁 도우미 (참고챗봇 → Firebase+Gemini 이식, functions/dispute.js) ──────
 exports.disputeChat = require("./dispute").disputeChat;
 // 앱 AI 공통 프록시 (공문 다듬기·회의 안건·간편기록 추출) — 클라이언트 키 노출 제거
 exports.geminiText = require("./gemini").geminiText;
+// 본사(HQ) 읽기 전용 뷰 — 규칙 변경 없이 함수가 유일 관문 (functions/hq.js)
+exports.hqSites = require("./hq").hqSites;
+exports.hqSiteData = require("./hq").hqSiteData;

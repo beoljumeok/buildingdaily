@@ -29,6 +29,7 @@ import * as monthly from './features/monthlyReport.js';
 import * as rec from './features/record.js';
 import * as dispute from './features/dispute.js';
 import * as today from './features/today.js';
+import * as hq from './features/hq.js';
 
 // 이벤트 위임 라우터 (HTML data-action → feature 핸들러로 라우팅)
 import { registerAction, registerActions, initDispatcher } from './dispatch.js';
@@ -204,6 +205,10 @@ registerActions({
     deleteSavedItem: (el) => today.deleteSavedItem(el),
     chooseTodayTarget: (el) => today.chooseTodayTarget(el),
     cancelTodayPending: () => today.cancelTodayPending(),
+    // 본사(HQ) 화면
+    openHqSite: (el) => hq.openHqSite(el),
+    closeHqSite: () => hq.closeHqSite(),
+    setHqTab: (el) => hq.setHqTab(el),
     // 분쟁 도우미
     toggleDisputeChat: () => dispute.toggleDisputeChat(),
     sendDisputeMsg: () => dispute.sendDisputeMsg(),

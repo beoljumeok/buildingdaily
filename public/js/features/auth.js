@@ -14,6 +14,7 @@ import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum,
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { clearAllDrafts } from './drafts.js';
+import { onHqEnter } from './hq.js';
 
 // 로그인 화면 — 프로필 카드 선택 (한빛 카드 + 데모 카드 공용)
 function loginPickCard(el) {
@@ -37,6 +38,18 @@ function loginUseCustomEmail() {
     if (!section) return;
     const isHidden = section.style.display === 'none' || !section.style.display;
     section.style.display = isHidden ? 'block' : 'none';
+}
+
+// 본사(HQ) 모드 진입 — 소장 UI(사이드바·탭)를 통째로 감추고 본사 화면만 띄운다.
+// 소장 화면을 재사용하지 않는 이유: 전부 aptCol()/단일 APT_ID에 묶여 있어 본사 계정에선 throw.
+async function enterHqMode() {
+    document.getElementById('loginScreen').style.display = 'none';
+    const hq = document.getElementById('hqScreen');
+    if (hq) hq.style.display = 'flex';
+    // 분쟁 도우미는 소장 전용 — 본사 계정은 aptId claim이 없어 호출 자체가 403이다.
+    const fab = document.getElementById('dspFab');
+    if (fab) fab.style.display = 'none';
+    await onHqEnter();
     if (isHidden) {
         // 펼친 직후 비번 입력 필드까지 스크롤 — 화면 밖으로 밀리지 않게
         // (login-panel이 overflow-y:auto 라 패널 내부에서만 스크롤)
@@ -80,6 +93,17 @@ async function doLogin() {
         // 토큰 갱신 + Custom Claims 읽기
         const tokenResult = await user.getIdTokenResult(true);
         const aptId = tokenResult.claims.aptId;
+
+        // ── 본사(HQ) 계정 분기 ──
+        // 본사 계정은 aptId claim이 없다(의도적 — 있으면 보안규칙이 그 건물을 실제로 열어준다).
+        // 데이터는 전부 hq 함수 경유라 Firestore/aptCol을 안 쓴다. 기존 소장·officer 흐름은
+        // aptId가 있으므로 이 블록에 애초에 진입하지 않는다(회귀 격리).
+        if (!aptId && tokenResult.claims.role === 'hq' && tokenResult.claims.orgId) {
+            hideLoading();
+            await enterHqMode();
+            return;
+        }
+
         if (!aptId) {
             throw new Error('아파트 권한이 설정되지 않았습니다. 관리자에게 문의하세요.');
         }
