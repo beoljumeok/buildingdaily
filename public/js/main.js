@@ -11,6 +11,7 @@ import * as date from './utils/date.js';
 import * as text from './utils/text.js';
 
 import * as authMod from './features/auth.js?v=2';
+import * as loginMulti from './features/login-multi.js';
 import * as drafts from './features/drafts.js';
 import * as tags from './features/tags.js?v=2';
 import * as cal from './features/calendar.js?v=4';
@@ -62,6 +63,12 @@ registerActions({
     loginPickCard: (el) => authMod.loginPickCard(el),
     loginToggleEye: (el) => authMod.loginToggleEye(el),
     loginUseCustomEmail: () => authMod.loginUseCustomEmail(),
+    // 멀티빌딩 로그인 (login-multi.js)
+    loginPickSite: (el) => loginMulti.loginPickSite(el),
+    loginHqEntry: () => loginMulti.loginHqEntry(),
+    loginBackSites: () => loginMulti.loginBackSites(),
+    loginTogglePin: (el, ev) => loginMulti.loginTogglePin(el, ev),
+    loginPickUser: (el) => loginMulti.loginPickUser(el),
     setFontSize: (el) => applyFontSize(el.dataset.size),
     doLogin: () => authMod.doLogin(),
     closeModal: () => dom.closeModal(),
@@ -312,6 +319,9 @@ function bindStaticEvents() {
 }
 
 bindStaticEvents();
+// 멀티빌딩 로그인 렌더 + 위임 리스너(검색·Enter). bindStaticEvents 뒤에 둬야 정적 loginPass 바인딩이
+// 없는 요소에 no-op으로 지나가고, 이 모듈의 위임 리스너만 Enter를 처리한다(중복 제출 방지).
+loginMulti.initLoginMulti();
 
 // Expose everything HTML onclick handlers need on window.
 // (Also exposes a few values like TAG_CATEGORIES; that's harmless.)

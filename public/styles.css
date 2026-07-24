@@ -3566,6 +3566,55 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 }
 .tdy-fix:hover { background: var(--ds-surface-hov); color: var(--ds-text); }
 
+/* ============================================================
+   멀티빌딩 로그인 — claude.ai/design "로그인 멀티빌딩" 구현
+   (brand-/lp-/login- 클래스는 기존 styles.css에 이미 존재. 아래는 추가분)
+   ============================================================ */
+.login-panel { overflow: hidden; }
+.bld-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 800; letter-spacing: -0.1px; border-radius: 999px; padding: 3px 9px; white-space: nowrap; background: #F1F5F9; color: #64748B; }
+.bld-badge .dot { width: 5px; height: 5px; border-radius: 50%; }
+.bld-badge.live { color: #334155; }
+.bld-badge.live .dot { background: #3B82F6; box-shadow: 0 0 0 2px rgba(59,130,246,0.22); }
+.bld-badge.demo { color: #94A3B8; }
+.bld-badge.demo .dot { background: #fff; border: 1.5px solid #CBD5E1; width: 6px; height: 6px; box-sizing: border-box; }
+.bld-row { display: flex; align-items: center; gap: 13px; cursor: pointer; border: 1.5px solid #E2E8F0; background: #fff; border-radius: 14px; padding: 13px 15px; transition: all 0.16s; position: relative; }
+.bld-row:hover { border-color: #3B82F6; background: #F8FBFF; }
+.bld-row.compact { padding: 10px 13px; gap: 11px; }
+.bld-thumb { width: 44px; height: 44px; border-radius: 11px; flex-shrink: 0; background: repeating-linear-gradient(135deg, #EEF3F9 0 6px, #E2EAF4 6px 12px); border: 1px solid #E2E8F0; display: flex; align-items: center; justify-content: center; font-size: 7px; font-family: ui-monospace, monospace; color: #94A3B8; text-align: center; line-height: 1.15; }
+.bld-row.compact .bld-thumb { width: 34px; height: 34px; border-radius: 9px; }
+.bld-thumb.demo { background: repeating-linear-gradient(135deg, #F4F6F9 0 6px, #ECF0F4 6px 12px); }
+.bld-thumb svg { width: 18px; height: 18px; }
+.bld-main { flex: 1; min-width: 0; }
+.bld-name { display: flex; align-items: center; gap: 8px; }
+.bld-name b { font-size: 14.5px; font-weight: 800; color: #0F172A; letter-spacing: -0.3px; }
+.bld-row.compact .bld-name b { font-size: 13.5px; }
+.bld-sub { font-size: 11.5px; color: #94A3B8; font-weight: 500; margin-top: 3px; }
+.bld-row.compact .bld-sub { font-size: 10.5px; margin-top: 2px; }
+.bld-chev { color: #CBD5E1; flex-shrink: 0; }
+.bld-chev svg { width: 18px; height: 18px; display: block; }
+.bld-group-h { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.6px; margin: 16px 0 9px; }
+.bld-group-h:first-child { margin-top: 0; }
+.bld-group-h .line { flex: 1; height: 1px; background: #ECF0F4; }
+.user-pick-head { display: flex; align-items: center; gap: 8px; margin: 4px 0 11px; font-size: 13px; font-weight: 800; color: #0F172A; }
+.user-pick-head .who { color: #3B82F6; }
+.user-pick-head .back { margin-left: auto; font-size: 11.5px; font-weight: 700; color: #64748B; cursor: pointer; border: 1.5px solid #E2E8F0; border-radius: 8px; padding: 5px 10px; background: #F8FAFC; }
+.user-pick-head .back:hover { border-color: #CBD5E1; color: #334155; }
+.demo-enter-note { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; background: #F8FAFC; border: 1.5px solid #E9EEF3; border-radius: 12px; padding: 11px 14px; font-size: 12.5px; font-weight: 600; color: #64748B; }
+.demo-enter-note svg { width: 16px; height: 16px; flex-shrink: 0; color: #94A3B8; }
+.site-search { position: relative; margin-bottom: 14px; }
+.site-search svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: #CBD5E1; pointer-events: none; }
+.site-search input { width: 100%; box-sizing: border-box; padding: 12px 15px 12px 42px; border: 1.5px solid #E2E8F0; border-radius: 12px; font-size: 14px; font-family: inherit; font-weight: 600; color: #0F172A; background: #fff; outline: none; transition: all .16s; }
+.site-search input::placeholder { color: #B6C0CE; font-weight: 500; }
+.site-search input:focus { border-color: #3B82F6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+.fav-star { flex-shrink: 0; color: #F59E0B; cursor: pointer; }
+.fav-star svg { width: 15px; height: 15px; display: block; }
+.fav-star.off { color: #D8DEE6; }
+.site-list-scroll { display: flex; flex-direction: column; gap: 7px; overflow-y: auto; padding-right: 4px; margin-right: -4px; flex: 1; min-height: 0; }
+.site-list-scroll::-webkit-scrollbar { width: 5px; }
+.site-list-scroll::-webkit-scrollbar-thumb { background: #E2E8F0; border-radius: 4px; }
+.site-count-note { font-size: 11px; color: #94A3B8; font-weight: 600; margin: 2px 0 10px; }
+#loginPanel { display: flex; flex-direction: column; }
+
 /* ── 본사(HQ) 화면 — claude.ai/design "건물데일리 본사 대시보드" 시안 구현 ──
    소장 앱과 분리된 별도 서피스라 Toss 팔레트·Pretendard를 하드코딩(다크모드 미적용, 시안이 라이트 전용).
    색 상수: 배경 #E9ECEF / 카드 #fff / 테두리 #E5E8EB / 구분선 #F2F4F6

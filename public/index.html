@@ -36,7 +36,7 @@
 
     <!-- 설정 및 스타일 -->
     <script src="config.js"></script>
-    <link rel="stylesheet" href="styles.css?v=38">
+    <link rel="stylesheet" href="styles.css?v=41">
     <!-- 글자 크기 즉시 적용 — 첫 페인트 전 (깜빡임 방지) -->
     <script>
         (function () {
@@ -70,13 +70,13 @@
                         </div>
                         <span class="brand-wordmark">건물<span>데일리</span></span>
                     </div>
-                    <h1 class="brand-headline">관리사무소의<br>모든 업무를<br><em>한 화면에.</em></h1>
-                    <p class="brand-desc">업무일지 · 전자결재 · 민원 · 캘린더<br>관리소장을 위한 스마트 통합 플랫폼</p>
+                    <h1 class="brand-headline">여러 현장을<br>하나의 계정으로<br><em>한 화면에.</em></h1>
+                    <p class="brand-desc">현장 관리소장부터 위탁 본사 관제까지<br>이메일 입력 없이 카드로 바로 로그인</p>
                     <div class="brand-badges">
-                        <div class="brand-badge"><div class="brand-badge-dot"></div>실시간 민원</div>
+                        <div class="brand-badge"><div class="brand-badge-dot"></div>다현장 지원</div>
+                        <div class="brand-badge"><div class="brand-badge-dot"></div>본사 관제뷰</div>
                         <div class="brand-badge"><div class="brand-badge-dot"></div>전자결재</div>
-                        <div class="brand-badge"><div class="brand-badge-dot"></div>AI 공문</div>
-                        <div class="brand-badge"><div class="brand-badge-dot"></div>시설관리</div>
+                        <div class="brand-badge"><div class="brand-badge-dot"></div>실시간 민원</div>
                     </div>
                 </div>
                 <div class="brand-bottom">
@@ -85,132 +85,8 @@
                 </div>
             </div>
 
-            <!-- 우측 로그인 패널 -->
-            <div class="login-panel">
-                <h2 class="login-greeting">로그인</h2>
-                <p class="login-sub">역할을 선택하고 비밀번호를 입력하세요</p>
-
-                <div class="login-field-label">
-                    사용자 선택
-                    <span class="login-count-badge">3명</span>
-                </div>
-
-                <!-- 프로필 카드 (3명 → 3열) — 한빛 1차 -->
-                <div class="login-profile-grid g3" id="loginProfileGrid">
-                    <div class="lp-card" data-email="vice@example.com" data-action="loginPickCard">
-                        <div class="lp-check">
-                            <svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6 5,9 10,3"/></svg>
-                        </div>
-                        <div class="lp-avatar lp-av-blue">회장</div>
-                        <span class="lp-card-role">회장</span>
-                        <span class="lp-card-org">관리단</span>
-                    </div>
-                    <div class="lp-card" data-email="chair@example.com" data-action="loginPickCard">
-                        <div class="lp-check">
-                            <svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6 5,9 10,3"/></svg>
-                        </div>
-                        <div class="lp-avatar lp-av-blue">부회장</div>
-                        <span class="lp-card-role">부회장</span>
-                        <span class="lp-card-org">관리단</span>
-                    </div>
-                    <div class="lp-card" data-email="staff@example.com" data-action="loginPickCard">
-                        <div class="lp-check">
-                            <svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6 5,9 10,3"/></svg>
-                        </div>
-                        <div class="lp-avatar lp-av-teal">소장</div>
-                        <span class="lp-card-role">관리소장</span>
-                        <span class="lp-card-org">관리사무소</span>
-                    </div>
-                </div>
-
-                <!-- 단지ON 직접 체험해보기 — 데모 시연 영역 펼치기 -->
-                <div style="margin: 6px 0 16px;">
-                    <button type="button" data-action="loginUseCustomEmail" class="login-demo-cta">
-                        <span class="login-demo-cta-icon">
-                            <svg viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>
-                        </span>
-                        <span class="login-demo-cta-text">
-                            <span class="login-demo-cta-title">건물데일리 직접 체험해보기</span>
-                            <span class="login-demo-cta-sub">회원가입 없이 실제 화면 무료로 둘러보기</span>
-                        </span>
-                        <span class="login-demo-cta-arrow">→</span>
-                    </button>
-                </div>
-
-                <!-- 데모 시연 영역 (기본 숨김) -->
-                <div id="loginDemoSection" style="display:none; margin-bottom:14px; padding:16px; background:#F8FAFC; border-radius:12px; border:1px dashed #CBD5E1;">
-                    <div style="text-align:center; margin-bottom:12px;">
-                        <div style="font-size:15px; font-weight:700; color:#0F172A; letter-spacing:-0.3px;">
-                            회원가입 없이 1초 만에 시작
-                        </div>
-                        <div style="font-size:12.5px; color:#64748B; margin-top:4px; line-height:1.5;">
-                            관리소장님이 매일 쓰는 화면 그대로<br>
-                            실제 데이터로 미리 둘러보세요
-                        </div>
-                    </div>
-                    <div class="login-field-label" style="margin-top:0;">
-                        체험 계정 선택
-                        <span class="login-count-badge" style="background:#E2E8F0; color:#475569;">데모 건물</span>
-                    </div>
-                    <div class="login-profile-grid g3">
-                        <div class="lp-card" data-email="demo@example.test" data-action="loginPickCard">
-                            <div class="lp-check">
-                                <svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6 5,9 10,3"/></svg>
-                            </div>
-                            <div class="lp-avatar lp-av-teal">소장</div>
-                            <span class="lp-card-role">관리소장</span>
-                            <span class="lp-card-org">데모 건물</span>
-                        </div>
-                        <div class="lp-card" data-email="demo-chair@example.test" data-action="loginPickCard">
-                            <div class="lp-check">
-                                <svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6 5,9 10,3"/></svg>
-                            </div>
-                            <div class="lp-avatar lp-av-blue">회장</div>
-                            <span class="lp-card-role">회장</span>
-                            <span class="lp-card-org">데모 건물</span>
-                        </div>
-                        <!-- 위탁관리 본사 — 산하 현장 일지·민원 열람(읽기 전용). aptId 없이 orgId claim으로 동작 -->
-                        <div class="lp-card" data-email="hq@example.com" data-action="loginPickCard">
-                            <div class="lp-check">
-                                <svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6 5,9 10,3"/></svg>
-                            </div>
-                            <div class="lp-avatar lp-av-blue">본사</div>
-                            <span class="lp-card-role">본사</span>
-                            <span class="lp-card-org">위탁관리</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="login-field-label">비밀번호</div>
-                <div class="lp-pw-wrap">
-                    <input class="lp-pw-input" type="text" id="loginPass"
-                           placeholder="비밀번호 입력"
-                           autocomplete="off"
-                           autocorrect="off"
-                           autocapitalize="off"
-                           spellcheck="false"
-                           data-lpignore="true"
-                           data-form-type="other">
-                    <button class="lp-pw-toggle" type="button" data-action="loginToggleEye">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                    </button>
-                </div>
-
-                <button class="lp-btn" data-action="doLogin">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                    로그인
-                </button>
-
-                <p id="loginError" style="color:#EF4444; font-size:13px; margin-top:10px; display:none; text-align:center; font-weight:600;"></p>
-
-                <div class="lp-complex-row">
-                    <span class="lp-complex-lbl">현재 단지</span>
-                    <div class="lp-complex-chip">
-                        <div class="lp-online-dot"></div>
-                        한빛프라자
-                    </div>
-                </div>
-            </div>
+            <!-- 우측 로그인 패널 — 멀티빌딩 선택 UI를 login-multi.js가 렌더 -->
+            <div class="login-panel" id="loginPanel"></div>
 
         </div>
     </div>
@@ -1673,7 +1549,7 @@
     </div>
 
     <!-- 앱 스크립트 -->
-    <script type="module" src="./js/main.js?v=16"></script>
+    <script type="module" src="./js/main.js?v=17"></script>
     
     <!-- PWA 서비스워커 등록 -->
     <script>
