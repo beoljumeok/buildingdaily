@@ -152,7 +152,7 @@ export function renderLogin() {
     </div>
     <div class="site-list-scroll" id="loginSiteList">${siteListInner()}</div>
     <div class="bld-row" style="margin-top:12px;flex-shrink:0;" data-action="loginHqEntry">
-      <div class="bld-thumb" style="background:#0F172A;color:#93B4FF;border:none;">${html.raw(SVG.grid)}</div>
+      <div class="bld-thumb plain" style="background:#000;color:#93B4FF;border:none;">${html.raw(SVG.grid)}</div>
       <div class="bld-main">
         <div class="bld-name"><b>본사 관제뷰로 로그인</b></div>
         <div class="bld-sub">여러 현장을 한 번에 통합 관제 · 관리자 로그인</div>

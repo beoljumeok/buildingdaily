@@ -3586,6 +3586,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .bld-row.compact .bld-thumb { width: 34px; height: 34px; border-radius: 9px; }
 .bld-thumb.demo { background: linear-gradient(160deg, #FCFCFE 0%, #F0F2F6 55%, #E4E8EE 100%); border-color: #E0E4EA; }
 .bld-thumb svg { width: 18px; height: 18px; position: relative; z-index: 1; }
+.bld-thumb.plain::before { content: none; } /* 본사 관제뷰 등 단색 타일 — 진주 광택 억제 */
 .bld-main { flex: 1; min-width: 0; }
 .bld-name { display: flex; align-items: center; gap: 8px; }
 .bld-name b { font-size: 14.5px; font-weight: 800; color: #0F172A; letter-spacing: -0.3px; }
