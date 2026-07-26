@@ -30,6 +30,7 @@ import * as monthly from './features/monthlyReport.js';
 import * as rec from './features/record.js';
 import * as dispute from './features/dispute.js';
 import * as today from './features/today.js';
+import * as stdlog from './features/stdlog.js';
 import * as hq from './features/hq.js';
 
 // 이벤트 위임 라우터 (HTML data-action → feature 핸들러로 라우팅)
@@ -229,11 +230,11 @@ registerAction('changeTab', (el) => {
         console.warn('[changeTab] data-tab 속성이 없습니다.', el);
         return;
     }
-    // nav-item 자체가 클릭된 경우 그대로 사용,
-    // 다른 곳(예: 대시보드 카드)에서 호출된 경우 해당 nav-item을 찾아서 활성화.
-    const navItem = el.classList.contains('nav-item')
+    // nav-item(드로어)·sb6-item(4목적지) 자체가 클릭된 경우 그대로 사용,
+    // 다른 곳(예: 대시보드 카드)에서 호출된 경우 해당 항목을 찾아서 활성화.
+    const navItem = (el.classList.contains('nav-item') || el.classList.contains('sb6-item'))
         ? el
-        : document.querySelector(`.nav-item[data-tab="${tabId}"]`);
+        : document.querySelector(`.sb6-item[data-tab="${tabId}"], .nav-item[data-tab="${tabId}"]`);
     dom.changeTab(tabId, navItem);
 
     // 월별 보고서 탭 진입 시 자동 로드 (이번 달 또는 마지막으로 본 달)
@@ -243,6 +244,10 @@ registerAction('changeTab', (el) => {
     // 오늘(간편) 탭 진입 시 피드·스레드 렌더
     if (tabId === 'tabToday') {
         today.onTodayTabEnter();
+    }
+    // 표준 관리일지(6b) 진입 시 그날 데이터로 채움
+    if (tabId === 'tabStdLog') {
+        stdlog.onStdLogTabEnter();
     }
 });
 

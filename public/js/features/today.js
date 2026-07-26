@@ -15,6 +15,7 @@ state.todayMsgs = [];        // {role:'user'|'ai', content} | {role:'saved', hea
 state.todayDrafts = [];      // [{kind, summary, location, category, date}] — 한 입력이 여러 건일 수 있음
 state.todayDraftRaw = '';    // 이 초안들을 만든 원문 (고치기용)
 state.todayInspection = null; // 6a 설비 점검 구조화 — "점검" 서술 시 [{facility,status,note}], 언급 안 된 설비는 미기재(추측 금지)
+state.todayInspectionSaved = null; // 저장된 오늘 설비 상태(세션 메모리) — 표준서식(6b)이 읽음
 state.todayBusy = false;     // 추출 or 저장 중
 state.todayComplaints = [];  // 미해결 민원
 state.todaySafety = [];      // 미완료 점검
@@ -407,7 +408,10 @@ export async function saveTodayDraft() {
             const nLog = drafts.length - nComp;
             const msg = [nLog && `일지 ${nLog}건`, nComp && `민원 ${nComp}건`].filter(Boolean).join(' · ');
             state.todayDrafts = [];
-            state.todayInspection = null; // ponytail: 설비 점검은 현재 표시만 — 영속화·표준서식 반영은 다음 슬라이스
+            // 설비 점검은 저장 시 표준서식(6b)이 읽도록 세션 메모리에 보존
+            // ponytail: Firestore 영속화는 다음 슬라이스 — 새로고침하면 6b가 미기재로 돌아감
+            if (state.todayInspection) state.todayInspectionSaved = state.todayInspection;
+            state.todayInspection = null;
             state.todayMsgs.push({ role: 'saved', head: `${msg} 저장했어요.`, keys: savedAnchors.map(a => a.k) });
             uiToast('저장되었습니다.');
         } catch (e) {
