@@ -180,7 +180,7 @@
                 <div class="sb6-item active admin-only" data-tab="tabToday" data-action="changeTab">오늘 적기</div>
                 <div class="sb6-item admin-only" data-tab="tab2" data-action="changeTab">기록 찾기</div>
                 <div class="sb6-item admin-only" data-tab="tabSafety" data-action="changeTab">점검·일정</div>
-                <div class="sb6-item" id="navApproval" data-tab="tab6" data-action="changeTab">문서·결재<span class="sb6-badge" id="navApprovalBadge" style="display:none">0</span></div>
+                <div class="sb6-item" id="navApproval" data-tab="tabDocs" data-action="changeTab"><span id="navApprovalText">문서·결재</span><span class="sb6-badge" id="navApprovalBadge" style="display:none">0</span></div>
             </div>
             <div class="sb6-div"></div>
             <div class="sb6-item sb6-sub admin-only" title="분쟁 도우미 (연결 예정)">법률 상담</div>
@@ -200,32 +200,12 @@
                 </div>
             </div>
 
-            <div class="nav-section admin-only">
-                <div class="nav-label">문서 작성</div>
-                <div class="nav-item" data-tab="tab4" data-action="changeTab">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                    공문 기안
-                </div>
-                <div class="nav-item" data-tab="tab8" data-action="changeTab">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
-                    지출품의
-                </div>
-                <div class="nav-item" data-tab="tab5" data-action="changeTab">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
-                    회의록
-                </div>
-            </div>
-
-            <!-- 공용 메뉴 (전자결재함은 상시 노출로 올라감) -->
+            <!-- 정기회의록: 관리단(officer) 접근 경로 — 소장은 문서·결재 허브(8g)에서 진입 -->
             <div class="nav-section">
                 <div class="nav-label">결재/조회</div>
                 <div class="nav-item" id="navMeeting" data-tab="tab7" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
                     <span id="navMeetingText">정기회의록</span>
-                </div>
-                <div class="nav-item admin-only" data-tab="tabMonthly" data-action="changeTab">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 14h2"/><path d="M14 14h2"/><path d="M8 18h2"/><path d="M14 18h2"/></svg>
-                    월별 보고서
                 </div>
             </div>
 
@@ -300,6 +280,46 @@
                     <div class="stdlog-sec"><div class="stdlog-h">③ 민원 접수·처리</div><div class="stdlog-tbl" id="stdlogComp"></div></div>
                     <div class="stdlog-sec"><div class="stdlog-h">④ 특이사항</div><div class="stdlog-box" id="stdlogNote">해당 없음</div></div>
                     <div class="stdlog-sec"><div class="stdlog-h">⑤ 익일 예정 업무</div><div class="stdlog-box" id="stdlogPlan">기재 없음</div></div>
+                </div>
+            </div>
+
+            <!-- 문서·결재 허브 (8g) -->
+            <div id="tabDocs" class="tab-pane admin-only">
+                <div class="docs-make">
+                    <div class="docs-card" data-action="changeTab" data-tab="tab4">
+                        <div class="docs-card-t">공문 기안</div>
+                        <div class="docs-card-d">AI가 공문 문장으로 다듬어요</div>
+                        <div class="docs-card-go">새로 쓰기 ›</div>
+                    </div>
+                    <div class="docs-card" data-action="changeTab" data-tab="tab8">
+                        <div class="docs-card-t">지출품의</div>
+                        <div class="docs-card-d">엑셀·사진 첨부로 결재 요청</div>
+                        <div class="docs-card-go">새로 쓰기 ›</div>
+                    </div>
+                    <div class="docs-card" data-action="changeTab" data-tab="tab5">
+                        <div class="docs-card-t">회의록</div>
+                        <div class="docs-card-d">정기·임시 안건과 회계보고</div>
+                        <div class="docs-card-go">새로 쓰기 ›</div>
+                    </div>
+                </div>
+                <div class="docs-row2">
+                    <div class="docs-card docs-inbox" data-action="changeTab" data-tab="tab6">
+                        <div class="docs-card-t">전자결재함</div>
+                        <div class="docs-card-d">상신한 문서의 진행·완료 확인</div>
+                        <div class="docs-card-go">열어보기 ›</div>
+                    </div>
+                    <div class="docs-side">
+                        <div class="docs-card" data-action="changeTab" data-tab="tab7">
+                            <div class="docs-card-t">정기회의록 조회</div>
+                            <div class="docs-card-d">공유된 회의록</div>
+                            <div class="docs-card-go">열어보기 ›</div>
+                        </div>
+                        <div class="docs-card docs-ink" data-action="changeTab" data-tab="tabMonthly">
+                            <div class="docs-card-t">월별 활동 보고서</div>
+                            <div class="docs-card-d">한 달 업무·지출·사진을 한 장으로</div>
+                            <div class="docs-ink-btn">인쇄 미리보기</div>
+                        </div>
+                    </div>
                 </div>
             </div>
 

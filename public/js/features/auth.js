@@ -178,19 +178,21 @@ async function doLogin() {
 
         // 역할별 탭 명칭 변경
         if (state.currentUserRole === 'manager') {
-            document.getElementById('navApprovalText').textContent = '전자결재함';
+            document.getElementById('navApprovalText').textContent = '문서·결재'; // 4목적지 라벨(8g 허브)
             document.getElementById('navMeetingText').textContent = '회의록 관리';
             document.getElementById('approvalTabTitle').textContent = '전자결재함';
         } else {
             document.getElementById('navApprovalText').textContent = '전자결재 수신함';
             document.getElementById('navMeetingText').textContent = '정기회의록';
             document.getElementById('approvalTabTitle').textContent = '전자결재 수신함';
+            // 관리단은 허브(작성 카드) 없이 결재 수신함으로 직행
+            document.getElementById('navApproval').dataset.tab = 'tab6';
         }
 
         if (state.currentUserRole === 'manager') {
             document.getElementById('draftSection').style.display = 'block';
             document.querySelectorAll('.admin-only').forEach(t => t.style.display = '');
-            changeTab('tabToday', document.querySelector('.nav-item[data-tab="tabToday"]'));
+            changeTab('tabToday', document.querySelector('.sb6-item[data-tab="tabToday"], .nav-item[data-tab="tabToday"]'));
         } else {
             document.getElementById('draftSection').style.display = 'none';
             document.querySelectorAll('.admin-only').forEach(t => t.style.display = 'none');
