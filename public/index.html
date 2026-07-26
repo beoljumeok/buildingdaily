@@ -297,17 +297,13 @@
                     <button type="button" data-action="setTodayTab" data-ttab="notice">알림<span class="today-seg-dot" id="todayNoticeDot" style="display:none;"></span></button>
                 </div>
                 <div class="today-grid">
-                    <section class="today-panel today-rec">
-                        <div class="today-panel-hd">오늘 기록 <span>말하듯 적으면 일지가 됩니다 · 고치기·찾기는 [업무 기록]</span></div>
-                        <div class="today-chat">
-                            <div class="tdy-b ai">소장님, 오늘 있었던 일을 말씀해 주세요.<br>"어제 …"라고 하면 어제 일지로 들어갑니다.</div>
-                            <div id="todayThread"></div>
-                        </div>
-                        <div class="today-inbar">
+                    <section class="today-panel today-rec tdy6card">
+                        <div class="tdy6-inbar">
                             <textarea id="todayInput" rows="1" placeholder="무슨 일이 있었나요?"></textarea>
-                            <button type="button" class="today-send" id="todaySendBtn" data-action="sendTodayMsg" aria-label="보내기">
-                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                            </button>
+                            <button type="button" class="tdy6-send" id="todaySendBtn" data-action="sendTodayMsg">적기</button>
+                        </div>
+                        <div class="tdy6-stream" id="todayThread">
+                            <div class="tdy6-empty">오늘 있었던 일을 말하듯 적어 주세요.<br>"어제 …"라고 하면 어제 일지로 들어갑니다.</div>
                         </div>
                     </section>
                     <section class="today-panel today-not">

@@ -30,6 +30,7 @@ state.todayDraftEditIdx = null; // 초안 항목 인라인 편집 중인 인덱�
 let anchorSeq = 0;
 const mkAnchor = (o) => { const a = { ...o, k: 'a' + (++anchorSeq) }; state.todayRecent.unshift(a); return a; };
 const findAnchor = (k) => state.todayRecent.find(a => a.k === k);
+const timeLabel = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 
 // 6a 설비 점검 — 표준 5설비. LLM이 준 것만 반영하고 나머지는 '미기재'(추측 금지).
 const STD_FACILITIES = ['승강기', '소방', '급배수', '전기', '냉난방'];
@@ -72,7 +73,7 @@ function renderThread() {
     const thread = document.getElementById('todayThread');
     if (!thread) return;
     const parts = state.todayMsgs.map(m => {
-        if (m.role === 'user') return html`<div class="tdy-b me">${m.content}</div>`;
+        if (m.role === 'user') return html`<div class="tdy6-row"><div class="tdy6-time">${m.t || ''}</div><div class="tdy6-text">${m.content}</div></div>`;
         if (m.role === 'saved') {
             // 방금 저장한 항목 카드 — [수정]/[삭제] 1탭 버튼 (대상이 명시적이라 오인식 없음)
             const rows = m.keys.map(k => {
@@ -103,7 +104,7 @@ function renderThread() {
             });
             return html`<div class="tdy-draft"><div class="tdy-draft-hd">어느 것을 말씀하시는 거예요? 눌러서 골라 주세요.</div>${rows}</div>`;
         }
-        return html`<div class="tdy-b ai">${m.content}</div>`;
+        return html`<div class="tdy6-sys">${m.content}</div>`;
     });
     if (state.todayPending) {
         parts.push(html`<div class="tdy-pending">
@@ -154,8 +155,10 @@ function renderThread() {
             </div>
         </div>`);
     }
-    if (state.todayBusy) parts.push(html`<div class="tdy-b ai tdy-thinking">정리하는 중…</div>`);
-    thread.innerHTML = html`${parts}`;
+    if (state.todayBusy) parts.push(html`<div class="tdy6-sys tdy-thinking">정리하는 중…</div>`);
+    thread.innerHTML = parts.length
+        ? html`${parts}`
+        : html`<div class="tdy6-empty">오늘 있었던 일을 말하듯 적어 주세요.<br>"어제 …"라고 하면 어제 일지로 들어갑니다.</div>`;
 
     const btn = document.getElementById('todaySendBtn');
     if (btn) btn.disabled = state.todayBusy;
@@ -225,7 +228,7 @@ export async function sendTodayMsg() {
     if (!text || state.todayBusy) return;
     input.value = '';
     autoGrow();
-    state.todayMsgs.push({ role: 'user', content: text });
+    state.todayMsgs.push({ role: 'user', content: text, t: timeLabel() });
 
     // ① 수정 대기 중이면 이 입력은 교체 내용 (취소어면 취소) — 추출 안 거침
     if (state.todayPending) {
