@@ -3551,6 +3551,19 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     display: inline-block; background: var(--ds-chip); color: var(--ds-chip-text);
     font-size: 13.5px; font-weight: 700; border-radius: 6px; padding: 2px 8px;
 }
+/* 저장 카드의 카테고리 칩 — TURN5 색규칙: 카테고리는 회색(포인트색은 민원·결재·D-day 전용).
+   kind 칩과 구분되게 옅은 회색 아웃라인 톤. 앱은 라이트 테마 */
+.tdy-chip.cat { background: transparent; color: #6B7684; border: 1px solid #D8DCE1; font-weight: 600; font-size: 12.5px; }
+
+/* 6a 설비 점검 결과 카드 — 클로드 디자인 6a 시안 그대로(파랑 박스 + 가로 설비 칩) */
+.tdy6-result { background: #EAF2FE; border-radius: 10px; padding: 11px 14px; margin: 10px 0; }
+.tdy6-result-hd { font-size: 13px; font-weight: 800; color: #2467C9; margin-bottom: 8px; }
+.tdy6-result-hd span { font-weight: 600; color: #6A7180; }
+.tdy6-fchips { display: flex; gap: 6px; flex-wrap: wrap; }
+.tdy6-fchip { white-space: nowrap; font-size: 13px; color: #3A4150; background: #fff; border: 1px solid #D6E2F5; border-radius: 6px; padding: 4px 9px; }
+.tdy6-fchip.bad { font-weight: 800; color: #E5484D; border: 1.5px solid #E5484D; }
+.tdy6-fchip.na { color: #9AA2AF; border-color: #E5E8EB; }
+.tdy6-result-foot { font-size: 11.5px; color: #8A8F98; margin-top: 9px; }
 .tdy-draft-btns { display: flex; gap: 8px; margin-top: 12px; }
 .tdy-save {
     flex: 2; min-height: 46px; border: none; border-radius: 10px;

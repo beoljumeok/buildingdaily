@@ -14,6 +14,7 @@ import { geminiText } from '../api/gemini.js';
 state.todayMsgs = [];        // {role:'user'|'ai', content} | {role:'saved', head, keys} | {role:'choose', keys}
 state.todayDrafts = [];      // [{kind, summary, location, category, date}] — 한 입력이 여러 건일 수 있음
 state.todayDraftRaw = '';    // 이 초안들을 만든 원문 (고치기용)
+state.todayInspection = null; // 6a 설비 점검 구조화 — "점검" 서술 시 [{facility,status,note}], 언급 안 된 설비는 미기재(추측 금지)
 state.todayBusy = false;     // 추출 or 저장 중
 state.todayComplaints = [];  // 미해결 민원
 state.todaySafety = [];      // 미완료 점검
@@ -29,6 +30,22 @@ state.todayDraftEditIdx = null; // 초안 항목 인라인 편집 중인 인덱�
 let anchorSeq = 0;
 const mkAnchor = (o) => { const a = { ...o, k: 'a' + (++anchorSeq) }; state.todayRecent.unshift(a); return a; };
 const findAnchor = (k) => state.todayRecent.find(a => a.k === k);
+
+// 6a 설비 점검 — 표준 5설비. LLM이 준 것만 반영하고 나머지는 '미기재'(추측 금지).
+const STD_FACILITIES = ['승강기', '소방', '급배수', '전기', '냉난방'];
+function normalizeInspection(arr) {
+    if (!Array.isArray(arr) || !arr.length) return null;
+    const byFac = {};
+    for (const x of arr) {
+        if (!x || typeof x.facility !== 'string') continue;
+        const f = STD_FACILITIES.find(s => x.facility.includes(s));
+        if (f) byFac[f] = { status: x.status === '이상' ? '이상' : '정상', note: String(x.note || '').trim() };
+    }
+    if (!Object.keys(byFac).length) return null;
+    return STD_FACILITIES.map(f => byFac[f]
+        ? { facility: f, status: byFac[f].status, note: byFac[f].note }
+        : { facility: f, status: '미기재', note: '' });
+}
 
 // ── 날짜 유틸 ────────────────────────────────────
 function pad2(n) { return String(n).padStart(2, '0'); }
@@ -63,6 +80,7 @@ function renderThread() {
                 if (!a) return '';
                 return html`<div class="tdy-sv-row${a.deleted ? ' del' : ''}">
                     <span class="tdy-chip">${a.kind}</span>
+                    ${a.category ? html`<span class="tdy-chip cat">${a.category}</span>` : ''}
                     <span class="tdy-sv-line">${a.line}</span>
                     ${a.deleted
                         ? html`<span class="tdy-sv-gone">삭제됨</span>`
@@ -92,6 +110,19 @@ function renderThread() {
             <div>고치는 중: <b>${state.todayPending.line}</b></div>
             <div class="tdy-pending-hint">아래에 새 내용을 적어 보내면 바뀌어요.
                 <button type="button" data-action="cancelTodayPending">취소</button></div>
+        </div>`);
+    }
+    if (state.todayInspection) {
+        // 6a 시안 그대로 — 파랑 결과 박스 + 가로 설비 칩(정상=흰바탕/파랑테, 이상=빨강, 미기재=회색)
+        const chips = state.todayInspection.map(f => {
+            const cls = f.status === '이상' ? 'bad' : (f.status === '미기재' ? 'na' : 'ok');
+            const label = f.status === '이상' ? `${f.facility} 이상${f.note ? ' · ' + f.note : ''}` : `${f.facility} ${f.status}`;
+            return html`<span class="tdy6-fchip ${cls}">${label}</span>`;
+        });
+        parts.push(html`<div class="tdy6-result">
+            <div class="tdy6-result-hd">① 시설물 점검으로 정리했어요 <span>· 새로 포착</span></div>
+            <div class="tdy6-fchips">${chips}</div>
+            <div class="tdy6-result-foot">언급 안 된 설비는 '미기재' — 추측하지 않아요.</div>
         </div>`);
     }
     if (state.todayDrafts.length) {
@@ -144,7 +175,7 @@ async function extractDraft(text) {
 2) 새 사실 없이 저장하라는 말만(예: "저장해줘","이대로 저장","위에 거랑 연결해서 저장해줘") → {"op":"save"}
 3) 이미 저장한 것을 고치라는 말(예: "아까 507호 거 누수 아니고 결로로 바꿔줘") → {"op":"edit","ref":"대상을 가리키는 말(호수·장소·키워드만)","newText":"바꿀 내용 개조식 한 줄(새 내용을 말 안 했으면 빈문자열)"}
 4) 이미 저장한 것을 지우라는 말(예: "아까 그거 지워","507호 민원 삭제해줘") → {"op":"delete","ref":"대상을 가리키는 말"}
-항목 = {"kind":"일지"|"민원","summary":"개조식 한 줄(존댓말 금지, ~함/~완료/~예정 꼴)","location":"장소·호수(없으면 빈문자열)","category":"누수/전기/배수/소방/승강기/주차/소음/청소/기타 중 하나","dateOffset":0,"dateISO":null,"ask":"소장에게 확인할 짧은 질문 한 문장(중의적 구절을 원문대로 남겼을 때만, 그 외엔 빈문자열)"}
+항목 = {"kind":"일지"|"민원","summary":"개조식 한 줄(존댓말 금지, ~함/~완료/~예정 꼴)","location":"장소·호수(없으면 빈문자열)","category":"점검·순찰/누수·방수/전기/소방·안전/승강기/급수·펌프/냉난방·환기/저수조/방재·CCTV/청소·조경/주차/관리비·수납/지출·계약/인사·근무/관리단·회의/임차인·상가/법무·행정/기타 중 가장 가까운 하나(상가·오피스 건물이라 '입주민'은 없음)","dateOffset":0,"dateISO":null,"ask":"소장에게 확인할 짧은 질문 한 문장(중의적 구절을 원문대로 남겼을 때만, 그 외엔 빈문자열)"}
 규칙:
 - 서술과 "저장해줘"가 한 입력에 섞이면 op는 "add"로 하고, 저장 명령 문구는 items의 summary에 절대 넣지 말 것.
 - 소장은 한 번에 여러 건을 말할 수 있다. 서로 다른 일이면 각각 나눠라(예: "옥상 누수 확인했고 203호 주차등록 해줬어" → 2건). 같은 일의 부연 설명이면 합쳐라.
@@ -153,6 +184,7 @@ async function extractDraft(text) {
 - summary에 날짜 표현("어제" 등)이나 위치(호수·장소)를 넣지 말 것 — 위치는 location 필드에만. summary는 무엇을 했는지 행동만 적어라.
 - 다듬되 뜻은 바꾸지 말 것: 원문에 없는 사실을 만들어 넣지 말 것. 특히 여러 뜻으로 읽히는 구절은 한쪽으로 확정하지 말고 그 구절만 원문 표현 그대로 둘 것. 예: "소유주와 세입자 관리비 미납건으로 통화했어"는 통화 상대가 소유주 한쪽인지 둘 다인지 원문이 애매하므로 "소유주 및 세입자 대상 통화"로 확정하지 말고 "소유주와 세입자 관리비 미납건 통화 완료"처럼 애매함을 유지하고, 그 항목의 ask에 "통화 상대가 소유주 한 분인가요, 세입자도 포함인가요?"처럼 짧은 확인 질문을 넣어라. 뜻이 분명한 항목은 ask를 반드시 빈문자열로(사소한 것까지 묻지 말 것).
 - 애매하면 나누지 말고 한 건으로 둘 것(과하게 쪼개지 말 것). 수정/삭제인지 애매하면 "add"로 둘 것(기록이 남는 쪽이 안전).
+- 시설물·설비 점검을 서술하면 op:add 응답에 "inspection":[{"facility":"승강기|소방|급배수|전기|냉난방 중 하나","status":"정상"|"이상","note":"이상일 때만 짧게, 정상이면 빈문자열"}] 을 함께 넣어라. ★상태가 명시적으로 언급·확인된 설비만 넣을 것 — 언급 안 된 설비는 절대 넣지 마라(화면에서 '미기재'로 표시됨, 추측 금지). "전부 정상"이면 다섯 설비 모두 정상으로. 점검 서술이 아예 없으면 inspection은 생략.
 입력: ${text}`;
     // 모델·키는 서버(functions/gemini.js)가 쥔다. maxOutputTokens는 서버 기본값(8192).
     const raw = await geminiText({ prompt, temperature: 0, json: true });
@@ -168,7 +200,8 @@ async function extractDraft(text) {
         : [];
     const valid = items.filter(x => x && typeof x.summary === 'string' && x.summary.trim());
     if (!valid.length) throw new Error('empty items');
-    return { op: 'add', ref: '', newText: '', items: valid };
+    const insp = (parsed && !Array.isArray(parsed) && Array.isArray(parsed.inspection)) ? parsed.inspection : [];
+    return { op: 'add', ref: '', newText: '', items: valid, inspection: insp };
 }
 
 // 추출 항목(dateOffset/dateISO 포함) → 저장용 draft(확정 date)로 정규화
@@ -248,6 +281,7 @@ export async function sendTodayMsg() {
 
     // add — 이제서야 이전 미저장 초안을 대체
     state.todayDrafts = ex.items.map(toDraft);
+    state.todayInspection = normalizeInspection(ex.inspection); // 점검 서술이면 설비 카드, 아니면 null
     state.todayDraftRaw = text;
     state.todayDraftEditIdx = null;
     renderThread();
@@ -307,6 +341,7 @@ export function fixTodayDraft() {
     const input = document.getElementById('todayInput');
     if (input) { input.value = state.todayDraftRaw; autoGrow(); input.focus(); }
     state.todayDrafts = [];
+    state.todayInspection = null;
     renderThread();
 }
 
@@ -324,7 +359,7 @@ async function addComplaint(d) {
         tags: [], photos: [], createdAt: sv(), updatedAt: sv(),
     });
     // 문서 ID를 앵커로 남긴다 — "아까 507호 거 지워" 참조해소용
-    return mkAnchor({ kind: '민원', id: docRef.id, line: content, date: d.date });
+    return mkAnchor({ kind: '민원', id: docRef.id, line: content, category: d.category, date: d.date });
 }
 
 // 같은 날짜의 일지 여러 줄은 그 날짜 문서 하나에 모아서 한 번에 append (날짜당 1문서 유지 → 모아보기 통합)
@@ -354,14 +389,14 @@ export async function saveTodayDraft() {
             const logsByDate = new Map();
             for (const d of drafts) {
                 if (d.kind === '민원') savedAnchors.push(await addComplaint(d));
-                else (logsByDate.get(d.date) || logsByDate.set(d.date, []).get(d.date)).push(lineOf(d));
+                else (logsByDate.get(d.date) || logsByDate.set(d.date, []).get(d.date)).push({ line: lineOf(d), category: d.category });
             }
-            for (const [date, lines] of logsByDate) {
-                await appendLogLines(date, lines);
+            for (const [date, items] of logsByDate) {
+                await appendLogLines(date, items.map(x => x.line));
                 // 폴백 저장 등으로 한 draft가 여러 줄일 수 있음 — 실제 저장 줄 단위로 앵커
                 // (통짜 앵커면 findLogLine이 못 찾아 수정/삭제 버튼이 죽는다)
-                for (const raw of lines) for (const line of raw.split('\n').filter(s => s.trim())) {
-                    savedAnchors.push(mkAnchor({ kind: '일지', logDate: date, line, date }));
+                for (const it of items) for (const line of it.line.split('\n').filter(s => s.trim())) {
+                    savedAnchors.push(mkAnchor({ kind: '일지', logDate: date, line, category: it.category, date }));
                 }
             }
 
@@ -369,6 +404,7 @@ export async function saveTodayDraft() {
             const nLog = drafts.length - nComp;
             const msg = [nLog && `일지 ${nLog}건`, nComp && `민원 ${nComp}건`].filter(Boolean).join(' · ');
             state.todayDrafts = [];
+            state.todayInspection = null; // ponytail: 설비 점검은 현재 표시만 — 영속화·표준서식 반영은 다음 슬라이스
             state.todayMsgs.push({ role: 'saved', head: `${msg} 저장했어요.`, keys: savedAnchors.map(a => a.k) });
             uiToast('저장되었습니다.');
         } catch (e) {
