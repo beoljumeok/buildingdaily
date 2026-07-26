@@ -76,7 +76,7 @@ const TAB_LABELS = {
 
 function changeTab(tabId, el) {
     document.querySelectorAll('.tab-pane').forEach(c => c.classList.remove('active'));
-    document.querySelectorAll('.nav-item').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.nav-item, .sb6-item').forEach(t => t.classList.remove('active'));
     document.getElementById(tabId).classList.add('active');
     if(el) el.classList.add('active');
     // 접힌 '전체 메뉴' 안의 화면으로 이동하면 서랍을 펼쳐 현재 위치를 보이게 (어디로 갔는지 잃지 않도록)

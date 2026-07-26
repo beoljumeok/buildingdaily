@@ -3580,6 +3580,29 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-time { flex: 0 0 46px; font-size: 14px; color: #9AA2AF; }
 .tdy6-text { flex: 1; font-size: 16px; line-height: 1.6; color: #1B1F27; }
 .tdy6-sys { font-size: 14px; color: #8A8F98; padding: 6px 0 6px 58px; }
+
+/* 사이드바 4목적지 셸 — 클로드 디자인 TURN3(오늘적기[active=잉크]/기록찾기/점검·일정/문서·결재[빨강배지]) */
+.sb6-brand { display: flex; align-items: center; gap: 10px; padding: 2px 6px 14px; }
+.sb6-logo { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg,#3B82F6,#1D4ED8); color: #fff; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.sb6-brandname { font-size: 17px; font-weight: 800; color: #191F28; }
+.sb6-site { border: 1px solid #E5E8EB; border-radius: 10px; padding: 10px 12px; margin: 0 2px 16px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #191F28; cursor: pointer; }
+.sb6-site .sb6-caret { margin-left: auto; font-size: 13px; color: #A9A498; }
+.sb6-nav { display: flex; flex-direction: column; gap: 4px; }
+.sb6-item { display: flex; align-items: center; gap: 10px; padding: 13px 14px; font-size: 17px; font-weight: 600; color: #4B4842; border-radius: 10px; cursor: pointer; }
+.sb6-item:hover { background: #F3F4F6; }
+.sb6-item.active { background: #191F28; color: #fff; font-weight: 800; }
+.sb6-item.active:hover { background: #191F28; }
+.sb6-badge { margin-left: auto; background: #F04452; color: #fff; font-size: 13px; font-weight: 800; border-radius: 999px; padding: 2px 8px; }
+.sb6-div { height: 1px; background: #EFEFEC; margin: 14px 6px; }
+.sb6-item.sb6-sub { font-size: 16px; color: #77736B; }
+.sb6-more { margin-top: 14px; }
+.sb6-bottom { display: flex; flex-direction: column; gap: 12px; }
+.sb6-fs { display: flex; align-items: center; gap: 6px; }
+.sb6-fs-label { font-size: 13px; color: #8A8579; margin-right: 2px; }
+.sb6-user { display: flex; align-items: center; gap: 8px; }
+.sb6-user-av { width: 30px; height: 30px; border-radius: 999px; background: #E7EEFD; color: #2563EB; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.sb6-user-role { font-size: 14px; font-weight: 600; color: #3D3B36; }
+.sb6-logout { margin-left: auto; background: none; border: none; font-size: 13px; color: #A9A498; cursor: pointer; }
 .tdy-draft-btns { display: flex; gap: 8px; margin-top: 12px; }
 .tdy-save {
     flex: 2; min-height: 46px; border: none; border-radius: 10px;

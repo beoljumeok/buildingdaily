@@ -164,46 +164,37 @@
         <!-- 사이드바 -->
         <div class="sidebar" id="sidebar">
 
-            <!-- 로고 -->
-            <div class="sb-logo-area">
-                <div class="sb-logo-mark"><span class="sb-logo-mark-text">건</span></div>
-                <div>
-                    <div class="sb-logo-name">건물<span>데일리</span></div>
-                    <div class="sb-logo-sub" id="sbLogoSub">한빛프라자</div>
-                </div>
+            <!-- 브랜드 (클로드 디자인 TURN3 — 하나의 사이드바, 4목적지) -->
+            <div class="sb6-brand">
+                <div class="sb6-logo"><span>건</span></div>
+                <div class="sb6-brandname">건물데일리</div>
+            </div>
+            <!-- 건물 전환 -->
+            <div class="sb6-site">
+                <span id="sbLogoSub">한빛프라자</span>
+                <span class="sb6-caret">▾</span>
             </div>
 
-            <!-- 유저 -->
-            <div class="sb-user-area">
-                <div class="sb-user-av lp-av-teal" id="sbUserAvatar">소장</div>
-                <div>
-                    <div class="sb-user-role" id="userRoleTitle">관리소장님</div>
-                </div>
+            <!-- 4 목적지 (사이드바 1단계 · 하위 이동은 페이지 안 탭) -->
+            <div class="sb6-nav">
+                <div class="sb6-item active admin-only" data-tab="tabToday" data-action="changeTab">오늘 적기</div>
+                <div class="sb6-item admin-only" data-tab="tab2" data-action="changeTab">기록 찾기</div>
+                <div class="sb6-item admin-only" data-tab="tabSafety" data-action="changeTab">점검·일정</div>
+                <div class="sb6-item" id="navApproval" data-tab="tab6" data-action="changeTab">문서·결재<span class="sb6-badge" id="navApprovalBadge" style="display:none">0</span></div>
             </div>
+            <div class="sb6-div"></div>
+            <div class="sb6-item sb6-sub admin-only" title="분쟁 도우미 (연결 예정)">법률 상담</div>
 
-            <!-- 상시 노출 4줄 — 실측 사용의 대부분(일지 월19.7·민원 월9.7)이 여기서 일어난다.
-                 나머지는 아래 <details class="nav-fold"> 서랍으로. 되돌리려면 서랍 태그만 지우면 됨 -->
-            <div class="nav-section">
-                <div class="nav-item active admin-only" data-tab="tabToday" data-action="changeTab">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
-                    오늘
-                </div>
-                <div class="nav-item admin-only" data-tab="tab2" data-action="changeTab">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                    업무 기록
-                </div>
-                <div class="nav-item admin-only" data-tab="tab3" data-action="changeTab">
+            <details class="nav-fold" id="navFold">
+                <summary>기타 화면 (임시 · 인페이지 탭 이식 전까지 접근 유지)</summary>
+
+            <div class="nav-section admin-only">
+                <div class="nav-label">기록</div>
+                <div class="nav-item" data-tab="tab3" data-action="changeTab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
                     모아보기
                 </div>
-                <div class="nav-item" id="navApproval" data-tab="tab6" data-action="changeTab">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>
-                    <span id="navApprovalText">전자결재함</span>
-                </div>
             </div>
-
-            <details class="nav-fold" id="navFold">
-                <summary>전체 메뉴</summary>
 
             <div class="nav-section admin-only">
                 <div class="nav-label">현황·일정</div>
@@ -260,17 +251,18 @@
 
             </details>
 
-            <div class="nav-bottom">
-                <!-- 글자 크기 — 보통 / 크게 / 아주 크게 -->
-                <div class="sb-fontsize-row" role="group" aria-label="글자 크기">
+            <div class="nav-bottom sb6-bottom">
+                <div class="sb6-fs" role="group" aria-label="글자 크기">
+                    <span class="sb6-fs-label">글자</span>
                     <button type="button" class="sb-fs-btn" data-action="setFontSize" data-size="normal" aria-label="보통 크기">가</button>
                     <button type="button" class="sb-fs-btn" data-action="setFontSize" data-size="large"  aria-label="크게">가</button>
                     <button type="button" class="sb-fs-btn" data-action="setFontSize" data-size="xlarge" aria-label="아주 크게">가</button>
                 </div>
-                <button class="logout-btn" data-action="doLogout">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                    로그아웃
-                </button>
+                <div class="sb6-user">
+                    <div class="sb6-user-av" id="sbUserAvatar">소</div>
+                    <div class="sb6-user-role" id="userRoleTitle">관리소장님</div>
+                    <button class="sb6-logout" data-action="doLogout">나가기</button>
+                </div>
             </div>
         </div>
         
