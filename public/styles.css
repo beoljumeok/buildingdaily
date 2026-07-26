@@ -4,17 +4,18 @@
    ============================================ */
 
 :root {
-    --primary: #3182F6; 
+    /* 확정 팔레트(클로드 디자인 TURN 7·8): 블루 #3182F6 + 따뜻한 회백 배경 + 잉크 텍스트 */
+    --primary: #3182F6;
     --primary-light: #E8F3FF;
     --primary-hover: #1b64da;
-    --bg: #F2F4F6; 
-    --surface: #FFFFFF; 
-    --text-main: #191F28;
-    --text-sub: #8B95A1;
-    --text-label: #4E5968;
-    --border: #E5E8EB; 
-    --danger: #F04452;
-    --danger-light: #FEECEF;
+    --bg: #F5F5F2;
+    --surface: #FFFFFF;
+    --text-main: #1B1F27;
+    --text-sub: #6A7180;
+    --text-label: #4A5160;
+    --border: #E7E7E2;
+    --danger: #E5484D;
+    --danger-light: #FDECED;
     --success: #04C062;
     --warning: #F5A623;
 
@@ -22,7 +23,7 @@
        Design System 토큰 (단지ON 시안 — 신규 컴포넌트 전용)
        기존 --primary/--bg 등은 유지. 새로 만드는 화면에서만 --ds-* 사용.
        ---------------------------------------- */
-    --ds-bg:           #f4f5f7;
+    --ds-bg:           #F5F5F2; /* 확정 팔레트 웜 회백 */
     --ds-surface:      #ffffff;
     --ds-surface-hov:  #f9fafb;
     --ds-border:       rgba(0,0,0,0.08);
