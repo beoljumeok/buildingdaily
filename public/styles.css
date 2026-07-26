@@ -3659,6 +3659,28 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .docs-ink .docs-card-t { color: #fff; }
 .docs-ink .docs-card-d { color: #B9BDC4; }
 .docs-ink-btn { background: #fff; color: #1B1F27; border-radius: 8px; padding: 9px 0; text-align: center; font-size: 14px; font-weight: 800; margin-top: 4px; }
+
+/* 8m 법률 상담 페이지 모드 — 기록 입력과 다른 옷(잉크 배경). 플로팅 패널 스타일을 페이지로 오버라이드 */
+.dsp-panel.dsp-page { position: static; width: auto; height: calc(100vh - 140px); max-width: 900px; margin: 0 auto;
+    background: #1B1F27; border: none; border-radius: 14px; box-shadow: 0 14px 38px rgba(20,25,40,.18); }
+.dsp-page .dsp-head { background: transparent; border-bottom: none; padding: 18px 22px 4px; }
+.dsp-page .dsp-head-title { color: #fff; font-size: 16px; font-weight: 800; }
+.dsp-page .dsp-new-btn { background: #262B33; color: #B9BDC4; border: 1px solid #3A4150; }
+.dsp-page .dsp-disclaimer { background: transparent; color: #9AA2AF; border: none; padding: 2px 22px 8px; font-size: 11.5px; }
+.dsp-page .dsp-scroll { background: transparent; }
+.dsp-page .dsp-empty-title { color: #fff; }
+.dsp-page .dsp-empty p { color: #9AA2AF; }
+.dsp-page .dsp-examples button { background: #262B33; color: #E7EAF0; border: 1px solid #3A4150; }
+.dsp-page .dsp-examples button:hover { border-color: #8FB4FF; }
+.dsp-page .dsp-bubble.user { background: #3182F6; color: #fff; }
+.dsp-page .dsp-bubble.assistant { background: #262B33; color: #E7EAF0; }
+.dsp-page .dsp-refs { color: #8FB4FF; }
+.dsp-page .dsp-refs summary { color: #8FB4FF; }
+.dsp-page .dsp-refs li { color: #B9BDC4; }
+.dsp-page .dsp-composer { background: transparent; border-top: 1px solid #262B33; }
+.dsp-page .dsp-composer textarea { background: #262B33; border: 1.5px solid #3A4150; color: #E7EAF0; }
+.dsp-page .dsp-composer textarea::placeholder { color: #8A8F98; }
+.dsp-page .dsp-send { background: #fff; color: #1B1F27; }
 .tdy-draft-btns { display: flex; gap: 8px; margin-top: 12px; }
 .tdy-save {
     flex: 2; min-height: 46px; border: none; border-radius: 10px;
