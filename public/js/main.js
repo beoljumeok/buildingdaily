@@ -232,9 +232,12 @@ registerAction('changeTab', (el) => {
     }
     // nav-item(드로어)·sb6-item(4목적지) 자체가 클릭된 경우 그대로 사용,
     // 다른 곳(예: 대시보드 카드)에서 호출된 경우 해당 항목을 찾아서 활성화.
-    const navItem = (el.classList.contains('nav-item') || el.classList.contains('sb6-item'))
+    let navItem = (el.classList.contains('nav-item') || el.classList.contains('sb6-item'))
         ? el
         : document.querySelector(`.sb6-item[data-tab="${tabId}"], .nav-item[data-tab="${tabId}"]`);
+    // 허브 안 탭(페이지 안 탭)은 소속 4목적지를 켠다 — 모아보기·보수이력=기록 찾기, 표준일지=오늘 적기
+    const SB6_GROUP = { tab3: 'tab2', tabMaint: 'tab2', tabStdLog: 'tabToday' };
+    if (!navItem && SB6_GROUP[tabId]) navItem = document.querySelector(`.sb6-item[data-tab="${SB6_GROUP[tabId]}"]`);
     dom.changeTab(tabId, navItem);
 
     // 월별 보고서 탭 진입 시 자동 로드 (이번 달 또는 마지막으로 본 달)

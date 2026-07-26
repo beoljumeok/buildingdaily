@@ -3637,6 +3637,12 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .stat { font-size: 12px; font-weight: 800; border-radius: 5px; padding: 3px 7px; }
 .stat.red { color: #E5484D; background: #FDECED; }
 .stat.gray { color: #6A7180; background: #F1F3F6; font-weight: 700; }
+
+/* 8c 기록 찾기 허브 — 페이지 안 탭(사이드바는 1단계만). active=파랑 언더라인 */
+.hub-tabs { display: flex; gap: 2px; border-bottom: 1.5px solid #E1E5EC; margin-bottom: 18px; }
+.hub-tab { font-size: 15px; font-weight: 600; color: #6A7180; padding: 7px 14px 9px; cursor: pointer; border-bottom: 2.5px solid transparent; margin-bottom: -1.5px; }
+.hub-tab:hover { color: #1B1F27; }
+.hub-tab.on { font-weight: 800; color: #1B1F27; border-bottom-color: #3182F6; cursor: default; }
 .tdy-draft-btns { display: flex; gap: 8px; margin-top: 12px; }
 .tdy-save {
     flex: 2; min-height: 46px; border: none; border-radius: 10px;
