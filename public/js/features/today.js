@@ -73,58 +73,59 @@ function dateLabel(dateStr) {
 function renderThread() {
     const thread = document.getElementById('todayThread');
     if (!thread) return;
+    // 10a 말풍선 문법: 내 말=오른쪽 파랑(원문 보존), AI=왼쪽 흰 풍선(저장 결과·칩·고치기)
     const parts = state.todayMsgs.map(m => {
-        if (m.role === 'user') return html`<div class="tdy6-row"><div class="tdy6-time">${m.t || ''}</div><div class="tdy6-text">${m.content}</div></div>`;
+        if (m.role === 'user') {
+            return html`<div class="tdy6-me">${m.content}<div class="tdy6-me-t">${m.t || ''}</div></div>`;
+        }
         if (m.role === 'saved') {
-            // 방금 저장한 항목 카드 — [수정]/[삭제] 1탭 버튼 (대상이 명시적이라 오인식 없음)
+            // 저장 결과 — 한 줄씩 왼쪽 풍선. 칩(구분·카테고리) + 고치기·지우기
             const rows = m.keys.map(k => {
                 const a = findAnchor(k);
                 if (!a) return '';
-                return html`<div class="tdy-sv-row${a.deleted ? ' del' : ''}">
-                    <span class="tdy-chip">${a.kind}</span>
-                    ${a.category ? html`<span class="tdy-chip cat">${a.category}</span>` : ''}
-                    <span class="tdy-sv-line">${a.line}</span>
-                    ${a.deleted
-                        ? html`<span class="tdy-sv-gone">삭제됨</span>`
-                        : html`<span class="tdy-sv-btns">
-                            <button type="button" data-action="editSavedItem" data-k="${a.k}">수정</button>
-                            <button type="button" data-action="deleteSavedItem" data-k="${a.k}">삭제</button>
-                          </span>`}
+                if (a.deleted) return html`<div class="tdy6-ai tdy6-gone">지웠어요 — ${a.line}</div>`;
+                return html`<div class="tdy6-ai">
+                    ${a.kind === '민원' ? html`<span class="tdy6-chip pri">민원</span><span class="tdy6-chip dgr">접수</span>` : html`<span class="tdy6-chip">일지</span>`}
+                    ${a.category ? html`<span class="tdy6-chip">${a.category}</span>` : ''}
+                    <span class="tdy6-ai-line">${a.line}</span>
+                    <span class="tdy6-acts">
+                        <button type="button" data-action="editSavedItem" data-k="${a.k}">고치기</button>
+                        <button type="button" data-action="deleteSavedItem" data-k="${a.k}">지우기</button>
+                    </span>
                 </div>`;
             });
-            return html`<div class="tdy-draft tdy-savedcard"><div class="tdy-draft-hd">${m.head}</div>${rows}</div>`;
+            return html`${rows}`;
         }
         if (m.role === 'choose') {
-            if (m.done) return html`<div class="tdy-b ai tdy-donemsg">(지난 요청이에요)</div>`;
+            if (m.done) return html`<div class="tdy6-ai tdy6-gone">(지난 요청이에요)</div>`;
             // 후보 2건+ — 자동선택 금지, 탭으로만 진행 (확인창 반사탭 방어)
             const rows = m.keys.map(k => {
                 const a = findAnchor(k);
                 if (!a || a.deleted) return '';
-                return html`<button type="button" class="tdy-choose-btn" data-action="chooseTodayTarget" data-k="${a.k}">
-                    <span class="tdy-chip">${a.kind}</span> ${a.line}</button>`;
+                return html`<button type="button" class="tdy6-gate-btn" data-action="chooseTodayTarget" data-k="${a.k}">${a.line}</button>`;
             });
-            return html`<div class="tdy-draft"><div class="tdy-draft-hd">어느 것을 말씀하시는 거예요? 눌러서 골라 주세요.</div>${rows}</div>`;
+            return html`<div class="tdy6-ai tdy6-gate"><div class="tdy6-gate-q">어느 것을 말씀하시는 거예요?</div><div class="tdy6-gate-btns">${rows}</div></div>`;
         }
-        return html`<div class="tdy6-sys">${m.content}</div>`;
+        return html`<div class="tdy6-ai">${m.content}</div>`;
     });
     if (state.todayPending) {
-        parts.push(html`<div class="tdy-pending">
-            <div>고치는 중: <b>${state.todayPending.line}</b></div>
-            <div class="tdy-pending-hint">아래에 새 내용을 적어 보내면 바뀌어요.
-                <button type="button" data-action="cancelTodayPending">취소</button></div>
+        parts.push(html`<div class="tdy6-ai tdy6-gate">
+            <div class="tdy6-gate-q">고치는 중: ${state.todayPending.line}</div>
+            <div class="tdy6-gate-hint">아래에 새 내용을 적어 보내면 바뀌어요.</div>
+            <div class="tdy6-gate-btns"><button type="button" class="tdy6-gate-btn" data-action="cancelTodayPending">취소</button></div>
         </div>`);
     }
     if (state.todayInspection) {
-        // 6a 시안 그대로 — 파랑 결과 박스 + 가로 설비 칩(정상=흰바탕/파랑테, 이상=빨강, 미기재=회색)
+        // ① 설비 점검 — 왼쪽 흰 풍선 안에 가로 설비 칩(정상=회색, 이상=빨강, 미기재=옅은 회색)
         const chips = state.todayInspection.map(f => {
             const cls = f.status === '이상' ? 'bad' : (f.status === '미기재' ? 'na' : 'ok');
             const label = f.status === '이상' ? `${f.facility} 이상${f.note ? ' · ' + f.note : ''}` : `${f.facility} ${f.status}`;
             return html`<span class="tdy6-fchip ${cls}">${label}</span>`;
         });
-        parts.push(html`<div class="tdy6-result">
-            <div class="tdy6-result-hd">① 시설물 점검으로 정리했어요 <span>· 새로 포착</span></div>
+        parts.push(html`<div class="tdy6-ai tdy6-insp">
+            <div class="tdy6-insp-hd">시설물 점검으로 정리했어요</div>
             <div class="tdy6-fchips">${chips}</div>
-            <div class="tdy6-result-foot">언급 안 된 설비는 '미기재' — 추측하지 않아요.</div>
+            <div class="tdy6-insp-foot">언급 안 된 설비는 '미기재' — 추측하지 않아요.</div>
         </div>`);
     }
     if (state.todayDrafts.length) {
@@ -147,24 +148,27 @@ function renderThread() {
         </div>`);
         // 여러 건이면 몇 건인지 알려 준다 — AI가 한 문장을 쪼갠 것이므로 사용자가 검토하고 저장
         const head = n > 1 ? `${n}건으로 나눴어요` : (state.todayDrafts[0].kind === '민원' ? '민원 접수 초안을 만들었어요' : '일지 초안을 만들었어요');
-        parts.push(html`<div class="tdy-draft">
-            <div class="tdy-draft-hd">${head}</div>
+        parts.push(html`<div class="tdy6-ai tdy6-draft">
+            <div class="tdy6-gate-q">${head}</div>
             ${items}
-            <div class="tdy-draft-btns">
-                <button type="button" class="tdy-save" data-action="saveTodayDraft">${n > 1 ? `${n}건 모두 저장` : '이대로 저장'}</button>
-                <button type="button" class="tdy-fix" data-action="fixTodayDraft">고치기</button>
+            <div class="tdy6-gate-btns">
+                <button type="button" class="tdy6-gate-btn on" data-action="saveTodayDraft">${n > 1 ? `${n}건 모두 저장` : '이대로 저장'}</button>
+                <button type="button" class="tdy6-gate-btn" data-action="fixTodayDraft">고치기</button>
             </div>
         </div>`);
     }
-    if (state.todayBusy) parts.push(html`<div class="tdy6-sys tdy-thinking">정리하는 중…</div>`);
+    if (state.todayBusy) parts.push(html`<div class="tdy6-ai tdy6-thinking">정리하는 중…</div>`);
     thread.innerHTML = parts.length
         ? html`${parts}`
         : html`<div class="tdy6-empty">오늘 있었던 일을 말하듯 적어 주세요.<br>"어제 …"라고 하면 어제 일지로 들어갑니다.</div>`;
 
     const btn = document.getElementById('todaySendBtn');
     if (btn) btn.disabled = state.todayBusy;
-    const sc = document.querySelector('.main-content');
-    if (sc) sc.scrollTop = sc.scrollHeight;
+    // 채팅방: 스트림 자체를 맨 아래로 (최신이 입력창 바로 위)
+    thread.scrollTop = thread.scrollHeight;
+    // 오늘 N건 = 저장된 앵커 수
+    const cnt = document.getElementById('todayHdCount');
+    if (cnt) { const n = state.todayRecent.filter(a => !a.deleted).length; cnt.textContent = n ? `오늘 ${n}건` : ''; }
 }
 
 // ── 기록: 추출 ───────────────────────────────────
@@ -710,6 +714,11 @@ export function setTodayTab(el) {
 }
 
 export function onTodayTabEnter() {
+    const hd = document.getElementById('todayHdDate');
+    if (hd) {
+        const d = new Date(getTodayStr() + 'T00:00:00');
+        hd.textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
+    }
     renderTodayFeed();
     renderThread();
 }

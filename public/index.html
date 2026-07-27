@@ -186,7 +186,7 @@
             <div class="sb6-item sb6-sub admin-only" data-tab="tabLegal" data-action="changeTab">법률 상담</div>
 
             <details class="nav-fold" id="navFold">
-                <summary>기타 화면 (임시 · 인페이지 탭 이식 전까지 접근 유지)</summary>
+                <summary>전체 메뉴</summary>
 
             <div class="nav-section admin-only">
                 <div class="nav-label">현황·일정</div>
@@ -245,17 +245,21 @@
                     <button type="button" data-action="setTodayTab" data-ttab="notice">알림<span class="today-seg-dot" id="todayNoticeDot" style="display:none;"></span></button>
                 </div>
                 <div class="today-grid">
+                    <!-- 10a 채팅형: 헤더 + 말풍선 스트림(아래 정렬) + 하단 입력 -->
                     <section class="today-panel today-rec tdy6card">
-                        <div class="tdy6-inbar">
-                            <textarea id="todayInput" rows="1" placeholder="무슨 일이 있었나요?"></textarea>
-                            <button type="button" class="tdy6-send" id="todaySendBtn" data-action="sendTodayMsg">적기</button>
+                        <div class="tdy6-hd">
+                            <span class="tdy6-hd-date" id="todayHdDate">오늘</span>
+                            <span class="tdy6-hd-count" id="todayHdCount"></span>
+                            <span class="tdy6-hd-link" data-action="changeTab" data-tab="tabStdLog">오늘 관리일지 보기 ›</span>
                         </div>
-                        <div class="tdy6-stream" id="todayThread">
-                            <div class="tdy6-empty">오늘 있었던 일을 말하듯 적어 주세요.<br>"어제 …"라고 하면 어제 일지로 들어갑니다.</div>
+                        <div class="tdy6-stream" id="todayThread"></div>
+                        <div class="tdy6-inbar">
+                            <textarea id="todayInput" rows="2" placeholder="무슨 일이 있었나요? 여러 건이면 줄을 나눠 한 번에 보내도 돼요"></textarea>
+                            <button type="button" class="tdy6-send" id="todaySendBtn" data-action="sendTodayMsg">적기</button>
                         </div>
                     </section>
                     <section class="today-panel today-not">
-                        <div class="today-panel-hd">오늘 챙길 일 <span class="today-count" id="todayFeedCount"></span><span class="tdy-hd-link" data-action="changeTab" data-tab="tabStdLog">일지 보기 ›</span><span class="tdy-hd-link" data-action="changeTab" data-tab="tabDash">이달 전체 현황 ›</span></div>
+                        <div class="today-panel-hd">오늘 챙길 일 <span class="today-count" id="todayFeedCount"></span><span class="tdy-hd-link" data-action="changeTab" data-tab="tabDash">이달 전체 현황 ›</span></div>
                         <div class="today-feed" id="todayFeed"></div>
                     </section>
                 </div>
