@@ -177,13 +177,15 @@ async function doLogin() {
         document.getElementById('mainDashboard').style.display = 'flex';
 
         // 역할별 탭 명칭 변경
+        // navMeetingText는 드로어 정기회의록 항목의 span이었고 9d에서 문서 탭바로 이동하며 제거됨 → 옵셔널
+        const meetLabel = document.getElementById('navMeetingText');
         if (state.currentUserRole === 'manager') {
-            document.getElementById('navApprovalText').textContent = '문서·결재'; // 4목적지 라벨(8g 허브)
-            document.getElementById('navMeetingText').textContent = '회의록 관리';
+            document.getElementById('navApprovalText').textContent = '문서·결재'; // 4목적지 라벨
+            if (meetLabel) meetLabel.textContent = '회의록 관리';
             document.getElementById('approvalTabTitle').textContent = '전자결재함';
         } else {
             document.getElementById('navApprovalText').textContent = '전자결재 수신함';
-            document.getElementById('navMeetingText').textContent = '정기회의록';
+            if (meetLabel) meetLabel.textContent = '정기회의록';
             document.getElementById('approvalTabTitle').textContent = '전자결재 수신함';
             // 관리단은 허브(작성 카드) 없이 결재 수신함으로 직행
             document.getElementById('navApproval').dataset.tab = 'tab6';
