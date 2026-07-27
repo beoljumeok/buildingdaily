@@ -347,6 +347,13 @@ function renderLogsFiltered() {
         } else if (moaComplaintDetail) {
             moaComplaintDetail.textContent = '';
         }
+        // 11b 탭 분리 — 탭 라벨의 건수(네이버 카페 게시판 문법: 탭에 글 수)
+        const tw = document.getElementById('moaTabWorkN');
+        if (tw) tw.textContent = filtered.length;
+        const tc = document.getElementById('moaTabCompN');
+        if (tc) tc.textContent = totalComplaints;
+        const tcs = document.getElementById('moaTabCompSub');
+        if (tcs) tcs.textContent = pendingComplaints > 0 ? ` · 처리 중 ${pendingComplaints}` : '';
 
         if (cards.length === 0) {
             complaintContainer.innerHTML = html`<div style="color:var(--text-sub); text-align:center; padding:24px; font-size:14px;">해당 월의 민원이 없습니다.</div>`;

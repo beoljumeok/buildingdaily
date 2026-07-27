@@ -3684,6 +3684,15 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .hub-badge { display: none; font-size: 12px; font-weight: 800; color: var(--danger); margin-left: 4px; }
 .hub-badge.on { display: inline; }
 
+
+/* 11b 모아보기 서브탭 — 게시판 문법(탭에 건수). 허브탭보다 한 급 작게 */
+.hub-tabs.sub { margin-bottom: 14px; }
+.hub-tabs.sub .hub-tab { font-size: 14px; padding: 6px 12px 8px; }
+.hub-tabs.sub .hub-tab b { font-weight: 800; margin-left: 4px; }
+.hub-tabs.sub .hub-tab:not(.on) b { color: var(--text-sub); }
+.hub-tab-sub { font-size: 12px; font-weight: 700; color: var(--danger); margin-left: 4px; }
+.hub-tabs.sub .hub-tab:not(.on) .hub-tab-sub { color: var(--text-muted); }
+
 /* 8f 법정 점검 카드 — 흰 카드 + 임박 건만 좌측 빨강(사람이 기다리는 일) */
 .insp-card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
 .insp-card + .insp-card { margin-top: 8px; }

@@ -61,6 +61,15 @@ function applyFontSize(size) {
 applyFontSize(localStorage.getItem('danjion_font_size') || 'normal');
 
 registerActions({
+    // 11b 모아보기 탭 분리 — 렌더는 그대로, 표시만 전환(업무 기록=아카이브 / 민원=상태 추적)
+    setMoaMode: (el) => {
+        const mode = el.dataset.mode === 'comp' ? 'comp' : 'work';
+        document.querySelectorAll('#moaTabs .hub-tab').forEach(t => t.classList.toggle('on', t.dataset.mode === mode));
+        const w = document.getElementById('moaPaneWork');
+        const c = document.getElementById('moaPaneComp');
+        if (w) w.style.display = mode === 'work' ? '' : 'none';
+        if (c) c.style.display = mode === 'comp' ? '' : 'none';
+    },
     loginPickCard: (el) => authMod.loginPickCard(el),
     loginToggleEye: (el) => authMod.loginToggleEye(el),
     loginUseCustomEmail: () => authMod.loginUseCustomEmail(),
