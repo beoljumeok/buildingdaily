@@ -3940,31 +3940,34 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     flex: 1; min-height: 300px;
     overflow-y: auto;
 }
+/* 10a '오늘 챙길 일' 카드 — 흰 카드 + 급한 건만 좌측 빨강 보더(사람이 기다리는 일) */
 .tdy-card {
-    background: var(--ds-surface);
-    border: 1px solid var(--ds-border); border-radius: 14px;
-    padding: 14px 16px; cursor: pointer;
+    background: #fff;
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 11px 13px; cursor: pointer;
 }
-.tdy-card:hover { background: var(--ds-surface-hov); }
+.tdy-card:hover { border-color: var(--line-input); }
 .tdy-card.tdy-quiet { cursor: default; }
-.tdy-card.tdy-quiet:hover { background: var(--ds-surface); }
-/* 탭하면 완료되는 민원 카드 — hover 시 초록 테두리로 "완료" 어포던스 */
-.tdy-card-tap:hover { border-color: var(--success); }
-.tdy-tap-hint { color: var(--ds-text-muted); font-weight: 600; }
+.tdy-card.tdy-quiet:hover { border-color: var(--border); }
+/* 탭하면 완료되는 민원 카드 — hover 시 파랑 테두리(유채색은 primary·danger 둘뿐) */
+.tdy-card-tap:hover { border-color: var(--primary); }
+.tdy-tap-hint { color: var(--text-muted); font-weight: 600; }
 .tdy-tag {
     display: flex; align-items: center; gap: 6px;
-    font-size: 12.5px; font-weight: 700; color: var(--ds-text-sub);
-    margin-bottom: 5px;
+    font-size: 11.5px; font-weight: 700; color: var(--text-sub);
+    margin-bottom: 4px;
 }
-.tdy-dot { width: 7px; height: 7px; border-radius: 50%; background: #CBD5E1; }
+.tdy-dot { width: 6px; height: 6px; border-radius: 50%; background: #CBD5E1; }
 .tdy-dot.urgent { background: var(--danger); }
-.tdy-dot.done { background: var(--success); }
-.tdy-tt { font-size: 16.5px; font-weight: 700; color: var(--ds-text); line-height: 1.4; }
-.tdy-ds { font-size: 14px; color: var(--ds-text-sub); margin-top: 4px; line-height: 1.45; }
-.tdy-dday { float: right; color: var(--danger); font-size: 14px; font-weight: 800; margin-left: 8px; }
+.tdy-dot.done { background: var(--primary); }
+/* 급한 카드(진행 중 민원·임박 점검)는 좌측 빨강 보더 */
+.tdy-card:has(.tdy-dot.urgent) { border-left: 3px solid var(--danger); }
+.tdy-tt { font-size: 15px; font-weight: 800; color: var(--text-main); line-height: 1.4; }
+.tdy-ds { font-size: 12.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.45; }
+.tdy-dday { float: right; color: var(--danger); font-size: 12.5px; font-weight: 800; margin-left: 8px; }
 .tdy-more {
     text-align: center; padding: 10px;
-    font-size: 14px; font-weight: 700; color: var(--ds-accent); cursor: pointer;
+    font-size: 13px; font-weight: 700; color: var(--primary-text); cursor: pointer;
 }
 
 @media (max-width: 640px) {
