@@ -85,7 +85,8 @@ function renderThread() {
                 if (!a) return '';
                 if (a.deleted) return html`<div class="tdy6-ai tdy6-gone">지웠어요 — ${a.line}</div>`;
                 return html`<div class="tdy6-ai">
-                    ${a.kind === '민원' ? html`<span class="tdy6-chip pri">민원</span><span class="tdy6-chip dgr">접수</span>` : html`<span class="tdy6-chip">일지</span>`}
+                    <b class="tdy6-saved-lbl">${a.kind === '민원' ? '민원으로 접수했어요' : '일지로 저장했어요'}</b>
+                    ${a.kind === '민원' ? html`<span class="tdy6-chip pri">민원</span><span class="tdy6-chip dgr">접수</span>` : ''}
                     ${a.category ? html`<span class="tdy6-chip">${a.category}</span>` : ''}
                     <span class="tdy6-ai-line">${a.line}</span>
                     <span class="tdy6-acts">
