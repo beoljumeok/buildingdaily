@@ -161,6 +161,12 @@ function loadApprovals() {
         if (pendingCount)   pendingCount.textContent   = pendingCards.length;
         if (finalizedCount) finalizedCount.textContent = finalizedCards.length;
 
+        // 9d: 진행중 건수를 사이드바 '문서·결재' 배지 + 문서 탭바 배지에 반영 ('사람이 기다리는 일'만 색)
+        const n = pendingCards.length;
+        const sbBadge = document.getElementById('navApprovalBadge');
+        if (sbBadge) { sbBadge.textContent = n; sbBadge.style.display = n ? 'inline-block' : 'none'; }
+        document.querySelectorAll('.hub-badge').forEach(b => { b.textContent = n; b.classList.toggle('on', n > 0); });
+
         draftContainer.innerHTML = draftCards.length
             ? html`${draftCards}`
             : html`<p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 문서가 없습니다.</p>`;

@@ -196,8 +196,10 @@ async function doLogin() {
         } else {
             document.getElementById('draftSection').style.display = 'none';
             document.querySelectorAll('.admin-only').forEach(t => t.style.display = 'none');
-            // 관리단은 admin-only가 다 숨겨져 서랍이 거의 비므로 펼쳐 둔다(빈 사이드바 인상 방지)
-            document.getElementById('navFold')?.setAttribute('open', '');
+            // 관리단은 서랍 안이 전부 admin-only(=숨김)라 서랍 자체를 감춘다.
+            // 접근 경로: 결재함(사이드바) + 그 안 탭바의 '회의록 조회'
+            const fold = document.getElementById('navFold');
+            if (fold) fold.style.display = 'none';
             changeTab('tab6', document.getElementById('navApproval'));
         }
         
