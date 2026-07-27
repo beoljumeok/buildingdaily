@@ -35,6 +35,13 @@ const timeLabel = () => { const d = new Date(); return String(d.getHours()).padS
 
 // 6a 설비 점검 — 표준 5설비. LLM이 준 것만 반영하고 나머지는 '미기재'(추측 금지).
 const STD_FACILITIES = ['승강기', '소방', '급배수', '전기', '냉난방'];
+// 소장이 "전부 정상"이라고 명시한 경우만 잡는 결정적 규칙.
+// LLM(lite)이 이 총괄 표현을 자주 놓쳐 설비 카드가 안 뜨던 것 — 실모델 검증에서 확인.
+// 추측이 아니라 "말한 것을 그대로 읽는" 처리라 미기재 원칙과 충돌하지 않는다.
+const ALL_OK_RE = /(전부|모두|다)\s*(정상|이상\s*없|이상무)|이상\s*없(음|었|고|습니다)|특이사항\s*없/;
+function allOkFromText(text) {
+    return ALL_OK_RE.test(String(text || ''));
+}
 function normalizeInspection(arr) {
     if (!Array.isArray(arr) || !arr.length) return null;
     const byFac = {};
@@ -193,7 +200,11 @@ async function extractDraft(text) {
 - summary에 날짜 표현("어제" 등)이나 위치(호수·장소)를 넣지 말 것 — 위치는 location 필드에만. summary는 무엇을 했는지 행동만 적어라.
 - 다듬되 뜻은 바꾸지 말 것: 원문에 없는 사실을 만들어 넣지 말 것. 특히 여러 뜻으로 읽히는 구절은 한쪽으로 확정하지 말고 그 구절만 원문 표현 그대로 둘 것. 예: "소유주와 세입자 관리비 미납건으로 통화했어"는 통화 상대가 소유주 한쪽인지 둘 다인지 원문이 애매하므로 "소유주 및 세입자 대상 통화"로 확정하지 말고 "소유주와 세입자 관리비 미납건 통화 완료"처럼 애매함을 유지하고, 그 항목의 ask에 "통화 상대가 소유주 한 분인가요, 세입자도 포함인가요?"처럼 짧은 확인 질문을 넣어라. 뜻이 분명한 항목은 ask를 반드시 빈문자열로(사소한 것까지 묻지 말 것).
 - 애매하면 나누지 말고 한 건으로 둘 것(과하게 쪼개지 말 것). 수정/삭제인지 애매하면 "add"로 둘 것(기록이 남는 쪽이 안전).
-- 시설물·설비 점검을 서술하면 op:add 응답에 "inspection":[{"facility":"승강기|소방|급배수|전기|냉난방 중 하나","status":"정상"|"이상","note":"이상일 때만 짧게, 정상이면 빈문자열"}] 을 함께 넣어라. ★상태가 명시적으로 언급·확인된 설비만 넣을 것 — 언급 안 된 설비는 절대 넣지 마라(화면에서 '미기재'로 표시됨, 추측 금지). "전부 정상"이면 다섯 설비 모두 정상으로. 점검 서술이 아예 없으면 inspection은 생략.
+- 설비 상태를 말했으면 op:add 응답에 "inspection":[{"facility":"승강기|소방|급배수|전기|냉난방 중 하나","status":"정상"|"이상","note":"이상일 때만 짧게, 정상이면 빈문자열"}] 을 함께 넣어라. 판단 순서:
+  ① "전부 정상", "다 이상없음"처럼 전체가 정상이라고 말했으면 → 다섯 설비 모두 넣되, 따로 이상을 말한 설비만 "이상"으로.
+  ② 특정 설비의 상태만 말했으면 → 그 설비만 넣는다(예: "소방 수신반 이상 없음" → 소방 하나).
+  ③ 결과 없이 "점검 완료"·"순찰함"처럼 행위만 말했으면 → inspection 키를 아예 넣지 마라.
+  ★언급 안 된 설비를 정상으로 채우지 마라. 이 기록은 법정 점검 증거라 추측은 금지다(화면에 '미기재'로 남는다).
 입력: ${text}`;
     // 모델·키는 서버(functions/gemini.js)가 쥔다. maxOutputTokens는 서버 기본값(8192).
     const raw = await geminiText({ prompt, temperature: 0, json: true });
@@ -290,7 +301,14 @@ export async function sendTodayMsg() {
 
     // add — 이제서야 이전 미저장 초안을 대체
     state.todayDrafts = ex.items.map(toDraft);
-    state.todayInspection = normalizeInspection(ex.inspection); // 점검 서술이면 설비 카드, 아니면 null
+    // 점검 서술이면 설비 카드. "전부 정상"을 말했는데 LLM이 놓쳤으면 결정적 규칙으로 보완
+    // (단, 점검·순찰 항목이 실제로 있을 때만 — "형광등 이상 없음" 같은 단건에 5설비를 채우지 않게)
+    let insp = ex.inspection;
+    const hasInspectionItem = ex.items.some(x => /점검|순찰/.test(`${x.summary || ''}${x.category || ''}`));
+    if ((!insp || !insp.length) && hasInspectionItem && allOkFromText(text)) {
+        insp = STD_FACILITIES.map(f => ({ facility: f, status: '정상', note: '' }));
+    }
+    state.todayInspection = normalizeInspection(insp);
     state.todayDraftRaw = text;
     state.todayDraftEditIdx = null;
     renderThread();
