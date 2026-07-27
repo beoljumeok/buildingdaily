@@ -48,6 +48,9 @@ async function loadMonthlyReport(monthStr) {
 
     const titleEl = document.getElementById('monthlyReportTitle');
     if (titleEl) titleEl.textContent = formatMonthLabel(monthStr) + ' 활동 보고';
+    // 8l 툴바의 현재 월 라벨(인쇄 영역 밖 — 화면 전용)
+    const monthLbl = document.getElementById('monthlyReportMonthLabel');
+    if (monthLbl) monthLbl.textContent = formatMonthLabel(monthStr);
 
     const aptName = state.currentAptName || '한빛프라자';
     const aptEl = document.getElementById('monthlyReportApt');

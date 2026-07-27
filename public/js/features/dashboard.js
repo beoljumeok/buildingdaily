@@ -141,10 +141,15 @@ function initDashboardListeners() {
                 ? html`<button class="act-btn act-btn--neutral" data-action="reopenSafetyCheck" data-id="${doc.id}">재개</button>`
                 : html`<button class="act-btn act-btn--success" data-action="completeSafetyCheck" data-id="${doc.id}">완료</button>`;
 
-            rows.push(html`<div class="item-row" style="flex-wrap:wrap; gap:10px; ${isCompleted ? 'opacity:0.6;' : ''}">
-                <div class="item-info"><b>${d.name || ''}</b><span>예정일: ${d.date || ''}</span></div>
-                <span class="badge ${badgeClass}">${badgeText}</span>
-                <div class="act-group">
+            // 8f 시안 카드 — 흰 카드 + 임박/기한지남만 좌측 빨강 보더, D-day는 우측 상단
+            const urgent = !isCompleted && diff <= 7;
+            rows.push(html`<div class="insp-card${urgent ? ' urgent' : ''}${isCompleted ? ' done' : ''}">
+                <div class="insp-top">
+                    <span class="insp-name">${d.name || ''}</span>
+                    <span class="insp-dday ${urgent ? 'urgent' : ''}">${badgeText}</span>
+                </div>
+                <div class="insp-sub">${d.date || ''}${isCompleted ? ' · 완료' : ''}</div>
+                <div class="insp-acts">
                     ${completeBtn}
                     <button class="act-btn act-btn--modify" data-action="editSafetyCheck" data-id="${doc.id}">수정</button>
                     <button class="act-btn act-btn--danger" data-action="deleteSafetyCheck" data-id="${doc.id}">삭제</button>
@@ -184,7 +189,7 @@ function initDashboardListeners() {
         const listEl = document.getElementById('safetyListArea');
         if (listEl) listEl.innerHTML = rows.length
             ? html`${rows}`
-            : html`<p style="text-align:center; padding:24px; color:var(--text-sub);">등록된 점검 일정이 없습니다.</p>`;
+            : html`<p style="text-align:center; padding:24px; color:var(--text-muted);">등록된 점검 일정이 없습니다.</p>`;
     }, err => console.error('법정점검 오류:', err)));
 
     // 3. 보수 이력
