@@ -116,6 +116,8 @@ function restoreDocFromRawData(rawData) {
     state.currentDocPhotos = rawData.docPhotos || [];
     renderPhotos('doc');
     changeTab('tab4', document.querySelector('.nav-item[data-tab="tab4"]'));
+    // 13a: dom.changeTab 직접 호출이라 main.js 탭 진입 렌더를 안 거침 — 불러온 데이터로 즉시 렌더
+    generateHWPDoc();
 }
 
 function updateDocNoPrefix() {
@@ -337,7 +339,7 @@ function submitDoc(action, areaId, titleId) {
     // 저장 직전 최신 입력·사진으로 문서 본문을 다시 생성 (미리보기 후 사진을 추가해도 누락 방지)
     if (areaId === 'docPreviewArea') generateHWPDoc();
     const docHtml = document.getElementById(areaId).innerHTML;
-    if(docHtml.includes("버튼을 누르세요")) return uiAlert('먼저 [문서 미리보기] 버튼을 눌러 문서를 확인해 주세요.');
+    if(docHtml.includes("실시간으로 나타납니다")) return uiAlert('문서 내용이 비어 있습니다. 내용을 입력해 주세요.');
     
     const title = document.getElementById(titleId).value || "제목 없음";
     const date = getTodayStr();
@@ -392,7 +394,7 @@ async function updateApprovedDoc() {
     // 저장 직전 최신 입력·사진으로 문서 본문을 다시 생성
     generateHWPDoc();
     const docHtml = document.getElementById('docPreviewArea').innerHTML;
-    if(docHtml.includes("버튼을 누르세요")) return uiAlert('먼저 [문서 미리보기] 버튼을 눌러 문서를 확인해 주세요.');
+    if(docHtml.includes("실시간으로 나타납니다")) return uiAlert('문서 내용이 비어 있습니다. 내용을 입력해 주세요.');
 
     const title = document.getElementById('docTitle').value || "제목 없음";
 
@@ -463,11 +465,10 @@ function resetDocForm() {
         // 문서번호 자동 접두어(한빛 YY-) 다시 채우기 — 비워두면 문서번호 칸이 사라져 보임
         updateDocNoPrefix();
 
-        // -아래- 항목 기본값으로 리셋
+        // -아래- 항목 기본값으로 리셋 — 13a: 공문의 기본은 빈 항목 2줄 (계정과목·금액·입금처는 지출품의 소관)
         document.getElementById('docItemList').innerHTML = '';
-        addDocItem('계정과목', '');
-        addDocItem('금    액', '');
-        addDocItem('입 금 처', '');
+        addDocItem('', '');
+        addDocItem('', '');
 
         // 비교견적 테이블 비움
         document.getElementById('docTableList').innerHTML = '';
@@ -478,7 +479,7 @@ function resetDocForm() {
 
         // 미리보기 영역 기본 안내문 복원
         const preview = document.getElementById('docPreviewArea');
-        if (preview) preview.innerHTML = '<p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 \'문서 미리보기\' 버튼을 누르세요.</p>';
+        if (preview) preview.innerHTML = '<p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>';
 
         // 승인본 편집 상태 해제
         window.editingApprovedDocId = null;

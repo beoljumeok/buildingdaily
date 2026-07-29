@@ -29,13 +29,88 @@ function setMeetType(type) {
         if(label) label.textContent = '당월 의결사항 (엔터 입력 시 원숫자 자동 생성)';
         if(btnLoadReport) btnLoadReport.style.display = '';
     } else {
-        btnT.style.cssText = 'flex:1; padding:14px; background:var(--warning); color:white; border:none; border-radius:12px; font-size:16px; font-weight:bold; cursor:pointer;';
+        // 13c: 선택 상태도 파랑 하나 — 유채색은 파랑+빨강뿐(주황 토글 제거)
+        btnT.style.cssText = 'flex:1; padding:14px; background:var(--primary); color:white; border:none; border-radius:12px; font-size:16px; font-weight:bold; cursor:pointer;';
         btnR.style.cssText = 'flex:1; padding:14px; background:var(--bg); color:var(--text-sub); border:2px solid var(--border); border-radius:12px; font-size:16px; font-weight:bold; cursor:pointer;';
         if(regularSec) regularSec.style.display = 'none';
         if(accSec) accSec.style.display = 'none';
         if(label) label.textContent = '의결사항 (엔터 입력 시 원숫자 자동 생성)';
         if(btnLoadReport) btnLoadReport.style.display = 'none';
     }
+}
+
+// ============================================
+// 13c: 전월 데이터 불러오기 — "기록이 문서가 됨"
+// ============================================
+// 기준 월: 회의 일자가 있으면 그 전 달, 없으면 오늘 기준 전 달
+function prevMonthStr() {
+    const base = document.getElementById('meetDate').value || getTodayStr();
+    const [y, m] = base.split('-').map(Number);
+    const prev = new Date(y, m - 2, 1);
+    return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// 전월 업무일지를 모아 '전월 업무보고' 초안으로 (정리는 기존 [AI 다듬기] 버튼 몫)
+async function loadWorklogsToReport() {
+    const prevStr = prevMonthStr();
+    const prevMonthNum = Number(prevStr.split('-')[1]);
+    showLoading('전월 일지 불러오는 중...');
+    try {
+        const snap = await aptCol('workLogs').where('date', '>=', prevStr + '-01').where('date', '<=', prevStr + '-31').get();
+        const logs = [];
+        snap.forEach(d => { const x = d.data(); if (x.content && x.content.trim()) logs.push({ date: x.date || '', content: x.content.trim() }); });
+        if (!logs.length) { uiAlert(`${prevMonthNum}월 일지가 없습니다.`); return; }
+        logs.sort((a, b) => a.date.localeCompare(b.date));
+        // ponytail: 서버 프록시 입력 상한(2만자) 아래로 자름 — 넘치면 조용히 뒤를 버리는 대신 안내를 남김
+        let joined = logs.map(l => l.content).join('\n');
+        if (joined.length > 15000) joined = joined.slice(0, 15000) + '\n(분량이 많아 뒷부분 생략)';
+        const ta = document.getElementById('lastMonthReport');
+        const put = () => {
+            ta.value = joined;
+            ta.dispatchEvent(new Event('input', { bubbles: true })); // 라이브 프리뷰 갱신
+            uiToast(`${prevMonthNum}월 일지 ${logs.length}건을 불러왔습니다. [AI 다듬기]로 정리하세요.`);
+        };
+        if (ta.value.trim()) uiConfirm('전월 업무보고에 이미 내용이 있습니다. 덮어쓸까요?', put);
+        else put();
+    } catch (e) { uiAlert('일지를 불러오지 못했습니다: ' + e.message); } finally { hideLoading(); }
+}
+
+// 전월 회의록의 누적(합계)을 이월 — 이월된 칸은 calcAcc가 '이월 + 당월 발생액'으로 자동 합산.
+// 누적 칸을 수기로 고치면 이월이 풀린다(main.js 리스너) — 수기 보정 우선.
+const ACC_KEYS = ['inc1', 'inc2', 'inc3', 'inc4', 'inc5', 'inc6', 'inc7', 'exp1', 'exp2', 'exp3', 'exp4', 'exp5'];
+function clearAccCarry() {
+    document.querySelectorAll('.acc-input[id$="_acc"]').forEach(el => { delete el.dataset.carry; });
+}
+async function loadPrevAccCarry() {
+    const prevStr = prevMonthStr();
+    const prevMonthNum = Number(prevStr.split('-')[1]);
+    showLoading('전월 회의록 찾는 중...');
+    try {
+        const snap = await aptCol('meetings').where('date', '>=', prevStr + '-01').where('date', '<=', prevStr + '-31').get();
+        const found = [];
+        snap.forEach(d => { const x = d.data(); if (x.rawData) found.push(x); });
+        found.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        const pick = found.find(x => (x.rawData.meetType || 'regular') === 'regular' && x.status === '최종저장')
+            || found.find(x => (x.rawData.meetType || 'regular') === 'regular') || found[0];
+        if (!pick) { uiAlert(`${prevMonthNum}월 회의록이 없습니다.`); return; }
+        let carried = 0;
+        ACC_KEYS.forEach(p => {
+            const accEl = document.getElementById(p + '_acc');
+            if (!accEl) return;
+            const carry = Number(pick.rawData[p + '_acc']) || 0;
+            if (!carry) { delete accEl.dataset.carry; return; }
+            accEl.dataset.carry = String(carry);
+            carried++;
+        });
+        if (!carried) { uiAlert(`${prevMonthNum}월 회의록에 회계 누적액이 없습니다.`); return; }
+        // 전월에 쓰던 추가 항목명도 이어받음 (현재 칸이 비어 있을 때만)
+        ['inc7_label', 'exp5_label'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el && !el.value && pick.rawData[id]) el.value = pick.rawData[id];
+        });
+        calcAcc();
+        uiToast(`${prevMonthNum}월 누적액을 이월했습니다. 당월 발생액만 채우면 됩니다.`);
+    } catch (e) { uiAlert('이월하지 못했습니다: ' + e.message); } finally { hideLoading(); }
 }
 
 // 저장 버튼 라벨 전환 — 공유된(기존) 회의록 수정 중이면 '수정 저장'으로
@@ -67,8 +142,16 @@ function parseAccValue(el) {
 }
 
 function calcAcc() {
+    // 13c: 이월(carry)이 걸린 누적 칸은 '전월 누적 + 당월 발생액'으로 자동 계산
+    document.querySelectorAll('.acc-input[id$="_acc"]').forEach(accEl => {
+        const carry = Number(accEl.dataset.carry);
+        if (!carry) return;
+        const curEl = document.getElementById(accEl.id.replace('_acc', '_cur'));
+        accEl.value = formatNumber(carry + (curEl ? parseAccValue(curEl) : 0));
+    });
+
     let incCurSum = 0; let incAccSum = 0; let expCurSum = 0; let expAccSum = 0;
-    
+
     // 수익 - 당월
     ['inc1_cur', 'inc2_cur', 'inc3_cur', 'inc4_cur', 'inc5_cur', 'inc6_cur', 'inc7_cur'].forEach(id => {
         const el = document.getElementById(id);
@@ -309,7 +392,7 @@ function submitMeeting(action) {
     // 저장 직전 최신 입력·사진으로 회의록 본문을 다시 생성 (미리보기 후 사진을 추가해도 누락 방지)
     generateMeetDoc();
     const docHtml = document.getElementById('meetPreviewArea').innerHTML;
-    if(docHtml.includes("버튼을 누르세요")) return uiAlert('먼저 [문서 미리보기] 버튼을 눌러 문서를 확인해 주세요.');
+    if(docHtml.includes("실시간으로 나타납니다")) return uiAlert('문서 내용이 비어 있습니다. 내용을 입력해 주세요.');
     
     const title = document.getElementById('agendaTitle').value || "정기운영 회의록";
     const date = getTodayStr();
@@ -481,15 +564,21 @@ function editMeeting(id) {
         document.getElementById('exp3_cur').value = doc.rawData.exp3_cur || ''; document.getElementById('exp3_acc').value = doc.rawData.exp3_acc || '';
         document.getElementById('exp4_cur').value = doc.rawData.exp4_cur || ''; document.getElementById('exp4_acc').value = doc.rawData.exp4_acc || '';
         document.getElementById('exp5_cur').value = doc.rawData.exp5_cur || ''; document.getElementById('exp5_acc').value = doc.rawData.exp5_acc || ''; document.getElementById('exp5_label').value = doc.rawData.exp5_label || '';
+        clearAccCarry(); // 13c: 남아 있던 이월이 불러온 누적값을 덮어쓰지 않게
         calcAcc();
+        // 13c: 회계표는 기본 접힘 — 불러온 문서에 회계 값이 있으면 펼쳐서 보여줌 (안 그러면 "데이터가 사라졌다"로 오인)
+        const accDetails = document.getElementById('meetAccDetails');
+        if (accDetails) accDetails.open = Object.keys(doc.rawData).some(k => /^(inc|exp)\d/.test(k) && doc.rawData[k]);
         
         state.currentMeetPhotos = doc.rawData.meetPhotos || [];
         renderPhotos('meet');
 
         document.getElementById('meetViewArea').style.display = 'none';
         changeTab('tab5', document.querySelector('.nav-item[data-tab="tab5"]'));
+        // 13c: dom.changeTab 직접 호출이라 main.js 탭 진입 렌더를 안 거침 — 불러온 데이터로 즉시 렌더
+        generateMeetDoc();
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        uiAlert('데이터를 불러왔습니다. 내용 수정 후 [문서 미리보기] 버튼을 눌러 주세요.');
+        uiAlert('데이터를 불러왔습니다. 내용을 수정하면 아래 문서에 바로 반영됩니다.');
     });
 }
 
@@ -503,7 +592,10 @@ async function aiRefineMeet(targetId) {
 
     try {
         const text = await geminiText({ prompt: content, system: systemPrompt, temperature: 0.3, quality: 'high' });
-        document.getElementById(targetId).value = text.trim();
+        const targetEl = document.getElementById(targetId);
+        targetEl.value = text.trim();
+        // 13c: .value 직접 대입은 input 이벤트가 없어 라이브 프리뷰가 못 봄 — 수동 발화
+        targetEl.dispatchEvent(new Event('input', { bubbles: true }));
     } catch (err) { uiAlert(err.message); } finally { hideLoading(); }
 }
 
@@ -533,7 +625,11 @@ function resetMeetForm() {
             'exp5_label'
         ];
         accIds.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        clearAccCarry(); // 13c: 이월 상태도 함께 해제
         calcAcc();
+        // 13c: 회계표는 기본 접힘으로 복귀
+        const accDetails = document.getElementById('meetAccDetails');
+        if (accDetails) accDetails.open = false;
 
         // 사진 비움
         state.currentMeetPhotos = [];
@@ -541,7 +637,7 @@ function resetMeetForm() {
 
         // 미리보기 영역 안내문 복원
         const preview = document.getElementById('meetPreviewArea');
-        if (preview) preview.innerHTML = '<p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 \'문서 미리보기\' 버튼을 누르세요.</p>';
+        if (preview) preview.innerHTML = '<p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>';
 
         // 편집 상태 해제 — 안 비우면 초기화 후 새로 작성해 저장 시
         // 직전 편집하던(공유된) 회의록을 덮어쓰는 사고가 남
@@ -583,4 +679,4 @@ function fitMeetDocPreview() {
     window.addEventListener('resize', fitMeetDocPreview);
 })();
 
-export { setMeetType, formatAccInput, parseAccValue, calcAcc, getAccVal, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, publishMeetingDraft, editMeeting, aiRefineMeet, resetMeetForm };
+export { setMeetType, formatAccInput, parseAccValue, calcAcc, getAccVal, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, publishMeetingDraft, editMeeting, aiRefineMeet, resetMeetForm, loadWorklogsToReport, loadPrevAccCarry };

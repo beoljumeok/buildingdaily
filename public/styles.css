@@ -3720,6 +3720,12 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .rep-actions { display: flex; gap: 8px; margin-left: auto; }
 .rep-actions .btn { height: 36px; padding: 0 14px; font-size: 13px; }
 
+/* 13a~c 문서 작성 2단 배치 — 폼(좌) + 항상 살아있는 문서(우).
+   우측 A4 서식은 main.js initPreviewScaler 가 칸 폭에 맞춰 축소(transform)
+   ※ 인쇄는 printDoc이 innerHTML만 가져가므로 이 레이아웃과 무관(§4.9 안전) */
+.doc-2pane { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .doc-2pane { grid-template-columns: minmax(0, 1fr); } }
+
 /* 8m 법률 상담 페이지 모드 — 기록 입력과 다른 옷(잉크 배경). 플로팅 패널 스타일을 페이지로 오버라이드 */
 .dsp-panel.dsp-page { position: static; width: auto; height: calc(100vh - 140px); max-width: 900px; margin: 0 auto;
     background: #1B1F27; border: none; border-radius: 14px; box-shadow: 0 14px 38px rgba(20,25,40,.18); }

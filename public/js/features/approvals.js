@@ -362,7 +362,7 @@ function editRejectedApproval(id) {
                 restoreApprovalForm(doc);
 
                 document.getElementById('approvalViewArea').style.display = 'none';
-                uiAlert('데이터를 불러왔습니다. 수정 후 [문서 미리보기] → [승인 문서 업데이트] 버튼을 눌러주세요.');
+                uiAlert('데이터를 불러왔습니다. 수정 후 [승인 문서 업데이트] 버튼을 눌러주세요.');
             } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
         });
     } else {
@@ -375,7 +375,7 @@ function editRejectedApproval(id) {
                 restoreApprovalForm(doc);
 
                 document.getElementById('approvalViewArea').style.display = 'none';
-                uiAlert('데이터를 성공적으로 불러왔습니다. 내용을 변경한 뒤 [문서 미리보기] 후 다시 상신해 주십시오.');
+                uiAlert('데이터를 성공적으로 불러왔습니다. 내용을 변경한 뒤 다시 상신해 주십시오.');
             } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
         });
     }

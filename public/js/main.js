@@ -126,6 +126,9 @@ registerActions({
     submitMeeting: (el) => meet.submitMeeting(el.dataset.status),
     resetDocForm: () => docs.resetDocForm(),
     resetMeetForm: () => meet.resetMeetForm(),
+    resetExpForm: () => exp.resetExpForm(),
+    loadWorklogsToReport: () => meet.loadWorklogsToReport(),
+    loadPrevAcc: () => meet.loadPrevAccCarry(),
     hideElement: (el) => {
         const target = document.getElementById(el.dataset.target || '');
         if (target) target.style.display = 'none';
@@ -262,9 +265,65 @@ registerAction('changeTab', (el) => {
     if (tabId === 'tabStdLog') {
         stdlog.onStdLogTabEnter();
     }
+    // 13a~c: 문서 작성 탭 진입 시 즉시 렌더 — 미리보기 버튼 없이 항상 살아있는 문서
+    if (LIVE_PREVIEW[tabId]) {
+        LIVE_PREVIEW[tabId]();
+    }
 });
 
 initDispatcher();
+
+// ============================================
+// 13a~c: 라이브 문서 미리보기 — '문서 미리보기' 버튼 제거 대체
+//   폼 조작(입력·변경·클릭)이 멎으면 우측 문서를 자동 렌더.
+//   세 렌더 함수 모두 알림·스크롤 없는 순수 렌더 (지출은 silent 모드).
+//   저장 경로는 원래부터 상신 직전 재생성이라 이 배선과 무관.
+// ============================================
+const LIVE_PREVIEW = {
+    tab4: () => docs.generateHWPDoc(),
+    tab5: () => meet.generateMeetDoc(),
+    tab8: () => exp.previewExpDoc(true),
+};
+Object.entries(LIVE_PREVIEW).forEach(([tabId, render]) => {
+    const pane = document.getElementById(tabId);
+    if (!pane) return;
+    let timer;
+    // ponytail: click도 트리거에 포함 — 항목 추가/삭제·사진 제거가 input 이벤트를 안 내기 때문.
+    // 사진 첨부(FileReader)는 비동기라 600ms 안에 못 끝나면 프리뷰에 늦게 반영될 수 있으나,
+    // 저장 시 재생성되므로 누락은 없음 (한계 명시)
+    const kick = () => { clearTimeout(timer); timer = setTimeout(render, 600); };
+    ['input', 'change', 'click'].forEach(ev => pane.addEventListener(ev, kick));
+});
+
+// 13a~c 2단 배치: 우측 A4 서식 문서를 칸 폭에 맞춰 축소.
+// meetings.js fitMeetDocPreview(조회용)와 동일 패턴 — transform만 적용하므로
+// innerHTML은 원본 그대로 → 상신·printDoc(인쇄/PDF)에 영향 없음.
+// ponytail: 페이지 폭 794px(A4 96dpi 근사) 가정. 서식이 크게 바뀌면 이 값만 조정.
+const PREVIEW_PAGE_W = 794;
+function initPreviewScaler(contentId, scalerId) {
+    const doc = document.getElementById(contentId);
+    const scaler = document.getElementById(scalerId);
+    if (!doc || !scaler) return;
+    const fit = () => {
+        if (!doc.innerHTML.trim()) return;
+        const avail = scaler.clientWidth;
+        if (!avail) return; // 탭이 숨겨진 상태면 패스 — 표시 후 렌더 시 다시 호출됨
+        doc.style.width = PREVIEW_PAGE_W + 'px';
+        doc.style.transformOrigin = 'top left';
+        const scale = Math.min(1, avail / PREVIEW_PAGE_W);
+        doc.style.transform = 'scale(' + scale + ')';
+        scaler.style.height = (doc.offsetHeight * scale) + 'px';
+    };
+    new MutationObserver(() => {
+        fit();
+        // 사진 등 늦게 로드되는 요소가 있으면 로드 후 한 번 더 맞춤
+        doc.querySelectorAll('img').forEach(img => { if (!img.complete) img.addEventListener('load', fit, { once: true }); });
+    }).observe(doc, { childList: true });
+    window.addEventListener('resize', fit);
+}
+initPreviewScaler('docPreviewArea', 'docPreviewScaler');
+initPreviewScaler('expPreviewArea', 'expPreviewScaler');
+initPreviewScaler('meetPreviewArea', 'meetPreviewScaler');
 
 function bindStaticEvents() {
     const bind = (id, eventName, handler) => {
@@ -329,10 +388,31 @@ function bindStaticEvents() {
     bind('thisMonthResolution', 'keydown', (event) => text.handleKeydownCircleNum(event));
     document.querySelectorAll('.acc-input').forEach((element) => {
         element.addEventListener('input', (event) => {
-            meet.formatAccInput(event.currentTarget);
+            const el = event.currentTarget;
+            // 13c: 누적 칸을 수기로 고치면 이월 자동합산 해제 — 사용자 값 우선
+            if (el.id.endsWith('_acc')) delete el.dataset.carry;
+            meet.formatAccInput(el);
             meet.calcAcc();
         });
     });
+    // 13b: 지출 첨부 드래그앤드롭 — 드롭 파일을 기존 파일 입력 change 경로로 흘려보냄
+    const expDz = document.getElementById('expDropZone');
+    if (expDz) {
+        const dzOn = (on) => { expDz.style.borderColor = on ? 'var(--primary)' : ''; expDz.style.background = on ? '#EFF6FF' : ''; };
+        expDz.addEventListener('dragover', (e) => { e.preventDefault(); dzOn(true); });
+        expDz.addEventListener('dragleave', () => dzOn(false));
+        expDz.addEventListener('drop', (e) => {
+            e.preventDefault(); dzOn(false);
+            const dt = new DataTransfer();
+            Array.from(e.dataTransfer.files)
+                .filter(f => f.type.startsWith('image/') || f.type === 'application/pdf')
+                .forEach(f => dt.items.add(f));
+            if (!dt.files.length) { dom.uiToast('이미지 또는 PDF만 첨부할 수 있습니다'); return; }
+            const input = document.getElementById('expPhotoInput');
+            input.files = dt.files;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    }
     bindPhotoInput('meetFiles', 'meet');
 }
 
@@ -369,9 +449,9 @@ window.addEventListener('load', function() {
     docs.updateDocNoPrefix();
     document.getElementById('meetDate').value = date.getTodayStr();
 
-    docs.addDocItem('계정과목', '');
-    docs.addDocItem('금    액', '');
-    docs.addDocItem('입 금 처', '');
+    // 13a: 공문의 기본은 빈 항목 2줄 (계정과목·금액·입금처는 지출품의 소관)
+    docs.addDocItem('', '');
+    docs.addDocItem('', '');
 
     // events 구독은 auth.js doLogin 내부에서 loadEvents() 호출로 관리됨
 

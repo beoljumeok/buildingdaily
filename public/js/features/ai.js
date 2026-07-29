@@ -37,6 +37,8 @@ ${original}`;
 
         // quality:'high' — 공문체 문장이 결과물의 전부라 기존 등급(3.5-flash) 유지. 월 몇 건이라 비용 영향 미미
         el.value = (await geminiText({ prompt, quality: 'high' })).trim();
+        // 13a: .value 직접 대입은 input 이벤트가 없어 라이브 프리뷰가 못 봄 — 수동 발화
+        el.dispatchEvent(new Event('input', { bubbles: true }));
     } catch(e) {
         uiAlert('AI 처리 중 오류가 발생했습니다: ' + e.message);
     } finally {

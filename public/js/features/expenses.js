@@ -77,15 +77,19 @@ function removeExpPhoto(idx) {
     renderExpPhotos();
 }
 
-function previewExpDoc() {
+// silent=true: 라이브 프리뷰용 — 빈 필드여도 알림 없이 자리표시 문구로 렌더 (13b)
+// silent 생략(저장 경로): 기존과 동일하게 검증 + 알림. 자리표시 문구는 검증 통과 시 나올 수 없음
+function previewExpDoc(silent) {
     const expDate = document.getElementById('expDate').value;
     const expTitle = document.getElementById('expTitle').value;
     const expNote = document.getElementById('expNote').value;
-    
-    if(!expDate) { uiAlert('품의 일자를 입력해주세요.'); return false; }
-    if(!expTitle) { uiAlert('제목을 입력해주세요.'); return false; }
-    if(state.currentExpPhotos.length === 0) { uiAlert('지출품의서 파일을 첨부해주세요.'); return false; }
-    
+
+    if (!silent) {
+        if(!expDate) { uiAlert('품의 일자를 입력해주세요.'); return false; }
+        if(!expTitle) { uiAlert('제목을 입력해주세요.'); return false; }
+        if(state.currentExpPhotos.length === 0) { uiAlert('지출품의서 파일을 첨부해주세요.'); return false; }
+    }
+
     const formattedDate = expDate.replace(/-/g, '.');
 
     const photoImgs = state.currentExpPhotos.map(src =>
@@ -102,7 +106,7 @@ function previewExpDoc() {
                 </tr>
                 <tr>
                     <td style="border:1px solid #ddd; padding:12px; background:#f5f5f5; font-weight:bold;">제목</td>
-                    <td style="border:1px solid #ddd; padding:12px;">${expTitle}</td>
+                    <td style="border:1px solid #ddd; padding:12px; ${expTitle ? '' : 'color:#999;'}">${expTitle || '(제목을 적으면 여기 나타납니다)'}</td>
                 </tr>
                 ${expNote ? html`<tr>
                     <td style="border:1px solid #ddd; padding:12px; background:#f5f5f5; font-weight:bold;">비고</td>
@@ -111,7 +115,7 @@ function previewExpDoc() {
             </table>
             <p style="font-weight:bold; margin-bottom:15px;">📎 첨부 파일</p>
             <div style="display:flex; flex-direction:column; gap:15px; align-items:center;">
-                ${photoImgs}
+                ${photoImgs.length ? photoImgs : html`<div style="width:100%; padding:36px 0; text-align:center; color:#999; border:1.5px dashed #ddd; border-radius:8px;">첨부한 품의서가 여기 놓입니다</div>`}
             </div>
             <p style="text-align:right; margin-top:30px; font-weight:bold;">${escHtml(getAptName())} 관리사무소</p>
         </div>
@@ -265,6 +269,24 @@ async function submitExpDoc(status) {
     }
 }
 
+// 지출품의 작성 폼 전체 초기화 (13b — 탭 줄 초기화 버튼)
+function resetExpForm() {
+    uiConfirm('작성 중인 지출품의 내용을 초기화하시겠습니까?', () => {
+        document.getElementById('expDate').value = '';
+        document.getElementById('expTitle').value = '';
+        document.getElementById('expNote').value = '';
+        state.currentExpPhotos = [];
+        renderExpPhotos();
+        // 편집 상태 해제 — 안 비우면 다음 저장이 직전 승인 문서를 덮어씀 (§4.10)
+        window.editingApprovedDocId = null;
+        const updExpBtn = document.getElementById('updateApprovedExpBtn');
+        if (updExpBtn) updExpBtn.style.display = 'none';
+        // 미리보기는 빈 스켈레톤으로 (지출은 localStorage 초안 미대상이라 초안 삭제 없음)
+        previewExpDoc(true);
+        uiToast('초기화되었습니다.');
+    });
+}
+
 // 지출품의서 form 복원 (rawData → 작성 폼 채우기 + 탭 전환)
 // approvals.js 가 expense 내부 필드 이름을 모르도록 캡슐화
 function restoreExpenseFromRawData(rawData) {
@@ -275,6 +297,8 @@ function restoreExpenseFromRawData(rawData) {
     state.currentExpPhotos = rawData.expPhotos || [];
     renderExpPhotos();
     changeTab('tab8', document.querySelector('.nav-item[data-tab="tab8"]'));
+    // 13b: dom.changeTab 직접 호출이라 main.js 탭 진입 렌더를 안 거침 — 불러온 데이터로 즉시 렌더
+    previewExpDoc(true);
 }
 
-export { addExpPhotos, renderExpPhotos, removeExpPhoto, previewExpDoc, submitExpDoc, updateApprovedExp, restoreExpenseFromRawData };
+export { addExpPhotos, renderExpPhotos, removeExpPhoto, previewExpDoc, submitExpDoc, updateApprovedExp, restoreExpenseFromRawData, resetExpForm };

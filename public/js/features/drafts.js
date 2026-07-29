@@ -6,6 +6,12 @@ import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum,
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 
+// 13a·c 탭줄의 자동 저장 표시 갱신 — 저장 주기가 60초라 '방금'이 항상 참
+function markAutosaved(hintId) {
+    const hint = document.getElementById(hintId);
+    if (hint) { hint.textContent = '자동 저장됨 · 방금'; hint.style.display = ''; }
+}
+
 function autoSaveToLocalStorage() {
     // 회의록 데이터 저장
     const meetData = {
@@ -21,6 +27,7 @@ function autoSaveToLocalStorage() {
     // 내용이 있을 때만 저장
     if (meetData.lastMonthReport || meetData.thisMonthResolution || meetData.agendaTitle) {
         localStorage.setItem('sample_meet_draft', JSON.stringify(meetData));
+        markAutosaved('meetAutosaveHint');
     }
     
     // 기안서 데이터 저장
@@ -36,6 +43,7 @@ function autoSaveToLocalStorage() {
     
     if (docData.docTitle || docData.docPurpose) {
         localStorage.setItem('sample_doc_draft', JSON.stringify(docData));
+        markAutosaved('docAutosaveHint');
     }
     
     // 업무일지 데이터 저장
@@ -114,6 +122,9 @@ function clearLocalStorageDraft(type) {
     if (type === 'meet') localStorage.removeItem('sample_meet_draft');
     else if (type === 'doc') localStorage.removeItem('sample_doc_draft');
     else if (type === 'log') localStorage.removeItem('sample_log_draft');
+    // 초안이 사라졌으니 '자동 저장됨' 표시도 끔 (남겨두면 거짓 안내)
+    const hint = document.getElementById(type === 'meet' ? 'meetAutosaveHint' : type === 'doc' ? 'docAutosaveHint' : '');
+    if (hint) hint.style.display = 'none';
 }
 
 export { autoSaveToLocalStorage, restoreFromLocalStorage, clearLocalStorageDraft, clearAllDrafts, purgeExpiredDrafts };

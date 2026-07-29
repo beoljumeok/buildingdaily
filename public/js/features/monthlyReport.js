@@ -99,6 +99,17 @@ async function loadMonthlyReport(monthStr) {
         renderApprovedExpenses(approvedExpenses);
         renderMaintSection(maint);
         renderPhotoGallery({ complaints, worklogs, maint, meetings, approvedExpenses });
+
+        // 13d: 빈 달은 '0건' 카드 나열 대신 안내 한 줄 + 오늘 적기 버튼
+        const total = complaints.length + worklogs.length + maint.length + meetings.length + approvedExpenses.length;
+        const emptyEl = document.getElementById('monthlyReportEmpty');
+        const printArea = document.getElementById('monthlyReportPrintArea');
+        if (emptyEl && printArea) {
+            const emptyTitle = document.getElementById('monthlyReportEmptyTitle');
+            if (emptyTitle) emptyTitle.textContent = `${Number(monthStr.split('-')[1])}월엔 아직 기록이 없어요`;
+            emptyEl.style.display = total ? 'none' : 'block';
+            printArea.style.display = total ? '' : 'none';
+        }
     } catch (e) {
         console.error('월별 보고서 로드 오류:', e);
         uiAlert('보고서를 불러오는 중 오류가 발생했습니다: ' + e.message);
@@ -112,13 +123,17 @@ function renderSummary({ complaints, worklogs, maint, meetings, approvedExpenses
     if (!el) return;
 
     const maintTotal = maint.reduce((sum, m) => sum + (Number(m.amount) || 0), 0);
+    // 13d 카드 구성: 민원은 완결 수 병기, 회의 카드 대신 현장 사진.
+    // 시안의 '지출 금액' 카드는 지출품의가 첨부(엑셀 캡처) 기반이라 금액 데이터가 없어 건수 유지
+    const resolved = complaints.filter(c => c.status === '완료').length;
+    const photoCount = collectMonthPhotos({ complaints, worklogs, maint, meetings, approvedExpenses }).length;
 
     const cards = [
-        { label: '민원', value: complaints.length + '건', sub: '접수' },
         { label: '업무일지', value: worklogs.length + '건', sub: '작성' },
+        { label: '민원 (완결)', value: `${complaints.length} (${resolved})`, sub: '접수 (완결)' },
         { label: '결재 완료 지출', value: approvedExpenses.length + '건', sub: '승인 완료' },
         { label: '시설 보수', value: maint.length + '건', sub: formatNumber(maintTotal) + '원' },
-        { label: '회의', value: meetings.length + '회', sub: '진행' },
+        { label: '현장 사진', value: photoCount + '장', sub: '전 기록 합산' },
     ];
 
     el.innerHTML = html`${cards.map(c => html`
@@ -217,11 +232,8 @@ function renderMaintSection(items) {
     el.innerHTML = html`${rows}`;
 }
 
-// 모든 사진을 한 갤러리에 모음 (출처 라벨 포함, 최대 24장).
-function renderPhotoGallery({ complaints, worklogs, maint, meetings, approvedExpenses }) {
-    const el = document.getElementById('monthlyReportGallery');
-    if (!el) return;
-
+// 월 데이터 전체에서 사진 수집 — 갤러리와 13d 요약 카드('현장 사진')가 공유
+function collectMonthPhotos({ complaints, worklogs, maint, meetings, approvedExpenses }) {
     const collected = [];
     const pushAll = (arr, label) => {
         if (!Array.isArray(arr)) return;
@@ -239,6 +251,15 @@ function renderPhotoGallery({ complaints, worklogs, maint, meetings, approvedExp
     });
     meetings.forEach(mt => pushAll(mt.photos, '회의'));
     approvedExpenses.forEach(e => pushAll(e.raw.expPhotos, '영수증'));
+    return collected;
+}
+
+// 모든 사진을 한 갤러리에 모음 (출처 라벨 포함, 최대 24장).
+function renderPhotoGallery({ complaints, worklogs, maint, meetings, approvedExpenses }) {
+    const el = document.getElementById('monthlyReportGallery');
+    if (!el) return;
+
+    const collected = collectMonthPhotos({ complaints, worklogs, maint, meetings, approvedExpenses });
 
     const totalEl = document.getElementById('monthlyReportGalleryCount');
     if (totalEl) totalEl.textContent = collected.length + '장';

@@ -913,12 +913,20 @@
             <!-- Tab 4: 공문 기안 -->
             <div id="tab4" class="tab-pane admin-only">
                 <div class="hub-tabs docs-hub">
-                    <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함</div>
+                    <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함 <span class="hub-badge"></span></div>
                     <div class="hub-tab on">공문 기안</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab8">지출품의</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab5">회의록</div>
                     <div class="hub-tab" data-action="changeTab" data-tab="tab7">회의록 조회</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tabMonthly">월별 보고서</div>
+                    <!-- 13a: 초기화는 탭 줄 오른쪽 구석 + 자동 저장 표시(drafts.js가 60초마다 갱신) -->
+                    <div style="margin-left:auto; align-self:center; display:flex; align-items:center; gap:10px;">
+                        <span id="docAutosaveHint" style="display:none; font-size:12px; color:var(--text-muted); white-space:nowrap;"></span>
+                        <button type="button" data-action="resetDocForm" title="작성 내용 초기화" style="display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 11px; background:#F8FAFC; color:#64748B; border:1.5px solid #E2E8F0; border-radius:8px; font-size:12.5px; font-weight:700; font-family:inherit; cursor:pointer;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:13px; height:13px;"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+                            초기화
+                        </button>
+                    </div>
                 </div>
                 <div class="page-header">
                     <div class="page-header-left">
@@ -930,11 +938,9 @@
                             <p class="page-subtitle">공문서를 작성하고 결재를 요청합니다</p>
                         </div>
                     </div>
-                    <button type="button" data-action="resetDocForm" title="작성 내용 초기화" style="display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 14px; background:#F8FAFC; color:#64748B; border:1.5px solid #E2E8F0; border-radius:10px; font-size:13px; font-weight:700; font-family:inherit; cursor:pointer;">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:14px; height:14px;"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
-                        초기화
-                    </button>
                 </div>
+                <!-- 13a: 폼(좌) + 문서(우) 2단 -->
+                <div class="doc-2pane">
                 <div class="card">
                     <div class="grid-2">
                         <div>
@@ -1025,41 +1031,47 @@
                     </div>
                     <div id="docPreviewPhotos" class="photo-preview"></div>
 
-                    <!-- 문서 미리보기 버튼 (작성 폼 내부) -->
-                    <div style="margin-top:24px; padding-top:18px; border-top:1px solid #F1F5F9;">
-                        <button class="wl-save-btn" style="width:100%; justify-content:center; padding:15px;" data-action="generateHWPDoc">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:16px;height:16px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                            문서 미리보기
-                        </button>
-                    </div>
                 </div>
 
-                <div class="card hwp-preview" id="docPreviewArea" style="margin-top:20px;">
-                    <p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 '문서 미리보기' 버튼을 누르세요.</p>
-                </div>
+                <!-- 13a: 우측 열 — 미리보기 버튼 없이 항상 살아있는 문서 + 행동 버튼 (렌더는 main.js 라이브 프리뷰 배선) -->
+                <div>
+                    <div class="card hwp-preview" style="margin-top:0;">
+                        <div id="docPreviewScaler" style="overflow:hidden;">
+                            <div id="docPreviewArea">
+                                <p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>
+                            </div>
+                        </div>
+                    </div>
 
-                <!-- 결재 상신 / 임시 저장 / 인쇄 액션 버튼 (렌더링 결과 하단) -->
-                <div class="card" style="margin-top:16px; display:flex; flex-direction:column; gap:10px;">
-                    <div style="display:flex; gap:10px;">
-                        <button class="btn" style="flex:1; height:46px; font-size:14px; font-weight:700; background:#EFF6FF; color:#1D4ED8; border:1.5px solid #BFDBFE;" data-action="submitDoc" data-status="대기" data-area="docPreviewArea" data-title-id="docTitle">관리단 결재 상신</button>
-                        <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="submitDoc" data-status="임시저장" data-area="docPreviewArea" data-title-id="docTitle">임시 저장</button>
-                        <button class="btn btn-accent" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="printDoc" data-area="docPreviewArea">PDF 저장 및 인쇄</button>
-                    </div>
-                    <div id="updateApprovedDocBtn" style="display:none;">
-                        <button class="btn" style="width:100%; height:46px; font-size:14px; font-weight:700; background:#D1FAE5; color:#065F46; border:1.5px solid #A7F3D0;" data-action="updateApprovedDoc">승인 문서 업데이트 (재결재 없이 저장)</button>
+                    <!-- 13a: 주 행동(상신)만 파랑 채움 + 첫 줄 단독, 임시저장·PDF는 회색 테두리 -->
+                    <div class="card" style="margin-top:16px; display:flex; flex-direction:column; gap:10px;">
+                        <button class="btn btn-accent" style="width:100%; height:48px; font-size:15px; font-weight:700;" data-action="submitDoc" data-status="대기" data-area="docPreviewArea" data-title-id="docTitle">관리단 결재 상신</button>
+                        <div style="display:flex; gap:10px;">
+                            <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="submitDoc" data-status="임시저장" data-area="docPreviewArea" data-title-id="docTitle">임시 저장</button>
+                            <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="printDoc" data-area="docPreviewArea">PDF 저장 및 인쇄</button>
+                        </div>
+                        <div id="updateApprovedDocBtn" style="display:none;">
+                            <button class="btn" style="width:100%; height:46px; font-size:14px; font-weight:700; background:#D1FAE5; color:#065F46; border:1.5px solid #A7F3D0;" data-action="updateApprovedDoc">승인 문서 업데이트 (재결재 없이 저장)</button>
+                        </div>
                     </div>
                 </div>
+                </div><!-- /doc-2pane -->
             </div>
 
             <!-- Tab 8: 지출품의서 -->
             <div id="tab8" class="tab-pane admin-only">
                 <div class="hub-tabs docs-hub">
-                    <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함</div>
+                    <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함 <span class="hub-badge"></span></div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">공문 기안</div>
                     <div class="hub-tab on">지출품의</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab5">회의록</div>
                     <div class="hub-tab" data-action="changeTab" data-tab="tab7">회의록 조회</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tabMonthly">월별 보고서</div>
+                    <!-- 13b: 초기화는 탭 줄 오른쪽 구석 (지출은 자동저장 미대상이라 표시 없음) -->
+                    <button type="button" data-action="resetExpForm" title="작성 내용 초기화" style="margin-left:auto; align-self:center; display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 11px; background:#F8FAFC; color:#64748B; border:1.5px solid #E2E8F0; border-radius:8px; font-size:12.5px; font-weight:700; font-family:inherit; cursor:pointer;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:13px; height:13px;"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+                        초기화
+                    </button>
                 </div>
                 <div class="page-header">
                     <div class="page-header-left">
@@ -1072,6 +1084,8 @@
                         </div>
                     </div>
                 </div>
+                <!-- 13b: 폼(좌) + 문서(우) 2단 -->
+                <div class="doc-2pane">
                 <div class="card">
                     <div class="grid-2">
                         <div>
@@ -1089,7 +1103,7 @@
                         비고
                         <span class="wl-label-hint">선택 사항</span>
                     </div>
-                    <textarea id="expNote" rows="2" placeholder="추가 설명이 필요한 경우 입력"></textarea>
+                    <textarea id="expNote" rows="2" placeholder="한 줄이면 충분합니다"></textarea>
 
                     <div class="wl-divider"></div>
 
@@ -1098,43 +1112,64 @@
                         지출품의서 첨부
                         <span class="wl-label-hint">이미지 또는 PDF · 엑셀 스크린샷 가능</span>
                     </div>
-                    <div style="display:flex; gap:10px; align-items:center; margin-bottom:10px;">
-                        <label for="expPhotoInput" class="wl-photo-add" style="margin:0;">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                            파일 추가
-                        </label>
-                        <input type="file" id="expPhotoInput" accept="image/*,application/pdf" multiple style="display:none;">
-                        <span id="expPhotoSize" style="color:var(--text-sub); font-size:13px; font-weight:600;"></span>
+                    <!-- 13b: 첨부가 이 문서의 본문 — 끌어다 놓기 지원(main.js 배선) -->
+                    <div id="expDropZone" style="border:1.5px dashed var(--border); border-radius:12px; padding:22px 16px; text-align:center; margin-bottom:10px; transition:0.15s;">
+                        <div style="display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap;">
+                            <span style="color:var(--text-sub); font-size:14px;">끌어다 놓거나</span>
+                            <label for="expPhotoInput" class="wl-photo-add" style="margin:0;">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                파일 추가
+                            </label>
+                            <span id="expPhotoSize" style="color:var(--text-sub); font-size:13px; font-weight:600;"></span>
+                        </div>
+                        <div style="color:var(--text-muted); font-size:12.5px; margin-top:8px;">첨부가 이 문서의 본문입니다</div>
                     </div>
+                    <input type="file" id="expPhotoInput" accept="image/*,application/pdf" multiple style="display:none;">
                     <div id="expPhotoPreview" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:10px;"></div>
+                </div>
 
-                    <div id="expPreviewArea" style="display:none; background:#f9f9f9; border:1px solid var(--border); border-radius:12px; padding:20px; margin-top:10px;"></div>
+                <!-- 13b: 우측 열 — 미리보기 버튼 없이 항상 살아있는 문서 + 행동 버튼 -->
+                <div>
+                    <div class="card hwp-preview" style="margin-top:0;">
+                        <div id="expPreviewScaler" style="overflow:hidden;">
+                            <div id="expPreviewArea" style="display:none; background:#f9f9f9; border:1px solid var(--border); border-radius:12px; padding:20px;"></div>
+                        </div>
+                    </div>
 
-                    <div style="margin-top:24px; padding-top:18px; border-top:1px solid #F1F5F9; display:flex; flex-direction:column; gap:10px;">
-                        <button class="wl-save-btn" style="width:100%; justify-content:center; padding:15px;" data-action="previewExpDoc">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:16px;height:16px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                            문서 미리보기
-                        </button>
-                        <div id="expActionBtns" style="display:flex; gap:10px;">
-                            <button class="btn" style="flex:1; height:46px; font-size:14px; font-weight:700; background:#EFF6FF; color:#1D4ED8; border:1.5px solid #BFDBFE;" data-action="submitExpDoc" data-status="대기">관리단 결재 상신</button>
-                            <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="submitExpDoc" data-status="임시저장">임시 저장</button>
+                    <!-- 13b: 주 행동(상신)만 파랑 채움 -->
+                    <div class="card" style="margin-top:16px; display:flex; flex-direction:column; gap:10px;">
+                        <div id="expActionBtns" style="display:flex; flex-direction:column; gap:10px;">
+                            <button class="btn btn-accent" style="width:100%; height:48px; font-size:15px; font-weight:700;" data-action="submitExpDoc" data-status="대기">관리단 결재 상신</button>
+                            <div style="display:flex; gap:10px;">
+                                <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="submitExpDoc" data-status="임시저장">임시 저장</button>
+                                <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="printDoc" data-area="expPreviewArea">PDF 저장 및 인쇄</button>
+                            </div>
                         </div>
                         <div id="updateApprovedExpBtn" style="display:none;">
                             <button class="btn" style="width:100%; height:46px; font-size:14px; font-weight:700; background:#D1FAE5; color:#065F46; border:1.5px solid #A7F3D0;" data-action="updateApprovedExp">승인 지출품의서 업데이트 (재결재 없이 저장)</button>
                         </div>
                     </div>
                 </div>
+                </div><!-- /doc-2pane -->
             </div>
 
             <!-- Tab 5: 회의록 작성 -->
             <div id="tab5" class="tab-pane admin-only">
                 <div class="hub-tabs docs-hub">
-                    <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함</div>
+                    <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함 <span class="hub-badge"></span></div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">공문 기안</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab8">지출품의</div>
                     <div class="hub-tab on">회의록</div>
                     <div class="hub-tab" data-action="changeTab" data-tab="tab7">회의록 조회</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tabMonthly">월별 보고서</div>
+                    <!-- 13c: 초기화는 탭 줄 오른쪽 구석 + 자동 저장 표시(drafts.js가 60초마다 갱신) -->
+                    <div style="margin-left:auto; align-self:center; display:flex; align-items:center; gap:10px;">
+                        <span id="meetAutosaveHint" style="display:none; font-size:12px; color:var(--text-muted); white-space:nowrap;"></span>
+                        <button type="button" data-action="resetMeetForm" title="작성 내용 초기화" style="display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 11px; background:#F8FAFC; color:#64748B; border:1.5px solid #E2E8F0; border-radius:8px; font-size:12.5px; font-weight:700; font-family:inherit; cursor:pointer;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:13px; height:13px;"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+                            초기화
+                        </button>
+                    </div>
                 </div>
                 <div class="page-header">
                     <div class="page-header-left">
@@ -1146,11 +1181,9 @@
                             <p class="page-subtitle">회의 안건을 작성하고 결재를 요청합니다</p>
                         </div>
                     </div>
-                    <button type="button" data-action="resetMeetForm" title="작성 내용 초기화" style="display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 14px; background:#F8FAFC; color:#64748B; border:1.5px solid #E2E8F0; border-radius:10px; font-size:13px; font-weight:700; font-family:inherit; cursor:pointer;">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:14px; height:14px;"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
-                        초기화
-                    </button>
                 </div>
+                <!-- 13c: 폼(좌) + 문서(우) 2단 -->
+                <div class="doc-2pane">
                 <div class="card">
                     <!-- 회의 유형 토글 -->
                     <div style="display:flex; gap:10px; margin-bottom:24px;">
@@ -1182,10 +1215,12 @@
 
                     <!-- 전월 업무보고 -->
                     <div id="meetRegularSection">
-                        <div class="wl-label">
+                        <div class="wl-label" style="display:flex; align-items:center;">
                             <div class="wl-label-dot" style="background:#8B5CF6;"></div>
                             전월 업무보고
                             <span class="wl-label-hint">엔터 입력 시 원숫자 자동 생성</span>
+                            <!-- 13c: 기록이 문서가 됨 — 전월 일지를 불러와 초안으로 -->
+                            <button type="button" id="btnLoadToReport" data-action="loadWorklogsToReport" class="btn outline" style="margin-left:auto; height:30px; padding:0 12px; font-size:12.5px; font-weight:700;">전월 일지에서 초안 생성</button>
                         </div>
                         <textarea id="lastMonthReport" rows="4" placeholder="내용을 입력하세요"></textarea>
                         <div style="display:flex; justify-content:flex-end; margin-top:8px;">
@@ -1215,12 +1250,22 @@
                     <div class="wl-divider"></div>
 
                     <!-- 전월 회계보고 -->
+                    <!-- 13c: 세로 길이의 주범 — 기본 접힘, 필요할 때만 펼쳐서 입력 -->
                     <div id="meetAccSection">
-                        <div class="dash-card-title" style="margin-bottom:20px;">
-                            <div class="dash-card-dot" style="background:#94A3B8;"></div>
-                            전월 회계보고
+                        <details id="meetAccDetails">
+                        <summary style="cursor:pointer; list-style-position:inside;">
+                            <span class="dash-card-title" style="display:inline-flex; align-items:center;">
+                                <div class="dash-card-dot" style="background:#94A3B8;"></div>
+                                전월 회계보고
+                                <span class="wl-label-hint" style="margin-left:8px;">관리외수익 / 관리외비용 · 펼쳐서 입력</span>
+                            </span>
+                        </summary>
+                        <!-- 13c: 지난달 표에서 누적액 이월 — 당월 발생액만 채우면 누적이 자동 합산 -->
+                        <div style="display:flex; align-items:center; gap:10px; margin-top:14px;">
+                            <button type="button" data-action="loadPrevAcc" class="btn outline" style="height:30px; padding:0 12px; font-size:12.5px; font-weight:700;">전월 회의록에서 누적액 이월</button>
+                            <span class="wl-label-hint">이월하면 당월 발생액만 채우면 됩니다 (누적 자동 합산)</span>
                         </div>
-                        <div class="meet-acc-2col" style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+                        <div class="meet-acc-2col" style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:16px;">
                             <div style="background:#FAFAFA; padding:20px; border-radius:12px; border:1px solid var(--border);">
                                 <div class="dash-card-title" style="margin-bottom:16px;">
                                     <div class="dash-card-dot" style="background:#3B82F6;"></div>
@@ -1255,6 +1300,7 @@
                                 </div>
                             </div>
                         </div>
+                        </details>
                     </div>
 
                     <div class="wl-divider"></div>
@@ -1274,27 +1320,28 @@
                     </div>
                     <div id="meetPreviewPhotos" class="photo-preview"></div>
 
-                    <!-- 문서 미리보기 버튼 (작성 폼 내부) -->
-                    <div style="margin-top:24px; padding-top:18px; border-top:1px solid #F1F5F9;">
-                        <button class="wl-save-btn" style="width:100%; justify-content:center; padding:15px;" data-action="generateMeetDoc">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:16px;height:16px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                            문서 미리보기
-                        </button>
-                    </div>
                 </div>
 
-                <div class="card hwp-preview" id="meetPreviewArea" style="margin-top:20px;">
-                    <p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">데이터를 입력하고 '문서 미리보기' 버튼을 누르세요.</p>
-                </div>
+                <!-- 13c: 우측 열 — 미리보기 버튼 없이 항상 살아있는 문서 + 행동 버튼 (렌더는 main.js 라이브 프리뷰 배선) -->
+                <div>
+                    <div class="card hwp-preview" style="margin-top:0;">
+                        <div id="meetPreviewScaler" style="overflow:hidden;">
+                            <div id="meetPreviewArea">
+                                <p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>
+                            </div>
+                        </div>
+                    </div>
 
-                <!-- 최종 저장 / 저장 대기 / 인쇄 액션 버튼 (렌더링 결과 하단) -->
-                <div class="card" style="margin-top:16px; display:flex; flex-direction:column; gap:10px;">
-                    <div style="display:flex; gap:10px;">
-                        <button id="meetFinalSaveBtn" class="btn" style="flex:1; height:46px; font-size:14px; font-weight:700; background:#EFF6FF; color:#1D4ED8; border:1.5px solid #BFDBFE;" data-action="submitMeeting" data-status="최종저장">최종 저장 (관리단 공유)</button>
-                        <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="submitMeeting" data-status="임시저장">임시저장</button>
-                        <button class="btn btn-accent" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="printDoc" data-area="meetPreviewArea">PDF 인쇄</button>
+                    <!-- 13c: 주 행동(최종 저장)만 파랑 채움 + 첫 줄 단독, 임시저장·PDF는 회색 테두리 -->
+                    <div class="card" style="margin-top:16px; display:flex; flex-direction:column; gap:10px;">
+                        <button id="meetFinalSaveBtn" class="btn btn-accent" style="width:100%; height:48px; font-size:15px; font-weight:700;" data-action="submitMeeting" data-status="최종저장">최종 저장 (관리단 공유)</button>
+                        <div style="display:flex; gap:10px;">
+                            <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="submitMeeting" data-status="임시저장">임시저장</button>
+                            <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="printDoc" data-area="meetPreviewArea">PDF 인쇄</button>
+                        </div>
                     </div>
                 </div>
+                </div><!-- /doc-2pane -->
             </div>
 
             <!-- Tab 6: 전자결재함 -->
@@ -1398,7 +1445,7 @@
             <!-- Tab 7: 정기회의록 -->
             <div id="tab7" class="tab-pane">
                 <div class="hub-tabs docs-hub">
-                    <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함</div>
+                    <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함 <span class="hub-badge"></span></div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">공문 기안</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab8">지출품의</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab5">회의록</div>
@@ -1476,21 +1523,28 @@
             <!-- Tab Monthly: 월별 활동 보고서 -->
             <div id="tabMonthly" class="tab-pane admin-only">
                 <div class="hub-tabs docs-hub">
-                    <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함</div>
+                    <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함 <span class="hub-badge"></span></div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">공문 기안</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab8">지출품의</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab5">회의록</div>
                     <div class="hub-tab" data-action="changeTab" data-tab="tab7">회의록 조회</div>
                     <div class="hub-tab on">월별 보고서</div>
                 </div>
+                <!-- 13d: '이전 달/이번 달/다음 달' 버튼 3개 → ‹ 월 › 하나 — 점검·일정 달력과 같은 문법 -->
                 <div class="rep-toolbar">
+                    <button class="btn outline" style="height:36px; padding:0 13px; font-size:15px; font-weight:800;" data-action="changeReportMonth" data-delta="-1" aria-label="이전 달">‹</button>
                     <div class="rep-month" id="monthlyReportMonthLabel">이번 달</div>
+                    <button class="btn outline" style="height:36px; padding:0 13px; font-size:15px; font-weight:800;" data-action="changeReportMonth" data-delta="1" aria-label="다음 달">›</button>
                     <div class="rep-actions">
-                        <button class="btn outline" data-action="changeReportMonth" data-delta="-1">← 이전 달</button>
-                        <button class="btn outline" data-action="reportToThisMonth">이번 달</button>
-                        <button class="btn outline" data-action="changeReportMonth" data-delta="1">다음 달 →</button>
                         <button class="btn btn-accent" data-action="printMonthlyReport">인쇄 · PDF</button>
                     </div>
+                </div>
+
+                <!-- 13d: 빈 달은 한 줄 안내 + 오늘 적기 버튼 (monthlyReport.js가 토글) -->
+                <div id="monthlyReportEmpty" style="display:none; background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); padding:56px 24px; text-align:center;">
+                    <div id="monthlyReportEmptyTitle" style="font-size:17px; font-weight:800; color:var(--ds-text);">이 달엔 아직 기록이 없어요</div>
+                    <div style="font-size:14px; color:var(--ds-text-sub); margin-top:8px;">오늘 적기에 기록이 쌓이면 보고서가 저절로 만들어집니다</div>
+                    <button class="btn btn-accent" style="margin-top:22px; height:42px; padding:0 24px; font-size:14px; font-weight:700;" data-action="changeTab" data-tab="tabToday">오늘 적기로 가기</button>
                 </div>
 
                 <!-- 인쇄 영역 시작 — 출력 시 그대로 종이로 -->
