@@ -269,7 +269,7 @@ function viewApproval(id, type = 'approval') {
                         <div style="display:flex; align-items:center; gap:12px; justify-content:center; flex-wrap:wrap;">
                             <span style="background:#F1F5F9; color:#64748B; padding:10px 18px; border-radius:10px; font-weight:700; font-size:13px;">${statusText}</span>
                             <button data-action="printApproval" style="${BTN_SEC}">인쇄 / PDF 저장</button>
-                            <button data-action="deleteApproval" data-id="${id}" style="${BTN_DEL}">상신 취소</button>
+                            <button data-action="updateApprovalStatus" data-id="${id}" data-status="임시저장" style="${BTN_DEL}">상신 취소</button>
                         </div>
                     `;
                 } else if (docStatus === '반려') {
@@ -321,7 +321,11 @@ function printApproval() {
         </html>
     `);
     printWindow.document.close();
-    printWindow.onload = function() { printWindow.print(); };
+    // L7: document.close() 후 onload가 안 오는 드문 케이스 — 타이머 폴백 병행 (중복 인쇄 가드)
+    let printed = false;
+    const go = () => { if (printed) return; printed = true; printWindow.print(); };
+    printWindow.onload = go;
+    setTimeout(go, 700);
 }
 
 function loadDraftDoc(id) {
@@ -385,6 +389,8 @@ function updateApprovalStatus(id, actionType) {
     const msg = actionType === '승인' ? '이 문서를 승인하시겠습니까?'
               : actionType === '반려' ? '이 문서를 반려하시겠습니까?'
               : actionType === '대기' ? '이 문서를 결재 상신하시겠습니까?'
+              // M2: 상신 취소 = 삭제가 아니라 임시 저장함으로 복귀 (버튼 라벨이 약속하는 동작)
+              : actionType === '임시저장' ? '상신을 취소하고 임시 저장함으로 되돌릴까요?<br><span style="color:var(--text-sub); font-size:13px;">문서는 삭제되지 않으며, 이미 진행된 결재 표시는 초기화됩니다.</span>'
               : `이 문서를 [${actionType}] 처리하시겠습니까?`;
     uiConfirm(msg, async () => {
         showLoading('처리 중...');
@@ -414,12 +420,17 @@ function updateApprovalStatus(id, actionType) {
                     }
                 } else if (actionType === '대기') {
                     updateObj.status = '대기';
+                } else if (actionType === '임시저장') {
+                    // M2: 상신 취소 — 부분 결재 흔적까지 리셋해 재상신이 처음부터 시작되게
+                    updateObj.status = '임시저장';
+                    updateObj.vpStatus = '대기';
+                    updateObj.presStatus = '대기';
                 }
-                
+
                 transaction.update(docRef, updateObj);
             });
             
-            uiToast('결재가 정상 처리되었습니다.');
+            uiToast(actionType === '임시저장' ? '상신을 취소했습니다. 임시 저장함에 있습니다.' : '결재가 정상 처리되었습니다.');
             document.getElementById('approvalViewArea').style.display = 'none';
         } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
     });

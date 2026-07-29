@@ -129,6 +129,8 @@ registerActions({
     resetExpForm: () => exp.resetExpForm(),
     loadWorklogsToReport: () => meet.loadWorklogsToReport(),
     loadPrevAcc: () => meet.loadPrevAccCarry(),
+    shiftStdLog: (el) => stdlog.shiftStdLogDate(Number(el.dataset.delta || 0)),
+    printStdLog: () => stdlog.printStdLog(),
     hideElement: (el) => {
         const target = document.getElementById(el.dataset.target || '');
         if (target) target.style.display = 'none';
@@ -264,6 +266,10 @@ registerAction('changeTab', (el) => {
     // 표준 관리일지(6b) 진입 시 그날 데이터로 채움
     if (tabId === 'tabStdLog') {
         stdlog.onStdLogTabEnter();
+    }
+    // S1: 업무 기록 진입 시 서버본 재로드 — '오늘 적기'가 추가한 줄이 옛 textarea로 덮이는 사고 방지
+    if (tabId === 'tab2') {
+        wl.refreshLogIfUntouched();
     }
     // 13a~c: 문서 작성 탭 진입 시 즉시 렌더 — 미리보기 버튼 없이 항상 살아있는 문서
     if (LIVE_PREVIEW[tabId]) {

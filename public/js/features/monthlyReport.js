@@ -128,8 +128,11 @@ function renderSummary({ complaints, worklogs, maint, meetings, approvedExpenses
     const resolved = complaints.filter(c => c.status === '완료').length;
     const photoCount = collectMonthPhotos({ complaints, worklogs, maint, meetings, approvedExpenses }).length;
 
+    // S5 이후 점검만 있는 날은 content 빈 workLogs 문서가 생김 — 일지 건수는 내용 있는 것만 (모아보기와 동일 기준)
+    const logCount = worklogs.filter(w => w.content && String(w.content).trim()).length;
+
     const cards = [
-        { label: '업무일지', value: worklogs.length + '건', sub: '작성' },
+        { label: '업무일지', value: logCount + '건', sub: '작성' },
         { label: '민원 (완결)', value: `${complaints.length} (${resolved})`, sub: '접수 (완결)' },
         { label: '결재 완료 지출', value: approvedExpenses.length + '건', sub: '승인 완료' },
         { label: '시설 보수', value: maint.length + '건', sub: formatNumber(maintTotal) + '원' },
@@ -516,7 +519,11 @@ ${photoSection}
     const win = window.open('', '_blank');
     win.document.write(html);
     win.document.close();
-    win.onload = () => win.print();
+    // L7: document.close() 후 onload가 안 오는 드문 케이스 — 타이머 폴백 병행 (중복 인쇄 가드)
+    let printed = false;
+    const go = () => { if (printed) return; printed = true; win.print(); };
+    win.onload = go;
+    setTimeout(go, 700);
 }
 
 // 탭 진입 시 자동 호출 — main.js의 changeTab 핸들러에서 호출.

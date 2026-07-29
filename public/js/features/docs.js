@@ -451,7 +451,7 @@ async function updateApprovedDoc() {
 
 // 작성 폼 전체 초기화 (사용자 명시 클릭 시에만)
 function resetDocForm() {
-    uiConfirm('작성 중인 기안서 내용을 초기화하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:13px;">※ 임시저장 데이터도 함께 삭제됩니다.</span>', () => {
+    uiConfirm('작성 중인 기안서 내용을 초기화하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:13px;">※ 자동 저장된 작성 내용도 함께 지워집니다. (결재함의 임시 저장 문서는 그대로예요)</span>', () => {
         // 기본 입력 필드
         const todayStr = getTodayStr();
         document.getElementById('docDraftDate').value   = todayStr;

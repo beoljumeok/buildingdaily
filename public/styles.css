@@ -524,9 +524,10 @@ body {
     line-height: 1; padding: 0;
     transition: all 0.15s;
 }
-.sb-fs-btn:nth-child(1) { font-size: 12px; }
-.sb-fs-btn:nth-child(2) { font-size: 15px; }
-.sb-fs-btn:nth-child(3) { font-size: 18px; }
+/* M9: 첫 자식이 '글자' 라벨 span이라 nth-child가 한 칸 밀림 → 버튼만 세는 nth-of-type */
+.sb-fs-btn:nth-of-type(1) { font-size: 12px; }
+.sb-fs-btn:nth-of-type(2) { font-size: 15px; }
+.sb-fs-btn:nth-of-type(3) { font-size: 18px; }
 .sb-fs-btn:hover { background: #F8FAFC; color: var(--text-main); }
 .sb-fs-btn.active {
     background: var(--primary-light);
@@ -1853,6 +1854,8 @@ textarea { resize: vertical; line-height: 1.6; }
     .sidebar { display: none; }
     .main-content { padding: 0; overflow: visible; }
 }
+/* S4의 인쇄 오버라이드는 파일 맨 끝 @media print 블록에 — 컴포넌트 규칙(.stdlog-doc 등)이
+   이 지점보다 뒤에 정의돼 있어 여기 두면 캐스케이드에서 진다 */
 
 /* ============================================
    모아보기 탭 개선
@@ -2759,9 +2762,10 @@ textarea { resize: vertical; line-height: 1.6; }
     color: var(--ds-text-muted);
     font-weight: 600;
 }
-.sidebar .sb-fs-btn:nth-child(1) { font-size: 11px; }
-.sidebar .sb-fs-btn:nth-child(2) { font-size: 13px; }
-.sidebar .sb-fs-btn:nth-child(3) { font-size: 15px; }
+/* M9: 동일 — nth-of-type로 버튼만 셈 */
+.sidebar .sb-fs-btn:nth-of-type(1) { font-size: 11px; }
+.sidebar .sb-fs-btn:nth-of-type(2) { font-size: 13px; }
+.sidebar .sb-fs-btn:nth-of-type(3) { font-size: 15px; }
 .sidebar .sb-fs-btn.active {
     background: var(--ds-accent-soft);
     color: var(--ds-accent);
@@ -3583,6 +3587,8 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* 스트림: 아래 정렬 — 최신이 항상 입력창 바로 위 */
 .tdy6-stream { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 12px 16px; background: #FAFBFC; }
 .tdy6-empty { align-self: center; color: var(--text-muted); font-size: 15px; line-height: 1.7; text-align: center; padding: 10px 0; }
+/* M8: 새로고침 후 "저장된 게 맞나" 불안 — 저장분 확인 경로 안내 */
+.tdy6-empty-sub { font-size: 13px; color: var(--text-muted); }
 /* 내 말 = 오른쪽 파란 말풍선 (원문 그대로 보존) */
 .tdy6-me { align-self: flex-end; max-width: 74%; background: var(--primary); color: #fff; border-radius: 14px 14px 4px 14px; padding: 11px 15px; font-size: 15.5px; line-height: 1.55; white-space: pre-wrap; }
 .tdy6-me-t { font-size: 11px; color: #BDD6FB; text-align: right; padding-top: 3px; }
@@ -3732,7 +3738,8 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .dsp-page .dsp-head { background: transparent; border-bottom: none; padding: 18px 22px 4px; }
 .dsp-page .dsp-head-title { color: #fff; font-size: 16px; font-weight: 800; }
 .dsp-page .dsp-new-btn { background: #262B33; color: #B9BDC4; border: 1px solid #3A4150; }
-.dsp-page .dsp-disclaimer { background: transparent; color: #9AA2AF; border: none; padding: 2px 22px 8px; font-size: 11.5px; }
+/* L5: 법적 고지("법률 자문 아님")가 11.5px는 너무 작음 — 노안 기준 상향 */
+.dsp-page .dsp-disclaimer { background: transparent; color: #9AA2AF; border: none; padding: 2px 22px 8px; font-size: 13px; }
 .dsp-page .dsp-scroll { background: transparent; }
 .dsp-page .dsp-empty-title { color: #fff; }
 .dsp-page .dsp-empty p { color: #9AA2AF; }
@@ -4067,3 +4074,16 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* 알림 패널 헤더의 현황판 진입로 */
 .today-panel-hd .tdy-hd-link { color: var(--ds-accent); cursor: pointer; font-weight: 700; }
 .today-panel-hd .tdy-hd-link:hover { text-decoration: underline; }
+
+/* ============================================
+   S4: 화면 통짜 인쇄 보정 — 파일 끝(캐스케이드 최후순위 보장)
+   표준 관리일지의 window.print() 대상. 새 창 인쇄(printDoc·월별보고)는 별도 문서라 무관.
+   ============================================ */
+@media print {
+    .app-topbar, .stdlog-bar, .m-tabbar, .hamburger-btn, #scrollTopBtn { display: none !important; }
+    html, body { height: auto !important; overflow: visible !important; }
+    .main-content { background: #fff !important; height: auto !important; overflow: visible !important; }
+    /* flex 컨테이너는 인쇄 페이지 분할이 안 됨(§4.9) — 블록 흐름으로 전환, 화면용 장식 제거 */
+    .stdlog-doc { display: block !important; box-shadow: none !important; border: none !important; border-radius: 0; max-width: none; }
+    .stdlog-doc .stdlog-sec { margin-top: 14px; }
+}

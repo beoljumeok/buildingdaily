@@ -113,7 +113,7 @@ function previewExpDoc(silent) {
                     <td style="border:1px solid #ddd; padding:12px;">${nl2br(expNote)}</td>
                 </tr>` : ''}
             </table>
-            <p style="font-weight:bold; margin-bottom:15px;">📎 첨부 파일</p>
+            <p style="font-weight:bold; margin-bottom:15px;">첨부 파일</p>
             <div style="display:flex; flex-direction:column; gap:15px; align-items:center;">
                 ${photoImgs.length ? photoImgs : html`<div style="width:100%; padding:36px 0; text-align:center; color:#999; border:1.5px dashed #ddd; border-radius:8px;">첨부한 품의서가 여기 놓입니다</div>`}
             </div>
@@ -183,9 +183,15 @@ async function updateApprovedExp() {
     });
 }
 
-async function submitExpDoc(status) {
+function submitExpDoc(status) {
     // 저장 직전 최신 입력·사진으로 문서 본문을 다시 생성 (미리보기 후 사진을 추가해도 누락 방지)
     if (!previewExpDoc()) return;
+    // M3: 공문과 같은 보호 수준 — 확인 없이 즉시 상신되던 비일관 해소
+    const msg = status === '임시저장' ? '지출품의서를 임시저장하시겠습니까?' : '관리단 결재함으로 상신하시겠습니까?';
+    uiConfirm(msg, () => doSubmitExpDoc(status));
+}
+
+async function doSubmitExpDoc(status) {
 
     const expDate = document.getElementById('expDate').value;
     const expTitle = document.getElementById('expTitle').value;

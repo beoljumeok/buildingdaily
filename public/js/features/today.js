@@ -174,7 +174,7 @@ function renderThread() {
     if (state.todayBusy) parts.push(html`<div class="tdy6-ai tdy6-thinking">정리하는 중…</div>`);
     thread.innerHTML = parts.length
         ? html`${parts}`
-        : html`<div class="tdy6-empty">오늘 있었던 일을 말하듯 적어 주세요.<br>"어제 …"라고 하면 어제 일지로 들어갑니다.</div>`;
+        : html`<div class="tdy6-empty">오늘 있었던 일을 말하듯 적어 주세요.<br>"어제 …"라고 하면 어제 일지로 들어갑니다.<br><span class="tdy6-empty-sub">이미 저장한 기록은 위의 [오늘 관리일지 보기]에서 확인돼요.</span></div>`;
 
     const btn = document.getElementById('todaySendBtn');
     if (btn) btn.disabled = state.todayBusy;
@@ -396,6 +396,17 @@ async function addComplaint(d) {
 }
 
 // 같은 날짜의 일지 여러 줄은 그 날짜 문서 하나에 모아서 한 번에 append (날짜당 1문서 유지 → 모아보기 통합)
+// S5: 설비 점검을 그 날짜 workLogs 문서의 inspection 필드로 저장 (표준서식 6b가 읽음)
+async function persistInspection(date, insp) {
+    const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
+    if (snap.empty) {
+        // 일지 줄 없이 점검만 있는 날 — 빈 content 문서 생성 (모아보기는 content 없는 문서를 걸러서 무해)
+        await aptCol('workLogs').add({ date, content: '', workPhotos: [], tags: [], inspection: insp, timestamp: firebase.firestore.FieldValue.serverTimestamp() });
+    } else {
+        await snap.docs[0].ref.update({ inspection: insp });
+    }
+}
+
 async function appendLogLines(date, lines) {
     const sv = () => firebase.firestore.FieldValue.serverTimestamp();
     const joined = lines.join('\n');
@@ -416,16 +427,19 @@ export async function saveTodayDraft() {
     const doSave = async () => {
         state.todayBusy = true;
         renderThread();
+        // M1: 저장 성공한 draft 추적 — 뒤쪽이 실패해도 재시도 시 성공분이 중복 등록되지 않게
+        const savedSet = new Set();
         try {
             // 민원은 건별 add, 일지는 날짜별로 묶어 append. 저장 성공한 것만 앵커로 남긴다.
             const savedAnchors = [];
             const logsByDate = new Map();
             for (const d of drafts) {
-                if (d.kind === '민원') savedAnchors.push(await addComplaint(d));
-                else (logsByDate.get(d.date) || logsByDate.set(d.date, []).get(d.date)).push({ line: lineOf(d), category: d.category });
+                if (d.kind === '민원') { savedAnchors.push(await addComplaint(d)); savedSet.add(d); }
+                else (logsByDate.get(d.date) || logsByDate.set(d.date, []).get(d.date)).push({ line: lineOf(d), category: d.category, src: d });
             }
             for (const [date, items] of logsByDate) {
                 await appendLogLines(date, items.map(x => x.line));
+                items.forEach(it => savedSet.add(it.src));
                 // 폴백 저장 등으로 한 draft가 여러 줄일 수 있음 — 실제 저장 줄 단위로 앵커
                 // (통짜 앵커면 findLogLine이 못 찾아 수정/삭제 버튼이 죽는다)
                 for (const it of items) for (const line of it.line.split('\n').filter(s => s.trim())) {
@@ -437,15 +451,25 @@ export async function saveTodayDraft() {
             const nLog = drafts.length - nComp;
             const msg = [nLog && `일지 ${nLog}건`, nComp && `민원 ${nComp}건`].filter(Boolean).join(' · ');
             state.todayDrafts = [];
-            // 설비 점검은 저장 시 표준서식(6b)이 읽도록 세션 메모리에 보존
-            // ponytail: Firestore 영속화는 다음 슬라이스 — 새로고침하면 6b가 미기재로 돌아감
-            if (state.todayInspection) state.todayInspectionSaved = state.todayInspection;
+            // 설비 점검은 세션 메모리 + 오늘 날짜 일지 문서에 영속(S5) — 새로고침·다음날에도 6b가 읽는다.
+            // 별도 컬렉션 대신 기존 workLogs 문서 필드라 보안규칙 변경 불필요. 실패해도 세션 표시는 유지.
+            if (state.todayInspection) {
+                state.todayInspectionSaved = state.todayInspection;
+                persistInspection(getTodayStr(), state.todayInspection)
+                    .catch(e => console.error('설비 점검 영속화 실패(화면 표시는 유지):', e));
+            }
             state.todayInspection = null;
             state.todayMsgs.push({ role: 'saved', head: `${msg} 저장했어요.`, keys: savedAnchors.map(a => a.k) });
             uiToast('저장되었습니다.');
         } catch (e) {
             console.error('간편기록 저장 오류:', e);
-            state.todayMsgs.push({ role: 'ai', content: '저장에 실패했어요. 잠시 후 다시 시도해주세요.' });
+            // M1: 성공분은 초안에서 제거 — "다시 저장"이 실패분만 다시 시도하게
+            if (savedSet.size) {
+                state.todayDrafts = state.todayDrafts.filter(d => !savedSet.has(d));
+                state.todayMsgs.push({ role: 'ai', content: `일부(${savedSet.size}건)는 저장됐어요. 남은 ${state.todayDrafts.length}건만 다시 저장해 주세요.` });
+            } else {
+                state.todayMsgs.push({ role: 'ai', content: '저장에 실패했어요. 잠시 후 다시 시도해주세요.' });
+            }
         } finally {
             state.todayBusy = false;
             renderThread();
@@ -660,7 +684,7 @@ export function renderTodayFeed() {
     for (const c of state.todayComplaints.slice(0, 3)) {
         count++;
         cards.push(html`<div class="tdy-card tdy-card-tap" data-action="resolveTodayComplaint" data-id="${c.id}" data-title="${c.title}">
-            <div class="tdy-tag"><span class="tdy-dot urgent"></span>진행 중 민원 <span class="tdy-tap-hint">· 탭하면 완료</span></div>
+            <div class="tdy-tag"><span class="tdy-dot urgent"></span>진행 중 민원 <span class="tdy-tap-hint">· 누르면 완료</span></div>
             <div class="tdy-tt">${c.title}</div>
             <div class="tdy-ds">${c.date ? c.date + ' 접수' : '접수일 미지정'} · ${c.status}</div>
         </div>`);

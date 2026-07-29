@@ -26,7 +26,7 @@ function setMeetType(type) {
         btnT.style.cssText = 'flex:1; padding:14px; background:var(--bg); color:var(--text-sub); border:2px solid var(--border); border-radius:12px; font-size:16px; font-weight:bold; cursor:pointer;';
         if(regularSec) regularSec.style.display = 'block';
         if(accSec) accSec.style.display = 'block';
-        if(label) label.textContent = '당월 의결사항 (엔터 입력 시 원숫자 자동 생성)';
+        if(label) label.textContent = '당월 의결사항'; // L2: 힌트는 옆 span에 이미 있음 — 중복 제거
         if(btnLoadReport) btnLoadReport.style.display = '';
     } else {
         // 13c: 선택 상태도 파랑 하나 — 유채색은 파랑+빨강뿐(주황 토글 제거)
@@ -34,7 +34,7 @@ function setMeetType(type) {
         btnR.style.cssText = 'flex:1; padding:14px; background:var(--bg); color:var(--text-sub); border:2px solid var(--border); border-radius:12px; font-size:16px; font-weight:bold; cursor:pointer;';
         if(regularSec) regularSec.style.display = 'none';
         if(accSec) accSec.style.display = 'none';
-        if(label) label.textContent = '의결사항 (엔터 입력 시 원숫자 자동 생성)';
+        if(label) label.textContent = '의결사항';
         if(btnLoadReport) btnLoadReport.style.display = 'none';
     }
 }
@@ -395,7 +395,9 @@ function submitMeeting(action) {
     if(docHtml.includes("실시간으로 나타납니다")) return uiAlert('문서 내용이 비어 있습니다. 내용을 입력해 주세요.');
     
     const title = document.getElementById('agendaTitle').value || "정기운영 회의록";
-    const date = getTodayStr();
+    // M4: 목록·월별 집계·누적액 이월이 전부 이 date를 쓰므로 '저장한 날'이 아니라 '회의일'로.
+    // (7월 회의록을 8월에 저장해도 7월로 집계. 기존 문서는 소급되지 않음)
+    const date = document.getElementById('meetDate').value || getTodayStr();
     const msg = action === '임시저장' ? '문서를 임시저장하시겠습니까?' : '문서를 최종 저장하여 관리단과 공유하시겠습니까?';
 
     uiConfirm(msg, async () => {
@@ -601,7 +603,7 @@ async function aiRefineMeet(targetId) {
 
 // 회의록 작성 폼 전체 초기화
 function resetMeetForm() {
-    uiConfirm('작성 중인 회의록 내용을 초기화하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:13px;">※ 임시저장 데이터도 함께 삭제됩니다.</span>', () => {
+    uiConfirm('작성 중인 회의록 내용을 초기화하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:13px;">※ 자동 저장된 작성 내용도 함께 지워집니다. (결재함의 임시 저장 문서는 그대로예요)</span>', () => {
         // 회의 유형: 기본 정기회의로
         setMeetType('regular');
 
