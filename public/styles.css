@@ -3007,6 +3007,8 @@ textarea { resize: vertical; line-height: 1.6; }
     border-top: 1px solid var(--ds-divider);
 }
 .record-recent-row:hover { background: var(--ds-surface-hov); }
+/* 최근 일지 행 클릭 → 모아보기 해당 카드 잠깐 강조 */
+.log-item-flash { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 12px; transition: outline-color .3s; }
 .record-recent-date { font-size: 12px; color: var(--ds-text-muted); width: 60px; flex-shrink: 0; padding-top: 1px; }
 .record-recent-summary { flex: 1; font-size: 13px; color: var(--ds-text); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .record-recent-chip { font-size: 11px; color: var(--ds-accent); background: var(--ds-accent-soft); padding: 2px 7px; border-radius: 12px; white-space: nowrap; }
@@ -3624,11 +3626,15 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-send:disabled { background: #B7C6DA; cursor: default; }
 
 /* 사이드바 4목적지 셸 — 클로드 디자인 TURN3(오늘적기[active=잉크]/기록찾기/점검·일정/문서·결재[빨강배지]) */
-.sb6-brand { display: flex; align-items: center; gap: 10px; padding: 2px 6px 14px; }
+/* 상단 여백 확보(답답함 해소) — 로고는 '건' 글자 대신 4칸 그리드 아이콘 */
+.sb6-brand { display: flex; align-items: center; gap: 10px; padding: 18px 6px 14px; }
 .sb6-logo { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg,#3B82F6,#1D4ED8); color: #fff; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
 .sb6-brandname { font-size: 17px; font-weight: 800; color: #191F28; }
-.sb6-site { border: 1px solid #E5E8EB; border-radius: 10px; padding: 10px 12px; margin: 0 2px 16px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #191F28; cursor: pointer; }
+.sb6-site { border: 1px solid #E5E8EB; border-radius: 10px; padding: 10px 12px; margin: 0 2px 16px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #191F28; }
 .sb6-site .sb6-caret { margin-left: auto; font-size: 13px; color: #A9A498; }
+/* 종합 현황판 진입 — 건물 이름 줄 오른쪽 (드로어 폐지) */
+.sb6-dash-link { margin-left: auto; background: none; border: none; font-size: 12px; font-weight: 700; color: #6A7180; cursor: pointer; padding: 4px 2px 4px 8px; font-family: inherit; white-space: nowrap; }
+.sb6-dash-link:hover { color: var(--primary); }
 .sb6-nav { display: flex; flex-direction: column; gap: 4px; }
 .sb6-item { display: flex; align-items: center; gap: 10px; padding: 13px 14px; font-size: 17px; font-weight: 600; color: #4B4842; border-radius: 10px; cursor: pointer; }
 .sb6-item:hover { background: #F3F4F6; }

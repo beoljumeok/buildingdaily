@@ -103,7 +103,7 @@ function restoreDocTable(rows) {
 function restoreDocFromRawData(rawData) {
     if (!rawData) return;
     document.getElementById('docDraftDate').value   = rawData.docDraftDate   || '';
-    document.getElementById('docDrafter').value     = rawData.docDrafter     || '관리소장';
+    document.getElementById('docDrafter').value     = rawData.docDrafter     || '';
     document.getElementById('docExecuteDate').value = rawData.docExecuteDate || '';
     document.getElementById('docNo').value          = rawData.docNo          || '';
     document.getElementById('docTitle').value       = rawData.docTitle       || '';
@@ -434,7 +434,7 @@ async function updateApprovedDoc() {
                 rawData: rawData
             });
 
-            uiToast('문서가 성공적으로 업데이트되었습니다.');
+            uiAlert('문서가 성공적으로 업데이트되었습니다.');
 
             // 초기화
             window.editingApprovedDocId = null;
@@ -455,7 +455,7 @@ function resetDocForm() {
         // 기본 입력 필드
         const todayStr = getTodayStr();
         document.getElementById('docDraftDate').value   = todayStr;
-        document.getElementById('docDrafter').value     = '관리소장';
+        document.getElementById('docDrafter').value     = '';
         document.getElementById('docExecuteDate').value = '';
         document.getElementById('docNo').value          = '';
         document.getElementById('docTitle').value       = '';
@@ -489,7 +489,7 @@ function resetDocForm() {
         // localStorage 초안 삭제
         clearLocalStorageDraft('doc');
 
-        uiToast('초기화되었습니다.');
+        uiAlert('초기화되었습니다.');
     });
 }
 

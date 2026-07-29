@@ -164,7 +164,7 @@ async function updateApprovedExp() {
                 rawData: { expDate, expTitle, expNote, expPhotos: expPhotoUrls }
             });
 
-            uiToast('지출품의서가 성공적으로 업데이트되었습니다.');
+            uiAlert('지출품의서가 성공적으로 업데이트되었습니다.');
 
             window.editingApprovedDocId = null;
             document.getElementById('updateApprovedExpBtn').style.display = 'none';
@@ -289,7 +289,7 @@ function resetExpForm() {
         if (updExpBtn) updExpBtn.style.display = 'none';
         // 미리보기는 빈 스켈레톤으로 (지출은 localStorage 초안 미대상이라 초안 삭제 없음)
         previewExpDoc(true);
-        uiToast('초기화되었습니다.');
+        uiAlert('초기화되었습니다.');
     });
 }
 

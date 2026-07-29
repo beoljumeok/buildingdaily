@@ -68,7 +68,7 @@ function _stringifyHtmlValue(v) {
 
 const TAB_LABELS = {
     tabToday: '오늘',
-    tabStdLog: '관리일지', tabLegal: '법률 상담',
+    tabStdLog: '관리일지', tabLegal: '분쟁 도우미',
     tabDash: '종합 현황판', tab1: '캘린더', tab2: '업무 기록', tab9: '업무 기록',
     tab3: '모아보기', tabSafety: '법정 점검', tabMaint: '보수 이력',
     tab4: '공문 기안', tab8: '지출품의', tab5: '회의록 작성',

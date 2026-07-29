@@ -131,6 +131,7 @@ registerActions({
     loadPrevAcc: () => meet.loadPrevAccCarry(),
     shiftStdLog: (el) => stdlog.shiftStdLogDate(Number(el.dataset.delta || 0)),
     printStdLog: () => stdlog.printStdLog(),
+    viewLogInMoa: (el) => wl.viewLogInMoa(el.dataset.date),
     hideElement: (el) => {
         const target = document.getElementById(el.dataset.target || '');
         if (target) target.style.display = 'none';

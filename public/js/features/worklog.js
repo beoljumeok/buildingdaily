@@ -98,10 +98,10 @@ async function saveWorkLog() {
 
         if(state.editingLogId) {
             await aptCol("workLogs").doc(state.editingLogId).update(logDataObj);
-            uiToast('수정 내용이 저장되었습니다.');
+            uiAlert('수정 내용이 저장되었습니다.');
         } else {
             await aptCol("workLogs").add(logDataObj);
-            uiToast('새 일지가 저장되었습니다.');
+            uiAlert('새 일지가 저장되었습니다.');
         }
 
         document.getElementById('logContent').value = '';
@@ -179,7 +179,7 @@ function renderJournalRecent() {
         const summary = (d.content || '').split('\n').filter(Boolean).slice(0, 2).join(' ').substring(0, 80);
         const dateLabel = formatRecentDate(d.date || '');
         const tagChip = ''; // 태그 숨김 — 실사용자 미사용 (데이터는 보존, 되돌리려면 f0298e2 이전 렌더 복원)
-        return html`<div class="record-recent-row">
+        return html`<div class="record-recent-row" data-action="viewLogInMoa" data-date="${d.date}">
             <div class="record-recent-date">${dateLabel}</div>
             <div class="record-recent-summary">${summary}</div>
             ${tagChip}
@@ -282,7 +282,7 @@ function renderLogsFiltered() {
                 contentHtml = html`<div style="font-size:15px; line-height:1.6; margin-top:8px;">${nl2br(lines.join('\n'))}</div>`;
             }
 
-            return html`<div class="log-item">
+            return html`<div class="log-item" data-logdate="${data.date}">
                 <button class="btn-small btn-modify" data-action="editLogFromList" data-date="${data.date}">수정</button>
                 <button class="btn-small btn-delete" data-action="deleteLogEntry" data-id="${data.id}">삭제</button>
                 <div class="log-date-row"><span class="log-date">${data.date}${logDateWeekday(data.date)}</span></div>
@@ -403,6 +403,34 @@ function toggleLogMore(id, btn) {
     btn.textContent = hidden ? '접기 ▴' : '더 보기 ▾';
 }
 
+// 최근 업무일지 행 클릭 → 모아보기(tab3)의 그 날짜 카드로 이동
+function viewLogInMoa(dateStr) {
+    if (!dateStr) return;
+    const monthInput = document.getElementById('searchMonth');
+    const month = dateStr.slice(0, 7);
+    const needReload = monthInput && monthInput.value !== month;
+    if (monthInput) monthInput.value = month;
+    // 모아보기 서브탭이 '민원'에 가 있어도 업무 기록 패널이 보이게
+    document.querySelectorAll('#moaTabs .hub-tab').forEach(t => t.classList.toggle('on', t.dataset.mode === 'work'));
+    const w = document.getElementById('moaPaneWork'); if (w) w.style.display = '';
+    const c = document.getElementById('moaPaneComp'); if (c) c.style.display = 'none';
+    changeTab('tab3', document.querySelector('.nav-item[data-tab="tab3"]'));
+    if (needReload) { updateMonthLabel(); loadLogs(); }
+    // 구독 렌더가 비동기라 카드가 생길 때까지 짧게 재시도 후 스크롤 + 잠깐 강조
+    let tries = 0;
+    const seek = () => {
+        const el = document.querySelector(`#logWorkContainer .log-item[data-logdate="${dateStr}"]`);
+        if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            el.classList.add('log-item-flash');
+            setTimeout(() => el.classList.remove('log-item-flash'), 1800);
+            return;
+        }
+        if (++tries < 20) setTimeout(seek, 250); // ponytail: 최대 5초 — 그 안에 못 찾으면 조용히 포기(목록 상단이 보임)
+    };
+    seek();
+}
+
 function shiftMonth(delta) {
     const input = document.getElementById('searchMonth');
     if (!input || !input.value) return;
@@ -429,4 +457,4 @@ function onMonthInputChange() {
 // complaints.js 가 dispatch 하는 `logs:refresh` 이벤트 수신 — 순환 import 회피용
 document.addEventListener('logs:refresh', () => renderLogsFiltered());
 
-export { checkExistingLog, refreshLogIfUntouched, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange, toggleJournalRecent };
+export { checkExistingLog, refreshLogIfUntouched, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange, toggleJournalRecent, viewLogInMoa };

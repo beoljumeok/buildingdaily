@@ -285,11 +285,11 @@ async function addSafetyCheck() {
         const data = { name, date, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
         if (editingId) {
             await aptCol('legalCheckups').doc(editingId).update(data);
-            uiToast('점검 일정이 수정되었습니다.');
+            uiAlert('점검 일정이 수정되었습니다.');
         } else {
             data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
             await aptCol('legalCheckups').add(data);
-            uiToast('점검 일정이 등록되었습니다.');
+            uiAlert('점검 일정이 등록되었습니다.');
         }
         cancelSafetyEdit();
     } catch (e) { uiAlert('저장 오류: ' + e.message); } finally { hideLoading(); }
@@ -321,7 +321,7 @@ async function completeSafetyCheck(id) {
             completed: true,
             completedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
-        uiToast('완료 처리되었습니다.');
+        uiAlert('완료 처리되었습니다.');
     } catch (e) { uiAlert('오류: ' + e.message); }
 }
 
@@ -331,7 +331,7 @@ async function reopenSafetyCheck(id) {
             completed: false,
             completedAt: null
         });
-        uiToast('재개되었습니다.');
+        uiAlert('재개되었습니다.');
     } catch (e) { uiAlert('오류: ' + e.message); }
 }
 
@@ -823,11 +823,11 @@ async function addMaintHistory() {
         };
         if (editingId) {
             await aptCol('maintHistory').doc(editingId).update(data);
-            uiToast('보수 이력이 수정되었습니다.');
+            uiAlert('보수 이력이 수정되었습니다.');
         } else {
             data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
             await aptCol('maintHistory').add(data);
-            uiToast('보수 이력이 등록되었습니다.');
+            uiAlert('보수 이력이 등록되었습니다.');
         }
         clearMaintForm();
         setMaintDrawerOpen(false);

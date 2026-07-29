@@ -68,7 +68,7 @@ async function loadWorklogsToReport() {
         const put = () => {
             ta.value = joined;
             ta.dispatchEvent(new Event('input', { bubbles: true })); // 라이브 프리뷰 갱신
-            uiToast(`${prevMonthNum}월 일지 ${logs.length}건을 불러왔습니다. [AI 다듬기]로 정리하세요.`);
+            uiAlert(`${prevMonthNum}월 일지 ${logs.length}건을 불러왔습니다. [AI 다듬기]로 정리하세요.`);
         };
         if (ta.value.trim()) uiConfirm('전월 업무보고에 이미 내용이 있습니다. 덮어쓸까요?', put);
         else put();
@@ -109,7 +109,7 @@ async function loadPrevAccCarry() {
             if (el && !el.value && pick.rawData[id]) el.value = pick.rawData[id];
         });
         calcAcc();
-        uiToast(`${prevMonthNum}월 누적액을 이월했습니다. 당월 발생액만 채우면 됩니다.`);
+        uiAlert(`${prevMonthNum}월 누적액을 이월했습니다. 당월 발생액만 채우면 됩니다.`);
     } catch (e) { uiAlert('이월하지 못했습니다: ' + e.message); } finally { hideLoading(); }
 }
 
@@ -448,7 +448,7 @@ function submitMeeting(action) {
                 });
             }
             clearLocalStorageDraft('meet'); // 저장 성공 시 임시 데이터 삭제
-            uiToast(action === '임시저장' ? '임시저장 되었습니다.' : '회의록이 등록되어 관리단과 공유됩니다.');
+            uiAlert(action === '임시저장' ? '임시저장 되었습니다.' : '회의록이 등록되어 관리단과 공유됩니다.');
             state.currentMeetPhotos = [];
             renderPhotos('meet');
             setMeetSaveLabel(false);
@@ -523,7 +523,7 @@ function publishMeetingDraft(id) {
                 timestamp: firebase.firestore.FieldValue.serverTimestamp()
             });
             document.getElementById('meetViewArea').style.display = 'none';
-            uiToast('회의록이 관리단과 공유되었습니다.');
+            uiAlert('회의록이 관리단과 공유되었습니다.');
         } catch (err) { uiAlert('오류 발생: ' + err.message); } finally { hideLoading(); }
     });
 }
@@ -649,7 +649,7 @@ function resetMeetForm() {
         // localStorage 초안 삭제
         clearLocalStorageDraft('meet');
 
-        uiToast('초기화되었습니다.');
+        uiAlert('초기화되었습니다.');
     });
 }
 

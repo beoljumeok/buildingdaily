@@ -248,7 +248,7 @@ async function migrateAllLegacyComplaints() {
             showLoading(`${i + 1} / ${docCount} 이관 중...`);
         }
         hideLoading();
-        uiToast(`이관 완료! ${success}개 업무일지 → ${totalItems}건 민원${failed > 0 ? ` (실패: ${failed}건)` : ''}`, failed > 0 ? 'error' : 'success', 3500);
+        uiAlert(`이관 완료! ${success}개 업무일지 → ${totalItems}건 민원${failed > 0 ? ` (실패: ${failed}건)` : ''}`);
     });
 }
 
@@ -528,11 +528,11 @@ async function saveComplaint() {
 
         if (state.editingComplaintId) {
             await aptCol("complaints").doc(state.editingComplaintId).update(obj);
-            uiToast('민원이 수정되었습니다.');
+            uiAlert('민원이 수정되었습니다.');
         } else {
             obj.createdAt = firebase.firestore.FieldValue.serverTimestamp();
             await aptCol("complaints").add(obj);
-            uiToast('민원이 접수되었습니다.');
+            uiAlert('민원이 접수되었습니다.');
         }
         cancelComplaintEdit();
     } catch (err) {

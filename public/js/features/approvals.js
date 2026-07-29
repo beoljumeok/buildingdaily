@@ -430,7 +430,7 @@ function updateApprovalStatus(id, actionType) {
                 transaction.update(docRef, updateObj);
             });
             
-            uiToast(actionType === '임시저장' ? '상신을 취소했습니다. 임시 저장함에 있습니다.' : '결재가 정상 처리되었습니다.');
+            uiAlert(actionType === '임시저장' ? '상신을 취소했습니다. 임시 저장함에 있습니다.' : '결재가 정상 처리되었습니다.');
             document.getElementById('approvalViewArea').style.display = 'none';
         } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
     });
