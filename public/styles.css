@@ -3735,8 +3735,27 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* 13a~c 문서 작성 2단 배치 — 폼(좌) + 항상 살아있는 문서(우).
    우측 A4 서식은 main.js initPreviewScaler 가 칸 폭에 맞춰 축소(transform)
    ※ 인쇄는 printDoc이 innerHTML만 가져가므로 이 레이아웃과 무관(§4.9 안전) */
-.doc-2pane { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.doc-2pane { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 1100px) { .doc-2pane { grid-template-columns: minmax(0, 1fr); } }
+
+/* 13a 폼 밀도 — 시안 토큰: 라벨 12px/700, 입력 13px·8px 11px, 섹션 간격 9px (세로 2,000→700px) */
+.doc-form { display: flex; flex-direction: column; gap: 9px; }
+.df-label { font-size: 12px; font-weight: 700; color: #3A4150; padding-bottom: 3px; display: flex; align-items: center; }
+.df-hint { font-weight: 500; color: #9AA2AF; margin-left: 4px; font-size: 12px; }
+.df-act { margin-left: auto; font-size: 12px; font-weight: 800; color: #2467C9; background: none; border: none; cursor: pointer; font-family: inherit; padding: 0 0 0 10px; white-space: nowrap; }
+.df-act:hover { text-decoration: underline; }
+.doc-form input[type="text"], .doc-form input[type="date"], .doc-form input[type="time"], .doc-form textarea {
+    background: #fff; border: 1.5px solid #C9D0DB; border-radius: 8px; padding: 8px 11px;
+    font-size: 13px; color: #1B1F27; font-family: inherit; width: 100%; box-sizing: border-box; outline: none;
+}
+/* 회의록 회계표 입력은 표 셀 문법 유지 (doc-form 토큰이 덮지 않게) */
+.doc-form .acc-input { text-align: center; padding: 6px 8px; font-size: 13px; }
+.doc-form input:focus, .doc-form textarea:focus { border-color: var(--primary); }
+.doc-form textarea { line-height: 1.6; resize: vertical; }
+.df-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.df-dashed { background: #fff; border: 1.5px dashed #C9D0DB; border-radius: 8px; padding: 8px 11px; font-size: 13px; color: #9AA2AF; }
+.df-note { font-size: 11px; color: #9AA2AF; padding-top: 3px; }
+.df-cap { font-size: 12px; font-weight: 700; color: #6A7180; margin-bottom: 8px; }
 
 /* 8m 법률 상담 페이지 모드 — 기록 입력과 다른 옷(잉크 배경). 플로팅 패널 스타일을 페이지로 오버라이드 */
 .dsp-panel.dsp-page { position: static; width: auto; height: calc(100vh - 140px); max-width: 900px; margin: 0 auto;

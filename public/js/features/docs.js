@@ -34,15 +34,17 @@ function addDocItem(label, value, vatSeparate) {
     const list = document.getElementById('docItemList');
     const row = document.createElement('div');
     row.className = 'doc-item-row';
-    row.style.cssText = 'display:grid; grid-template-columns:minmax(160px,1fr) minmax(220px,2fr) auto 36px; gap:8px; align-items:center; margin-bottom:4px;';
+    // 13a 시안 밀도 — 입력 13px·8px 11px (폼의 .doc-form 토큰과 동일)
+    row.style.cssText = 'display:grid; grid-template-columns:minmax(110px,1fr) minmax(160px,2fr) auto 30px; gap:6px; align-items:center;';
+    const INPUT = 'padding:8px 11px; border:1.5px solid #C9D0DB; border-radius:8px; font-size:13px; font-family:inherit; background:#fff; color:#1B1F27; outline:none; box-sizing:border-box; width:100%;';
     row.innerHTML =
-        '<input class="doc-item-label" type="text" placeholder="항목명 (예: 계정과목)" value="' + escHtml(label) + '" style="padding:16px; border:1.5px solid var(--border); border-radius:12px; font-size:16px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
-        '<input class="doc-item-value" type="text" placeholder="내용 (예: 수선유지비)" value="' + escHtml(value) + '" style="padding:16px; border:1.5px solid var(--border); border-radius:12px; font-size:16px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
-        '<label class="doc-item-vat-wrap" style="display:flex; visibility:hidden; align-items:center; gap:6px; white-space:nowrap; padding:0 8px; height:40px; font-size:13px; font-weight:700; color:#4E5968; cursor:pointer;">' +
-            '<input class="doc-item-vat-separate" type="checkbox" ' + (vatSeparate ? 'checked ' : '') + 'style="width:16px; height:16px; margin:0; accent-color:#3182F6;">' +
+        '<input class="doc-item-label" type="text" placeholder="항목명" value="' + escHtml(label) + '" style="' + INPUT + '">' +
+        '<input class="doc-item-value" type="text" placeholder="내용" value="' + escHtml(value) + '" style="' + INPUT + '">' +
+        '<label class="doc-item-vat-wrap" style="display:flex; visibility:hidden; align-items:center; gap:5px; white-space:nowrap; margin:0; padding:0 4px; height:32px; font-size:12px; font-weight:700; color:#4E5968; cursor:pointer;">' +
+            '<input class="doc-item-vat-separate" type="checkbox" ' + (vatSeparate ? 'checked ' : '') + 'style="width:14px; height:14px; margin:0; accent-color:#3182F6;">' +
             'VAT 별도' +
         '</label>' +
-        '<button type="button" data-action="removeClosestRow" data-target=".doc-item-row" style="background:var(--danger-light); color:var(--danger); border:none; border-radius:8px; width:36px; height:36px; cursor:pointer; font-size:16px; font-weight:bold;">✕</button>';
+        '<button type="button" data-action="removeClosestRow" data-target=".doc-item-row" style="background:none; color:#C9CDD4; border:none; width:30px; height:30px; cursor:pointer; font-size:14px; font-weight:bold;">✕</button>';
     const labelInput = row.querySelector('.doc-item-label');
     if (labelInput) {
         labelInput.addEventListener('input', () => syncDocItemVatOption(row));
@@ -56,13 +58,15 @@ function addDocTableRow(name, amt, note, highlight) {
     const list = document.getElementById('docTableList');
     const row = document.createElement('div');
     row.className = 'doc-table-row';
-    row.style.cssText = 'display:grid; grid-template-columns:60px 1fr 1fr 1fr 40px; gap:6px; align-items:center;';
+    // 13a 시안 밀도 — 폼 토큰과 동일
+    row.style.cssText = 'display:grid; grid-template-columns:52px 1fr 1fr 1fr 30px; gap:6px; align-items:center;';
+    const TINPUT = 'padding:7px 10px; border:1.5px solid #C9D0DB; border-radius:8px; font-size:13px; font-family:inherit; background:#fff; color:#1B1F27; outline:none; box-sizing:border-box; width:100%;';
     row.innerHTML =
-        '<input type="checkbox" class="doc-tbl-highlight" ' + (highlight ? 'checked' : '') + ' style="width:20px; height:20px; margin:auto;">' +
-        '<input class="doc-tbl-name" type="text" placeholder="업체명" value="' + escHtml(name) + '" style="padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
-        '<input class="doc-tbl-amt" type="text" placeholder="금액" value="' + escHtml(amt) + '" style="padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
-        '<input class="doc-tbl-note" type="text" placeholder="비고" value="' + escHtml(note) + '" style="padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; background:#FAFAFA; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;">' +
-        '<button type="button" data-action="removeClosestRow" data-target=".doc-table-row" style="background:var(--danger-light); color:var(--danger); border:none; border-radius:8px; width:36px; height:36px; cursor:pointer; font-size:14px; font-weight:bold;">✕</button>';
+        '<input type="checkbox" class="doc-tbl-highlight" ' + (highlight ? 'checked' : '') + ' style="width:16px; height:16px; margin:auto;">' +
+        '<input class="doc-tbl-name" type="text" placeholder="업체명" value="' + escHtml(name) + '" style="' + TINPUT + '">' +
+        '<input class="doc-tbl-amt" type="text" placeholder="금액" value="' + escHtml(amt) + '" style="' + TINPUT + '">' +
+        '<input class="doc-tbl-note" type="text" placeholder="비고" value="' + escHtml(note) + '" style="' + TINPUT + '">' +
+        '<button type="button" data-action="removeClosestRow" data-target=".doc-table-row" style="background:none; color:#C9CDD4; border:none; width:30px; height:30px; cursor:pointer; font-size:14px; font-weight:bold;">✕</button>';
     list.appendChild(row);
 }
 

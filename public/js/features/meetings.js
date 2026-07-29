@@ -21,17 +21,20 @@ function setMeetType(type) {
     const accSec = document.getElementById('meetAccSection');
     const label = document.getElementById('meetResolutionLabel');
     const btnLoadReport = document.getElementById('btnLoadToReport');
+    // 13c 시안 밀도 — index.html 토글 초기 스타일과 한 쌍 (여기 cssText가 토글 때마다 덮어씀)
+    const ON  = 'flex:1; height:36px; background:var(--primary); color:white; border:none; border-radius:8px; font-size:13.5px; font-weight:700; cursor:pointer;';
+    const OFF = 'flex:1; height:36px; background:#fff; color:var(--text-sub); border:1.5px solid #C9D0DB; border-radius:8px; font-size:13.5px; font-weight:700; cursor:pointer;';
     if (type === 'regular') {
-        btnR.style.cssText = 'flex:1; padding:14px; background:var(--primary); color:white; border:none; border-radius:12px; font-size:16px; font-weight:bold; cursor:pointer;';
-        btnT.style.cssText = 'flex:1; padding:14px; background:var(--bg); color:var(--text-sub); border:2px solid var(--border); border-radius:12px; font-size:16px; font-weight:bold; cursor:pointer;';
+        btnR.style.cssText = ON;
+        btnT.style.cssText = OFF;
         if(regularSec) regularSec.style.display = 'block';
         if(accSec) accSec.style.display = 'block';
         if(label) label.textContent = '당월 의결사항'; // L2: 힌트는 옆 span에 이미 있음 — 중복 제거
         if(btnLoadReport) btnLoadReport.style.display = '';
     } else {
         // 13c: 선택 상태도 파랑 하나 — 유채색은 파랑+빨강뿐(주황 토글 제거)
-        btnT.style.cssText = 'flex:1; padding:14px; background:var(--primary); color:white; border:none; border-radius:12px; font-size:16px; font-weight:bold; cursor:pointer;';
-        btnR.style.cssText = 'flex:1; padding:14px; background:var(--bg); color:var(--text-sub); border:2px solid var(--border); border-radius:12px; font-size:16px; font-weight:bold; cursor:pointer;';
+        btnT.style.cssText = ON;
+        btnR.style.cssText = OFF;
         if(regularSec) regularSec.style.display = 'none';
         if(accSec) accSec.style.display = 'none';
         if(label) label.textContent = '의결사항';

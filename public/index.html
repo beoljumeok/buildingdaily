@@ -935,100 +935,62 @@
                 </div>
                 <!-- 13a: 폼(좌) + 문서(우) 2단 -->
                 <div class="doc-2pane">
-                <div class="card">
-                    <div class="grid-2">
-                        <div>
-                            <div class="wl-label"><div class="wl-label-dot" style="background:#94A3B8;"></div>기안 일자</div>
-                            <input type="date" id="docDraftDate" style="font-size:14px; font-weight:600; font-family:inherit;">
-                        </div>
-                        <div>
-                            <div class="wl-label"><div class="wl-label-dot" style="background:#94A3B8;"></div>기안자</div>
-                            <input type="text" id="docDrafter" placeholder="기안자 이름" style="font-size:14px; font-family:inherit;">
-                        </div>
-                        <div>
-                            <div class="wl-label"><div class="wl-label-dot" style="background:#94A3B8;"></div>시행 일자</div>
-                            <input type="date" id="docExecuteDate" style="font-size:14px; font-weight:600; font-family:inherit;">
-                        </div>
-                        <div>
-                            <div class="wl-label"><div class="wl-label-dot" style="background:#94A3B8;"></div>문서 번호</div>
-                            <input type="text" id="docNo" placeholder="기안 일자 선택 시 자동 완성" style="font-size:14px; font-family:inherit;">
-                        </div>
+                <!-- 13a 폼 — 시안 밀도(df-* 토큰). 모든 입력 id·data-action은 기존 그대로 -->
+                <div class="doc-form">
+                    <div class="df-grid2">
+                        <div><div class="df-label">기안 일자</div><input type="date" id="docDraftDate"></div>
+                        <div><div class="df-label">기안자</div><input type="text" id="docDrafter" placeholder="기안자 이름"></div>
+                        <div><div class="df-label">시행 일자</div><input type="date" id="docExecuteDate"></div>
+                        <div><div class="df-label">문서 번호</div><input type="text" id="docNo" placeholder="기안 일자 선택 시 자동 완성"></div>
                     </div>
 
-                    <div class="wl-divider"></div>
+                    <div><div class="df-label">문서 제목</div><input type="text" id="docTitle" placeholder="예: 1층 주차장 배관 누수 공사의 건"></div>
 
-                    <div class="wl-label"><div class="wl-label-dot" style="background:#3B82F6;"></div>문서 제목</div>
-                    <input type="text" id="docTitle" placeholder="예: 1층 주차장 배관 누수 공사의 건" style="font-size:14px; font-family:inherit;">
-
-                    <div class="wl-label" style="margin-top:20px;">
-                        <div class="wl-label-dot" style="background:#10B981;"></div>
-                        기안 사유 및 목적
-                        <span class="wl-label-hint">AI 단일 문장 생성</span>
-                    </div>
-                    <textarea id="docPurpose" rows="3" placeholder="작업 내용을 입력 후 버튼을 누르면 단일 문단으로 자동 변환됩니다."></textarea>
-                    <div style="display:flex; justify-content:flex-end; margin-top:8px;">
-                        <button class="btn-ai" data-action="aiRefineDoc" data-target="docPurpose">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:14px;height:14px;"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                            AI 공문서 형식 텍스트 다듬기
-                        </button>
-                    </div>
-
-                    <div class="wl-divider"></div>
-
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                        <div class="dash-card-title">
-                            <div class="dash-card-dot" style="background:#F59E0B;"></div>
-                            -아래- 항목
-                            <span style="font-size:12px; color:#94A3B8; font-weight:500;">자유롭게 추가/삭제</span>
+                    <div>
+                        <div class="df-label">기안 사유 및 목적 <span class="df-hint">· AI 단일 문장</span>
+                            <button type="button" class="df-act" data-action="aiRefineDoc" data-target="docPurpose">AI 공문서 형식 다듬기</button>
                         </div>
-                        <button type="button" data-action="addDocItem" class="btn btn-accent" style="height:36px; padding:0 16px; font-size:13px;">+ 항목 추가</button>
+                        <textarea id="docPurpose" rows="3" placeholder="작업 내용을 평소 말로 적으면 공문 문장으로 바뀝니다"></textarea>
                     </div>
-                    <div id="docItemList" style="display:flex; flex-direction:column; gap:8px;"></div>
 
-                    <div class="doc-cmp-table" style="background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:20px; margin-top:24px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                            <div class="dash-card-title">
-                                <div class="dash-card-dot" style="background:#94A3B8;"></div>
-                                비교견적 테이블
-                                <span style="font-size:12px; color:#94A3B8; font-weight:500;">필요할 때만 입력</span>
+                    <div>
+                        <div class="df-label">-아래- 항목 <span class="df-hint">· 자유롭게 추가/삭제</span>
+                            <button type="button" class="df-act" data-action="addDocItem">+ 항목 추가</button>
+                        </div>
+                        <div id="docItemList" style="display:flex; flex-direction:column; gap:6px;"></div>
+                    </div>
+
+                    <div>
+                        <div class="df-label">비교견적 테이블 <span class="df-hint">· 필요할 때만</span>
+                            <button type="button" class="df-act" data-action="addDocTableRow">+ 행 추가</button>
+                        </div>
+                        <div class="df-dashed" style="padding:8px;">
+                            <div id="docTableHeader" style="display:grid; grid-template-columns:52px 1fr 1fr 1fr 30px; gap:6px; margin-bottom:4px; text-align:center;">
+                                <span style="font-size:11px; font-weight:700; color:var(--text-sub);">구분</span>
+                                <span style="font-size:11px; font-weight:700; color:var(--text-sub);">업체명/구분명</span>
+                                <span style="font-size:11px; font-weight:700; color:var(--text-sub);">금액(원)</span>
+                                <span style="font-size:11px; font-weight:700; color:var(--text-sub);">비고</span>
+                                <span></span>
                             </div>
-                            <button type="button" data-action="addDocTableRow" class="btn outline" style="height:36px; padding:0 14px; font-size:13px;">+ 행 추가</button>
+                            <div id="docTableList" style="display:flex; flex-direction:column; gap:6px;"></div>
                         </div>
-                        <div id="docTableHeader" style="display:grid; grid-template-columns:60px 1fr 1fr 1fr 40px; gap:6px; margin-bottom:6px; text-align:center;">
-                            <span style="font-size:12px; font-weight:bold; color:var(--text-sub);">구분</span>
-                            <span style="font-size:12px; font-weight:bold; color:var(--text-sub);">업체명/구분명</span>
-                            <span style="font-size:12px; font-weight:bold; color:var(--text-sub);">금액(원)</span>
-                            <span style="font-size:12px; font-weight:bold; color:var(--text-sub);">비고</span>
-                            <span></span>
-                        </div>
-                        <div id="docTableList" style="display:flex; flex-direction:column; gap:6px;"></div>
                     </div>
 
                     <input type="hidden" id="docRetention" value="5년">
 
-                    <div class="wl-divider"></div>
+                    <div><div class="df-label">첨부서류 내역</div><textarea id="docAttach" rows="2" placeholder="예: 1. 견적서 1부.&#10;2. 수리 전후 사진 1부."></textarea></div>
 
-                    <div class="wl-label"><div class="wl-label-dot" style="background:#94A3B8;"></div>첨부서류 내역</div>
-                    <textarea id="docAttach" rows="3" placeholder="예: 1. 견적서 1부.&#10;2. 수리 전후 사진 1부."></textarea>
-
-                    <div class="wl-label" style="margin-top:20px;">
-                        <div class="wl-label-dot" style="background:#3B82F6;"></div>
-                        실제 증빙 자료 첨부
-                        <span class="wl-label-hint">문서 하단 분리 페이지에 나열됨</span>
-                    </div>
-                    <div style="display:flex; gap:10px; align-items:center; margin-bottom:10px;">
-                        <label for="docFiles" class="wl-photo-add" style="margin:0;">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                            사진 및 파일 추가
-                        </label>
+                    <div>
+                        <div class="df-label">실제 증빙 자료 첨부 <span class="df-hint">· 문서 하단 분리 페이지에 나열</span></div>
+                        <label for="docFiles" class="df-dashed" style="display:block; cursor:pointer; margin:0;">📷 사진 및 파일 추가</label>
                         <input type="file" id="docFiles" accept="image/*,.pdf" multiple style="display:none;">
+                        <div id="docPreviewPhotos" class="photo-preview"></div>
                     </div>
-                    <div id="docPreviewPhotos" class="photo-preview"></div>
-
                 </div>
 
                 <!-- 13a: 우측 열 — 미리보기 버튼 없이 항상 살아있는 문서 + 행동 버튼 (렌더는 main.js 라이브 프리뷰 배선) -->
                 <div>
+                    <div class="df-cap">문서 미리보기 — 쓰는 대로 실시간</div>
                     <div class="card hwp-preview" style="margin-top:0;">
                         <div id="docPreviewScaler" style="overflow:hidden;">
                             <div id="docPreviewArea">
@@ -1080,50 +1042,36 @@
                 </div>
                 <!-- 13b: 폼(좌) + 문서(우) 2단 -->
                 <div class="doc-2pane">
-                <div class="card">
-                    <div class="grid-2">
-                        <div>
-                            <div class="wl-label"><div class="wl-label-dot" style="background:#94A3B8;"></div>품의 일자</div>
-                            <input type="date" id="expDate" style="font-size:14px; font-weight:600; font-family:inherit;">
-                        </div>
-                        <div>
-                            <div class="wl-label"><div class="wl-label-dot" style="background:#94A3B8;"></div>제목</div>
-                            <input type="text" id="expTitle" placeholder="예: 3월 지출품의서" style="font-size:14px; font-family:inherit;">
-                        </div>
+                <!-- 13b 폼 — 시안 밀도(df-* 토큰). 첨부가 본문이라 드롭존을 가장 크게 -->
+                <div class="doc-form">
+                    <div class="df-grid2">
+                        <div><div class="df-label">품의 일자</div><input type="date" id="expDate"></div>
+                        <div><div class="df-label">제목</div><input type="text" id="expTitle" placeholder="예: 3월 지출품의서"></div>
                     </div>
 
-                    <div class="wl-label" style="margin-top:16px;">
-                        <div class="wl-label-dot" style="background:#CBD5E1;"></div>
-                        비고
-                        <span class="wl-label-hint">선택 사항</span>
-                    </div>
-                    <textarea id="expNote" rows="2" placeholder="한 줄이면 충분합니다"></textarea>
+                    <div><div class="df-label">비고 <span class="df-hint">· 선택 사항</span></div><textarea id="expNote" rows="2" placeholder="한 줄이면 충분합니다"></textarea></div>
 
-                    <div class="wl-divider"></div>
-
-                    <div class="wl-label">
-                        <div class="wl-label-dot" style="background:#3B82F6;"></div>
-                        지출품의서 첨부
-                        <span class="wl-label-hint">이미지 또는 PDF · 엑셀 스크린샷 가능</span>
-                    </div>
-                    <!-- 13b: 첨부가 이 문서의 본문 — 끌어다 놓기 지원(main.js 배선) -->
-                    <div id="expDropZone" style="border:1.5px dashed var(--border); border-radius:12px; padding:22px 16px; text-align:center; margin-bottom:10px; transition:0.15s;">
-                        <div style="display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap;">
-                            <span style="color:var(--text-sub); font-size:14px;">끌어다 놓거나</span>
-                            <label for="expPhotoInput" class="wl-photo-add" style="margin:0;">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                                파일 추가
-                            </label>
-                            <span id="expPhotoSize" style="color:var(--text-sub); font-size:13px; font-weight:600;"></span>
+                    <div>
+                        <div class="df-label">지출품의서 첨부 <span class="df-hint">· 이미지 또는 PDF · 엑셀 스크린샷 가능</span></div>
+                        <div id="expDropZone" style="border:1.5px dashed #C9D0DB; background:#fff; border-radius:8px; padding:34px 16px; text-align:center; transition:0.15s;">
+                            <div style="display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap;">
+                                <span style="color:var(--text-sub); font-size:13px;">끌어다 놓거나</span>
+                                <label for="expPhotoInput" class="wl-photo-add" style="margin:0;">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                    파일 추가
+                                </label>
+                                <span id="expPhotoSize" style="color:var(--text-sub); font-size:12px; font-weight:600;"></span>
+                            </div>
+                            <div style="color:var(--text-muted); font-size:12px; margin-top:8px;">첨부가 이 문서의 본문입니다</div>
                         </div>
-                        <div style="color:var(--text-muted); font-size:12.5px; margin-top:8px;">첨부가 이 문서의 본문입니다</div>
+                        <input type="file" id="expPhotoInput" accept="image/*,application/pdf" multiple style="display:none;">
+                        <div id="expPhotoPreview" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:8px;"></div>
                     </div>
-                    <input type="file" id="expPhotoInput" accept="image/*,application/pdf" multiple style="display:none;">
-                    <div id="expPhotoPreview" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:10px;"></div>
                 </div>
 
                 <!-- 13b: 우측 열 — 미리보기 버튼 없이 항상 살아있는 문서 + 행동 버튼 -->
                 <div>
+                    <div class="df-cap">문서 미리보기 — 쓰는 대로 실시간</div>
                     <div class="card hwp-preview" style="margin-top:0;">
                         <div id="expPreviewScaler" style="overflow:hidden;">
                             <div id="expPreviewArea" style="display:none; background:#f9f9f9; border:1px solid var(--border); border-radius:12px; padding:20px;"></div>
@@ -1178,70 +1126,43 @@
                 </div>
                 <!-- 13c: 폼(좌) + 문서(우) 2단 -->
                 <div class="doc-2pane">
-                <div class="card">
-                    <!-- 회의 유형 토글 -->
-                    <div style="display:flex; gap:10px; margin-bottom:24px;">
-                        <button id="meetTypeRegular" data-action="setMeetType" data-type="regular" style="flex:1; height:46px; background:var(--primary); color:white; border:none; border-radius:10px; font-size:15px; font-weight:700; cursor:pointer; transition:0.2s;">정기회의</button>
-                        <button id="meetTypeTemp" data-action="setMeetType" data-type="temp" style="flex:1; height:46px; background:var(--bg); color:var(--text-sub); border:1.5px solid var(--border); border-radius:10px; font-size:15px; font-weight:700; cursor:pointer; transition:0.2s;">임시회의</button>
+                <!-- 13c 폼 — 시안 밀도(df-* 토큰). 모든 id·data-action 기존 그대로 -->
+                <div class="doc-form">
+                    <!-- 회의 유형 토글 (setMeetType가 cssText를 다시 쓰므로 meetings.js와 한 쌍) -->
+                    <div style="display:flex; gap:8px;">
+                        <button id="meetTypeRegular" data-action="setMeetType" data-type="regular" style="flex:1; height:36px; background:var(--primary); color:white; border:none; border-radius:8px; font-size:13.5px; font-weight:700; cursor:pointer;">정기회의</button>
+                        <button id="meetTypeTemp" data-action="setMeetType" data-type="temp" style="flex:1; height:36px; background:#fff; color:var(--text-sub); border:1.5px solid #C9D0DB; border-radius:8px; font-size:13.5px; font-weight:700; cursor:pointer;">임시회의</button>
                     </div>
 
-                    <!-- 기본 정보 -->
-                    <div class="grid-4">
-                        <div>
-                            <div class="wl-label"><div class="wl-label-dot" style="background:#94A3B8;"></div>회의 일자</div>
-                            <input type="date" id="meetDate" style="height:46px; font-size:14px; font-weight:600; font-family:inherit;">
-                        </div>
-                        <div>
-                            <div class="wl-label"><div class="wl-label-dot" style="background:#94A3B8;"></div>회의 시간</div>
-                            <input type="time" id="meetTime" value="18:00" style="height:46px; font-size:14px; font-weight:600; font-family:inherit;">
-                        </div>
-                        <div>
-                            <div class="wl-label"><div class="wl-label-dot" style="background:#94A3B8;"></div>회의 장소</div>
-                            <input type="text" id="meetPlace" value="관리실" style="height:46px; font-size:14px; font-weight:600; font-family:inherit;">
-                        </div>
-                        <div>
-                            <div class="wl-label"><div class="wl-label-dot" style="background:#94A3B8;"></div>회의 안건</div>
-                            <input type="text" id="agendaTitle" placeholder="관리비 미납세대 처리의 건" style="height:46px; font-size:14px; font-weight:600; font-family:inherit;">
-                        </div>
+                    <div class="df-grid2" style="grid-template-columns:1fr 1fr 1fr;">
+                        <div><div class="df-label">회의 일자</div><input type="date" id="meetDate"></div>
+                        <div><div class="df-label">회의 시간</div><input type="time" id="meetTime" value="18:00"></div>
+                        <div><div class="df-label">회의 장소</div><input type="text" id="meetPlace" value="관리실"></div>
                     </div>
 
-                    <div class="wl-divider"></div>
+                    <div>
+                        <div class="df-label">회의 안건
+                            <button type="button" class="df-act" data-action="aiRefineMeet" data-target="agendaTitle">AI 안건 형식으로 다듬기</button>
+                        </div>
+                        <input type="text" id="agendaTitle" placeholder="예: 관리비 미납세대 처리의 건">
+                    </div>
 
                     <!-- 전월 업무보고 -->
                     <div id="meetRegularSection">
-                        <div class="wl-label" style="display:flex; align-items:center;">
-                            <div class="wl-label-dot" style="background:#8B5CF6;"></div>
-                            전월 업무보고
-                            <span class="wl-label-hint">엔터를 치면 ① ② ③ 번호 자동</span>
-                            <!-- 13c: 기록이 문서가 됨 — 전월 일지를 불러와 초안으로 -->
-                            <button type="button" id="btnLoadToReport" data-action="loadWorklogsToReport" class="btn outline" style="margin-left:auto; height:30px; padding:0 12px; font-size:12.5px; font-weight:700;">전월 일지에서 초안 생성</button>
+                        <div class="df-label">전월 업무보고 <span class="df-hint">· 엔터를 치면 ① ② ③ 번호 자동</span>
+                            <button type="button" id="btnLoadToReport" data-action="loadWorklogsToReport" class="df-act">전월 일지에서 초안 생성</button>
+                            <button type="button" class="df-act" data-action="aiRefineMeet" data-target="lastMonthReport">AI 다듬기</button>
                         </div>
                         <textarea id="lastMonthReport" rows="4" placeholder="내용을 입력하세요"></textarea>
-                        <div style="display:flex; justify-content:flex-end; margin-top:8px;">
-                            <button class="btn-ai" data-action="aiRefineMeet" data-target="lastMonthReport">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:14px;height:14px;"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                                AI 회의 안건 형식으로 다듬기
-                            </button>
-                        </div>
                     </div>
-
-                    <div class="wl-divider"></div>
 
                     <!-- 당월 의결사항 -->
-                    <div class="wl-label">
-                        <div class="wl-label-dot" style="background:#3B82F6;"></div>
-                        <span id="meetResolutionLabel">당월 의결사항</span>
-                        <span class="wl-label-hint">엔터를 치면 ① ② ③ 번호 자동</span>
+                    <div>
+                        <div class="df-label"><span id="meetResolutionLabel">당월 의결사항</span> <span class="df-hint">· 엔터를 치면 ① ② ③ 번호 자동</span>
+                            <button type="button" class="df-act" data-action="aiRefineMeet" data-target="thisMonthResolution">AI 다듬기</button>
+                        </div>
+                        <textarea id="thisMonthResolution" rows="4" placeholder="내용을 입력하세요"></textarea>
                     </div>
-                    <textarea id="thisMonthResolution" rows="4" placeholder="내용을 입력하세요"></textarea>
-                    <div style="display:flex; justify-content:flex-end; margin-top:8px;">
-                        <button class="btn-ai" data-action="aiRefineMeet" data-target="thisMonthResolution">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:14px;height:14px;"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                            AI 회의 안건 형식으로 다듬기
-                        </button>
-                    </div>
-
-                    <div class="wl-divider"></div>
 
                     <!-- 전월 회계보고 -->
                     <!-- 13c: 세로 길이의 주범 — 기본 접힘, 필요할 때만 펼쳐서 입력 -->
@@ -1297,27 +1218,18 @@
                         </details>
                     </div>
 
-                    <div class="wl-divider"></div>
-
                     <!-- 증빙 자료 첨부 -->
-                    <div class="wl-label">
-                        <div class="wl-label-dot" style="background:#3B82F6;"></div>
-                        실제 증빙 자료 첨부
-                        <span class="wl-label-hint">회의록 하단 분리 페이지에 나열됨</span>
-                    </div>
-                    <div style="display:flex; gap:10px; align-items:center; margin-bottom:10px;">
-                        <label for="meetFiles" class="wl-photo-add" style="margin:0;">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                            사진 및 파일 추가
-                        </label>
+                    <div>
+                        <div class="df-label">실제 증빙 자료 첨부 <span class="df-hint">· 회의록 하단 분리 페이지에 나열</span></div>
+                        <label for="meetFiles" class="df-dashed" style="display:block; cursor:pointer; margin:0;">📷 사진 및 파일 추가</label>
                         <input type="file" id="meetFiles" accept="image/*,.pdf" multiple style="display:none;">
+                        <div id="meetPreviewPhotos" class="photo-preview"></div>
                     </div>
-                    <div id="meetPreviewPhotos" class="photo-preview"></div>
-
                 </div>
 
                 <!-- 13c: 우측 열 — 미리보기 버튼 없이 항상 살아있는 문서 + 행동 버튼 (렌더는 main.js 라이브 프리뷰 배선) -->
                 <div>
+                    <div class="df-cap">문서 미리보기 — 쓰는 대로 실시간</div>
                     <div class="card hwp-preview" style="margin-top:0;">
                         <div id="meetPreviewScaler" style="overflow:hidden;">
                             <div id="meetPreviewArea">
