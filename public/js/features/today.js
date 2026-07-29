@@ -387,9 +387,13 @@ const lineOf = (d) => (d.location && !d.summary.includes(d.location)) ? `${d.loc
 async function addComplaint(d) {
     const sv = () => firebase.firestore.FieldValue.serverTimestamp();
     const content = lineOf(d);
+    // 추출된 위치(호수·장소)는 민원 접수 폼과 같은 구조화 필드로 — 카드 메타줄("… · 506호")에 뜬다.
+    // 제목은 위치 없이(메타줄과 중복 방지), content·앵커에는 위치 유지(말로 "506호 거 지워" 매칭용).
+    // 주체(임차인/건물이용자)·상호는 추측하지 않고 비움 — 원문에 없는 확정 금지.
+    const title = (d.summary || content).split('\n')[0].substring(0, 80);
     const docRef = await aptCol('complaints').add({
-        date: d.date, title: content.split('\n')[0].substring(0, 80), content,
-        status: '처리중', memo: '', subjectType: '', subjectMain: '', subjectSub: '',
+        date: d.date, title, content,
+        status: '처리중', memo: '', subjectType: '', subjectMain: String(d.location || '').trim(), subjectSub: '',
         tags: [], photos: [], createdAt: sv(), updatedAt: sv(),
     });
     // 문서 ID를 앵커로 남긴다 — "아까 507호 거 지워" 참조해소용
