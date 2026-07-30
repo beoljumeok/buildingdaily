@@ -306,8 +306,10 @@ export async function sendTodayMsg() {
         return;
     }
 
-    // add — 이제서야 이전 미저장 초안을 대체
-    state.todayDrafts = ex.items.map(toDraft);
+    // add — 이전 미저장 초안 뒤에 이어 붙인다.
+    // (교체하면 연속으로 보낸 앞 메시지의 초안이 조용히 사라짐 — 실사용 "마지막 것만 남는" 사고)
+    const hadPending = state.todayDrafts.length > 0;
+    state.todayDrafts = [...state.todayDrafts, ...ex.items.map(toDraft)];
     // 점검 서술이면 설비 카드. "전부 정상"을 말했는데 LLM이 놓쳤으면 결정적 규칙으로 보완
     // (단, 점검·순찰 항목이 실제로 있을 때만 — "형광등 이상 없음" 같은 단건에 5설비를 채우지 않게)
     let insp = ex.inspection;
@@ -315,8 +317,15 @@ export async function sendTodayMsg() {
     if ((!insp || !insp.length) && hasInspectionItem && allOkFromText(text)) {
         insp = STD_FACILITIES.map(f => ({ facility: f, status: '정상', note: '' }));
     }
-    state.todayInspection = normalizeInspection(insp);
-    state.todayDraftRaw = text;
+    // 설비 상태도 병합 — 새 메시지가 말한 설비만 갱신, 안 말한 설비는 이전 미저장 상태 유지
+    const newInsp = normalizeInspection(insp);
+    if (newInsp) {
+        const prev = state.todayInspection;
+        state.todayInspection = !prev ? newInsp
+            : prev.map((p, i) => newInsp[i].status !== '미기재' ? newInsp[i] : p);
+    }
+    // 고치기용 원문도 이어 붙임 (여러 메시지의 초안이 한 세트가 됐으므로)
+    state.todayDraftRaw = hadPending && state.todayDraftRaw ? state.todayDraftRaw + '\n' + text : text;
     state.todayDraftEditIdx = null;
     renderThread();
 }
