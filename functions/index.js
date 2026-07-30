@@ -7,6 +7,7 @@ const { setGlobalOptions } = require("firebase-functions");
 const { onRequest } = require("firebase-functions/https");
 const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
+const crypto = require("crypto");
 const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
@@ -87,11 +88,20 @@ const VALID_ROLES = ["staff", "officer", "viewer"];
 const VALID_PLANS = ["standard", "demo"];
 
 // ── 공통 인증 헬퍼 ──────────────────────────────────────────────────────────
+// 보안(F-6): 타이밍 공격 방지 상수시간 비교 — 길이가 다르면 즉시 false(길이 자체는 비밀 아님)
+function timingSafeCompare(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 function checkAdminAuth(req, res) {
   const provided = (req.headers["authorization"] ?? "")
     .replace(/^Bearer\s+/i, "")
     .trim();
-  if (!adminSecret.value() || provided !== adminSecret.value()) {
+  if (!adminSecret.value() || !timingSafeCompare(provided, adminSecret.value())) {
     logger.warn("인증 실패", { ip: req.ip, path: req.path });
     res.status(401).json({ ok: false, error: "인증 실패" });
     return false;
@@ -629,7 +639,7 @@ exports.ping = onRequest((req, res) => {
     ok: true,
     message: "Cloud Functions 정상 작동",
     timestamp: new Date().toISOString(),
-    node: process.version,
+    // 보안(F-7): 무인증 엔드포인트에 런타임 버전 노출 금지 (핑거프린팅 방지)
   });
 });
 

@@ -161,16 +161,25 @@ exports.disputeChat = onRequest({ secrets: [geminiKey], timeoutSeconds: 120, mem
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
 
   // 🔒 앱 로그인 사용자만 (aptId claim 필수)
+  let aptId;
   try {
     const idToken = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-    const decoded = await admin.auth().verifyIdToken(idToken);
+    // 보안(F-2): checkRevoked=true — 계정 차단(revoke) 즉시 반영 (hq.js와 동일 수준, +50~100ms 허용)
+    const decoded = await admin.auth().verifyIdToken(idToken, true);
     if (!decoded.aptId) return res.status(403).json({ error: "no aptId claim" });
+    aptId = decoded.aptId;
   } catch (e) {
     return res.status(401).json({ error: "unauthorized" });
   }
 
   const { message, history = [] } = req.body || {};
   if (!message || typeof message !== "string") return res.status(400).json({ error: "message required" });
+  if (message.length > 4000) return res.status(413).json({ error: "질문이 너무 깁니다. 조금 줄여서 다시 시도해 주세요." });
+  // history는 클라이언트 입력 — 형태·역할·길이를 서버가 강제 (프롬프트 주입·토큰 폭주 방어)
+  const safeHistory = (Array.isArray(history) ? history : [])
+    .filter((m) => m && typeof m.content === "string" && (m.role === "user" || m.role === "assistant"))
+    .slice(-8)
+    .map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }));
 
   // 범위 밖 결정론 게이트 — lite 모델이 규칙 11 판정을 놓친 재건축 분담금·세금 계열만 LLM 호출 전 차단.
   // ponytail: 좁게 유지 — '세금계산서'(관리비 실무)는 세금 매칭에서 제외, 재건축 '결의' 절차(§47)는 범위 안이라 게이트 안 함
@@ -183,10 +192,30 @@ exports.disputeChat = onRequest({ secrets: [geminiKey], timeoutSeconds: 120, mem
     });
   }
 
+  // 테넌트 하루 상한 — geminiText와 같은 aiUsage 카운터를 공유해 GEMINI_KEY 지갑 전체를 하루 100회로 자른다.
+  // 범위 밖 게이트 뒤에 둬서 공짜 거절 응답은 카운트하지 않는다. 카운터 장애 시 fail-open(무중단 §4.11).
+  // ponytail: gemini.js DAILY_AI_LIMIT 블록과 중복(13줄) — 호출처가 3곳 되면 공용 모듈로 추출이 업그레이드 경로
+  try {
+    const db = admin.firestore();
+    const dayKey = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); // KST 기준 하루
+    const DAILY_AI_LIMIT = 100; // F-4: gemini.js DAILY_AI_LIMIT와 같은 값 유지 — 한쪽만 바꾸면 상한 불일치
+    const usageRef = db.collection("aiUsage").doc(`${aptId}__${dayKey}`);
+    const over = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(usageRef);
+      const count = snap.exists ? (snap.get("count") || 0) : 0;
+      if (count >= DAILY_AI_LIMIT) return true;
+      tx.set(usageRef, { aptId, date: dayKey, count: count + 1 }, { merge: true });
+      return false;
+    });
+    if (over) return res.status(429).json({ error: "오늘 AI 사용 한도를 초과했습니다. 내일 다시 이용해 주세요." });
+  } catch (e) {
+    console.error("aiUsage rate-limit error (fail-open):", e);
+  }
+
   try {
     const key = geminiKey.value();
     // RAG 맥락검색: 최근 사용자 발화 2턴 합쳐 검색 (chat.ts 포팅)
-    const userTurns = history.filter((m) => m.role === "user").map((m) => m.content).slice(-1);
+    const userTurns = safeHistory.filter((m) => m.role === "user").map((m) => m.content).slice(-1);
     const searchQuery = [...userTurns, message].join("\n");
     // 임베딩 쿼터(429 등) 시 죽지 않고 키워드 검색만으로 강등 — 1인 운영 무중단 우선
     let qv = null;
@@ -201,7 +230,7 @@ exports.disputeChat = onRequest({ secrets: [geminiKey], timeoutSeconds: 120, mem
       .join("\n\n");
 
     const contents = [
-      ...history.slice(-8).map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+      ...safeHistory.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
       { role: "user", parts: [{ text: message }] },
     ];
     // 일시 오류(503 수요폭주·과부하) 1회 재시도 — 사용자에게 에러 대신 답이 가게
@@ -231,6 +260,7 @@ exports.disputeChat = onRequest({ secrets: [geminiKey], timeoutSeconds: 120, mem
     return res.json({ reply, refs: refs.map((x) => ({ type: x.d.type, source: x.d.source, title: x.d.title })) });
   } catch (e) {
     console.error("disputeChat error:", e);
-    return res.status(500).json({ error: String(e.message || e).slice(0, 300) });
+    // 보안(F-1): 업스트림 에러 본문에 키·URL·모델명이 섞일 수 있어 고정 문구만 반환 (상세는 서버 로그)
+    return res.status(500).json({ error: "일시적인 오류입니다. 잠시 후 다시 시도해 주세요." });
   }
 });

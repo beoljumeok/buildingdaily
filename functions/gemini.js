@@ -37,12 +37,15 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 
 // 비용 상한 — 로그인 사용자만 호출 가능하지만, 실수/폭주로 지갑이 새지 않도록 서버에서 자른다.
-// ponytail: 1회 호출당 상한만 있고 사용자별 횟수 제한은 없다. 로그인 사용자가 이 프록시로
-//   임의 프롬프트를 돌릴 수 있다는 뜻 — 현재는 소장 1~2명이라 수용. 테넌트가 늘면
-//   aptCol('aiUsage')에 uid+날짜 카운터를 두고 일일 한도로 막는 것이 업그레이드 경로.
 const MAX_PROMPT_CHARS = 20000;
 const MAX_SYSTEM_CHARS = 4000;
 const MAX_OUTPUT_TOKENS = 8192; // Gemini 3계열은 thinking 토큰이 이 예산에서 차감됨(§4.11)
+// LLMjacking/폭주 방어 — 테넌트당 하루 호출 상한. 모든 단지가 GEMINI_KEY 지갑 하나를 공유하므로,
+//   한 계정이 탈취되거나 클라 버그로 폭주해도 하루 이 건수에서 끊긴다. 정상 사용(간편기록 등
+//   <20건/일)엔 여유가 크다. ponytail: uid 아닌 '테넌트' 단위 상한 — 지갑 보호가 목적이라 이 경계가
+//   맞다(사용자별 공평성까지 필요하면 카운터 doc id에 uid를 붙일 것). 카운터는 최상위 aiUsage 컬렉션
+//   (클라 규칙 default-deny)에 둬 소장이 자기 카운터를 리셋하는 우회를 원천 차단한다.
+const DAILY_AI_LIMIT = 100;
 
 exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   const origin = req.headers.origin;
@@ -59,10 +62,13 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
   const AUTH_MSG = "로그인이 만료되었습니다. 새로고침 후 다시 로그인해 주세요.";
 
   // 🔒 앱 로그인 사용자만 (aptId claim 필수)
+  let aptId;
   try {
     const idToken = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-    const decoded = await admin.auth().verifyIdToken(idToken);
+    // 보안(F-2): checkRevoked=true — 계정 차단(revoke) 즉시 반영 (hq.js와 동일 수준, +50~100ms 허용)
+    const decoded = await admin.auth().verifyIdToken(idToken, true);
     if (!decoded.aptId) return res.status(403).json({ error: AUTH_MSG });
+    aptId = decoded.aptId;
   } catch (e) {
     return res.status(401).json({ error: AUTH_MSG });
   }
@@ -94,6 +100,24 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
 
   // 클라이언트는 모델명을 못 고른다 — 두 등급 중 하나만 고를 수 있다
   const model = quality === 'high' ? MODEL_HIGH : MODEL;
+
+  // 테넌트 하루 상한 체크 (위 DAILY_AI_LIMIT 주석 참고). 읽고-증가를 트랜잭션으로 묶어 경쟁 상태를 막는다.
+  try {
+    const db = admin.firestore();
+    const dayKey = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); // KST 기준 하루
+    const usageRef = db.collection("aiUsage").doc(`${aptId}__${dayKey}`);
+    const over = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(usageRef);
+      const count = snap.exists ? (snap.get("count") || 0) : 0;
+      if (count >= DAILY_AI_LIMIT) return true;
+      tx.set(usageRef, { aptId, date: dayKey, count: count + 1 }, { merge: true });
+      return false;
+    });
+    if (over) return res.status(429).json({ error: "오늘 AI 사용 한도를 초과했습니다. 내일 다시 이용해 주세요." });
+  } catch (e) {
+    // 카운터 장애로 기능 자체를 죽이지 않는다 — 무중단 원칙(§4.11). 최악은 상한 미적용(로그로 추적).
+    console.error("aiUsage rate-limit error (fail-open):", e);
+  }
 
   try {
     const key = geminiKey.value();
