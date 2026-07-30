@@ -140,7 +140,7 @@ function renderSummary({ complaints, worklogs, maint, meetings, approvedExpenses
     ];
 
     el.innerHTML = html`${cards.map(c => html`
-        <div style="background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); padding:18px 20px; min-width:0;">
+        <div style="background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); padding:16px 20px; min-width:0;">
             <div style="font-size:13px; color:var(--ds-text-sub); font-weight:500;">${c.label}</div>
             <div style="font-size:28px; font-weight:700; color:var(--ds-text); margin-top:6px; letter-spacing:-0.5px;">${c.value}</div>
             <div style="font-size:12px; color:var(--ds-text-muted); margin-top:4px;">${c.sub}</div>

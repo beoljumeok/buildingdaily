@@ -625,7 +625,8 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
 .card {
     background: white;
     border-radius: 16px;
-    padding: 24px 28px;
+    /* 카드 패딩 토큰 — 탭마다 제각각이던 여백 통일 (섹션 카드 20×24 · 행 카드 12×16) */
+    padding: 20px 24px;
     box-shadow: 0 1px 4px rgba(0,0,0,0.04);
     border: 1px solid #F1F5F9;
     margin-bottom: 18px;
@@ -3757,7 +3758,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .df-note { font-size: 11px; color: #9AA2AF; padding-top: 3px; }
 .df-cap { font-size: 12px; font-weight: 700; color: #6A7180; margin-bottom: 8px; }
 /* 시안의 '가벼운 상자' — 미리보기는 얇은 보더 플랫 박스, 버튼은 카드 없이 맨몸 */
-.doc-2pane .hwp-preview.card { box-shadow: none; border: 1px solid #E5E8EE; border-radius: 10px; padding: 18px 20px; margin-bottom: 0; }
+.doc-2pane .hwp-preview.card { box-shadow: none; border: 1px solid #E5E8EE; border-radius: 10px; padding: 20px 24px; margin-bottom: 0; }
 .doc-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 /* -아래- 항목: 시안처럼 한 박스 안 행 목록 (입력칸 보더 제거, 행 구분선) */
 .df-listbox { background: #fff; border: 1px solid #E5E8EE; border-radius: 8px; overflow: hidden; }
