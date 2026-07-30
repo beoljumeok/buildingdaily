@@ -724,8 +724,8 @@ export function renderTodayFeed() {
         count++;
         cards.push(html`<div class="tdy-card" data-action="changeTab" data-tab="tab6">
             <div class="tdy-tag"><span class="tdy-dot"></span>결재 대기</div>
-            <div class="tdy-tt">결재 기다리는 문서 ${state.todayApprovalCount}건</div>
-            <div class="tdy-ds">전자결재함에서 확인하세요</div>
+            <div class="tdy-tt">문서 ${state.todayApprovalCount}건</div>
+            <div class="tdy-ds">누르면 전자결재함으로 이동해요</div>
         </div>`);
     }
 
@@ -735,8 +735,8 @@ export function renderTodayFeed() {
     if (ylog) {
         const n = ylog.content.trim().split('\n').filter(s => s.trim()).length;
         cards.push(html`<div class="tdy-card" data-action="changeTab" data-tab="tab3">
-            <div class="tdy-tag"><span class="tdy-dot done"></span>완료</div>
-            <div class="tdy-tt">어제 일지 저장 완료</div>
+            <div class="tdy-tag"><span class="tdy-dot done"></span>어제 일지</div>
+            <div class="tdy-tt">저장돼 있어요</div>
             <div class="tdy-ds">${yesterday} · 항목 ${n}건${(ylog.workPhotos || []).length ? ` · 사진 ${ylog.workPhotos.length}장` : ''}</div>
         </div>`);
     } else if ((state.logsData || []).length) {
