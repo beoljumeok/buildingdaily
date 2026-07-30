@@ -286,9 +286,32 @@ initDispatcher();
 //   세 렌더 함수 모두 알림·스크롤 없는 순수 렌더 (지출은 silent 모드).
 //   저장 경로는 원래부터 상신 직전 재생성이라 이 배선과 무관.
 // ============================================
+// 빈 폼일 때는 실서식(기안용지·회의록 표) 대신 시안(13a)식 가벼운 스켈레톤 —
+// 검은 표가 빈 채로 뜨는 첫인상이 지저분하다는 피드백. 한 글자라도 적으면 실서식으로 전환.
+// ※ 실서식 생성 함수는 무변경 — 상신·인쇄 정본에 스켈레톤이 섞일 일 없음(저장 직전 재생성)
+const skeletonHtml = (title, hint) => `
+    <div style="padding:8px 4px; display:flex; flex-direction:column; gap:10px; min-height:280px;">
+        <div style="text-align:center; font-size:16px; font-weight:800; color:#1B1F27; letter-spacing:.4em; padding-bottom:8px; border-bottom:1.5px solid #1B1F27;">${title}</div>
+        <div style="font-size:12px; color:#9AA2AF;">${hint}</div>
+        <div style="font-size:12.5px; font-weight:700; color:#9AA2AF;">제목: (제목을 적으면 여기 나타납니다)</div>
+        <div style="height:7px; background:#EEF1F5; border-radius:3px; width:90%;"></div>
+        <div style="height:7px; background:#EEF1F5; border-radius:3px; width:76%;"></div>
+        <div style="font-size:12px; color:#9AA2AF; text-align:center; padding:4px 0;">- 아&nbsp;&nbsp;&nbsp;래 -</div>
+        <div style="height:7px; background:#EEF1F5; border-radius:3px; width:66%;"></div>
+    </div>`;
+const formEmpty = (ids, listSel) => ids.every(id => !(document.getElementById(id)?.value || '').trim())
+    && (!listSel || ![...document.querySelectorAll(listSel)].some(i => i.value.trim()));
 const LIVE_PREVIEW = {
-    tab4: () => docs.generateHWPDoc(),
-    tab5: () => meet.generateMeetDoc(),
+    tab4: () => {
+        if (formEmpty(['docTitle', 'docPurpose', 'docAttach'], '#docItemList input[type="text"]')) {
+            document.getElementById('docPreviewArea').innerHTML = skeletonHtml('공  문', '문서번호·기안일·기안자는 적는 대로 채워집니다');
+        } else docs.generateHWPDoc();
+    },
+    tab5: () => {
+        if (formEmpty(['agendaTitle', 'lastMonthReport', 'thisMonthResolution'])) {
+            document.getElementById('meetPreviewArea').innerHTML = skeletonHtml('회 의 록', '안건·보고 내용을 적으면 회의록 서식으로 나타납니다');
+        } else meet.generateMeetDoc();
+    },
     tab8: () => exp.previewExpDoc(true),
 };
 Object.entries(LIVE_PREVIEW).forEach(([tabId, render]) => {

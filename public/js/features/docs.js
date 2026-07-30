@@ -34,9 +34,9 @@ function addDocItem(label, value, vatSeparate) {
     const list = document.getElementById('docItemList');
     const row = document.createElement('div');
     row.className = 'doc-item-row';
-    // 13a 시안 밀도 — 입력 13px·8px 11px (폼의 .doc-form 토큰과 동일)
-    row.style.cssText = 'display:grid; grid-template-columns:minmax(110px,1fr) minmax(160px,2fr) auto 30px; gap:6px; align-items:center;';
-    const INPUT = 'padding:8px 11px; border:1.5px solid #C9D0DB; border-radius:8px; font-size:13px; font-family:inherit; background:#fff; color:#1B1F27; outline:none; box-sizing:border-box; width:100%;';
+    // 13a 시안 밀도 — 행들이 df-listbox(한 박스) 안에 들어가므로 입력칸은 보더 없이 (포커스 배경은 CSS)
+    row.style.cssText = 'display:grid; grid-template-columns:minmax(90px,1fr) minmax(160px,2.4fr) auto 26px; gap:4px; align-items:center;';
+    const INPUT = 'padding:9px 6px; border:none; border-radius:6px; font-size:13px; font-family:inherit; background:transparent; color:#1B1F27; outline:none; box-sizing:border-box; width:100%;';
     row.innerHTML =
         '<input class="doc-item-label" type="text" placeholder="항목명" value="' + escHtml(label) + '" style="' + INPUT + '">' +
         '<input class="doc-item-value" type="text" placeholder="내용" value="' + escHtml(value) + '" style="' + INPUT + '">' +

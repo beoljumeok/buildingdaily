@@ -17,8 +17,10 @@ for (const action of ['generateHWPDoc', 'previewExpDoc', 'generateMeetDoc']) {
 }
 
 // ② main.js 라이브 배선: 세 탭 모두 등록 + 탭 진입 렌더 훅
-assert.ok(/tab4:\s*\(\)\s*=>\s*docs\.generateHWPDoc\(\)/.test(main), 'LIVE_PREVIEW tab4 누락');
-assert.ok(/tab5:\s*\(\)\s*=>\s*meet\.generateMeetDoc\(\)/.test(main), 'LIVE_PREVIEW tab5 누락');
+// 빈 폼 = 스켈레톤, 내용 있으면 실서식 — 가드 안에 실서식 호출이 반드시 남아 있어야 함
+assert.ok(/tab4:[\s\S]{0,500}docs\.generateHWPDoc\(\)/.test(main), 'LIVE_PREVIEW tab4 누락');
+assert.ok(/tab5:[\s\S]{0,500}meet\.generateMeetDoc\(\)/.test(main), 'LIVE_PREVIEW tab5 누락');
+assert.ok(main.includes('skeletonHtml'), '빈 폼 스켈레톤 누락');
 assert.ok(/tab8:\s*\(\)\s*=>\s*exp\.previewExpDoc\(true\)/.test(main), 'LIVE_PREVIEW tab8(silent) 누락');
 assert.ok(/LIVE_PREVIEW\[tabId\]\(\)/.test(main), '탭 진입 렌더 훅 누락');
 

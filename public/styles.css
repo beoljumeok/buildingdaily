@@ -3756,6 +3756,17 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .df-dashed { background: #fff; border: 1.5px dashed #C9D0DB; border-radius: 8px; padding: 8px 11px; font-size: 13px; color: #9AA2AF; }
 .df-note { font-size: 11px; color: #9AA2AF; padding-top: 3px; }
 .df-cap { font-size: 12px; font-weight: 700; color: #6A7180; margin-bottom: 8px; }
+/* 시안의 '가벼운 상자' — 미리보기는 얇은 보더 플랫 박스, 버튼은 카드 없이 맨몸 */
+.doc-2pane .hwp-preview.card { box-shadow: none; border: 1px solid #E5E8EE; border-radius: 10px; padding: 18px 20px; margin-bottom: 0; }
+.doc-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+/* -아래- 항목: 시안처럼 한 박스 안 행 목록 (입력칸 보더 제거, 행 구분선) */
+.df-listbox { background: #fff; border: 1px solid #E5E8EE; border-radius: 8px; overflow: hidden; }
+.df-listbox .doc-item-row { padding: 2px 8px; border-bottom: 1px solid #EEF1F5; }
+.df-listbox .doc-item-row:last-child { border-bottom: none; }
+.df-listbox input[type="text"]:focus { background: #F5F8FE !important; }
+/* 초기화·텍스트 액션 (시안: 탭 줄 구석의 회색 글자) */
+.df-textbtn { background: none; border: none; font-size: 12px; font-weight: 700; color: #6A7180; cursor: pointer; font-family: inherit; padding: 4px 2px; white-space: nowrap; }
+.df-textbtn:hover { color: var(--danger); }
 
 /* 8m 법률 상담 페이지 모드 — 기록 입력과 다른 옷(잉크 배경). 플로팅 패널 스타일을 페이지로 오버라이드 */
 .dsp-panel.dsp-page { position: static; width: auto; height: calc(100vh - 140px); max-width: 900px; margin: 0 auto;
