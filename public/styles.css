@@ -557,6 +557,11 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
 /* 탭 페인 — 탑바 아래로 padding 이전 (탑바는 main-content 최상단 차지) */
 .tab-pane {
     display: none;
+    /* 시안 프레임: 모든 탭 콘텐츠 1180px 중앙 정렬 (좌우 패딩 32px 포함 1244px).
+       오늘 적기만 캡이 있어 탭 전환 시 시작점이 좌우로 점프하던 것 통일 */
+    max-width: 1244px;
+    margin: 0 auto;
+    width: 100%;
 }
 
 .tab-pane.active {
