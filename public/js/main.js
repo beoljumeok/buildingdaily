@@ -272,6 +272,10 @@ registerAction('changeTab', (el) => {
     if (tabId === 'tab2') {
         wl.refreshLogIfUntouched();
     }
+    // 오늘 적기를 떠날 때 미저장 초안 자동 확정 (이어서 입력한 뒤 답 없이 탭 이동하는 실사용 대비)
+    if (tabId !== 'tabToday') {
+        today.autoCommitPending();
+    }
     // 13a~c: 문서 작성 탭 진입 시 즉시 렌더 — 미리보기 버튼 없이 항상 살아있는 문서
     if (LIVE_PREVIEW[tabId]) {
         LIVE_PREVIEW[tabId]();

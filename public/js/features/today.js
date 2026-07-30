@@ -278,6 +278,10 @@ export async function sendTodayMsg() {
     state.todayChoose = null; // 새 입력이 오면 이전 후보 선택은 무효
     expireChooseCards();      // 지난 카드 버튼도 비활성 — 나중 명령의 op와 꼬이는 것 방지
 
+    // 이어서 적는 입력: 새 입력이 오면 이전 초안을 먼저 자동 확정 — "저장할까요?"에
+    // 답 안 해도 유실 없음. (사흘 이상 과거 포함 시엔 자동 저장 안 함 — autoCommitPending 참고)
+    await autoCommitPending();
+
     state.todayBusy = true;
     renderThread(); // ★초안은 여기서 안 버림 — 명령이면 기존 초안 유지 (실사용 초안유실 사고 방지)
 
@@ -442,12 +446,22 @@ async function appendLogLines(date, lines) {
     }
 }
 
-export async function saveTodayDraft() {
-    // 편집 칸이 열린 채 저장을 누르면 쓰던 내용부터 반영 (조용한 유실 방지)
+// 연속 입력 대응: "저장할까요?"에 답 안 하고 계속 입력하는 흐름 — 새 입력이 오거나
+// 탭을 떠나면 이전 초안을 자동 확정한다. 사흘 이상 과거가 섞였으면 자동 저장하지 않음
+// (그 경우는 확인창이 필요한 위험 케이스라 수동 저장 때 묻는다). 실패 시 초안 보존(M1).
+export async function autoCommitPending() {
+    if (!state.todayDrafts.length || state.todayBusy) return;
     if (state.todayDraftEditIdx != null) commitTodayDraftItem();
+    const oldest = state.todayDrafts.reduce((a, d) => Math.min(a, diffFromToday(d.date)), 0);
+    if (oldest < -2) return;
+    await doSaveCore();
+}
+
+// 초안 일괄 저장 본문 — saveTodayDraft(수동)와 autoCommitPending(자동 확정)이 공유
+async function doSaveCore() {
     const drafts = state.todayDrafts;
     if (!drafts.length || state.todayBusy) return;
-    const doSave = async () => {
+    {
         state.todayBusy = true;
         renderThread();
         // M1: 저장 성공한 draft 추적 — 뒤쪽이 실패해도 재시도 시 성공분이 중복 등록되지 않게
@@ -498,11 +512,18 @@ export async function saveTodayDraft() {
             renderThread();
             renderTodayFeed();
         }
-    };
+    }
+}
+
+export async function saveTodayDraft() {
+    // 편집 칸이 열린 채 저장을 누르면 쓰던 내용부터 반영 (조용한 유실 방지)
+    if (state.todayDraftEditIdx != null) commitTodayDraftItem();
+    const drafts = state.todayDrafts;
+    if (!drafts.length || state.todayBusy) return;
     // 어느 한 건이라도 사흘 이상 과거면 확인 (오인식으로 과거 일지가 조용히 바뀌는 사고 방지)
     const oldest = drafts.reduce((a, d) => Math.min(a, diffFromToday(d.date)), 0);
-    if (oldest < -2) uiConfirm('사흘 이상 지난 날짜가 포함되어 있어요. 그대로 저장할까요?', doSave);
-    else doSave();
+    if (oldest < -2) uiConfirm('사흘 이상 지난 날짜가 포함되어 있어요. 그대로 저장할까요?', () => doSaveCore());
+    else await doSaveCore();
 }
 
 // ── 말로 수정/삭제 ───────────────────────────────
