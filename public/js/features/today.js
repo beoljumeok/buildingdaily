@@ -215,7 +215,14 @@ async function extractDraft(text) {
 입력: ${text}`;
     // 모델·키는 서버(functions/gemini.js)가 쥔다. maxOutputTokens는 서버 기본값(8192).
     const raw = await geminiText({ prompt, temperature: 0, json: true });
-    const parsed = JSON.parse(raw);
+    let parsed = JSON.parse(raw);
+    // 모델 응답 변형 흡수 1: 최상위를 배열로 한 겹 감싼 [{op,items:[...]}] 꼴 (긴 멀티 문장에서 실측)
+    // — 이걸 항목 배열로 오인하면 summary가 없어 전부 무효 → 원문 강등(분류 소실) 사고
+    if (Array.isArray(parsed) && parsed.length && !parsed[0]?.summary && (parsed[0]?.items || parsed[0]?.op)) {
+        parsed = parsed.length === 1 ? parsed[0]
+            : { op: 'add', items: parsed.flatMap(p => Array.isArray(p?.items) ? p.items : []),
+                inspection: parsed.flatMap(p => Array.isArray(p?.inspection) ? p.inspection : []) };
+    }
     const op = ['save', 'edit', 'delete'].includes(parsed?.op) ? parsed.op : 'add';
     if (op !== 'add') {
         return { op, ref: String(parsed?.ref || '').trim(), newText: String(parsed?.newText || '').trim(), items: [] };
@@ -227,8 +234,10 @@ async function extractDraft(text) {
         : [];
     const valid = items.filter(x => x && typeof x.summary === 'string' && x.summary.trim());
     if (!valid.length) throw new Error('empty items');
-    const insp = (parsed && !Array.isArray(parsed) && Array.isArray(parsed.inspection)) ? parsed.inspection : [];
-    return { op: 'add', ref: '', newText: '', items: valid, inspection: insp };
+    // 모델 응답 변형 흡수 2: inspection을 최상위가 아니라 항목 안에 붙여 보내는 꼴도 수용
+    const topInsp = (parsed && !Array.isArray(parsed) && Array.isArray(parsed.inspection)) ? parsed.inspection : [];
+    const nestedInsp = valid.flatMap(x => Array.isArray(x.inspection) ? x.inspection : []);
+    return { op: 'add', ref: '', newText: '', items: valid, inspection: [...topInsp, ...nestedInsp] };
 }
 
 // 추출 항목(dateOffset/dateISO 포함) → 저장용 draft(확정 date)로 정규화
