@@ -1,5 +1,5 @@
 import { state } from '../store.js';
-import { db, auth, storage, aptCol } from '../api/firebase.js';
+import { db, auth, storage, aptCol, logChange } from '../api/firebase.js';
 import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -527,6 +527,10 @@ async function saveComplaint() {
         };
 
         if (state.editingComplaintId) {
+            // 덮어쓰기 전 원본을 이력에 남긴다 (목록에 이미 있는 데이터라 추가 읽기 없음)
+            const prev = (state.complaintsData || []).find(x => x.id === state.editingComplaintId);
+            if (prev) logChange(`complaints/${state.editingComplaintId}`, prev.content || prev.title || '', content,
+                { date: prev.date || '', kind: '민원', op: 'update' });
             await aptCol("complaints").doc(state.editingComplaintId).update(obj);
             uiAlert('민원이 수정되었습니다.');
         } else {
@@ -595,6 +599,8 @@ function deleteComplaint(id) {
     uiConfirm('해당 민원을 완전히 삭제하시겠습니까?', async () => {
         showLoading('삭제 중...');
         try {
+            const gone = (state.complaintsData || []).find(x => x.id === id);
+            if (gone) logChange(`complaints/${id}`, gone.content || gone.title || '', '', { date: gone.date || '', kind: '민원', op: 'delete' });
             await aptCol("complaints").doc(id).delete();
             if (state.editingComplaintId === id) cancelComplaintEdit();
         } catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }

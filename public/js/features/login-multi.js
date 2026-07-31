@@ -40,7 +40,19 @@ const HQ = { id: 'hq', name: '본사 관제뷰', control: true, users: [
   { email: 'hq@example.com', av: 'lp-av-blue', avt: '본사', role: '관제 관리자', org: '위탁 본사' },
 ] };
 
-const SITES = [SAMPLE, DEMO, ...SHOWCASE];
+// 영업용 현장(데모 건물·쇼케이스 8곳)은 기본 숨김.
+// 회장님이 로그인할 때 남의 건물이 줄줄이 보이면 실사용자(소장)가 부담스러워한다.
+// 켜고 끄기: 주소 끝에 ?demo=1 (켬) / ?demo=0 (끔) — 한 번 누르면 이 기기에 유지된다(핀과 같은 방식).
+// 화면에 토글을 두지 않는 이유: 토글 자체가 "숨긴 게 있다"는 신호가 된다.
+// 본사 관제뷰는 여기서 제외 — 남의 건물이 아니라 제품 기능이라 항상 띄운다.
+// ponytail: 로그인 전이라 서버 판단이 불가해 기기 저장 플래그. 가려지지만 비밀은 아니다.
+//   진짜 숨겨야 하면 로그인 후 화면으로 시연을 옮길 것.
+const DEMO_KEY = 'bd_show_demo';
+const demoQS = new URLSearchParams(location.search).get('demo');
+if (demoQS !== null) { try { localStorage.setItem(DEMO_KEY, demoQS === '0' ? '' : '1'); } catch (e) { /* 시크릿모드 등 저장불가 무시 */ } }
+let SHOW_DEMO = false;
+try { SHOW_DEMO = !!localStorage.getItem(DEMO_KEY); } catch (e) { /* 읽기 불가면 숨김 유지 */ }
+const SITES = SHOW_DEMO ? [SAMPLE, DEMO, ...SHOWCASE] : [SAMPLE];
 
 // ── 이 기기 고정(별표) — localStorage 영속. 껐다 켜도 유지 ──
 const PIN_KEY = 'bd_login_pins';
@@ -85,6 +97,8 @@ function siteListInner() {
       ${filtered.map(siteRow)}
       ${filtered.length === 0 ? html`<div style="text-align:center;color:#94A3B8;font-size:13px;padding:24px 0;">'${q}' 현장을 찾을 수 없습니다</div>` : ''}`;
   }
+  // 현장이 하나뿐이면 묶음 머리글을 뺀다 — "전체 현장 (1곳)"이 오히려 "다른 데도 있나?"를 묻게 만든다
+  if (SITES.length === 1) return html`${filtered.map(siteRow)}`;
   const quick = filtered.filter(s => st.pins.has(s.id) || s.recent)
     .sort((a, b) => (st.pins.has(b.id) ? 1 : 0) - (st.pins.has(a.id) ? 1 : 0));
   const rest = filtered.filter(s => !(st.pins.has(s.id) || s.recent));
@@ -146,10 +160,10 @@ export function renderLogin() {
   // ── 현장 목록 ──
   panel.innerHTML = html`
     <h2 class="login-greeting">현장 선택</h2>
-    <div class="site-search" style="margin-top:18px;">
+    ${SITES.length > 1 ? html`<div class="site-search" style="margin-top:18px;">
       ${html.raw(SVG.search)}
       <input type="text" id="loginSearch" placeholder="현장 이름 검색 (예: 한빛, 예시빌딩…)" value="${st.query}">
-    </div>
+    </div>` : ''}
     <div class="site-list-scroll" id="loginSiteList">${siteListInner()}</div>
     <div class="bld-row" style="margin-top:12px;flex-shrink:0;" data-action="loginHqEntry">
       <div class="bld-thumb plain" style="background:#000;color:#93B4FF;border:none;">${html.raw(SVG.grid)}</div>

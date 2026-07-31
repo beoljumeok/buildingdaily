@@ -1,5 +1,5 @@
 import { state } from '../store.js';
-import { db, auth, storage, aptCol } from '../api/firebase.js';
+import { db, auth, storage, aptCol, logChange } from '../api/firebase.js';
 import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -97,6 +97,8 @@ async function saveWorkLog() {
         };
 
         if(state.editingLogId) {
+            // 덮어쓰기 전 원본을 이력에 남긴다 — state.logLoadedContent가 이 화면에서 마지막으로 읽은 서버본
+            logChange(`workLogs/${state.editingLogId}`, state.logLoadedContent || '', content, { date, kind: '일지', op: 'update' });
             await aptCol("workLogs").doc(state.editingLogId).update(logDataObj);
             uiAlert('수정 내용이 저장되었습니다.');
         } else {
@@ -123,6 +125,9 @@ function deleteLogEntry(id) {
     uiConfirm(`해당 업무 기록을 완전히 삭제하시겠습니까?`, async () => {
         showLoading('삭제 중...');
         try {
+            // 지우기 전 내용을 이력에 남긴다 (목록에 이미 있는 데이터라 추가 읽기 없음)
+            const gone = (state.logsData || []).find(l => l.id === id);
+            if (gone) logChange(`workLogs/${id}`, gone.content || '', '', { date: gone.date || '', kind: '일지', op: 'delete' });
             await aptCol("workLogs").doc(id).delete();
             checkExistingLog();
         } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }

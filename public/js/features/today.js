@@ -5,7 +5,7 @@
 //   저장 스키마는 기존 화면과 동일 (workLogs 날짜당 1문서 + 줄 append / complaints add)
 // ============================================
 import { state } from '../store.js';
-import { aptCol } from '../api/firebase.js';
+import { aptCol, logChange } from '../api/firebase.js';
 import { html, escHtml, uiConfirm, uiToast } from '../utils/dom.js';
 import { getTodayStr } from '../utils/date.js';
 import { setSubscription } from '../subscriptions.js';
@@ -591,11 +591,14 @@ async function applyEdit(a, newText, confirmFirst) {
         renderThread();
         try {
             if (a.kind === '민원') {
+                logChange(`complaints/${a.id}`, a.line, newText, { date: a.date || '', kind: '민원', op: 'update' });
                 await aptCol('complaints').doc(a.id).update({
                     content: newText, title: newText.split('\n')[0].substring(0, 80), updatedAt: svNow(),
                 });
             } else {
                 const { doc, lines, idx } = await findLogLine(a);
+                // 한 문서에 여러 줄이 있으므로 바뀐 그 줄만 남긴다 (문서 통짜보다 이력이 읽기 쉽다)
+                logChange(`workLogs/${doc.id}`, lines[idx], newText, { date: a.logDate || a.date || '', kind: '일지', op: 'update' });
                 lines[idx] = newText;
                 await doc.ref.update({ content: lines.join('\n'), timestamp: svNow() });
             }
@@ -622,9 +625,11 @@ function applyDelete(a) {
         renderThread();
         try {
             if (a.kind === '민원') {
+                logChange(`complaints/${a.id}`, a.line, '', { date: a.date || '', kind: '민원', op: 'delete' });
                 await aptCol('complaints').doc(a.id).delete();
             } else {
                 const { doc, data, lines, idx } = await findLogLine(a);
+                logChange(`workLogs/${doc.id}`, lines[idx], '', { date: a.logDate || a.date || '', kind: '일지', op: 'delete' });
                 lines.splice(idx, 1);
                 const rest = lines.join('\n');
                 if (rest.trim()) await doc.ref.update({ content: rest, timestamp: svNow() });
