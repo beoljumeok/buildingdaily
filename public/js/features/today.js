@@ -205,7 +205,7 @@ async function extractDraft(text) {
 - 각 건마다 날짜를 따로 판단: "어제"면 dateOffset -1, "그저께"면 -2, 그 외 오늘이면 0. "7월 10일"처럼 명시하면 dateISO에 "2026-07-10" 형식으로(없으면 null).
 - summary에 날짜 표현("어제" 등)이나 위치(호수·장소)를 넣지 말 것 — 위치는 location 필드에만. summary는 무엇을 했는지 행동만 적어라.
 - summary를 명사 사슬로 압축하지 말 것: "~로 인한"·"~관련"으로 명사를 이어 붙이지 말고 조사로 풀어 쓰고, 사건과 조치가 같이 있으면 쉼표로 구분. 예: "변압기 점검으로 인한 전원 차단 관련 민원 접수 및 방문 내용 전달"(나쁨) → "변압기 점검으로 전원 차단됐다는 민원 접수, 세대 방문해 조치 내용 안내"(좋음).
-- 다듬되 뜻은 바꾸지 말 것: 원문에 없는 사실을 만들어 넣지 말 것. 특히 여러 뜻으로 읽히는 구절은 한쪽으로 확정하지 말고 그 구절만 원문 표현 그대로 둘 것. 예: "소유주와 세입자 관리비 미납건으로 통화했어"는 통화 상대가 소유주 한쪽인지 둘 다인지 원문이 애매하므로 "소유주 및 세입자 대상 통화"로 확정하지 말고 "소유주와 세입자 관리비 미납건 통화 완료"처럼 애매함을 유지하고, 그 항목의 ask에 "통화 상대가 소유주 한 분인가요, 세입자도 포함인가요?"처럼 짧은 확인 질문을 넣어라. 뜻이 분명한 항목은 ask를 반드시 빈문자열로(사소한 것까지 묻지 말 것).
+- 다듬되 뜻은 바꾸지 말 것: 원문에 없는 사실을 만들어 넣지 말 것. 목적어가 빠진 서술은 대상을 지어내지 말고 원문 표현 그대로 둘 것(예: "일단 잠가놓고"는 무엇을 잠갔는지 원문에 없으므로 "출입문 잠금"처럼 채우지 말고 "잠금 조치"로). 특히 여러 뜻으로 읽히는 구절은 한쪽으로 확정하지 말고 그 구절만 원문 표현 그대로 둘 것. 예: "소유주와 세입자 관리비 미납건으로 통화했어"는 통화 상대가 소유주 한쪽인지 둘 다인지 원문이 애매하므로 "소유주 및 세입자 대상 통화"로 확정하지 말고 "소유주와 세입자 관리비 미납건 통화 완료"처럼 애매함을 유지하고, 그 항목의 ask에 "통화 상대가 소유주 한 분인가요, 세입자도 포함인가요?"처럼 짧은 확인 질문을 넣어라. 뜻이 분명한 항목은 ask를 반드시 빈문자열로(사소한 것까지 묻지 말 것).
 - 애매하면 나누지 말고 한 건으로 둘 것(과하게 쪼개지 말 것). 수정/삭제인지 애매하면 "add"로 둘 것(기록이 남는 쪽이 안전).
 - ★설비(승강기·소방·급배수·전기·냉난방)의 상태(정상/이상)를 말했으면 op:add 응답에 반드시 "inspection":[{"facility":"승강기|소방|급배수|전기|냉난방 중 하나","status":"정상"|"이상","note":"이상일 때만 짧게, 정상이면 빈문자열"}] 을 함께 넣어라. 판단 순서:
   ① "전부 정상", "다 이상없음"처럼 전체가 정상이라고 말했으면 → 다섯 설비 모두 넣되, 따로 이상을 말한 설비만 "이상"으로.
@@ -281,6 +281,8 @@ export async function sendTodayMsg() {
     // 이어서 적는 입력: 새 입력이 오면 이전 초안을 먼저 자동 확정 — "저장할까요?"에
     // 답 안 해도 유실 없음. (사흘 이상 과거 포함 시엔 자동 저장 안 함 — autoCommitPending 참고)
     await autoCommitPending();
+    // 자동 확정 결과는 방금 친 말 '위'로 — 안 그러면 새 입력 아래에 이전 건 저장 결과가 붙어 순서가 밀린다
+    if (state.todayMsgs.at(-1)?.role === 'saved') state.todayMsgs.splice(-1, 0, state.todayMsgs.pop());
 
     state.todayBusy = true;
     renderThread(); // ★초안은 여기서 안 버림 — 명령이면 기존 초안 유지 (실사용 초안유실 사고 방지)
@@ -416,6 +418,9 @@ async function addComplaint(d) {
     const docRef = await aptCol('complaints').add({
         date: d.date, title, content,
         status: '처리중', memo: '', subjectType: '', subjectMain: String(d.location || '').trim(), subjectSub: '',
+        // AI가 뽑은 분류를 같이 남긴다 — 타임라인 검색의 의미 축("주차" 계열이 표기 5갈래로 흩어짐).
+        // 새 필드라 기존 민원 화면·엑셀은 모르는 채로 그대로 동작한다.
+        category: String(d.category || '').trim().slice(0, 12),
         tags: [], photos: [], createdAt: sv(), updatedAt: sv(),
     });
     // 문서 ID를 앵커로 남긴다 — "아까 507호 거 지워" 참조해소용
@@ -434,15 +439,27 @@ async function persistInspection(date, insp) {
     }
 }
 
-async function appendLogLines(date, lines) {
+// meta = AI가 뽑은 위치·분류를 줄 단위로 같이 남긴 것(타임라인 검색·칩용).
+// content는 손대지 않으므로 모아보기·인쇄·표준일지·엑셀 전부 무영향.
+// 사용자가 일지를 손으로 고쳐 줄이 어긋나면 meta는 그 줄에서 못 찾을 뿐이고,
+// 검색은 content 문자열 경로로 그대로 동작한다(조용한 열화 — 깨지지 않음).
+async function appendLogLines(date, items) {
     const sv = () => firebase.firestore.FieldValue.serverTimestamp();
-    const joined = lines.join('\n');
+    const joined = items.map(x => x.line).join('\n');
+    // 폴백 저장 등으로 한 항목이 여러 줄일 수 있어 실제 저장 줄 단위로 펼친다 (앵커 로직과 같은 기준)
+    const meta = items.flatMap(x => String(x.line).split('\n').map(s => s.trim()).filter(Boolean)
+        .map(line => ({ line, cat: x.category || '', loc: (x.src && x.src.location) || '' })));
     const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
     if (snap.empty) {
-        await aptCol('workLogs').add({ date, content: joined, workPhotos: [], tags: [], timestamp: sv() });
+        await aptCol('workLogs').add({ date, content: joined, meta, workPhotos: [], tags: [], timestamp: sv() });
     } else {
-        const prev = (snap.docs[0].data().content || '').trim();
-        await snap.docs[0].ref.update({ content: prev ? prev + '\n' + joined : joined, timestamp: sv() });
+        const cur = snap.docs[0].data();
+        const prev = (cur.content || '').trim();
+        await snap.docs[0].ref.update({
+            content: prev ? prev + '\n' + joined : joined,
+            meta: [...(Array.isArray(cur.meta) ? cur.meta : []), ...meta],
+            timestamp: sv(),
+        });
     }
 }
 
@@ -475,7 +492,7 @@ async function doSaveCore() {
                 else (logsByDate.get(d.date) || logsByDate.set(d.date, []).get(d.date)).push({ line: lineOf(d), category: d.category, src: d });
             }
             for (const [date, items] of logsByDate) {
-                await appendLogLines(date, items.map(x => x.line));
+                await appendLogLines(date, items);
                 items.forEach(it => savedSet.add(it.src));
                 // 폴백 저장 등으로 한 draft가 여러 줄일 수 있음 — 실제 저장 줄 단위로 앵커
                 // (통짜 앵커면 findLogLine이 못 찾아 수정/삭제 버튼이 죽는다)
