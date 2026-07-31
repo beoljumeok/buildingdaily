@@ -528,7 +528,7 @@ async function timelineRows(q) {
         const hits = splitComplaintContent(raw).filter(hitsAll);
         if (hits.length) { hits.forEach(push); return; }
         // 본문엔 없고 접수 주체·분류·태그에만 있는 경우(수동 접수분) — 그때만 통짜로 한 줄
-        if (hitsAll(`${raw} ${c.subjectMain || ''} ${c.category || ''} ${(c.tags || []).join(' ')}`)) push(raw);
+        if (hitsAll(`${raw} ${subjText(c.subjectMain)} ${c.category || ''} ${(c.tags || []).join(' ')}`)) push(raw);
     });
     return rows.sort((a, b) => a.date.localeCompare(b.date));  // 오래된 순 = 소명하는 순서
 }
@@ -548,6 +548,10 @@ const TL_VENDOR_SUF = '방수|소방|전기|설비|기계|승강기|통신|건�
 const TL_VENDOR = new RegExp(`([가-힣]{2,6})(?:${TL_VENDOR_SUF})(?!실|서|차|법|료|점|기|물|관|국|청)|([가-힣]{2,5})\\s?업체`, 'g');
 const TL_VENDOR_TAIL = new RegExp(`(?:${TL_VENDOR_SUF})$`);
 const TL_MIN_HITS = 3, TL_MIN_MONTHS = 2;
+// 민원 접수 주체가 "709"처럼 호수 숫자만 저장되는 경우가 있다('오늘 적기' AI 추출분 — location 그대로 저장).
+// 소장은 "709호"로 검색하므로 둘 다 훑는다. 안 그러면 그 민원이 타임라인에서 통째로 빠지고 호수 칩도 안 생긴다.
+// 읽는 쪽에서 흡수하는 이유: 이미 저장된 문서까지 같이 살아난다(저장 쪽만 고치면 앞으로 것만).
+const subjText = (s) => { const t = String(s || '').trim(); return /^\d{1,4}$/.test(t) ? `${t} ${t}호` : t; };
 
 async function timelineChips() {
     if (!tlCache) return [];
@@ -557,7 +561,7 @@ async function timelineChips() {
         if (line && !isRoutineOnly(line)) src.push({ mon: (d.date || '').slice(0, 7), line });
     }));
     tlCache.comps.forEach(c => {
-        const line = `${c.content || c.title || ''} ${c.subjectMain || ''}`.trim();
+        const line = `${c.content || c.title || ''} ${subjText(c.subjectMain)}`.trim();
         if (line) src.push({ mon: (c.date || '').slice(0, 7), line });
     });
 
