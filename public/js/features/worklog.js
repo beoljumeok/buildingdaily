@@ -481,7 +481,7 @@ function tlFromDate() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-async function timelineRows(q) {
+async function ensureTlCache() {
     const from = tlFromDate();
     if (!tlCache || tlCache.from !== from) {
         const [l, c] = await Promise.all([
@@ -490,7 +490,15 @@ async function timelineRows(q) {
         ]);
         tlCache = { from, logs: l.docs.map(d => d.data()), comps: c.docs.map(d => d.data()) };
     }
-    const needle = q.toLowerCase();
+    return tlCache;
+}
+
+async function timelineRows(q) {
+    await ensureTlCache();
+    // 공백은 AND — "옥상 누수"가 "옥상누수 재발생"·"옥상 피렛침 누수"를 다 잡아야 한다.
+    // 통짜 부분일치면 셋 중 하나만 걸려서 반복 이력이 반토막 난다(실데이터 확인).
+    const needles = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const hitsAll = (hay) => { const h = hay.toLowerCase(); return needles.every(n => h.includes(n)); };
     const rows = [];
     tlCache.logs.forEach(d => {
         const meta = Array.isArray(d.meta) ? d.meta : [];
@@ -501,7 +509,7 @@ async function timelineRows(q) {
             if (!line || isRoutineOnly(line)) return;
             const m = meta.find(x => x && x.line === line);
             // 줄 본문 + (있으면) AI가 남긴 위치·분류까지 훑는다 — meta가 없어도 본문만으로 동작
-            if (`${line} ${m ? m.loc + ' ' + m.cat : ''}`.toLowerCase().includes(needle)) {
+            if (hitsAll(`${line} ${m ? m.loc + ' ' + m.cat : ''}`)) {
                 rows.push({ date: d.date || '', kind: '일지', line, cat: (m && m.cat) || '' });
             }
         });
@@ -512,12 +520,96 @@ async function timelineRows(q) {
         const push = line => rows.push({ date: c.date || '', kind: '민원', line, cat: c.category || '', status: c.status || '' });
         // 민원 한 건에 여러 항목이 뭉쳐 있는 실데이터가 많다("506호 …건 - 212호 …건").
         // 모아보기 카드와 같은 기준으로 쪼개 걸리는 항목만 — 안 그러면 무관한 호수가 딸려 나온다.
-        const hits = splitComplaintContent(raw).filter(s => s.toLowerCase().includes(needle));
+        const hits = splitComplaintContent(raw).filter(hitsAll);
         if (hits.length) { hits.forEach(push); return; }
         // 본문엔 없고 접수 주체·분류·태그에만 있는 경우(수동 접수분) — 그때만 통짜로 한 줄
-        if (`${c.subjectMain || ''} ${c.category || ''} ${(c.tags || []).join(' ')}`.toLowerCase().includes(needle)) push(raw);
+        if (hitsAll(`${raw} ${c.subjectMain || ''} ${c.category || ''} ${(c.tags || []).join(' ')}`)) push(raw);
     });
     return rows.sort((a, b) => a.date.localeCompare(b.date));  // 오래된 순 = 소명하는 순서
+}
+
+// ── 검색어 제안 칩 ────────────────────────────────
+// 빈 검색창은 아무것도 알려주지 않는다 — 3개월 전 일은 기억나지 않는다.
+// "많이"가 아니라 "여러 달에 걸쳐" 반복된 것만 띄운다: 재발이라야 공사·소명 근거가 된다.
+// 축 셋 — 호실(누가 불편했나) · 부위(어디가 문제인가) · 업체(돈이 나갔거나 나갈 예정이다).
+const TL_PLACES = ['옥상', '지하', '주차장', '복도', '계단', '화장실', '기계실', '전기실', '보도블럭',
+    '외벽', '저수조', '물탱크', '펌프', '승강기', '정화조', '휴게실', '옥탑', '창고', '배관'];
+const TL_ISSUES = ['누수', '결로', '크랙', '균열', '파손', '고장', '막힘', '오작동', '정전',
+    '소음', '악취', '침수', '빗물', '곰팡이', '에러', '누전'];
+// 상호 앞부분만 뽑는다 — "하늘방수"/"하늘 방수" 표기가 갈려서 짧은 핵심어라야 둘 다 잡힌다.
+// 뒤에 조사가 붙는 건 정상이므로 막지 않고("하늘방수와"), 다른 낱말이 되는 접미만 제외한다
+// (전기실·소방서·전기차·소방법…). 띄어쓴 "지하 전기"는 접미 앞 공백 불허로 걸러진다.
+const TL_VENDOR_SUF = '방수|소방|전기|설비|기계|승강기|통신|건설|산업';
+const TL_VENDOR = new RegExp(`([가-힣]{2,6})(?:${TL_VENDOR_SUF})(?!실|서|차|법|료|점|기|물|관|국|청)|([가-힣]{2,5})\\s?업체`, 'g');
+const TL_VENDOR_TAIL = new RegExp(`(?:${TL_VENDOR_SUF})$`);
+const TL_MIN_HITS = 3, TL_MIN_MONTHS = 2;
+
+function timelineChips() {
+    if (!tlCache) return [];
+    const src = [];
+    tlCache.logs.forEach(d => (d.content || '').split('\n').forEach(raw => {
+        const line = raw.trim().replace(/^[-—•·]\s*/, '');
+        if (line && !isRoutineOnly(line)) src.push({ mon: (d.date || '').slice(0, 7), line });
+    }));
+    tlCache.comps.forEach(c => {
+        const line = `${c.content || c.title || ''} ${c.subjectMain || ''}`.trim();
+        if (line) src.push({ mon: (c.date || '').slice(0, 7), line });
+    });
+
+    const bag = new Map();
+    const add = (key, kind, mon) => {
+        const e = bag.get(key) || { key, kind, hits: 0, months: new Set() };
+        e.hits++; e.months.add(mon); bag.set(key, e);
+    };
+    for (const { mon, line } of src) {
+        new Set(line.match(/\d{3,4}호/g) || []).forEach(h => add(h, 'ho', mon));
+        for (const p of TL_PLACES) {
+            if (!line.includes(p)) continue;
+            for (const i of TL_ISSUES) if (line.includes(i)) add(`${p} ${i}`, 'part', mon);
+        }
+        TL_VENDOR.lastIndex = 0;
+        const seen = new Set();
+        let m;
+        while ((m = TL_VENDOR.exec(line))) {
+            // "하늘방수업체"는 두 규칙에 다 걸린다 — 꼬리를 떼어 "하늘" 한 칩으로 합친다.
+            // 단 이름 전체가 꼬리인 경우("승강기업체")는 떼면 빈 문자열이라 원본을 쓴다.
+            const raw = m[1] || m[2] || '';
+            const cut = raw.replace(TL_VENDOR_TAIL, '');
+            const v = cut.length >= 2 ? cut : raw;
+            if (v.length >= 2 && !seen.has(v)) { seen.add(v); add(v, 'vendor', mon); }
+        }
+    }
+    // 축별 상한 — 안 두면 호실·업체가 여섯 칸을 다 먹고 "옥상 누수" 같은 부위 축이 밀려난다.
+    // 부위 축이 곧 공사 근거라 한 자리는 남겨 둔다.
+    const CAP = { ho: 3, part: 2, vendor: 2 };
+    const left = { ...CAP };
+    return [...bag.values()]
+        .filter(e => e.hits >= TL_MIN_HITS && e.months.size >= TL_MIN_MONTHS)
+        .map(e => ({ key: e.key, kind: e.kind, hits: e.hits, months: e.months.size }))
+        .sort((a, b) => (b.months * 10 + b.hits) - (a.months * 10 + a.hits))
+        .filter(e => left[e.kind]-- > 0)
+        .slice(0, 6);
+}
+
+async function renderTimelineChips(box) {
+    state.timeline = null;
+    try { await ensureTlCache(); } catch (e) { box.innerHTML = ''; return; }   // 조용히 접기 — 아래 목록은 멀쩡하다
+    if ((document.getElementById('logSearchInput')?.value || '').trim().length >= 2) return;
+    const chips = timelineChips();
+    if (!chips.length) { box.innerHTML = ''; return; }   // 기록이 얕은 신규 건물은 아예 안 띄운다
+    box.innerHTML = html`<div class="tl-chips">
+        <span class="tl-chips-lb">여러 달에 걸쳐 반복된 건</span>
+        ${chips.map(c => html`<button type="button" class="tl-chip ${c.kind}" data-action="searchTimeline" data-q="${c.key}">
+            ${c.key}<em>${c.hits}건 · ${c.months}개월</em></button>`)}
+    </div>`;
+}
+
+// 칩 클릭 → 그 말을 검색창에 넣고 타임라인으로 (직접 타는 것과 같은 경로)
+function searchTimeline(q) {
+    const i = document.getElementById('logSearchInput');
+    if (!i) return;
+    i.value = q;
+    i.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 async function renderTimeline() {
@@ -525,7 +617,7 @@ async function renderTimeline() {
     if (!box) return;
     const q = (document.getElementById('logSearchInput')?.value || '').trim();
     const stale = () => (document.getElementById('logSearchInput')?.value || '').trim() !== q;
-    if (q.length < 2) { box.innerHTML = ''; state.timeline = null; return; }
+    if (q.length < 2) { await renderTimelineChips(box); return; }
 
     box.innerHTML = html`<div class="tl-card tl-msg">"${q}" — 지난 1년 기록을 찾는 중…</div>`;
     let rows;
@@ -601,4 +693,4 @@ td:first-child{width:78px;white-space:nowrap} td:nth-child(2){width:44px;text-al
 // complaints.js 가 dispatch 하는 `logs:refresh` 이벤트 수신 — 순환 import 회피용
 document.addEventListener('logs:refresh', () => renderLogsFiltered());
 
-export { checkExistingLog, refreshLogIfUntouched, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange, toggleJournalRecent, viewLogInMoa, printTimeline };
+export { checkExistingLog, refreshLogIfUntouched, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange, toggleJournalRecent, viewLogInMoa, printTimeline, searchTimeline };

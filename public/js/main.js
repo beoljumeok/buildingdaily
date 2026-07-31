@@ -133,6 +133,7 @@ registerActions({
     printStdLog: () => stdlog.printStdLog(),
     viewLogInMoa: (el) => wl.viewLogInMoa(el.dataset.date),
     printTimeline: () => wl.printTimeline(),
+    searchTimeline: (el) => wl.searchTimeline(el.dataset.q),
     hideElement: (el) => {
         const target = document.getElementById(el.dataset.target || '');
         if (target) target.style.display = 'none';

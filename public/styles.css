@@ -3027,6 +3027,19 @@ textarea { resize: vertical; line-height: 1.6; }
 .tl-card { background: #fff; border: 1px solid var(--border); border-radius: 16px;
     padding: 18px 22px 14px; margin-bottom: 18px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
 .tl-msg { color: var(--ds-text-muted); font-size: 13px; }
+
+/* 검색어 제안 칩 — 검색창이 비었을 때만. 호실=파랑 · 부위=주황 · 업체=초록 */
+.tl-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 18px; padding: 0 4px; }
+.tl-chips-lb { font-size: 12.5px; font-weight: 700; color: var(--ds-text-muted); margin-right: 2px; }
+.tl-chip { display: inline-flex; align-items: baseline; gap: 6px; cursor: pointer;
+    font-size: 13px; font-weight: 700; color: var(--ds-text);
+    background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 6px 13px; }
+.tl-chip em { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--ds-text-muted); }
+.tl-chip:hover { border-color: #94A3B8; background: #F8FAFC; }
+.tl-chip::before { content: ''; width: 7px; height: 7px; border-radius: 50%; align-self: center; }
+.tl-chip.ho::before { background: #3B82F6; }
+.tl-chip.part::before { background: #F59E0B; }
+.tl-chip.vendor::before { background: #10B981; }
 .tl-hd { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
 .tl-q { font-size: 16.5px; font-weight: 800; letter-spacing: -0.2px; }
 .tl-meta { font-size: 12.5px; color: var(--ds-text-muted); margin-top: 3px; }
@@ -3668,8 +3681,10 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-send:disabled { background: #B7C6DA; cursor: default; }
 
 /* 사이드바 4목적지 셸 — 클로드 디자인 TURN3(오늘적기[active=잉크]/기록찾기/점검·일정/문서·결재[빨강배지]) */
-/* 상단 여백 확보(답답함 해소) — 로고는 '건' 글자 대신 4칸 그리드 아이콘 */
-.sb6-brand { display: flex; align-items: center; gap: 10px; padding: 18px 6px 14px; }
+/* 로고는 '건' 글자 대신 4칸 그리드 아이콘.
+   ★높이를 상단바(.app-topbar 52px)와 똑같이 맞춘다 — 안 맞추면 로고와 페이지 제목이
+   10px 어긋나 눈에 걸린다. 상단바 높이를 바꾸면 여기도 같이 바꿀 것. */
+.sb6-brand { display: flex; align-items: center; gap: 10px; padding: 0 6px; height: 52px; box-sizing: border-box; }
 .sb6-logo { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg,#3B82F6,#1D4ED8); color: #fff; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
 .sb6-brandname { font-size: 17px; font-weight: 800; color: #191F28; }
 .sb6-site { border: 1px solid #E5E8EB; border-radius: 10px; padding: 10px 12px; margin: 0 2px 16px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #191F28; }
