@@ -875,10 +875,13 @@
 
                 <!-- 검색 + 태그 필터 -->
                 <div class="card" style="background:var(--bg);">
-                    <input type="text" id="logSearchInput" placeholder="이 달 검색 (내용 · 민원 주체)" style="width:100%; padding:11px 14px; border-radius:10px; border:1px solid var(--border); font-size:14px; box-sizing:border-box;">
+                    <input type="text" id="logSearchInput" placeholder="호수·내용 검색 (예: 506호 — 지난 1년 기록이 시간순으로 나옵니다)" style="width:100%; padding:11px 14px; border-radius:10px; border:1px solid var(--border); font-size:14px; box-sizing:border-box;">
                     <!-- 태그 필터 숨김 — 실사용자 미사용. 되돌리려면 display:flex (인라인 style이라 hidden 속성 안 먹음 주의) -->
                     <div id="logTagFilterContainer" style="display:none; gap:6px; flex-wrap:wrap; align-items:center; min-height:24px;"></div>
                 </div>
+
+                <!-- 단일 사건 타임라인 — 검색어 2글자 이상일 때만 채워진다(worklog.js renderTimeline). 아래 월별 목록은 그대로 -->
+                <div id="moaTimeline"></div>
 
                 <!-- 11b: 2-pane(일지+민원 나란히) → 탭 분리. 성격이 다른 목록이라 섞지 않는다.
                      렌더는 기존 그대로(logWorkContainer/logComplaintContainer) — 표시만 전환 -->

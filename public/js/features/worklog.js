@@ -130,6 +130,7 @@ function deleteLogEntry(id) {
 }
 
 function loadLogs() {
+    tlCache = null;   // 새로 저장된 기록이 타임라인에 빠지지 않게 (월 이동·탭 진입 시 재조회)
     // 월 레이블 초기화
     const monthInput = document.getElementById('searchMonth');
     if (monthInput && !monthInput.value) {
@@ -236,6 +237,10 @@ function renderLogsFiltered() {
 
     const searchText = (document.getElementById('logSearchInput')?.value || '').toLowerCase().trim();
     const onlyPending = document.getElementById('onlyPendingComplaints')?.checked || false;
+
+    // 검색어가 있으면 지난 1년 타임라인을 목록 위에 얹는다. 글자마다 1년치를 받지 않도록 디바운스.
+    clearTimeout(tlTimer);
+    tlTimer = setTimeout(renderTimeline, 350);
 
     workContainer.innerHTML = '';
     if (complaintContainer) complaintContainer.innerHTML = '';
@@ -454,7 +459,146 @@ function onMonthInputChange() {
     loadLogs();
 }
 
+// ── 단일 사건 타임라인 ────────────────────────────────────────────
+// "506호" 한 단어만 치면 지난 1년치에서 그 말이 든 '줄'만 뽑아 시간순으로 세운다.
+// 관리단 회의·임대인 보고용 소명 자료 — 요약하지 않고 원문 줄 그대로 둔다(요약하면 증거가 아니게 된다).
+// 아래 월별 목록은 손대지 않는다 — 검색어를 지우면 화면이 원래대로 돌아온다.
+
+// 매일 반복되는 정형구("건물 시설물 점검") — 날마다 한 줄씩 쌓여
+// "점검"·"건물"로 검색하면 화면이 이걸로 덮인다. 단 "…점검시 펌프 압력 저하 확인"처럼
+// 뒤에 실질 내용이 붙은 줄은 사건 기록이므로 남긴다 — 정형구를 뺀 나머지 길이로 가른다.
+const TL_ROUTINE = /(건물\s*내?\s*)?시설물\s*점검/;
+const isRoutineOnly = (line) => TL_ROUTINE.test(line)
+    && line.replace(TL_ROUTINE, '').replace(/[^가-힣A-Za-z0-9]/g, '').length < 6;
+// ponytail: 1년치를 통째로 받아 클라이언트에서 문자열 검색. 건물 1개 = 1년 400문서 수준이라
+//   인덱스·전문검색 불필요. 상한: 수천 건 넘어가면 느려짐 → 그때 줄 단위 색인 컬렉션으로 승격.
+let tlCache = null;   // {from, logs, comps} — 글자 칠 때마다 재조회 방지. loadLogs()에서 무효화
+let tlTimer = null;
+
+function tlFromDate() {
+    const d = new Date(getTodayStr() + 'T00:00:00');
+    d.setFullYear(d.getFullYear() - 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+async function timelineRows(q) {
+    const from = tlFromDate();
+    if (!tlCache || tlCache.from !== from) {
+        const [l, c] = await Promise.all([
+            aptCol('workLogs').where('date', '>=', from).get(),
+            aptCol('complaints').where('date', '>=', from).get(),
+        ]);
+        tlCache = { from, logs: l.docs.map(d => d.data()), comps: c.docs.map(d => d.data()) };
+    }
+    const needle = q.toLowerCase();
+    const rows = [];
+    tlCache.logs.forEach(d => {
+        const meta = Array.isArray(d.meta) ? d.meta : [];
+        (d.content || '').split('\n').forEach(raw => {
+            // 손으로 쓴 일지는 줄머리에 "- "가 붙어 있다 — 민원 쪽(splitComplaintContent)과 모양을 맞춘다.
+            // AI 저장분은 줄머리가 없어서 아래 meta 매칭에 영향 없음.
+            const line = raw.trim().replace(/^[-—•·]\s*/, '');
+            if (!line || isRoutineOnly(line)) return;
+            const m = meta.find(x => x && x.line === line);
+            // 줄 본문 + (있으면) AI가 남긴 위치·분류까지 훑는다 — meta가 없어도 본문만으로 동작
+            if (`${line} ${m ? m.loc + ' ' + m.cat : ''}`.toLowerCase().includes(needle)) {
+                rows.push({ date: d.date || '', kind: '일지', line, cat: (m && m.cat) || '' });
+            }
+        });
+    });
+    tlCache.comps.forEach(c => {
+        const raw = (c.content || c.title || '').trim();
+        if (!raw) return;
+        const push = line => rows.push({ date: c.date || '', kind: '민원', line, cat: c.category || '', status: c.status || '' });
+        // 민원 한 건에 여러 항목이 뭉쳐 있는 실데이터가 많다("506호 …건 - 212호 …건").
+        // 모아보기 카드와 같은 기준으로 쪼개 걸리는 항목만 — 안 그러면 무관한 호수가 딸려 나온다.
+        const hits = splitComplaintContent(raw).filter(s => s.toLowerCase().includes(needle));
+        if (hits.length) { hits.forEach(push); return; }
+        // 본문엔 없고 접수 주체·분류·태그에만 있는 경우(수동 접수분) — 그때만 통짜로 한 줄
+        if (`${c.subjectMain || ''} ${c.category || ''} ${(c.tags || []).join(' ')}`.toLowerCase().includes(needle)) push(raw);
+    });
+    return rows.sort((a, b) => a.date.localeCompare(b.date));  // 오래된 순 = 소명하는 순서
+}
+
+async function renderTimeline() {
+    const box = document.getElementById('moaTimeline');
+    if (!box) return;
+    const q = (document.getElementById('logSearchInput')?.value || '').trim();
+    const stale = () => (document.getElementById('logSearchInput')?.value || '').trim() !== q;
+    if (q.length < 2) { box.innerHTML = ''; state.timeline = null; return; }
+
+    box.innerHTML = html`<div class="tl-card tl-msg">"${q}" — 지난 1년 기록을 찾는 중…</div>`;
+    let rows;
+    try {
+        rows = await timelineRows(q);
+    } catch (e) {
+        console.error('타임라인 조회 실패:', e);   // 아래 월별 목록은 그대로 쓸 수 있으므로 alert 안 띄움
+        if (!stale()) box.innerHTML = html`<div class="tl-card tl-msg">지난 1년 기록을 불러오지 못했어요. 아래 이 달 목록은 그대로 보실 수 있어요.</div>`;
+        return;
+    }
+    if (stale()) return;   // 그 사이 더 입력했으면 옛 결과로 덮지 않는다
+    if (!rows.length) {
+        box.innerHTML = html`<div class="tl-card tl-msg">지난 1년 기록에 "${q}"은(는) 없어요.</div>`;
+        state.timeline = null;
+        return;
+    }
+
+    const span = rows.length > 1 ? `${rows[0].date} ~ ${rows[rows.length - 1].date}` : rows[0].date;
+    state.timeline = { q, rows, span };   // 인쇄용
+    const nComp = rows.filter(r => r.kind === '민원').length;
+    const months = new Set(rows.map(r => r.date.slice(0, 7))).size;
+
+    // 세로 레일 + 월 묶음. 표로 늘어놓으면 "몇 달에 걸쳐 반복됐다"가 안 읽힌다 — 그게 이 화면의 전부다.
+    let lastMon = '', lastYear = '';
+    const items = rows.map(r => {
+        const [y, m, d] = r.date.split('-');
+        const head = (`${y}-${m}` !== lastMon)
+            ? html`<div class="tl-mon">${y !== lastYear ? `${y}년 ` : ''}${Number(m)}월</div>` : '';
+        lastMon = `${y}-${m}`; lastYear = y;
+        return html`${head}<div class="tl-row ${r.kind === '민원' ? 'comp' : ''}">
+            <i class="tl-dot"></i>
+            <span class="tl-d">${Number(d)}일</span>
+            <span class="tl-l">${r.line}${r.kind === '민원' ? html`<em class="tl-tag">민원</em>` : ''}${r.cat ? html`<em class="tl-cat">${r.cat}</em>` : ''}</span>
+        </div>`;
+    });
+    box.innerHTML = html`<div class="tl-card">
+        <div class="tl-hd">
+            <div>
+                <div class="tl-q">"${q}" 관련 기록</div>
+                <div class="tl-meta"><b>${rows.length}건</b>${months > 1 ? ` · ${months}개월에 걸쳐` : ''}${nComp ? ` · 민원 ${nComp}건` : ''} · ${span.replace(/-/g, '.')}</div>
+            </div>
+            <button type="button" class="tl-print" data-action="printTimeline">인쇄</button>
+        </div>
+        <div class="tl-rail">${items}</div>
+    </div>`;
+}
+
+// 새 창 인쇄 — 앱 셸 안에서 window.print()를 부르면 백지로 나오는 케이스가 있어 표준일지와 같은 방식(S4)
+function printTimeline() {
+    const t = state.timeline;
+    if (!t || !t.rows.length) return;
+    const w = window.open('', '_blank');
+    if (!w) { uiAlert('팝업이 차단되어 인쇄창을 열지 못했어요. 주소창 오른쪽의 팝업 차단을 풀어 주세요.'); return; }
+    const trs = t.rows.map(r => html`<tr><td>${r.date}</td><td>${r.kind}</td><td>${r.line}${r.cat ? ' (' + r.cat + ')' : ''}</td></tr>`).join('');
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escHtml(t.q)} 관련 기록</title>
+<style>@page{size:A4;margin:15mm}
+body{font-family:'Malgun Gothic','맑은 고딕',sans-serif;margin:0;color:#000}
+h1{font-size:15pt;margin:0 0 3px} .sub{font-size:9pt;color:#444;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:10pt}
+th,td{border:1px solid #444;padding:4px 6px;vertical-align:top;line-height:1.45}
+th{background:#eee;font-weight:700}
+td:first-child{width:78px;white-space:nowrap} td:nth-child(2){width:44px;text-align:center}</style>
+</head><body><h1>${escHtml(t.q)} 관련 기록</h1>
+<div class="sub">${t.rows.length}건 · ${escHtml(t.span)} · 출력일 ${getTodayStr()}</div>
+<table><tr><th>날짜</th><th>구분</th><th>내용</th></tr>${trs}</table></body></html>`);
+    w.document.close();
+    let printed = false;
+    const go = () => { if (printed) return; printed = true; w.focus(); w.print(); };
+    w.onload = go;
+    setTimeout(go, 500);   // onload가 안 오는 드문 케이스 폴백 (표준일지와 동일)
+}
+
 // complaints.js 가 dispatch 하는 `logs:refresh` 이벤트 수신 — 순환 import 회피용
 document.addEventListener('logs:refresh', () => renderLogsFiltered());
 
-export { checkExistingLog, refreshLogIfUntouched, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange, toggleJournalRecent, viewLogInMoa };
+export { checkExistingLog, refreshLogIfUntouched, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange, toggleJournalRecent, viewLogInMoa, printTimeline };

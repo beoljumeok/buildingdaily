@@ -557,9 +557,10 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
 /* 탭 페인 — 탑바 아래로 padding 이전 (탑바는 main-content 최상단 차지) */
 .tab-pane {
     display: none;
-    /* 시안 프레임: 모든 탭 콘텐츠 1180px 중앙 정렬 (좌우 패딩 32px 포함 1244px).
-       오늘 적기만 캡이 있어 탭 전환 시 시작점이 좌우로 점프하던 것 통일 */
-    max-width: 1244px;
+    /* 시안 프레임: 모든 탭 콘텐츠 1336px 중앙 정렬 (좌우 패딩 32px 포함 1400px).
+       오늘 적기만 캡이 있어 탭 전환 시 시작점이 좌우로 점프하던 것 통일.
+       ★이 한 숫자가 전 탭 카드 폭을 정한다 — 좁히려면 여기만 되돌리면 됨(이전 값 1244px) */
+    max-width: 1400px;
     margin: 0 auto;
     width: 100%;
 }
@@ -1926,6 +1927,8 @@ textarea { resize: vertical; line-height: 1.6; }
     border-radius: 6px;
     border: 1px solid #E2E8F0;
 }
+/* 민원 0건이면 내용이 비는데 알약 배경만 남아 떠 있었다 */
+.moa-stat-sub:empty { display: none; }
 
 /* 더 보기 버튼 */
 .log-expand-btn {
@@ -3018,6 +3021,39 @@ textarea { resize: vertical; line-height: 1.6; }
 .record-recent-date { font-size: 12px; color: var(--ds-text-muted); width: 60px; flex-shrink: 0; padding-top: 1px; }
 .record-recent-summary { flex: 1; font-size: 13px; color: var(--ds-text); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .record-recent-chip { font-size: 11px; color: var(--ds-accent); background: var(--ds-accent-soft); padding: 2px 7px; border-radius: 12px; white-space: nowrap; }
+
+/* 단일 사건 타임라인 — 모아보기 검색어 2글자 이상일 때 목록 위에 뜨는 카드 (worklog.js renderTimeline)
+   표가 아니라 세로 레일 + 월 묶음: "몇 달에 걸쳐 반복됐다"가 한눈에 보여야 소명 자료가 된다 */
+.tl-card { background: #fff; border: 1px solid var(--border); border-radius: 16px;
+    padding: 18px 22px 14px; margin-bottom: 18px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
+.tl-msg { color: var(--ds-text-muted); font-size: 13px; }
+.tl-hd { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.tl-q { font-size: 16.5px; font-weight: 800; letter-spacing: -0.2px; }
+.tl-meta { font-size: 12.5px; color: var(--ds-text-muted); margin-top: 3px; }
+.tl-meta b { color: var(--ds-accent); font-weight: 800; }
+.tl-print { margin-left: auto; flex-shrink: 0; height: 32px; padding: 0 15px; font-size: 12.5px; font-weight: 700;
+    border-radius: 8px; background: #fff; color: var(--text-label); border: 1px solid var(--border); cursor: pointer; }
+.tl-print:hover { background: var(--ds-surface-hov); }
+
+/* 레일 — 세로선 하나에 날짜 점을 꿴다 */
+.tl-rail { position: relative; }
+.tl-rail::before { content: ''; position: absolute; left: 5px; top: 10px; bottom: 12px; width: 2px;
+    background: var(--ds-divider); border-radius: 1px; }
+.tl-mon { font-size: 12.5px; font-weight: 800; color: var(--text-label); padding-left: 24px; margin: 9px 0 2px; }
+.tl-mon:first-child { margin-top: 0; }
+.tl-row { position: relative; display: flex; gap: 10px; align-items: baseline;
+    padding: 4px 8px 4px 24px; border-radius: 8px; }
+.tl-row:hover { background: var(--ds-surface-hov); }
+/* 흰 테두리로 레일 선을 끊고 그 위에 앉은 점 — 링 두 겹이면 도넛처럼 흐려진다 */
+.tl-dot { position: absolute; left: -1px; top: 10px; width: 14px; height: 14px; border-radius: 50%;
+    background: #64748B; border: 4px solid #fff; box-sizing: border-box; }
+.tl-row.comp .tl-dot { background: var(--danger); }
+.tl-d { width: 34px; flex-shrink: 0; text-align: right; font-size: 12.5px; color: var(--ds-text-muted); font-variant-numeric: tabular-nums; }
+.tl-l { font-size: 14px; line-height: 1.55; color: var(--ds-text); }
+.tl-tag, .tl-cat { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px;
+    border-radius: 10px; margin-left: 7px; white-space: nowrap; }
+.tl-tag { color: var(--danger); background: #FEF2F2; }
+.tl-cat { color: var(--ds-accent); background: var(--ds-accent-soft); font-weight: 600; }
 
 /* 우측: 민원 */
 .record-complaint-form {
