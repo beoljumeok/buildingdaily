@@ -134,6 +134,7 @@ registerActions({
     viewLogInMoa: (el) => wl.viewLogInMoa(el.dataset.date),
     printTimeline: () => wl.printTimeline(),
     searchTimeline: (el) => wl.searchTimeline(el.dataset.q),
+    openRepeatTimeline: (el) => wl.openRepeatTimeline(el.dataset.q),
     hideElement: (el) => {
         const target = document.getElementById(el.dataset.target || '');
         if (target) target.style.display = 'none';
@@ -265,6 +266,7 @@ registerAction('changeTab', (el) => {
     // 오늘(간편) 탭 진입 시 피드·스레드 렌더
     if (tabId === 'tabToday') {
         today.onTodayTabEnter();
+        wl.refreshRepeatHints();   // 반복 이력 카드 — worklog가 계산해 state에 담고 피드를 다시 그린다
     }
     // 표준 관리일지(6b) 진입 시 그날 데이터로 채움
     if (tabId === 'tabStdLog') {

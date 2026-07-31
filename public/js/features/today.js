@@ -785,7 +785,19 @@ export function renderTodayFeed() {
         </div>`);
     }
 
-    // 4) 어제 일지 (logsData는 worklog 'logs' 구독이 채움 — 월 범위)
+    // 4) 몇 달째 반복되는 건 — 모아보기까지 안 들어가도 눈앞에 오게(관리단 보고·공사 근거).
+    //    worklog.refreshRepeatHints가 state에 채운다(순환 import 회피). 오늘 처리할 일이 아니라
+    //    참고 자료라 상단 'N건' 배지에는 넣지 않는다 — 매일 같은 게 떠서 배지가 무의미해진다.
+    const HINT_AXIS = { ho: '같은 호실', part: '같은 부위', vendor: '같은 업체' };
+    for (const h of (state.repeatHints || [])) {
+        cards.push(html`<div class="tdy-card tdy-card-tap" data-action="openRepeatTimeline" data-q="${h.key}">
+            <div class="tdy-tag"><span class="tdy-dot"></span>몇 달째 반복 <span class="tdy-tap-hint">· 누르면 지난 기록</span></div>
+            <div class="tdy-tt">${h.key}</div>
+            <div class="tdy-ds">${HINT_AXIS[h.kind] || ''} · ${h.months}개월간 ${h.hits}건</div>
+        </div>`);
+    }
+
+    // 5) 어제 일지 (logsData는 worklog 'logs' 구독이 채움 — 월 범위)
     const yesterday = shiftDateStr(getTodayStr(), -1);
     const ylog = (state.logsData || []).find(l => l.date === yesterday && (l.content || '').trim());
     if (ylog) {

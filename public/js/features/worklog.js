@@ -544,7 +544,7 @@ const TL_VENDOR = new RegExp(`([가-힣]{2,6})(?:${TL_VENDOR_SUF})(?!실|서|차
 const TL_VENDOR_TAIL = new RegExp(`(?:${TL_VENDOR_SUF})$`);
 const TL_MIN_HITS = 3, TL_MIN_MONTHS = 2;
 
-function timelineChips() {
+async function timelineChips() {
     if (!tlCache) return [];
     const src = [];
     tlCache.logs.forEach(d => (d.content || '').split('\n').forEach(raw => {
@@ -583,19 +583,29 @@ function timelineChips() {
     // 부위 축이 곧 공사 근거라 한 자리는 남겨 둔다.
     const CAP = { ho: 3, part: 2, vendor: 2 };
     const left = { ...CAP };
-    return [...bag.values()]
+    const picked = [...bag.values()]
         .filter(e => e.hits >= TL_MIN_HITS && e.months.size >= TL_MIN_MONTHS)
         .map(e => ({ key: e.key, kind: e.kind, hits: e.hits, months: e.months.size }))
         .sort((a, b) => (b.months * 10 + b.hits) - (a.months * 10 + a.hits))
         .filter(e => left[e.kind]-- > 0)
         .slice(0, 6);
+
+    // 위 숫자는 후보를 고르려고 정규식·사전으로 센 것이라 실제 검색(공백 AND)과 어긋난다
+    // ("하늘" 11 vs 12). 증거로 쓰는 숫자라 눌렀을 때 나오는 줄 수와 같아야 해서 같은 함수로 다시 센다.
+    // 후보 6개뿐이라 비용은 캐시 위 스캔 6회.
+    const exact = await Promise.all(picked.map(async e => {
+        const rows = await timelineRows(e.key);
+        if (!rows.length) return null;
+        return { ...e, hits: rows.length, months: new Set(rows.map(r => r.date.slice(0, 7))).size };
+    }));
+    return exact.filter(Boolean).sort((a, b) => (b.months * 10 + b.hits) - (a.months * 10 + a.hits));
 }
 
 async function renderTimelineChips(box) {
     state.timeline = null;
     try { await ensureTlCache(); } catch (e) { box.innerHTML = ''; return; }   // 조용히 접기 — 아래 목록은 멀쩡하다
     if ((document.getElementById('logSearchInput')?.value || '').trim().length >= 2) return;
-    const chips = timelineChips();
+    const chips = await timelineChips();
     if (!chips.length) { box.innerHTML = ''; return; }   // 기록이 얕은 신규 건물은 아예 안 띄운다
     box.innerHTML = html`<div class="tl-chips">
         <span class="tl-chips-lb">여러 달에 걸쳐 반복된 건</span>
@@ -610,6 +620,24 @@ function searchTimeline(q) {
     if (!i) return;
     i.value = q;
     i.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+// '오늘' 화면 카드용 — 모아보기까지 안 들어가도 반복 이력이 눈앞에 오게.
+// 순환 import 회피: today.js를 부르지 않고 state에 담아만 두면 renderTodayFeed가 읽는다
+// (worklog → today 단방향은 이미 있고, 역방향을 만들면 순환이 된다).
+export async function refreshRepeatHints() {
+    try { await ensureTlCache(); } catch (e) { return; }   // 조용히 — 오늘 화면의 다른 카드는 멀쩡하다
+    state.repeatHints = (await timelineChips()).slice(0, 2);       // 알림이 이미 많다 — 두 건까지만
+    renderTodayFeed();
+}
+
+// 그 카드 클릭 → 모아보기로 옮겨 가 그 말로 검색 (viewLogInMoa와 같은 패널 정리 절차)
+function openRepeatTimeline(q) {
+    document.querySelectorAll('#moaTabs .hub-tab').forEach(t => t.classList.toggle('on', t.dataset.mode === 'work'));
+    const w = document.getElementById('moaPaneWork'); if (w) w.style.display = '';
+    const c = document.getElementById('moaPaneComp'); if (c) c.style.display = 'none';
+    changeTab('tab3', document.querySelector('.sb6-item[data-tab="tab2"]'));
+    searchTimeline(q);
 }
 
 async function renderTimeline() {
@@ -693,4 +721,4 @@ td:first-child{width:78px;white-space:nowrap} td:nth-child(2){width:44px;text-al
 // complaints.js 가 dispatch 하는 `logs:refresh` 이벤트 수신 — 순환 import 회피용
 document.addEventListener('logs:refresh', () => renderLogsFiltered());
 
-export { checkExistingLog, refreshLogIfUntouched, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange, toggleJournalRecent, viewLogInMoa, printTimeline, searchTimeline };
+export { checkExistingLog, refreshLogIfUntouched, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange, toggleJournalRecent, viewLogInMoa, printTimeline, searchTimeline, openRepeatTimeline };

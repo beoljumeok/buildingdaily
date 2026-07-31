@@ -3,7 +3,7 @@ import { initTodayListeners, onTodayTabEnter } from './today.js';
 import { initComplaintTab } from './complaints.js';
 import { renderCalendar, loadEvents } from './calendar.js';
 import { clearAllSubscriptions } from '../subscriptions.js';
-import { loadLogs, checkExistingLog } from './worklog.js';
+import { loadLogs, checkExistingLog, refreshRepeatHints } from './worklog.js';
 import { loadApprovals } from './approvals.js';
 import { loadMeetings } from './meetings.js';
 import { state } from '../store.js';
@@ -222,6 +222,7 @@ async function doLogin() {
             initTodayListeners();
             // auth는 dom.changeTab을 직접 불러 main.js의 탭 진입 훅을 안 거친다 → 첫 화면 렌더 직접 호출
             onTodayTabEnter();
+            refreshRepeatHints();   // 반복 이력 카드 (main.js 탭 진입 훅과 같은 짝 — 여기 빠지면 첫 화면에만 안 뜬다)
         }
 
         errorEl.style.display = 'none';
