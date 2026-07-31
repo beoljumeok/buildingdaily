@@ -90,3 +90,5 @@ public-v2/
 Thumbs.db
 *.swp
 functions/kb/
+
+__pycache__/
