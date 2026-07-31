@@ -134,6 +134,18 @@ function authBlock(labelIcon, btnLabel) {
     <p id="loginError" style="color:#EF4444;font-size:13px;margin-top:10px;display:none;text-align:center;font-weight:600;"></p>`;
 }
 
+// 본사 관제뷰 진입 줄 — 현장 목록 아래에도, 현장이 하나뿐일 땐 사용자 카드 아래에도 붙는다
+function hqRow() {
+  return html`<div class="bld-row" style="margin-top:12px;flex-shrink:0;" data-action="loginHqEntry">
+      <div class="bld-thumb plain" style="background:#000;color:#93B4FF;border:none;">${html.raw(SVG.grid)}</div>
+      <div class="bld-main">
+        <div class="bld-name"><b>본사 관제뷰로 로그인</b></div>
+        <div class="bld-sub">여러 현장을 한 번에 통합 관제 · 관리자 로그인</div>
+      </div>
+      <span class="bld-chev">${html.raw(SVG.chev)}</span>
+    </div>`;
+}
+
 export function renderLogin() {
   const panel = document.getElementById('loginPanel');
   if (!panel) return;
@@ -142,16 +154,20 @@ export function renderLogin() {
   if (st.site) {
     const s = st.site;
     const isHq = s.control;
+    // 현장이 하나뿐이면 이 화면이 곧 첫 화면이다 — 돌아갈 목록이 없으니 '현장 변경'을 빼고,
+    // 대신 본사 관제뷰 줄을 여기에 붙인다(목록 화면에 있던 것).
+    const soleSite = SITES.length === 1 && !isHq;
     panel.innerHTML = html`
       <div class="user-pick-head">
         <span class="who">${s.name}</span>
         ${isHq ? html`<span class="bld-badge"><span class="dot"></span>HQ</span>` : kindChip(s.kind)}
-        <span class="back" data-action="loginBackSites">${isHq ? '뒤로' : '현장 변경'}</span>
+        ${soleSite ? '' : html`<span class="back" data-action="loginBackSites">${isHq ? '뒤로' : '현장 변경'}</span>`}
       </div>
       ${isHq ? html`<div class="demo-enter-note" style="background:#F1F5F9;border-color:#E2E8F0;color:#475569;">${html.raw(SVG.grid)} 위탁 본사 관리자 계정으로 로그인하면 담당 현장 전체가 보입니다</div>` : ''}
       <div class="login-field-label" style="margin-top:2px;">${isHq ? '관리자' : '사용자 선택'}</div>
       ${userCards(s.users)}
-      ${authBlock(isHq ? SVG.grid : SVG.lock, isHq ? '관제뷰 로그인' : '로그인')}`;
+      ${authBlock(isHq ? SVG.grid : SVG.lock, isHq ? '관제뷰 로그인' : '로그인')}
+      ${soleSite ? hqRow() : ''}`;
     // 첫 사용자 자동 선택(이메일 세팅) — 카드 안 눌러도 비번만 치면 되게
     window._selectedLoginEmail = s.users[st.uidx] ? s.users[st.uidx].email : '';
     return;
@@ -165,14 +181,7 @@ export function renderLogin() {
       <input type="text" id="loginSearch" placeholder="현장 이름 검색 (예: 한빛, 예시빌딩…)" value="${st.query}">
     </div>` : ''}
     <div class="site-list-scroll" id="loginSiteList">${siteListInner()}</div>
-    <div class="bld-row" style="margin-top:12px;flex-shrink:0;" data-action="loginHqEntry">
-      <div class="bld-thumb plain" style="background:#000;color:#93B4FF;border:none;">${html.raw(SVG.grid)}</div>
-      <div class="bld-main">
-        <div class="bld-name"><b>본사 관제뷰로 로그인</b></div>
-        <div class="bld-sub">여러 현장을 한 번에 통합 관제 · 관리자 로그인</div>
-      </div>
-      <span class="bld-chev">${html.raw(SVG.chev)}</span>
-    </div>`;
+    ${hqRow()}`;
 }
 
 // ── 액션 핸들러 (main.js에서 등록) ──
@@ -222,6 +231,9 @@ function focusPass() {
 export function initLoginMulti() {
   const panel = document.getElementById('loginPanel');
   if (!panel) return;
+  // 현장이 하나뿐이면 '현장 선택' 단계를 건너뛰고 바로 사용자 카드(회장·부회장·소장) — 기존 로그인 흐름.
+  // 1곳짜리 목록은 한 번 더 누르게 만들 뿐이고, 그 자체로 "다른 데도 있나?"를 묻게 한다.
+  if (SITES.length === 1) { st.site = SITES[0]; st.uidx = SITES[0].users.length - 1; }
   panel.addEventListener('input', (e) => {
     if (e.target && e.target.id === 'loginSearch') {
       st.query = e.target.value;
