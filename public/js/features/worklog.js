@@ -9,6 +9,7 @@ import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorag
 import { renderComplaintCard, splitComplaintContent } from './complaints.js';
 import { setSubscription } from '../subscriptions.js';
 import { renderTodayFeed } from './today.js';
+import { entryStart, entryDone } from '../usage.js';
 
 // ============================================
 // 업무일지 관련
@@ -105,6 +106,11 @@ async function saveWorkLog() {
             await aptCol("workLogs").add(logDataObj);
             uiAlert('새 일지가 저장되었습니다.');
         }
+
+        // 오늘 적기(챗)와 같은 잣대로 재려고 '늘어난 줄 수'로 나눈다 — 수정만 했으면 1건으로 센다
+        const before = (state.logLoadedContent || '').split(/\r?\n/).filter(l => l.trim()).length;
+        const after = content.split(/\r?\n/).filter(l => l.trim()).length;
+        entryDone('form', Math.max(1, after - before));
 
         document.getElementById('logContent').value = '';
         state.currentWorkPhotos = [];
@@ -729,5 +735,10 @@ td:first-child{width:78px;white-space:nowrap} td:nth-child(2){width:44px;text-al
 
 // complaints.js 가 dispatch 하는 `logs:refresh` 이벤트 수신 — 순환 import 회피용
 document.addEventListener('logs:refresh', () => renderLogsFiltered());
+
+// 업무 기록 폼도 같은 잣대로 잰다 — '오늘 적기'와 비교하려면 두 경로를 같은 방식으로 재야 한다.
+// 불러오기(checkExistingLog)로 채워지는 값은 input 이벤트를 안 내므로 사용자가 친 것만 잡힌다.
+const _logContent = document.getElementById('logContent');
+if (_logContent) _logContent.addEventListener('input', () => entryStart('form'));
 
 export { checkExistingLog, refreshLogIfUntouched, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange, toggleJournalRecent, viewLogInMoa, printTimeline, searchTimeline, openRepeatTimeline };

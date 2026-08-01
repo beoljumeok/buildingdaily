@@ -35,6 +35,7 @@ import * as hq from './features/hq.js';
 
 // 이벤트 위임 라우터 (HTML data-action → feature 핸들러로 라우팅)
 import { registerAction, registerActions, initDispatcher } from './dispatch.js';
+import * as usage from './usage.js';
 
 // Initialize state values that depend on imported functions.
 state.selectedDate = date.getTodayStr();
@@ -258,6 +259,7 @@ registerAction('changeTab', (el) => {
         tab4: 'tab6', tab8: 'tab6', tab5: 'tab6', tab7: 'tab6', tabMonthly: 'tab6' };
     if (!navItem && SB6_GROUP[tabId]) navItem = document.querySelector(`.sb6-item[data-tab="${SB6_GROUP[tabId]}"]`);
     dom.changeTab(tabId, navItem);
+    usage.tabEnter(tabId);   // 화면별 체류 시간 — 어느 기능이 실제로 쓰이는지
 
     // 월별 보고서 탭 진입 시 자동 로드 (이번 달 또는 마지막으로 본 달)
     if (tabId === 'tabMonthly') {
@@ -287,6 +289,10 @@ registerAction('changeTab', (el) => {
 });
 
 initDispatcher();
+
+// 탭 전환 없이 창을 떠날 때의 체류 시간 마감. visibilitychange가 pagehide보다 먼저·확실하다
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') usage.flushTab(); });
+window.addEventListener('pagehide', () => usage.flushTab());
 
 // ============================================
 // 13a~c: 라이브 문서 미리보기 — '문서 미리보기' 버튼 제거 대체

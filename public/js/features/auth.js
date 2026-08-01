@@ -15,6 +15,7 @@ import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsRe
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { clearAllDrafts } from './drafts.js';
 import { onHqEnter } from './hq.js';
+import * as usage from '../usage.js';
 
 // 로그인 화면 — 프로필 카드 선택 (한빛 카드 + 데모 카드 공용)
 function loginPickCard(el) {
@@ -223,6 +224,7 @@ async function doLogin() {
             // auth는 dom.changeTab을 직접 불러 main.js의 탭 진입 훅을 안 거친다 → 첫 화면 렌더 직접 호출
             onTodayTabEnter();
             refreshRepeatHints();   // 반복 이력 카드 (main.js 탭 진입 훅과 같은 짝 — 여기 빠지면 첫 화면에만 안 뜬다)
+            usage.tabEnter('tabToday');   // 착지 탭도 체류 계측에 포함 (auth는 main.js 훅을 안 거친다)
         }
 
         errorEl.style.display = 'none';

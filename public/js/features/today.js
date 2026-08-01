@@ -6,6 +6,7 @@
 // ============================================
 import { state } from '../store.js';
 import { aptCol, logChange } from '../api/firebase.js';
+import { entryStart, entryDone } from '../usage.js';
 import { html, escHtml, uiConfirm, uiToast } from '../utils/dom.js';
 import { getTodayStr } from '../utils/date.js';
 import { setSubscription } from '../subscriptions.js';
@@ -513,6 +514,7 @@ async function doSaveCore() {
                     .catch(e => console.error('설비 점검 영속화 실패(화면 표시는 유지):', e));
             }
             state.todayInspection = null;
+            entryDone('today', savedAnchors.length);   // 첫 타이핑 → 저장 완료까지 실제 걸린 시간
             state.todayMsgs.push({ role: 'saved', head: `${msg} 저장했어요.`, keys: savedAnchors.map(a => a.k) });
             uiToast('저장되었습니다.');
         } catch (e) {
@@ -866,4 +868,6 @@ if (_todayInput) {
         }
     });
     _todayInput.addEventListener('input', autoGrow);
+    // 첫 글자를 친 순간이 '기록 시작'. 저장 완료까지의 실시간을 잰다(AI 대기 포함 — 그게 실제 체감이다)
+    _todayInput.addEventListener('input', () => entryStart('today'));
 }
