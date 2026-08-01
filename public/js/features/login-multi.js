@@ -134,20 +134,6 @@ function authBlock(labelIcon, btnLabel) {
     <p id="loginError" style="color:#EF4444;font-size:13px;margin-top:10px;display:none;text-align:center;font-weight:600;"></p>`;
 }
 
-// 좌측 브랜드 문구도 토글을 따른다. 기본(index.html)은 실사용 문구 — 현장이 하나만 보이는데
-// "여러 현장을"이라고 적혀 있으면 회장님이 "여기 다른 건물도 있나?"를 묻게 되어 숨긴 의미가 없다.
-// 시연 때만 영업 문구로 바꾼다. 고정 문자열이라 사용자 입력이 섞이지 않는다(XSS 무관).
-const DEMO_BADGES = ['다현장 지원', '본사 관제뷰', '전자결재', '실시간 민원'];
-function applyBrandCopy() {
-  if (!SHOW_DEMO) return;   // 기본 문구는 마크업 그대로 — 흔한 경로에서 DOM을 안 건드린다
-  const h = document.querySelector('.brand-headline');
-  const d = document.querySelector('.brand-desc');
-  const b = document.querySelector('.brand-badges');
-  if (h) h.innerHTML = '여러 현장을<br>하나의 계정으로<br><em>한 화면에.</em>';
-  if (d) d.innerHTML = '현장 관리소장부터 위탁 본사 관제까지<br>이메일 입력 없이 카드로 바로 로그인';
-  if (b) b.innerHTML = DEMO_BADGES.map(t => `<div class="brand-badge"><div class="brand-badge-dot"></div>${t}</div>`).join('');
-}
-
 // 본사 관제뷰 진입 줄 — 현장 목록 아래에도, 현장이 하나뿐일 땐 사용자 카드 아래에도 붙는다
 function hqRow() {
   return html`<div class="bld-row" style="margin-top:12px;flex-shrink:0;" data-action="loginHqEntry">
@@ -248,7 +234,6 @@ export function initLoginMulti() {
   // 현장이 하나뿐이면 '현장 선택' 단계를 건너뛰고 바로 사용자 카드(회장·부회장·소장) — 기존 로그인 흐름.
   // 1곳짜리 목록은 한 번 더 누르게 만들 뿐이고, 그 자체로 "다른 데도 있나?"를 묻게 한다.
   if (SITES.length === 1) { st.site = SITES[0]; st.uidx = SITES[0].users.length - 1; }
-  applyBrandCopy();
   panel.addEventListener('input', (e) => {
     if (e.target && e.target.id === 'loginSearch') {
       st.query = e.target.value;
