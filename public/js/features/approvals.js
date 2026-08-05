@@ -198,7 +198,7 @@ function autoCreateMaintFromApprovals() {
         serverTimestamp: () => firebase.firestore.FieldValue.serverTimestamp(),
         since: MAINT_AUTOGEN_SINCE,
         tried: maintAutogenTried,
-        onCreated: (n) => uiToast(`결재 완료된 지출품의서 ${n}건을 보수 이력에 등록했습니다. 금액·업체·사진을 채워 주세요.`, 'info', 4000)
+        onCreated: (n) => uiToast(`결재가 끝난 지출품의서 ${n}건을 보수 이력에 미리 만들어 뒀어요. 시간 될 때 금액과 업체만 채워 주세요.`, 'info', 6000)
     }).catch(e => console.error('보수 이력 자동 생성 실패:', e));   // 결재함 렌더를 막지 않는다
 }
 

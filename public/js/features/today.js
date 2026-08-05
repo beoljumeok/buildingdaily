@@ -441,7 +441,11 @@ async function persistInspection(date, insp) {
         // 일지 줄 없이 점검만 있는 날 — 빈 content 문서 생성 (모아보기는 content 없는 문서를 걸러서 무해)
         await aptCol('workLogs').add({ date, content: '', workPhotos: [], tags: [], inspection: insp, timestamp: firebase.firestore.FieldValue.serverTimestamp() });
     } else {
-        await snap.docs[0].ref.update({ inspection: insp });
+        const doc0 = snap.docs[0];
+        // 점검도 표준일지(6b)에 인쇄되는 기록 — 같은 날 두 번째 점검 서술이 이전 결과를 덮기 전에
+        // 원본을 이력에 남긴다(일지 본문과 같은 기준). 내용이 같으면 logChange가 알아서 건너뛴다.
+        logChange(`workLogs/${doc0.id}`, JSON.stringify(doc0.data().inspection || ''), JSON.stringify(insp), { date, kind: '점검', op: 'update' });
+        await doc0.ref.update({ inspection: insp });
     }
 }
 
@@ -640,8 +644,8 @@ function applyDelete(a) {
                 lines.splice(idx, 1);
                 const rest = lines.join('\n');
                 if (rest.trim()) await doc.ref.update({ content: rest, timestamp: svNow() });
-                // 마지막 줄이어도 사진·태그가 있으면 문서는 남긴다 (동반 소실 방지)
-                else if ((data.workPhotos || []).length || (data.tags || []).length) await doc.ref.update({ content: '', timestamp: svNow() });
+                // 마지막 줄이어도 사진·태그·설비점검이 있으면 문서는 남긴다 (동반 소실 방지 — 점검은 표준일지에 인쇄되는 기록)
+                else if ((data.workPhotos || []).length || (data.tags || []).length || data.inspection) await doc.ref.update({ content: '', timestamp: svNow() });
                 else await doc.ref.delete();
             }
             a.deleted = true;
@@ -804,7 +808,7 @@ export function renderTodayFeed() {
     for (const h of (state.repeatHints || [])) {
         cards.push(html`<div class="tdy-card tdy-card-tap" data-action="openRepeatTimeline" data-q="${h.key}">
             <div class="tdy-tag"><span class="tdy-dot"></span>몇 달째 반복 <span class="tdy-tap-hint">· 누르면 지난 기록</span></div>
-            <div class="tdy-tt">${h.key}</div>
+            <div class="tdy-tt">${h.kind === 'vendor' && !h.key.endsWith('업체') ? h.key + ' 업체' : h.key}</div>
             <div class="tdy-ds">${HINT_AXIS[h.kind] || ''} · ${h.months}개월간 ${h.hits}건</div>
         </div>`);
     }

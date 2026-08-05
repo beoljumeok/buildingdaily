@@ -11,6 +11,7 @@
 //     "몇 건을 버리고 낸 평균인지" 보이게 한다. 표본이 충분해지면 원값 수집으로 승격.
 // ⚠ 외부 건물에 붙일 때는 수집 사실을 고지할 것. 지금은 자기 건물 1곳이라 해당 없음.
 import { aptCol } from './api/firebase.js';
+import { state } from './store.js';
 
 const MAX_SEC = 300;      // 5분 넘는 입력은 자리 비움으로 보고 버린다
 const MIN_TAB_SEC = 2;    // 스쳐 지나간 탭은 안 센다
@@ -25,6 +26,10 @@ const inc = (n) => firebase.firestore.FieldValue.increment(n);
 
 // 계측 때문에 앱이 죽으면 안 된다 — 전부 fire-and-forget
 function bump(fields) {
+    // officer(회장·부회장)는 규칙상 쓰기가 안 된다 — 시도 자체를 안 해서 탭 바꿀 때마다
+    // permission-denied가 콘솔에 쌓이는 걸 막는다(approvals.js의 role 게이트와 같은 취지).
+    // 로그인 전(role 미정)은 아래 catch가 처리한다.
+    if (state.currentUserRole && state.currentUserRole !== 'manager') return;
     try {
         aptCol('usage').doc(monthKey()).set(fields, { merge: true })
             .catch(e => console.error('사용 계측 기록 실패(무시됨):', e));

@@ -3034,7 +3034,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .tl-chip { display: inline-flex; align-items: baseline; gap: 6px; cursor: pointer;
     font-size: 13px; font-weight: 700; color: var(--ds-text);
     background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 6px 13px; }
-.tl-chip em { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--ds-text-muted); }
+.tl-chip em { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--ds-text-sub); }
 .tl-chip:hover { border-color: #94A3B8; background: #F8FAFC; }
 .tl-chip::before { content: ''; width: 7px; height: 7px; border-radius: 50%; align-self: center; }
 .tl-chip.ho::before { background: #3B82F6; }
@@ -3042,7 +3042,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .tl-chip.vendor::before { background: #10B981; }
 .tl-hd { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
 .tl-q { font-size: 16.5px; font-weight: 800; letter-spacing: -0.2px; }
-.tl-meta { font-size: 12.5px; color: var(--ds-text-muted); margin-top: 3px; }
+.tl-meta { font-size: 12.5px; color: var(--ds-text-sub); margin-top: 3px; }   /* '9건 · 3개월에 걸쳐'가 이 화면의 결론 — muted(2.6:1)면 제일 안 보인다 */
 .tl-meta b { color: var(--ds-accent); font-weight: 800; }
 .tl-print { margin-left: auto; flex-shrink: 0; height: 32px; padding: 0 15px; font-size: 12.5px; font-weight: 700;
     border-radius: 8px; background: #fff; color: var(--text-label); border: 1px solid var(--border); cursor: pointer; }
@@ -3061,9 +3061,9 @@ textarea { resize: vertical; line-height: 1.6; }
 .tl-dot { position: absolute; left: -1px; top: 10px; width: 14px; height: 14px; border-radius: 50%;
     background: #64748B; border: 4px solid #fff; box-sizing: border-box; }
 .tl-row.comp .tl-dot { background: var(--danger); }
-.tl-d { width: 34px; flex-shrink: 0; text-align: right; font-size: 12.5px; color: var(--ds-text-muted); font-variant-numeric: tabular-nums; }
-.tl-l { font-size: 14px; line-height: 1.55; color: var(--ds-text); }
-.tl-tag, .tl-cat { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px;
+.tl-d { width: 34px; flex-shrink: 0; text-align: right; font-size: 12.5px; color: var(--ds-text-sub); font-variant-numeric: tabular-nums; }
+.tl-l { font-size: 15px; line-height: 1.55; color: var(--ds-text); }   /* 아래 일지 카드 본문(15px)보다 작아 보이지 않게 */
+.tl-tag, .tl-cat { font-style: normal; font-size: 12px; font-weight: 700; padding: 1px 7px;
     border-radius: 10px; margin-left: 7px; white-space: nowrap; }
 .tl-tag { color: var(--danger); background: #FEF2F2; }
 .tl-cat { color: var(--ds-accent); background: var(--ds-accent-soft); font-weight: 600; }
@@ -4123,7 +4123,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* 급한 카드(진행 중 민원·임박 점검)는 좌측 빨강 보더 */
 .tdy-card:has(.tdy-dot.urgent) { border-left: 3px solid var(--danger); }
 .tdy-tt { font-size: 15px; font-weight: 800; color: var(--text-main); line-height: 1.4; }
-.tdy-ds { font-size: 12.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.45; }
+.tdy-ds { font-size: 12.5px; color: var(--ds-text-sub); margin-top: 3px; line-height: 1.45; }   /* '5개월간 6건'이 카드의 결론 — 노안 대비 확보 */
 .tdy-dday { float: right; color: var(--danger); font-size: 12.5px; font-weight: 800; margin-left: 8px; }
 .tdy-more {
     text-align: center; padding: 10px;

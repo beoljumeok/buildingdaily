@@ -219,7 +219,10 @@ function initDashboardListeners() {
         const mAmt = document.getElementById('maintMonthlyAmount');
         if (mAmt) mAmt.textContent = formatNumber(monthTotal) + '원';
         const mCnt = document.getElementById('maintMonthlyCount');
-        if (mCnt) mCnt.textContent = monthCount + '건';
+        // 자동 생성분(금액 미입력)이 섞이면 "5건 / 320,000원"처럼 건수와 합계가 어긋나 보인다
+        // — 소장이 이 숫자를 그대로 회장에게 말하는 자리라 몇 건이 빠진 합계인지 병기한다.
+        const noAmtCount = state.maintHistoryData.filter(d => d.autoFromApproval === true && !Number(d.amount) && d.date && d.date.startsWith(thisMonth)).length;
+        if (mCnt) mCnt.textContent = monthCount + '건' + (noAmtCount ? ` (금액 안 적은 ${noAmtCount}건 포함)` : '');
         renderMaintHistoryList();
         renderMaintVendorSummaryList();
         renderMaintCompanySuggestions();
@@ -908,9 +911,14 @@ function editMaintHistory(id) {
 }
 
 function deleteMaintHistory(id) {
-    // 확인 문구·체감 동작은 그대로. 결재에서 자동 생성된 항목만 내부적으로 툼스톤 처리해
-    // 다음 로그인에 되살아나지 않게 한다 (maintAutogen.removeMaintRecord 주석 참고).
-    uiConfirm('해당 보수 이력을 삭제하시겠습니까?', async () => {
+    // 결재에서 자동 생성된 항목만 내부적으로 툼스톤 처리해 다음 로그인에 되살아나지 않게
+    // 한다 (maintAutogen.removeMaintRecord 주석 참고). 자동 생성분은 "지워도 또 오겠지"라고
+    // 생각하고 지울 수 있어, 되돌아오지 않는다는 것만 확인 문구에서 미리 알린다.
+    const target = (state.maintHistoryData || []).find(d => d.id === id);
+    const confirmMsg = (target && target.autoFromApproval === true)
+        ? '결재에서 자동으로 만든 항목입니다.<br>지우면 다시 만들어지지 않습니다. 삭제할까요?'
+        : '해당 보수 이력을 삭제하시겠습니까?';
+    uiConfirm(confirmMsg, async () => {
         showLoading('삭제 중...');
         try {
             const maintCol = aptCol('maintHistory');

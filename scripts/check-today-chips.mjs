@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { state } from '../public/js/store.js';
 import { todayChipTexts, todayChipsHtml } from '../public/js/features/todayChips.js';
 
-const FIXED = ['오늘 시설물 점검 다 정상이야', '관리원이랑 전기 검침 했어', '업체 방문해서 점검하고 갔어'];
+const FIXED = ['오늘 시설물 점검 다 정상이야', '관리원이랑 전기 검침 했어'];   // '업체 방문해서…'는 UX 검토로 제거(무엇을·어디서가 없어 증거값 0)
 const dayStr = (delta) => {
     const d = new Date();
     d.setDate(d.getDate() + delta);
@@ -21,7 +21,7 @@ assert.deepEqual(todayChipTexts(), FIXED, '민원·점검 없으면 고정 칩�
 // ② 미해결 민원이 있으면 그 호수를 쓴 문장이 맨 앞에
 setup([{ id: '1', title: '707호 붙박이장 결로로 벽면 확인 요청', status: '처리중' }], []);
 let texts = todayChipTexts();
-assert.equal(texts[0], '707호 민원 처리했어', '민원의 호수가 칩 문구에 들어가야 한다');
+assert.equal(texts[0], '707호 다녀와서 조치했어', '민원의 호수가 칩 문구에 들어가야 한다');
 assert.deepEqual(texts.slice(1), FIXED, '나머지는 고정 칩');
 assert.ok(texts.length <= 4, '칩은 최대 4개');
 
@@ -45,7 +45,7 @@ assert.deepEqual(todayChipTexts(), FIXED, '이름이 길면 자르지 않고 생
 setup([{ id: '1', title: '203호 주차 등록 요청', status: '처리중' }], [{ name: '전기안전점검', date: dayStr(1) }]);
 texts = todayChipTexts();
 assert.equal(texts.length, 4);
-assert.deepEqual(texts.slice(0, 2), ['203호 민원 처리했어', '전기안전점검 업체에 일정 잡았어']);
+assert.deepEqual(texts.slice(0, 2), ['203호 다녀와서 조치했어', '전기안전점검 업체에 일정 잡았어']);
 
 // ③ XSS — 점검 이름은 사용자 입력이고 칩 문구·data-text 양쪽에 들어간다.
 //    ★페이로드는 SAFETY_NAME_MAX(14자) 안이어야 렌더 경로까지 도달한다. 길면 칩 자체가
@@ -66,7 +66,7 @@ assert.ok(markup.includes('&quot;'), '따옴표는 escape된 채로 들어가야
 // ③-c 민원 경로는 제목 본문을 아예 쓰지 않는다 — 뽑아 쓰는 건 호수 숫자뿐
 setup([{ id: '1', title: '<script>alert(1)</script> 302호 누수', status: '처리중' }], []);
 markup = todayChipsHtml(todayChipTexts());
-assert.ok(markup.includes('302호 민원 처리했어'), '호수는 읽어야 한다');
+assert.ok(markup.includes('302호 다녀와서 조치했어'), '호수는 읽어야 한다');
 assert.ok(!markup.includes('alert'), '민원 제목 본문은 칩 문구에 들어가지 않는다');
 
 // ③-d 칩이 없으면 빈 문자열 (빈 껍데기 줄 방지)

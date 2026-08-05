@@ -1,5 +1,5 @@
 import { state } from '../store.js';
-import { db, auth, storage, aptCol, logChange } from '../api/firebase.js';
+import { db, auth, storage, aptCol, logChange, getAptName } from '../api/firebase.js';
 import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -625,7 +625,7 @@ async function renderTimelineChips(box) {
     box.innerHTML = html`<div class="tl-chips">
         <span class="tl-chips-lb">여러 달에 걸쳐 반복된 건</span>
         ${chips.map(c => html`<button type="button" class="tl-chip ${c.kind}" data-action="searchTimeline" data-q="${c.key}">
-            ${c.key}<em>${c.hits}건 · ${c.months}개월</em></button>`)}
+            ${c.kind === 'vendor' && !c.key.endsWith('업체') ? c.key + ' 업체' : c.key}<em>${c.hits}건 · ${c.months}개월</em></button>`)}
     </div>`;
 }
 
@@ -673,15 +673,19 @@ async function renderTimeline() {
     }
     if (stale()) return;   // 그 사이 더 입력했으면 옛 결과로 덮지 않는다
     if (!rows.length) {
-        box.innerHTML = html`<div class="tl-card tl-msg">지난 1년 기록에 "${q}"은(는) 없어요.</div>`;
+        // "시설물 점검"처럼 정형구에 걸리는 검색어는 이 카드가 일부러 뺀 것 — "없어요"라고만
+        // 하면 일지에 멀쩡히 있는 줄이 없는 게 되어 면책 도구가 거짓말을 하게 된다.
+        box.innerHTML = TL_ROUTINE.test(q)
+            ? html`<div class="tl-card tl-msg">매일 반복되는 "건물 시설물 점검" 줄은 이 카드에서 빼고 있어요.<br>아래 이 달 목록에는 그대로 있어요.</div>`
+            : html`<div class="tl-card tl-msg">지난 1년 기록에 "${q}"은(는) 없어요.</div>`;
         state.timeline = null;
         return;
     }
 
     const span = rows.length > 1 ? `${rows[0].date} ~ ${rows[rows.length - 1].date}` : rows[0].date;
-    state.timeline = { q, rows, span };   // 인쇄용
     const nComp = rows.filter(r => r.kind === '민원').length;
     const months = new Set(rows.map(r => r.date.slice(0, 7))).size;
+    state.timeline = { q, rows, span, months, nComp };   // 인쇄용 — "몇 달에 걸쳐"가 이 자료의 논거라 종이에도 실어야 한다
 
     // 세로 레일 + 월 묶음. 표로 늘어놓으면 "몇 달에 걸쳐 반복됐다"가 안 읽힌다 — 그게 이 화면의 전부다.
     let lastMon = '', lastYear = '';
@@ -721,11 +725,11 @@ body{font-family:'Malgun Gothic','맑은 고딕',sans-serif;margin:0;color:#000}
 h1{font-size:15pt;margin:0 0 3px} .sub{font-size:9pt;color:#444;margin-bottom:10px}
 table{width:100%;border-collapse:collapse;font-size:10pt}
 th,td{border:1px solid #444;padding:4px 6px;vertical-align:top;line-height:1.45}
-th{background:#eee;font-weight:700}
+th{background:#eee;font-weight:700;border-bottom:2px solid #000}
 td:first-child{width:78px;white-space:nowrap} td:nth-child(2){width:44px;text-align:center}</style>
 </head><body><h1>${escHtml(t.q)} 관련 기록</h1>
-<div class="sub">${t.rows.length}건 · ${escHtml(t.span)} · 출력일 ${getTodayStr()}</div>
-<table><tr><th>날짜</th><th>구분</th><th>내용</th></tr>${trs}</table></body></html>`);
+<div class="sub">${escHtml(getAptName())} 관리사무소 · ${t.rows.length}건${t.months > 1 ? ` · ${t.months}개월에 걸쳐` : ''}${t.nComp ? ` (민원 ${t.nComp}건)` : ''} · ${escHtml(t.span)} · 출력일 ${getTodayStr()}</div>
+<table><thead><tr><th>날짜</th><th>구분</th><th>내용</th></tr></thead>${trs}</table></body></html>`);
     w.document.close();
     let printed = false;
     const go = () => { if (printed) return; printed = true; w.focus(); w.print(); };
