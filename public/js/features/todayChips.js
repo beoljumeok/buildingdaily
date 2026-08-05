@@ -108,7 +108,11 @@ export function renderTodayChips() {
 export function applyTodayChip(el) {
     const input = document.getElementById('todayInput');
     if (!input) return;
-    input.value = el.dataset.text || '';
+    // 이미 적던 글이 있으면 덮어쓰지 않고 다음 줄에 잇는다 — 칩은 todayMsgs가 빌 때만
+    // 뜨지만 '입력창에 타이핑 중'은 그 조건에 안 걸려서, 덮어쓰면 조용한 유실이 된다.
+    const cur = input.value.trim();
+    const text = el.dataset.text || '';
+    input.value = cur ? cur + '\n' + text : text;
     // today.js가 input 이벤트에 autoGrow와 entryStart를 걸어 뒀다. 직접 부르는 대신
     // 이벤트를 쏴서 재사용한다(칩을 누른 순간이 '기록 시작'이 맞다 — entryStart는 멱등).
     input.dispatchEvent(new Event('input', { bubbles: true }));

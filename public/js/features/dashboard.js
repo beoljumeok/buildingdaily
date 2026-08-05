@@ -700,6 +700,9 @@ function renderMaintHistoryList() {
         const isAuto = item.autoFromApproval === true;
         const companyLabel = (item.company || '').trim() || (isAuto ? '업체 미입력' : '자가 보수');
         const amountLabel = (isAuto && !Number(item.amount)) ? '금액 미입력' : formatNumber(item.amount || 0) + '원';
+        // 안내 박스는 아직 빈 칸이 남았을 때만. isAuto만 보면 소장이 다 채운 뒤에도 영원히 남는다
+        // (addMaintHistory의 update가 autoFromApproval을 지우지 않는다).
+        const isAutoNeedsFill = isAuto && (!Number(item.amount) || !(item.company || '').trim());
         const dateLabel = (item.date || '-').replace(/-/g, '.');
         const category = reasonTags.length ? reasonTags[0] : '기타';
 
@@ -733,7 +736,7 @@ function renderMaintHistoryList() {
                 <div style="font-size:13px; color:var(--ds-text-sub);">
                     ${vatLabel} · ${reasonTags.length ? reasonTags.join(' · ') : '선정 이유 없음'} · 메모: ${item.memo || '없음'}
                 </div>
-                ${isAuto ? html`<div style="margin-top:10px; padding:10px 12px; border-radius:8px; background:#EFF6FF; color:#1D4ED8; font-size:13px; line-height:1.6;">결재가 끝난 지출품의서를 보고 자동으로 만든 항목입니다.<br>위 ✎ 버튼을 눌러 금액·업체·작업 전후 사진을 채워 주세요.</div>` : ''}
+                ${isAutoNeedsFill ? html`<div style="margin-top:10px; padding:10px 12px; border-radius:8px; background:#EFF6FF; color:#1D4ED8; font-size:13px; line-height:1.6;">결재가 끝난 지출품의서를 보고 자동으로 만든 항목입니다.<br>위 ✎ 버튼을 눌러 금액·업체·작업 전후 사진을 채워 주세요.</div>` : ''}
                 ${(beforePhotos.length || afterPhotos.length) ? html`<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
                     <div>
                         <div style="font-size:12px; color:var(--ds-text-muted); margin-bottom:6px;">작업 전 사진 (${beforePhotos.length}장)</div>

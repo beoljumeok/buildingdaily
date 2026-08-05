@@ -164,7 +164,10 @@ export async function syncMaintFromApprovals(approvals, deps) {
         if (!data || !data.id || tried.has(data.id)) continue;
 
         if (!isMaintAutogenTarget(data, since)) {
-            tried.add(data.id);   // 대상이 아님이 확정된 건은 스냅샷마다 다시 보지 않는다
+            // ★여기서 tried에 넣으면 안 된다 — '아직 대기 중'도 이 분기로 들어온다.
+            // 넣으면 소장이 앱을 열어둔 채 회장이 승인해도 갱신된 스냅샷이 tried에 걸려
+            // 새로고침 전까지 영영 안 생긴다(실측 재현됨). 이 분기는 순수 메모리 판정이라
+            // 캐시가 벌어주는 것도 없다 — tried의 존재 이유는 아래 get() 중복 방지다.
             continue;
         }
 
