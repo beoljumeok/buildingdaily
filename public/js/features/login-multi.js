@@ -140,7 +140,7 @@ function hqRow() {
       <div class="bld-thumb plain" style="background:#000;color:#93B4FF;border:none;">${html.raw(SVG.grid)}</div>
       <div class="bld-main">
         <div class="bld-name"><b>본사 관제뷰로 로그인</b></div>
-        <div class="bld-sub">여러 현장을 한 번에 통합 관제 · 관리자 로그인</div>
+        <div class="bld-sub">본사 관리자용 · 관리소장님은 위 카드에서 로그인하세요</div>
       </div>
       <span class="bld-chev">${html.raw(SVG.chev)}</span>
     </div>`;
