@@ -3671,6 +3671,23 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-gate-btn.on { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 800; }
 .tdy6-insp-hd { font-size: 14px; font-weight: 800; color: var(--text-main); margin-bottom: 7px; }
 .tdy6-insp-foot { font-size: 12px; color: var(--text-muted); margin-top: 7px; }
+/* 추천 입력 칩 — 입력창 바로 위. 누르면 채우기만 하고 전송은 안 한다(todayChips.js).
+   5060대 사용자 기준: 터치 높이 38px, 글자 14px. 좁은 화면에서는 wrap으로 줄바꿈(가로 넘침 없음) */
+/* 배경은 스트림과 같은 #FAFBFC, border 없음 — .tdy6-inbar가 이미 위쪽 구분선을 갖고 있어서
+   여기에 또 그으면 줄이 두 개가 된다. 스트림 아래에 이어 붙은 것처럼 보이는 게 맞다. */
+.tdy6-sugs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 16px 12px; background: #FAFBFC; flex-shrink: 0; }
+.tdy6-sug-lbl { font-size: 12.5px; font-weight: 700; color: var(--text-muted); flex-shrink: 0; }
+/* flex-shrink:0 필수 — 아래 900px 블록에서 nowrap이 되면 라벨이 12px 폭으로 눌려
+   '이/렇/게/...' 한 글자씩 세로로 쌓인다(641~900px 구간, 창 반쪽·태블릿에서 실제로 발생) */
+.tdy6-sug { min-height: 38px; max-width: 100%; background: #F2F6FD; border: 1px solid #C7DBF7; border-radius: 19px; padding: 8px 14px; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--primary-text); font-family: inherit; text-align: left; white-space: normal; cursor: pointer; }
+.tdy6-sug:hover { background: #E4EEFC; border-color: var(--primary); }
+/* 폭이 좁아지면(창 반쪽·모바일) 칩이 한 줄에 하나씩 쌓여 4줄 184px까지 커진다 — 말풍선 영역이
+   그만큼 짜부라진다. 그 구간에서는 줄바꿈 대신 한 줄 가로 스크롤(52px 고정). 다음 칩이 살짝
+   걸쳐 보이는 게 '옆으로 더 있다'는 신호. 넓은 화면(그리드 1.6fr ≈ 700px)에서는 2줄이라 그대로 wrap. */
+@media (max-width: 900px) {
+    .tdy6-sugs { flex-wrap: nowrap; overflow-x: auto; }
+    .tdy6-sug { flex: 0 0 auto; white-space: nowrap; }
+}
 /* 하단 입력 — 2줄 높이, 자동 5줄까지 (연속 입력 대응) */
 .tdy6-inbar { display: flex; gap: 8px; align-items: flex-end; padding: 12px 14px; background: #fff; border-top: 1px solid var(--border); flex-shrink: 0; }
 .tdy6-inbar textarea { flex: 1; background: #F7F8FA; border: 1.5px solid var(--line-input); border-radius: 14px; padding: 13px 16px; font-size: 15.5px; font-family: inherit; line-height: 1.5; resize: none; outline: none; color: var(--text-main); min-height: 52px; max-height: 132px; }
@@ -4139,6 +4156,8 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     #tabToday[data-ttab="record"] .today-not { display: none; }
     #tabToday[data-ttab="notice"] .today-rec { display: none; }
     .today-chat, .today-feed { min-height: 0; } /* flex 안에서 내부 스크롤 허용 */
+    /* 추천 입력 칩: 폭이 아주 좁으면 라벨까지 넣을 자리가 없다. 칩만 남긴다(가로 스크롤은 위 900px 블록) */
+    .tdy6-sug-lbl { display: none; }
     /* 기록 하위탭은 입력창이 우하단에 있어 분쟁 FAB와 전송버튼이 겹친다 → 기록 화면에서만 FAB 숨김
        (알림 하위탭·다른 탭에선 FAB 유지) */
     body:has(#tabToday.tab-pane.active[data-ttab="record"]) #dspFab { display: none; }

@@ -136,6 +136,7 @@ registerActions({
     printTimeline: () => wl.printTimeline(),
     searchTimeline: (el) => wl.searchTimeline(el.dataset.q),
     openRepeatTimeline: (el) => wl.openRepeatTimeline(el.dataset.q),
+    applyTodayChip: (el) => today.applyTodayChip(el), // 오늘 적기 추천 칩 → 입력창 채우기(전송은 사용자가)
     hideElement: (el) => {
         const target = document.getElementById(el.dataset.target || '');
         if (target) target.style.display = 'none';

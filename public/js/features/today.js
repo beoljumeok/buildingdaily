@@ -11,6 +11,10 @@ import { html, escHtml, uiConfirm, uiToast } from '../utils/dom.js';
 import { getTodayStr } from '../utils/date.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText } from '../api/gemini.js';
+import { renderTodayChips } from './todayChips.js';
+// main.js의 import 블록을 건드리지 않으려고 여기서 재수출한다 — data-action 등록은
+// today.applyTodayChip으로 잡힌다(main.js에 이미 today 모듈이 import돼 있음).
+export { applyTodayChip } from './todayChips.js';
 
 state.todayMsgs = [];        // {role:'user'|'ai', content} | {role:'saved', head, keys} | {role:'choose', keys}
 state.todayDrafts = [];      // [{kind, summary, location, category, date}] — 한 입력이 여러 건일 수 있음
@@ -184,6 +188,7 @@ function renderThread() {
     // 오늘 N건 = 저장된 앵커 수
     const cnt = document.getElementById('todayHdCount');
     if (cnt) { const n = state.todayRecent.filter(a => !a.deleted).length; cnt.textContent = n ? `오늘 ${n}건` : ''; }
+    renderTodayChips(); // 첫 메시지가 들어오는 순간 칩이 사라진다
 }
 
 // ── 기록: 추출 ───────────────────────────────────
@@ -831,6 +836,7 @@ export function renderTodayFeed() {
     if (cnt) cnt.textContent = count > 0 ? `${count}건` : '';
     const dot = document.getElementById('todayNoticeDot');
     if (dot) dot.style.display = count > 0 ? '' : 'none';
+    renderTodayChips(); // 민원·점검 구독이 늦게 도착해도 칩이 상황을 반영하도록
 }
 
 // ── 탭/진입 ──────────────────────────────────────

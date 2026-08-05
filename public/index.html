@@ -237,6 +237,8 @@
                             <span class="tdy6-hd-link" data-action="changeTab" data-tab="tabStdLog">오늘 관리일지 보기 ›</span>
                         </div>
                         <div class="tdy6-stream" id="todayThread"></div>
+                        <!-- 추천 입력 칩 — 누르면 입력창을 채우기만 한다(자동 전송 안 함). js/features/todayChips.js -->
+                        <div class="tdy6-sugs" id="todaySuggest" style="display:none;"></div>
                         <div class="tdy6-inbar">
                             <textarea id="todayInput" rows="2" placeholder="무슨 일이 있었나요? 여러 건이면 줄을 나눠 한 번에 보내도 돼요"></textarea>
                             <button type="button" class="tdy6-send" id="todaySendBtn" data-action="sendTodayMsg">적기</button>
