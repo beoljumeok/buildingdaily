@@ -42,7 +42,12 @@ service cloud.firestore {
     //   한계: create는 열려 있어야 하므로 '없는 이력을 새로 넣는 것'은 못 막는다.
     //   진짜 무결성이 필요하면 Cloud Function 전용 쓰기로 옮기고 여기 create를 false로.
     match /apartments/{aptId}/history/{docId} {
-      allow create: if isStaff(aptId);
+      // by=자기 uid, at=서버시각 강제 — 없으면 staff가 남의 이름·과거 시각으로 위조 이력을
+      // 심을 수 있다(나중에 "수정됨(누가/언제)" 배지를 붙이는 순간 문제가 된다).
+      // 클라이언트(logChange)가 정확히 이 값을 쓰므로 회귀 없음.
+      allow create: if isStaff(aptId)
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time;
       allow update, delete: if false;
     }
 

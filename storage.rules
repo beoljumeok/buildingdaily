@@ -18,11 +18,18 @@ service firebase.storage {
       return request.auth != null
         && request.auth.token.aptId == aptId;
     }
+    // 소장(staff)만 — Firestore와 같은 분리(2026-06-22)를 Storage에도 적용
+    function isStaff(aptId) {
+      return isAptMember(aptId)
+        && request.auth.token.role == 'staff';
+    }
 
-    // 아파트 스코프 경로 — read/write 모두 허용
+    // 아파트 스코프 경로 — 읽기는 단지 멤버(결재자가 첨부 사진을 봐야 함), 쓰기는 소장만.
+    // ★write를 isAptMember로 두면 officer(회장·부회장)가 증거 사진을 쓰레기 파일로
+    //   덮어쓸 수 있다(실측: update ALLOW). 업로드 경로는 전부 소장 화면이라 회귀 없음.
     match /apartments/{aptId}/{allPaths=**} {
       allow read: if isAptMember(aptId);
-      allow write: if isAptMember(aptId)
+      allow write: if isStaff(aptId)
                    && request.resource.size < 20 * 1024 * 1024;
     }
 
