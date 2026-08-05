@@ -1,3 +1,8 @@
+/* 안드로이드 크롬의 글자 확대(접근성 설정)는 글자만 키우고 상자는 안 키워서 레이아웃이
+   깨진다 — 5060 실사용자 폰에서 실제 발생. 글자 확대는 앱의 가/가/가(zoom, 레이아웃째 확대)가
+   담당하므로 브라우저 자동 확대는 끈다. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
 /* ============================================
    한빛프라자 스마트 버틀러 - 스타일시트 v2
    사이드바 레이아웃 버전
@@ -3024,14 +3029,6 @@ textarea { resize: vertical; line-height: 1.6; }
 .record-recent-summary { flex: 1; font-size: 13px; color: var(--ds-text); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .record-recent-chip { font-size: 11px; color: var(--ds-accent); background: var(--ds-accent-soft); padding: 2px 7px; border-radius: 12px; white-space: nowrap; }
 
-/* 실사용자가 모바일로도 쓴다(2026-08 실확인) — 칩·인쇄 버튼 터치 영역을 권장 44px로.
-   데스크톱은 32~38px 유지(마우스는 정밀해서 낭비). */
-@media (max-width: 640px) {
-    .tl-chip { min-height: 44px; }
-    .tl-print { height: 40px; padding: 0 18px; }
-    .tdy6-sug { min-height: 44px; }
-}
-
 /* 단일 사건 타임라인 — 모아보기 검색어 2글자 이상일 때 목록 위에 뜨는 카드 (worklog.js renderTimeline)
    표가 아니라 세로 레일 + 월 묶음: "몇 달에 걸쳐 반복됐다"가 한눈에 보여야 소명 자료가 된다 */
 .tl-card { background: #fff; border: 1px solid var(--border); border-radius: 16px;
@@ -3652,7 +3649,11 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-hd-count { font-size: 13px; color: var(--text-muted); }
 .tdy6-hd-link { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--primary-text); cursor: pointer; }
 /* 스트림: 아래 정렬 — 최신이 항상 입력창 바로 위 */
-.tdy6-stream { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 12px 16px; background: #FAFBFC; }
+/* ★justify-content:flex-end 금지 — 내용이 넘치면 위쪽 초과분이 스크롤 '가능 영역'에서
+   아예 빠져(scrollHeight가 안 늘어남) 위로 올라갈 수 없게 된다(모바일 실사용 재현: 1,941px 유실).
+   짧을 때 아래 정렬은 첫 자식 margin-top:auto가 대신한다 — 스크롤은 정상 동작. */
+.tdy6-stream { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; background: #FAFBFC; }
+.tdy6-stream > :first-child { margin-top: auto; }
 .tdy6-empty { align-self: center; color: var(--text-muted); font-size: 15px; line-height: 1.7; text-align: center; padding: 10px 0; }
 /* M8: 새로고침 후 "저장된 게 맞나" 불안 — 저장분 확인 경로 안내 */
 .tdy6-empty-sub { font-size: 13px; color: var(--text-muted); }
@@ -4208,4 +4209,19 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     /* flex 컨테이너는 인쇄 페이지 분할이 안 됨(§4.9) — 블록 흐름으로 전환, 화면용 장식 제거 */
     .stdlog-doc { display: block !important; box-shadow: none !important; border: none !important; border-radius: 0; max-width: none; }
     .stdlog-doc .stdlog-sec { margin-top: 14px; }
+}
+
+/* ★모바일 보정 — 반드시 파일 '끝'에 둘 것. 같은 특이성은 나중 선언이 이기므로
+   중간에 두면 아래쪽 기본 규칙(.tl-chip 3055행 등)에 통째로 밀려 죽는다(2026-08-06 실측). */
+@media (max-width: 640px) {
+    .tl-chip { min-height: 44px; }
+    .tl-print { height: 40px; padding: 0 18px; }
+    .tdy6-sug { min-height: 44px; }
+    /* 오늘탭 상하 여백 압축(실사용자 지적 2026-08-06) — 812px 화면에서 첫 카드까지 92px을
+       여백이 먹고 있었다. 말풍선·알림 영역을 그만큼 돌려준다. */
+    /* #mainDashboard .tab-pane.active(1,2,0)가 이겨서 .active까지 붙여 동률+후순위로 이긴다 */
+    #tabToday.tab-pane.active { padding-top: 6px; }
+    .today-seg { margin-bottom: 6px; }
+    .today-feed { padding-top: 8px; }
+    .tdy6-hd { padding: 8px 16px; }
 }

@@ -91,6 +91,8 @@ function dateLabel(dateStr) {
 function renderThread() {
     const thread = document.getElementById('todayThread');
     if (!thread) return;
+    // 갱신 전에 판단해야 한다 — innerHTML을 갈고 나면 '읽던 위치'가 이미 사라져 있다
+    const nearBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
     // 10a 말풍선 문법: 내 말=오른쪽 파랑(원문 보존), AI=왼쪽 흰 풍선(저장 결과·칩·고치기)
     const parts = state.todayMsgs.map(m => {
         if (m.role === 'user') {
@@ -177,14 +179,15 @@ function renderThread() {
         </div>`);
     }
     if (state.todayBusy) parts.push(html`<div class="tdy6-ai tdy6-thinking">정리하는 중…</div>`);
-    thread.innerHTML = parts.length
-        ? html`${parts}`
-        : html`<div class="tdy6-empty">오늘 있었던 일을 말하듯 적어 주세요.<br>"어제 …"라고 하면 어제 일지로 들어갑니다.<br><span class="tdy6-empty-sub">이미 저장한 기록은 위의 [오늘 관리일지 보기]에서 확인돼요.</span></div>`;
+    // 빈 상태 안내문·placeholder는 뺐다(실사용자 요청 2026-08-06) — 몇 달 쓴 사용자에게 매일
+    // 보이는 설명문은 자리만 차지한다. 모바일에선 그 몇 줄이 말풍선 영역을 갉아먹는다.
+    thread.innerHTML = parts.length ? html`${parts}` : '';
 
     const btn = document.getElementById('todaySendBtn');
     if (btn) btn.disabled = state.todayBusy;
-    // 채팅방: 스트림 자체를 맨 아래로 (최신이 입력창 바로 위)
-    thread.scrollTop = thread.scrollHeight;
+    // 채팅방: 바닥 근처에 있었을 때만 맨 아래로. 위로 올려 읽는 중에 재렌더(저장 완료·구독)가
+    // 스크롤을 낚아채면 "위로 안 올라가는" 증상이 된다. 재렌더 직전 위치를 기준으로 판단.
+    if (nearBottom) thread.scrollTop = thread.scrollHeight;
     // 오늘 N건 = 저장된 앵커 수
     const cnt = document.getElementById('todayHdCount');
     if (cnt) { const n = state.todayRecent.filter(a => !a.deleted).length; cnt.textContent = n ? `오늘 ${n}건` : ''; }
