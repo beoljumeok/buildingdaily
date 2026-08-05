@@ -7,6 +7,7 @@ import { state } from '../store.js';
 import { aptCol } from '../api/firebase.js';
 import { html, escHtml, uiAlert, showLoading, hideLoading, openImageViewer } from '../utils/dom.js';
 import { formatNumber } from '../utils/date.js';
+import { isVisibleMaint } from './maintAutogen.js';
 
 // 보고서가 보고 있는 월 (YYYY-MM). 탭 진입 시 이번 달로 초기화.
 state.reportMonth = '';
@@ -77,7 +78,10 @@ async function loadMonthlyReport(monthStr) {
 
         const complaints = filterByMonth(complaintsSnap, monthStr);
         const worklogs = filterByMonth(worklogsSnap, monthStr);
-        const maint = filterByMonth(maintSnap, monthStr);
+        // 보수 이력만 툼스톤 제외 (dashMaint 구독과 별개의 읽기 경로라 여기서 따로 걸러야 한다).
+        // filterByMonth 자체는 민원·업무일지·회의록도 함께 쓰므로 건드리지 않는다.
+        // 이 한 줄이 요약 건수·보수 섹션·사진 갤러리·인쇄본(state.reportData)까지 전부 덮는다.
+        const maint = filterByMonth(maintSnap, monthStr).filter(isVisibleMaint);
         const meetings = filterByMonth(meetingsSnap, monthStr);
 
         // 결재 완료 지출 = approvals 중 (vpStatus=='승인' && presStatus=='승인') && rawData.expTitle 존재
