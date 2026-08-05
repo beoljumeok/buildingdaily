@@ -7,6 +7,7 @@ import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsRe
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { parseAccValue } from './meetings.js';
 import { setSubscription } from '../subscriptions.js';
+import { isVisibleMaint, removeMaintRecord } from './maintAutogen.js';
 
 // ============================================
 // 종합 현황판 / 법정 점검 / 보수 이력
@@ -201,6 +202,11 @@ function initDashboardListeners() {
 
         snap.forEach(doc => {
             const d = doc.data();
+            // 소장이 지운 자동 생성 항목(툼스톤)은 없는 것처럼 취급.
+            // 이 구독이 state.maintHistoryData 의 유일한 공급원이라, 여기 한 곳만 거르면
+            // 목록·이번달 합계·업체 자동완성·업체별 이력·업체 요약이 한꺼번에 걸러진다.
+            // ponytail: limit(50) 슬롯은 툼스톤도 차지한다. 삭제가 수십 건 쌓이면 limit 을 올릴 것.
+            if (!isVisibleMaint(d)) return;
             state.maintHistoryData.push({ id: doc.id, ...d });
             if (d.date && d.date.startsWith(thisMonth)) {
                 monthTotal += Number(d.amount) || 0;
@@ -689,7 +695,11 @@ function renderMaintHistoryList() {
         const afterPhotos = Array.isArray(item.afterPhotos) ? item.afterPhotos : [];
         const files = Array.isArray(item.files) ? item.files : [];
         const vatLabel = item.vatIncluded === false ? 'VAT 별도' : 'VAT 포함';
-        const companyLabel = (item.company || '').trim() || '자가 보수';
+        // 결재(지출품의서)에서 자동 등록된 항목 — 업체·금액이 비어 있는 게 정상이라
+        // '자가 보수'/'0원' 으로 보이면 사실과 다르게 읽힌다 → 미입력임을 그대로 표시.
+        const isAuto = item.autoFromApproval === true;
+        const companyLabel = (item.company || '').trim() || (isAuto ? '업체 미입력' : '자가 보수');
+        const amountLabel = (isAuto && !Number(item.amount)) ? '금액 미입력' : formatNumber(item.amount || 0) + '원';
         const dateLabel = (item.date || '-').replace(/-/g, '.');
         const category = reasonTags.length ? reasonTags[0] : '기타';
 
@@ -708,9 +718,9 @@ function renderMaintHistoryList() {
                 <div class="maint-row-date">${dateLabel}</div>
                 <div class="maint-row-info">
                     <div class="maint-row-name">${item.name || '보수 작업'}</div>
-                    <div class="maint-row-company">${companyLabel}</div>
+                    <div class="maint-row-company">${companyLabel}${isAuto ? html`<span style="margin-left:6px; padding:1px 6px; border-radius:5px; background:#EFF6FF; color:#1D4ED8; font-size:11px; font-weight:700;">결재 자동</span>` : ''}</div>
                 </div>
-                <div class="maint-row-amount">${formatNumber(item.amount || 0)}원</div>
+                <div class="maint-row-amount">${amountLabel}</div>
                 <div class="maint-row-cat">
                     <span class="maint-row-cat-chip">${category}</span>
                     <div class="maint-row-actions">
@@ -723,6 +733,7 @@ function renderMaintHistoryList() {
                 <div style="font-size:13px; color:var(--ds-text-sub);">
                     ${vatLabel} · ${reasonTags.length ? reasonTags.join(' · ') : '선정 이유 없음'} · 메모: ${item.memo || '없음'}
                 </div>
+                ${isAuto ? html`<div style="margin-top:10px; padding:10px 12px; border-radius:8px; background:#EFF6FF; color:#1D4ED8; font-size:13px; line-height:1.6;">결재가 끝난 지출품의서를 보고 자동으로 만든 항목입니다.<br>위 ✎ 버튼을 눌러 금액·업체·작업 전후 사진을 채워 주세요.</div>` : ''}
                 ${(beforePhotos.length || afterPhotos.length) ? html`<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
                     <div>
                         <div style="font-size:12px; color:var(--ds-text-muted); margin-bottom:6px;">작업 전 사진 (${beforePhotos.length}장)</div>
@@ -894,9 +905,17 @@ function editMaintHistory(id) {
 }
 
 function deleteMaintHistory(id) {
+    // 확인 문구·체감 동작은 그대로. 결재에서 자동 생성된 항목만 내부적으로 툼스톤 처리해
+    // 다음 로그인에 되살아나지 않게 한다 (maintAutogen.removeMaintRecord 주석 참고).
     uiConfirm('해당 보수 이력을 삭제하시겠습니까?', async () => {
         showLoading('삭제 중...');
-        try { await aptCol('maintHistory').doc(id).delete(); }
+        try {
+            const maintCol = aptCol('maintHistory');
+            await removeMaintRecord(id, {
+                docRef: (docId) => maintCol.doc(docId),
+                serverTimestamp: () => firebase.firestore.FieldValue.serverTimestamp()
+            });
+        }
         catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
     });
 }

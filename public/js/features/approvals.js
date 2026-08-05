@@ -8,6 +8,7 @@ import { base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhot
 import { restoreExpenseFromRawData } from './expenses.js';
 import { restoreDocFromRawData } from './docs.js';
 import { setSubscription } from '../subscriptions.js';
+import { syncMaintFromApprovals } from './maintAutogen.js';
 
 // ============================================
 // 결재 관련
@@ -170,7 +171,35 @@ function loadApprovals() {
         draftContainer.innerHTML = draftCards.length
             ? html`${draftCards}`
             : html`<p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 문서가 없습니다.</p>`;
+
+        // 최종 승인된 지출품의서 → 보수 이력 자동 생성 (아래 autoCreateMaintFromApprovals 주석 참고)
+        autoCreateMaintFromApprovals();
     }));
+}
+
+// ── 지출품의서 최종 승인 → 보수 이력 자동 생성 ────────────────────────────
+// 왜 여기(결재 목록 구독)이고 updateApprovalStatus(승인 클릭)가 아닌가:
+//   최종 승인 클릭은 부회장/회장(officer) 브라우저에서 일어나는데, firestore.rules 상
+//   maintHistory 쓰기는 isStaff(=소장)만 허용된다. 승인 시점에 만들려 하면 officer 세션에서는
+//   무조건 permission-denied 라 기능이 조용히 죽는다. 그래서 '소장 세션이 최종 승인된
+//   지출품의서를 관측한 시점'에 만든다. loadApprovals 구독은 로그인 직후 걸리므로(auth.js)
+//   소장이 앱을 열면 곧바로 채워지고, 열어둔 채라면 승인되는 즉시 채워진다.
+const MAINT_AUTOGEN_SINCE = new Date('2026-08-05T00:00:00+09:00');
+const maintAutogenTried = new Set();
+
+function autoCreateMaintFromApprovals() {
+    // 보안규칙상 maintHistory 를 쓸 수 있는 건 소장뿐 — 다른 역할에서는 시도조차 하지 않는다
+    // (officer 세션에서 돌리면 permission-denied 로그만 쌓인다).
+    if (state.currentUserRole !== 'manager') return;
+
+    const maintCol = aptCol('maintHistory');
+    syncMaintFromApprovals(state.approvalsData, {
+        docRef: (docId) => maintCol.doc(docId),
+        serverTimestamp: () => firebase.firestore.FieldValue.serverTimestamp(),
+        since: MAINT_AUTOGEN_SINCE,
+        tried: maintAutogenTried,
+        onCreated: (n) => uiToast(`결재 완료된 지출품의서 ${n}건을 보수 이력에 등록했습니다. 금액·업체·사진을 채워 주세요.`, 'info', 4000)
+    }).catch(e => console.error('보수 이력 자동 생성 실패:', e));   // 결재함 렌더를 막지 않는다
 }
 
 // 전자결재함 진행중/완료 탭 전환
