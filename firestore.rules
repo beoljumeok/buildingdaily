@@ -29,8 +29,21 @@ service cloud.firestore {
 
     // 쓰기 — 대부분 컬렉션은 staff(소장)만
     //   officer/viewer는 read-only (아래 approvals 예외 제외)
+    //   ★history 제외 — 규칙은 OR로 평가되므로 여기서 빼지 않으면
+    //     아래 append-only 규칙이 무력해진다(수정·삭제가 그대로 열린 채 남는다)
     match /apartments/{aptId}/{col}/{docId} {
-      allow write: if isStaff(aptId);
+      allow write: if isStaff(aptId) && col != 'history';
+    }
+
+    // history(기록 변경 이력) — append-only
+    //   타임라인·인쇄물을 분쟁 소명 자료로 쓰려면 "사후에 고쳐지지 않았다"를 보여야 한다.
+    //   남긴 뒤에 못 고치고 못 지워야 그 기록이 증거가 된다.
+    //   읽기는 위 {document=**} 규칙이 이미 단지 멤버에게 허용.
+    //   한계: create는 열려 있어야 하므로 '없는 이력을 새로 넣는 것'은 못 막는다.
+    //   진짜 무결성이 필요하면 Cloud Function 전용 쓰기로 옮기고 여기 create를 false로.
+    match /apartments/{aptId}/history/{docId} {
+      allow create: if isStaff(aptId);
+      allow update, delete: if false;
     }
 
     // approvals 예외 — officer는 결재 상태 3필드만 update 가능
