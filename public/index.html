@@ -255,20 +255,39 @@
             <div id="tabStdLog" class="tab-pane admin-only">
                 <div class="stdlog-bar">
                     <button type="button" class="stdlog-back" data-action="changeTab" data-tab="tabToday">‹ 오늘 적기</button>
-                    <span class="stdlog-note">소장님은 이 서식을 채우지 않습니다 · 검토·서명·PDF 인쇄만</span>
                     <!-- 날짜 이동 — 과거 일지도 같은 서식으로 (감사·증빙) -->
                     <button type="button" class="stdlog-back" data-action="shiftStdLog" data-delta="-1">‹ 전날</button>
                     <button type="button" class="stdlog-back" id="stdlogNextBtn" data-action="shiftStdLog" data-delta="1" style="visibility:hidden;">다음 ›</button>
+                    <!-- 날짜 바로가기 — 보험사가 "6월 9일 기록 주세요" 할 때 ‹전날을 59번 누르지 않도록 -->
+                    <input type="date" class="stdlog-jump" id="stdlogJump" aria-label="일지 날짜 선택">
                     <button type="button" class="stdlog-print" data-action="printStdLog">인쇄 · PDF</button>
                 </div>
                 <div class="stdlog-doc">
                     <div class="stdlog-title">관리일지</div>
-                    <div class="stdlog-meta"><div><b>현장</b> <span id="stdlogSite">—</span></div><div><b>일자</b> <span id="stdlogDate">—</span></div><div class="ml-auto"><b>작성</b> 관리소장 (인)</div></div>
-                    <div class="stdlog-sec"><div class="stdlog-h">① 시설물 점검</div><div class="stdlog-tbl" id="stdlogInsp"></div></div>
-                    <div class="stdlog-sec"><div class="stdlog-h">② 금일 실시 업무</div><div class="stdlog-box" id="stdlogWork">기재 없음</div></div>
+                    <!-- 날씨 — 누수·동파·정전은 기상과 직결된다. 보험 청구에서 그날의 강수·한파가 인과관계다.
+                         기상청 ASOS 자동(functions/weather.js). 못 받아오면 빈칸 — 추측으로 채우지 않는다. -->
+                    <div class="stdlog-meta"><div><b>현장</b> <span id="stdlogSite">—</span></div><div><b>일자</b> <span id="stdlogDate">—</span></div><div><b>날씨</b> <span id="stdlogWeather"></span></div><div class="ml-auto stdlog-signonly"><b>작성</b> 관리소장 (인)</div></div>
+                    <!-- 오늘 요약 — 사건이 없는 날에도 "무엇을 확인했고 이상이 없었다"가 첫 줄에서 성립해야 한다.
+                         기존 데이터 재구성이라 수기 부담 0. 블록 순서를 바꾸지 않고 같은 문제를 푼다. -->
+                    <div class="stdlog-summary"><div class="sl-sum-lab">오늘 요약<span>AI 자동</span></div><div class="sl-sum-grid" id="stdlogSummary"></div></div>
+                    <!-- ① 점검 표에 '근거 법령' 열 — 5설비가 각각 다른 법 소관임을 서식에 남긴다(모델 v3 §4-1).
+                         감사·분쟁 시 "법정 항목을 매일 봤다"가 서식 자체로 성립한다. -->
+                    <div class="stdlog-sec"><div class="stdlog-h">① 시설 점검</div><div class="stdlog-tbl" id="stdlogInsp"></div>
+                        <!-- "왜 하필 이 5개냐"의 답. 5설비는 각각 소관법이 다르면서(모델 v3 §4-1)
+                             동시에 건축물관리법 정기점검의 '기능 유지'·'화재안전' 항목에 통째로 포섭된다(§7-5-2). -->
+                        <div class="stdlog-foot">※ 위 6개 설비는 「건축물관리법」 정기점검(국토교통부 고시 제2020-361호)의 ‘기능 유지’ · ‘화재안전’ · ‘구조안전’ 항목에 대응합니다.</div></div>
+                    <div class="stdlog-sec"><div class="stdlog-h">② 금일 업무</div><div class="stdlog-box" id="stdlogWork">기재 없음</div></div>
                     <div class="stdlog-sec"><div class="stdlog-h">③ 민원 접수·처리</div><div class="stdlog-tbl" id="stdlogComp"></div></div>
-                    <div class="stdlog-sec"><div class="stdlog-h">④ 특이사항</div><div class="stdlog-box" id="stdlogNote">해당 없음</div></div>
-                    <div class="stdlog-sec"><div class="stdlog-h">⑤ 익일 예정 업무</div><div class="stdlog-box" id="stdlogPlan">기재 없음</div></div>
+                    <!-- ④ 지시·전달 — 유일하게 소장이 직접 쓰는 칸. 업체와의 통화는 ②에 들어가고
+                         여기는 '위(관리단·위탁사)에서 내려온 것'만. 통화는 채널이지 분류가 아니라서 방향으로 갈랐다. -->
+                    <div class="stdlog-sec"><div class="stdlog-h">④ 지시 · 전달 사항 <span class="stdlog-dim">관리단 · 위탁사에서 내려온 것</span></div>
+                        <textarea class="stdlog-input" id="stdlogDirective" rows="3" placeholder="예) 관리단 회장 — 옥상 배수로 8월 중 보수, 견적 3곳"></textarea></div>
+                    <div class="stdlog-sec"><div class="stdlog-h">⑤ 특이사항</div><div class="stdlog-box" id="stdlogNote">해당 없음</div></div>
+                    <!-- '익일'에서 '예정'으로 — 법정점검 기한은 내일에만 걸리지 않는다(D-12 등).
+                         모델 v1 6번도 '명일·차주 예정'이라 좁은 라벨이 내용과 어긋났다. -->
+                    <div class="stdlog-sec"><div class="stdlog-h">⑥ 예정 업무</div><div class="stdlog-box" id="stdlogPlan">기재 없음</div></div>
+                    <!-- 증빙 연계 — 분쟁·보험에서 힘을 쓰는 건 문장이 아니라 사진이다. 0건도 그대로 적는다. -->
+                    <div class="stdlog-evi" id="stdlogEvidence"></div>
                 </div>
             </div>
 

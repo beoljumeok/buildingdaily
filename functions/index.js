@@ -726,3 +726,8 @@ exports.geminiText = require("./gemini").geminiText;
 // 본사(HQ) 읽기 전용 뷰 — 규칙 변경 없이 함수가 유일 관문 (functions/hq.js)
 exports.hqSites = require("./hq").hqSites;
 exports.hqSiteData = require("./hq").hqSiteData;
+// 승강기 정기검사 만료일 → 법정점검 D-day 자동 등록 (functions/elevator.js)
+exports.syncElevatorCheckups = require("./elevator").syncElevatorCheckups;
+// 기상청 ASOS 일자료 → 관리일지 헤더 날씨 (functions/weather.js)
+//   누수·동파 보험 청구에서 그날의 강수·한파가 인과관계 근거가 된다.
+exports.getWeather = require("./weather").getWeather;

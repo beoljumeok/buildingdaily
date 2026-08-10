@@ -132,6 +132,7 @@ registerActions({
     loadPrevAcc: () => meet.loadPrevAccCarry(),
     shiftStdLog: (el) => stdlog.shiftStdLogDate(Number(el.dataset.delta || 0)),
     printStdLog: () => stdlog.printStdLog(),
+    toggleStdLogFacility: (el) => stdlog.toggleStdLogFacility(el),
     viewLogInMoa: (el) => wl.viewLogInMoa(el.dataset.date),
     printTimeline: () => wl.printTimeline(),
     searchTimeline: (el) => wl.searchTimeline(el.dataset.q),
@@ -400,6 +401,9 @@ function bindStaticEvents() {
     bind('maintAfterPhotos', 'change', (event) => dash.handleMaintPhotoFiles(event.currentTarget, 'after'));
     bind('maintCompany', 'input', () => dash.renderMaintVendorHistory());
     bind('logDate', 'change', () => wl.checkExistingLog());
+    // 표준일지 ④ 지시·전달 — 포커스 뗄 때만 저장(타이핑마다 쓰면 Firestore 쓰기 폭주)
+    bind('stdlogDirective', 'blur', (event) => stdlog.saveStdLogDirective(event.currentTarget));
+    bind('stdlogJump', 'change', (event) => { if (event.currentTarget.value) stdlog.onStdLogTabEnter(event.currentTarget.value); });
     // 하이픈 오버레이는 record.js 가 직접 textarea 에 input/scroll 리스너 등록
     rec.initHyphenOverlay();
     // 민원 status select 변경 위임 (동적으로 생성되는 select 대응)
