@@ -92,12 +92,32 @@ function previewExpDoc(silent) {
 
     const formattedDate = expDate.replace(/-/g, '.');
 
+    // display:block + margin — 인쇄 시 페이지 분할이 되도록(§4.9). flex 안에 두면 안 넘어간다.
     const photoImgs = state.currentExpPhotos.map(src =>
-        html`<img src="${src}" style="max-width:100%; border:1px solid #ddd; border-radius:8px;">`
+        html`<img src="${src}" style="display:block; max-width:100%; margin:0 auto 15px; border:1px solid #ddd; border-radius:8px;">`
     );
 
     const docHtml = html`
-        <div style="font-family:'Malgun Gothic','맑은 고딕',sans-serif; padding:20px;">
+        <style>
+            /* ★§4.9 — 인쇄될 문서에 display:flex 금지(페이지 분할이 안 돼 다음 장으로 못 넘어간다).
+               첨부 이미지는 쪼갤 수 없어서, 남은 자리에 안 들어가면 통째로 뒷장으로 밀리고
+               앞장이 텅 빈다(실사용자 지적 2026-08-07: 엑셀 사진이 뒤페이지로 — 실측 3쪽).
+               A4 10mm 여백 = 인쇄 높이 277mm. 화면용 여백(h2 30px·셀 12px·서명 30px)을
+               그대로 쓰면 머리표가 70mm를 먹어 사진이 그만큼 작아진다 — 지출품의서 첨부는
+               금액을 확인하는 증빙이라 '들어가기만' 하면 안 되고 읽혀야 한다.
+               인쇄 때만 머리표·서명을 압축해 사진에 195mm를 준다(화면 미리보기는 무변경).
+               195mm = 실측 경계값 — 200mm면 서명이 2쪽으로 밀린다(scripts/check-exp-print.mjs). */
+            @media print {
+                .exp-doc h2 { font-size: 20pt !important; margin: 0 0 8mm !important; }
+                .exp-doc table { margin-bottom: 4mm !important; }
+                .exp-doc table td { padding: 7px 10px !important; }
+                .exp-doc-attach-label { margin: 0 0 3mm !important; }
+                .exp-doc-attach img { max-height: 195mm; width: auto; max-width: 100%;
+                    margin: 0 auto !important; break-inside: avoid; page-break-inside: avoid; }
+                .exp-doc-sign { margin-top: 8mm !important; }
+            }
+        </style>
+        <div class="exp-doc" style="font-family:'Malgun Gothic','맑은 고딕',sans-serif; padding:20px;">
             <h2 style="text-align:center; margin-bottom:30px; font-size:24px;">지출품의서</h2>
             <table style="width:100%; border-collapse:collapse; margin-bottom:20px;">
                 <tr>
@@ -113,11 +133,11 @@ function previewExpDoc(silent) {
                     <td style="border:1px solid #ddd; padding:12px;">${nl2br(expNote)}</td>
                 </tr>` : ''}
             </table>
-            <p style="font-weight:bold; margin-bottom:15px;">첨부 파일</p>
-            <div style="display:flex; flex-direction:column; gap:15px; align-items:center;">
+            <p class="exp-doc-attach-label" style="font-weight:bold; margin-bottom:15px;">첨부 파일</p>
+            <div class="exp-doc-attach" style="text-align:center;">
                 ${photoImgs.length ? photoImgs : html`<div style="width:100%; padding:36px 0; text-align:center; color:#999; border:1.5px dashed #ddd; border-radius:8px;">첨부한 품의서가 여기 놓입니다</div>`}
             </div>
-            <p style="text-align:right; margin-top:30px; font-weight:bold;">${escHtml(getAptName())} 관리사무소</p>
+            <p class="exp-doc-sign" style="text-align:right; margin-top:30px; font-weight:bold;">${escHtml(getAptName())} 관리사무소</p>
         </div>
     `;
 

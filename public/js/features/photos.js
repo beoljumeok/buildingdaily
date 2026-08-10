@@ -190,8 +190,81 @@ function getPhotoArr(type) {
     return null;
 }
 
-// 드래그 재정렬 상태 (모듈 내부)
-let _dragType = null, _dragIdx = null;
+// ── 순서 변경: 포인터 기반(마우스·터치 공용) ──────────────────
+// 기존 HTML5 draggable은 터치에서 dragstart 자체가 안 뜬다 — 폰에서는 순서 변경이
+// 아예 불가능했다(실사용자 지적 2026-08-07). Pointer Events는 마우스·터치·펜이 한 경로다.
+// 문서(document)에 move/up을 걸어 두는 이유: 재정렬하면 renderPhotos가 DOM을 새로 그려
+// 타일 자신에 건 리스너가 사라지기 때문. 모듈 상태로 인덱스를 이어 간다.
+let _drag = null;   // {type, idx, x, y, moving, raf, lastY}
+const DRAG_START_PX = 8;    // 이만큼 움직여야 '끌기' — 그 전엔 탭(사진 크게 보기)
+const EDGE_PX = 70;         // 화면 위/아래 이 안으로 들어오면 자동 스크롤
+const EDGE_SPEED = 14;
+
+function dragTiles(type) {
+    return [...document.querySelectorAll('.photo-wrap')].filter(w => w.dataset.kind === type);
+}
+
+// 실제로 스크롤되는 조상을 찾는다. 이 앱은 window가 아니라 .main-content가 스크롤 주체라
+// window.scrollBy를 부르면 아무 일도 안 일어난다(2026-08-07 실측).
+function scrollParentOf(el) {
+    for (let p = el && el.parentElement; p; p = p.parentElement) {
+        const o = getComputedStyle(p).overflowY;
+        if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight + 4) return p;
+    }
+    return null;   // null = window
+}
+
+// 끌고 있는 동안 화면 끝에 닿으면 스크롤 — 손가락이 멈춰 있어도 굴러가야 하므로 rAF 루프.
+// "사진이 화면 밖에 있어서 못 옮긴다"가 실사용자 요청의 본체다.
+function edgeScrollLoop() {
+    if (!_drag || !_drag.moving) return;
+    const box = _drag.scroller;
+    const top = box ? box.getBoundingClientRect().top : 0;
+    const bottom = box ? box.getBoundingClientRect().bottom : window.innerHeight;
+    const y = _drag.lastY;
+    if (y < top + EDGE_PX) (box || window).scrollBy(0, -EDGE_SPEED);
+    else if (y > bottom - EDGE_PX) (box || window).scrollBy(0, EDGE_SPEED);
+    _drag.raf = requestAnimationFrame(edgeScrollLoop);
+}
+
+function onDragMove(e) {
+    if (!_drag) return;
+    _drag.lastY = e.clientY;
+    if (!_drag.moving) {
+        if (Math.abs(e.clientX - _drag.x) < DRAG_START_PX && Math.abs(e.clientY - _drag.y) < DRAG_START_PX) return;
+        _drag.moving = true;
+        document.body.style.userSelect = 'none';
+        _drag.raf = requestAnimationFrame(edgeScrollLoop);
+    }
+    e.preventDefault();   // 터치 스크롤이 끌기를 가로채지 않게
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const tile = under && under.closest ? under.closest('.photo-wrap') : null;
+    if (!tile || tile.dataset.kind !== _drag.type) return;
+    const to = Number(tile.dataset.idx);
+    if (Number.isNaN(to) || to === _drag.idx) return;
+    const a = getPhotoArr(_drag.type);
+    if (!a) return;
+    const [moved] = a.splice(_drag.idx, 1);
+    a.splice(to, 0, moved);
+    _drag.idx = to;
+    renderPhotos(_drag.type);          // 다시 그려도 문서에 건 리스너라 끌기가 안 끊긴다
+    const t2 = dragTiles(_drag.type)[to];
+    if (t2) t2.style.opacity = '0.45';
+}
+
+function onDragEnd() {
+    if (!_drag) return;
+    const wasMoving = _drag.moving;
+    if (_drag.raf) cancelAnimationFrame(_drag.raf);
+    document.removeEventListener('pointermove', onDragMove);
+    document.removeEventListener('pointerup', onDragEnd);
+    document.removeEventListener('pointercancel', onDragEnd);
+    document.body.style.userSelect = '';
+    dragTiles(_drag.type).forEach(w => { w.style.opacity = ''; });
+    _drag = null;
+    // 끌기 직후의 click 한 번만 삼킨다 — 안 그러면 손을 떼는 순간 사진 크게 보기가 열린다
+    if (wasMoving) document.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
+}
 
 function renderPhotos(type) {
     let container, arr;
@@ -206,8 +279,8 @@ function renderPhotos(type) {
     arr.forEach((src, idx) => {
         const wrap = document.createElement('div');
         wrap.className = 'photo-wrap';
-        wrap.draggable = true;          // 끌어서 순서 변경
-        wrap.style.cursor = 'grab';
+        wrap.dataset.kind = type;       // elementFromPoint로 끌어놓을 자리를 찾을 때 쓴다
+        wrap.dataset.idx = idx;
         wrap.innerHTML = html`
             <img src="${src}" data-action="openImageViewer" draggable="false">
             <button class="photo-remove" data-action="removePhoto" data-kind="${type}" data-idx="${idx}">✕</button>
@@ -216,33 +289,14 @@ function renderPhotos(type) {
                 <button data-action="movePhoto" data-kind="${type}" data-idx="${idx}" data-delta="1">▶</button>
             </div>
         `;
-        // ── 드래그 앤 드롭 재정렬 (◀▶ 버튼은 그대로 유지, 터치기기 대비) ──
-        wrap.addEventListener('dragstart', (e) => {
-            _dragType = type; _dragIdx = idx;
-            wrap.style.opacity = '0.4';
-            if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-        });
-        wrap.addEventListener('dragend', () => {
-            wrap.style.opacity = '';
-            _dragType = null; _dragIdx = null;
-            container.querySelectorAll('.photo-wrap').forEach(w => w.style.outline = '');
-        });
-        wrap.addEventListener('dragover', (e) => {
-            if (_dragType !== type) return;       // 같은 영역 안에서만
-            e.preventDefault();
-            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-            if (_dragIdx !== idx) wrap.style.outline = '2px dashed var(--primary)';
-        });
-        wrap.addEventListener('dragleave', () => { wrap.style.outline = ''; });
-        wrap.addEventListener('drop', (e) => {
-            e.preventDefault();
-            wrap.style.outline = '';
-            if (_dragType !== type || _dragIdx === null || _dragIdx === idx) return;
-            const a = getPhotoArr(type);
-            if (!a) return;
-            const [moved] = a.splice(_dragIdx, 1);
-            a.splice(idx, 0, moved);
-            renderPhotos(type);
+        // 끌어서 순서 변경 — ◀▶ 버튼은 그대로 둔다(끌기가 어려운 손을 위한 확실한 길)
+        wrap.addEventListener('pointerdown', (e) => {
+            if (e.button !== undefined && e.button !== 0) return;           // 오른쪽 클릭 제외
+            if (e.target.closest('button')) return;                          // ✕·◀▶ 는 원래 동작
+            _drag = { type, idx: Number(wrap.dataset.idx), x: e.clientX, y: e.clientY, lastY: e.clientY, moving: false, raf: 0, scroller: scrollParentOf(wrap) };
+            document.addEventListener('pointermove', onDragMove, { passive: false });
+            document.addEventListener('pointerup', onDragEnd);
+            document.addEventListener('pointercancel', onDragEnd);
         });
         container.appendChild(wrap);
     });
