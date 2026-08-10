@@ -71,4 +71,91 @@ const chipOk = (`${REAL.content} ${subjText(REAL.subjectMain)}`.match(/\d{3,4}�
 if (!chipOk) { console.log('FAIL 호수 칩 후보에 709호가 안 잡힘'); sfail++; }
 console.log(sfail ? `주체 정규화 ${sfail}건 실패` : `주체 정규화 전부 통과 (${subjCases.length + 1}건)`);
 
-process.exit(fail + sfail ? 1 : 0);
+// ── ③ 부위×증상 칩 (TL_PLACES × TL_ISSUES) ──────────────────
+// '이상'을 증상 어휘에 넣으면서 "이상 없음"이 정반대로 뒤집히는 위험이 생겼다.
+// 설비명(급배수·냉난방·소방)도 부위 어휘에 편입 — 반복 카드에서 통째로 누락되던 것.
+const PLACES = ['옥상', '지하', '주차장', '복도', '계단', '화장실', '기계실', '전기실', '보도블럭',
+    '외벽', '저수조', '물탱크', '펌프', '승강기', '정화조', '휴게실', '옥탑', '창고', '배관',
+    '급배수', '냉난방', '소방', '수전'];
+const ISSUES = ['누수', '결로', '크랙', '균열', '파손', '고장', '막힘', '오작동', '정전',
+    '소음', '악취', '침수', '빗물', '곰팡이', '에러', '누전', '이상'];
+const NEG = /^\s*(?:없|무|아님|아닙)/;
+const hasIssue = (line, issue) => {
+    for (let at = line.indexOf(issue); at >= 0; at = line.indexOf(issue, at + 1)) {
+        if (!NEG.test(line.slice(at + issue.length))) return true;
+    }
+    return false;
+};
+const parts = (line) => {
+    const out = new Set();
+    for (const p of PLACES) { if (!line.includes(p)) continue;
+        for (const i of ISSUES) if (hasIssue(line, i)) out.add(`${p} ${i}`); }
+    return [...out].sort();
+};
+const partCases = [
+    // ★부정 가드 — 이게 뚫리면 '정상' 기록이 고장 신호로 뒤집힌다
+    ['승강기 이상 없음', []],
+    ['승강기 이상무', []],
+    ['건물 시설물 점검 이상 없음', []],
+    ['냉난방 이상 없습니다', []],
+    // 새로 잡혀야 하는 것 — 설비명 + '이상'
+    ['냉난방 이상 발생', ['냉난방 이상']],
+    ['승강기 이상 있어 업체 불렀음', ['승강기 이상']],
+    ['급배수 이상, 펌프 인버터 에러', ['급배수 에러', '급배수 이상', '펌프 에러', '펌프 이상']],
+    // 한 줄에 부정과 긍정이 섞이면 긍정이 이긴다
+    ['소방 이상 없고 승강기 이상 있음', ['소방 이상', '승강기 이상']],
+    // 기존 동작 회귀 — 어휘를 늘려도 그대로여야 한다
+    ['배수 펌프업체 방문 압력 에러 체크', ['펌프 에러']],
+    ['옥상 누수 보수', ['옥상 누수']],
+    ['2층 셔터 고장남', []],   // 부위 어휘 없음
+];
+let pfail = 0;
+for (const [line, want] of partCases) {
+    const got = parts(line);
+    if (JSON.stringify(got) !== JSON.stringify([...want].sort())) {
+        console.log(`FAIL 부위×증상 "${line}"\n  → ${JSON.stringify(got)}, 기대 ${JSON.stringify(want)}`);
+        pfail++;
+    }
+}
+console.log(pfail ? `부위×증상 ${pfail}건 실패` : `부위×증상 전부 통과 (${partCases.length}건)`);
+
+// ── ④ 칩 선정 — 축 상한 + 부위 중복 제거 ─────────────────
+// '이상' 편입 후 "펌프 에러"/"펌프 이상"이 같은 사건에서 같이 생긴다. 둘이 부위 2칸을
+// 다 먹으면 "옥상 누수"가 밀려나 공사 근거가 사라진다 → 한 부위당 한 칩.
+const CAP = { ho: 3, part: 2, vendor: 2 };
+function pickChips(cands) {
+    const left = { ...CAP };
+    const seenPlace = new Set();
+    return cands
+        .sort((a, b) => (b.months * 10 + b.hits) - (a.months * 10 + a.hits))
+        .filter(e => {
+            if (e.kind === 'part') {
+                const place = e.key.split(' ')[0];
+                if (seenPlace.has(place)) return false;
+                seenPlace.add(place);
+            }
+            return left[e.kind]-- > 0;
+        })
+        .slice(0, 6)
+        .map(e => e.key);
+}
+const P = (key, months, hits) => ({ key, kind: 'part', months, hits });
+const pickCases = [
+    [[P('펌프 에러', 4, 9), P('펌프 이상', 4, 8), P('옥상 누수', 3, 5)],
+     ['펌프 에러', '옥상 누수'], '같은 부위 중복 제거 → 다른 부위가 자리를 지킨다'],
+    [[P('펌프 이상', 5, 9), P('펌프 에러', 4, 8)],
+     ['펌프 이상'], '한 부위만 있으면 강한 것 하나만'],
+    [[P('옥상 누수', 4, 9), P('외벽 크랙', 3, 6), P('배관 막힘', 3, 5)],
+     ['옥상 누수', '외벽 크랙'], '서로 다른 부위는 상한(2)까지'],
+];
+let kfail = 0;
+for (const [cands, want, why] of pickCases) {
+    const got = pickChips(cands.map(c => ({ ...c })));
+    if (JSON.stringify(got) !== JSON.stringify(want)) {
+        console.log(`FAIL 칩선정 [${why}]\n  → ${JSON.stringify(got)}, 기대 ${JSON.stringify(want)}`);
+        kfail++;
+    }
+}
+console.log(kfail ? `칩 선정 ${kfail}건 실패` : `칩 선정 전부 통과 (${pickCases.length}건)`);
+
+process.exit(fail + sfail + pfail + kfail ? 1 : 0);

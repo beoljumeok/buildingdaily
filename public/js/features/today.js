@@ -5,10 +5,10 @@
 //   저장 스키마는 기존 화면과 동일 (workLogs 날짜당 1문서 + 줄 append / complaints add)
 // ============================================
 import { state } from '../store.js';
-import { aptCol, logChange } from '../api/firebase.js';
+import { aptCol, logChange, auth } from '../api/firebase.js';
 import { entryStart, entryDone } from '../usage.js';
 import { html, escHtml, uiConfirm, uiToast } from '../utils/dom.js';
-import { getTodayStr } from '../utils/date.js';
+import { getTodayStr, fetchWithTimeout } from '../utils/date.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText } from '../api/gemini.js';
 import { renderTodayChips } from './todayChips.js';
@@ -216,6 +216,7 @@ async function extractDraft(text) {
 - summary를 명사 사슬로 압축하지 말 것: "~로 인한"·"~관련"으로 명사를 이어 붙이지 말고 조사로 풀어 쓰고, 사건과 조치가 같이 있으면 쉼표로 구분. 예: "변압기 점검으로 인한 전원 차단 관련 민원 접수 및 방문 내용 전달"(나쁨) → "변압기 점검으로 전원 차단됐다는 민원 접수, 세대 방문해 조치 내용 안내"(좋음).
 - 다듬되 뜻은 바꾸지 말 것: 원문에 없는 사실을 만들어 넣지 말 것. 목적어가 빠진 서술은 대상을 지어내지 말고 원문 표현 그대로 둘 것(예: "일단 잠가놓고"는 무엇을 잠갔는지 원문에 없으므로 "출입문 잠금"처럼 채우지 말고 "잠금 조치"로). 특히 여러 뜻으로 읽히는 구절은 한쪽으로 확정하지 말고 그 구절만 원문 표현 그대로 둘 것. 예: "소유주와 세입자 관리비 미납건으로 통화했어"는 통화 상대가 소유주 한쪽인지 둘 다인지 원문이 애매하므로 "소유주 및 세입자 대상 통화"로 확정하지 말고 "소유주와 세입자 관리비 미납건 통화 완료"처럼 애매함을 유지하고, 그 항목의 ask에 "통화 상대가 소유주 한 분인가요, 세입자도 포함인가요?"처럼 짧은 확인 질문을 넣어라. 뜻이 분명한 항목은 ask를 반드시 빈문자열로(사소한 것까지 묻지 말 것).
 - 애매하면 나누지 말고 한 건으로 둘 것(과하게 쪼개지 말 것). 수정/삭제인지 애매하면 "add"로 둘 것(기록이 남는 쪽이 안전).
+- 감정·평가 표현은 사실로 바꿔 적을 것: 일지는 보험사·분쟁에 제출될 수 있는 증빙이라 감정이 남으면 불리하게 쓰인다. 상대를 탓하거나 화를 표현한 말은 무슨 일이 있었는지로 환원하라(예: "자꾸 안 와서 한소리 했어" → "요청분 미이행 확인, 방문 재요청"). 단 사실 자체는 지우지 말 것 — 미이행·지연·거부는 그대로 남긴다.
 - ★설비(승강기·소방·급배수·전기·냉난방)의 상태(정상/이상)를 말했으면 op:add 응답에 반드시 "inspection":[{"facility":"승강기|소방|급배수|전기|냉난방 중 하나","status":"정상"|"이상","note":"이상일 때만 짧게, 정상이면 빈문자열"}] 을 함께 넣어라. 판단 순서:
   ① "전부 정상", "다 이상없음"처럼 전체가 정상이라고 말했으면 → 다섯 설비 모두 넣되, 따로 이상을 말한 설비만 "이상"으로.
   ② 특정 설비의 상태만 말했으면 → 그 설비만 넣는다(예: "소방 수신반 이상 없음" → 소방 하나).
@@ -855,6 +856,27 @@ export function setTodayTab(el) {
         b.classList.toggle('on', b.dataset.ttab === pane.dataset.ttab));
 }
 
+// 승강기 정기검사 만료일을 legalCheckups에 채워 넣는다(functions/elevator.js).
+// 서버가 3일 간격으로 스스로 걸러내므로 클라는 탭 들어올 때 그냥 부르면 된다.
+// 실패해도 조용히 넘어간다 — 이건 '있으면 좋은' 자동 채움이지 화면이 죽을 이유가 아니다(§4.11).
+// 갱신되면 onSnapshot 구독이 알아서 알림 카드를 다시 그린다.
+let elevatorSyncTried = false;
+async function syncElevatorCheckups() {
+    if (elevatorSyncTried) return;
+    elevatorSyncTried = true;
+    try {
+        const user = auth.currentUser;
+        if (!user) return;
+        const token = await user.getIdToken();
+        await fetchWithTimeout('https://us-central1-buildingdaily-app.cloudfunctions.net/syncElevatorCheckups', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        }, 63000); // 서버 timeoutSeconds(60)보다 크게 — api/gemini.js와 같은 이유
+    } catch (e) {
+        console.error('승강기 검사일 동기화 건너뜀:', e);
+    }
+}
+
 export function onTodayTabEnter() {
     const hd = document.getElementById('todayHdDate');
     if (hd) {
@@ -863,6 +885,7 @@ export function onTodayTabEnter() {
     }
     renderTodayFeed();
     renderThread();
+    syncElevatorCheckups();
 }
 
 // ── 입력창 (Enter=전송, 한글 IME 조합 무시 — dispute.js와 동일 패턴) ──

@@ -543,10 +543,24 @@ async function timelineRows(q) {
 // 빈 검색창은 아무것도 알려주지 않는다 — 3개월 전 일은 기억나지 않는다.
 // "많이"가 아니라 "여러 달에 걸쳐" 반복된 것만 띄운다: 재발이라야 공사·소명 근거가 된다.
 // 축 셋 — 호실(누가 불편했나) · 부위(어디가 문제인가) · 업체(돈이 나갔거나 나갈 예정이다).
+// 설비 점검 5종(승강기·소방·급배수·전기·냉난방) 중 급배수·냉난방·소방이 빠져 있어
+// "냉난방 이상"류가 반복 카드에서 통째로 누락됐다. 설비명을 부위 어휘로 편입해 메운다.
 const TL_PLACES = ['옥상', '지하', '주차장', '복도', '계단', '화장실', '기계실', '전기실', '보도블럭',
-    '외벽', '저수조', '물탱크', '펌프', '승강기', '정화조', '휴게실', '옥탑', '창고', '배관'];
+    '외벽', '저수조', '물탱크', '펌프', '승강기', '정화조', '휴게실', '옥탑', '창고', '배관',
+    '급배수', '냉난방', '소방', '수전'];
+// '이상'은 현장에서 가장 흔한 서술어인데 빠져 있었다. 단 "이상 없음"이 정반대 뜻이라
+// 단순 includes로 넣으면 정상 기록이 고장 신호로 뒤집힌다 → hasIssue의 부정 가드와 한 쌍.
 const TL_ISSUES = ['누수', '결로', '크랙', '균열', '파손', '고장', '막힘', '오작동', '정전',
-    '소음', '악취', '침수', '빗물', '곰팡이', '에러', '누전'];
+    '소음', '악취', '침수', '빗물', '곰팡이', '에러', '누전', '이상'];
+// "승강기 이상 없음"·"누수 이상무"를 신호로 오독하지 않게 증상어 바로 뒤의 부정을 본다.
+// 한 줄에 여러 번 나오면 부정 아닌 출현이 하나라도 있어야 참("이상 없고 급배수 이상" → 참).
+const TL_NEG = /^\s*(?:없|무|아님|아닙)/;
+const hasIssue = (line, issue) => {
+    for (let at = line.indexOf(issue); at >= 0; at = line.indexOf(issue, at + 1)) {
+        if (!TL_NEG.test(line.slice(at + issue.length))) return true;
+    }
+    return false;
+};
 // 상호 앞부분만 뽑는다 — "하늘방수"/"하늘 방수" 표기가 갈려서 짧은 핵심어라야 둘 다 잡힌다.
 // 뒤에 조사가 붙는 건 정상이므로 막지 않고("하늘방수와"), 다른 낱말이 되는 접미만 제외한다
 // (전기실·소방서·전기차·소방법…). 띄어쓴 "지하 전기"는 접미 앞 공백 불허로 걸러진다.
@@ -580,7 +594,7 @@ async function timelineChips() {
         new Set(line.match(/\d{3,4}호/g) || []).forEach(h => add(h, 'ho', mon));
         for (const p of TL_PLACES) {
             if (!line.includes(p)) continue;
-            for (const i of TL_ISSUES) if (line.includes(i)) add(`${p} ${i}`, 'part', mon);
+            for (const i of TL_ISSUES) if (hasIssue(line, i)) add(`${p} ${i}`, 'part', mon);
         }
         TL_VENDOR.lastIndex = 0;
         const seen = new Set();
@@ -598,11 +612,22 @@ async function timelineChips() {
     // 부위 축이 곧 공사 근거라 한 자리는 남겨 둔다.
     const CAP = { ho: 3, part: 2, vendor: 2 };
     const left = { ...CAP };
+    // 부위 축은 한 부위당 한 칩만. '이상'을 증상 어휘에 넣은 뒤로 "펌프 에러"와 "펌프 이상"이
+    // 같은 사건에서 나란히 생기는데, 그 둘이 두 칸을 다 먹으면 "옥상 누수" 같은 다른 부위가
+    // 밀려난다(위 CAP 주석의 의도가 깨짐). 점수가 높은 쪽만 남긴다 — 정렬 후라 먼저 온 것이 강한 쪽.
+    const seenPlace = new Set();
     const picked = [...bag.values()]
         .filter(e => e.hits >= TL_MIN_HITS && e.months.size >= TL_MIN_MONTHS)
         .map(e => ({ key: e.key, kind: e.kind, hits: e.hits, months: e.months.size }))
         .sort((a, b) => (b.months * 10 + b.hits) - (a.months * 10 + a.hits))
-        .filter(e => left[e.kind]-- > 0)
+        .filter(e => {
+            if (e.kind === 'part') {
+                const place = e.key.split(' ')[0];
+                if (seenPlace.has(place)) return false;   // 칸을 소모하지 않고 건너뛴다
+                seenPlace.add(place);
+            }
+            return left[e.kind]-- > 0;
+        })
         .slice(0, 6);
 
     // 위 숫자는 후보를 고르려고 정규식·사전으로 센 것이라 실제 검색(공백 AND)과 어긋난다
