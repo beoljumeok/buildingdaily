@@ -1,0 +1,138 @@
+// 간편기록 추출 — 실모델 검증 (운영 가이드 §4.14가 요구하는 케이스)
+//
+//   GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/check-extract-live.mjs
+//
+// 왜 필요한가: check-extract-shapes / check-inspection-allok은 **파서·정규식**만 본다.
+//   프롬프트를 한 절만 건드려도 설비 추출이 무너지는 브리틀함이 실측됐으므로(§4.14, 7라운드),
+//   프롬프트 수정 시엔 실제 모델 응답까지 확인해야 한다.
+//
+// 프롬프트는 today.js 원문에서 **직접 잘라 쓴다** — 사본을 두면 조용히 어긋난다.
+// 모델은 functions/gemini.js의 기본 핀과 같은 것을 쓴다(클라이언트 기본 = quality 미지정).
+
+import { readFileSync } from 'node:fs';
+
+const key = process.env.GEMINI_KEY;
+if (!key) {
+    console.error('GEMINI_KEY 없음 — 아래처럼 실행하세요\n  GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/check-extract-live.mjs');
+    process.exit(1);
+}
+
+const SRC = new URL('../public/js/features/today.js', import.meta.url);
+const GEM = new URL('../functions/gemini.js', import.meta.url);
+const MODEL = (readFileSync(GEM, 'utf8').match(/^const MODEL = "([^"]+)"/m) || [])[1];
+if (!MODEL) { console.error('functions/gemini.js에서 MODEL 핀을 못 읽음'); process.exit(1); }
+const REFERER = 'https://buildingdaily-app.web.app/';   // 키 referrer 제한 대비(§4.11)
+
+// today.js의 `const prompt = \`…\`;` 백틱 블록을 통째로 가져와 ${text}만 채운다
+const src = readFileSync(SRC, 'utf8');
+// 이 저장소는 CRLF다 — 종결자를 `;\n으로 잡으면 못 찾는다(실측)
+const m = src.match(/const prompt = `([\s\S]*?)`;\r?\n/);
+if (!m) { console.error('today.js에서 프롬프트 블록을 못 찾음 — 코드 구조가 바뀌었는지 확인'); process.exit(1); }
+const TEMPLATE = m[1];
+const buildPrompt = (text) => TEMPLATE.replace('${text}', text);
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function ask(text, tries = 3) {
+    const body = {
+        contents: [{ role: 'user', parts: [{ text: buildPrompt(text) }] }],
+        generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 8192 },
+    };
+    for (let i = 1; ; i++) {
+        try {
+            const res = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${key}`,
+                { method: 'POST', headers: { 'Content-Type': 'application/json', Referer: REFERER }, body: JSON.stringify(body) },
+            );
+            const j = await res.json();
+            const out = j?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+            if (!out) throw new Error(JSON.stringify(j).slice(0, 200));
+            return JSON.parse(out);
+        } catch (e) {
+            if (i >= tries) throw e;
+            await sleep(4000 * i);   // 503 수요폭주 대비(§4.11 무중단 원칙과 같은 결)
+        }
+    }
+}
+
+// 응답 변형 흡수 — today.js의 정규화와 같은 꼴만 최소로(파서 자체는 check-extract-shapes가 검증)
+const norm = (p) => {
+    if (Array.isArray(p)) {
+        if (p.length && !p[0]?.summary && (p[0]?.items || p[0]?.op)) {
+            return { op: 'add', items: p.flatMap((x) => x.items || []), inspection: p.flatMap((x) => x.inspection || []) };
+        }
+        return { op: 'add', items: p, inspection: [] };
+    }
+    const items = Array.isArray(p?.items) ? p.items : [];
+    const insp = [...(Array.isArray(p?.inspection) ? p.inspection : []), ...items.flatMap((x) => x.inspection || [])];
+    return { op: p?.op || 'add', items, inspection: insp };
+};
+
+// 2026-08-11 소장 인터뷰로 6→4분야 통합(급배수+냉난방→기계설비, 건축·방수 제거)
+const FAC = ['승강기', '소방설비', '기계설비', '전기설비'];
+
+const CASES = [
+    { name: '① 전체 정상 — 4설비 전부',
+      text: '오늘 시설물 점검 다 정상이야',
+      check: (r) => r.inspection.length === FAC.length && r.inspection.every((f) => f.status === '정상') || `설비 ${r.inspection.length}건 / ${JSON.stringify(r.inspection)}` },
+    { name: '② 특정 설비만',
+      text: '소방 수신반 이상 없음',
+      check: (r) => (r.inspection.length === 1 && r.inspection[0].facility === '소방설비' && r.inspection[0].status === '정상') || JSON.stringify(r.inspection) },
+    { name: '③ 행위만 — inspection 키 없어야',
+      text: '오늘 순찰 돌았어',
+      check: (r) => r.inspection.length === 0 || `추측으로 채움: ${JSON.stringify(r.inspection)}` },
+    { name: '전체 정상 + 한 설비만 이상',
+      text: '점검 다 정상인데 급배수만 펌프 인버터 에러 떴어',
+      check: (r) => {
+          const bad = r.inspection.filter((f) => f.status === '이상');
+          // '급배수'는 이제 기계설비로 접힌다 — 입력은 소장이 쓰던 말 그대로 두고 기대만 바꾼다
+          return (r.inspection.length === FAC.length && bad.length === 1 && bad[0].facility === '기계설비') || JSON.stringify(r.inspection);
+      } },
+    { name: '종결어 다양성 — ~완료 반복 금지',
+      text: '2층 복도등 갈았고 옥상 배수로 낙엽 치웠고 하늘방수에 견적 요청했어',
+      check: (r) => {
+          const ends = r.items.map((x) => (x.summary || '').slice(-4));
+          const done = ends.filter((e) => e.includes('완료')).length;
+          return (r.items.length === 3 && done <= 1) || `${r.items.length}건 / ${JSON.stringify(r.items.map((x) => x.summary))}`;
+      } },
+    { name: '명사 사슬 금지',
+      text: '변압기 점검으로 전원 차단됐다고 민원 들어와서 세대 방문해서 설명했어',
+      check: (r) => {
+          const s = (r.items[0]?.summary || '');
+          return (!/관련|로 인한/.test(s)) || `명사 사슬: ${s}`;
+      } },
+    { name: '긴 멀티 문장 — 건수 분리',
+      text: '아침에 건물 시설물 점검하고 지하 펌프실에서 급수펌프 인버터 에러 떠서 새빛전기에 전화해서 내일 온다고 했고 2층 복도등 두 개 갈았고 707호에서 천장 누수 났다고 민원 들어와서 아랫집 가서 확인했어',
+      check: (r) => (r.items.length >= 3 && r.items.some((x) => x.kind === '민원')) || `${r.items.length}건 / ${JSON.stringify(r.items.map((x) => [x.kind, x.summary]))}` },
+    { name: '★신규: 감정 표현 중화 — 사실은 남기고 감정만 제거',
+      text: '새빛전기 자꾸 안 와서 오늘 전화로 한소리 했어',
+      check: (r) => {
+          const s = (r.items[0]?.summary || '');
+          const emo = /한소리|화|짜증|따졌|싸웠|열받/.test(s);
+          const fact = /미이행|안 옴|지연|미방문|재요청|요청|독촉|방문/.test(s);
+          return (!emo && fact) || `감정=${emo} 사실=${fact} / ${s}`;
+      } },
+    { name: '★신규: 중화하되 사실 삭제 금지',
+      text: '누리소방이 지난달에 오기로 해놓고 안 왔어. 오늘 또 전화했더니 다음달에 온대',
+      check: (r) => {
+          const all = r.items.map((x) => x.summary).join(' ');
+          return /안 왔|미방문|미이행|불이행|지연/.test(all) || `미이행 사실이 사라짐: ${all}`;
+      } },
+    { name: '민원 vs 일지 — 소장이 건 통화는 일지',
+      text: '213호 소유주랑 세입자한테 미납 관리비 건으로 통화함',
+      check: (r) => (r.items.every((x) => x.kind === '일지')) || JSON.stringify(r.items.map((x) => [x.kind, x.summary])) },
+];
+
+let fail = 0;
+for (const c of CASES) {
+    let verdict;
+    try {
+        const r = norm(await ask(c.text));
+        verdict = c.check(r);
+    } catch (e) { verdict = `호출 실패: ${e.message}`; }
+    if (verdict === true) console.log(`  OK   ${c.name}`);
+    else { console.log(`  FAIL ${c.name}\n       → ${verdict}`); fail++; }
+    await sleep(1200);   // 분당 요청 제한 회피
+}
+console.log(`\n모델 ${MODEL} · ${CASES.length}케이스 중 ${fail}건 실패`);
+process.exit(fail ? 1 : 0);

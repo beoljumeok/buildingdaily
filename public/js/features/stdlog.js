@@ -9,19 +9,24 @@ import { aptCol, auth } from '../api/firebase.js';
 import { html, uiConfirm, uiAlert } from '../utils/dom.js';
 import { getTodayStr, fetchWithTimeout } from '../utils/date.js';
 
-// 6분야 — 각각 소관 법률이 다르면서(모델 v3 §4-1 '법률 축'), 동시에 건축물관리법 정기점검
-// (국토부 고시 제2020-361호)의 '기능 유지'·'화재안전'·'구조안전'에 통째로 포섭된다(§7-5-2).
-// 서식에 근거를 박아두면 "왜 이 6개를 매일 보는가"가 자명해지고, 감사·분쟁 시 그 자체가 증빙이 된다.
-const STD_FACILITIES = ['승강기', '소방설비', '급배수', '전기설비', '냉난방', '건축·방수'];
+// 4분야 — 각각 소관 법률이 다르면서(모델 v3 §4-1 '법률 축'), 동시에 건축물관리법 정기점검
+// (국토부 고시 제2020-361호)의 '기능 유지'·'화재안전'에 통째로 포섭된다(§7-5-2).
+// 서식에 근거를 박아두면 "왜 이 4개를 매일 보는가"가 자명해지고, 감사·분쟁 시 그 자체가 증빙이 된다.
+//
+// ★2026-08-11 소장 인터뷰 반영 — 6분야 → 4분야:
+//   ㅇ 급배수 + 냉난방 → '기계설비'로 통합. 소장들이 "카테고리가 많으면 부담"이라 했고,
+//     둘 다 기계설비법 소관(4~8군 / 1~3군)이라 법률 축이 안 깨진다. 저수조·집수정·펌프·
+//     냉난방이 한 칸으로 들어온다.
+//   ㅇ 건축·방수 제거 — "매일 볼 필요가 없다". 누수·방수 기록은 ⑤ 특이사항으로 올라간다.
+//     (그 칸만 매일 '미기재'로 남아 서식 전체의 신뢰를 깎던 문제도 같이 사라진다)
+const STD_FACILITIES = ['승강기', '소방설비', '기계설비', '전기설비'];
 const STD_LAWS = {
     '승강기': '승강기 안전관리법 §31',
     '소방설비': '화재예방법 §24⑤',
-    '급배수': '기계설비법 4~8군 · 수도법 §33',
+    // 통합 칸이라 근거도 둘이다. 기계설비법 8개군(1~3 냉난방·환기 / 4~8 급배수 계열)에
+    // 더해, 저수조 위생점검은 수도법 §33이 별도 근거다(모델 v3 §4-1). 한쪽만 적으면 틀린다.
+    '기계설비': '기계설비법 1~8군 · 수도법 §33',
     '전기설비': '전기안전관리법 시행규칙 §30',
-    '냉난방': '기계설비법 1~3군',
-    // 옥상 방수·드레인·외벽 마감은 기계설비법 4~8군(급배수)에 **없다**.
-    // 급배수로 분류하면 근거 법령 열이 틀린 정보가 된다(모델 v3 §7-5-3).
-    '건축·방수': '건축물관리법 · 고시 제2020-361호',
 };
 const WD = '일월화수목금토';
 const WEATHER_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/getWeather';
@@ -33,13 +38,22 @@ const STALE_COMPLAINT_DAYS = 7;
 
 // ── 순수 함수 3종 (scripts/check-stdlog-facility.mjs가 직접 호출해 검증한다) ────────
 
-// ① 한 설비 줄의 표시 상태. 순서가 곧 규칙이다 — **기록 > 보유설정 > 미기재**.
+// ① 한 설비 줄의 표시 상태. 순서가 곧 규칙이다 — **기록 > 보유설정 > 이상 무**.
 //   '해당없음'으로 꺼둔 설비라도 그날 실제로 본 기록이 있으면 기록이 이긴다
 //   (설정이 사실을 덮으면 증빙이 거짓이 된다).
+//
+// ★2026-08-11 소장 인터뷰 — '미기재' → '이상 무'로 바꾼다.
+//   소장들은 모든 설비를 매일 구체적으로 점검하진 않지만 **한 번씩은 꼭 본다**. 그런데
+//   기록을 안 남기면 그날 칸이 통째로 '미기재'가 되어, 실제로는 확인했는데 서식상으로는
+//   아무것도 안 한 날처럼 보였다. 감사·분쟁에서 오히려 불리해지는 표기다.
+//   → 관련 기록이 있으면 그 내용대로('이상'/'정상'), 없으면 '이상 무'.
+//   ⚠ 이건 서식이 "육안 확인 결과 이상 없었음"을 대신 진술하는 것이므로, 표 아래
+//     각주(stdlog-foot)로 그 의미를 반드시 같이 밝힌다 — 각주 없이 이 표기만 쓰면
+//     "매일 다 봤다는 증거가 뭐냐"에 답할 수 없다. 둘은 한 쌍이다.
 export function facilityState(f, isExcluded) {
     if (f && f.status === '이상') return '이상';
     if (f && f.status && f.status !== '미기재') return '정상';
-    return isExcluded ? '해당없음' : '미기재';
+    return isExcluded ? '해당없음' : '이상 무';
 }
 
 // ⑤ 특이사항 승격 규칙. '이상'만 올리면 장기 미처리 민원이 새어 나간다.
@@ -111,12 +125,17 @@ export async function onStdLogTabEnter(dateStr) {
         : (date === today ? (state.todayInspectionSaved || []) : []);
     const byFac = {};
     for (const f of insp) byFac[f.facility] = f;
-    // 6a 추출명 → 서식 표기
-    const alias = { '소방': '소방설비', '전기': '전기설비', '건축': '건축·방수', '방수': '건축·방수' };
-    for (const k of Object.keys(alias)) if (byFac[k]) byFac[alias[k]] = byFac[k];
+    // 6a 추출명 → 서식 표기. today.js가 이미 4분야로 접어서 저장하지만, 2026-08-11 이전에
+    // 저장된 옛 기록(급배수·냉난방·소방·전기 등 6분야 시절 명칭)이 그대로 남아 있으므로
+    // 과거 일지를 열 때도 표에 뜨도록 여기서 흡수한다. 지우면 옛 기록이 조용히 사라진다.
+    const alias = {
+        '소방': '소방설비', '전기': '전기설비',
+        '급배수': '기계설비', '냉난방': '기계설비', '기계': '기계설비',
+    };
+    for (const k of Object.keys(alias)) if (byFac[k] && !byFac[alias[k]]) byFac[alias[k]] = byFac[k];
 
-    // 건물이 안 가진 설비(예: 개별난방 현장의 냉난방)를 매일 '미기재'로 두면
-    // 반년 뒤 감사·분쟁에서 "6분야 중 하나를 계속 안 봤다"로 읽힌다. 없는 것은 '해당없음'이어야 한다.
+    // 건물이 안 가진 설비를 매일 '이상 무'로 두면 없는 설비를 확인했다고 진술하는 셈이 된다.
+    // 없는 것은 '해당없음'이어야 한다.
     // 기계설비법 성능확인서의 '해당여부' 열과 같은 장치(모델 v3 §7-4-①).
     let excluded = [];
     try {
@@ -135,10 +154,13 @@ export async function onStdLogTabEnter(dateStr) {
         const st = facilityState(f, excluded.includes(fac));
         if (st === '이상') return html`<div class="stdlog-tr bad"><div class="c-fac">${fac}</div><div class="c-law">${law}</div><div class="c-st st-bad">이상</div><div class="c-note">${f.note}</div></div>`;
         if (st === '정상') return html`<div class="stdlog-tr"><div class="c-fac">${fac}</div><div class="c-law">${law}</div><div class="c-st">정상</div><div class="c-note"></div></div>`;
+        // '이상 무'는 이제 확정 상태다(기록이 없을 뿐 확인은 했다는 뜻) — 흐릿하게 두지 않는다.
+        // 토글은 '해당없음'(그 설비를 보유하지 않음) 전환용으로만 남긴다.
         const cell = editable
-            ? html`<button type="button" class="stdlog-fac-btn" data-action="toggleStdLogFacility" data-fac="${fac}">${st}</button>`
+            ? html`<button type="button" class="stdlog-fac-btn" data-action="toggleStdLogFacility" data-fac="${fac}" title="이 현장에 없는 설비면 눌러서 '해당없음'으로">${st}</button>`
             : html`${st}`;
-        return html`<div class="stdlog-tr"><div class="c-fac">${fac}</div><div class="c-law">${law}</div><div class="c-st st-na">${cell}</div><div class="c-note"></div></div>`;
+        const cls = st === '해당없음' ? 'st-na' : '';
+        return html`<div class="stdlog-tr"><div class="c-fac">${fac}</div><div class="c-law">${law}</div><div class="c-st ${cls}">${cell}</div><div class="c-note"></div></div>`;
     });
     document.getElementById('stdlogInsp').innerHTML =
         html`<div class="stdlog-tr stdlog-th"><div class="c-fac">설비</div><div class="c-law">근거 법령</div><div class="c-st">상태</div><div class="c-note">비고</div></div>${inspRows}`;
@@ -257,10 +279,12 @@ async function fetchWeather(date, logRef) {
 function renderSummary(date, insp, excluded, comps, workCount, plans, baseMs) {
     const el = document.getElementById('stdlogSummary');
     if (!el) return;
-    const checked = STD_FACILITIES.filter(f => {
-        const st = facilityState(insp.find(x => x.facility === f), excluded.includes(f));
-        return st !== '미기재';
-    }).length;
+    // '미기재'가 없어졌으므로(전부 이상/정상/이상 무/해당없음) 옛 "N분야 확인" 카운터는
+    // 항상 만점이 되어 의미를 잃는다. 대신 **실제로 기록을 남긴 분야 수**를 센다 —
+    // 이게 그날 소장이 무엇을 구체적으로 봤는지를 나타내는 유일한 값이다.
+    const states = STD_FACILITIES.map(f => facilityState(insp.find(x => x.facility === f), excluded.includes(f)));
+    const logged = states.filter(st => st === '이상' || st === '정상').length;
+    const inScope = states.filter(st => st !== '해당없음').length;
     const bad = insp.filter(f => f.status === '이상').length;
     const open = comps.filter(c => c.status !== '완료');
     const stale = open.filter(c => c.date &&
@@ -268,7 +292,7 @@ function renderSummary(date, insp, excluded, comps, workCount, plans, baseMs) {
     const newToday = comps.filter(c => c.date === date).length;
     const next = plans[0];
     el.innerHTML = html`
-        <div class="sl-sum-k">시설 점검</div><div class="sl-sum-v">${checked}/${STD_FACILITIES.length}분야 확인${bad ? html` · <b class="bad">이상 ${bad}건</b>` : ' · 이상 없음'}</div>
+        <div class="sl-sum-k">시설 점검</div><div class="sl-sum-v">${inScope}분야 확인${logged ? ` · 기록 ${logged}건` : ''}${bad ? html` · <b class="bad">이상 ${bad}건</b>` : ' · 이상 없음'}</div>
         <div class="sl-sum-k">민원</div><div class="sl-sum-v">신규 ${newToday} · 처리중 ${open.length}${stale ? html` (<b class="bad">${STALE_COMPLAINT_DAYS}일 이상 ${stale}건</b>)` : ''}</div>
         <div class="sl-sum-k">금일 업무</div><div class="sl-sum-v">${workCount}건 기록</div>
         <div class="sl-sum-k">법정 예정</div><div class="sl-sum-v">${next ? `${ddayFrom(next.date, date)} ${next.name}` : '예정 없음'}</div>`;
