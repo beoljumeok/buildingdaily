@@ -1224,6 +1224,11 @@
                                     <span style="font-weight:700; font-size:12px; color:var(--text-sub);">구 분</span><span style="font-weight:700; font-size:12px; color:var(--text-sub);">당월발생액</span><span style="font-weight:700; font-size:12px; color:var(--text-sub);">누적(합계)</span>
                                     <span style="font-weight:bold; font-size:14px;">잡지출</span><input type="text" class="acc-input" id="exp1_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp1_acc" inputmode="numeric">
                                     <span style="font-weight:bold; font-size:14px;">부과차손</span><input type="text" class="acc-input" id="exp2_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp2_acc" inputmode="numeric">
+                                    <!-- 법인세(2026-08-11 추가). ★id가 exp6인 이유: 이미 저장된 회의록들이 exp3=주차운영비로
+                                         값을 갖고 있어, 중간에 끼워 넣으려고 번호를 밀면 옛 문서의 주차운영비 금액이
+                                         법인세 칸에 표시된다. 결산 문서에서 숫자가 어긋나는 건 되돌리기 어려운 사고라
+                                         번호 대신 **표시 순서만** 중간에 둔다. 화면·인쇄 어디서도 번호는 안 보인다. -->
+                                    <span style="font-weight:bold; font-size:14px;">법인세</span><input type="text" class="acc-input" id="exp6_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp6_acc" inputmode="numeric">
                                     <span style="font-weight:bold; font-size:14px;">주차운영비</span><input type="text" class="acc-input" id="exp3_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp3_acc" inputmode="numeric">
                                     <span style="font-weight:bold; font-size:14px;">기 타</span><input type="text" class="acc-input" id="exp4_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp4_acc" inputmode="numeric">
                                     <input type="text" id="exp5_label" placeholder="+항목명" maxlength="8" title="추가 비용 항목명을 직접 입력하세요" style="font-size:12px; font-weight:bold; text-align:center; border:1px dashed #94A3B8; border-radius:6px; padding:6px 2px; font-family:inherit; background:#fff;"><input type="text" class="acc-input" id="exp5_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp5_acc" inputmode="numeric">

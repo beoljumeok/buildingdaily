@@ -80,7 +80,9 @@ async function loadWorklogsToReport() {
 
 // 전월 회의록의 누적(합계)을 이월 — 이월된 칸은 calcAcc가 '이월 + 당월 발생액'으로 자동 합산.
 // 누적 칸을 수기로 고치면 이월이 풀린다(main.js 리스너) — 수기 보정 우선.
-const ACC_KEYS = ['inc1', 'inc2', 'inc3', 'inc4', 'inc5', 'inc6', 'inc7', 'exp1', 'exp2', 'exp3', 'exp4', 'exp5'];
+// exp6 = 법인세(2026-08-11 추가). 번호가 순서와 어긋나는 이유는 index.html의 주석 참고 —
+// 이미 저장된 문서의 exp3(주차운영비)을 보호하려고 번호 대신 표시 순서만 중간에 뒀다.
+const ACC_KEYS = ['inc1', 'inc2', 'inc3', 'inc4', 'inc5', 'inc6', 'inc7', 'exp1', 'exp2', 'exp6', 'exp3', 'exp4', 'exp5'];
 function clearAccCarry() {
     document.querySelectorAll('.acc-input[id$="_acc"]').forEach(el => { delete el.dataset.carry; });
 }
@@ -166,12 +168,12 @@ function calcAcc() {
         if (el) incAccSum += parseAccValue(el);
     });
     // 비용 - 당월
-    ['exp1_cur', 'exp2_cur', 'exp3_cur', 'exp4_cur', 'exp5_cur'].forEach(id => {
+    ['exp1_cur', 'exp2_cur', 'exp6_cur', 'exp3_cur', 'exp4_cur', 'exp5_cur'].forEach(id => {
         const el = document.getElementById(id);
         if (el) expCurSum += parseAccValue(el);
     });
     // 비용 - 누적
-    ['exp1_acc', 'exp2_acc', 'exp3_acc', 'exp4_acc', 'exp5_acc'].forEach(id => {
+    ['exp1_acc', 'exp2_acc', 'exp6_acc', 'exp3_acc', 'exp4_acc', 'exp5_acc'].forEach(id => {
         const el = document.getElementById(id);
         if (el) expAccSum += parseAccValue(el);
     });
@@ -221,6 +223,7 @@ function generateMeetDoc() {
     const ec3=getAccVal('exp3_cur'), ea3=getAccVal('exp3_acc');
     const ec4=getAccVal('exp4_cur'), ea4=getAccVal('exp4_acc');
     const ec5=getAccVal('exp5_cur'), ea5=getAccVal('exp5_acc');
+    const ec6=getAccVal('exp6_cur'), ea6=getAccVal('exp6_acc');   // 법인세
 
     // 사용자가 직접 입력하는 추가 항목명 (XSS escape) — 값/이름이 있을 때만 표시
     const inc7Label = escHtml(document.getElementById('inc7_label')?.value || '');
@@ -230,8 +233,11 @@ function generateMeetDoc() {
 
     const iCurTotal = ic1+ic2+ic3+ic4+ic5+ic6+ic7;
     const iAccTotal = ia1+ia2+ia3+ia4+ia5+ia6+ia7;
-    const eCurTotal = ec1+ec2+ec3+ec4+ec5;
-    const eAccTotal = ea1+ea2+ea3+ea4+ea5;
+    // ec6=법인세. 인쇄 문서의 합계는 입력폼(calcAcc)과 별개로 여기서 다시 더한다 —
+    // 항목을 추가하면 반드시 양쪽 다 고쳐야 한다. 한쪽만 고치면 화면 합계와 인쇄 합계가
+    // 어긋난 채로 관리단에 나간다(실제로 이번에 여기서 6,000원이 누락됐다).
+    const eCurTotal = ec1+ec2+ec3+ec4+ec5+ec6;
+    const eAccTotal = ea1+ea2+ea3+ea4+ea5+ea6;
 
     let attachedImagesHtml = '';
     if (state.currentMeetPhotos && state.currentMeetPhotos.length > 0) {
@@ -334,33 +340,33 @@ function generateMeetDoc() {
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">잡수입</td>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ic3===0?'-':formatNumber(ic3)}</td>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ia3===0?'-':formatNumber(ia3)}</td>
-                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">주차운영비</td>
-                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ec3===0?'-':formatNumber(ec3)}</td>
-                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;">${ea3===0?'-':formatNumber(ea3)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">법인세</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ec6===0?'-':formatNumber(ec6)}</td>
+                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;">${ea6===0?'-':formatNumber(ea6)}</td>
                             </tr>
                             <tr>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">부과차익</td>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ic4===0?'-':formatNumber(ic4)}</td>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ia4===0?'-':formatNumber(ia4)}</td>
-                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">기 타</td>
-                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ec4===0?'-':formatNumber(ec4)}</td>
-                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;">${ea4===0?'-':formatNumber(ea4)}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">주차운영비</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ec3===0?'-':formatNumber(ec3)}</td>
+                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;">${ea3===0?'-':formatNumber(ea3)}</td>
                             </tr>
                             <tr>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">광고수입</td>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ic5===0?'-':formatNumber(ic5)}</td>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ia5===0?'-':formatNumber(ia5)}</td>
-                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">${showExp5 ? exp5Label : ''}</td>
-                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${showExp5 ? (ec5===0?'-':formatNumber(ec5)) : ''}</td>
-                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;">${showExp5 ? (ea5===0?'-':formatNumber(ea5)) : ''}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">기 타</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ec4===0?'-':formatNumber(ec4)}</td>
+                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;">${ea4===0?'-':formatNumber(ea4)}</td>
                             </tr>
                             <tr>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">주차수입</td>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ic6===0?'-':formatNumber(ic6)}</td>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${ia6===0?'-':formatNumber(ia6)}</td>
-                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;"></td>
-                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;"></td>
-                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;"></td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">${showExp5 ? exp5Label : ''}</td>
+                                <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; text-align: right; padding: 4px 6px;">${showExp5 ? (ec5===0?'-':formatNumber(ec5)) : ''}</td>
+                                <td style="border-bottom: 1px solid #000; text-align: right; padding: 4px 6px;">${showExp5 ? (ea5===0?'-':formatNumber(ea5)) : ''}</td>
                             </tr>
                             ${showInc7 ? `<tr>
                                 <td style="border-bottom: 1px solid #000; border-right: 1px solid #000; padding: 4px;">${inc7Label}</td>
@@ -426,6 +432,7 @@ function submitMeeting(action) {
                 exp3_cur: getAccVal('exp3_cur'), exp3_acc: getAccVal('exp3_acc'),
                 exp4_cur: getAccVal('exp4_cur'), exp4_acc: getAccVal('exp4_acc'),
                 exp5_cur: getAccVal('exp5_cur'), exp5_acc: getAccVal('exp5_acc'), exp5_label: (document.getElementById('exp5_label')?.value || ''),
+                exp6_cur: getAccVal('exp6_cur'), exp6_acc: getAccVal('exp6_acc'),   // 법인세
                 meetPhotos: meetPhotoUrls  // URL로 저장
             };
             
@@ -569,6 +576,8 @@ function editMeeting(id) {
         document.getElementById('exp3_cur').value = doc.rawData.exp3_cur || ''; document.getElementById('exp3_acc').value = doc.rawData.exp3_acc || '';
         document.getElementById('exp4_cur').value = doc.rawData.exp4_cur || ''; document.getElementById('exp4_acc').value = doc.rawData.exp4_acc || '';
         document.getElementById('exp5_cur').value = doc.rawData.exp5_cur || ''; document.getElementById('exp5_acc').value = doc.rawData.exp5_acc || ''; document.getElementById('exp5_label').value = doc.rawData.exp5_label || '';
+        // 법인세 추가(2026-08-11) 이전 문서엔 이 필드가 없다 — 없으면 빈칸(0으로 채우면 없는 사실이 생긴다)
+        document.getElementById('exp6_cur').value = doc.rawData.exp6_cur || ''; document.getElementById('exp6_acc').value = doc.rawData.exp6_acc || '';
         clearAccCarry(); // 13c: 남아 있던 이월이 불러온 누적값을 덮어쓰지 않게
         calcAcc();
         // 13c: 회계표는 기본 접힘 — 불러온 문서에 회계 값이 있으면 펼쳐서 보여줌 (안 그러면 "데이터가 사라졌다"로 오인)
@@ -625,8 +634,8 @@ function resetMeetForm() {
             'inc1_cur','inc2_cur','inc3_cur','inc4_cur','inc5_cur','inc6_cur','inc7_cur',
             'inc1_acc','inc2_acc','inc3_acc','inc4_acc','inc5_acc','inc6_acc','inc7_acc',
             'inc7_label',
-            'exp1_cur','exp2_cur','exp3_cur','exp4_cur','exp5_cur',
-            'exp1_acc','exp2_acc','exp3_acc','exp4_acc','exp5_acc',
+            'exp1_cur','exp2_cur','exp6_cur','exp3_cur','exp4_cur','exp5_cur',
+            'exp1_acc','exp2_acc','exp6_acc','exp3_acc','exp4_acc','exp5_acc',
             'exp5_label'
         ];
         accIds.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
