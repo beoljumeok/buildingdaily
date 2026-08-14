@@ -186,12 +186,13 @@ export function renderLogin() {
     </div>` : ''}
     ${empty ? '' : html`<div class="site-list-scroll" id="loginSiteList">${siteListInner()}</div>`}
     <div class="login-field-label" style="margin-top:${empty ? '16' : '20'}px;">
-      ${empty ? '관리사무소에서 받은 6자리 코드를 넣어 주세요' : '다른 현장 추가'}
+      ${empty ? '관리사무소에서 받은 숫자 6자리를 넣어 주세요' : '다른 현장 추가'}
     </div>
     <div class="lp-pw-wrap" style="margin-top:8px;">
-      <input class="lp-pw-input" id="loginCode" type="text" placeholder="예) K7M2QP"
-             style="-webkit-text-security:none; text-security:none; text-transform:uppercase; letter-spacing:.18em; font-weight:800;"
-             maxlength="6" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      <input class="lp-pw-input" id="loginCode" type="text" inputmode="numeric" pattern="[0-9]*"
+             placeholder="예) 471829"
+             style="-webkit-text-security:none; text-security:none; letter-spacing:.22em; font-weight:800; font-size:18px;"
+             maxlength="6" autocomplete="one-time-code" autocorrect="off" spellcheck="false">
     </div>
     <button class="lp-btn" type="button" data-action="loginResolveCode">현장 불러오기</button>
     <p id="loginCodeErr" style="display:none; color:#EF4444; font-size:13px; font-weight:700; margin:8px 0 0;"></p>
@@ -249,8 +250,9 @@ async function resolveCode(code, errEl) {
     errEl.textContent = msg;
     errEl.style.display = 'block';
   };
-  const clean = String(code || '').trim().toUpperCase();
-  if (clean.length !== 6) { fail('6자리 코드를 입력해 주세요.'); return false; }
+  // 숫자만 남긴다 — 받아 적으면서 '471-829'처럼 하이픈·공백을 넣는 경우가 실제로 흔하다
+  const clean = String(code || '').replace(/\D/g, '');
+  if (clean.length !== 6) { fail('숫자 6자리를 입력해 주세요.'); return false; }
 
   const btn = document.querySelector('[data-action="loginResolveCode"]');
   if (btn) { btn.disabled = true; btn.textContent = '불러오는 중…'; }

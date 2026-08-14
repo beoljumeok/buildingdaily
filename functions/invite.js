@@ -12,9 +12,14 @@
  * 노출 범위: 코드를 아는 사람에게만 그 현장 하나의 이름과 계정 목록을 준다.
  *   비밀번호는 여전히 필요하다. 코드는 "어느 현장인지"를 고르는 열쇠일 뿐 인증이 아니다.
  *
- * ponytail: 코드→현장 매핑을 문서 하나로 둔다. 만료·사용횟수 제한은 넣지 않았다.
- *   ★천장: 코드가 유출되면 그 현장의 계정 이메일이 노출된다(비번은 아님). 그게 문제가 되면
- *   inviteCodes 문서에 expiresAt을 넣고 여기서 거르는 것이 다음 단계다.
+ * 코드는 **일회성 기기 등록용**이다(영구 열쇠가 아니다):
+ *   숫자 6자리 · 유효기간 7일 · 최대 5회 사용 · IP당 분당 10회 시도 제한.
+ *   자릿수를 줄인 만큼(1백만 조합) 이 넷이 한 세트로 안전을 만든다. 하나라도 빼면
+ *   무차별 대입이 현실적인 범위로 들어온다.
+ *
+ * ponytail: 코드→현장 매핑을 문서 하나로 둔다.
+ *   ★천장: 시도 제한이 IP 단위라 여러 IP를 쓰면 우회된다. 그때의 실질 방어는 만료와
+ *   사용횟수다. 그마저 부족해지면(현장 수백) 코드 자릿수를 늘리는 것이 다음 단계다.
  */
 const { onRequest } = require("firebase-functions/https");
 const logger = require("firebase-functions/logger");
@@ -32,9 +37,19 @@ const ALLOWED_ORIGINS = new Set([
   "http://localhost:5599",
 ]);
 
-// 헷갈리는 글자(0/O, 1/I/L)를 뺀 32자 — 전화로 불러 주는 상황을 전제한다
-const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-const CODE_RE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;
+// 숫자 6자리 — 실사용자가 50대 이상이라 영문 대소문자 섞인 코드는 전화로 불러 주기도,
+// 모바일에서 치기도 어렵다("티 오 아니고 숫자 오"). 숫자는 키패드로 바로 들어간다.
+// ★1백만 조합뿐이라 **만료·사용횟수 제한과 한 세트여야만** 안전하다(SMS 인증번호와 같은 모델).
+//   영구 코드로 쓰려면 자릿수를 늘리거나 문자셋을 되살릴 것.
+const CODE_RE = /^[0-9]{6}$/;
+const CODE_TTL_DAYS = 7;      // 기본 유효기간
+const CODE_MAX_USES = 5;      // 폰·PC·예비 — 기기 등록용이라 이 정도면 충분하다
+
+// resolveSite 무차별 대입 방어. 공개 함수라 상한이 없으면 코드 공간을 훑을 수 있고,
+// 그보다 먼저 maxInstances(10)를 소진시켜 진짜 소장의 로그인을 막는다(사고에 가깝다).
+// ponytail: IP+분 단위 카운터 문서 하나. geminiText의 일일 상한과 같은 패턴이다.
+//   ★천장: 여러 IP를 쓰면 우회된다. 그 경우의 실질 방어는 만료(7일)와 사용횟수(5회)다.
+const ATTEMPTS_PER_MIN = 10;
 
 function cors(req, res) {
   const origin = req.headers.origin;
@@ -66,14 +81,49 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
 
   try {
     const db = getFirestore();
+
+    // ── 시도 횟수 제한 (IP·분 단위) ──
+    // 카운터 장애로 로그인을 막지 않는다 — 실패하면 통과시키고 로그만 남긴다(무중단 원칙 §4.11).
+    const ip = String(req.headers["x-forwarded-for"] || req.ip || "unknown").split(",")[0].trim();
+    try {
+      const bucket = new Date().toISOString().slice(0, 16).replace(/[:T-]/g, "");  // yyyymmddhhmm
+      const ref = db.collection("inviteAttempts").doc(`${ip}__${bucket}`);
+      const over = await db.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        const n = snap.exists ? (snap.get("n") || 0) : 0;
+        if (n >= ATTEMPTS_PER_MIN) return true;
+        tx.set(ref, { n: n + 1, ip, at: FieldValue.serverTimestamp() }, { merge: true });
+        return false;
+      });
+      if (over) {
+        logger.warn("invite_ratelimited", { ip });
+        return res.status(429).json({ error: "시도가 많습니다. 1분 뒤 다시 해 주세요." });
+      }
+    } catch (e) {
+      logger.error("invite rate-limit 오류 (fail-open)", e);
+    }
+
     const codeSnap = await db.collection("inviteCodes").doc(code).get();
     if (!codeSnap.exists) {
-      logger.warn("invite_miss", { code });
+      logger.warn("invite_miss", { code, ip });
       return res.status(404).json({ error: NOT_FOUND });
     }
     const aptId = codeSnap.get("aptId");
     if (!aptId) return res.status(404).json({ error: NOT_FOUND });
     if (codeSnap.get("revoked") === true) return res.status(404).json({ error: NOT_FOUND });
+
+    // 만료·사용횟수 — 6자리 숫자를 안전하게 만드는 축이다. 여기를 빼지 말 것.
+    const expiresAt = codeSnap.get("expiresAt");
+    if (expiresAt && expiresAt.toMillis && expiresAt.toMillis() < Date.now()) {
+      logger.info("invite_expired", { code, aptId });
+      return res.status(404).json({ error: "코드 유효기간이 지났습니다. 관리자에게 새 코드를 받아 주세요." });
+    }
+    const uses = codeSnap.get("uses") || 0;
+    const maxUses = codeSnap.get("maxUses") || CODE_MAX_USES;
+    if (uses >= maxUses) {
+      logger.info("invite_exhausted", { code, aptId, uses });
+      return res.status(404).json({ error: "코드 사용 횟수를 모두 썼습니다. 관리자에게 새 코드를 받아 주세요." });
+    }
 
     const [aptSnap, userSnap] = await Promise.all([
       db.collection("apartments").doc(aptId).get(),
@@ -102,7 +152,10 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
         avt: u.role === 'staff' ? '소장' : (u.title ? u.title.slice(0, 3) : '임원'),
       }));
 
-    logger.info("invite_ok", { code, aptId, users: users.length });
+    // 기기 등록 1회로 센다. 실패한 시도는 안 센다 — 오타로 횟수가 닳으면 안 된다.
+    await codeSnap.ref.set({ uses: uses + 1, lastUsedAt: FieldValue.serverTimestamp() }, { merge: true });
+
+    logger.info("invite_ok", { code, aptId, users: users.length, uses: uses + 1, maxUses });
     res.json({
       site: {
         id: aptId,
@@ -153,35 +206,40 @@ exports.issueInviteCode = onRequest({ secrets: [adminSecret], invoker: "public" 
     const sameApt = await db.collection("inviteCodes").where("aptId", "==", aptId).get();
     if (!rotate) {
       // 역할이 같은 코드가 이미 있으면 그대로 준다(멱등).
-      const hit = sameApt.docs.find((d) => (d.get("role") || "staff") === role && d.get("revoked") !== true);
+      // ★현재 형식(숫자 6자리)이면서 아직 살아 있고 안 만료된 것만 재사용한다.
+      //   옛 영문 코드는 resolveSite의 정규식이 이미 거부하므로 돌려주면 못 쓰는 코드를 주게 된다.
+      const alive = (d) => CODE_RE.test(d.id) && d.get("revoked") !== true
+        && !(d.get("expiresAt")?.toMillis?.() < Date.now())
+        && (d.get("uses") || 0) < (d.get("maxUses") || CODE_MAX_USES);
+      const hit = sameApt.docs.find((d) => (d.get("role") || "staff") === role && alive(d));
       if (hit) return res.json({ ok: true, code: hit.id, aptId, role, status: "exists" });
-      // ★role이 아직 없는 옛 코드는 새로 뽑지 말고 역할만 박아 준다 —
-      //   이미 사람에게 알려준 코드라, 새 코드를 발급하면 그걸 다시 전달해야 한다.
-      const legacy = sameApt.docs.find((d) => !d.get("role") && d.get("revoked") !== true);
-      if (legacy && role === "staff") {
-        await legacy.ref.set({ role }, { merge: true });
-        logger.info("invite_role_backfill", { code: legacy.id, aptId, role });
-        return res.json({ ok: true, code: legacy.id, aptId, role, status: "role-set" });
-      }
     } else {
       // 재발급이면 같은 역할의 옛 코드를 무효화한다. 남겨두면 그 코드로 계속 들어올 수 있다.
       await Promise.all(sameApt.docs
         .filter((d) => (d.get("role") || "staff") === role)
         .map((d) => d.ref.set({ revoked: true }, { merge: true })));
     }
+    // 형식이 바뀌기 전(영문) 코드는 어차피 못 쓴다 — 남겨두면 발급 조회만 헷갈리니 정리한다
+    await Promise.all(sameApt.docs
+      .filter((d) => !CODE_RE.test(d.id) && d.get("revoked") !== true)
+      .map((d) => d.ref.set({ revoked: true, revokedReason: "format-change" }, { merge: true })));
     // 충돌하면 다시 뽑는다. 32^6 ≈ 10억이라 실제로 부딪힐 일은 거의 없다.
     let code = "";
-    for (let i = 0; i < 5; i++) {
-      code = Array.from({ length: 6 }, () =>
-        CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]).join("");
+    for (let i = 0; i < 8; i++) {
+      code = String(Math.floor(Math.random() * 1000000)).padStart(6, "0");
       if (!(await db.collection("inviteCodes").doc(code).get()).exists) break;
       code = "";
     }
     if (!code) return res.status(500).json({ ok: false, error: "코드 생성 실패, 다시 시도해 주세요" });
 
-    await db.collection("inviteCodes").doc(code).set({ aptId, role, createdAt: FieldValue.serverTimestamp() });
-    logger.info("invite_issued", { code, aptId, role, rotate: !!rotate });
-    res.json({ ok: true, code, aptId, role, status: "created" });
+    const days = Number(req.body?.days) > 0 ? Number(req.body.days) : CODE_TTL_DAYS;
+    const expiresAt = new Date(Date.now() + days * 86400000);
+    await db.collection("inviteCodes").doc(code).set({
+      aptId, role, uses: 0, maxUses: CODE_MAX_USES,
+      expiresAt, createdAt: FieldValue.serverTimestamp(),
+    });
+    logger.info("invite_issued", { code, aptId, role, days, rotate: !!rotate });
+    res.json({ ok: true, code, aptId, role, expiresAt: expiresAt.toISOString(), maxUses: CODE_MAX_USES, status: "created" });
   } catch (e) {
     logger.error("issueInviteCode 오류", e);
     res.status(500).json({ ok: false, error: "발급 실패" });

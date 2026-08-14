@@ -46,11 +46,21 @@ assert.ok(!/users\.length - 1/.test(lm),
 assert.ok(/const NOT_FOUND/.test(fn), 'resolveSite가 실패 문구를 하나로 고정하지 않는다');
 // 404 응답은 전부 같은 문구여야 한다 — "없는 코드"와 "형식 오류"를 구분해 주면 코드 공간을
 // 훑는 쪽에 힌트가 된다. ★문구 자체를 정규식으로 찾으면 주석까지 매치되니 응답문을 센다.
-// 공개 함수인 resolveSite에만 해당한다 — issueInviteCode는 ADMIN_SECRET 뒤라 구체적으로 알려도 된다
+// 공개 함수인 resolveSite에만 해당한다 — issueInviteCode는 ADMIN_SECRET 뒤라 구체적으로 알려도 된다.
+// 조회 실패(형식 오류·없는 코드·무효화)는 전부 같은 문구여야 한다. 구분해 주면 코드 공간을
+// 훑는 쪽에 힌트가 된다.
+// ★예외 둘(유효기간 만료·사용횟수 소진)은 일부러 다르게 말한다 — 코드를 제대로 받은 소장이
+//   "오타 났나?"로 헤매지 않고 "새 코드를 받아야 한다"를 바로 알아야 한다. 새는 정보는
+//   "이 숫자가 한때 코드였다" 뿐이고, 만료·횟수·시도제한이 이미 걸려 있어 값이 낮다.
 const resolveBody = fn.slice(fn.indexOf('exports.resolveSite'), fn.indexOf('exports.issueInviteCode'));
+const ALLOWED_DISTINCT = ['코드 유효기간이 지났습니다', '코드 사용 횟수를 모두 썼습니다'];
 const notFound404 = (resolveBody.match(/status\(404\)\.json\(\{ error: NOT_FOUND \}\)/g) || []).length;
 const all404 = (resolveBody.match(/status\(404\)/g) || []).length;
-assert.equal(notFound404, all404, `404 응답 ${all404}개 중 ${notFound404}개만 공통 문구다 — 나머지가 실패 이유를 흘린다`);
+assert.equal(notFound404 + ALLOWED_DISTINCT.length, all404,
+    `404 응답 ${all404}개 중 공통문구 ${notFound404} + 허용 예외 ${ALLOWED_DISTINCT.length}가 안 맞는다 — 새 404가 실패 이유를 흘린다`);
+for (const msg of ALLOWED_DISTINCT) {
+    assert.ok(resolveBody.includes(msg), `예외 문구가 사라졌다: ${msg}`);
+}
 // invoker 상속에 기대지 않는다 — 실제로 IAM 401로 막힌 전례가 있다
 assert.ok(/invoker: "public"/.test(fn), 'issueInviteCode에 invoker가 명시되지 않았다');
 
@@ -64,5 +74,15 @@ assert.ok(/codeSnap\.get\("revoked"\) === true/.test(fn),
     '무효화된 코드를 거르지 않는다 — 재발급해도 옛 코드로 계속 들어올 수 있다');
 assert.ok(/\["staff", "officer", "all"\]\.includes\(role\)/.test(fn),
     'issueInviteCode가 role 값을 검증하지 않는다');
+
+// ⑧ 숫자 6자리는 만료·사용횟수·시도제한과 한 세트여야 안전하다(1백만 조합뿐이다)
+assert.ok(/const CODE_RE = \/\^\[0-9\]\{6\}\$\//.test(fn), '코드 형식이 숫자 6자리가 아니다');
+assert.ok(/expiresAt[\s\S]{0,200}toMillis\(\) < Date\.now\(\)/.test(fn), '만료를 검사하지 않는다');
+assert.ok(/uses >= maxUses/.test(fn), '사용횟수 상한을 검사하지 않는다');
+assert.ok(/ATTEMPTS_PER_MIN/.test(fn) && /status\(429\)/.test(fn), '시도 횟수 제한이 없다');
+assert.ok(/uses: uses \+ 1/.test(fn), '성공 시 사용횟수를 올리지 않는다 — 상한이 무의미해진다');
+// 클라이언트: 숫자 키패드가 뜨고, 받아 적은 하이픈·공백을 흡수해야 한다
+assert.ok(/inputmode="numeric"/.test(lm), '코드 입력칸에 숫자 키패드가 안 뜬다');
+assert.ok(/replace\(\/\\D\/g, ''\)/.test(lm), '코드에서 숫자 외 문자를 걸러내지 않는다');
 
 console.log('check-login-invite OK — 하드코딩 제거 · 코드 해석 배선 · 주소창 정리 · 기본 선택 · 역할 분리');
