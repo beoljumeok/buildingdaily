@@ -109,6 +109,45 @@ await printPage.close();
 const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
 check(pages >= 2, `긴 공문이 A4 ${pages}장으로 나왔다 — 2장 이상으로 넘어가야 한다(잘림 의심)`);
 
+// ⑤ 문서번호 — 현장명에서 접두어를 뽑고, 이전 기록 다음 번호를 자동으로 매긴다
+//    (현장명 하드코딩 '한빛 YY-'가 되살아나면 여기서 걸린다)
+const NO_CASES = [
+    { apt: '한빛프라자', prev: [], want: '한빛 26-1' },
+    { apt: '한빛건물', prev: ['한빛 26-1', '한빛 26-2'], want: '한빛 26-3' },
+    { apt: '예시빌딩', prev: ['대영 26-7'], want: '대영 26-8' },
+    { apt: '아인스퀘어', prev: ['아인 25-9'], want: '아인 26-1' },   // 연도가 다르면 다시 1번
+];
+for (const c of NO_CASES) {
+    const got = await page.evaluate(async (cc) => {
+        const store = await import('/js/store.js');
+        const fb = await import('/js/api/firebase.js');
+        const d = await import('/js/features/docs.js');
+        fb.setAptName(cc.apt);
+        store.state.approvalsData = cc.prev.map((no, i) => ({ id: 'p' + i, rawData: { docNo: no } }));
+        // 번호 칸을 비우면 '소장이 손댔는지' 플래그와 무관하게 다시 자동으로 채워진다
+        // (resetDocForm은 uiConfirm 안에서 도니 검사에서는 쓸 수 없다)
+        document.getElementById('docNo').value = '';
+        document.getElementById('docDraftDate').value = '2026-08-13';
+        d.updateDocNoPrefix();
+        return document.getElementById('docNo').value;
+    }, c);
+    check(got === c.want, `문서번호: ${c.apt} + [${c.prev.join(', ') || '없음'}] → "${got}" (기대 "${c.want}")`);
+}
+
+// ⑥ 소장이 직접 고친 번호는 자동 채번이 덮어쓰지 않는다
+const kept = await page.evaluate(async () => {
+    const fb = await import('/js/api/firebase.js');
+    const d = await import('/js/features/docs.js');
+    fb.setAptName('한빛건물');
+    const el = document.getElementById('docNo');
+    document.getElementById('docDraftDate').value = '2026-08-13';
+    el.value = '한빛 특-3';
+    el.dispatchEvent(new Event('input', { bubbles: true }));   // 소장이 손댔다
+    d.updateDocNoPrefix();
+    return el.value;
+});
+check(kept === '한빛 특-3', `직접 고친 문서번호가 덮어써졌다 → "${kept}"`);
+
 await browser.close();
 
 if (fails.length) {

@@ -110,6 +110,8 @@ function restoreDocFromRawData(rawData) {
     document.getElementById('docDrafter').value     = rawData.docDrafter     || '';
     document.getElementById('docExecuteDate').value = rawData.docExecuteDate || '';
     document.getElementById('docNo').value          = rawData.docNo          || '';
+    // 이미 발행된 번호다 — 자동 채번이 덮어쓰면 대외 발신 이력이 바뀐다
+    docNoTouched = true;
     document.getElementById('docTitle').value       = rawData.docTitle       || '';
     document.getElementById('docPurpose').value     = rawData.docPurpose     || '';
     document.getElementById('docRetention').value   = rawData.docRetention   || '5년';
@@ -124,21 +126,58 @@ function restoreDocFromRawData(rawData) {
     generateHWPDoc();
 }
 
+// 현장명 → 문서번호 접두어. "한빛프라자"→"한빛" / "한빛건물"→"한빛" / "아인스퀘어"→"아인"
+// 건물 유형어를 떼고 고유명만 남긴다. 못 떼면 이름을 그대로 쓴다(억지로 자르지 않는다).
+const SITE_TYPE_WORD = /(프라자|플라자|빌딩|타워|스퀘어|센터|파크|시티|상가|오피스텔|건물|타운|플레이스|팰리스|캐슬|하우스|아파트)$/;
+function sitePrefix(name) {
+    const s = String(name || '').trim().replace(/\s*\d+\s*차$/, '').replace(/\s+/g, '');
+    if (!s) return '';
+    return (s.replace(SITE_TYPE_WORD, '') || s).slice(0, 4);
+}
+
+// 이미 쓴 문서번호 중 같은 접두어·연도의 최대 일련번호 + 1
+// ponytail: 별도 카운터 문서를 두지 않고 기존 문서에서 최대값을 읽는다. 카운터는 임시저장 삭제·
+//   반려 등으로 실제 문서와 어긋나면 되돌릴 방법이 없지만, 이 방식은 언제 실행해도 스스로 맞는다.
+//   ★천장: 결재함 구독이 최근 50건이라 그보다 오래된 번호는 못 본다. 연 50건을 넘기는 현장이
+//   생기면 approvals를 docNo로 한 번 조회하는 방식으로 바꿀 것(소장이 직접 고칠 수도 있다).
+function nextDocSeq(prefix, yy) {
+    const head = `${prefix ? prefix + ' ' : ''}${yy}-`;
+    let max = 0;
+    for (const a of (state.approvalsData || [])) {
+        const no = String((a.rawData && a.rawData.docNo) || '');
+        if (!no.startsWith(head)) continue;
+        const n = parseInt(no.slice(head.length), 10);
+        if (Number.isFinite(n)) max = Math.max(max, n);
+    }
+    return max + 1;
+}
+
+// 소장이 문서번호 칸을 직접 건드렸는지. 건드린 뒤로는 자동 채번이 값을 바꾸지 않는다.
+// ★'결재함이 비었으면 번호를 안 찍는다'로 막으려 했더니, 공문이 한 건도 없는 신규 현장에서
+//   번호가 영영 안 채워졌다. 로딩 중과 진짜 빈 상태를 값으로는 구분할 수 없어서 이 방식으로 바꿨다.
+let docNoTouched = false;
+const _docNoEl = document.getElementById('docNo');
+if (_docNoEl) _docNoEl.addEventListener('input', () => { docNoTouched = true; });
+
 function updateDocNoPrefix() {
     const dateVal = document.getElementById('docDraftDate').value;
-    if(dateVal) {
-        const yy = dateVal.substring(2, 4);
-        const docNoEl = document.getElementById('docNo');
-        if(!docNoEl.value || docNoEl.value.startsWith('한빛 ')) {
-            docNoEl.value = `한빛 ${yy}-`;
-        }
-    }
+    if (!dateVal) return;
+    const docNoEl = document.getElementById('docNo');
+    if (docNoTouched && docNoEl.value.trim()) return;
+
+    const yy = dateVal.substring(2, 4);
+    const prefix = sitePrefix(getAptName());
+    docNoEl.value = `${prefix ? prefix + ' ' : ''}${yy}-${nextDocSeq(prefix, yy)}`;
 }
 
 // ============================================
 // 기안서 렌더링 - 서식 100% 유지
 // ============================================
 function generateHWPDoc() {
+    // 소장이 손대지 않은 동안은 매 렌더에서 번호를 다시 계산한다 — 로그인 직후 결재함이 늦게
+    // 실려도 번호가 뒤늦게 제자리를 찾는다. 손댄 뒤에는 updateDocNoPrefix가 스스로 물러난다.
+    updateDocNoPrefix();
+
     // 사용자 입력값은 모두 escHtml()로 이스케이프해서 XSS 방어
     const docNo = escHtml(document.getElementById("docNo").value || "");
     const drafter = escHtml(document.getElementById("docDrafter").value || "");
@@ -471,6 +510,7 @@ function resetDocForm() {
         document.getElementById('docDrafter').value     = '';
         document.getElementById('docExecuteDate').value = '';
         document.getElementById('docNo').value          = '';
+        docNoTouched = false;   // 새 문서 → 다음 번호를 다시 자동으로 받는다
         document.getElementById('docTitle').value       = '';
         document.getElementById('docPurpose').value     = '';
         document.getElementById('docRetention').value   = '5년';
