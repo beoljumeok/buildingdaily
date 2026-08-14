@@ -24,65 +24,6 @@ setGlobalOptions({ maxInstances: 10, invoker: "public" });
 // 배포 전 반드시 먼저 생성: firebase functions:secrets:set ADMIN_SECRET
 const adminSecret = defineSecret("ADMIN_SECRET");
 
-// ── 계정→클레임 매핑 ────────────────────────────────────────────────────────
-// role: 'staff'   = 소장 (앱 전체 기능 사용)
-// role: 'officer' = 관리단 결재자 (결재함 전용)
-const ACCOUNT_MAP = {
-  "staff@example.com": { aptId: "sample-site-1", role: "staff" },
-  "chair@example.com": { aptId: "sample-site-1", role: "officer" },
-  "vice@example.com": { aptId: "sample-site-1", role: "officer" },
-};
-
-/**
- * 한빛프라자 3개 계정에 Custom Claims 일괄 설정.
- *
- * 사용법 (배포 후):
- *   curl -X POST \
- *        -H "Authorization: Bearer <ADMIN_SECRET값>" \
- *        https://us-central1-buildingdaily-app.cloudfunctions.net/assignInitialClaims
- *
- * 전제조건:
- *   firebase functions:secrets:set ADMIN_SECRET  (임의 긴 문자열 입력)
- *   firebase deploy --only functions
- *
- * 멱등성: 여러 번 호출해도 동일한 결과 (claims 덮어쓰기)
- * 완료 후: 이 함수는 삭제하거나 비활성화 권장
- */
-exports.assignInitialClaims = onRequest(
-  { secrets: [adminSecret] },
-  async (req, res) => {
-    // Bearer 토큰 검증
-    const provided = (req.headers["authorization"] ?? "")
-      .replace(/^Bearer\s+/i, "")
-      .trim();
-    const expected = adminSecret.value();
-
-    if (!expected || provided !== expected) {
-      logger.warn("assignInitialClaims: 인증 실패", { ip: req.ip });
-      res.status(401).json({ ok: false, error: "인증 실패" });
-      return;
-    }
-
-    const auth = getAuth();
-    const results = [];
-
-    for (const [email, claims] of Object.entries(ACCOUNT_MAP)) {
-      try {
-        const user = await auth.getUserByEmail(email);
-        await auth.setCustomUserClaims(user.uid, claims);
-        logger.info(`claims 설정 완료: ${email}`, claims);
-        results.push({ email, uid: user.uid, claims, status: "ok" });
-      } catch (err) {
-        logger.error(`claims 설정 실패: ${email}`, err.message);
-        results.push({ email, status: "error", error: err.message });
-      }
-    }
-
-    const allOk = results.every((r) => r.status === "ok");
-    res.status(allOk ? 200 : 207).json({ ok: allOk, results });
-  }
-);
-
 // ── 상수 ────────────────────────────────────────────────────────────────────
 const VALID_ROLES = ["staff", "officer", "viewer"];
 const VALID_PLANS = ["standard", "demo"];
@@ -168,7 +109,7 @@ exports.createApartment = onRequest(
 );
 
 /**
- * 특정 사용자에게 Custom Claims 부여 (범용 — ACCOUNT_MAP 하드코딩 대체).
+ * 특정 사용자에게 Custom Claims 부여 (범용).
  * 기존 claims는 merge됨 (setCustomUserClaims는 전체 교체이므로 먼저 읽어서 합침).
  *
  * 사용법:
