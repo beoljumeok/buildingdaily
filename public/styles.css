@@ -4044,7 +4044,9 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 }
 .hq-card:hover { border-color: #C9D2DC; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
 .hq-card-top { display: flex; align-items: center; justify-content: space-between; }
+.hq-card-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .hq-card-name { font-size: 16px; font-weight: 800; color: #191F28; }
+.hq-badge-lvl { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px; flex-shrink: 0; }
 .hq-card-type { font-size: 12px; color: #8B95A1; margin-top: 3px; }
 .hq-card-note { font-size: 13.5px; color: #4E5968; font-weight: 600; margin-top: 11px; line-height: 1.5; }
 .hq-arr { font-size: 16px; color: #B0B8C1; flex-shrink: 0; }

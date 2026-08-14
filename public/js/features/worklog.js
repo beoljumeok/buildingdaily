@@ -10,6 +10,7 @@ import { renderComplaintCard, splitComplaintContent } from './complaints.js';
 import { setSubscription } from '../subscriptions.js';
 import { renderTodayFeed } from './today.js';
 import { entryStart, entryDone } from '../usage.js';
+import { refreshSiteSummary } from './summary.js';
 
 // ============================================
 // 업무일지 관련
@@ -117,6 +118,7 @@ async function saveWorkLog() {
         renderPhotos('work');
         setTags('log', []);
         checkExistingLog(); loadLogs();
+        refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
     } catch (err) { uiAlert('저장 오류: ' + err.message); } finally { hideLoading(); }
 }
 
@@ -136,6 +138,7 @@ function deleteLogEntry(id) {
             if (gone) logChange(`workLogs/${id}`, gone.content || '', '', { date: gone.date || '', kind: '일지', op: 'delete' });
             await aptCol("workLogs").doc(id).delete();
             checkExistingLog();
+            refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
         } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
     });
 }

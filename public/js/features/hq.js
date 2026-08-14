@@ -8,6 +8,7 @@ import { state } from '../store.js';
 import { html, nl2br } from '../utils/dom.js';
 import { fetchHqSites, fetchHqSiteData } from '../api/hq.js';
 import { DEMO_ORG, demoSites, demoSiteData } from './hq-demo.js';
+import { classifySummary } from './hqJudge.js';
 
 state.hqOrg = null;        // {id, name}
 state.hqSites = [];        // [{aptId, name, type, openComplaints, lastLogDate, todayLogLines, todayComplaints}]
@@ -37,17 +38,12 @@ function lastLabel(days) {
     if (days >= 9999) return '기록 없음';
     return days === 0 ? '오늘' : days === 1 ? '어제' : `${days}일 전`;
 }
-// 시안과 동일한 문구 규칙: 미해결 민원 + (5일↑ "N일째 기록 없음" / 3~4일 "마지막 기록 N일 전")
-function attnNote(unresolved, days) {
-    const parts = [];
-    if (unresolved > 0) parts.push(`미해결 민원 ${unresolved}건`);
-    if (days >= 9999) parts.push('일지 기록 없음');
-    else if (days >= 5) parts.push(`${days}일째 일지 기록 없음`);
-    else if (days >= 3) parts.push(`마지막 기록 ${days}일 전`);
-    return parts.join(' · ') || '최근 기록 정상';
+// 배지(정상/주의/위험) — 판정 로직은 hqJudge.js의 순수 함수(classifySummary)로 뺐다.
+// site 자체가 summary 필드를 이미 펼쳐서 갖고 있으므로 그대로 넘긴다(hasSummary=false면 null 취급).
+const BADGE_COLOR = { 정상: '#10B981', 주의: '#F59E0B', 위험: '#EF4444' };
+function judgeSite(s, today) {
+    return classifySummary(s.hasSummary === false ? null : s, today);
 }
-// 살펴볼 우선순위 점수 (시안과 동일)
-const scoreOf = (s, today) => s.openComplaints + Math.max(0, daysSince(s.lastLogDate, today) - 2);
 
 // ── 데이터 로드 ────────────────────────────────
 export async function onHqEnter() {
@@ -231,10 +227,14 @@ export function renderHq() {
         ? `오늘 ${nActive}개 현장에서 업무일지가 올라왔고, 새 민원 ${nNewComp}건이 접수됐어요.`
         : '아직 오늘 올라온 기록이 없어요.';
 
-    // 살펴보면 좋은 현장 — 점수 상위 4곳 (시안과 동일). 정상만 있으면 "최근 기록 정상"으로 채워짐
-    const attention = [...sites]
-        .sort((a, b) => scoreOf(b, today) - scoreOf(a, today) || a.name.localeCompare(b.name, 'ko'))
-        .slice(0, 4);
+    // 위험·주의만 상단에 — 60개를 다 보는 화면이 아니라 오늘 볼 5개만 보는 화면.
+    // 위험 먼저, 그 다음 주의, 같은 등급이면 이름순.
+    const judged = sites.map(s => ({ ...s, judge: judgeSite(s, today) }));
+    const LEVEL_ORDER = { 위험: 0, 주의: 1, 정상: 2 };
+    const attention = judged
+        .filter(s => s.judge.level !== '정상')
+        .sort((a, b) => LEVEL_ORDER[a.judge.level] - LEVEL_ORDER[b.judge.level] || a.name.localeCompare(b.name, 'ko'))
+        .slice(0, 5);
 
     // 오늘 있었던 일 — 오늘 기록/민원이 있는 현장
     const feedAll = sites
@@ -248,11 +248,14 @@ export function renderHq() {
 
     const attnCards = attention.map(s => html`<div class="hq-card" data-action="openHqSite" data-apt-id="${s.aptId}">
         <div class="hq-card-top">
-            <span class="hq-card-name">${s.name}</span>
+            <span class="hq-card-title">
+                <span class="hq-card-name">${s.name}</span>
+                <span class="hq-badge-lvl" style="background:${BADGE_COLOR[s.judge.level]}22; color:${BADGE_COLOR[s.judge.level]};">${s.judge.level}</span>
+            </span>
             <span class="hq-arr">›</span>
         </div>
         ${s.type ? html`<div class="hq-card-type">${s.type}</div>` : ''}
-        <div class="hq-card-note">${attnNote(s.openComplaints, daysSince(s.lastLogDate, today))}</div>
+        <div class="hq-card-note">${s.judge.reasons.join(' · ')}</div>
     </div>`);
 
     const feedRows = feed.map(s => html`<div class="hq-row" data-action="openHqSite" data-apt-id="${s.aptId}">
@@ -266,7 +269,8 @@ export function renderHq() {
         <div class="hq-body">
             <div class="hq-summary">${summary}</div>
             <div class="hq-sec-t">한 번 살펴보시면 좋은 현장</div>
-            <div class="hq-grid">${attnCards}</div>
+            ${attention.length ? html`<div class="hq-grid">${attnCards}</div>`
+                : html`<div class="hq-empty">오늘은 모든 현장이 정상이에요.</div>`}
             ${feed.length ? html`
                 <div class="hq-sec-t">현장에서 오늘 있었던 일</div>
                 <div class="hq-feed">

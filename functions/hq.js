@@ -89,13 +89,13 @@ function kstToday() {
 }
 
 // ── 1) 산하 현장 목록 ────────────────────────────────
-// 건물명 + 요약(미해결 민원, 마지막 일지 날짜, 오늘 활동)만. 일지·민원 원문은 안 내린다.
+// 건물명 + 요약(미해결 민원, 마지막 일지 날짜, 오늘 활동, 법정점검/결재/설비 상태)만. 일지·민원 원문은 안 내린다.
 //
-// ponytail: 현장당 쿼리 3개(미해결 민원 count / 최근 일지 1건 / 오늘 민원 count).
-//   "마지막 일지" 조회가 오늘 문서를 겸하므로 오늘치 별도 조회를 안 한다(4→3).
-//   ★천장: 50현장이면 150쿼리가 한 호출에 몰린다. Promise.all로 병렬이라 지금은 견디지만,
-//   현장이 수백이 되면 apartments/{aptId}/summary 문서를 저장 시점에 갱신해 두고
-//   여기선 그것만 읽는 구조로 바꿀 것(쿼리 N개 → 1개 컬렉션 조회).
+// 2026-08-14: 현장당 쿼리 3개를 던지던 구조(현장 수 × 3 쿼리)를
+//   apartments/{aptId}/summary/main 문서 1개 읽기로 바꿨다. 그 문서는 소장 세션이 저장할 때마다
+//   다시 계산해 쓴다(public/js/features/summary.js) — 여기는 그걸 그대로 읽어 내려줄 뿐, 집계 로직이 없다.
+// ponytail: summary 문서가 아직 없는 현장(계정만 만들고 한 번도 저장 안 한 경우)은 null로 내려간다.
+//   클라이언트(hqJudge.js classifySummary)가 그 경우를 "주의 — 아직 집계된 기록이 없어요"로 처리한다.
 exports.hqSites = onRequest({ timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.status(204).send("");
@@ -111,25 +111,23 @@ exports.hqSites = onRequest({ timeoutSeconds: 60, memory: "256MiB" }, async (req
     const [orgSnap, bldgSnap] = await Promise.all([orgRef.get(), orgRef.collection("buildings").get()]);
 
     const sites = await Promise.all(bldgSnap.docs.map(async (b) => {
-      const apt = db.collection("apartments").doc(b.id);
-      const [openCnt, lastLog, todayCompCnt] = await Promise.all([
-        apt.collection("complaints").where("status", "!=", "완료").count().get(),
-        apt.collection("workLogs").orderBy("date", "desc").limit(1).get(),
-        apt.collection("complaints").where("date", "==", today).count().get(),
-      ]);
-      const lastLogDate = lastLog.empty ? null : (lastLog.docs[0].get("date") || null);
-      // 일지는 '날짜당 문서 1개 + 줄 append' 구조 → 오늘 건수 = 오늘 문서의 줄 수
-      const todayLogLines = (lastLogDate === today)
-        ? (lastLog.docs[0].get("content") || "").split("\n").filter(s => s.trim()).length
-        : 0;
+      const sumSnap = await db.collection("apartments").doc(b.id).collection("summary").doc("main").get();
+      const s = sumSnap.exists ? sumSnap.data() : null;
       return {
         aptId: b.id,
         name: b.get("name") || b.id,
         type: b.get("type") || "",   // 상가/오피스텔/지식산업센터 등 — buildings 링크 문서에 저장
-        openComplaints: openCnt.data().count,
-        lastLogDate,
-        todayLogLines,
-        todayComplaints: todayCompCnt.data().count,
+        openComplaints: s ? (s.openComplaints || 0) : 0,
+        staleComplaints: s ? (s.staleComplaints || 0) : 0,
+        lastLogDate: s ? (s.lastLogDate || null) : null,
+        todayLogLines: s ? (s.todayLogLines || 0) : 0,
+        todayComplaints: s ? (s.todayComplaints || 0) : 0,
+        legalDueSoon: s ? (s.legalDueSoon || 0) : 0,
+        legalOverdue: s ? (s.legalOverdue || 0) : 0,
+        approvalPending: s ? (s.approvalPending || 0) : 0,
+        approvalMaxWaitDays: s ? (s.approvalMaxWaitDays || 0) : 0,
+        facilityBadDays: s ? (s.facilityBadDays || 0) : 0,
+        hasSummary: !!s,
       };
     }));
     sites.sort((a, b) => a.name.localeCompare(b.name, "ko"));

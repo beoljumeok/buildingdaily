@@ -12,6 +12,7 @@ import { getTodayStr, fetchWithTimeout } from '../utils/date.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText } from '../api/gemini.js';
 import { renderTodayChips } from './todayChips.js';
+import { refreshSiteSummary } from './summary.js';
 // main.js의 import 블록을 건드리지 않으려고 여기서 재수출한다 — data-action 등록은
 // today.applyTodayChip으로 잡힌다(main.js에 이미 today 모듈이 import돼 있음).
 export { applyTodayChip } from './todayChips.js';
@@ -545,6 +546,7 @@ async function doSaveCore() {
             entryDone('today', savedAnchors.length);   // 첫 타이핑 → 저장 완료까지 실제 걸린 시간
             state.todayMsgs.push({ role: 'saved', head: `${msg} 저장했어요.`, keys: savedAnchors.map(a => a.k) });
             uiToast('저장되었습니다.');
+            refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신(실패해도 저장은 이미 끝남)
         } catch (e) {
             console.error('간편기록 저장 오류:', e);
             // M1: 성공분은 초안에서 제거 — "다시 저장"이 실패분만 다시 시도하게
@@ -901,6 +903,7 @@ export function onTodayTabEnter() {
     renderTodayFeed();
     renderThread();
     syncElevatorCheckups();
+    refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 — '오늘' 탭 진입할 때마다 최신화
 }
 
 // ── 입력창 (Enter=전송, 한글 IME 조합 무시 — dispute.js와 동일 패턴) ──

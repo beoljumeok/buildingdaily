@@ -9,6 +9,7 @@ import { restoreExpenseFromRawData } from './expenses.js';
 import { restoreDocFromRawData } from './docs.js';
 import { setSubscription } from '../subscriptions.js';
 import { syncMaintFromApprovals } from './maintAutogen.js';
+import { refreshSiteSummary } from './summary.js';
 
 // ============================================
 // 결재 관련
@@ -461,6 +462,9 @@ function updateApprovalStatus(id, actionType) {
             
             uiAlert(actionType === '임시저장' ? '상신을 취소했습니다. 임시 저장함에 있습니다.' : '결재가 정상 처리되었습니다.');
             document.getElementById('approvalViewArea').style.display = 'none';
+            // 본사 관제뷰 캐시 갱신 — officer(role:'officer')가 승인/반려한 경우는 규칙상 쓰기 권한이 없어
+            // permission-denied로 조용히 실패한다(무중단 원칙). 다음에 소장이 뭐라도 저장할 때 다시 맞춰진다.
+            refreshSiteSummary().catch(() => {});
         } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
     });
 }

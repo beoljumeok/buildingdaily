@@ -8,6 +8,7 @@ import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorag
 // NOTE: worklog.js 를 직접 import 하면 worklog ↔ complaints 순환 참조 발생.
 // 모아보기 리렌더는 CustomEvent 로 느슨하게 통지 (worklog.js 에서 리스너 등록).
 import { setSubscription } from '../subscriptions.js';
+import { refreshSiteSummary } from './summary.js';
 
 function renderComplaintCard(card) {
     const isLegacy = card._legacy;
@@ -539,6 +540,7 @@ async function saveComplaint() {
             uiAlert('민원이 접수되었습니다.');
         }
         cancelComplaintEdit();
+        refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
     } catch (err) {
         uiAlert('저장 오류: ' + err.message);
     } finally { hideLoading(); }
@@ -603,6 +605,7 @@ function deleteComplaint(id) {
             if (gone) logChange(`complaints/${id}`, gone.content || gone.title || '', '', { date: gone.date || '', kind: '민원', op: 'delete' });
             await aptCol("complaints").doc(id).delete();
             if (state.editingComplaintId === id) cancelComplaintEdit();
+            refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
         } catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
     });
 }
@@ -625,6 +628,7 @@ async function updateComplaintStatus(id, newStatus) {
             updateData.resolvedAt = firebase.firestore.FieldValue.delete();
         }
         await aptCol("complaints").doc(id).update(updateData);
+        refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
     } catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
 }
 

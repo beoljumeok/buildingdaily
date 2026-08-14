@@ -8,6 +8,7 @@ import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorag
 import { parseAccValue } from './meetings.js';
 import { setSubscription } from '../subscriptions.js';
 import { isVisibleMaint, removeMaintRecord } from './maintAutogen.js';
+import { refreshSiteSummary } from './summary.js';
 
 // ============================================
 // 종합 현황판 / 법정 점검 / 보수 이력
@@ -301,6 +302,7 @@ async function addSafetyCheck() {
             uiAlert('점검 일정이 등록되었습니다.');
         }
         cancelSafetyEdit();
+        refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
     } catch (e) { uiAlert('저장 오류: ' + e.message); } finally { hideLoading(); }
 }
 
@@ -331,6 +333,7 @@ async function completeSafetyCheck(id) {
             completedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
         uiAlert('완료 처리되었습니다.');
+        refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
     } catch (e) { uiAlert('오류: ' + e.message); }
 }
 
@@ -341,13 +344,17 @@ async function reopenSafetyCheck(id) {
             completedAt: null
         });
         uiAlert('재개되었습니다.');
+        refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
     } catch (e) { uiAlert('오류: ' + e.message); }
 }
 
 function deleteSafetyCheck(id) {
     uiConfirm('해당 점검 일정을 삭제하시겠습니까?', async () => {
         showLoading('삭제 중...');
-        try { await aptCol('legalCheckups').doc(id).delete(); }
+        try {
+            await aptCol('legalCheckups').doc(id).delete();
+            refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
+        }
         catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
     });
 }
