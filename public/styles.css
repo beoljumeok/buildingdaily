@@ -3760,7 +3760,12 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* '이상 무'는 확정 상태다(육안 확인 결과 특이사항 없음) — 점선 테두리로 두면 '아직 안 채운 칸'으로
    읽혀 서식 전체가 미완성처럼 보인다. 테두리 없이 본문과 같은 무게로. 누르면 '해당없음'으로
    바꿀 수 있다는 건 hover에서만 드러낸다. */
-.stdlog-fac-btn { border: 1px solid transparent; background: none; border-radius: 6px; padding: 2px 8px; min-height: 32px; font-size: inherit; color: inherit; font-family: inherit; cursor: pointer; }
+/* ★min-height와 좌패딩을 두면 서식이 어긋난다(2026-08-13 실측):
+   ① min-height:32px 였을 때 버튼이 든 행만 다른 행보다 높아 '두 줄을 잡아먹는' 행이 생겼다.
+   ② 좌패딩 8px 때문에 '이상 무'(버튼)가 '정상'(평문)보다 8px 오른쪽에서 시작해 열이 안 맞았다.
+   → 높이는 셀 패딩에 맡기고, 좌우 패딩은 음수 마진으로 상쇄해 글자 시작점을 평문과 맞춘다
+     (hover 배경은 그대로 남는다). 모바일 터치 44px 규칙은 아래 미디어블록이 따로 잡는다. */
+.stdlog-fac-btn { border: 1px solid transparent; background: none; border-radius: 6px; padding: 3px 8px; margin: 0 -8px; min-height: 0; font-size: inherit; color: inherit; font-family: inherit; cursor: pointer; }
 .stdlog-fac-btn:hover { background: #F3F5F9; border-color: #C9CEDA; }
 /* '해당없음'(그 현장에 없는 설비)만 흐리게 — 확인한 게 아니라 대상이 아니라는 뜻 */
 .stdlog-tr .st-na { color: #A9AEBB; }
@@ -3779,7 +3784,9 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .stdlog-sec { display: flex; flex-direction: column; gap: 6px; }
 .stdlog-h { font-size: 15px; font-weight: 800; color: #1B1F27; }
 .stdlog-tbl { border: 1px solid #E1E5EC; border-radius: 8px; overflow: hidden; }
-.stdlog-tr { display: flex; font-size: 14px; border-top: 1px solid #EEF0F4; }
+/* align-items:center — 없으면 셀이 stretch되어 각 열의 글자가 제 칸 위쪽에 붙는다.
+   비고가 두 줄로 접히는 행에서 설비·근거·상태가 위로 쏠려 표가 어긋나 보였다(.c2/.c3에는 원래 있던 규칙) */
+.stdlog-tr { display: flex; align-items: center; font-size: 14px; border-top: 1px solid #EEF0F4; }
 .stdlog-tr:first-child { border-top: none; }
 .stdlog-th { background: #F3F5F9; font-size: 13px; font-weight: 700; color: #6A7180; }
 .stdlog-tr .c-fac { flex: 0 0 88px; padding: 7px 12px; color: #3A4150; }

@@ -150,8 +150,15 @@ function generateHWPDoc() {
     const execDate = execRaw ? escHtml(`${execRaw.split('-')[0]}. ${execRaw.split('-')[1]}. ${execRaw.split('-')[2]}.`) : "";
 
     const title = escHtml(document.getElementById("docTitle").value || "");
-    // purpose는 escape 먼저, 그 다음 \n → <br>
-    const purpose = escHtml(document.getElementById("docPurpose").value || "").replace(/\n/g, '<br>');
+    // 본문(기안 사유)은 산문이다 — 개조식 항목은 '- 아래 -' 밑 bodyInfoHtml이 따로 그린다.
+    // 그래서 문단 단위 <div>로 쪼개고 각 문단 첫 줄만 한 칸 들여쓴다(공문서 관행).
+    // ★예전엔 `\n → <br>` + 바깥 div에 text-indent:15px 하나였다. text-indent는 첫 줄에만
+    //   걸리므로 둘째 문단부터는 들여쓰기가 아예 없었고, 문단 사이 간격도 <br> 개수에 좌우됐다.
+    const purpose = (document.getElementById("docPurpose").value || "")
+        .split('\n')
+        .filter(line => line.trim())
+        .map(line => `<div style="text-indent:15px; margin-bottom:6px;">${escHtml(line)}</div>`)
+        .join('');
 
     const retention = escHtml(document.getElementById("docRetention").value || "5년");
 
@@ -228,7 +235,9 @@ function generateHWPDoc() {
         }
 
         const alignedLabel = alignLabel(item.pureLabel, maxLabelLen);
-        bodyInfoHtml += `<div style="margin-bottom:4px;">${i+1}. ${alignedLabel} : ${valHtml}</div>`;
+        // 행 이어쓰기 — 값이 길어 두 줄이 되면 둘째 줄이 '1.' 아래로 파고들지 않고 라벨에 맞춰 선다.
+        // padding-left와 text-indent가 상쇄되어 첫 줄 시작점은 그대로다 → alignLabel 픽셀 정렬 불변.
+        bodyInfoHtml += `<div style="margin-bottom:4px; padding-left:22px; text-indent:-22px;">${i+1}. ${alignedLabel} : ${valHtml}</div>`;
     });
 
     let tableHtml = '';
@@ -265,7 +274,7 @@ function generateHWPDoc() {
     }
 
     const previewHtml = `
-        <div style="border: 2px solid #000; padding: 0; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; width: 100%; max-width: 210mm; height: calc(297mm - 20mm); margin: 0 auto; position: relative; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden;">
+        <div style="border: 2px solid #000; padding: 0; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; width: 100%; max-width: 210mm; min-height: calc(297mm - 20mm); margin: 0 auto; position: relative; box-sizing: border-box;">
             <div style="text-align: center; font-size: 38px; font-weight: bold; letter-spacing: 30px; margin: 30px 0 20px 0; margin-left: 30px;">기 안 용 지</div>
             <table style="width: 100%; border-collapse: collapse; text-align: center; border-top: 2px solid #000; border-bottom: 2px solid #000; font-size: 15px;">
                 <tr>
@@ -310,16 +319,16 @@ function generateHWPDoc() {
                 </tr>
             </table>
 
-            <div style="padding: 20px 30px 20px 30px; line-height: 1.8; font-size: 15px; display: flex; flex-direction: column; flex: 1;">
-                <div style="text-indent: 15px;">${purpose}</div>
-                <div style="flex: 1; display: flex; flex-direction: column; justify-content: center;">
+            <div style="padding: 20px 30px 20px 30px; line-height: 1.8; font-size: 15px;">
+                <div>${purpose}</div>
+                <div style="margin-top: 26px;">
                     <div style="text-align:center; font-weight:bold; font-size: 15px; margin-bottom: 20px;">- 아 &nbsp;&nbsp;&nbsp;&nbsp; 래 -</div>
                     <div style="padding-left: 15px; text-align: left; line-height: 1.8; font-size: 15px; margin-bottom: 10px;">
                         ${bodyInfoHtml}
                     </div>
                     ${tableHtml ? `<div style="border-top: 1px solid #000; border-bottom: 1px solid #000; margin-top: 15px; margin-bottom: 0;">${tableHtml}</div>` : ''}
                 </div>
-                <div>
+                <div style="margin-top: 34px;">
                     <div style="font-weight:bold; font-size: 15px; text-align: left; margin-bottom: 20px;">
                         # 첨부서류 : <br> ${formattedAttach}
                     </div>
