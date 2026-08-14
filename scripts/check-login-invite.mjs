@@ -54,4 +54,15 @@ assert.equal(notFound404, all404, `404 응답 ${all404}개 중 ${notFound404}개
 // invoker 상속에 기대지 않는다 — 실제로 IAM 401로 막힌 전례가 있다
 assert.ok(/invoker: "public"/.test(fn), 'issueInviteCode에 invoker가 명시되지 않았다');
 
-console.log('check-login-invite OK — 하드코딩 제거 · 코드 해석 배선 · 주소창 정리 · 기본 선택');
+// ⑦ 코드는 역할별로 나뉜다 — 하나로 합치면 관리단에게 코드를 주는 순간
+//    소장 카드가 그들 로그인 화면에 놓인다(비밀번호는 필요하지만, 보일 이유가 없다)
+assert.ok(/codeSnap\.get\("role"\) \|\| "staff"/.test(fn),
+    'resolveSite가 코드의 역할을 읽지 않는다 — 코드 하나가 현장 전체 계정을 연다');
+assert.ok(/codeRole === "all" \|\| u\.role === codeRole/.test(fn),
+    'resolveSite가 역할로 계정을 거르지 않는다');
+assert.ok(/codeSnap\.get\("revoked"\) === true/.test(fn),
+    '무효화된 코드를 거르지 않는다 — 재발급해도 옛 코드로 계속 들어올 수 있다');
+assert.ok(/\["staff", "officer", "all"\]\.includes\(role\)/.test(fn),
+    'issueInviteCode가 role 값을 검증하지 않는다');
+
+console.log('check-login-invite OK — 하드코딩 제거 · 코드 해석 배선 · 주소창 정리 · 기본 선택 · 역할 분리');

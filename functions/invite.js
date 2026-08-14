@@ -73,6 +73,7 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
     }
     const aptId = codeSnap.get("aptId");
     if (!aptId) return res.status(404).json({ error: NOT_FOUND });
+    if (codeSnap.get("revoked") === true) return res.status(404).json({ error: NOT_FOUND });
 
     const [aptSnap, userSnap] = await Promise.all([
       db.collection("apartments").doc(aptId).get(),
@@ -82,9 +83,14 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
       return res.status(404).json({ error: NOT_FOUND });
     }
 
+    // ★코드는 역할별로 나뉜다. 하나로 합치면 관리단에게 코드를 주는 순간 소장 카드가
+    //   그들 로그인 화면에 놓인다(비밀번호는 여전히 필요하지만, 있어야 할 이유가 없다).
+    //   role 없는 옛 문서는 'staff'로 본다 — 열어주는 쪽이 아니라 좁히는 쪽이 안전한 기본값이다.
+    const codeRole = codeSnap.get("role") || "staff";
     const users = userSnap.docs
       .map((d) => ({ email: d.get("email") || "", role: d.get("role") || "", title: d.get("title") || "" }))
       .filter((u) => u.email)
+      .filter((u) => codeRole === "all" || u.role === codeRole)
       .sort((a, b) => (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9))
       .map((u) => ({
         email: u.email,
@@ -131,18 +137,37 @@ exports.issueInviteCode = onRequest({ secrets: [adminSecret], invoker: "public" 
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "POST만 허용" });
 
   const { aptId, rotate } = req.body ?? {};
+  // role: staff(소장) | officer(관리단) | all(데모 시연용). 코드 하나가 현장 전체 계정을
+  // 열지 않도록 역할별로 나눈다. 생략하면 소장 코드다.
+  const role = String((req.body ?? {}).role || "staff");
   if (!aptId) return res.status(400).json({ ok: false, error: "aptId 필수" });
+  if (!["staff", "officer", "all"].includes(role)) {
+    return res.status(400).json({ ok: false, error: "role은 staff, officer, all 중 하나" });
+  }
 
   try {
     const db = getFirestore();
     if (!(await db.collection("apartments").doc(aptId).get()).exists) {
       return res.status(404).json({ ok: false, error: `아파트 없음: ${aptId}` });
     }
+    const sameApt = await db.collection("inviteCodes").where("aptId", "==", aptId).get();
     if (!rotate) {
-      const exist = await db.collection("inviteCodes").where("aptId", "==", aptId).limit(1).get();
-      if (!exist.empty) {
-        return res.json({ ok: true, code: exist.docs[0].id, aptId, status: "exists" });
+      // 역할이 같은 코드가 이미 있으면 그대로 준다(멱등).
+      const hit = sameApt.docs.find((d) => (d.get("role") || "staff") === role && d.get("revoked") !== true);
+      if (hit) return res.json({ ok: true, code: hit.id, aptId, role, status: "exists" });
+      // ★role이 아직 없는 옛 코드는 새로 뽑지 말고 역할만 박아 준다 —
+      //   이미 사람에게 알려준 코드라, 새 코드를 발급하면 그걸 다시 전달해야 한다.
+      const legacy = sameApt.docs.find((d) => !d.get("role") && d.get("revoked") !== true);
+      if (legacy && role === "staff") {
+        await legacy.ref.set({ role }, { merge: true });
+        logger.info("invite_role_backfill", { code: legacy.id, aptId, role });
+        return res.json({ ok: true, code: legacy.id, aptId, role, status: "role-set" });
       }
+    } else {
+      // 재발급이면 같은 역할의 옛 코드를 무효화한다. 남겨두면 그 코드로 계속 들어올 수 있다.
+      await Promise.all(sameApt.docs
+        .filter((d) => (d.get("role") || "staff") === role)
+        .map((d) => d.ref.set({ revoked: true }, { merge: true })));
     }
     // 충돌하면 다시 뽑는다. 32^6 ≈ 10억이라 실제로 부딪힐 일은 거의 없다.
     let code = "";
@@ -154,9 +179,9 @@ exports.issueInviteCode = onRequest({ secrets: [adminSecret], invoker: "public" 
     }
     if (!code) return res.status(500).json({ ok: false, error: "코드 생성 실패, 다시 시도해 주세요" });
 
-    await db.collection("inviteCodes").doc(code).set({ aptId, createdAt: FieldValue.serverTimestamp() });
-    logger.info("invite_issued", { code, aptId, rotate: !!rotate });
-    res.json({ ok: true, code, aptId, status: "created" });
+    await db.collection("inviteCodes").doc(code).set({ aptId, role, createdAt: FieldValue.serverTimestamp() });
+    logger.info("invite_issued", { code, aptId, role, rotate: !!rotate });
+    res.json({ ok: true, code, aptId, role, status: "created" });
   } catch (e) {
     logger.error("issueInviteCode 오류", e);
     res.status(500).json({ ok: false, error: "발급 실패" });
