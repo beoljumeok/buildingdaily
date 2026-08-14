@@ -1,0 +1,57 @@
+// 로그인 초대코드 계약 체크 — 실행: node scripts/check-login-invite.mjs
+//
+// 왜 필요한가: 로그인 화면이 현장명과 계정 이메일을 소스에 하드코딩하고 있었다.
+//   현장이 수십 곳이 되면 ① 현장 추가가 "코드 수정 후 배포"가 되고 ② 로그인 화면 소스가
+//   고객사 직원 명부가 된다(계정 열거를 그냥 내주는 셈). 되살아나면 여기서 걸린다.
+//
+// ponytail: DOM 없이 소스 계약만 본다. 실제 왕복(코드 입력 → 현장 카드)은 배포된 함수가
+//   필요해 자동화하지 않는다 — resolveSite는 curl 한 줄로 확인할 수 있다.
+//   ★이 저장소는 CRLF다(§8-9). 줄바꿈을 \n으로만 잡으면 조용히 통과한다.
+import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
+
+const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const lm = read('public/js/features/login-multi.js');
+const main = read('public/js/main.js');
+const fn = read('functions/invite.js');
+
+// ① 고객 정보가 소스에 없다
+//    HQ(본사 관제뷰)는 남의 건물이 아니라 제품 기능이라 예외 — buildingdaily.co.kr 계정 하나.
+const custom = lm.replace(/hq@buildingdaily\.co\.kr/g, '');
+assert.ok(!/@example\.com/.test(custom), 'login-multi.js에 실계정 이메일이 되살아났다');
+assert.ok(!/@danjion\.test/.test(custom), 'login-multi.js에 데모 계정 이메일이 되살아났다');
+assert.ok(!/한빛프라자|예시빌딩|아인스퀘어|예시빌딩/.test(lm), 'login-multi.js에 현장명이 되살아났다');
+assert.ok(!/const SHOWCASE|const SAMPLE/.test(lm), '하드코딩 현장 배열이 되살아났다');
+
+// ② 현장 목록은 기기 저장소에서 온다
+assert.ok(/localStorage\.getItem\(SITES_KEY\)/.test(lm), '현장 목록을 localStorage에서 읽지 않는다');
+assert.ok(/^let SITES = loadSites\(\);/m.test(lm), 'SITES가 기기 저장소에서 초기화되지 않는다');
+
+// ③ 코드 해석 경로
+assert.ok(/RESOLVE_FN/.test(lm) && /fetch\(RESOLVE_FN/.test(lm), 'resolveSite 함수를 호출하지 않는다');
+assert.ok(/^[ \t]*export function loginResolveCode/m.test(lm), 'loginResolveCode를 export하지 않는다');
+assert.ok(/^[ \t]*loginResolveCode: \(\) => loginMulti\.loginResolveCode\(\),/m.test(main),
+    'main.js에 loginResolveCode 액션이 등록되지 않았다(버튼이 죽는다)');
+
+// ④ 초대링크(?c=)는 처리 후 주소창에서 지운다 — 화면 공유·즐겨찾기로 코드가 새면 안 된다
+assert.ok(/searchParams\(location\.search\)\.get\('c'\)|URLSearchParams\(location\.search\)\.get\('c'\)/.test(lm),
+    '?c= 초대링크를 읽지 않는다');
+assert.ok(/history\.replaceState/.test(lm), '초대링크 코드를 주소창에서 지우지 않는다');
+
+// ⑤ 기본 선택 사용자 — 서버가 소장을 맨 앞에 정렬하므로 항상 0번이어야 한다
+assert.ok(!/users\.length - 1/.test(lm),
+    '기본 사용자 선택이 아직 length-1이다 — 서버 정렬(소장 우선)에서는 회장이 잡힌다');
+
+// ⑥ 서버: 코드 실패 이유를 나누지 않는다(코드 공간 탐색에 힌트를 주지 않기 위해)
+assert.ok(/const NOT_FOUND/.test(fn), 'resolveSite가 실패 문구를 하나로 고정하지 않는다');
+// 404 응답은 전부 같은 문구여야 한다 — "없는 코드"와 "형식 오류"를 구분해 주면 코드 공간을
+// 훑는 쪽에 힌트가 된다. ★문구 자체를 정규식으로 찾으면 주석까지 매치되니 응답문을 센다.
+// 공개 함수인 resolveSite에만 해당한다 — issueInviteCode는 ADMIN_SECRET 뒤라 구체적으로 알려도 된다
+const resolveBody = fn.slice(fn.indexOf('exports.resolveSite'), fn.indexOf('exports.issueInviteCode'));
+const notFound404 = (resolveBody.match(/status\(404\)\.json\(\{ error: NOT_FOUND \}\)/g) || []).length;
+const all404 = (resolveBody.match(/status\(404\)/g) || []).length;
+assert.equal(notFound404, all404, `404 응답 ${all404}개 중 ${notFound404}개만 공통 문구다 — 나머지가 실패 이유를 흘린다`);
+// invoker 상속에 기대지 않는다 — 실제로 IAM 401로 막힌 전례가 있다
+assert.ok(/invoker: "public"/.test(fn), 'issueInviteCode에 invoker가 명시되지 않았다');
+
+console.log('check-login-invite OK — 하드코딩 제거 · 코드 해석 배선 · 주소창 정리 · 기본 선택');

@@ -20,45 +20,47 @@ const SVG = {
 };
 
 // ── 현장 데이터 ──
-// 실제 로그인되는 현장
-const SAMPLE = { id: 'sample', name: '한빛프라자', sub: '운영 중 · 관리사무소', kind: 'live', recent: true, users: [
-  { email: 'vice@example.com', av: 'lp-av-blue', avt: '회장', role: '회장', org: '관리단' },
-  { email: 'chair@example.com', av: 'lp-av-blue', avt: '부회장', role: '부회장', org: '관리단' },
-  { email: 'staff@example.com', av: 'lp-av-teal', avt: '소장', role: '관리소장', org: '관리사무소' },
-] };
-const DEMO = { id: 'demo', name: '데모 건물', sub: '영업 시연용 · 샘플 데이터', kind: 'demo', recent: true, users: [
-  { email: 'demo@example.test', av: 'lp-av-teal', avt: '소장', role: '관리소장', org: '데모' },
-  { email: 'demo-chair@example.test', av: 'lp-av-blue', avt: '회장', role: '회장', org: '데모' },
-] };
-// 쇼케이스 상가 — 실계정 없음(가짜 이메일 → 로그인 시도 시 접근제어처럼 막힘). 스케일 인상용.
-const SHOWCASE = ['예시빌딩', '예시빌딩', '예시빌딩', '예시빌딩', '예시빌딩', '신원스타상가', '아인스퀘어', '예시빌딩']
-  .map((name, i) => ({ id: 'sc' + i, name, sub: '운영 중 · 관리사무소', kind: 'live', users: [
-    { email: 'locked@example.com', av: 'lp-av-teal', avt: '소장', role: '관리소장', org: '관리사무소' },
-  ] }));
-// 본사 관제뷰 진입 (별도 pseudo-site)
+// ★현장·계정은 더 이상 소스에 없다. 초대코드(6자)로 서버에서 받아 이 기기에 저장한다.
+//   예전엔 SITES 배열에 현장명과 계정 이메일이 평문으로 박혀 있었다. 현장이 수십 곳이 되면
+//   ① 현장 추가가 "코드 수정 후 배포"가 되고 ② 로그인 화면 소스가 고객사 직원 명부가 된다.
+//   코드는 인증이 아니라 "어느 현장인지"를 고르는 열쇠다 — 비밀번호는 그대로 필요하다.
+//   서버 쪽 계약은 functions/invite.js 주석 참고.
+// ★사용자 카드 순서는 서버가 정한다(소장 → 관리단). 기본 선택이 항상 0번인 이유 —
+//   예전 하드코딩 배열은 소장이 마지막이라 length-1이 기본이었다. 그 전제가 뒤집혔다.
+const SITES_KEY = 'bd_sites';          // 이 기기가 기억하는 현장들 [{id,name,sub,kind,users}]
+const RESOLVE_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/resolveSite';
+
+// 본사 관제뷰는 남의 건물이 아니라 제품 기능이라 코드 없이 항상 띄운다.
 const HQ = { id: 'hq', name: '본사 관제뷰', control: true, users: [
   { email: 'hq@example.com', av: 'lp-av-blue', avt: '본사', role: '관제 관리자', org: '위탁 본사' },
 ] };
 
-// 영업용 현장(데모 건물·쇼케이스 8곳)은 기본 숨김.
-// 회장님이 로그인할 때 남의 건물이 줄줄이 보이면 실사용자(소장)가 부담스러워한다.
-// 켜고 끄기: 주소 끝에 ?demo=1 (켬) / ?demo=0 (끔) — 한 번 누르면 이 기기에 유지된다(핀과 같은 방식).
-// 화면에 토글을 두지 않는 이유: 토글 자체가 "숨긴 게 있다"는 신호가 된다.
-// 본사 관제뷰는 여기서 제외 — 남의 건물이 아니라 제품 기능이라 항상 띄운다.
-// ponytail: 로그인 전이라 서버 판단이 불가해 기기 저장 플래그. 가려지지만 비밀은 아니다.
-//   진짜 숨겨야 하면 로그인 후 화면으로 시연을 옮길 것.
-const DEMO_KEY = 'bd_show_demo';
-const demoQS = new URLSearchParams(location.search).get('demo');
-if (demoQS !== null) { try { localStorage.setItem(DEMO_KEY, demoQS === '0' ? '' : '1'); } catch (e) { /* 시크릿모드 등 저장불가 무시 */ } }
-let SHOW_DEMO = false;
-try { SHOW_DEMO = !!localStorage.getItem(DEMO_KEY); } catch (e) { /* 읽기 불가면 숨김 유지 */ }
-const SITES = SHOW_DEMO ? [SAMPLE, DEMO, ...SHOWCASE] : [SAMPLE];
+function loadSites() {
+  try {
+    const v = JSON.parse(localStorage.getItem(SITES_KEY));
+    // 낯선 값은 조용히 버린다 — 옛 버전이 남긴 형식이 섞여도 로그인 화면이 깨지면 안 된다
+    if (Array.isArray(v)) return v.filter(s => s && s.id && s.name && Array.isArray(s.users));
+  } catch (e) { /* 파싱 실패 시 빈 목록 */ }
+  return [];
+}
+function saveSites(list) {
+  try { localStorage.setItem(SITES_KEY, JSON.stringify(list)); } catch (e) { /* 시크릿모드 무시 */ }
+}
+// 같은 현장을 다시 받으면 최신 정보로 갈아끼운다(계정이 늘거나 이름이 바뀌었을 수 있다)
+function rememberSite(site) {
+  const list = loadSites().filter(s => s.id !== site.id);
+  list.unshift(site);
+  saveSites(list);
+  SITES = list;
+  return site;
+}
+let SITES = loadSites();
 
 // ── 이 기기 고정(별표) — localStorage 영속. 껐다 켜도 유지 ──
 const PIN_KEY = 'bd_login_pins';
 function loadPins() {
   try { const v = JSON.parse(localStorage.getItem(PIN_KEY)); if (Array.isArray(v)) return new Set(v); } catch (e) { /* 파싱 실패 시 기본값 */ }
-  return new Set(['sample']); // 기본: 한빛 고정
+  return new Set();   // 기본 고정 없음 — 현장 id를 소스에 두지 않는다
 }
 function savePins() { try { localStorage.setItem(PIN_KEY, JSON.stringify([...st.pins])); } catch (e) { /* 시크릿모드 등 저장불가 무시 */ } }
 
@@ -174,13 +176,25 @@ export function renderLogin() {
   }
 
   // ── 현장 목록 ──
+  //   이 기기가 기억하는 현장만 보여준다. 처음 쓰는 기기면 목록이 비어 있고 코드 입력만 뜬다.
+  const empty = SITES.length === 0;
   panel.innerHTML = html`
-    <h2 class="login-greeting">현장 선택</h2>
+    <h2 class="login-greeting">${empty ? '현장 코드 입력' : '현장 선택'}</h2>
     ${SITES.length > 1 ? html`<div class="site-search" style="margin-top:18px;">
       ${html.raw(SVG.search)}
-      <input type="text" id="loginSearch" placeholder="현장 이름 검색 (예: 한빛, 예시빌딩…)" value="${st.query}">
+      <input type="text" id="loginSearch" placeholder="현장 이름 검색" value="${st.query}">
     </div>` : ''}
-    <div class="site-list-scroll" id="loginSiteList">${siteListInner()}</div>
+    ${empty ? '' : html`<div class="site-list-scroll" id="loginSiteList">${siteListInner()}</div>`}
+    <div class="login-field-label" style="margin-top:${empty ? '16' : '20'}px;">
+      ${empty ? '관리사무소에서 받은 6자리 코드를 넣어 주세요' : '다른 현장 추가'}
+    </div>
+    <div class="lp-pw-wrap" style="margin-top:8px;">
+      <input class="lp-pw-input" id="loginCode" type="text" placeholder="예) K7M2QP"
+             style="-webkit-text-security:none; text-security:none; text-transform:uppercase; letter-spacing:.18em; font-weight:800;"
+             maxlength="6" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+    </div>
+    <button class="lp-btn" type="button" data-action="loginResolveCode">현장 불러오기</button>
+    <p id="loginCodeErr" style="display:none; color:#EF4444; font-size:13px; font-weight:700; margin:8px 0 0;"></p>
     ${hqRow()}`;
 }
 
@@ -190,7 +204,7 @@ export function loginPickSite(el) {
   if (!s) return;
   st.site = s;
   // 운영 현장은 소장(마지막), 데모는 첫 계정을 기본 선택
-  st.uidx = s.kind === 'live' ? s.users.length - 1 : 0;
+  st.uidx = 0;   // 서버가 소장을 맨 앞에 정렬해 내려준다(functions/invite.js ROLE_ORDER)
   renderLogin();
   focusPass();
 }
@@ -227,13 +241,64 @@ function focusPass() {
   setTimeout(() => { const p = document.getElementById('loginPass'); if (p) p.focus(); }, 60);
 }
 
+// ── 초대코드로 현장 불러오기 ────────────────────────────────
+// 성공하면 이 기기에 저장하고 바로 그 현장의 사용자 카드로 넘어간다. 다음부터는 코드가 필요 없다.
+async function resolveCode(code, errEl) {
+  const fail = (msg) => {
+    if (!errEl) return;
+    errEl.textContent = msg;
+    errEl.style.display = 'block';
+  };
+  const clean = String(code || '').trim().toUpperCase();
+  if (clean.length !== 6) { fail('6자리 코드를 입력해 주세요.'); return false; }
+
+  const btn = document.querySelector('[data-action="loginResolveCode"]');
+  if (btn) { btn.disabled = true; btn.textContent = '불러오는 중…'; }
+  try {
+    const res = await fetch(RESOLVE_FN, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: clean }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.site) { fail(data.error || '코드를 찾을 수 없습니다.'); return false; }
+
+    const site = rememberSite(data.site);
+    st.site = site;
+    st.uidx = 0;
+    renderLogin();
+    focusPass();
+    return true;
+  } catch (e) {
+    console.error('현장 불러오기 실패:', e);
+    fail('인터넷 연결을 확인해 주세요.');
+    return false;
+  } finally {
+    const b = document.querySelector('[data-action="loginResolveCode"]');
+    if (b) { b.disabled = false; b.textContent = '현장 불러오기'; }
+  }
+}
+
+export function loginResolveCode() {
+  const input = document.getElementById('loginCode');
+  return resolveCode(input ? input.value : '', document.getElementById('loginCodeErr'));
+}
+
 // ── 초기화: 검색 input(타이핑)·Enter는 위임 리스너로 (click 위임과 별도) ──
 export function initLoginMulti() {
   const panel = document.getElementById('loginPanel');
   if (!panel) return;
   // 현장이 하나뿐이면 '현장 선택' 단계를 건너뛰고 바로 사용자 카드(회장·부회장·소장) — 기존 로그인 흐름.
   // 1곳짜리 목록은 한 번 더 누르게 만들 뿐이고, 그 자체로 "다른 데도 있나?"를 묻게 한다.
-  if (SITES.length === 1) { st.site = SITES[0]; st.uidx = SITES[0].users.length - 1; }
+  if (SITES.length === 1) { st.site = SITES[0]; st.uidx = 0; }
+
+  // 초대링크(?c=코드)로 들어온 경우 — 코드를 자동으로 풀고 주소창에서 지운다.
+  // 주소창에 남겨두면 화면 공유·즐겨찾기로 코드가 새어 나간다.
+  const qsCode = new URLSearchParams(location.search).get('c');
+  if (qsCode) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    renderLogin();
+    resolveCode(qsCode, document.getElementById('loginCodeErr'));
+  }
   panel.addEventListener('input', (e) => {
     if (e.target && e.target.id === 'loginSearch') {
       st.query = e.target.value;

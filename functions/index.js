@@ -731,3 +731,7 @@ exports.syncElevatorCheckups = require("./elevator").syncElevatorCheckups;
 // 기상청 ASOS 일자료 → 관리일지 헤더 날씨 (functions/weather.js)
 //   누수·동파 보험 청구에서 그날의 강수·한파가 인과관계 근거가 된다.
 exports.getWeather = require("./weather").getWeather;
+
+// 초대코드 — 로그인 화면의 현장 하드코딩 제거(§invite.js 주석 참고)
+exports.resolveSite = require("./invite").resolveSite;
+exports.issueInviteCode = require("./invite").issueInviteCode;

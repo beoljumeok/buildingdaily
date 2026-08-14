@@ -79,6 +79,7 @@ registerActions({
     loginHqEntry: () => loginMulti.loginHqEntry(),
     loginBackSites: () => loginMulti.loginBackSites(),
     loginTogglePin: (el, ev) => loginMulti.loginTogglePin(el, ev),
+    loginResolveCode: () => loginMulti.loginResolveCode(),
     loginPickUser: (el) => loginMulti.loginPickUser(el),
     setFontSize: (el) => applyFontSize(el.dataset.size),
     doLogin: () => authMod.doLogin(),
