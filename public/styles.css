@@ -3742,6 +3742,9 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .sb6-user-av { width: 30px; height: 30px; border-radius: 999px; background: #E7EEFD; color: #2563EB; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .sb6-user-role { font-size: 14px; font-weight: 600; color: #3D3B36; }
 .sb6-logout { margin-left: auto; background: none; border: none; font-size: 13px; color: #A9A498; cursor: pointer; }
+/* 비밀번호 변경 — 사이드바 폭이 200px라 사용자 행에 나란히 두면 라벨이 찌그러진다(별도 줄) */
+.sb6-pw { background: none; border: none; padding: 0 0 0 2px; font-size: 13px; font-family: inherit; color: #A9A498; cursor: pointer; text-align: left; }
+.sb6-pw:hover { color: #4B4842; }
 
 /* 6b 표준 관리일지 (읽기전용 문서) — 클로드 디자인 6b 그대로 */
 /* 툴바 버튼은 절대 줄바꿈시키지 않는다 — flex가 좁은 폭에서 버튼을 min-content까지 눌러

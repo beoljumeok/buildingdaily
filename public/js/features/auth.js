@@ -8,7 +8,7 @@ import { loadApprovals } from './approvals.js';
 import { loadMeetings } from './meetings.js';
 import { state } from '../store.js';
 import { db, auth, storage, setAptId, setAptName } from '../api/firebase.js';
-import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
+import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
@@ -59,6 +59,102 @@ function loginToggleEye(btn) {
     const input = btn.closest('.lp-pw-wrap').querySelector('.lp-pw-input');
     const isShowing = input.classList.toggle('show-text');
     btn.style.color = isShowing ? '#3B82F6' : '#CBD5E1';
+}
+
+// ── 비밀번호 변경 ────────────────────────────────────────────
+// 앱 안에 있어야 하는 이유: 계정 이메일이 실제로 메일을 받는 주소가 아니다(staff@example.com 등).
+//   Firebase 재설정 메일이 갈 곳이 없어, 지금까지는 콘솔 없이 비번을 바꿀 방법이 아예 없었다.
+//   시연·인수인계로 비번이 외부에 나가는 일은 실제로 생긴다(2026-08-13 위탁사 시연).
+// updatePassword는 다른 기기의 refresh 토큰을 무효화한다 → 남이 열어둔 세션도 최대 1시간 안에 끊긴다.
+const PW_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+
+// 로그인 화면과 같은 구조(type=text + CSS 마스킹 + 눈 토글) — type=password의 Chrome 유출 경고 회피
+function pwField(id, label) {
+    return html`
+        <div style="font-size:14px; font-weight:600; color:#64748B; margin:0 0 5px;">${label}</div>
+        <div class="lp-pw-wrap">
+            <input class="lp-pw-input" type="text" id="${id}"
+                   autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                   data-lpignore="true" data-form-type="other">
+            <button class="lp-pw-toggle" type="button" data-action="loginToggleEye">${html.raw(PW_EYE)}</button>
+        </div>`;
+}
+
+function openPwChange() {
+    document.getElementById('uiModalMsg').innerHTML = html`
+        <div style="font-size:19px; font-weight:800; margin-bottom:16px;">비밀번호 변경</div>
+        <div style="font-weight:500; text-align:left;">
+            ${pwField('pwCur', '지금 비밀번호')}
+            ${pwField('pwNew', '새 비밀번호 (6자 이상)')}
+            ${pwField('pwNew2', '새 비밀번호 다시 입력')}
+            <p id="pwErr" style="display:none; color:#EF4444; font-size:14px; font-weight:700; margin:2px 0 0;"></p>
+        </div>`;
+
+    // §4.3: uiAlert/uiConfirm이 라벨을 확인/취소로 리셋하므로 여기서 매번 다시 세팅
+    const cancelBtn = document.getElementById('modalCancel');
+    const confirmBtn = document.getElementById('modalConfirm');
+    cancelBtn.style.display = 'block';
+    cancelBtn.textContent = '취소';
+    cancelBtn.onclick = closeModal;
+    confirmBtn.textContent = '변경하기';
+    confirmBtn.onclick = doPwChange;
+    document.getElementById('uiModal').style.display = 'flex';
+
+    // Enter로 제출. 입력칸은 열 때마다 새로 그려지므로 리스너가 쌓이지 않는다(#uiModalMsg에 걸면 쌓임)
+    ['pwCur', 'pwNew', 'pwNew2'].forEach(id => {
+        document.getElementById(id).addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); doPwChange(); }
+        });
+    });
+    setTimeout(() => document.getElementById('pwCur').focus(), 80);
+}
+
+// 입력 검증 — 통과하면 '', 아니면 사용자에게 보여줄 문구
+function validatePwChange(cur, np, np2) {
+    if (!cur) return '지금 쓰는 비밀번호를 입력해 주세요.';
+    if (np.length < 6) return '새 비밀번호는 6자 이상으로 정해 주세요.';
+    if (np !== np2) return '새 비밀번호가 서로 다릅니다. 다시 입력해 주세요.';
+    if (np === cur) return '지금 쓰는 비밀번호와 다르게 정해 주세요.';
+    return '';
+}
+
+async function doPwChange() {
+    const user = auth.currentUser;
+    const cur = document.getElementById('pwCur').value;
+    const np = document.getElementById('pwNew').value;
+    const errEl = document.getElementById('pwErr');
+    const fail = (msg) => { errEl.textContent = msg; errEl.style.display = 'block'; };
+
+    if (!user) { closeModal(); uiAlert('로그인이 풀렸습니다. 다시 로그인한 뒤 변경해 주세요.'); return; }
+
+    const invalid = validatePwChange(cur, np, document.getElementById('pwNew2').value);
+    if (invalid) { fail(invalid); return; }
+
+    showLoading('비밀번호 변경 중...');
+    try {
+        // 재인증 먼저 — 로그인한 지 오래된 세션은 updatePassword가 requires-recent-login으로 거절한다.
+        // 남이 훔쳐본 화면으로 비번을 바꿔버리는 것도 이 단계가 막는다(지금 비번을 알아야 통과).
+        await user.reauthenticateWithCredential(
+            firebase.auth.EmailAuthProvider.credential(user.email, cur));
+        await user.updatePassword(np);
+        hideLoading();
+        closeModal();
+        // 옛 비번은 이 시점에 죽는다. 다만 남이 이미 열어둔 화면은 토큰이 만료되는 최대 1시간 뒤에
+        // 끊기므로(앱에 auth 상태 감시가 없어 즉시 로그인 화면으로 튕기지는 않는다) 그대로 안내한다.
+        uiAlert('비밀번호가 바뀌었습니다.<br>다음부터는 새 비밀번호로 로그인하세요.<br><br>남이 열어둔 화면도 1시간 안에 끊기고, 새로 로그인하려면 새 비밀번호가 필요합니다.');
+    } catch (error) {
+        hideLoading();
+        const messages = {
+            'auth/wrong-password': '지금 비밀번호가 맞지 않습니다.',
+            'auth/invalid-credential': '지금 비밀번호가 맞지 않습니다.',
+            'auth/weak-password': '너무 간단한 비밀번호입니다. 6자 이상으로 정해 주세요.',
+            'auth/too-many-requests': '시도가 많아 잠시 막혔습니다. 몇 분 뒤 다시 해 주세요.',
+            'auth/network-request-failed': '인터넷 연결을 확인해 주세요.',
+            'auth/requires-recent-login': '로그인한 지 오래됐습니다. 나갔다가 다시 로그인해 주세요.',
+        };
+        fail(messages[error.code] || '변경하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        console.error('비밀번호 변경 실패:', error);
+    }
 }
 
 async function doLogin() {
@@ -257,4 +353,4 @@ function doLogout() {
     });
 }
 
-export { doLogin, doLogout, loginPickCard, loginToggleEye, loginUseCustomEmail };
+export { doLogin, doLogout, loginPickCard, loginToggleEye, loginUseCustomEmail, openPwChange, validatePwChange };

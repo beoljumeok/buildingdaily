@@ -87,6 +87,7 @@ registerActions({
     stopPropagation: (_el, ev) => ev.stopPropagation(),
     toggleSidebar: () => dom.toggleSidebar(),
     doLogout: () => authMod.doLogout(),
+    openPwChange: () => authMod.openPwChange(),
     addSafetyCheck: () => dash.addSafetyCheck(),
     addMaintHistory: () => dash.addMaintHistory(),
     openMaintWizard: () => dash.openMaintWizard(),
