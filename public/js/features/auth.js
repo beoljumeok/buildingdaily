@@ -139,9 +139,10 @@ async function doPwChange() {
         await user.updatePassword(np);
         hideLoading();
         closeModal();
-        // 옛 비번은 이 시점에 죽는다. 다만 남이 이미 열어둔 화면은 토큰이 만료되는 최대 1시간 뒤에
-        // 끊기므로(앱에 auth 상태 감시가 없어 즉시 로그인 화면으로 튕기지는 않는다) 그대로 안내한다.
-        uiAlert('비밀번호가 바뀌었습니다.<br>다음부터는 새 비밀번호로 로그인하세요.<br><br>남이 열어둔 화면도 1시간 안에 끊기고, 새로 로그인하려면 새 비밀번호가 필요합니다.');
+        // 옛 비번은 이 시점에 죽어 '새로 로그인'은 막힌다. 다만 남이 **이미 열어둔** 화면은
+        // 자동 로그인(initAuthWatch) 때문에 세션이 계속 갱신될 수 있어, 1시간 안에 끊긴다고
+        // 단정하면 거짓이 된다. 확실히 끊으려면 그 기기에서 로그아웃해야 한다고 안내한다.
+        uiAlert('비밀번호가 바뀌었습니다.<br>다음부터는 새 비밀번호로 로그인하세요.<br><br>다른 기기에 열어둔 화면이 있다면 그 기기에서 직접 로그아웃해 주세요.');
     } catch (error) {
         hideLoading();
         const messages = {
@@ -174,11 +175,70 @@ async function doLogin() {
     }
     
     showLoading('로그인 중...');
-    
+
     try {
-        const userCredential = await auth.signInWithEmailAndPassword(email, pass);
-        const user = userCredential.user;
-        
+        // 비밀번호 확인만 여기서 한다. 화면 진입은 onAuthStateChanged(initAuthWatch)가 맡는다 —
+        // 자동 로그인과 같은 경로를 타야 두 흐름이 어긋나지 않는다.
+        await auth.signInWithEmailAndPassword(email, pass);
+        errorEl.style.display = 'none';
+    } catch (error) {
+        hideLoading();
+        let message = '로그인에 실패했습니다.';
+        if (error.code === 'auth/user-not-found') message = '등록되지 않은 이메일입니다.';
+        else if (error.code === 'auth/wrong-password') message = '비밀번호가 올바르지 않습니다.';
+        else if (error.code === 'auth/invalid-email') message = '올바른 이메일 형식이 아닙니다.';
+        else if (error.code === 'auth/invalid-credential') message = '이메일 또는 비밀번호가 올바르지 않습니다.';
+        else if (error.message) message = error.message;
+
+        errorEl.textContent = message;
+        errorEl.style.display = 'block';
+    }
+}
+
+// ── 자동 로그인 ────────────────────────────────────────────
+// 예전엔 새로고침할 때마다 로그인 화면으로 돌아가 비밀번호를 다시 쳐야 했다. Firebase 세션은
+// 살아 있는데 앱이 그걸 안 보고 있었기 때문이다(화면과 실제 인증 상태가 어긋난 상태).
+// 소장은 매일 아침 비번을 손으로 쳤다 — 비밀번호 칸이 type=text+CSS 마스킹이라
+// 브라우저 자동완성도 못 쓴다(styles.css .lp-pw-input 주석 참고).
+let entering = false;
+let entered = false;
+
+function initAuthWatch() {
+    // 세션 확인 전까지 로그인 화면이 번쩍이지 않게 먼저 덮어둔다.
+    showLoading('불러오는 중...');
+    auth.onAuthStateChanged(async (user) => {
+        if (!user) {                    // 로그아웃 상태 → 로그인 화면 그대로
+            if (!entered) hideLoading();
+            return;
+        }
+        if (entering || entered) return;   // doLogin 직후 중복 진입 방지
+        entering = true;
+        showLoading('불러오는 중...');
+        const errorEl = document.getElementById('loginError');
+        try {
+            await enterApp(user);
+            entered = true;
+            if (errorEl) errorEl.style.display = 'none';
+        } catch (error) {
+            // ★권한 없는 계정(aptId claim 없음 등)은 반드시 세션을 끊는다.
+            //   안 끊으면 새로고침할 때마다 같은 실패를 반복하면서 Firebase 상으로는 로그인
+            //   상태로 남는다(운영 가이드 §6-8에 적혀 있던 부채 — 자동 로그인을 켜면 실제 증상이 된다).
+            console.error('앱 진입 실패:', error);
+            try { await auth.signOut(); } catch (e) { /* 이미 끊겼으면 무시 */ }
+            if (errorEl) {
+                errorEl.textContent = error.message || '로그인에 실패했습니다.';
+                errorEl.style.display = 'block';
+            }
+        } finally {
+            hideLoading();
+            entering = false;
+        }
+    });
+}
+
+// 로그인 이후 화면 진입 — doLogin(수동)과 자동 로그인이 공유하는 단 하나의 경로.
+async function enterApp(user) {
+    {
         // 토큰 갱신 + Custom Claims 읽기
         const tokenResult = await user.getIdTokenResult(true);
         const aptId = tokenResult.claims.aptId;
@@ -323,19 +383,6 @@ async function doLogin() {
             usage.tabEnter('tabToday');   // 착지 탭도 체류 계측에 포함 (auth는 main.js 훅을 안 거친다)
         }
 
-        errorEl.style.display = 'none';
-        
-    } catch (error) {
-        hideLoading();
-        let message = '로그인에 실패했습니다.';
-        if (error.code === 'auth/user-not-found') message = '등록되지 않은 이메일입니다.';
-        else if (error.code === 'auth/wrong-password') message = '비밀번호가 올바르지 않습니다.';
-        else if (error.code === 'auth/invalid-email') message = '올바른 이메일 형식이 아닙니다.';
-        else if (error.code === 'auth/invalid-credential') message = '이메일 또는 비밀번호가 올바르지 않습니다.';
-        else if (error.message) message = error.message;
-        
-        errorEl.textContent = message;
-        errorEl.style.display = 'block';
     }
 }
 
@@ -353,4 +400,4 @@ function doLogout() {
     });
 }
 
-export { doLogin, doLogout, loginPickCard, loginToggleEye, loginUseCustomEmail, openPwChange, validatePwChange };
+export { doLogin, doLogout, loginPickCard, loginToggleEye, loginUseCustomEmail, openPwChange, validatePwChange, initAuthWatch };

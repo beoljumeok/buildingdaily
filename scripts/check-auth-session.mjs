@@ -1,0 +1,62 @@
+// 자동 로그인 배선 계약 체크 — 실행: node scripts/check-auth-session.mjs
+//
+// 왜 필요한가: 예전엔 새로고침할 때마다 로그인 화면으로 돌아가 비밀번호를 다시 쳐야 했다.
+//   Firebase 세션은 살아 있는데 앱이 onAuthStateChanged를 안 보고 있었기 때문이다.
+//   자동 로그인을 켜면서 두 가지가 동시에 중요해졌다:
+//     ① 화면 진입 경로가 하나여야 한다(doLogin과 자동 로그인이 각자 진입하면 어긋난다)
+//     ② 진입 실패 시 반드시 signOut 해야 한다 — 안 하면 새로고침마다 같은 실패를 반복하면서
+//        Firebase 상으로는 로그인 상태로 남는다(운영 가이드 §6-8 부채가 실제 증상이 되는 지점)
+//
+// ponytail: DOM 없이 소스 계약만 본다. 실제 왕복(로그인→새로고침→자동 진입)은 비밀번호가 있어야
+//   해서 자동화하지 않는다 — 배포 후 실기기에서 한 번 확인할 것.
+//   ★이 저장소는 CRLF다(§8-9). 줄바꿈을 \n으로만 잡으면 조용히 통과한다 → \r? 필수.
+import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
+
+const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const auth = read('public/js/features/auth.js');
+const main = read('public/js/main.js');
+
+// ① 배선 — main.js가 부팅 때 감시를 건다
+assert.ok(/export \{[^}]*initAuthWatch/.test(auth), 'auth.js가 initAuthWatch를 export하지 않는다');
+// ★줄 첫머리가 주석이면 호출이 아니다 — 그냥 문자열 매치로 두면 `// authMod.initAuthWatch();`도
+//   통과해 검사가 헛돈다(실제로 뮤테이션 확인에서 이 구멍이 드러났다).
+assert.ok(/^[ \t]*authMod\.initAuthWatch\(\);/m.test(main),
+    'main.js가 initAuthWatch()를 호출하지 않는다(또는 주석 처리됨) — 자동 로그인이 죽는다');
+// 폼 기본값보다 먼저 걸어야 세션 확인 중 로그인 화면이 번쩍이지 않는다
+const loadIdx = main.indexOf("window.addEventListener('load'");
+const watchIdx = main.indexOf('authMod.initAuthWatch()');
+const logDateIdx = main.indexOf("getElementById('logDate')");
+assert.ok(loadIdx >= 0 && watchIdx > loadIdx, 'initAuthWatch가 load 핸들러 안에 없다');
+assert.ok(watchIdx < logDateIdx, 'initAuthWatch가 폼 기본값 세팅보다 뒤에 있다 (로그인 화면 깜빡임)');
+
+// ② 진입 경로는 하나 — 로그인 후 시퀀스는 enterApp에만 있어야 한다
+const fn = (name) => {
+    const i = auth.indexOf(`function ${name}(`);
+    assert.ok(i >= 0, `${name} 이 없다`);
+    // 다음 최상위 함수 선언 전까지를 본문으로 본다
+    const rest = auth.slice(i + 1);
+    const next = rest.search(/\r?\n(async )?function \w+\(/);
+    return next < 0 ? rest : rest.slice(0, next);
+};
+const enterApp = fn('enterApp');
+const doLogin = fn('doLogin');
+assert.ok(/setAptId\(/.test(enterApp), 'enterApp에 setAptId가 없다 — 진입 시퀀스가 딴 데 있다');
+assert.ok(!/setAptId\(/.test(doLogin), 'doLogin이 아직 직접 진입한다 — 자동 로그인과 두 경로가 된다');
+assert.ok(/signInWithEmailAndPassword/.test(doLogin), 'doLogin이 로그인을 안 한다');
+assert.ok(!/signInWithEmailAndPassword/.test(enterApp), 'enterApp이 로그인을 시도한다(진입 전용이어야 함)');
+
+// ③ 진입 실패 시 세션을 끊는다
+const watch = fn('initAuthWatch');
+assert.ok(/onAuthStateChanged/.test(watch), 'initAuthWatch가 onAuthStateChanged를 안 건다');
+assert.ok(/catch[\s\S]{0,400}auth\.signOut\(\)/.test(watch),
+    '진입 실패 경로에 signOut이 없다 — 권한 없는 계정이 새로고침마다 같은 실패를 반복한다');
+// 로그아웃 상태에서 로딩 오버레이가 남으면 화면이 영영 덮인다
+assert.ok(/if \(!user\)[\s\S]{0,200}hideLoading\(\)/.test(watch),
+    '로그아웃 상태 분기에 hideLoading이 없다 — 로그인 화면이 오버레이에 덮인다');
+
+// ④ 비밀번호 변경 안내 문구 — 자동 로그인을 켜면 '1시간 안에 끊긴다'가 거짓이 된다
+assert.ok(!/1시간 안에 끊기고/.test(auth),
+    '비밀번호 변경 안내가 아직 "1시간 안에 끊긴다"고 말한다 — 자동 로그인은 세션을 갱신하므로 거짓');
+
+console.log('check-auth-session OK — 진입 경로 단일화 · 실패 시 signOut · 부팅 배선 순서');

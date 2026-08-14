@@ -490,6 +490,10 @@ window.toggleSidebar = toggleSidebar;
 // 초기화 (original window.onload from app.js)
 // ============================================
 window.addEventListener('load', function() {
+    // 자동 로그인 감시 — 세션이 살아 있으면 로그인 화면을 거치지 않고 바로 들어간다.
+    // 폼 기본값 세팅보다 먼저 걸어야 세션 확인 중에 로그인 화면이 번쩍이지 않는다.
+    authMod.initAuthWatch();
+
     document.getElementById('logDate').value = date.getTodayStr();
     rec.setRecordDate(date.getTodayStr(), { skipLogLoad: true });
     rec.setComplaintSubject('tenant');
