@@ -3885,18 +3885,24 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .doc-2pane { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 1100px) { .doc-2pane { grid-template-columns: minmax(0, 1fr); } }
 
-/* 13a 폼 밀도 — 시안 토큰: 라벨 12px/700, 입력 13px·8px 11px, 섹션 간격 9px (세로 2,000→700px) */
-.doc-form { display: flex; flex-direction: column; gap: 9px; }
-.df-label { font-size: 12px; font-weight: 700; color: #3A4150; padding-bottom: 3px; display: flex; align-items: center; }
+/* 13a 폼 밀도 — 시안 토큰: 라벨 12px/700, 입력 13px·8px 11px, 섹션 간격 9px (세로 2,000→700px)
+   ★2026-08-14 실사용 요청으로 한 단계 키움(입력 13→14px, 패딩 8/11→10/12, 간격 9→12).
+   시안 밀도는 화면을 700px로 줄이려던 값이라 5060 사용자에게 빡빡했다. 더 키우지는 말 것 —
+   좌측 폼이 더 길어지면 우측 A4 미리보기와 세로가 심하게 어긋난다(2단 배치가 무너져 보임). */
+.doc-form { display: flex; flex-direction: column; gap: 12px; }
+.df-label { font-size: 12.5px; font-weight: 700; color: #3A4150; padding-bottom: 4px; display: flex; align-items: center; }
 .df-hint { font-weight: 500; color: #9AA2AF; margin-left: 4px; font-size: 12px; }
 .df-act { margin-left: auto; font-size: 12px; font-weight: 800; color: #2467C9; background: none; border: none; cursor: pointer; font-family: inherit; padding: 0 0 0 10px; white-space: nowrap; }
 .df-act:hover { text-decoration: underline; }
 .doc-form input[type="text"], .doc-form input[type="date"], .doc-form input[type="time"], .doc-form textarea {
-    background: #fff; border: 1.5px solid #C9D0DB; border-radius: 8px; padding: 8px 11px;
-    font-size: 13px; color: #1B1F27; font-family: inherit; width: 100%; box-sizing: border-box; outline: none;
+    background: #fff; border: 1.5px solid #C9D0DB; border-radius: 8px; padding: 10px 12px;
+    font-size: 14px; color: #1B1F27; font-family: inherit; width: 100%; box-sizing: border-box; outline: none;
 }
-/* 회의록 회계표 입력은 표 셀 문법 유지 (doc-form 토큰이 덮지 않게) */
-.doc-form .acc-input { text-align: center; padding: 6px 8px; font-size: 13px; }
+/* 회의록 회계표 입력은 표 셀 문법 유지 (doc-form 토큰이 덮지 않게)
+   ★선택자에 input을 붙여야 한다 — `.doc-form input[type="text"]`은 속성 선택자 때문에
+   특이성이 (0,2,1)이라 `.doc-form .acc-input`(0,2,0)을 이긴다. 위 입력 토큰을 키웠더니
+   결산표 셀까지 같이 커져서(13→14px) 조밀한 표가 틀어졌다. 2026-08-14 실측. */
+.doc-form input.acc-input { text-align: center; padding: 6px 8px; font-size: 13px; }
 .doc-form input:focus, .doc-form textarea:focus { border-color: var(--primary); }
 .doc-form textarea { line-height: 1.6; resize: vertical; }
 .df-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -3908,7 +3914,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .doc-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 /* -아래- 항목: 시안처럼 한 박스 안 행 목록 (입력칸 보더 제거, 행 구분선) */
 .df-listbox { background: #fff; border: 1px solid #E5E8EE; border-radius: 8px; overflow: hidden; }
-.df-listbox .doc-item-row { padding: 2px 8px; border-bottom: 1px solid #EEF1F5; }
+.df-listbox .doc-item-row { padding: 5px 8px; border-bottom: 1px solid #EEF1F5; }
 .df-listbox .doc-item-row:last-child { border-bottom: none; }
 .df-listbox input[type="text"]:focus { background: #F5F8FE !important; }
 /* 초기화·텍스트 액션 (시안: 탭 줄 구석의 회색 글자) */

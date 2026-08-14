@@ -36,7 +36,8 @@ function addDocItem(label, value, vatSeparate) {
     row.className = 'doc-item-row';
     // 13a 시안 밀도 — 행들이 df-listbox(한 박스) 안에 들어가므로 입력칸은 보더 없이 (포커스 배경은 CSS)
     row.style.cssText = 'display:grid; grid-template-columns:minmax(90px,1fr) minmax(160px,2.4fr) auto 26px; gap:4px; align-items:center;';
-    const INPUT = 'padding:9px 6px; border:none; border-radius:6px; font-size:13px; font-family:inherit; background:transparent; color:#1B1F27; outline:none; box-sizing:border-box; width:100%;';
+    // 인라인이라 .doc-form CSS 토큰이 안 먹는다 — 폼 입력칸을 키울 때 여기도 같이 올려야 어긋나지 않는다
+    const INPUT = 'padding:10px 8px; border:none; border-radius:6px; font-size:14px; font-family:inherit; background:transparent; color:#1B1F27; outline:none; box-sizing:border-box; width:100%;';
     row.innerHTML =
         '<input class="doc-item-label" type="text" placeholder="항목명" value="' + escHtml(label) + '" style="' + INPUT + '">' +
         '<input class="doc-item-value" type="text" placeholder="내용" value="' + escHtml(value) + '" style="' + INPUT + '">' +
@@ -60,7 +61,7 @@ function addDocTableRow(name, amt, note, highlight) {
     row.className = 'doc-table-row';
     // 13a 시안 밀도 — 폼 토큰과 동일
     row.style.cssText = 'display:grid; grid-template-columns:52px 1fr 1fr 1fr 30px; gap:6px; align-items:center;';
-    const TINPUT = 'padding:7px 10px; border:1.5px solid #C9D0DB; border-radius:8px; font-size:13px; font-family:inherit; background:#fff; color:#1B1F27; outline:none; box-sizing:border-box; width:100%;';
+    const TINPUT = 'padding:9px 10px; border:1.5px solid #C9D0DB; border-radius:8px; font-size:14px; font-family:inherit; background:#fff; color:#1B1F27; outline:none; box-sizing:border-box; width:100%;';
     row.innerHTML =
         '<input type="checkbox" class="doc-tbl-highlight" ' + (highlight ? 'checked' : '') + ' style="width:16px; height:16px; margin:auto;">' +
         '<input class="doc-tbl-name" type="text" placeholder="업체명" value="' + escHtml(name) + '" style="' + TINPUT + '">' +
