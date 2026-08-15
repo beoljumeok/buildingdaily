@@ -68,6 +68,10 @@ async function verifyHq(req, res) {
     res.status(401).json({ error: AUTH_MSG });
     return null;
   }
+  // ★개발자(role:'dev')는 소속(orgId) 없이 전 현장을 본다 — 어느 현장에서 문제가 터져도
+  //   그 현장 계정을 빌리지 않고 확인할 수 있어야 한다. 권한은 여전히 **읽기 전용**이다
+  //   (이 파일에 쓰기 경로 자체가 없다). dev claim은 ADMIN_SECRET 함수로만 붙는다.
+  if (decoded.role === "dev") return decoded;
   if (decoded.role !== "hq" || typeof decoded.orgId !== "string" || !ID_RE.test(decoded.orgId)) {
     logger.warn("hq_denied", { uid: decoded.uid, role: decoded.role, hasOrg: !!decoded.orgId });
     res.status(403).json({ error: AUTH_MSG });
@@ -78,6 +82,7 @@ async function verifyHq(req, res) {
 
 /** 이 본사가 이 건물을 볼 수 있나 — 문서 존재 여부가 유일한 판정 */
 async function isOwnedByOrg(db, orgId, aptId) {
+  if (orgId === "*") return true;   // 개발자 — 소속 개념 없음
   const snap = await db.collection("orgs").doc(orgId)
     .collection("buildings").doc(aptId).get();
   return snap.exists;
@@ -107,8 +112,14 @@ exports.hqSites = onRequest({ timeoutSeconds: 60, memory: "256MiB" }, async (req
   try {
     const db = getFirestore();
     const today = kstToday();
-    const orgRef = db.collection("orgs").doc(me.orgId);
-    const [orgSnap, bldgSnap] = await Promise.all([orgRef.get(), orgRef.collection("buildings").get()]);
+    const isDev = me.role === "dev";
+    // 개발자는 소속이 없다 → apartments 전체를 대상으로 한다. 본사는 자기 org 산하만.
+    const [orgSnap, bldgSnap] = isDev
+      ? [null, await db.collection("apartments").get()]
+      : await (async () => {
+          const orgRef = db.collection("orgs").doc(me.orgId);
+          return Promise.all([orgRef.get(), orgRef.collection("buildings").get()]);
+        })();
 
     const sites = await Promise.all(bldgSnap.docs.map(async (b) => {
       const sumSnap = await db.collection("apartments").doc(b.id).collection("summary").doc("main").get();
@@ -132,8 +143,11 @@ exports.hqSites = onRequest({ timeoutSeconds: 60, memory: "256MiB" }, async (req
     }));
     sites.sort((a, b) => a.name.localeCompare(b.name, "ko"));
 
-    logger.info("hq_sites", { uid: me.uid, orgId: me.orgId, n: sites.length });
-    res.json({ org: { id: me.orgId, name: orgSnap.get("name") || "" }, today, sites });
+    logger.info("hq_sites", { uid: me.uid, orgId: me.orgId || "dev", n: sites.length });
+    res.json({
+      org: isDev ? { id: "dev", name: "전체 관제" } : { id: me.orgId, name: orgSnap.get("name") || "" },
+      today, sites,
+    });
   } catch (e) {
     logger.error("hq_sites 오류", e);
     res.status(500).json({ error: "현장 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." });
@@ -155,7 +169,7 @@ exports.hqSiteData = onRequest({ timeoutSeconds: 60, memory: "256MiB" }, async (
   try {
     const db = getFirestore();
     // ★IDOR 방어 — 클라이언트가 보낸 aptId를 믿지 않고 소속을 매번 확인한다.
-    if (!(await isOwnedByOrg(db, me.orgId, aptId))) {
+    if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId))) {
       logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId });
       return res.status(403).json({ error: "열람 권한이 없는 현장입니다." });
     }

@@ -247,7 +247,9 @@ async function enterApp(user) {
         // 본사 계정은 aptId claim이 없다(의도적 — 있으면 보안규칙이 그 건물을 실제로 열어준다).
         // 데이터는 전부 hq 함수 경유라 Firestore/aptCol을 안 쓴다. 기존 소장·officer 흐름은
         // aptId가 있으므로 이 블록에 애초에 진입하지 않는다(회귀 격리).
-        if (!aptId && tokenResult.claims.role === 'hq' && tokenResult.claims.orgId) {
+        // dev(개발자 전체 관제)도 같은 화면을 쓴다 — aptId가 없고 데이터는 전부 hq 함수 경유다.
+        if (!aptId && (tokenResult.claims.role === 'dev'
+                       || (tokenResult.claims.role === 'hq' && tokenResult.claims.orgId))) {
             hideLoading();
             // 데모 조직이면 프론트 내장 8곳 데이터 사용(백엔드 미호출) — 시연 안정성·규모감
             state.hqDemo = tokenResult.claims.orgId === 'demo-hq';

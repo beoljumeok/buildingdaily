@@ -76,10 +76,10 @@ registerActions({
     loginUseCustomEmail: () => authMod.loginUseCustomEmail(),
     // 멀티빌딩 로그인 (login-multi.js)
     loginPickSite: (el) => loginMulti.loginPickSite(el),
-    loginHqEntry: () => loginMulti.loginHqEntry(),
     loginBackSites: () => loginMulti.loginBackSites(),
     loginTogglePin: (el, ev) => loginMulti.loginTogglePin(el, ev),
     loginResolveCode: () => loginMulti.loginResolveCode(),
+    loginPickDemo: (el) => loginMulti.loginPickDemo(el),
     loginPickUser: (el) => loginMulti.loginPickUser(el),
     setFontSize: (el) => applyFontSize(el.dataset.size),
     doLogin: () => authMod.doLogin(),

@@ -85,4 +85,24 @@ assert.ok(/uses: uses \+ 1/.test(fn), '성공 시 사용횟수를 올리지 않�
 assert.ok(/inputmode="numeric"/.test(lm), '코드 입력칸에 숫자 키패드가 안 뜬다');
 assert.ok(/replace\(\/\\D\/g, ''\)/.test(lm), '코드에서 숫자 외 문자를 걸러내지 않는다');
 
-console.log('check-login-invite OK — 하드코딩 제거 · 코드 해석 배선 · 주소창 정리 · 기본 선택 · 역할 분리');
+// ⑨ 본사 계정도 소스에 없다 — 회사가 둘이 되면 하드코딩 한 줄로는 못 가고,
+//    목록을 박으면 로그인 화면이 이번엔 '고객사 명부'가 된다(현장에서 없앤 문제의 재발)
+assert.ok(!/hq@buildingdaily\.co\.kr/.test(lm), 'login-multi.js에 본사 계정이 하드코딩돼 있다');
+assert.ok(!/const HQ = /.test(lm), '하드코딩 HQ 객체가 되살아났다');
+assert.ok(/orgId/.test(fn) && /collection\("orgs"\)/.test(fn), 'resolveSite가 회사(org) 코드를 처리하지 않는다');
+
+// ⑩ 개발자 전체 관제 — 어느 현장이든 확인할 수 있어야 하되 읽기 전용이어야 한다
+const hq = read('functions/hq.js');
+assert.ok(/decoded\.role === "dev"/.test(hq), 'hq 함수가 개발자(dev) 권한을 모른다');
+assert.ok(/orgId === "\*"/.test(hq), '개발자의 소속 검사 우회 경로가 없다');
+// ★res.set(...)은 CORS 헤더라 Firestore 쓰기가 아니다 — 먼저 걷어내고 본다(오탐으로 한 번 걸렸다)
+const hqNoRes = hq.replace(/\bres\.set\(/g, '');
+assert.ok(!/\.set\(|\.update\(|\.delete\(|\.add\(/.test(hqNoRes),
+    'hq 함수에 Firestore 쓰기 경로가 생겼다 — 본사·개발자 뷰는 읽기 전용이어야 한다');
+
+// ⑪ 데모는 코드 없이 뜬다(영업 시연) — 단 실현장이 섞이면 안 된다
+assert.ok(/where\("plan", "==", "demo"\)/.test(fn), 'listDemoSites가 plan=demo로 거르지 않는다 — 실현장이 샐 수 있다');
+assert.ok(/where\("demo", "==", true\)/.test(fn), 'listDemoSites가 데모 조직만 거르지 않는다');
+assert.ok(/DEMO_FN/.test(lm) && /fetch\(DEMO_FN\)/.test(lm), '로그인 화면이 데모 목록을 받아오지 않는다');
+
+console.log('check-login-invite OK — 하드코딩 제거 · 코드 해석 배선 · 주소창 정리 · 기본 선택 · 역할 분리 · org/dev 코드 · 데모 상시노출');

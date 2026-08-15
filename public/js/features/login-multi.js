@@ -30,10 +30,13 @@ const SVG = {
 const SITES_KEY = 'bd_sites';          // 이 기기가 기억하는 현장들 [{id,name,sub,kind,users}]
 const RESOLVE_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/resolveSite';
 
-// 본사 관제뷰는 남의 건물이 아니라 제품 기능이라 코드 없이 항상 띄운다.
-const HQ = { id: 'hq', name: '본사 관제뷰', control: true, users: [
-  { email: 'hq@example.com', av: 'lp-av-blue', avt: '본사', role: '관제 관리자', org: '위탁 본사' },
-] };
+// ★본사 계정도 더 이상 소스에 없다. 회사(org)마다 코드를 따로 준다 —
+//   계약 회사가 둘이 되는 순간 하드코딩 한 줄로는 못 가고, 목록을 박으면 이번엔
+//   로그인 화면이 '고객사 명부'가 된다(현장에서 없앤 문제가 그대로 돌아온다).
+// 데모(현장·회사)만 예외로 코드 없이 띄운다 — 영업 다니며 매번 코드를 치는 건 마찰이고,
+//   데모는 우리 샘플이라 가릴 것이 없다. 비밀번호는 그대로 필요하다.
+const DEMO_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/listDemoSites';
+let DEMOS = [];
 
 function loadSites() {
   try {
@@ -137,15 +140,17 @@ function authBlock(labelIcon, btnLabel) {
 }
 
 // 본사 관제뷰 진입 줄 — 현장 목록 아래에도, 현장이 하나뿐일 땐 사용자 카드 아래에도 붙는다
-function hqRow() {
-  return html`<div class="bld-row" style="margin-top:12px;flex-shrink:0;" data-action="loginHqEntry">
-      <div class="bld-thumb plain" style="background:#000;color:#93B4FF;border:none;">${html.raw(SVG.grid)}</div>
+// 데모 진입 줄 — 코드 없이 항상 보인다(영업 시연용)
+function demoRows() {
+  if (!DEMOS.length) return '';
+  return html`${DEMOS.map(d => html`<div class="bld-row" style="margin-top:12px;flex-shrink:0;" data-action="loginPickDemo" data-demo-id="${d.id}">
+      <div class="bld-thumb${d.control ? ' plain' : ' demo'}" ${d.control ? 'style="background:#000;color:#93B4FF;border:none;"' : ''}>${d.control ? html.raw(SVG.grid) : ''}</div>
       <div class="bld-main">
-        <div class="bld-name"><b>본사 관제뷰로 로그인</b></div>
-        <div class="bld-sub">본사 관리자용 · 관리소장님은 위 카드에서 로그인하세요</div>
+        <div class="bld-name"><b>${d.name}</b></div>
+        <div class="bld-sub">${d.sub}</div>
       </div>
       <span class="bld-chev">${html.raw(SVG.chev)}</span>
-    </div>`;
+    </div>`)}`;
 }
 
 export function renderLogin() {
@@ -169,7 +174,7 @@ export function renderLogin() {
       <div class="login-field-label" style="margin-top:2px;">${isHq ? '관리자' : '사용자 선택'}</div>
       ${userCards(s.users)}
       ${authBlock(isHq ? SVG.grid : SVG.lock, isHq ? '관제뷰 로그인' : '로그인')}
-      ${soleSite ? hqRow() : ''}`;
+      ${soleSite ? demoRows() : ''}`;
     // 첫 사용자 자동 선택(이메일 세팅) — 카드 안 눌러도 비번만 치면 되게
     window._selectedLoginEmail = s.users[st.uidx] ? s.users[st.uidx].email : '';
     return;
@@ -196,7 +201,7 @@ export function renderLogin() {
     </div>
     <button class="lp-btn" type="button" data-action="loginResolveCode">현장 불러오기</button>
     <p id="loginCodeErr" style="display:none; color:#EF4444; font-size:13px; font-weight:700; margin:8px 0 0;"></p>
-    ${hqRow()}`;
+    ${demoRows()}`;
 }
 
 // ── 액션 핸들러 (main.js에서 등록) ──
@@ -209,12 +214,15 @@ export function loginPickSite(el) {
   renderLogin();
   focusPass();
 }
-export function loginHqEntry() {
-  st.site = HQ;
+export function loginPickDemo(el) {
+  const d = DEMOS.find(x => x.id === el.dataset.demoId);
+  if (!d) return;
+  st.site = d;
   st.uidx = 0;
   renderLogin();
   focusPass();
 }
+
 export function loginBackSites() {
   st.site = null;
   renderLogin();
@@ -295,6 +303,12 @@ export function initLoginMulti() {
 
   // 초대링크(?c=코드)로 들어온 경우 — 코드를 자동으로 풀고 주소창에서 지운다.
   // 주소창에 남겨두면 화면 공유·즐겨찾기로 코드가 새어 나간다.
+  // 데모 목록은 코드 없이 받아 온다 — 실패해도 로그인 화면은 그대로 뜬다(치명적이지 않다)
+  fetch(DEMO_FN)
+    .then(r => r.json())
+    .then(d => { if (Array.isArray(d.demos) && d.demos.length) { DEMOS = d.demos; renderLogin(); } })
+    .catch(e => console.warn('데모 목록 로드 실패:', e));
+
   const qsCode = new URLSearchParams(location.search).get('c');
   if (qsCode) {
     history.replaceState(null, '', location.pathname + location.hash);

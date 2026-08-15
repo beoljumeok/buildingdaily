@@ -25,7 +25,8 @@ setGlobalOptions({ maxInstances: 10, invoker: "public" });
 const adminSecret = defineSecret("ADMIN_SECRET");
 
 // ── 상수 ────────────────────────────────────────────────────────────────────
-const VALID_ROLES = ["staff", "officer", "viewer"];
+// dev = 개발자 전체 관제(읽기 전용, functions/hq.js verifyHq 참고). aptId 없이 붙인다.
+const VALID_ROLES = ["staff", "officer", "viewer", "dev"];
 const VALID_PLANS = ["standard", "demo"];
 
 // ── 공통 인증 헬퍼 ──────────────────────────────────────────────────────────
@@ -616,7 +617,10 @@ exports.provisionOrg = onRequest({ secrets: [adminSecret] }, async (req, res) =>
     const db = getFirestore();
     const auth = getAuth();
     const orgRef = db.collection("orgs").doc(orgId);
-    await orgRef.set({ name, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    // demo:true 면 로그인 화면에 코드 없이 뜬다(listDemoSites) — 영업 시연용 조직에만 붙일 것
+    const orgDoc = { name, updatedAt: FieldValue.serverTimestamp() };
+    if (req.body?.demo === true) orgDoc.demo = true;
+    await orgRef.set(orgDoc, { merge: true });
 
     // 산하 건물 연결 — 실재하는 아파트만. 오타로 없는 건물을 엮으면 조용히 빈 카드가 뜬다.
     const linked = [];
@@ -676,3 +680,4 @@ exports.getWeather = require("./weather").getWeather;
 // 초대코드 — 로그인 화면의 현장 하드코딩 제거(§invite.js 주석 참고)
 exports.resolveSite = require("./invite").resolveSite;
 exports.issueInviteCode = require("./invite").issueInviteCode;
+exports.listDemoSites = require("./invite").listDemoSites;

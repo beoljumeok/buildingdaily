@@ -108,8 +108,12 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
       logger.warn("invite_miss", { code, ip });
       return res.status(404).json({ error: NOT_FOUND });
     }
+    // 코드는 세 가지를 가리킬 수 있다 — 현장 / 회사 본사 / 개발자.
+    // 구조가 같아서 같은 만료·횟수·시도제한이 그대로 적용된다.
     const aptId = codeSnap.get("aptId");
-    if (!aptId) return res.status(404).json({ error: NOT_FOUND });
+    const orgId = codeSnap.get("orgId");
+    const isDev = codeSnap.get("dev") === true;
+    if (!aptId && !orgId && !isDev) return res.status(404).json({ error: NOT_FOUND });
     if (codeSnap.get("revoked") === true) return res.status(404).json({ error: NOT_FOUND });
 
     // 만료·사용횟수 — 6자리 숫자를 안전하게 만드는 축이다. 여기를 빼지 말 것.
@@ -123,6 +127,38 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
     if (uses >= maxUses) {
       logger.info("invite_exhausted", { code, aptId, uses });
       return res.status(404).json({ error: "코드 사용 횟수를 모두 썼습니다. 관리자에게 새 코드를 받아 주세요." });
+    }
+
+    // ── 개발자 코드: 전 현장 관제(읽기 전용). 소속 개념이 없다 ──
+    if (isDev) {
+      const devSnap = await db.collection("users").where("role", "==", "dev").get();
+      const devUsers = devSnap.docs.map((d) => ({
+        email: d.get("email") || "", role: d.get("title") || "개발자",
+        org: "전체 관제", av: "lp-av-blue", avt: "개발",
+      })).filter((u) => u.email);
+      if (!devUsers.length) return res.status(404).json({ error: NOT_FOUND });
+      await codeSnap.ref.set({ uses: uses + 1, lastUsedAt: FieldValue.serverTimestamp() }, { merge: true });
+      logger.info("invite_ok_dev", { code, users: devUsers.length });
+      return res.json({ site: { id: "dev", name: "전체 관제 (개발자)", sub: "모든 현장 · 읽기 전용",
+                                kind: "control", control: true, users: devUsers } });
+    }
+
+    // ── 회사 본사 코드: 그 회사의 본사 계정만 ──
+    if (orgId) {
+      const [orgSnap, hqSnap] = await Promise.all([
+        db.collection("orgs").doc(orgId).get(),
+        db.collection("users").where("orgId", "==", orgId).get(),
+      ]);
+      if (!orgSnap.exists) return res.status(404).json({ error: NOT_FOUND });
+      const hqUsers = hqSnap.docs.map((d) => ({
+        email: d.get("email") || "", role: d.get("title") || "관제 관리자",
+        org: orgSnap.get("name") || "위탁 본사", av: "lp-av-blue", avt: "본사",
+      })).filter((u) => u.email);
+      if (!hqUsers.length) return res.status(404).json({ error: NOT_FOUND });
+      await codeSnap.ref.set({ uses: uses + 1, lastUsedAt: FieldValue.serverTimestamp() }, { merge: true });
+      logger.info("invite_ok_org", { code, orgId, users: hqUsers.length });
+      return res.json({ site: { id: "org:" + orgId, name: orgSnap.get("name") || orgId,
+                                sub: "본사 관제뷰", kind: "control", control: true, users: hqUsers } });
     }
 
     const [aptSnap, userSnap] = await Promise.all([
@@ -189,21 +225,27 @@ exports.issueInviteCode = onRequest({ secrets: [adminSecret], invoker: "public" 
   }
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "POST만 허용" });
 
-  const { aptId, rotate } = req.body ?? {};
+  const { aptId, orgId, dev, rotate } = req.body ?? {};
   // role: staff(소장) | officer(관리단) | all(데모 시연용). 코드 하나가 현장 전체 계정을
   // 열지 않도록 역할별로 나눈다. 생략하면 소장 코드다.
   const role = String((req.body ?? {}).role || "staff");
-  if (!aptId) return res.status(400).json({ ok: false, error: "aptId 필수" });
-  if (!["staff", "officer", "all"].includes(role)) {
+  const target = dev === true ? "dev" : (orgId ? "org" : "apt");
+  if (target === "apt" && !aptId) return res.status(400).json({ ok: false, error: "aptId · orgId · dev 중 하나 필수" });
+  if (target === "apt" && !["staff", "officer", "all"].includes(role)) {
     return res.status(400).json({ ok: false, error: "role은 staff, officer, all 중 하나" });
   }
 
   try {
     const db = getFirestore();
-    if (!(await db.collection("apartments").doc(aptId).get()).exists) {
+    if (target === "apt" && !(await db.collection("apartments").doc(aptId).get()).exists) {
       return res.status(404).json({ ok: false, error: `아파트 없음: ${aptId}` });
     }
-    const sameApt = await db.collection("inviteCodes").where("aptId", "==", aptId).get();
+    if (target === "org" && !(await db.collection("orgs").doc(orgId).get()).exists) {
+      return res.status(404).json({ ok: false, error: `조직 없음: ${orgId}` });
+    }
+    const field = target === "dev" ? "dev" : (target === "org" ? "orgId" : "aptId");
+    const value = target === "dev" ? true : (target === "org" ? orgId : aptId);
+    const sameApt = await db.collection("inviteCodes").where(field, "==", value).get();
     if (!rotate) {
       // 역할이 같은 코드가 이미 있으면 그대로 준다(멱등).
       // ★현재 형식(숫자 6자리)이면서 아직 살아 있고 안 만료된 것만 재사용한다.
@@ -211,12 +253,12 @@ exports.issueInviteCode = onRequest({ secrets: [adminSecret], invoker: "public" 
       const alive = (d) => CODE_RE.test(d.id) && d.get("revoked") !== true
         && !(d.get("expiresAt")?.toMillis?.() < Date.now())
         && (d.get("uses") || 0) < (d.get("maxUses") || CODE_MAX_USES);
-      const hit = sameApt.docs.find((d) => (d.get("role") || "staff") === role && alive(d));
-      if (hit) return res.json({ ok: true, code: hit.id, aptId, role, status: "exists" });
+      const hit = sameApt.docs.find((d) => (target !== "apt" || (d.get("role") || "staff") === role) && alive(d));
+      if (hit) return res.json({ ok: true, code: hit.id, target, aptId, orgId, role: target === "apt" ? role : undefined, status: "exists" });
     } else {
       // 재발급이면 같은 역할의 옛 코드를 무효화한다. 남겨두면 그 코드로 계속 들어올 수 있다.
       await Promise.all(sameApt.docs
-        .filter((d) => (d.get("role") || "staff") === role)
+        .filter((d) => target !== "apt" || (d.get("role") || "staff") === role)
         .map((d) => d.ref.set({ revoked: true }, { merge: true })));
     }
     // 형식이 바뀌기 전(영문) 코드는 어차피 못 쓴다 — 남겨두면 발급 조회만 헷갈리니 정리한다
@@ -234,14 +276,60 @@ exports.issueInviteCode = onRequest({ secrets: [adminSecret], invoker: "public" 
 
     const days = Number(req.body?.days) > 0 ? Number(req.body.days) : CODE_TTL_DAYS;
     const expiresAt = new Date(Date.now() + days * 86400000);
-    await db.collection("inviteCodes").doc(code).set({
-      aptId, role, uses: 0, maxUses: CODE_MAX_USES,
-      expiresAt, createdAt: FieldValue.serverTimestamp(),
-    });
-    logger.info("invite_issued", { code, aptId, role, days, rotate: !!rotate });
-    res.json({ ok: true, code, aptId, role, expiresAt: expiresAt.toISOString(), maxUses: CODE_MAX_USES, status: "created" });
+    const payload = { uses: 0, maxUses: CODE_MAX_USES, expiresAt, createdAt: FieldValue.serverTimestamp() };
+    if (target === "dev") payload.dev = true;
+    else if (target === "org") payload.orgId = orgId;
+    else { payload.aptId = aptId; payload.role = role; }
+    await db.collection("inviteCodes").doc(code).set(payload);
+    logger.info("invite_issued", { code, target, aptId, orgId, role, days, rotate: !!rotate });
+    res.json({ ok: true, code, target, aptId, orgId, role: target === "apt" ? role : undefined,
+               expiresAt: expiresAt.toISOString(), maxUses: CODE_MAX_USES, status: "created" });
   } catch (e) {
     logger.error("issueInviteCode 오류", e);
     res.status(500).json({ ok: false, error: "발급 실패" });
+  }
+});
+
+/**
+ * 데모 목록 (인증 없음) — 로그인 화면이 코드 없이 띄우는 시연용 현장·회사.
+ * 왜 공개인가: 데모는 우리 샘플 데이터라 가릴 것이 없고, 영업 다니며 매번 코드를 치는 것이
+ *   실제 마찰이다. 실계정·실현장은 여기에 절대 섞이지 않는다 — plan=="demo" 인 아파트와
+ *   demo==true 인 org만 나간다. 비밀번호는 그대로 필요하다.
+ */
+exports.listDemoSites = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
+  cors(req, res);
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  // GET으로 연다 — 목록 조회이고, 본문 없는 POST는 일부 클라이언트에서 411을 받는다
+  try {
+    const db = getFirestore();
+    const [aptSnap, orgSnap] = await Promise.all([
+      db.collection("apartments").where("plan", "==", "demo").get(),
+      db.collection("orgs").where("demo", "==", true).get(),
+    ]);
+    const out = [];
+    for (const a of aptSnap.docs) {
+      if (a.get("active") === false) continue;
+      const us = await db.collection("users").where("aptId", "==", a.id).get();
+      const users = us.docs.map((d) => ({
+        email: d.get("email") || "",
+        role: d.get("title") || (d.get("role") === "staff" ? "관리소장" : "관리단"),
+        org: "데모",
+        ...(AVATAR[d.get("role")] || AVATAR.officer),
+        avt: d.get("role") === "staff" ? "소장" : (d.get("title") || "임원").slice(0, 3),
+      })).filter((u) => u.email);
+      if (users.length) out.push({ id: a.id, name: a.get("name") || a.id, sub: "데모 현장 · 샘플 데이터", kind: "demo", users });
+    }
+    for (const o of orgSnap.docs) {
+      const us = await db.collection("users").where("orgId", "==", o.id).get();
+      const users = us.docs.map((d) => ({
+        email: d.get("email") || "", role: d.get("title") || "관제 관리자",
+        org: o.get("name") || "위탁 본사", av: "lp-av-blue", avt: "본사",
+      })).filter((u) => u.email);
+      if (users.length) out.push({ id: "org:" + o.id, name: o.get("name") || o.id, sub: "데모 본사 관제뷰", kind: "demo", control: true, users });
+    }
+    res.json({ demos: out });
+  } catch (e) {
+    logger.error("listDemoSites 오류", e);
+    res.json({ demos: [] });   // 데모 목록 실패로 로그인 화면이 죽으면 안 된다
   }
 });
