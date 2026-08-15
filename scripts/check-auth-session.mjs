@@ -49,7 +49,8 @@ assert.ok(!/signInWithEmailAndPassword/.test(enterApp), 'enterApp이 로그인�
 // ③ 진입 실패 시 세션을 끊는다
 const watch = fn('initAuthWatch');
 assert.ok(/onAuthStateChanged/.test(watch), 'initAuthWatch가 onAuthStateChanged를 안 건다');
-assert.ok(/catch[\s\S]{0,400}auth\.signOut\(\)/.test(watch),
+// 범위를 넉넉히 — catch 안에 비밀번호 강제변경 예외 분기가 먼저 온다
+assert.ok(/catch[\s\S]{0,1200}auth\.signOut\(\)/.test(watch),
     '진입 실패 경로에 signOut이 없다 — 권한 없는 계정이 새로고침마다 같은 실패를 반복한다');
 // 로그아웃 상태에서 로딩 오버레이가 남으면 화면이 영영 덮인다
 assert.ok(/if \(!user\)[\s\S]{0,200}hideLoading\(\)/.test(watch),
@@ -59,4 +60,33 @@ assert.ok(/if \(!user\)[\s\S]{0,200}hideLoading\(\)/.test(watch),
 assert.ok(!/1시간 안에 끊기고/.test(auth),
     '비밀번호 변경 안내가 아직 "1시간 안에 끊긴다"고 말한다 — 자동 로그인은 세션을 갱신하므로 거짓');
 
-console.log('check-auth-session OK — 진입 경로 단일화 · 실패 시 signOut · 부팅 배선 순서');
+
+// ── 최초 로그인 비밀번호 변경 강제 ────────────────────────────
+// 초기 비밀번호는 계정을 만든 사람이 알고 있다. 안 바꾸면 그 사람이 계속 들어갈 수 있어
+// "기록은 사후에 조작되지 않는다"가 성립하지 않는다(판매 전 점검 B5).
+const inv = read('functions/invite.js');
+const idx = read('functions/index.js');
+
+// ① 플래그는 서버만 지운다 — 클라이언트가 지울 수 있으면 강제가 강제가 아니다
+assert.ok(/users\/\{uid\}/.test(read('firestore.rules')) && /allow write: if false/.test(read('firestore.rules')),
+    'users/{uid} 쓰기가 열려 있다 — 클라이언트가 강제 플래그를 스스로 지울 수 있다');
+assert.ok(/clearMustChangePw/.test(inv), '플래그 해제 함수가 없다');
+assert.ok(/auth_time/.test(inv),
+    '해제 함수가 토큰 신선도를 안 본다 — 비밀번호를 안 바꾸고 플래그만 지우는 우회가 열린다');
+
+// ② 신규 계정은 자동으로 플래그가 붙는다
+assert.ok(/mustChangePw: true/.test(idx), '신규 계정에 강제 플래그가 안 붙는다');
+
+// ③ 진입 차단 — 바꾸기 전에는 앱으로 못 들어간다
+assert.ok(/userData\.mustChangePw === true/.test(auth), 'enterApp이 강제 플래그를 확인하지 않는다');
+assert.ok(/__PW_CHANGE_REQUIRED__/.test(auth), '진입 중단 신호가 없다');
+
+// ④ ★강제 변경 중에는 signOut 하면 안 된다 — 변경에 필요한 세션이 끊겨 영영 못 바꾼다
+const watchBody = auth.slice(auth.indexOf('function initAuthWatch'), auth.indexOf('async function enterApp'));
+assert.ok(/__PW_CHANGE_REQUIRED__[\s\S]{0,200}return;/.test(watchBody),
+    '강제 변경 신호를 signOut 경로에서 빼내지 않는다 — 세션이 끊겨 비밀번호를 바꿀 수 없게 된다');
+
+// ⑤ 건너뛰기가 없어야 강제다
+assert.ok(/cancelBtn\.style\.display = 'none'/.test(auth), '강제 변경 모달에 취소 버튼이 살아 있다');
+
+console.log('check-auth-session OK — 진입 경로 단일화 · 실패 시 signOut · 부팅 배선 · 최초 비번 변경 강제');

@@ -163,18 +163,20 @@ export function renderLogin() {
     const isHq = s.control;
     // 현장이 하나뿐이면 이 화면이 곧 첫 화면이다 — 돌아갈 목록이 없으니 '현장 변경'을 빼고,
     // 대신 본사 관제뷰 줄을 여기에 붙인다(목록 화면에 있던 것).
-    const soleSite = SITES.length === 1 && !isHq;
+    // ★'현장 변경'을 항상 띄운다. 예전엔 현장이 하나뿐이면 숨겼는데(돌아갈 목록이 없다고 봤다),
+    //   지금은 목록 화면에 **코드 입력칸**이 있다. 숨기면 새 코드를 넣을 길이 아예 사라져
+    //   막다른 화면이 된다(2026-08-14 실제로 막혔다).
     panel.innerHTML = html`
       <div class="user-pick-head">
         <span class="who">${s.name}</span>
         ${isHq ? html`<span class="bld-badge"><span class="dot"></span>HQ</span>` : kindChip(s.kind)}
-        ${soleSite ? '' : html`<span class="back" data-action="loginBackSites">${isHq ? '뒤로' : '현장 변경'}</span>`}
+        <span class="back" data-action="loginBackSites">${isHq ? '뒤로' : '현장 변경'}</span>
       </div>
       ${isHq ? html`<div class="demo-enter-note" style="background:#F1F5F9;border-color:#E2E8F0;color:#475569;">${html.raw(SVG.grid)} 위탁 본사 관리자 계정으로 로그인하면 담당 현장 전체가 보입니다</div>` : ''}
       <div class="login-field-label" style="margin-top:2px;">${isHq ? '관리자' : '사용자 선택'}</div>
       ${userCards(s.users)}
       ${authBlock(isHq ? SVG.grid : SVG.lock, isHq ? '관제뷰 로그인' : '로그인')}
-      ${soleSite ? demoRows() : ''}`;
+`;
     // 첫 사용자 자동 선택(이메일 세팅) — 카드 안 눌러도 비번만 치면 되게
     window._selectedLoginEmail = s.users[st.uidx] ? s.users[st.uidx].email : '';
     return;

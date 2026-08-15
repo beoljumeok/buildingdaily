@@ -109,6 +109,33 @@ function openPwChange() {
     setTimeout(() => document.getElementById('pwCur').focus(), 80);
 }
 
+// ── 최초 로그인 비밀번호 변경(강제) ────────────────────────────
+// 일반 변경(openPwChange)과 다른 점: 취소 버튼이 없고, 바꾸기 전에는 앱으로 못 들어간다.
+const CLEAR_PW_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/clearMustChangePw';
+
+function openForcedPwChange() {
+    document.getElementById('uiModalMsg').innerHTML = html`
+        <div style="font-size:19px; font-weight:800; margin-bottom:6px;">비밀번호를 새로 정해 주세요</div>
+        <div style="font-size:14px; color:#64748B; margin-bottom:16px; line-height:1.6;">
+            처음 받으신 비밀번호는 만들어 드린 사람도 알고 있어요.<br>
+            나만 아는 비밀번호로 바꾸셔야 기록이 내 것이 됩니다.
+        </div>
+        <div style="font-weight:500; text-align:left;">
+            ${pwField('pwCur', '처음 받은 비밀번호')}
+            ${pwField('pwNew', '새 비밀번호 (6자 이상)')}
+            ${pwField('pwNew2', '새 비밀번호 다시 입력')}
+            <p id="pwErr" style="display:none; color:#EF4444; font-size:14px; font-weight:700; margin:2px 0 0;"></p>
+        </div>`;
+
+    const cancelBtn = document.getElementById('modalCancel');
+    const confirmBtn = document.getElementById('modalConfirm');
+    cancelBtn.style.display = 'none';        // 건너뛸 수 없다 — 이게 '강제'의 전부다
+    confirmBtn.textContent = '변경하고 시작하기';
+    confirmBtn.onclick = () => doPwChange(true);
+    document.getElementById('uiModal').style.display = 'flex';
+    setTimeout(() => document.getElementById('pwCur').focus(), 80);
+}
+
 // 입력 검증 — 통과하면 '', 아니면 사용자에게 보여줄 문구
 function validatePwChange(cur, np, np2) {
     if (!cur) return '지금 쓰는 비밀번호를 입력해 주세요.';
@@ -118,7 +145,7 @@ function validatePwChange(cur, np, np2) {
     return '';
 }
 
-async function doPwChange() {
+async function doPwChange(forced) {
     const user = auth.currentUser;
     const cur = document.getElementById('pwCur').value;
     const np = document.getElementById('pwNew').value;
@@ -137,6 +164,19 @@ async function doPwChange() {
         await user.reauthenticateWithCredential(
             firebase.auth.EmailAuthProvider.credential(user.email, cur));
         await user.updatePassword(np);
+        // 강제 변경이면 서버 플래그를 지우고 곧바로 앱으로 들어간다.
+        // 여기서 실패하면 다음 로그인 때 또 물어볼 뿐이라 치명적이지 않다(사용자에겐 알리지 않는다).
+        if (forced) {
+            try {
+                const token = await user.getIdToken(true);
+                await fetch(CLEAR_PW_FN, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+            } catch (e) { console.error('비밀번호 변경 플래그 해제 실패:', e); }
+            hideLoading();
+            closeModal();
+            uiToast('비밀번호가 바뀌었습니다. 이제 시작하실 수 있어요.');
+            try { await enterApp(user); } catch (e) { console.error('진입 실패:', e); }
+            return;
+        }
         hideLoading();
         closeModal();
         // 옛 비번은 이 시점에 죽어 '새로 로그인'은 막힌다. 다만 남이 **이미 열어둔** 화면은
@@ -220,6 +260,13 @@ function initAuthWatch() {
             entered = true;
             if (errorEl) errorEl.style.display = 'none';
         } catch (error) {
+            // ★비밀번호 강제 변경은 '실패'가 아니라 '대기'다 — 여기서 signOut 하면
+            //   변경에 필요한 세션(재인증·updatePassword)이 끊겨 영영 못 바꾸는 상태가 된다.
+            if (error && error.message === '__PW_CHANGE_REQUIRED__') {
+                entering = false;
+                hideLoading();
+                return;
+            }
             // ★권한 없는 계정(aptId claim 없음 등)은 반드시 세션을 끊는다.
             //   안 끊으면 새로고침할 때마다 같은 실패를 반복하면서 Firebase 상으로는 로그인
             //   상태로 남는다(운영 가이드 §6-8에 적혀 있던 부채 — 자동 로그인을 켜면 실제 증상이 된다).
@@ -280,6 +327,16 @@ async function enterApp(user) {
         }
         
         const userData = userDoc.data();
+
+        // ★최초 로그인 비밀번호 변경 강제 — 앱으로 들어가기 전에 막는다.
+        //   초기 비밀번호는 계정을 만든 사람(대표)이 알고 있다. 안 바꾸면 그 사람이 계속
+        //   들어갈 수 있어 "기록은 사후에 조작되지 않는다"가 성립하지 않는다.
+        //   플래그는 users/{uid}에 있고 클라이언트가 못 쓴다(규칙 write:false) — 서버만 해제한다.
+        if (userData.mustChangePw === true) {
+            hideLoading();
+            openForcedPwChange();
+            throw new Error('__PW_CHANGE_REQUIRED__');   // 진입 중단(로그인 화면 유지)
+        }
 
         // [Phase 1a 호환 매핑]
         // 새 모델(role + title) → 기존 코드가 쓰던 옛날 role 키로 번역.

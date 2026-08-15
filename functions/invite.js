@@ -25,6 +25,7 @@ const { onRequest } = require("firebase-functions/https");
 const logger = require("firebase-functions/logger");
 const { defineSecret } = require("firebase-functions/params");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getAuth } = require("firebase-admin/auth");
 
 const adminSecret = defineSecret("ADMIN_SECRET");
 
@@ -331,5 +332,42 @@ exports.listDemoSites = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, asyn
   } catch (e) {
     logger.error("listDemoSites 오류", e);
     res.json({ demos: [] });   // 데모 목록 실패로 로그인 화면이 죽으면 안 된다
+  }
+});
+
+/**
+ * 최초 로그인 비밀번호 변경 — 플래그 해제 (사용자 본인)
+ *
+ * 왜 서버가 하나: users/{uid}는 보안규칙상 클라이언트 쓰기가 막혀 있다(write: if false).
+ *   플래그를 클라이언트가 지울 수 있으면 강제가 강제가 아니게 된다.
+ *
+ * 호출 조건: 본인 ID 토큰 + **실제로 비밀번호를 바꾼 직후**여야 한다.
+ *   토큰의 auth_time이 방금(5분 이내)이어야 통과한다 — updatePassword 후 재인증되므로
+ *   정상 흐름은 항상 만족하고, 옛 토큰으로 플래그만 지우는 우회는 막힌다.
+ */
+exports.clearMustChangePw = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
+  cors(req, res);
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+
+  const AUTH_MSG = "로그인이 만료되었습니다. 다시 로그인해 주세요.";
+  try {
+    const idToken = (req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+    const decoded = await getAuth().verifyIdToken(idToken, true);
+
+    // 방금 인증한 토큰만 허용 — 비밀번호를 안 바꾸고 플래그만 지우는 것을 막는다
+    const FRESH_SEC = 5 * 60;
+    if (!decoded.auth_time || (Date.now() / 1000 - decoded.auth_time) > FRESH_SEC) {
+      logger.warn("clearMustChangePw_stale", { uid: decoded.uid });
+      return res.status(403).json({ error: "다시 로그인한 뒤 변경해 주세요." });
+    }
+
+    await getFirestore().collection("users").doc(decoded.uid)
+      .set({ mustChangePw: false, pwChangedAt: FieldValue.serverTimestamp() }, { merge: true });
+    logger.info("must_change_pw_cleared", { uid: decoded.uid });
+    res.json({ ok: true });
+  } catch (e) {
+    logger.error("clearMustChangePw 오류", e);
+    res.status(401).json({ error: AUTH_MSG });
   }
 });

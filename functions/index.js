@@ -133,8 +133,11 @@ exports.assignUserClaims = onRequest(
     }
 
     const { email, aptId, role } = req.body ?? {};
-    if (!email || !aptId || !role) {
-      res.status(400).json({ ok: false, error: "email, aptId, role 필수" });
+    // ★dev(개발자 전체 관제)는 aptId를 주지 않는다 — 붙이는 순간 보안규칙이 그 아파트를
+    //   실제로 열어준다. 본사 계정에 aptId를 안 주는 것과 같은 이유다(functions/hq.js 주석).
+    const isDev = role === "dev";
+    if (!email || !role || (!aptId && !isDev)) {
+      res.status(400).json({ ok: false, error: "email, role 필수 (dev 외에는 aptId도 필수)" });
       return;
     }
     if (!VALID_ROLES.includes(role)) {
@@ -153,7 +156,9 @@ exports.assignUserClaims = onRequest(
 
     // 기존 claims 읽어서 merge — setCustomUserClaims는 전체 교체이므로 필수
     const existingClaims = (await auth.getUser(user.uid)).customClaims ?? {};
-    const newClaims = { ...existingClaims, aptId, role };
+    const newClaims = isDev
+      ? { ...existingClaims, role, aptId: null, orgId: null }   // 소속 없음 — 규칙이 아무 아파트도 안 연다
+      : { ...existingClaims, aptId, role };
     await auth.setCustomUserClaims(user.uid, newClaims);
 
     logger.info(`claims 설정: ${email}`, newClaims);
@@ -187,8 +192,9 @@ exports.createUserDoc = onRequest(
     }
 
     const { email, aptId, role, title } = req.body ?? {};
-    if (!email || !aptId || !role || !title) {
-      res.status(400).json({ ok: false, error: "email, aptId, role, title 필수" });
+    const isDevDoc = role === "dev";
+    if (!email || !role || !title || (!aptId && !isDevDoc)) {
+      res.status(400).json({ ok: false, error: "email, role, title 필수 (dev 외에는 aptId도 필수)" });
       return;
     }
     if (!VALID_ROLES.includes(role)) {
@@ -213,13 +219,12 @@ exports.createUserDoc = onRequest(
       return;
     }
 
-    await userRef.set({
-      aptId,
-      role,
-      title,
-      email,
-      createdAt: FieldValue.serverTimestamp(),
-    });
+    // ★신규 계정은 최초 로그인 때 비밀번호를 반드시 바꾸게 한다.
+    //   초기 비밀번호는 만든 사람(대표)이 알고 있다 — 안 바꾸면 그 사람이 계속 들어갈 수 있고,
+    //   "기록은 사후에 조작되지 않는다"는 제품의 핵심 주장이 성립하지 않는다.
+    const doc = { role, title, email, mustChangePw: true, createdAt: FieldValue.serverTimestamp() };
+    if (!isDevDoc) doc.aptId = aptId;    // dev는 소속이 없다
+    await userRef.set(doc);
 
     logger.info(`user 문서 생성: ${email} (${user.uid})`, { aptId, role, title });
     res.json({ ok: true, email, uid: user.uid, aptId, role, title });
@@ -316,6 +321,7 @@ exports.provisionApartment = onRequest(
       steps.userDoc = { status: "exists" };
     } else {
       await userRef.set({
+        mustChangePw: true,   // 최초 로그인 시 비밀번호 변경 강제(createUserDoc 주석 참고)
         aptId,
         role,
         title,
@@ -681,3 +687,34 @@ exports.getWeather = require("./weather").getWeather;
 exports.resolveSite = require("./invite").resolveSite;
 exports.issueInviteCode = require("./invite").issueInviteCode;
 exports.listDemoSites = require("./invite").listDemoSites;
+exports.clearMustChangePw = require("./invite").clearMustChangePw;
+
+/**
+ * 기존 계정에 '최초 로그인 시 비밀번호 변경' 플래그를 붙인다 (관리자 전용).
+ *
+ * 신규 계정은 createUserDoc/provisionApartment가 자동으로 붙인다. 이 함수는 **이미 쓰고 있는
+ * 계정**을 대상으로 한다 — 대표가 초기 비밀번호를 알고 있는 상태를 끊을 때.
+ * 실사용자가 갑자기 변경 화면을 만나면 당황하므로, 언제 붙일지는 사람이 정한다(자동 아님).
+ *
+ *   curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json"  *        -d '{"email":"staff@example.com"}' .../setMustChangePw
+ *   해제하려면 {"email":"...","value":false}
+ */
+exports.setMustChangePw = onRequest({ secrets: [adminSecret] }, async (req, res) => {
+  if (!checkAdminAuth(req, res)) return;
+  if (req.method !== "POST") return res.status(405).json({ ok: false, error: "POST만 허용" });
+
+  const { email, value } = req.body ?? {};
+  if (!email) return res.status(400).json({ ok: false, error: "email 필수" });
+  const flag = value !== false;
+
+  try {
+    const user = await getAuth().getUserByEmail(email);
+    await getFirestore().collection("users").doc(user.uid)
+      .set({ mustChangePw: flag }, { merge: true });
+    logger.info("set_must_change_pw", { email, uid: user.uid, flag });
+    res.json({ ok: true, email, uid: user.uid, mustChangePw: flag });
+  } catch (e) {
+    logger.error("setMustChangePw 오류", e);
+    res.status(404).json({ ok: false, error: `계정 없음 또는 실패: ${email}` });
+  }
+});
