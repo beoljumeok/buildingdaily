@@ -310,7 +310,8 @@ exports.provisionApartment = onRequest(
 
     // 2) Custom Claims merge — 항상 set (멱등, 같은 값이어도 OK)
     const existingClaims = (await auth.getUser(user.uid)).customClaims ?? {};
-    const newClaims = { ...existingClaims, aptId, role };
+    // 신규 계정은 최초 로그인 때 비밀번호를 반드시 바꾸게 한다(claims가 진실원본)
+    const newClaims = { ...existingClaims, aptId, role, mustChangePw: true };
     await auth.setCustomUserClaims(user.uid, newClaims);
     steps.claims = { status: "set", claims: newClaims };
 
@@ -709,6 +710,11 @@ exports.setMustChangePw = onRequest({ secrets: [adminSecret] }, async (req, res)
 
   try {
     const user = await getAuth().getUserByEmail(email);
+    // ★플래그는 Custom Claims가 진실원본이다. users 문서는 관리자가 눈으로 보기 위한 사본.
+    //   본사·개발자 계정은 aptId가 없어 보안규칙상 자기 users 문서를 읽지 못한다
+    //   (users 규칙이 token.aptId is string을 요구) → 문서에만 두면 그 계정들엔 강제가 안 걸린다.
+    const cur = (await getAuth().getUser(user.uid)).customClaims ?? {};
+    await getAuth().setCustomUserClaims(user.uid, { ...cur, mustChangePw: flag });
     await getFirestore().collection("users").doc(user.uid)
       .set({ mustChangePw: flag }, { merge: true });
     logger.info("set_must_change_pw", { email, uid: user.uid, flag });

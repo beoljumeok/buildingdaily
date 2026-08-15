@@ -105,4 +105,11 @@ assert.ok(/where\("plan", "==", "demo"\)/.test(fn), 'listDemoSites가 plan=demo�
 assert.ok(/where\("demo", "==", true\)/.test(fn), 'listDemoSites가 데모 조직만 거르지 않는다');
 assert.ok(/DEMO_FN/.test(lm) && /fetch\(DEMO_FN\)/.test(lm), '로그인 화면이 데모 목록을 받아오지 않는다');
 
+// ⑫ 코드 입력칸에 항상 도달할 수 있어야 한다
+//    기억된 현장이 하나뿐이면 목록을 건너뛰고 카드 화면으로 바로 간다. 그 화면에는 코드 칸이
+//    없으므로 '현장 변경'을 숨기면 새 코드를 넣을 길이 사라진다(실제로 막혔다).
+assert.ok(!/soleSite/.test(lm),
+    "현장이 하나뿐일 때 '현장 변경'을 숨기는 분기가 되살아났다 — 코드 입력칸에 도달할 수 없게 된다");
+assert.ok(/data-action="loginBackSites"/.test(lm), "'현장 변경'(목록으로 돌아가기)이 없다");
+
 console.log('check-login-invite OK — 하드코딩 제거 · 코드 해석 배선 · 주소창 정리 · 기본 선택 · 역할 분리 · org/dev 코드 · 데모 상시노출');

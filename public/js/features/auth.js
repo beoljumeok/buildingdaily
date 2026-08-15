@@ -117,8 +117,7 @@ function openForcedPwChange() {
     document.getElementById('uiModalMsg').innerHTML = html`
         <div style="font-size:19px; font-weight:800; margin-bottom:6px;">비밀번호를 새로 정해 주세요</div>
         <div style="font-size:14px; color:#64748B; margin-bottom:16px; line-height:1.6;">
-            처음 받으신 비밀번호는 만들어 드린 사람도 알고 있어요.<br>
-            나만 아는 비밀번호로 바꾸셔야 기록이 내 것이 됩니다.
+            처음 쓰시는 계정입니다. 비밀번호를 새로 정하고 시작해 주세요.
         </div>
         <div style="font-weight:500; text-align:left;">
             ${pwField('pwCur', '처음 받은 비밀번호')}
@@ -290,6 +289,15 @@ async function enterApp(user) {
         const tokenResult = await user.getIdTokenResult(true);
         const aptId = tokenResult.claims.aptId;
 
+        // ★비밀번호 강제 변경은 계정 종류와 무관하게 가장 먼저 본다 — 본사·개발자도 예외가 아니다.
+        //   claims에서 읽는 이유: 본사·개발자는 aptId가 없어 보안규칙상 자기 users 문서를
+        //   읽지 못한다. users 문서에만 두면 그 계정들엔 강제가 조용히 안 걸린다(실제로 안 걸렸다).
+        if (tokenResult.claims.mustChangePw === true) {
+            hideLoading();
+            openForcedPwChange();
+            throw new Error('__PW_CHANGE_REQUIRED__');   // 진입 중단(로그인 화면 유지)
+        }
+
         // ── 본사(HQ) 계정 분기 ──
         // 본사 계정은 aptId claim이 없다(의도적 — 있으면 보안규칙이 그 건물을 실제로 열어준다).
         // 데이터는 전부 hq 함수 경유라 Firestore/aptCol을 안 쓴다. 기존 소장·officer 흐름은
@@ -327,16 +335,6 @@ async function enterApp(user) {
         }
         
         const userData = userDoc.data();
-
-        // ★최초 로그인 비밀번호 변경 강제 — 앱으로 들어가기 전에 막는다.
-        //   초기 비밀번호는 계정을 만든 사람(대표)이 알고 있다. 안 바꾸면 그 사람이 계속
-        //   들어갈 수 있어 "기록은 사후에 조작되지 않는다"가 성립하지 않는다.
-        //   플래그는 users/{uid}에 있고 클라이언트가 못 쓴다(규칙 write:false) — 서버만 해제한다.
-        if (userData.mustChangePw === true) {
-            hideLoading();
-            openForcedPwChange();
-            throw new Error('__PW_CHANGE_REQUIRED__');   // 진입 중단(로그인 화면 유지)
-        }
 
         // [Phase 1a 호환 매핑]
         // 새 모델(role + title) → 기존 코드가 쓰던 옛날 role 키로 번역.

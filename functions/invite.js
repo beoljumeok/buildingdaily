@@ -362,6 +362,9 @@ exports.clearMustChangePw = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, 
       return res.status(403).json({ error: "다시 로그인한 뒤 변경해 주세요." });
     }
 
+    // claims가 진실원본 — 여기를 안 지우면 다음 로그인에서 또 막힌다
+    const cur = (await getAuth().getUser(decoded.uid)).customClaims ?? {};
+    await getAuth().setCustomUserClaims(decoded.uid, { ...cur, mustChangePw: false });
     await getFirestore().collection("users").doc(decoded.uid)
       .set({ mustChangePw: false, pwChangedAt: FieldValue.serverTimestamp() }, { merge: true });
     logger.info("must_change_pw_cleared", { uid: decoded.uid });

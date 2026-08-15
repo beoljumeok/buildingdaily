@@ -78,7 +78,17 @@ assert.ok(/auth_time/.test(inv),
 assert.ok(/mustChangePw: true/.test(idx), '신규 계정에 강제 플래그가 안 붙는다');
 
 // ③ 진입 차단 — 바꾸기 전에는 앱으로 못 들어간다
-assert.ok(/userData\.mustChangePw === true/.test(auth), 'enterApp이 강제 플래그를 확인하지 않는다');
+assert.ok(/claims\.mustChangePw === true/.test(auth), 'enterApp이 강제 플래그를 확인하지 않는다');
+// ★users 문서가 아니라 claims에서 봐야 한다 — 본사·개발자는 aptId가 없어 보안규칙상
+//   자기 users 문서를 못 읽는다(실제로 그 계정들엔 강제가 조용히 안 걸렸다).
+assert.ok(!/userData\.mustChangePw/.test(auth),
+    'enterApp이 아직 users 문서로 플래그를 본다 — 본사·개발자 계정엔 강제가 안 걸린다');
+// HQ/개발자 분기보다 먼저 봐야 한다 — 그 분기는 return으로 빠져나간다
+assert.ok(auth.indexOf('claims.mustChangePw === true') < auth.indexOf("claims.role === 'dev'"),
+    '강제 플래그 검사가 HQ/개발자 분기보다 뒤에 있다 — 그 계정들은 검사 전에 빠져나간다');
+// 서버는 claims까지 지워야 한다 — 문서만 지우면 다음 로그인에서 또 막힌다
+assert.ok(/setCustomUserClaims\([\s\S]{0,120}mustChangePw: false/.test(inv),
+    'clearMustChangePw가 claims를 안 지운다 — 비밀번호를 바꿔도 계속 막힌다');
 assert.ok(/__PW_CHANGE_REQUIRED__/.test(auth), '진입 중단 신호가 없다');
 
 // ④ ★강제 변경 중에는 signOut 하면 안 된다 — 변경에 필요한 세션이 끊겨 영영 못 바꾼다
