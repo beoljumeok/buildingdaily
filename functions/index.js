@@ -690,6 +690,10 @@ exports.issueInviteCode = require("./invite").issueInviteCode;
 exports.listDemoSites = require("./invite").listDemoSites;
 exports.clearMustChangePw = require("./invite").clearMustChangePw;
 
+// 개인정보 파기 — 계약 종료 시 현장 하나를 통째로 (판매 전 점검 C4, functions/purge.js)
+//   confirm 없이 부르면 목록만 세어 보여 준다. 되돌릴 수 없으니 반드시 먼저 그렇게 볼 것.
+exports.purgeApartment = require("./purge").purgeApartment;
+
 /**
  * 기존 계정에 '최초 로그인 시 비밀번호 변경' 플래그를 붙인다 (관리자 전용).
  *
