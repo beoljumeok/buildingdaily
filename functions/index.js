@@ -690,6 +690,10 @@ exports.issueInviteCode = require("./invite").issueInviteCode;
 exports.listDemoSites = require("./invite").listDemoSites;
 exports.clearMustChangePw = require("./invite").clearMustChangePw;
 
+// 현장·계정 일괄 개설 — 여러 현장 온보딩용 (판매 전 점검 D5, functions/bulk.js)
+//   provisionApartment와 달리 Auth 계정 생성까지 한다. 전부 검사한 뒤에 하나라도 만든다.
+exports.provisionBulk = require("./bulk").provisionBulk;
+
 // 개인정보 파기 — 계약 종료 시 현장 하나를 통째로 (판매 전 점검 C4, functions/purge.js)
 //   confirm 없이 부르면 목록만 세어 보여 준다. 되돌릴 수 없으니 반드시 먼저 그렇게 볼 것.
 exports.purgeApartment = require("./purge").purgeApartment;
