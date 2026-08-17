@@ -26,8 +26,22 @@ const logger = require("firebase-functions/logger");
 const { defineSecret } = require("firebase-functions/params");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
+const crypto = require("crypto");
 
 const adminSecret = defineSecret("ADMIN_SECRET");
+
+// 타이밍 공격 방지 상수시간 비교 — 길이가 다르면 즉시 false(길이 자체는 비밀 아님).
+// ponytail: index.js·purge.js와 같은 본문을 그대로 둔다. index.js가 이 파일을 require하므로
+//   거기서 가져오면 순환 참조가 되고, 6줄짜리 stdlib 래퍼를 위해 공용 모듈을 새로 만들면
+//   이미 잘 도는 admin 함수 두 개를 회귀 위험에 넣게 된다(운영 가이드 §8.1~8.2).
+//   ★천장: 네 번째 사본이 생기면 그때 functions/ 공용 모듈로 뽑을 것.
+function timingSafeCompare(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 const ALLOWED_ORIGINS = new Set([
   "https://buildingdaily-app.web.app",
@@ -221,7 +235,7 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
 //   공개해도 되는 이유: 첫 줄에서 ADMIN_SECRET Bearer를 검증한다.
 exports.issueInviteCode = onRequest({ secrets: [adminSecret], invoker: "public" }, async (req, res) => {
   const provided = (req.headers["authorization"] ?? "").replace(/^Bearer\s+/i, "").trim();
-  if (!adminSecret.value() || provided !== adminSecret.value()) {
+  if (!adminSecret.value() || !timingSafeCompare(provided, adminSecret.value())) {
     return res.status(401).json({ ok: false, error: "인증 실패" });
   }
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "POST만 허용" });
