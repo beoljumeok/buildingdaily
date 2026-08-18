@@ -61,9 +61,16 @@ function cors(req, res) {
   }
 }
 
-// 소장 → 회장 → 부회장 순. 로그인 화면에서 제일 자주 쓰는 계정이 왼쪽에 오게 한다.
-const ROLE_ORDER = { staff: 0, officer: 1, viewer: 2 };
+// 카드 순서: 회장 → 부회장 → 소장 (2026-08-18 사용자 요청으로 되돌림. 하드코딩 시절 순서다)
+// ★순서를 바꿀 때는 반드시 클라이언트 기본 선택도 같이 본다. 기본 선택을 위치(0번이나
+//   length-1)로 잡으면 순서를 건드릴 때마다 엉뚱한 카드가 기본이 된다 — 실제로 두 번 뒤집혔다.
+//   그래서 아래에서 staff 플래그를 함께 내려보내고, 클라이언트는 그걸로 소장 카드를 찾는다.
+const ROLE_ORDER = { officer: 0, staff: 1, viewer: 2 };
+// 같은 officer 안에서의 순서. 직함이 이 표에 없으면 뒤로 밀린다(9)
+const TITLE_ORDER = { "회장": 0, "부회장": 1 };
 const AVATAR = { staff: { av: "lp-av-teal", avt: "소장" }, officer: { av: "lp-av-blue", avt: "임원" } };
+// 관리단은 직함마다 칩 색을 달리한다 — 회장·부회장이 같은 파랑이면 카드가 구분되지 않는다.
+const OFFICER_AV = { "회장": "lp-av-indigo", "부회장": "lp-av-blue" };
 
 /**
  * 초대코드 → 현장 1곳 (로그인 화면이 쓸 최소 정보)
@@ -178,15 +185,20 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
       .map((d) => ({ email: d.get("email") || "", role: d.get("role") || "", title: d.get("title") || "" }))
       .filter((u) => u.email)
       .filter((u) => codeRole === "all" || u.role === codeRole)
-      .sort((a, b) => (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9))
+      .sort((a, b) => (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9)
+                   || (TITLE_ORDER[a.title] ?? 9) - (TITLE_ORDER[b.title] ?? 9))
       .map((u) => ({
         email: u.email,
         role: u.title || (u.role === "staff" ? "관리소장" : "관리단"),
         org: u.role === "staff" ? "관리사무소" : "관리단",
         ...(AVATAR[u.role] || AVATAR.officer),
+        // 칩 색 — 스프레드 뒤에 둬야 이긴다. 관리단은 직함별로 갈린다(회장/부회장 구분)
+        av: u.role === "staff" ? "lp-av-teal" : (OFFICER_AV[u.title] || "lp-av-blue"),
         // 아바타 글자: 소장은 '소장' 고정(직함 '관리소장'을 자르면 '관리소'가 된다),
         // 관리단은 직함 그대로 써야 카드에서 회장/부회장이 구분된다.
         avt: u.role === 'staff' ? '소장' : (u.title ? u.title.slice(0, 3) : '임원'),
+        // 클라이언트 기본 선택용. 카드 순서가 바뀌어도 소장을 정확히 찾게 한다
+        staff: u.role === "staff",
       }));
 
     // 기기 등록 1회로 센다. 실패한 시도는 안 센다 — 오타로 횟수가 닳으면 안 된다.
@@ -311,13 +323,22 @@ exports.listDemoSites = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, asyn
     for (const a of aptSnap.docs) {
       if (a.get("active") === false) continue;
       const us = await db.collection("users").where("aptId", "==", a.id).get();
+      // 데모도 실제 현장과 같은 규칙을 쓴다 — 시연 화면이 실물과 다르면 그 자체가 흠이다
       const users = us.docs.map((d) => ({
         email: d.get("email") || "",
         role: d.get("title") || (d.get("role") === "staff" ? "관리소장" : "관리단"),
         org: "데모",
         ...(AVATAR[d.get("role")] || AVATAR.officer),
+        av: d.get("role") === "staff" ? "lp-av-teal" : (OFFICER_AV[d.get("title")] || "lp-av-blue"),
         avt: d.get("role") === "staff" ? "소장" : (d.get("title") || "임원").slice(0, 3),
-      })).filter((u) => u.email);
+        staff: d.get("role") === "staff",
+        _t: d.get("title") || "",
+        _r: d.get("role") || "",
+      }))
+        .filter((u) => u.email)
+        .sort((a, b) => (ROLE_ORDER[a._r] ?? 9) - (ROLE_ORDER[b._r] ?? 9)
+                     || (TITLE_ORDER[a._t] ?? 9) - (TITLE_ORDER[b._t] ?? 9))
+        .map(({ _t, _r, ...u }) => u);
       if (users.length) out.push({ id: a.id, name: a.get("name") || a.id, sub: "데모 현장 · 샘플 데이터", kind: "demo", users });
     }
     for (const o of orgSnap.docs) {

@@ -25,8 +25,9 @@ const SVG = {
 //   ① 현장 추가가 "코드 수정 후 배포"가 되고 ② 로그인 화면 소스가 고객사 직원 명부가 된다.
 //   코드는 인증이 아니라 "어느 현장인지"를 고르는 열쇠다 — 비밀번호는 그대로 필요하다.
 //   서버 쪽 계약은 functions/invite.js 주석 참고.
-// ★사용자 카드 순서는 서버가 정한다(소장 → 관리단). 기본 선택이 항상 0번인 이유 —
-//   예전 하드코딩 배열은 소장이 마지막이라 length-1이 기본이었다. 그 전제가 뒤집혔다.
+// ★사용자 카드 순서는 서버가 정한다 — 회장 → 부회장 → 소장 (2026-08-18 사용자 요청).
+//   기본 선택은 **위치가 아니라 역할**로 찾는다(defaultUidx). 위치로 잡으면 순서를
+//   건드릴 때마다 엉뚱한 카드가 기본이 된다 — 0번이었다가 length-1이었다가 두 번 뒤집혔다.
 const SITES_KEY = 'bd_sites';          // 이 기기가 기억하는 현장들 [{id,name,sub,kind,users}]
 const RESOLVE_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/resolveSite';
 
@@ -207,12 +208,21 @@ export function renderLogin() {
 }
 
 // ── 액션 핸들러 (main.js에서 등록) ──
+
+// 기본 선택은 언제나 **소장 카드**다. 이 앱을 매일 쓰는 사람이 소장이기 때문이다.
+// ★위치(0번이나 length-1)로 잡지 말 것 — 카드 순서(회장·부회장·소장)를 건드릴 때마다
+//   엉뚱한 카드가 기본이 되는 사고가 난다. 실제로 두 번 뒤집혔다.
+//   서버가 내려주는 staff 플래그로 찾는다(functions/invite.js). 없으면 0번으로 물러난다.
+function defaultUidx(site) {
+  const i = (site && site.users || []).findIndex(u => u.staff);
+  return i >= 0 ? i : 0;
+}
+
 export function loginPickSite(el) {
   const s = SITES.find(x => x.id === el.dataset.siteId);
   if (!s) return;
   st.site = s;
-  // 운영 현장은 소장(마지막), 데모는 첫 계정을 기본 선택
-  st.uidx = 0;   // 서버가 소장을 맨 앞에 정렬해 내려준다(functions/invite.js ROLE_ORDER)
+  st.uidx = defaultUidx(s);
   renderLogin();
   focusPass();
 }
@@ -220,7 +230,7 @@ export function loginPickDemo(el) {
   const d = DEMOS.find(x => x.id === el.dataset.demoId);
   if (!d) return;
   st.site = d;
-  st.uidx = 0;
+  st.uidx = defaultUidx(d);
   renderLogin();
   focusPass();
 }
@@ -276,7 +286,7 @@ async function resolveCode(code, errEl) {
 
     const site = rememberSite(data.site);
     st.site = site;
-    st.uidx = 0;
+    st.uidx = defaultUidx(site);
     renderLogin();
     focusPass();
     return true;
@@ -301,7 +311,7 @@ export function initLoginMulti() {
   if (!panel) return;
   // 현장이 하나뿐이면 '현장 선택' 단계를 건너뛰고 바로 사용자 카드(회장·부회장·소장) — 기존 로그인 흐름.
   // 1곳짜리 목록은 한 번 더 누르게 만들 뿐이고, 그 자체로 "다른 데도 있나?"를 묻게 한다.
-  if (SITES.length === 1) { st.site = SITES[0]; st.uidx = 0; }
+  if (SITES.length === 1) { st.site = SITES[0]; st.uidx = defaultUidx(SITES[0]); }
 
   // 초대링크(?c=코드)로 들어온 경우 — 코드를 자동으로 풀고 주소창에서 지운다.
   // 주소창에 남겨두면 화면 공유·즐겨찾기로 코드가 새어 나간다.

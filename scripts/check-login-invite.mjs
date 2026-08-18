@@ -38,9 +38,29 @@ assert.ok(/searchParams\(location\.search\)\.get\('c'\)|URLSearchParams\(locatio
     '?c= 초대링크를 읽지 않는다');
 assert.ok(/history\.replaceState/.test(lm), '초대링크 코드를 주소창에서 지우지 않는다');
 
-// ⑤ 기본 선택 사용자 — 서버가 소장을 맨 앞에 정렬하므로 항상 0번이어야 한다
+// ⑤ ★기본 선택 사용자 — 반드시 **역할로** 찾아야 한다
+//   카드 순서는 두 번 뒤집혔다(소장 우선 → 회장 우선). 그때마다 위치로 잡아 둔 기본 선택이
+//   엉뚱한 카드를 골랐다. 위치(0번·length-1)를 금지하고 staff 플래그 조회를 강제한다.
+//   ※"length-1만 금지"로 두면 안 된다 — 지금 순서에서는 0번이 회장이라 그게 곧 버그다.
+assert.ok(/function defaultUidx\(/.test(lm),
+    '기본 선택을 역할로 찾는 defaultUidx가 없다');
+assert.ok(/findIndex\(\s*u\s*=>\s*u\.staff\s*\)/.test(lm),
+    'defaultUidx가 staff 플래그로 소장 카드를 찾지 않는다');
 assert.ok(!/users\.length - 1/.test(lm),
-    '기본 사용자 선택이 아직 length-1이다 — 서버 정렬(소장 우선)에서는 회장이 잡힌다');
+    '기본 사용자 선택이 length-1이다 — 위치로 잡으면 순서가 바뀔 때 깨진다');
+assert.ok(!/^[ 	]*st\.uidx = 0;/m.test(lm),
+    '★st.uidx = 0 이 남아 있다 — 지금 카드 순서(회장·부회장·소장)에서는 회장이 기본 선택된다');
+// 서버가 그 플래그를 실제로 내려보내는가
+assert.ok(/staff: u\.role === "staff"/.test(fn),
+    'invite.js resolveSite가 staff 플래그를 안 내려보낸다 — 클라이언트가 소장 카드를 못 찾는다');
+
+// ⑤-1 카드 순서와 칩 색 (2026-08-18 사용자 요청: 회장 → 부회장 → 소장, 색도 구분)
+assert.ok(/ROLE_ORDER = \{ officer: 0/.test(fn),
+    '카드 순서가 관리단 우선이 아니다 (회장·부회장·소장 순이어야 함)');
+assert.ok(/TITLE_ORDER = \{ "회장": 0, "부회장": 1 \}/.test(fn),
+    '회장/부회장 사이 순서가 정해져 있지 않다 — 같은 officer라 Firestore 순서대로 뒤섞인다');
+assert.ok(/OFFICER_AV = \{ "회장": "lp-av-indigo", "부회장": "lp-av-blue" \}/.test(fn),
+    '회장·부회장 칩 색이 갈리지 않는다 — 카드 두 장이 같은 파랑으로 보인다');
 
 // ⑥ 서버: 코드 실패 이유를 나누지 않는다(코드 공간 탐색에 힌트를 주지 않기 위해)
 assert.ok(/const NOT_FOUND/.test(fn), 'resolveSite가 실패 문구를 하나로 고정하지 않는다');

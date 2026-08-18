@@ -31,24 +31,40 @@ function initCircleNum(el) {
     if(el.value.trim() === '') el.value = '① ';
 }
 
+// 엔터 = 다음 원숫자(① ② ③). 단 **하이픈 줄은 하이픈으로 잇는다.**
+//   원숫자만 강제하면 항목 아래에 세부 내용을 적을 길이 없다 — 회의록에서 실제로 필요하다는
+//   지적을 받았다(2026-08-18). 빠져나오는 길도 있어야 해서, 빈 '- ' 줄에서 한 번 더 치면
+//   그 줄이 원숫자로 바뀐다(목록 편집기의 관례와 같다).
 function handleKeydownCircleNum(e) {
-    if (e.key === 'Enter') {
-        e.preventDefault();
-        const el = e.target;
-        const start = el.selectionStart;
-        const val = el.value;
-        const textBefore = val.substring(0, start);
-        const textAfter = val.substring(start);
-        
-        let maxNum = 0;
-        const circleRegex = /[\u2460-\u2473]/g; 
-        const matches = textBefore.match(circleRegex);
-        if (matches) maxNum = Math.max(...matches.map(m => m.charCodeAt(0) - 0x245F));
-        
-        const nextChar = String.fromCharCode(0x245F + maxNum + 1);
-        el.value = textBefore + '\n' + nextChar + ' ' + textAfter;
-        el.selectionStart = el.selectionEnd = start + 3;
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const el = e.target;
+    const start = el.selectionStart;
+    const val = el.value;
+    let before = val.substring(0, start);
+    const after = val.substring(start);
+    const lineStart = before.lastIndexOf('\n') + 1;
+    const hy = before.substring(lineStart).match(/^(\s*)- (.*)$/);
+
+    // 내용이 있는 하이픈 줄 → 같은 들여쓰기로 하이픈 줄을 하나 더
+    if (hy && hy[2].trim() !== '') {
+        const ins = '\n' + hy[1] + '- ';
+        el.value = before + ins + after;
+        el.selectionStart = el.selectionEnd = start + ins.length;
+        return;
     }
+    // 빈 하이픈 줄 → 그 줄을 원숫자로 교체(하이픈 목록에서 빠져나온다)
+    const replaceLine = !!hy;
+    if (replaceLine) before = before.substring(0, lineStart);
+
+    let maxNum = 0;
+    const matches = before.match(/[\u2460-\u2473]/g);
+    if (matches) maxNum = Math.max(...matches.map(m => m.charCodeAt(0) - 0x245F));
+
+    const nextChar = String.fromCharCode(0x245F + maxNum + 1);
+    const ins = (replaceLine ? '' : '\n') + nextChar + ' ';
+    el.value = before + ins + after;
+    el.selectionStart = el.selectionEnd = before.length + ins.length;
 }
 
 function formatIndent(text) {
