@@ -693,6 +693,9 @@ exports.clearMustChangePw = require("./invite").clearMustChangePw;
 // 현장·계정 일괄 개설 — 여러 현장 온보딩용 (판매 전 점검 D5, functions/bulk.js)
 //   provisionApartment와 달리 Auth 계정 생성까지 한다. 전부 검사한 뒤에 하나라도 만든다.
 exports.provisionBulk = require("./bulk").provisionBulk;
+// 비밀번호 분실 복구 (판매 전 점검 B6) — 임시 비밀번호 재발급 + 강제 변경 + 세션 무효화
+//   ★이게 있어야 B5의 서버 측 강제를 켤 수 있다(잠긴 계정을 푸는 유일한 수단)
+exports.resetUserPassword = require("./bulk").resetUserPassword;
 
 // 개인정보 파기 — 계약 종료 시 현장 하나를 통째로 (판매 전 점검 C4, functions/purge.js)
 //   confirm 없이 부르면 목록만 세어 보여 준다. 되돌릴 수 없으니 반드시 먼저 그렇게 볼 것.

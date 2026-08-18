@@ -178,6 +178,120 @@ async function provisionUser(auth, db, aptId, u) {
   };
 }
 
+/**
+ * 비밀번호 분실 복구 (판매 전 점검 B6)
+ *
+ * 왜 필요한가: 계정 이메일이 실제 메일함이 아닌 경우가 많아(staff@example.com 꼴)
+ *   Firebase의 재설정 메일이 무의미하다. 게다가 provisionBulk가 임시 비밀번호를
+ *   **무작위 생성 + 1회 노출**로 바꾸면서 개설자도 이제 비밀번호를 모른다.
+ *   즉 B5·D5를 끝낸 순간 "잊어버렸어요"에 답할 수단이 사라졌다 — 그 구멍을 메운다.
+ *
+ * ★이 함수가 있어야 B5의 서버 측 강제를 켤 수 있다. 보안규칙에 mustChangePw 조건을
+ *   넣으면 플래그가 잘못 걸린 계정이 완전히 잠기는데, 그때 푸는 유일한 수단이 이것이다.
+ *   순서를 뒤집지 말 것.
+ *
+ * 세 가지를 한 번에 한다 — 하나라도 빠지면 복구가 아니다:
+ *   ① 새 임시 비밀번호 (1회만 반환, 저장·로깅하지 않음)
+ *   ② mustChangePw = true — 받은 사람이 첫 로그인에서 자기 것으로 바꾼다
+ *   ③ **기존 세션 무효화** — 비밀번호만 바꾸면 다른 기기에 열려 있던 세션은 그대로
+ *      살아 있다(§4.15). 분실이 아니라 유출이면 그 세션이 진짜 문제다
+ *
+ * 오발 방지: confirm에 이메일을 그대로 옮겨 적어야 실행된다(purgeApartment와 같은 방식).
+ *   현장이 많아지면 비슷한 이메일이 즐비하다. 엉뚱한 소장의 비밀번호를 바꾸면 그 사람은
+ *   영문도 모른 채 로그인이 막힌다. confirm 없이 부르면 **누구인지만** 알려 준다.
+ *
+ * 사용법:
+ *   # ① 이 이메일이 누구인지 먼저 확인 (아무것도 안 바꾼다)
+ *   curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json" \
+ *        -d '{"email":"staff@example.com"}' \
+ *        https://us-central1-buildingdaily-app.cloudfunctions.net/resetUserPassword
+ *
+ *   # ② 실행 — 응답의 tempPassword는 이때만 나온다
+ *   curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json" \
+ *        -d '{"email":"staff@example.com","confirm":"staff@example.com"}' \
+ *        https://us-central1-buildingdaily-app.cloudfunctions.net/resetUserPassword
+ */
+exports.resetUserPassword = onRequest(
+  { secrets: [adminSecret], invoker: "public", timeoutSeconds: 60, memory: "256MiB" },
+  async (req, res) => {
+    const provided = (req.headers["authorization"] ?? "").replace(/^Bearer\s+/i, "").trim();
+    if (!adminSecret.value() || !timingSafeCompare(provided, adminSecret.value())) {
+      logger.warn("reset_auth_fail", { ip: req.ip });
+      return res.status(401).json({ ok: false, error: "인증 실패" });
+    }
+    if (req.method !== "POST") return res.status(405).json({ ok: false, error: "POST만 허용" });
+
+    const { email, confirm } = req.body ?? {};
+    if (!email || !EMAIL_RE.test(String(email))) {
+      return res.status(400).json({ ok: false, error: "email 필수(이메일 형식)" });
+    }
+
+    const auth = getAuth();
+    const db = getFirestore();
+
+    try {
+      let user;
+      try {
+        user = await auth.getUserByEmail(email);
+      } catch {
+        return res.status(404).json({ ok: false, error: `계정 없음: ${email}` });
+      }
+
+      // 누구인지 보여 준다 — 엉뚱한 사람을 고르지 않도록
+      const userSnap = await db.collection("users").doc(user.uid).get();
+      const who = {
+        uid: user.uid,
+        email,
+        aptId: userSnap.get("aptId") ?? user.customClaims?.aptId ?? null,
+        role: userSnap.get("role") ?? user.customClaims?.role ?? null,
+        title: userSnap.get("title") ?? null,
+        disabled: user.disabled,
+      };
+
+      if (confirm !== email) {
+        return res.json({
+          ok: true,
+          dryRun: true,
+          who,
+          warning: "아무것도 바꾸지 않았습니다. 이 계정이 맞는지 확인하세요.",
+          howTo: `실행하려면 같은 요청에 "confirm":"${email}" 를 넣으세요.`,
+        });
+      }
+
+      const tempPassword = genPassword();
+      await auth.updateUser(user.uid, { password: tempPassword });
+
+      // claims가 진실원본이다(§B5). 전체 교체이므로 기존 것을 펼친 뒤 덮어쓴다
+      await auth.setCustomUserClaims(user.uid, {
+        ...(user.customClaims ?? {}),
+        mustChangePw: true,
+      });
+
+      // ★다른 기기에 열려 있던 세션을 끊는다. 이게 없으면 비밀번호를 바꿔도 그 기기는
+      //   계속 쓸 수 있다(§4.15). 유출 상황에서는 이쪽이 본체다.
+      await auth.revokeRefreshTokens(user.uid);
+
+      // 콘솔 육안 확인용 사본 — 진실원본은 claims다
+      if (userSnap.exists) await userSnap.ref.update({ mustChangePw: true });
+
+      // ★비밀번호는 로그에 남기지 않는다
+      logger.info("reset_done", { uid: user.uid, aptId: who.aptId, role: who.role });
+
+      res.json({
+        ok: true,
+        who,
+        tempPassword,
+        warning: "임시 비밀번호는 지금만 보입니다. 다시 조회할 수 없습니다. " +
+                 "받는 분은 첫 로그인에서 반드시 새 비밀번호를 정하게 됩니다.",
+        sessions: "다른 기기에 열려 있던 세션은 무효화됐습니다(최대 1시간 내 완전히 끊깁니다).",
+      });
+    } catch (e) {
+      logger.error("reset_error", { err: String(e) });
+      res.status(500).json({ ok: false, error: "재설정 중 오류. 로그를 확인하고 다시 시도하세요." });
+    }
+  }
+);
+
 exports.provisionBulk = onRequest(
   { secrets: [adminSecret], invoker: "public", timeoutSeconds: 540, memory: "512MiB" },
   async (req, res) => {
