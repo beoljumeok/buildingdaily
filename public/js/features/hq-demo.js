@@ -13,7 +13,7 @@ export const DEMO_BUILDINGS = [
         "type": "상가",
         "logGroups": [
             {
-                "dayOffset": -9,
+                "dayOffset": -5,
                 "items": [
                     "1층 고깃집 앞 우수관 기름때로 배수 지연, 고압세척 발주함",
                     "지하 그리스트랩 청소 입회, 슬러지 3통 반출함",
@@ -23,7 +23,7 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -11,
+                "dayOffset": -6,
                 "items": [
                     "2층 분식집 배기덕트 그리스필터 청소 안내함",
                     "카페 화장실 배관 누수 확인, 배관공 호출함",
@@ -32,7 +32,7 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -13,
+                "dayOffset": -7,
                 "items": [
                     "1층 고깃집 후드 덕트 점검, 자율소방점검 실시함",
                     "상가 앞 하수구 악취 관련 배수트랩 봉수 보충함",
@@ -40,28 +40,37 @@ export const DEMO_BUILDINGS = [
                     "옥상 방수층 크랙 부위 우레탄 보수함",
                     "CCTV 4번 채널 화면 끊김, 녹화기 재부팅 후 정상화함"
                 ]
+            },
+            {
+                "dayOffset": -9,
+                "items": [
+                    "상가 전체 소화기 압력게이지 전수 점검함",
+                    "2층 분식집 후드 필터 세척 안내함",
+                    "지하 저수조 수위센서 오동작 조정함",
+                    "주차장 LED 등기구 3개 교체함"
+                ]
             }
         ],
         "complaints": [
             {
                 "dayOffset": -3,
                 "status": "처리중",
-                "content": "3층에서 사무실 하는데요, 아침마다 1층 고깃집 환기구에서 기름 냄새가 올라와서 창문을 못 열겠어요. 조치 좀 부탁드립니다."
+                "content": "302호 사무실 1층 고깃집 환기구 유증기 유입 민원-후드 배기방향 조정 및 필터 교체 요청함"
             },
             {
                 "dayOffset": -6,
                 "status": "처리중",
-                "content": "지하주차장에 외부 차량이 계속 세워둬서 저희 카페 손님들이 댈 데가 없어요. 손님들 항의가 많은데 어떻게 안 될까요?"
+                "content": "지하주차장 외부차량 장기주차로 카페 고객 주차 불가 항의-정기권 등록차량 정비 검토중"
             },
             {
                 "dayOffset": -12,
                 "status": "완료",
-                "content": "분식집인데 주방 배수구가 자꾸 역류해서 물이 안 빠집니다. 점심 장사 때 너무 곤란해요. 좀 봐주세요."
+                "content": "201호 분식집 주방 배수구 역류-배관 고압세척 후 정상 확인"
             },
             {
                 "dayOffset": -18,
                 "status": "완료",
-                "content": "고깃집 후드 돌리면 밤에 환풍기 소리가 커서 위층 사무실에서 시끄럽다고 하네요. 한번 확인 부탁드려요."
+                "content": "1층 고깃집 후드 야간소음으로 상층 사무실 민원-환풍기 방진패드 보강 완료"
             }
         ]
     },
@@ -70,7 +79,7 @@ export const DEMO_BUILDINGS = [
         "type": "상가",
         "logGroups": [
             {
-                "dayOffset": -7,
+                "dayOffset": -4,
                 "items": [
                     "옥상 방수층 들뜬 곳 3군데 실리콘 임시 보수함",
                     "4층 복도 천장 누수 흔적 재발, 배관 담당 업체 현장 확인 요청함",
@@ -81,7 +90,7 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -9,
+                "dayOffset": -5,
                 "items": [
                     "1층 공용화장실 대변기 급수관 누수, 밸브 잠그고 설비 발주함",
                     "옥상 배수구 낙엽·토사 걷어내고 우수관 관통 확인함",
@@ -90,7 +99,7 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -12,
+                "dayOffset": -7,
                 "items": [
                     "1호기 승강기 정기점검 입회, 도어 레일 급유 및 완충기 확인함",
                     "3층 복도 노후 배관 이음부 결로·부식 확인, 보온재 재시공 발주함",
@@ -98,13 +107,22 @@ export const DEMO_BUILDINGS = [
                     "옥상 방수 균열부 우레탄 부분 보수함",
                     "각 층 소화기 압력게이지 순회 점검, 2개 교체함"
                 ]
+            },
+            {
+                "dayOffset": -9,
+                "items": [
+                    "승강기 2호기 도어센서 청소 및 감도 조정함",
+                    "옥상 물탱크 맨홀 시건장치 교체함",
+                    "3층 복도 소화전 함 도어 보수함",
+                    "지하 배수펌프 시운전 정상 확인함"
+                ]
             }
         ],
         "complaints": [
             {
                 "dayOffset": -2,
                 "status": "처리중",
-                "content": "402호 학원인데요, 천장에서 물이 뚝뚝 떨어져서 수업을 못 할 지경이에요. 위층 배관 문제 같은데 빨리 좀 봐주세요."
+                "content": "402호 학원 천장 누수-상부 502호 배관 점검 요청함"
             },
             {
                 "dayOffset": -5,
@@ -114,12 +132,12 @@ export const DEMO_BUILDINGS = [
             {
                 "dayOffset": -8,
                 "status": "처리중",
-                "content": "1층 편의점이요, 화장실 쪽 벽에서 물이 새는지 곰팡내가 심하게 올라와요. 배관이 오래돼서 그런 것 같은데 확인 부탁드려요."
+                "content": "101호 편의점 화장실 벽면 곰팡이 및 냄새-배관 누수 여부 확인중"
             },
             {
                 "dayOffset": -14,
                 "status": "완료",
-                "content": "지하 주차장 바닥에 물이 고여서 차 댈 때마다 튀어요. 배수가 안 되는 것 같으니 좀 봐주세요."
+                "content": "지하주차장 바닥 물고임-배수구 준설 후 정상 확인"
             }
         ]
     },
@@ -128,7 +146,7 @@ export const DEMO_BUILDINGS = [
         "type": "상가",
         "logGroups": [
             {
-                "dayOffset": -6,
+                "dayOffset": -3,
                 "items": [
                     "3층 치과 급수 수압 저하 점검, 옥상 물탱크 볼탑밸브 조정함",
                     "지하 주차장 환자 우선구획 노면표시 재도색 발주함",
@@ -138,7 +156,7 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -8,
+                "dayOffset": -5,
                 "items": [
                     "정화조 정기청소 입회, 악취 저감 확인함",
                     "5층 이비인후과 실외기 소음 민감 건 점검, 방진고무 교체함",
@@ -148,12 +166,21 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -11,
+                "dayOffset": -7,
                 "items": [
                     "옥상 방수층 균열 2곳 실링 보수함",
                     "2층 소아과 대기실 온수 미온 건, 급탕 순환펌프 점검함",
                     "소방 수신기 오작동 이력 확인, 3층 복도 감지기 1개 교체함",
                     "공용계단 논슬립 3단 들뜸 보수함"
+                ]
+            },
+            {
+                "dayOffset": -9,
+                "items": [
+                    "수전실 온도 및 습도 점검함",
+                    "병원층 의료폐기물 보관소 소독 입회함",
+                    "정문 자동문 센서 감도 재조정함",
+                    "옥상 실외기 팬 이물 제거함"
                 ]
             }
         ],
@@ -161,22 +188,22 @@ export const DEMO_BUILDINGS = [
             {
                 "dayOffset": -4,
                 "status": "처리중",
-                "content": "3층 치과인데요, 오후만 되면 수압이 뚝 떨어져서 스케일링할 때 물이 제대로 안 나와요. 진료에 지장이 커서 빨리 확인 좀 부탁드려요."
+                "content": "303호 치과 오후 수압 저하-부스터펌프 압력 세팅 점검 의뢰함"
             },
             {
                 "dayOffset": -7,
                 "status": "처리중",
-                "content": "5층 이비인후과입니다. 바깥 실외기 소리가 진료실까지 들려서 환자분들이 시끄럽다고 하세요. 조용하게 좀 조치해주세요."
+                "content": "505호 이비인후과 실외기 소음 진료실 유입-방진가대 설치 견적 요청함"
             },
             {
                 "dayOffset": -13,
                 "status": "완료",
-                "content": "1층 약국인데 앞 주차구역에 외부 차량이 종일 대놔서 처방 받으러 오는 손님들이 차를 못 세워요. 안내 좀 해주세요."
+                "content": "101호 약국 앞 주차구역 외부차량 장기점유-단시간 주차구역 표시 및 안내문 부착 완료"
             },
             {
                 "dayOffset": -20,
                 "status": "완료",
-                "content": "2층 한의원입니다. 공용화장실에서 냄새가 올라와 환자분들이 불편해하시네요. 정화조 쪽 한번 봐주시면 감사하겠습니다."
+                "content": "2층 공용화장실 악취-정화조 만수위 확인하여 수거 후 해소"
             }
         ]
     },
@@ -185,7 +212,7 @@ export const DEMO_BUILDINGS = [
         "type": "상가",
         "logGroups": [
             {
-                "dayOffset": -5,
+                "dayOffset": -2,
                 "items": [
                     "하교시간 엘리베이터 정원초과 잦아 2호기 도어타임 재조정, 층별 정차 로그 확인함",
                     "3층 영어학원 앞 복도 형광등 3개 교체함",
@@ -195,7 +222,7 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -7,
+                "dayOffset": -3,
                 "items": [
                     "승강기 정기점검 입회, 1호기 도어센서 감도 조정함",
                     "1층 로비 학생용 대기벤치 볼트 풀려 재체결함",
@@ -204,13 +231,31 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -10,
+                "dayOffset": -5,
                 "items": [
                     "소방 자동화재탐지설비 작동점검, 4층 감지기 1개 교체함",
                     "지하주차장 진입램프 유도등 점멸, 안정기 교체 발주함",
                     "공용화장실(3층) 세면대 배수 막힘 뚫음, 학생 이용많아 청소주기 1일 2회로 상향함",
                     "CCTV 후면주차장 채널 화면 끊김, DVR 점검 요청함",
                     "정문 앞 학원 홍보 입간판 통행방해로 임차인들에 배치선 안내함"
+                ]
+            },
+            {
+                "dayOffset": -7,
+                "items": [
+                    "학원층 비상구 유도등 6개 점등 확인함",
+                    "4층 복도 바닥 타일 들뜸부 보수함",
+                    "승강기 정기점검 입회함",
+                    "옥상 출입문 시건 상태 확인함"
+                ]
+            },
+            {
+                "dayOffset": -9,
+                "items": [
+                    "상가 전체 방화문 개폐 상태 점검함",
+                    "지하주차장 도색 벗겨진 주차선 재도색함",
+                    "공용화장실 절수기 4개 설치함",
+                    "소방 수신기 예비전원 시험함"
                 ]
             }
         ],
@@ -223,12 +268,12 @@ export const DEMO_BUILDINGS = [
             {
                 "dayOffset": -9,
                 "status": "완료",
-                "content": "5층 피아노학원인데 저녁마다 옆 태권도학원 발구르는 소리가 벽으로 다 넘어와서 레슨이 안 돼요. 방음이나 시간 조정 좀 봐주세요."
+                "content": "501호 피아노학원 인접 태권도학원 층간소음-수업시간 조정 협의 완료"
             },
             {
                 "dayOffset": -15,
                 "status": "완료",
-                "content": "지하주차장에 학원 등하원 차들이 통로에 세워놔서 저녁에 차를 못 빼요. 하차만 하고 빠지게 안내판 좀 세워주시면 좋겠습니다."
+                "content": "지하주차장 학원차량 통로 정차로 출차 불가-승하차 전용구역 지정 및 표지 설치 완료"
             }
         ]
     },
@@ -247,7 +292,7 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -2,
+                "dayOffset": -1,
                 "items": [
                     "2호기 승강기 정기점검 입회, 도어 개폐속도 조정함",
                     "청소용역 작업시간 오전으로 조정, 7층 야간정숙 민원 반영함",
@@ -257,12 +302,30 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -4,
+                "dayOffset": -3,
                 "items": [
                     "5층 팬코일 필터 교체, 냉난방 소음 감소 확인함",
                     "주차 차단기 발권기 용지 보충, 정산기 동작 점검함",
                     "옥상 방수층 육안점검, 배수구 낙엽 제거함",
                     "지하주차장 3번 CCTV 초점 재조정함"
+                ]
+            },
+            {
+                "dayOffset": -5,
+                "items": [
+                    "냉각탑 수질 점검 및 약품 투입함",
+                    "8층 회의실 공조 디퓨저 청소함",
+                    "주차 차단기 인식률 점검함",
+                    "계단실 비상조명 배터리 교체함"
+                ]
+            },
+            {
+                "dayOffset": -8,
+                "items": [
+                    "전 층 소방 감지기 작동 시험함",
+                    "옥상 방수층 육안 점검함",
+                    "지하 발전기 무부하 시운전함",
+                    "로비 유리 외벽 청소 입회함"
                 ]
             }
         ],
@@ -270,12 +333,12 @@ export const DEMO_BUILDINGS = [
             {
                 "dayOffset": -10,
                 "status": "완료",
-                "content": "8층 사무실인데요, 오후만 되면 냉방이 약해져서 회의실이 너무 더워요. 온도 좀 더 낮춰주실 수 있을까요?"
+                "content": "806호 오후 냉방 저하-냉수밸브 개도 조정 후 정상 확인"
             },
             {
                 "dayOffset": -16,
                 "status": "완료",
-                "content": "저희 6층 세무사무소인데 밤에 계단쪽에서 웅웅거리는 기계 소리가 나서 야근할 때 신경 쓰여요. 한번 확인 부탁드립니다."
+                "content": "606호 세무사무소 야간 계단실 기계소음-배기팬 베어링 교체 완료"
             }
         ]
     },
@@ -295,7 +358,7 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -2,
+                "dayOffset": -1,
                 "items": [
                     "편의점 앞 입간판 통행 방해, 철거 안내함",
                     "3층 사무실 화장실 세면대 배수 막힘 뚫음",
@@ -305,12 +368,30 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -5,
+                "dayOffset": -2,
                 "items": [
                     "소방 유도등 전층 점등 확인, 2층 1개 교체함",
                     "미용실 배수구 악취, 공용 오수관 청소업체 발주함",
                     "전기실 계량기 검침, 편의점 심야 전력사용 급증 확인함",
                     "1층 공용복도 형광등 3개 LED로 교체함"
+                ]
+            },
+            {
+                "dayOffset": -4,
+                "items": [
+                    "상가 전기 분전반 발열 점검함",
+                    "편의점 냉장설비 전용회로 부하 측정함",
+                    "복도 CCTV 3번 채널 초점 조정함",
+                    "분리수거장 배출 안내문 갱신함"
+                ]
+            },
+            {
+                "dayOffset": -8,
+                "items": [
+                    "정화조 수위 점검 및 수거 예약함",
+                    "1층 캐노피 배수구 낙엽 제거함",
+                    "주차장 스토퍼 파손분 4개 교체함",
+                    "소화기 위치 표지 재부착함"
                 ]
             }
         ],
@@ -323,7 +404,7 @@ export const DEMO_BUILDINGS = [
             {
                 "dayOffset": -11,
                 "status": "완료",
-                "content": "미용실 앞 복도에 담배꽁초랑 쓰레기가 매일 쌓여서 손님들 보기 민망해요. 청소 좀 자주 해주시면 감사하겠습니다."
+                "content": "미용실 앞 복도 담배꽁초 및 쓰레기 적치-청소 주기 주 3회로 조정 완료"
             }
         ]
     },
@@ -342,7 +423,7 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -3,
+                "dayOffset": -2,
                 "items": [
                     "전기실 수배전반 정기점검 입회, 계측값 정상 확인함",
                     "지하 물탱크 청소 후 급수 재개, 수질 육안 확인함",
@@ -352,12 +433,30 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -6,
+                "dayOffset": -4,
                 "items": [
                     "소방 종합점검 입회, 수신반 경계구역 표시등 정상 확인함",
                     "옥상 우수관 이물 제거, 배수 흐름 확인함",
                     "3층 계단실 마감 페인트 들뜸 시공사 재도장 요청함",
                     "주차 차단기 정기권 인식 지연 시운전 후 조정함"
+                ]
+            },
+            {
+                "dayOffset": -6,
+                "items": [
+                    "신축 인수인계 하자 목록 현장 대조함",
+                    "공조기 필터 전량 초기 교체함",
+                    "승강기 비상통화장치 시험함",
+                    "지하주차장 환기팬 운전 스케줄 설정함"
+                ]
+            },
+            {
+                "dayOffset": -9,
+                "items": [
+                    "소방 시설 자체점검 실시함",
+                    "옥상 피뢰침 접지저항 측정함",
+                    "전 층 콘센트 극성 점검함",
+                    "조경수 관수 설비 시운전함"
                 ]
             }
         ],
@@ -365,7 +464,7 @@ export const DEMO_BUILDINGS = [
             {
                 "dayOffset": -13,
                 "status": "완료",
-                "content": "3층 학원인데요, 저녁에 에어컨 켜면 찬바람이 약하게 나와요. 신축이라 그런지 한번 시운전 봐주시면 감사하겠습니다."
+                "content": "302호 학원 냉방 풍량 부족-신축 시운전 미조정분 확인하여 풍량 재설정 완료"
             }
         ]
     },
@@ -374,7 +473,7 @@ export const DEMO_BUILDINGS = [
         "type": "상가",
         "logGroups": [
             {
-                "dayOffset": -2,
+                "dayOffset": -1,
                 "items": [
                     "지하 주차장 형광등 3개 교체함",
                     "2호기 승강기 정기점검 입회, 도어 개폐 조정함",
@@ -384,7 +483,7 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -4,
+                "dayOffset": -2,
                 "items": [
                     "공용화장실 세면대 하부 배관 누수 조치함",
                     "4층 사무실 복도 감지기 오작동, 리셋 후 정상 확인함",
@@ -394,12 +493,30 @@ export const DEMO_BUILDINGS = [
                 ]
             },
             {
-                "dayOffset": -7,
+                "dayOffset": -4,
                 "items": [
                     "정화조 정기 청소 입회함",
                     "5층 학원 에어컨 실외기 소음, 방진패드 교체함",
                     "계단실 비상유도등 배터리 2개 교체함",
                     "CCTV 3번 채널 간헐 끊김, 관리업체 점검 요청함"
+                ]
+            },
+            {
+                "dayOffset": -6,
+                "items": [
+                    "1층 음식점 그리스트랩 청소 입회함",
+                    "계단실 난간 흔들림부 재고정함",
+                    "옥상 배수구 준설함",
+                    "전 층 소등 스케줄 재설정함"
+                ]
+            },
+            {
+                "dayOffset": -9,
+                "items": [
+                    "건물 외벽 실란트 노후부 사진 기록함",
+                    "지하 배수펌프 2대 교대운전 확인함",
+                    "공용화장실 환기팬 청소함",
+                    "주차장 진입 경보등 교체함"
                 ]
             }
         ],
@@ -407,12 +524,12 @@ export const DEMO_BUILDINGS = [
             {
                 "dayOffset": -9,
                 "status": "완료",
-                "content": "1층에서 국밥집 하는데요, 손님들이 우리 가게 앞에서 담배를 피우고 꽁초를 계속 버려서 아침마다 치워요. 재떨이나 금연 안내문 좀 붙여주시면 안 될까요?"
+                "content": "101호 국밥집 앞 흡연 및 꽁초 투기 민원-금연 안내문 부착 및 재떨이 설치 완료"
             },
             {
                 "dayOffset": -17,
                 "status": "완료",
-                "content": "4층 사무실인데 오후만 되면 복도 화장실에서 냄새가 올라와서 문을 못 열어놔요. 환기나 배관 한번 봐주시면 감사하겠습니다."
+                "content": "4층 복도 화장실 악취-배수트랩 봉수 보충 및 환기팬 가동시간 연장 완료"
             }
         ]
     }
@@ -425,6 +542,49 @@ function isoFromOffset(offset) {
     d.setDate(d.getDate() + offset); // offset은 음수(과거)
     return d.toISOString().slice(0, 10);
 }
+
+// ── 업무일지는 평일에만 쓴다 ─────────────────────────────────
+// 관리사무소 일지는 거의 평일에만 쌓인다.
+// 그런데 dayOffset은 '오늘로부터 N일 전'이라 언제 시연하느냐에 따라 주말에 걸린다 —
+// 오프셋을 손으로 골라 두는 방식으로는 다음 주에 또 어긋난다. 그래서 렌더할 때 옮긴다.
+// ★휴일에 걸리면 **직전 평일로 당긴다**(더 과거로). 휴일에 쓴 기록일 수는 없으니
+//   실제로 쓸 수 있었던 마지막 날로 보내는 것이 자연스럽다.
+// ★날짜가 겹치지 않게 최근 묶음부터 자리를 잡는다 — 안 그러면 같은 날짜 일지가 두 개 뜬다.
+// 민원은 옮기지 않는다 — 접수는 주말에도 일어난다(전화·문자). 옮기는 건 '작성'하는 기록뿐이다.
+const KR_HOLIDAYS = new Set([
+    // 양력 고정 공휴일. ★음력(설·추석·부처님오신날)은 해마다 바뀌어 여기 없다 —
+    //   시연 기간이 그 연휴에 걸리면 그 날짜를 직접 넣을 것.
+    '2026-01-01', '2026-03-01', '2026-03-02', '2026-05-05', '2026-06-06',
+    '2026-08-15', '2026-10-03', '2026-10-09', '2026-12-25',
+    '2027-01-01', '2027-03-01', '2027-05-05', '2027-06-06',
+    '2027-08-15', '2027-10-03', '2027-10-09', '2027-12-25',
+]);
+// ★날짜 계산은 전부 UTC로 한다. 'T00:00:00'(로컬 자정)으로 만든 뒤 toISOString()으로
+//   자르면 KST에서는 UTC 기준 전날이 되어 **한 칸 갈 때마다 하루씩 더 밀린다**.
+//   실제로 그 버그로 5영업일 전이 14일 전으로 찍혔다(2026-08-18). 반드시 Z와 UTC 메서드로.
+function isWorkday(iso) {
+    const w = new Date(iso + 'T00:00:00Z').getUTCDay();
+    return w !== 0 && w !== 6 && !KR_HOLIDAYS.has(iso);
+}
+function addDays(iso, n) {
+    const d = new Date(iso + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+}
+// 오프셋 목록 → {오프셋: 평일 ISO}
+// ★오프셋은 '달력 며칠 전'이 아니라 **영업일로 몇 번째 전**이다(0=가장 최근 영업일).
+//   달력으로 잡고 휴일이면 뒤로 미는 방식은 주말을 넘을 때마다 공백이 부풀었다 —
+//   9일 전으로 설계한 현장이 화면에 11일째로 뜬다. 영업일로 세면 그 일이 없다.
+//   화면의 "N일째 기록 없음"은 그 영업일부터 오늘까지 달력 일수라, 주말이 끼면
+//   자연스럽게 2~3일이 된다(금요일에 쓰고 월요일에 보면 3일째). 그게 실제 모습이다.
+function workdayDates(offsets) {
+    const need = Math.max(...offsets.map((o) => -o)) + 1;
+    const days = [];
+    for (let iso = todayISO(); days.length < need; iso = addDays(iso, -1)) {
+        if (isWorkday(iso)) days.push(iso);          // days[0] = 가장 최근 영업일
+    }
+    return new Map(offsets.map((o) => [o, days[-o]]));
+}
 // 데모 건물에 사진 라벨을 결정적으로 흩뿌린다(진짜처럼) — 인덱스 기반이라 새로고침해도 동일
 const photoFor = (seed) => (seed % 3 === 0) ? `사진 ${1 + (seed % 3)}장` : '';
 
@@ -434,8 +594,9 @@ export function demoSites() {
     return DEMO_BUILDINGS.map((b, bi) => {
         const offsets = b.logGroups.map(g => g.dayOffset);
         const lastOffset = Math.max(...offsets); // 0에 가까울수록 최근
-        const lastLogDate = isoFromOffset(lastOffset);
-        const todayGroup = b.logGroups.find(g => g.dayOffset === 0);
+        // 일지 날짜는 평일로 옮겨진다 — 'N일째 기록 없음'도 그 옮겨진 날 기준이어야 맞다
+        const lastLogDate = workdayDates(offsets).get(lastOffset);
+        const todayGroup = b.logGroups.find(g => g.dayOffset === 0 && lastLogDate === today);
         return {
             aptId: `demo-${bi}`,
             name: b.name,
@@ -454,10 +615,11 @@ export function demoSiteData(aptId) {
     const b = DEMO_BUILDINGS[bi];
     if (!b) return { logGroups: [], complaints: [] };
     const fmt = (iso) => { const [, m, d] = iso.split('-').map(Number); return `${m}월 ${d}일`; };
+    const dates = workdayDates(b.logGroups.map(g => g.dayOffset));
     const logGroups = b.logGroups
         .slice().sort((a, z) => z.dayOffset - a.dayOffset) // 최근 날짜부터
         .map((g, gi) => ({
-            date: fmt(isoFromOffset(g.dayOffset)),
+            date: fmt(dates.get(g.dayOffset)),
             items: g.items,
             photoLabel: photoFor(bi + gi + 1),
         }));
