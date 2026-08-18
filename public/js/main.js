@@ -234,6 +234,7 @@ registerActions({
     resolveTodayComplaint: (el) => today.resolveTodayComplaint(el),
     editSavedItem: (el) => today.editSavedItem(el),
     deleteSavedItem: (el) => today.deleteSavedItem(el),
+    toggleComplaintStatus: (el) => today.toggleComplaintStatus(el),
     chooseTodayTarget: (el) => today.chooseTodayTarget(el),
     cancelTodayPending: () => today.cancelTodayPending(),
     // 본사(HQ) 화면

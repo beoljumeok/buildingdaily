@@ -122,10 +122,12 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
   try {
     const key = geminiKey.value();
     // 일시 오류(503 과부하) 1회 재시도 — 1인 운영이라 죽는 것보다 늦는 게 낫다(§4.11)
+    // 한 모델로 호출 — 503이면 2초 뒤 1회 재시도. 그래도 안 되면 아래에서 등급을 낮춘다.
+    const callOnce = async (m) => {
     let gen, data;
     for (let attempt = 1; ; attempt++) {
       gen = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${key}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json", Referer: REFERER },
@@ -138,11 +140,26 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
       // 재시도 대기 2초 — 클라이언트 타임아웃(63초) 안에 재시도까지 끝나야 의미가 있다
       await new Promise((r) => setTimeout(r, 2000));
     }
+    return { gen, data };
+    };
+
+    let { gen, data } = await callOnce(model);
+
+    // ★상위 모델이 과부하(503)면 lite로 강등해 한 번 더 — 죽는 것보다 강등이 낫다(§4.11).
+    //   2026-08-18 시연 중 gemini-3.5-flash가 "high demand" 503을 두 번 내며 공문 다듬기가
+    //   500으로 죽었다. 같은 시각 lite는 멀쩡했다. 문체가 조금 아쉬운 것과 아무것도 안 나오는
+    //   것 중에는 전자가 낫다.
+    let downgraded = false;
+    if (!gen.ok && gen.status === 503 && model !== MODEL) {
+      console.warn(`geminiText: ${model} 503 → ${MODEL} 강등`);
+      ({ gen, data } = await callOnce(MODEL));
+      downgraded = gen.ok;
+    }
     if (!gen.ok) throw new Error(`generate ${gen.status}: ${JSON.stringify(data).slice(0, 200)}`);
 
     const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") ?? "";
     if (!text.trim()) throw new Error("empty response: " + JSON.stringify(data).slice(0, 200));
-    return res.json({ text });
+    return res.json({ text, ...(downgraded ? { downgraded: true } : {}) });
   } catch (e) {
     // 원인 추적은 여기(Cloud Logging)에서. 사용자에겐 고정 문구만 — 429/503/모델명 등 내부 정보 비노출
     console.error("geminiText error:", e);

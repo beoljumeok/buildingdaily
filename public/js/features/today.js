@@ -121,7 +121,7 @@ function renderThread() {
                 if (a.deleted) return html`<div class="tdy6-ai tdy6-gone">지웠어요 — ${a.line}</div>`;
                 return html`<div class="tdy6-ai">
                     <b class="tdy6-saved-lbl">${a.kind === '민원' ? '민원으로 접수했어요' : '일지로 저장했어요'}</b>
-                    ${a.kind === '민원' ? html`<span class="tdy6-chip pri">민원</span><span class="tdy6-chip dgr">접수</span>` : ''}
+                    ${a.kind === '민원' ? html`<span class="tdy6-chip pri">민원</span><button type="button" class="tdy6-chip tdy6-st ${a.status === '완료' ? 'ok' : 'dgr'}" data-action="toggleComplaintStatus" data-k="${a.k}" title="눌러서 접수 ↔ 완료">${a.status === '완료' ? '완료' : '접수'}</button>` : ''}
                     ${a.category ? html`<span class="tdy6-chip">${a.category}</span>` : ''}
                     <span class="tdy6-ai-line">${a.line}</span>
                     <span class="tdy6-acts">
@@ -432,7 +432,20 @@ export function fixTodayDraft() {
 // ── 기록: 저장 ───────────────────────────────────
 // 위치를 앞에 붙이되, summary 어디에든 위치가 이미 들어있으면 안 붙인다("옥상 … 옥상 …" 중복 방지).
 // startsWith가 아니라 includes — AI가 문장 중간에 위치를 넣는 경우까지 잡는다.
-const lineOf = (d) => (d.location && !d.summary.includes(d.location)) ? `${d.location} ${d.summary}` : d.summary;
+// 위치를 요약 앞에 붙이되, 이미 들어 있으면 붙이지 않는다.
+// ★위치가 "207호, 307호"처럼 여러 곳일 때 통짜로 비교하면 안 된다 — 요약에는
+//   "207호 누수 발생, 307호 원인 파악 및 조치 완료"처럼 **나뉘어** 들어가 있어서
+//   통짜 비교가 실패하고 앞에 또 붙는다. 2026-08-18 시연에서 실제로
+//   "207호, 307호 207호 누수 발생, 307호 원인…"으로 나왔다.
+//   조각으로 쪼개 전부 들어 있으면 붙이지 않는다.
+const lineOf = (d) => {
+    const loc = String(d.location || '').trim();
+    const sum = String(d.summary || '');
+    if (!loc) return sum;
+    const parts = loc.split(/[,·/]|\s+및\s+/).map(s => s.trim()).filter(Boolean);
+    const allIn = parts.length > 0 && parts.every(p => sum.includes(p));
+    return allIn ? sum : `${loc} ${sum}`;
+};
 
 async function addComplaint(d) {
     const sv = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -450,7 +463,7 @@ async function addComplaint(d) {
         tags: [], photos: [], createdAt: sv(), updatedAt: sv(),
     });
     // 문서 ID를 앵커로 남긴다 — "아까 507호 거 지워" 참조해소용
-    return mkAnchor({ kind: '민원', id: docRef.id, line: content, category: d.category, date: d.date });
+    return mkAnchor({ kind: '민원', id: docRef.id, line: content, category: d.category, date: d.date, status: '처리중' });
 }
 
 // 같은 날짜의 일지 여러 줄은 그 날짜 문서 하나에 모아서 한 번에 append (날짜당 1문서 유지 → 모아보기 통합)
@@ -696,6 +709,34 @@ export function deleteSavedItem(el) {
     if (!a || a.deleted || state.todayBusy) return;
     applyDelete(a);
 }
+// 민원 상태를 접수 ↔ 완료로 바꾼다.
+// ★저장할 때는 언제나 '처리중'으로 들어간다. 소장이 "조치함"이라고 말해도 그게 정말
+//   종결인지는 모델이 정할 일이 아니다 — 오판해서 완료로 넣으면 미해결 민원이 알림에서
+//   조용히 사라진다(반대 방향 오류는 한 번 눌러 지우면 그만이라 훨씬 가볍다).
+//   그래서 안전한 쪽을 기본값으로 두고, 판단은 초안 카드에서 사람이 한 번 누른다.
+export async function toggleComplaintStatus(el) {
+    const a = findAnchor(el.dataset.k);
+    if (!a || a.kind !== '민원' || a.deleted || state.todayBusy) return;
+    const prev = a.status === '완료' ? '완료' : '처리중';
+    const next = prev === '완료' ? '처리중' : '완료';
+    a.status = next;
+    renderThread();                       // 누른 즉시 반영 — 저장은 뒤따라간다
+    try {
+        await aptCol('complaints').doc(a.id).update({
+            status: next,
+            updatedAt: svNow(),
+            // 완료 시각은 민원 화면·통계가 쓰는 필드다. 되돌리면 같이 지운다
+            resolvedAt: next === '완료' ? svNow() : firebase.firestore.FieldValue.delete(),
+        });
+        refreshSiteSummary().catch(() => {});   // 본사 관제뷰 캐시 갱신
+    } catch (e) {
+        a.status = prev;                  // 저장이 안 됐으면 화면도 되돌린다
+        renderThread();
+        console.error('민원 상태 변경 실패:', e);
+        uiToast('상태를 바꾸지 못했어요. 다시 눌러 주세요.');
+    }
+}
+
 // 후보 2건+에서 하나를 탭으로 선택
 export function chooseTodayTarget(el) {
     const sel = state.todayChoose;

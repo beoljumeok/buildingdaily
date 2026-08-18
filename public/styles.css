@@ -336,6 +336,8 @@ body {
     font-size: 10px; font-weight: 800; flex-shrink: 0; letter-spacing: -0.3px;
 }
 .lp-av-blue   { background: #DBEAFE; color: #1D4ED8; }
+/* 회장 — 부회장(파랑)과 같은 색이면 카드 두 장이 구분되지 않는다 */
+.lp-av-indigo { background: #E0E7FF; color: #4338CA; }
 /* 9c: 청록 아바타 폐기 — 유채색은 primary·danger 둘뿐. primary-bg + primary-text */
 .lp-av-teal   { background: var(--primary-bg); color: var(--primary-text); }
 
@@ -1063,7 +1065,10 @@ textarea { resize: vertical; line-height: 1.6; }
     width: 100px; 
     height: 100px; 
     object-fit: cover; 
-    cursor: pointer; 
+    /* ★부모(.photo-wrap)의 grab 을 덮어쓰지 않는다 — 타일 전체가 이 img라, pointer로 두면
+       끌어서 순서를 바꿀 수 있다는 신호가 화면에서 완전히 사라진다(실사용자 "되게 불편해").
+       끌기 임계값이 8px이라 짧게 누르면 여전히 크게 보기가 열린다. */
+    cursor: grab; 
     transition: 0.2s; 
     border-bottom: 1px solid var(--border); 
 }
@@ -3674,6 +3679,10 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-chip { display: inline-block; font-size: 12px; font-weight: 700; background: var(--chip-neutral); color: var(--text-sub); border-radius: 5px; padding: 2px 7px; margin-right: 4px; }
 .tdy6-chip.pri { background: var(--primary-bg); color: var(--primary-text); font-weight: 800; }
 .tdy6-chip.dgr { background: var(--danger-light); color: var(--danger); font-weight: 800; }
+.tdy6-chip.ok { background: var(--chip-neutral); color: var(--text-sub); font-weight: 800; }
+/* 상태 칩은 눌러서 접수↔완료를 바꾼다 — button이지만 칩처럼 보여야 한다 */
+button.tdy6-st { border: none; font: inherit; font-size: 12px; cursor: pointer; line-height: inherit; }
+button.tdy6-st:hover { filter: brightness(0.94); }
 .tdy6-acts { white-space: nowrap; margin-left: 6px; }
 .tdy6-acts button { background: none; border: none; font-size: 13.5px; font-weight: 700; color: var(--primary-text); cursor: pointer; padding: 2px 4px; font-family: inherit; }
 .tdy6-acts button:hover { text-decoration: underline; }
@@ -3982,6 +3991,9 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .bld-thumb.demo { background: linear-gradient(160deg, #FCFCFE 0%, #F0F2F6 55%, #E4E8EE 100%); border-color: #E0E4EA; }
 .bld-thumb svg { width: 18px; height: 18px; position: relative; z-index: 1; }
 .bld-thumb.plain::before { content: none; } /* 본사 관제뷰 등 단색 타일 — 진주 광택 억제 */
+/* 데모 행은 .bld-row 에 compact 가 없어 네모가 44px로 나왔다. 위 현장 목록(34px)과
+   나란히 놓이면 데모 쪽만 확 커 보인다 — 네모만 목록 크기에 맞춘다(2026-08-18 지적). */
+.bld-thumb.demo, .bld-thumb.plain { width: 34px; height: 34px; border-radius: 9px; }
 .bld-main { flex: 1; min-width: 0; }
 .bld-name { display: flex; align-items: center; gap: 8px; }
 .bld-name b { font-size: 14.5px; font-weight: 800; color: #0F172A; letter-spacing: -0.3px; }
