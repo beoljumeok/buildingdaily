@@ -552,8 +552,11 @@ function editComplaint(id) {
     state.editingComplaintId = id;
 
     // 통합 탭(tab2)으로 전환
-    const navItem = document.querySelector('.nav-item[data-tab="tab2"]');
-    if (navItem) changeTab('tab2', navItem);
+    // ★예전에는 여기서 .nav-item 을 찾아 if(navItem) 로 감쌌다. 사이드바 클래스가
+    //   .sb6-item 으로 바뀐 뒤 그 셀렉터가 늘 null 이 되어 **탭 전환이 통째로 죽었다** —
+    //   폼은 뒤에서 채워지는데 화면은 모아보기에 그대로라 "수정이 안 먹는다"로 보였다.
+    //   찾는 일은 changeTab 이 한다(utils/dom.js). 여기서 다시 찾지 말 것.
+    changeTab('tab2');
 
     document.getElementById('complaintDate').value = c.date || '';
     document.getElementById('complaintContent').value = c.content || '';

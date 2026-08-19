@@ -124,7 +124,7 @@ async function saveWorkLog() {
 
 function editLogFromList(dateStr) {
     document.getElementById('logDate').value = dateStr;
-    changeTab('tab2', document.querySelector('.nav-item[data-tab="tab2"]'));
+    changeTab('tab2');
     checkExistingLog();
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -433,7 +433,7 @@ function viewLogInMoa(dateStr) {
     document.querySelectorAll('#moaTabs .hub-tab').forEach(t => t.classList.toggle('on', t.dataset.mode === 'work'));
     const w = document.getElementById('moaPaneWork'); if (w) w.style.display = '';
     const c = document.getElementById('moaPaneComp'); if (c) c.style.display = 'none';
-    changeTab('tab3', document.querySelector('.nav-item[data-tab="tab3"]'));
+    changeTab('tab3');
     if (needReload) { updateMonthLabel(); loadLogs(); }
     // 구독 렌더가 비동기라 카드가 생길 때까지 짧게 재시도 후 스크롤 + 잠깐 강조
     let tries = 0;

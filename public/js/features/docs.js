@@ -122,7 +122,7 @@ function restoreDocFromRawData(rawData) {
 
     state.currentDocPhotos = rawData.docPhotos || [];
     renderPhotos('doc');
-    changeTab('tab4', document.querySelector('.nav-item[data-tab="tab4"]'));
+    changeTab('tab4');
     // 13a: dom.changeTab 직접 호출이라 main.js 탭 진입 렌더를 안 거침 — 불러온 데이터로 즉시 렌더
     generateHWPDoc();
 }

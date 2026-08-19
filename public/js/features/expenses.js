@@ -322,7 +322,7 @@ function restoreExpenseFromRawData(rawData) {
     document.getElementById('expNote').value  = rawData.expNote  || '';
     state.currentExpPhotos = rawData.expPhotos || [];
     renderExpPhotos();
-    changeTab('tab8', document.querySelector('.nav-item[data-tab="tab8"]'));
+    changeTab('tab8');
     // 13b: dom.changeTab 직접 호출이라 main.js 탭 진입 렌더를 안 거침 — 불러온 데이터로 즉시 렌더
     previewExpDoc(true);
 }

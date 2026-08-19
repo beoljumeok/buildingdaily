@@ -314,7 +314,7 @@ function editSafetyCheck(id) {
         document.getElementById('safetyDate').value = d.date || '';
         document.getElementById('editingSafetyId').value = id;
         document.getElementById('safetySubmitBtn').textContent = '수정';
-        changeTab('tabSafety', document.querySelector('.nav-item[data-tab="tabSafety"]'));
+        changeTab('tabSafety');
         window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 }
@@ -913,7 +913,7 @@ function editMaintHistory(id) {
         setMaintReasonTagStyles();
         renderMaintVendorHistory(d.company || '');
         renderMaintReviewSummary();
-        changeTab('tabMaint', document.querySelector('.nav-item[data-tab="tabMaint"]'));
+        changeTab('tabMaint');
     });
 }
 

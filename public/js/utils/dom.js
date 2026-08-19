@@ -76,6 +76,12 @@ const TAB_LABELS = {
 };
 
 function changeTab(tabId, el) {
+    // ★el을 안 주면 사이드바에서 직접 찾는다. 예전에는 호출부마다 셀렉터를 적어 뒀는데,
+    //   사이드바 클래스가 .nav-item → .sb6-item 으로 바뀌면서 그 셀렉터 여덟 곳이 한꺼번에
+    //   null이 됐다. 대부분은 "사이드바 강조가 안 되는" 정도로 끝났지만, if(navItem) 가드를
+    //   걸어 둔 곳(민원 수정)은 탭 전환 자체가 통째로 죽었다 — 눌러도 아무 일이 없었다.
+    //   찾는 책임을 여기 한 곳으로 모아 같은 사고가 다시 안 나게 한다.
+    if (!el) el = document.querySelector(`.sb6-item[data-tab="${tabId}"], .nav-item[data-tab="${tabId}"]`);
     document.querySelectorAll('.tab-pane').forEach(c => c.classList.remove('active'));
     document.querySelectorAll('.nav-item, .sb6-item').forEach(t => t.classList.remove('active'));
     document.getElementById(tabId).classList.add('active');

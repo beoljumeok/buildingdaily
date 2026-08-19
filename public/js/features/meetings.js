@@ -588,7 +588,7 @@ function editMeeting(id) {
         renderPhotos('meet');
 
         document.getElementById('meetViewArea').style.display = 'none';
-        changeTab('tab5', document.querySelector('.nav-item[data-tab="tab5"]'));
+        changeTab('tab5');
         // 13c: dom.changeTab 직접 호출이라 main.js 탭 진입 렌더를 안 거침 — 불러온 데이터로 즉시 렌더
         generateMeetDoc();
         window.scrollTo({ top: 0, behavior: 'smooth' });
