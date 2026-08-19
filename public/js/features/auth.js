@@ -114,13 +114,22 @@ function openPwChange() {
 const CLEAR_PW_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/clearMustChangePw';
 
 function openForcedPwChange() {
+    // ★'처음 받은 비밀번호' 칸을 묻지 않는다 (2026-08-19 실사용자 실패로 제거).
+    //   화면 전체가 "새로 정해 주세요"라고 말하는데 첫 칸만 옛 비밀번호를 요구하니,
+    //   거기에 새 비밀번호를 치게 된다 — 그러면 재인증이 실패하고 "지금 비밀번호가 맞지
+    //   않습니다"가 뜬다. 몇 번 더 시도하면 Firebase가 계정을 잠시 잠근다. 첫인상이 이걸로 끝난다.
+    //   애초에 물을 이유가 없다: **방금 그 비밀번호로 로그인해서 여기 온 것**이므로 이미
+    //   증명됐다. reauthenticate 는 오래된 세션 때문에 있는 절차인데 여기선 세션이 갓 났다.
+    //   (일반 변경 openPwChange 는 그대로 옛 비밀번호를 묻는다 — 거기선 세션이 오래됐을 수 있다.)
+    const who = (auth.currentUser && auth.currentUser.email) || '';
     document.getElementById('uiModalMsg').innerHTML = html`
         <div style="font-size:19px; font-weight:800; margin-bottom:6px;">비밀번호를 새로 정해 주세요</div>
         <div style="font-size:14px; color:#64748B; margin-bottom:16px; line-height:1.6;">
             처음 쓰시는 계정입니다. 비밀번호를 새로 정하고 시작해 주세요.
         </div>
+        ${who ? html`<div style="font-size:13px; color:#475569; background:#F1F5F9; border-radius:8px;
+                                 padding:8px 12px; margin-bottom:14px; text-align:left; font-weight:600;">${who}</div>` : ''}
         <div style="font-weight:500; text-align:left;">
-            ${pwField('pwCur', '처음 받은 비밀번호')}
             ${pwField('pwNew', '새 비밀번호 (6자 이상)')}
             ${pwField('pwNew2', '새 비밀번호 다시 입력')}
             <p id="pwErr" style="display:none; color:#EF4444; font-size:14px; font-weight:700; margin:2px 0 0;"></p>
@@ -132,36 +141,42 @@ function openForcedPwChange() {
     confirmBtn.textContent = '변경하고 시작하기';
     confirmBtn.onclick = () => doPwChange(true);
     document.getElementById('uiModal').style.display = 'flex';
-    setTimeout(() => document.getElementById('pwCur').focus(), 80);
+    setTimeout(() => document.getElementById('pwNew').focus(), 80);
 }
 
 // 입력 검증 — 통과하면 '', 아니면 사용자에게 보여줄 문구
-function validatePwChange(cur, np, np2) {
-    if (!cur) return '지금 쓰는 비밀번호를 입력해 주세요.';
+function validatePwChange(cur, np, np2, forced) {
+    if (!forced && !cur) return '지금 쓰는 비밀번호를 입력해 주세요.';
     if (np.length < 6) return '새 비밀번호는 6자 이상으로 정해 주세요.';
     if (np !== np2) return '새 비밀번호가 서로 다릅니다. 다시 입력해 주세요.';
-    if (np === cur) return '지금 쓰는 비밀번호와 다르게 정해 주세요.';
+    if (cur && np === cur) return '지금 쓰는 비밀번호와 다르게 정해 주세요.';
     return '';
 }
 
 async function doPwChange(forced) {
     const user = auth.currentUser;
-    const cur = document.getElementById('pwCur').value;
+    // 강제 변경 화면에는 '지금 비밀번호' 칸이 없다(방금 그 비밀번호로 로그인해 왔으므로)
+    const curEl = document.getElementById('pwCur');
+    const cur = curEl ? curEl.value : '';
     const np = document.getElementById('pwNew').value;
     const errEl = document.getElementById('pwErr');
     const fail = (msg) => { errEl.textContent = msg; errEl.style.display = 'block'; };
 
     if (!user) { closeModal(); uiAlert('로그인이 풀렸습니다. 다시 로그인한 뒤 변경해 주세요.'); return; }
 
-    const invalid = validatePwChange(cur, np, document.getElementById('pwNew2').value);
+    const invalid = validatePwChange(cur, np, document.getElementById('pwNew2').value, forced);
     if (invalid) { fail(invalid); return; }
 
     showLoading('비밀번호 변경 중...');
     try {
         // 재인증 먼저 — 로그인한 지 오래된 세션은 updatePassword가 requires-recent-login으로 거절한다.
         // 남이 훔쳐본 화면으로 비번을 바꿔버리는 것도 이 단계가 막는다(지금 비번을 알아야 통과).
-        await user.reauthenticateWithCredential(
-            firebase.auth.EmailAuthProvider.credential(user.email, cur));
+        // 강제 변경은 재인증을 건너뛴다 — 세션이 방금 났으니 requires-recent-login 이 안 난다.
+        // 일반 변경은 그대로 옛 비밀번호를 확인한다(남이 열어둔 화면으로 바꾸는 것을 막는 관문).
+        if (!forced) {
+            await user.reauthenticateWithCredential(
+                firebase.auth.EmailAuthProvider.credential(user.email, cur));
+        }
         await user.updatePassword(np);
         // 강제 변경이면 서버 플래그를 지우고 곧바로 앱으로 들어간다.
         // 여기서 실패하면 다음 로그인 때 또 물어볼 뿐이라 치명적이지 않다(사용자에겐 알리지 않는다).

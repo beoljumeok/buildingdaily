@@ -99,4 +99,20 @@ assert.ok(/__PW_CHANGE_REQUIRED__[\s\S]{0,200}return;/.test(watchBody),
 // ⑤ 건너뛰기가 없어야 강제다
 assert.ok(/cancelBtn\.style\.display = 'none'/.test(auth), '강제 변경 모달에 취소 버튼이 살아 있다');
 
-console.log('check-auth-session OK — 진입 경로 단일화 · 실패 시 signOut · 부팅 배선 · 최초 비번 변경 강제');
+// ⑥ 강제 변경 화면은 '지금 비밀번호'를 묻지 않는다 (2026-08-19 실사용자 실패)
+//   화면 전체가 "새로 정해 주세요"인데 첫 칸만 옛 비밀번호를 요구하면 거기에 새 비밀번호를
+//   치게 된다. 재인증이 실패하고, 몇 번 더 하면 Firebase가 계정을 잠근다 —
+//   파일럿 소장의 첫인상이 "로그인이 막힌 앱"으로 끝난다.
+//   방금 그 비밀번호로 로그인해 온 것이므로 애초에 물을 이유가 없다.
+const forcedBody = fn('openForcedPwChange');
+assert.ok(!/pwField\('pwCur'/.test(forcedBody),
+    "★강제 변경 화면에 '지금 비밀번호' 칸이 되살아났다 — 새 비밀번호를 거기 치게 되고 계정이 잠긴다");
+assert.ok(/pwField\('pwNew'/.test(forcedBody) && /pwField\('pwNew2'/.test(forcedBody),
+    '강제 변경 화면에 새 비밀번호 칸 두 개가 없다');
+assert.ok(/if \(!forced\) \{/.test(auth),
+    '★강제 변경이 재인증을 건너뛰지 않는다 — 없는 칸의 값으로 재인증하면 반드시 실패한다');
+// 일반 변경(openPwChange)은 그대로 옛 비밀번호를 확인해야 한다 — 남이 열어둔 화면 방어
+assert.ok(/reauthenticateWithCredential/.test(auth), '일반 변경의 재인증까지 사라졌다');
+
+
+console.log('check-auth-session OK — 진입 경로 단일화 · 실패 시 signOut · 부팅 배선 · 최초 비번 변경 강제 · 강제 화면 재인증 생략');
