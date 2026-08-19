@@ -8,6 +8,7 @@ import { state } from '../store.js';
 import { aptCol, logChange, auth } from '../api/firebase.js';
 import { entryStart, entryDone } from '../usage.js';
 import { html, escHtml, uiConfirm, uiToast } from '../utils/dom.js';
+import { lineOf } from '../utils/text.js';
 import { getTodayStr, fetchWithTimeout } from '../utils/date.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText } from '../api/gemini.js';
@@ -432,20 +433,6 @@ export function fixTodayDraft() {
 // ── 기록: 저장 ───────────────────────────────────
 // 위치를 앞에 붙이되, summary 어디에든 위치가 이미 들어있으면 안 붙인다("옥상 … 옥상 …" 중복 방지).
 // startsWith가 아니라 includes — AI가 문장 중간에 위치를 넣는 경우까지 잡는다.
-// 위치를 요약 앞에 붙이되, 이미 들어 있으면 붙이지 않는다.
-// ★위치가 "207호, 307호"처럼 여러 곳일 때 통짜로 비교하면 안 된다 — 요약에는
-//   "207호 누수 발생, 307호 원인 파악 및 조치 완료"처럼 **나뉘어** 들어가 있어서
-//   통짜 비교가 실패하고 앞에 또 붙는다. 2026-08-18 시연에서 실제로
-//   "207호, 307호 207호 누수 발생, 307호 원인…"으로 나왔다.
-//   조각으로 쪼개 전부 들어 있으면 붙이지 않는다.
-const lineOf = (d) => {
-    const loc = String(d.location || '').trim();
-    const sum = String(d.summary || '');
-    if (!loc) return sum;
-    const parts = loc.split(/[,·/]|\s+및\s+/).map(s => s.trim()).filter(Boolean);
-    const allIn = parts.length > 0 && parts.every(p => sum.includes(p));
-    return allIn ? sum : `${loc} ${sum}`;
-};
 
 async function addComplaint(d) {
     const sv = () => firebase.firestore.FieldValue.serverTimestamp();

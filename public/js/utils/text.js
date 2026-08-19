@@ -115,3 +115,18 @@ export function toSingleParagraph(text) {
 }
 
 export { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean };
+
+// 위치를 요약 앞에 붙이되, 이미 들어 있으면 붙이지 않는다.
+// ★위치가 "207호, 307호"처럼 여러 곳일 때 통짜로 비교하면 안 된다 — 요약에는
+//   "207호 누수 발생, 307호 원인 파악 및 조치 완료"처럼 **나뉘어** 들어가 있어서
+//   통짜 비교가 실패하고 앞에 또 붙는다. 2026-08-18 시연에서 실제로
+//   "207호, 307호 207호 누수 발생, 307호 원인…"으로 나왔다.
+//   조각으로 쪼개 전부 들어 있으면 붙이지 않는다.
+export const lineOf = (d) => {
+    const loc = String(d.location || '').trim();
+    const sum = String(d.summary || '');
+    if (!loc) return sum;
+    const parts = loc.split(/[,·/]|\s+및\s+/).map(s => s.trim()).filter(Boolean);
+    const allIn = parts.length > 0 && parts.every(p => sum.includes(p));
+    return allIn ? sum : `${loc} ${sum}`;
+};
