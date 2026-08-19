@@ -46,15 +46,24 @@ const STALE_COMPLAINT_DAYS = 7;
 //   소장들은 모든 설비를 매일 구체적으로 점검하진 않지만 **한 번씩은 꼭 본다**. 그런데
 //   기록을 안 남기면 그날 칸이 통째로 '미기재'가 되어, 실제로는 확인했는데 서식상으로는
 //   아무것도 안 한 날처럼 보였다. 감사·분쟁에서 오히려 불리해지는 표기다.
-//   → 관련 기록이 있으면 그 내용대로('이상'/'정상'), 없으면 '이상 무'.
+//   → 관련 기록이 있든 없든 이상이 아니면 '이상 무'.
 //   ⚠ 이건 서식이 "육안 확인 결과 이상 없었음"을 대신 진술하는 것이므로, 표 아래
 //     각주(stdlog-foot)로 그 의미를 반드시 같이 밝힌다 — 각주 없이 이 표기만 쓰면
 //     "매일 다 봤다는 증거가 뭐냐"에 답할 수 없다. 둘은 한 쌍이다.
+//
+// ★표시 상태는 '이상' · '이상 무' · '해당없음' 셋뿐이다(2026-08-18 지시).
+//   예전에는 기록이 있으면 '정상', 없으면 '이상 무'로 갈랐다. 그런데 읽는 사람에게 둘은
+//   같은 말이고, 한 표에 섞여 있으면 "무슨 차이냐"만 남는다. 각주도 '이상 무' 하나만
+//   설명하고 있어서 표와 각주가 어긋나 있었다.
+//   기록을 남긴 분야 수가 필요하면 표시 라벨이 아니라 facilityLogged로 센다.
 export function facilityState(f, isExcluded) {
     if (f && f.status === '이상') return '이상';
-    if (f && f.status && f.status !== '미기재') return '정상';
+    if (f && f.status && f.status !== '미기재') return '이상 무';
     return isExcluded ? '해당없음' : '이상 무';
 }
+// 그날 실제로 기록을 남긴 설비인가 — 요약의 "기록 N건"이 쓰는 값.
+// 표시 라벨에서 '정상'이 사라졌으므로 이걸로 따로 센다.
+export const facilityLogged = (f) => !!(f && f.status && f.status !== '미기재');
 
 // ⑤ 특이사항 승격 규칙. '이상'만 올리면 장기 미처리 민원이 새어 나간다.
 //   승격 대상은 넷 — ①의 이상 · 민원 7일 이상 미종결 · 안전사고 · 관리단 보고 필요.
@@ -153,7 +162,6 @@ export async function onStdLogTabEnter(dateStr) {
         const law = STD_LAWS[fac] || '';
         const st = facilityState(f, excluded.includes(fac));
         if (st === '이상') return html`<div class="stdlog-tr bad"><div class="c-fac">${fac}</div><div class="c-law">${law}</div><div class="c-st st-bad">이상</div><div class="c-note">${f.note}</div></div>`;
-        if (st === '정상') return html`<div class="stdlog-tr"><div class="c-fac">${fac}</div><div class="c-law">${law}</div><div class="c-st">정상</div><div class="c-note"></div></div>`;
         // '이상 무'는 이제 확정 상태다(기록이 없을 뿐 확인은 했다는 뜻) — 흐릿하게 두지 않는다.
         // 토글은 '해당없음'(그 설비를 보유하지 않음) 전환용으로만 남긴다.
         const cell = editable
@@ -240,7 +248,10 @@ export async function onStdLogTabEnter(dateStr) {
     //     오늘 일지의 날씨는 내일 그 일지를 열 때 채워진다. 확정값만 박는 편이 증빙에도 맞다.
     //   못 받아오면 빈칸. 추측으로 채우지 않는다.
     renderWeather(logDoc?.weather || null);
-    if (!logDoc?.weather && logRef && date < today && !weatherTried.has(date)) {
+    // ★일지를 안 쓴 날(주말·연차)에도 날씨는 보여 준다 — logRef 없어도 조회한다.
+    //   그런 날 빈 일지 문서를 만들어 저장하지는 않는다: 문서가 생기면 본사 관제의
+    //   'N일째 기록 없음'이 그 날짜로 초기화돼 "썼다"로 보인다. 화면에만 띄우고 만다.
+    if (!logDoc?.weather && date < today && !weatherTried.has(date)) {
         weatherTried.add(date);   // 자료가 없는 날짜를 탭 열 때마다 다시 부르지 않는다
         fetchWeather(date, logRef);
     }
@@ -272,7 +283,8 @@ async function fetchWeather(date, logRef) {
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.weather) return;
         if (state.stdlogDate === date) renderWeather(data.weather);   // 그새 날짜를 옮겼으면 그리지 않는다
-        await logRef.update({ weather: data.weather });               // 다음부터는 호출 없이 읽는다
+        // 일지 문서가 있을 때만 박아 둔다(그날 값 고정 = 증빙). 없으면 화면 표시로 끝낸다.
+        if (logRef) await logRef.update({ weather: data.weather });   // 다음부터는 호출 없이 읽는다
     } catch (e) { console.error('날씨 조회 실패:', e); }
 }
 
@@ -283,7 +295,7 @@ function renderSummary(date, insp, excluded, comps, workCount, plans, baseMs) {
     // 항상 만점이 되어 의미를 잃는다. 대신 **실제로 기록을 남긴 분야 수**를 센다 —
     // 이게 그날 소장이 무엇을 구체적으로 봤는지를 나타내는 유일한 값이다.
     const states = STD_FACILITIES.map(f => facilityState(insp.find(x => x.facility === f), excluded.includes(f)));
-    const logged = states.filter(st => st === '이상' || st === '정상').length;
+    const logged = STD_FACILITIES.filter(f => facilityLogged(insp.find(x => x.facility === f))).length;
     const inScope = states.filter(st => st !== '해당없음').length;
     const bad = insp.filter(f => f.status === '이상').length;
     const open = comps.filter(c => c.status !== '완료');

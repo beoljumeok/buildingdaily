@@ -6,6 +6,7 @@ import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum,
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { geminiText } from '../api/gemini.js';
+import { toSingleParagraph } from '../utils/text.js';
 
 // ============================================
 // AI 기능
@@ -36,7 +37,7 @@ async function aiRefineDoc(targetId) {
 ${original}`;
 
         // quality:'high' — 공문체 문장이 결과물의 전부라 기존 등급(3.5-flash) 유지. 월 몇 건이라 비용 영향 미미
-        el.value = (await geminiText({ prompt, quality: 'high' })).trim();
+        el.value = toSingleParagraph(await geminiText({ prompt, quality: 'high' }));
         // 13a: .value 직접 대입은 input 이벤트가 없어 라이브 프리뷰가 못 봄 — 수동 발화
         el.dispatchEvent(new Event('input', { bubbles: true }));
     } catch(e) {

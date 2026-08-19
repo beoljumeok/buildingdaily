@@ -99,4 +99,19 @@ function numToKorean(num) {
     return res;
 }
 
+// 모델이 "단일 문단(줄바꿈 없이)" 지시를 한 번씩 무시하고 여러 줄로 뱉는다.
+// ★프롬프트를 더 세게 쓰지 않는다 — 모델 응답의 변형은 프롬프트가 아니라 후처리가 흡수한다(§4.14).
+//   기안용지 본문은 단일 문단을 전제로 짜여 있어 줄이 나뉘면 서식이 흐트러진다.
+// 줄을 이을 때 앞 줄이 문장부호 없이 끝나 있으면 마침표를 채운다 — 실제로
+// "…판단됩니다"처럼 마침표가 빠진 채 줄만 나뉘어 나온 사례가 있었다(2026-08-18).
+export function toSingleParagraph(text) {
+    return String(text ?? '')
+        .split(/\r?\n+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .reduce((acc, s) => (acc ? acc + (/[.!?]$/.test(acc) ? ' ' : '. ') + s : s), '')
+        .replace(/ {2,}/g, ' ')
+        .trim();
+}
+
 export { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean };
