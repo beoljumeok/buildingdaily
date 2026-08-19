@@ -4350,3 +4350,15 @@ button.tdy6-st:hover { filter: brightness(0.94); }
     .stdlog-tr.c3 .c-day { flex: 0 0 58px; font-size: 12.5px; }
     .stdlog-tr.c3 .c-stat { flex: 0 0 92px; font-size: 12px; }
 }
+
+/* 로그인 하단 — 개인정보 처리방침 링크. 저작권 표시와 버전 사이에 조용히 둔다 */
+.brand-legal {
+    color: rgba(255,255,255,0.72);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    border-bottom: 1px solid rgba(255,255,255,0.28);
+    padding-bottom: 1px;
+    margin-left: 14px;
+}
+.brand-legal:hover { color: #fff; border-bottom-color: rgba(255,255,255,0.7); }

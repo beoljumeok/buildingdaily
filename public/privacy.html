@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개인정보 처리방침 · 건물데일리</title>
+<style>
+  :root { --ink:#0F172A; --sub:#475569; --line:#E2E8F0; --bg:#F8FAFC; --accent:#1D4ED8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font-family:-apple-system,BlinkMacSystemFont,'Malgun Gothic','맑은 고딕',sans-serif;
+         font-size:15px; line-height:1.75; }
+  .wrap { max-width:820px; margin:0 auto; padding:32px 20px 80px; }
+  .top { display:flex; align-items:center; gap:10px; margin-bottom:28px; }
+  .mark { width:30px; height:30px; border-radius:9px; background:var(--accent); }
+  .brand { font-weight:800; font-size:16px; letter-spacing:-0.3px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:32px 34px; }
+  h1 { font-size:24px; margin:0 0 24px; letter-spacing:-0.5px; }
+  h2 { font-size:17px; margin:32px 0 10px; padding-top:20px; border-top:1px solid var(--line); letter-spacing:-0.3px; }
+  h2:first-of-type { border-top:0; padding-top:0; }
+  h3 { font-size:15px; margin:20px 0 8px; color:var(--sub); }
+  p { margin:10px 0; }
+  ul, ol { margin:10px 0; padding-left:22px; }
+  li { margin:5px 0; }
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:14px; }
+  th, td { border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; }
+  th { background:#F1F5F9; font-weight:700; }
+  blockquote { margin:14px 0; padding:12px 16px; background:#F8FAFC;
+               border-left:3px solid var(--accent); border-radius:0 8px 8px 0; color:var(--sub); font-size:14px; }
+  code { background:#F1F5F9; padding:1px 5px; border-radius:4px; font-size:13px; }
+  hr { border:0; border-top:1px solid var(--line); margin:26px 0; }
+  b { font-weight:700; }
+  .back { display:inline-block; margin-top:26px; color:var(--accent); text-decoration:none; font-weight:700; font-size:14px; }
+  @media (max-width:600px) { .card { padding:22px 18px; } h1 { font-size:21px; } }
+</style>
+</head><body>
+<div class="wrap">
+  <div class="top"><div class="mark"></div><div class="brand">건물데일리</div></div>
+  <div class="card">
+<h1>개인정보 처리방침</h1>
+<hr>
+<h2>제1조 (총칙)</h2>
+<p>건물데일리(이하 "회사")는 집합건물 관리사무소의 업무 기록을 돕는 서비스(이하 "서비스")를 제공하면서 이용자의 개인정보를 보호하기 위해 「개인정보 보호법」 등 관련 법령을 준수합니다.</p>
+<ul><li>서비스명: 건물데일리</li><li>운영자: 황지영 (개인사업자 등록 준비 중)</li><li>개인정보 보호책임자: 황지영 / 이메일 admin@example.com</li></ul>
+<h2>제2조 (수집하는 개인정보 항목)</h2>
+<p>서비스는 <b>회원가입 절차가 없습니다.</b> 계정은 회사가 계약에 따라 직접 발급합니다.</p>
+<h3>1) 계정 정보 (회사가 발급 시 생성)</h3>
+<table><thead><tr><th>항목</th><th>내용</th></tr></thead><tbody><tr><td>로그인 이메일</td><td>관리소장·관리단 임원 계정 식별자</td></tr><tr><td>비밀번호</td><td>해시로만 저장. 회사는 평문을 보관하지 않음</td></tr><tr><td>직함·역할</td><td>관리소장 / 회장 / 부회장 등</td></tr><tr><td>소속 현장</td><td>담당 건물 식별자</td></tr></tbody></table>
+<h3>2) 업무 기록 (이용자가 직접 입력)</h3>
+<table><thead><tr><th>항목</th><th>저장 위치</th></tr></thead><tbody><tr><td>업무일지 본문·설비 점검 내용</td><td><code>workLogs</code></td></tr><tr><td>민원 내용, <b>민원 대상(호실·상호)</b>, 처리 상태</td><td><code>complaints</code></td></tr><tr><td>공문·지출품의서·회의록 본문, 결재 이력</td><td><code>approvals</code>, <code>meetings</code></td></tr><tr><td>일정, 법정점검 기한, 보수 이력</td><td><code>events</code>, <code>legalCheckups</code>, <code>maintHistory</code></td></tr><tr><td>기록 변경 이력 (작성자·시각)</td><td><code>history</code></td></tr><tr><td>분쟁 도우미 대화</td><td><code>disputeChats</code></td></tr><tr><td>현장 사진·첨부파일</td><td>파일 저장소</td></tr></tbody></table>
+<p><b>민원 기록에는 호실 번호나 상호가 포함될 수 있으며, 이는 개인을 식별할 수 있는 정보로 취급합니다.</b></p>
+<h3>3) 자동 수집 정보</h3>
+<table><thead><tr><th>항목</th><th>목적</th></tr></thead><tbody><tr><td>화면별 체류 시간, 기록 입력 소요 시간</td><td>어느 기능이 실제로 쓰이는지 파악(<code>usage</code>)</td></tr><tr><td>접속 로그·오류 로그</td><td>장애 대응</td></tr></tbody></table>
+<blockquote>이 정보는 <b>월 단위 합계로만</b> 저장되며 개별 행동을 추적하지 않습니다.&lt;br&gt;다만 계정 단위 통계이므로 근무 시간을 추정하는 데 쓰일 여지가 있어, 이용 목적을&lt;br&gt;여기 명시합니다. <b>회사는 이를 인사 평가 목적으로 제공하지 않습니다.</b></blockquote>
+<h2>제3조 (이용 목적)</h2>
+<ol><li>관리사무소 업무 기록의 작성·보관·출력</li><li>법정 점검 기한 안내</li><li>관리단 결재 및 보고</li><li>서비스 개선 및 장애 대응</li></ol>
+<h2>제4조 (보유 및 이용 기간)</h2>
+<table><thead><tr><th>구분</th><th>기간</th></tr></thead><tbody><tr><td>업무 기록 일체</td><td><b>계약 기간 동안 보관.</b> 계약 종료 후 30일 이내 파기</td></tr><tr><td>계정 정보</td><td>계약 종료 후 30일 이내 파기</td></tr><tr><td>접속·오류 로그</td><td>30일</td></tr><tr><td>백업본</td><td>최대 98일(자동 만료). 파기 요청 시 백업 만료까지 잔존할 수 있음</td></tr></tbody></table>
+<p><b>파기 방법</b></p>
+<ul><li>전자적 기록은 복구할 수 없도록 삭제합니다. 기록 본문·변경 이력·첨부 사진 원본·계정과</li></ul>
+<p>  접속용 코드를 함께 지웁니다.</p>
+<ul><li>파기 전에 대상 건수를 먼저 확인하고, 파기 후에는 자료 종류별 건수를 담은</li></ul>
+<p>  <b>파기 확인서</b>를 남깁니다. 확인서에는 파기된 내용이 들어가지 않습니다.</p>
+<ul><li>백업본은 정해진 보관 기간이 지나면 자동으로 만료됩니다. 그 기간 중에는 복원 외의</li></ul>
+<p>  목적으로 접근하지 않습니다.</p>
+<h2>제5조 (제3자 제공)</h2>
+<p>회사는 이용자의 개인정보를 제3자에게 제공하지 않습니다. 다만 법령에 따른 요구가 있는 경우는 예외로 합니다.</p>
+<h2>제6조 (처리 위탁)</h2>
+<p>서비스 운영을 위해 아래와 같이 처리를 위탁합니다.</p>
+<table><thead><tr><th>수탁자</th><th>위탁 업무</th><th>보관 국가</th></tr></thead><tbody><tr><td>Google LLC (Firebase)</td><td>데이터베이스 보관</td><td><b>대한민국(서울)</b></td></tr><tr><td>Google LLC (Firebase)</td><td>사진·첨부파일 보관, 서버 실행</td><td><b>미국</b></td></tr><tr><td>Google LLC (Gemini API)</td><td><b>AI 문안 정리 및 분류</b></td><td>미국</td></tr><tr><td>공공데이터포털</td><td>날씨·승강기 검사일 조회</td><td>대한민국</td></tr></tbody></table>
+<h3>★ AI 처리에 관한 고지 (중요)</h3>
+<p>다음 기능은 <b>이용자가 입력한 내용을 Google Gemini API로 전송</b>하여 처리합니다.</p>
+<ul><li>간편 기록: 말하듯 적은 문장을 업무일지·민원으로 분류</li><li>공문 문안 다듬기</li><li>회의 안건 정리</li><li>분쟁 도우미 질의응답</li></ul>
+<p>전송되는 내용에는 <b>민원 내용, 호실 정보 등 개인정보가 포함될 수 있습니다.</b> 이용자는 해당 기능을 사용하지 않을 수 있으며, 사용하지 않아도 기록은 그대로 저장됩니다.</p>
+<h2>제7조 (이용자의 권리)</h2>
+<p>이용자는 자신의 개인정보에 대해 열람·정정·삭제·처리정지를 요구할 수 있습니다. 요청은 admin@example.com 로 접수합니다.</p>
+<blockquote>⚠ <b>기록 변경 이력(<code>history</code>)은 위·변조 방지를 위해 수정·삭제되지 않도록 설계되어&lt;br&gt;있습니다.</b> 이는 업무 기록의 증거력을 지키기 위한 것으로, 삭제 요구 시 해당 이력의&lt;br&gt;처리 방법을 별도로 협의합니다.</blockquote>
+<h2>제8조 (안전성 확보 조치)</h2>
+<ol><li>현장 간 데이터 격리 — 서버 규칙이 소속 현장 외 접근을 거부</li><li>비밀번호 암호화 저장, 최초 로그인 시 변경 강제</li><li>기록 변경 이력의 추가 전용 보관(수정·삭제 불가)</li><li>접근 권한 최소화 — 관리단은 결재 문서만, 본사는 읽기 전용</li><li>자동 백업(일 1회, 98일 보관) 및 시점 복구</li><li>클라이언트 회원가입 차단 — 계정은 회사만 발급</li></ol>
+<h2>제9조 (변경 고지)</h2>
+<p>이 방침은 변경 시 서비스 화면에 공지합니다.</p>
+<ul><li>공고일: 2026년 8월 19일</li><li>시행일: 2026년 8월 19일</li></ul>
+  </div>
+  <a class="back" href="/">← 로그인으로 돌아가기</a>
+</div>
+</body></html>
