@@ -99,20 +99,31 @@ assert.ok(/__PW_CHANGE_REQUIRED__[\s\S]{0,200}return;/.test(watchBody),
 // ⑤ 건너뛰기가 없어야 강제다
 assert.ok(/cancelBtn\.style\.display = 'none'/.test(auth), '강제 변경 모달에 취소 버튼이 살아 있다');
 
-// ⑥ 강제 변경 화면은 '지금 비밀번호'를 묻지 않는다 (2026-08-19 실사용자 실패)
-//   화면 전체가 "새로 정해 주세요"인데 첫 칸만 옛 비밀번호를 요구하면 거기에 새 비밀번호를
-//   치게 된다. 재인증이 실패하고, 몇 번 더 하면 Firebase가 계정을 잠근다 —
+// ⑥ 강제 변경 화면은 처음부터 '지금 비밀번호'를 묻지 않는다 (2026-08-19 실사용자 실패)
+//   제목도 안내문도 "새로 정해 주세요"인데 첫 칸만 옛 비밀번호를 요구하면 거기에 새
+//   비밀번호를 치게 된다. 재인증이 실패하고, 몇 번 더 하면 Firebase가 계정을 잠근다 —
 //   파일럿 소장의 첫인상이 "로그인이 막힌 앱"으로 끝난다.
-//   방금 그 비밀번호로 로그인해 온 것이므로 애초에 물을 이유가 없다.
+//   ★다만 칸이 아예 없어도 안 된다. 세션이 오래됐으면(자동 로그인으로 들어왔거나 모달
+//     앞에서 지체했으면) updatePassword 가 requires-recent-login 으로 거절한다.
+//     그때만 칸을 붙여 이어서 하게 한다 — 로그아웃시키면 첫 로그인 사용자는 임시
+//     비밀번호로 다시 들어와 같은 자리에 선다(실제로 그렇게 막혔다).
+//   즉 불변식은 "칸이 없다"가 아니라 **"칸이 forcedNeedCur 뒤에만 있다"** 이다.
 const forcedBody = fn('openForcedPwChange');
-assert.ok(!/pwField\('pwCur'/.test(forcedBody),
-    "★강제 변경 화면에 '지금 비밀번호' 칸이 되살아났다 — 새 비밀번호를 거기 치게 되고 계정이 잠긴다");
+assert.ok(/\$\{forcedNeedCur \? html`[\s\S]*?pwField\('pwCur'/.test(forcedBody),
+    "★강제 화면의 '지금 비밀번호' 칸이 forcedNeedCur 조건 밖으로 나왔다 — 처음부터 뜨면 거기에 새 비밀번호를 치게 된다");
 assert.ok(/pwField\('pwNew'/.test(forcedBody) && /pwField\('pwNew2'/.test(forcedBody),
     '강제 변경 화면에 새 비밀번호 칸 두 개가 없다');
-assert.ok(/if \(!forced\) \{/.test(auth),
-    '★강제 변경이 재인증을 건너뛰지 않는다 — 없는 칸의 값으로 재인증하면 반드시 실패한다');
+assert.ok(/if \(!forced \|\| forcedNeedCur\) \{/.test(auth),
+    '★재인증 조건이 틀렸다 — 칸이 붙은 뒤에는 반드시 재인증해야 하고, 그 전에는 건너뛰어야 한다');
+assert.ok(/error\.code === 'auth\/requires-recent-login' && !forcedNeedCur/.test(auth),
+    '★세션 만료 시 칸을 붙여 재시도하는 분기가 없다 — 사용자가 로그아웃 안내에서 막힌다');
+// ★선언문(let forcedNeedCur = false)에도 같은 문자열이 있다 — 그것만 보면 헛통과한다.
+//   되돌리는 코드가 **성공 경로 안**에 있는지를 본다(실제로 이 구멍이 뮤테이션에서 드러났다).
+const okBranch = auth.slice(auth.indexOf("uiToast('비밀번호가 바뀌었습니다") - 400,
+                            auth.indexOf("uiToast('비밀번호가 바뀌었습니다"));
+assert.ok(/forcedNeedCur = false;/.test(okBranch),
+    '★성공 후 forcedNeedCur 를 되돌리지 않는다 — 다음 계정에도 칸이 계속 뜬다');
 // 일반 변경(openPwChange)은 그대로 옛 비밀번호를 확인해야 한다 — 남이 열어둔 화면 방어
 assert.ok(/reauthenticateWithCredential/.test(auth), '일반 변경의 재인증까지 사라졌다');
-
 
 console.log('check-auth-session OK — 진입 경로 단일화 · 실패 시 signOut · 부팅 배선 · 최초 비번 변경 강제 · 강제 화면 재인증 생략');
