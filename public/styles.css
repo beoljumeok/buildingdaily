@@ -1919,18 +1919,28 @@ textarea { resize: vertical; line-height: 1.6; }
 }
 
 /* 월간 요약 바 */
-.moa-summary-bar {
+/* 월 요약을 월 네비 옆에 둔다(2026-08-19). 예전 .moa-summary-bar(아래 별도 줄)는 없앴다 —
+   "몇 월"과 "그 달에 몇 건"은 같이 읽히는 값이라 줄을 나누면 눈이 두 번 움직인다.
+   ★좁은 화면에서는 줄바꿈으로 흘린다(wrap) — 안 그러면 제목을 밀어내고 가로 스크롤이 생긴다. */
+.moa-header-right {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
     gap: 10px;
-    padding: 12px 20px;
-    background: white;
-    border-radius: 12px;
-    border: 1.5px solid #E2E8F0;
-    margin-bottom: 16px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     font-size: 13px;
     color: #475569;
+}
+.moa-excel-btn {
+    background: #fff;
+    color: var(--text-label);
+    border: 1px solid var(--border);
+    font-weight: 700;
+    height: 32px;
+    padding: 0 14px;
+    font-size: 12.5px;
+    white-space: nowrap;
+    border-radius: 8px;
 }
 .moa-stat { font-weight: 600; }
 .moa-stat b { color: #0F172A; font-weight: 800; }

@@ -874,7 +874,7 @@
                             <div class="page-subtitle">업무일지와 민원 현황을 월별로 확인합니다</div>
                         </div>
                     </div>
-                    <div style="display:flex; gap:10px; align-items:center;">
+                    <div class="moa-header-right">
                         <div class="month-nav">
                             <button class="month-nav-btn" data-action="shiftMonth" data-delta="-1">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
@@ -885,16 +885,14 @@
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
                             </button>
                         </div>
+                        <!-- 월 요약 — 예전엔 아래 별도 줄(.moa-summary-bar)이었다. 월 옆이 제자리다:
+                             "몇 월"과 "그 달에 몇 건"은 같이 읽히는 값이라 줄을 나누면 눈이 두 번 움직인다. -->
+                        <span class="moa-stat">업무일지 <b id="moaLogCount">0</b>건</span>
+                        <span class="moa-divider">·</span>
+                        <span class="moa-stat">민원 <b id="moaComplaintTotal">0</b>건</span>
+                        <span id="moaComplaintDetail" class="moa-stat-sub"></span>
+                        <button class="btn moa-excel-btn" data-action="downloadExcel">엑셀 다운로드</button>
                     </div>
-                </div>
-
-                <!-- 월간 요약 바 -->
-                <div class="moa-summary-bar">
-                    <span class="moa-stat">업무일지 <b id="moaLogCount">0</b>건</span>
-                    <span class="moa-divider">·</span>
-                    <span class="moa-stat">민원 <b id="moaComplaintTotal">0</b>건</span>
-                    <span id="moaComplaintDetail" class="moa-stat-sub"></span>
-                    <button class="btn" data-action="downloadExcel" style="margin-left:auto; background:#fff; color:var(--text-label); border:1px solid var(--border); font-weight:700; height:32px; padding:0 14px; font-size:12.5px; white-space:nowrap; border-radius:8px;">엑셀 다운로드</button>
                 </div>
 
                 <!-- 검색 + 태그 필터 -->
