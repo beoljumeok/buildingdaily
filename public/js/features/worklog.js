@@ -280,7 +280,7 @@ function renderLogsFiltered() {
     } else {
         const cards = filtered.map(data => {
             const photoHtml = (data.workPhotos || data.photos || []).map(p =>
-                html`<img src="${p}" style="width:90px; height:90px; object-fit:cover; margin-right:8px; border-radius:10px; cursor:pointer; border:1px solid var(--border);" data-action="openImageViewer">`
+                html`<img src="${p}" style="width:90px; height:90px; object-fit:cover; margin-right:8px; border-radius: var(--ds-radius-card); cursor:pointer; border:1px solid var(--border);" data-action="openImageViewer">`
             );
 
             const tagHtml = ''; // 태그 숨김 — 실사용자 미사용 (renderTagChipsReadonly(data.tags) 복원하면 재노출)

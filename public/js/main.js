@@ -313,10 +313,10 @@ const skeletonHtml = (title, hint) => `
         <div style="text-align:center; font-size:16px; font-weight:800; color:#1B1F27; letter-spacing:.4em; padding-bottom:8px; border-bottom:1.5px solid #1B1F27;">${title}</div>
         <div style="font-size:12px; color:#9AA2AF;">${hint}</div>
         <div style="font-size:12.5px; font-weight:700; color:#9AA2AF;">제목: (제목을 적으면 여기 나타납니다)</div>
-        <div style="height:7px; background:#EEF1F5; border-radius:3px; width:90%;"></div>
-        <div style="height:7px; background:#EEF1F5; border-radius:3px; width:76%;"></div>
+        <div style="height:7px; background:#EEF1F5; border-radius: var(--ds-radius-pill); width:90%;"></div>
+        <div style="height:7px; background:#EEF1F5; border-radius: var(--ds-radius-pill); width:76%;"></div>
         <div style="font-size:12px; color:#9AA2AF; text-align:center; padding:4px 0;">- 아&nbsp;&nbsp;&nbsp;래 -</div>
-        <div style="height:7px; background:#EEF1F5; border-radius:3px; width:66%;"></div>
+        <div style="height:7px; background:#EEF1F5; border-radius: var(--ds-radius-pill); width:66%;"></div>
     </div>`;
 const formEmpty = (ids, listSel) => ids.every(id => !(document.getElementById(id)?.value || '').trim())
     && (!listSel || ![...document.querySelectorAll(listSel)].some(i => i.value.trim()));

@@ -133,7 +133,7 @@ function openEventModal(id, text) {
         <div style="position:relative; text-align:left; padding-top:8px;">
             <button type="button" class="circle-close-btn" data-action="closeModal" aria-label="닫기" style="position:absolute; top:-20px; right:-20px; background:var(--bg); border:1px solid var(--border); width:34px; height:34px; border-radius:50%; cursor:pointer; font-size:15px; color:var(--text-sub); line-height:1; padding:0;">✕</button>
             <label style="font-size:14px; color:var(--text-sub); margin-bottom:8px; display:block; font-weight:600;">일정 수정</label>
-            <input type="text" id="editEventInput" value="${text}" style="width:100%; padding:14px; border:1.5px solid var(--border); border-radius:10px; font-size:16px; box-sizing:border-box;">
+            <input type="text" id="editEventInput" value="${text}" style="width:100%; padding:14px; border:1.5px solid var(--border); border-radius: var(--ds-radius-card); font-size:16px; box-sizing:border-box;">
         </div>
     `;
     document.getElementById('modalCancel').style.display = 'block';

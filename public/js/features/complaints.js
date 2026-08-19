@@ -479,7 +479,7 @@ function renderComplaintDateCard(group) {
         photos = orig?.photos || [];
     }
     const photosHtml = photos.length
-        ? html`<div class="photo-preview">${photos.map(p => html`<img src="${p}" style="width:90px;height:90px;object-fit:cover;margin-right:8px;border-radius:10px;cursor:pointer;border:1px solid var(--border);" data-action="openImageViewer">`)}</div>`
+        ? html`<div class="photo-preview">${photos.map(p => html`<img src="${p}" style="width:90px;height:90px;object-fit:cover;margin-right:8px;border-radius: var(--ds-radius-card);cursor:pointer;border:1px solid var(--border);" data-action="openImageViewer">`)}</div>`
         : '';
 
     return html`

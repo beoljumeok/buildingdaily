@@ -61,8 +61,8 @@ function setSanitizedHtml(elementId, html) {
 
 function loadApprovals() {
     const BADGE = 'padding:5px 12px; border-radius:20px; font-size:12px; font-weight:700; white-space:nowrap;';
-    const CARD  = 'padding:12px 16px; background:var(--surface); border:1px solid var(--border); border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; transition:box-shadow 0.15s;';
-    const KINDBADGE = 'font-size:11px; padding:1px 7px; border-radius:6px; background:#F1F5F9; color:#64748B; white-space:nowrap;';
+    const CARD  = 'padding:12px 16px; background:var(--surface); border:1px solid var(--border); border-radius: var(--ds-radius-card); display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; transition:box-shadow 0.15s;';
+    const KINDBADGE = 'font-size:11px; padding:1px 7px; border-radius: var(--ds-radius-input); background:#F1F5F9; color:#64748B; white-space:nowrap;';
 
     setSubscription('approvals', aptCol("approvals").orderBy("timestamp", "desc").limit(50).onSnapshot(snapshot => {
         state.approvalsData = [];
@@ -217,7 +217,7 @@ function setApprovalTab(tab) {
 }
 
 function viewApproval(id, type = 'approval') {
-    const BTN_BASE = 'padding:13px 28px; border-radius:10px; cursor:pointer; font-weight:700; font-size:14px; border:none;';
+    const BTN_BASE = 'padding:13px 28px; border-radius: var(--ds-radius-card); cursor:pointer; font-weight:700; font-size:14px; border:none;';
     const BTN_PRI  = BTN_BASE + 'background:#0F172A; color:white;';                                          // 승인 / 상신
     const BTN_SEC  = BTN_BASE + 'background:#F1F5F9; color:#0F172A; border:1.5px solid #E2E8F0;';            // 수정 / 인쇄
     const BTN_DEL  = BTN_BASE + 'background:white; color:#94A3B8; border:1.5px solid #E2E8F0;';              // 삭제 (조용하게)
@@ -297,7 +297,7 @@ function viewApproval(id, type = 'approval') {
                     else statusText = '결재 대기중';
                     actionHtml = `
                         <div style="display:flex; align-items:center; gap:12px; justify-content:center; flex-wrap:wrap;">
-                            <span style="background:#F1F5F9; color:#64748B; padding:10px 18px; border-radius:10px; font-weight:700; font-size:13px;">${statusText}</span>
+                            <span style="background:#F1F5F9; color:#64748B; padding:10px 18px; border-radius: var(--ds-radius-card); font-weight:700; font-size:13px;">${statusText}</span>
                             <button data-action="printApproval" style="${BTN_SEC}">인쇄 / PDF 저장</button>
                             <button data-action="updateApprovalStatus" data-id="${id}" data-status="임시저장" style="${BTN_DEL}">상신 취소</button>
                         </div>

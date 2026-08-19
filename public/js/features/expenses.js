@@ -61,7 +61,7 @@ function renderExpPhotos() {
     const container = document.getElementById('expPhotoPreview');
     const items = state.currentExpPhotos.map((src, idx) => html`
         <div style="position:relative; width:100px; height:100px;">
-            <img src="${src}" style="width:100px; height:100px; object-fit:cover; border-radius:8px; border:1px solid var(--border); cursor:pointer;" data-action="openImageViewer">
+            <img src="${src}" style="width:100px; height:100px; object-fit:cover; border-radius: var(--ds-radius-input); border:1px solid var(--border); cursor:pointer;" data-action="openImageViewer">
             <button data-action="removeExpPhoto" data-idx="${idx}" style="position:absolute; top:-8px; right:-8px; background:var(--danger); color:white; border:none; width:24px; height:24px; border-radius:50%; cursor:pointer; font-size:14px;">✕</button>
         </div>`);
     container.innerHTML = html`${items}`;
@@ -94,7 +94,7 @@ function previewExpDoc(silent) {
 
     // display:block + margin — 인쇄 시 페이지 분할이 되도록(§4.9). flex 안에 두면 안 넘어간다.
     const photoImgs = state.currentExpPhotos.map(src =>
-        html`<img src="${src}" style="display:block; max-width:100%; margin:0 auto 15px; border:1px solid #ddd; border-radius:8px;">`
+        html`<img src="${src}" style="display:block; max-width:100%; margin:0 auto 15px; border:1px solid #ddd; border-radius: var(--ds-radius-input);">`
     );
 
     const docHtml = html`
@@ -135,7 +135,7 @@ function previewExpDoc(silent) {
             </table>
             <p class="exp-doc-attach-label" style="font-weight:bold; margin-bottom:15px;">첨부 파일</p>
             <div class="exp-doc-attach" style="text-align:center;">
-                ${photoImgs.length ? photoImgs : html`<div style="width:100%; padding:36px 0; text-align:center; color:#999; border:1.5px dashed #ddd; border-radius:8px;">첨부한 품의서가 여기 놓입니다</div>`}
+                ${photoImgs.length ? photoImgs : html`<div style="width:100%; padding:36px 0; text-align:center; color:#999; border:1.5px dashed #ddd; border-radius: var(--ds-radius-input);">첨부한 품의서가 여기 놓입니다</div>`}
             </div>
             <p class="exp-doc-sign" style="text-align:right; margin-top:30px; font-weight:bold;">${escHtml(getAptName())} 관리사무소</p>
         </div>

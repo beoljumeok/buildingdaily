@@ -65,4 +65,20 @@ assert.strictEqual(offenders.length, 0,
     `★토큰과 거의 같은 생색이 ${offenders.length}곳 있다. 눈에 안 보이는 차이가 화면을 어긋나 보이게 한다:\n  `
     + [...new Set(offenders)].slice(0, 12).join('\n  '));
 
-console.log(`check-css-tokens OK — 토큰 ${tokens.length}개 기준, 중복 생색 0곳`);
+// ── 모서리 반경 ──────────────────────────────────────────────
+// 8·10·12·6·14·9·16·5px … 28가지가 흩어져 있었다. 색과 같은 문제다 — 카드마다 1~2px씩
+// 다르면 개별로는 못 알아채지만 나란히 놓으면 "안 맞는다"만 남는다.
+// 네 단계(pill 5 · input 7 · card 10 · lg 14)로 접었고, 그 구간의 생px 을 다시 못 쓰게 막는다.
+// ★원(50%)·알약(999px)·0·다중값·특수 큰 값(19px+)은 뜻이 분명해 건드리지 않는다.
+const RADIUS_STEPS = ['pill', 'input', 'card', 'lg'];
+for (const n of RADIUS_STEPS) {
+    assert.ok(new RegExp(`--ds-radius-${n}:`).test(rootBlock), `--ds-radius-${n} 토큰이 없다`);
+}
+const rawRadii = [...body.matchAll(/border-radius:\s*(\d+)px\s*;/g)]
+    .map((m) => ({ px: Number(m[1]), at: body.slice(0, m.index).split('\n').length + rootBlock.split('\n').length - 1 }))
+    .filter((r) => r.px >= 3 && r.px <= 16);
+assert.strictEqual(rawRadii.length, 0,
+    `★단계로 접은 구간(3~16px)에 생px 반경이 ${rawRadii.length}곳 있다. var(--ds-radius-…) 를 쓸 것:\n  `
+    + rawRadii.slice(0, 8).map((r) => `${r.px}px (약 ${r.at}행)`).join('\n  '));
+
+console.log(`check-css-tokens OK — 토큰 ${tokens.length}개 기준, 중복 생색 0곳 · 반경 4단계`);

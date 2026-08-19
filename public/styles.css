@@ -52,6 +52,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     --ds-radius-card:  10px;
     --ds-radius-input: 7px;
     --ds-radius-pill:  5px;
+    --ds-radius-lg:    14px;   /* 카드·패널 — 12~16px 로 흩어져 있던 자리(2026-08-19) */
 }
 
 /* 다크 테마 토큰 (사용자가 .dark 클래스를 body에 토글하면 적용) */
@@ -149,7 +150,7 @@ body {
 .brand-logo-mark {
     width: 36px; height: 36px;
     background: linear-gradient(135deg, #3B82F6, #1D4ED8);
-    border-radius: 10px;
+    border-radius: var(--ds-radius-card);
     display: flex; align-items: center; justify-content: center;
     box-shadow: 0 4px 12px rgba(59,130,246,0.4);
 }
@@ -194,7 +195,7 @@ body {
     font-size: 10px; font-weight: 700;
     background: rgba(255,255,255,0.07);
     border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 5px; padding: 3px 9px;
+    border-radius: var(--ds-radius-pill); padding: 3px 9px;
     color: rgba(255,255,255,0.3); letter-spacing: 0.5px;
 }
 
@@ -233,7 +234,7 @@ body {
     width: 100%;
     display: flex; align-items: center; gap: 12px;
     padding: 13px 16px;
-    border: none; border-radius: 14px;
+    border: none; border-radius: var(--ds-radius-lg);
     background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%);
     color: #fff; cursor: pointer; font-family: inherit;
     text-align: left;
@@ -248,7 +249,7 @@ body {
 .login-demo-cta:active { transform: translateY(0); }
 .login-demo-cta-icon {
     flex: 0 0 auto;
-    width: 34px; height: 34px; border-radius: 10px;
+    width: 34px; height: 34px; border-radius: var(--ds-radius-card);
     background: rgba(255,255,255,0.22);
     display: flex; align-items: center; justify-content: center;
 }
@@ -270,11 +271,11 @@ body {
     margin-bottom: 18px; max-height: 220px; overflow-y: auto;
 }
 .login-profile-list::-webkit-scrollbar { width: 3px; }
-.login-profile-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.login-profile-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--ds-radius-pill); }
 
 .lp-card {
     border: 1.5px solid var(--border);
-    border-radius: 14px; padding: 20px 12px 16px;
+    border-radius: var(--ds-radius-lg); padding: 20px 12px 16px;
     text-align: center; cursor: pointer; background: white;
     position: relative;
     transition: all 0.18s cubic-bezier(0.34,1.4,0.64,1);
@@ -302,7 +303,7 @@ body {
 .lp-list-item {
     display: flex; align-items: center; gap: 12px;
     border: 1.5px solid var(--border);
-    border-radius: 12px; padding: 11px 14px;
+    border-radius: var(--ds-radius-lg); padding: 11px 14px;
     cursor: pointer; background: white; position: relative;
     transition: all 0.15s;
 }
@@ -325,13 +326,13 @@ body {
 
 /* 이니셜 아바타 */
 .lp-avatar {
-    width: 48px; height: 48px; border-radius: 14px;
+    width: 48px; height: 48px; border-radius: var(--ds-radius-lg);
     display: flex; align-items: center; justify-content: center;
     margin: 0 auto 12px;
     font-size: 11px; font-weight: 800; letter-spacing: -0.3px;
 }
 .lp-avatar-sm {
-    width: 38px; height: 38px; border-radius: 10px;
+    width: 38px; height: 38px; border-radius: var(--ds-radius-card);
     display: flex; align-items: center; justify-content: center;
     font-size: 10px; font-weight: 800; flex-shrink: 0; letter-spacing: -0.3px;
 }
@@ -354,7 +355,7 @@ body {
 .lp-pw-wrap { position: relative; margin-bottom: 12px; }
 .lp-pw-input {
     width: 100%; padding: 14px 48px 14px 18px;
-    border: 1.5px solid var(--border); border-radius: 12px;
+    border: 1.5px solid var(--border); border-radius: var(--ds-radius-lg);
     font-size: 15px; font-family: inherit; color: #0F172A;
     background: white; outline: none; transition: all 0.18s; font-weight: 600;
     /* type=text + CSS 마스킹: Chrome 유출 비밀번호 경고 회피용
@@ -382,7 +383,7 @@ body {
 .lp-btn {
     width: 100%; padding: 15px;
     background: #0F172A; color: white; border: none;
-    border-radius: 13px; font-size: 15px; font-weight: 800;
+    border-radius: var(--ds-radius-lg); font-size: 15px; font-weight: 800;
     cursor: pointer; transition: all 0.18s;
     letter-spacing: -0.3px; font-family: inherit;
     display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -404,7 +405,7 @@ body {
 .lp-complex-chip {
     display: flex; align-items: center; gap: 6px;
     background: var(--bg); border: 1px solid var(--border);
-    border-radius: 8px; padding: 6px 12px;
+    border-radius: var(--ds-radius-input); padding: 6px 12px;
     font-size: 12px; font-weight: 700; color: #334155;
 }
 .lp-online-dot {
@@ -450,7 +451,7 @@ body {
 .sb-logo-mark {
     width: 30px; height: 30px;
     background: linear-gradient(135deg, #3B82F6, #1D4ED8);
-    border-radius: 8px;
+    border-radius: var(--ds-radius-input);
     display: flex; align-items: center; justify-content: center;
     flex-shrink: 0;
     box-shadow: 0 2px 8px rgba(59,130,246,0.3);
@@ -469,7 +470,7 @@ body {
     flex-shrink: 0;
 }
 .sb-user-av {
-    width: 30px; height: 30px; border-radius: 8px;
+    width: 30px; height: 30px; border-radius: var(--ds-radius-input);
     display: flex; align-items: center; justify-content: center;
     font-size: 10px; font-weight: 800; flex-shrink: 0;
 }
@@ -488,7 +489,7 @@ body {
 
 .nav-item {
     display: flex; align-items: center; gap: 8px;
-    padding: 9px 10px; border-radius: 9px;
+    padding: 9px 10px; border-radius: var(--ds-radius-card);
     cursor: pointer; transition: all 0.15s;
     font-size: 13px; font-weight: 600; color: #64748B;
     margin-bottom: 1px;
@@ -510,7 +511,7 @@ body {
     display: flex; align-items: center; gap: 8px;
     width: 100%; background: none;
     color: #94A3B8; border: none;
-    padding: 9px 10px; border-radius: 9px;
+    padding: 9px 10px; border-radius: var(--ds-radius-card);
     cursor: pointer; font-weight: 600;
     font-size: 13px; transition: all 0.15s;
     font-family: inherit; text-align: left;
@@ -528,7 +529,7 @@ body {
 .sb-fs-btn {
     flex: 1; height: 32px;
     border: 1px solid var(--border); background: transparent;
-    border-radius: 8px; cursor: pointer;
+    border-radius: var(--ds-radius-input); cursor: pointer;
     color: #64748B; font-family: inherit; font-weight: 700;
     line-height: 1; padding: 0;
     transition: all 0.15s;
@@ -610,7 +611,7 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
 /* 좌측 숨겨도 우측 액션(월 네비, 다운로드 버튼 등)은 보존 — flex 정렬은 자동으로 우측 정렬 */
 .page-header-left { display: flex; align-items: center; gap: 12px; }
 .page-title-icon {
-    width: 36px; height: 36px; border-radius: 10px;
+    width: 36px; height: 36px; border-radius: var(--ds-radius-card);
     background: #EFF6FF;
     display: flex; align-items: center; justify-content: center;
     flex-shrink: 0;
@@ -630,7 +631,7 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
 .page-date-badge {
     font-size: 12px; color: #94A3B8; font-weight: 600;
     background: white; border: 1px solid var(--border);
-    border-radius: 8px; padding: 7px 14px;
+    border-radius: var(--ds-radius-input); padding: 7px 14px;
     white-space: nowrap;
 }
 
@@ -639,7 +640,7 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
    ============================================ */
 .card {
     background: white;
-    border-radius: 16px;
+    border-radius: var(--ds-radius-lg);
     /* 카드 패딩 토큰 — 탭마다 제각각이던 여백 통일 (섹션 카드 20×24 · 행 카드 12×16) */
     padding: 20px 24px;
     box-shadow: 0 1px 4px rgba(0,0,0,0.04);
@@ -681,7 +682,7 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
 .dash-card-action {
     font-size: 11px; font-weight: 600; color: #94A3B8;
     cursor: pointer; padding: 4px 10px;
-    border-radius: 6px; border: 1px solid var(--border);
+    border-radius: var(--ds-radius-input); border: 1px solid var(--border);
     background: var(--bg); transition: all 0.15s;
 }
 .dash-card-action:hover { color: #3B82F6; border-color: #BFDBFE; background: #EFF6FF; }
@@ -694,7 +695,7 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
     color: #CBD5E1;
 }
 .empty-icon {
-    width: 44px; height: 44px; border-radius: 14px;
+    width: 44px; height: 44px; border-radius: var(--ds-radius-lg);
     background: var(--bg); border: 1px solid #F1F5F9;
     display: flex; align-items: center; justify-content: center;
 }
@@ -710,7 +711,7 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
     color: white;
     border: none;
     padding: 10px 18px;
-    border-radius: 10px;
+    border-radius: var(--ds-radius-card);
     font-weight: 600;
     font-size: 15px;
     cursor: pointer;
@@ -741,7 +742,7 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
     background: var(--primary);
     color: white;
     border: none;
-    border-radius: 14px;
+    border-radius: var(--ds-radius-lg);
     font-size: 16px;
     font-weight: bold;
     cursor: pointer;
@@ -763,7 +764,7 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
 .wl-cal-btn {
     width: 100%; padding: 13px 20px;
     background: #FFFBEB; border: 1.5px solid #FDE68A;
-    border-radius: 12px; cursor: pointer;
+    border-radius: var(--ds-radius-lg); cursor: pointer;
     font-size: 13px; font-weight: 700; color: #92400E;
     font-family: inherit; transition: all 0.18s;
     display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -777,7 +778,7 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
     display: flex; align-items: center; gap: 7px;
     padding: 10px 18px;
     background: var(--bg); border: 1.5px solid var(--border);
-    border-radius: 10px; cursor: pointer;
+    border-radius: var(--ds-radius-card); cursor: pointer;
     font-size: 13px; font-weight: 700; color: #334155;
     font-family: inherit; transition: all 0.18s;
 }
@@ -787,7 +788,7 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
     display: flex; align-items: center; gap: 6px;
     padding: 10px 16px;
     background: none; border: 1.5px solid var(--border);
-    border-radius: 10px; cursor: pointer;
+    border-radius: var(--ds-radius-card); cursor: pointer;
     font-size: 13px; font-weight: 600; color: #94A3B8;
     font-family: inherit; transition: all 0.18s;
 }
@@ -808,7 +809,7 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
     display: flex; align-items: center; gap: 8px;
     padding: 13px 28px;
     background: #0F172A; color: white; border: none;
-    border-radius: 12px; font-size: 14px; font-weight: 800;
+    border-radius: var(--ds-radius-lg); font-size: 14px; font-weight: 800;
     cursor: pointer; transition: all 0.18s;
     letter-spacing: -0.2px; font-family: inherit;
 }
@@ -820,7 +821,7 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
     color: var(--primary); 
     border: none; 
     padding: 10px 18px; 
-    border-radius: 10px; 
+    border-radius: var(--ds-radius-card); 
     cursor: pointer; 
     font-weight: 600; 
     margin-top: 10px; 
@@ -834,7 +835,7 @@ html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.
     color: var(--text-label); 
     border: none; 
     padding: 10px 18px; 
-    border-radius: 10px; 
+    border-radius: var(--ds-radius-card); 
     cursor: pointer; 
     font-weight: 600; 
     font-size: 13px; 
@@ -865,7 +866,7 @@ input[type="text"], input[type="number"], input[type="date"], input[type="time"]
     padding: 14px 16px; 
     border: 1.5px solid var(--border); 
     background: var(--bg); 
-    border-radius: 10px; 
+    border-radius: var(--ds-radius-card); 
     font-size: 16px; 
     font-family: inherit; 
     color: var(--text-main); 
@@ -895,7 +896,7 @@ textarea { resize: vertical; line-height: 1.6; }
     display: grid; 
     grid-template-columns: repeat(7, 1fr); 
     text-align: center; 
-    border-radius: 12px; 
+    border-radius: var(--ds-radius-lg); 
     overflow: hidden; 
     background: var(--bg); 
     gap: 1px; 
@@ -930,7 +931,7 @@ textarea { resize: vertical; line-height: 1.6; }
     font-size: 11px; 
     font-weight: bold; 
     padding: 5px 6px; 
-    border-radius: 5px; 
+    border-radius: var(--ds-radius-pill); 
     display: block; 
     margin-top: 4px; 
     cursor: pointer; 
@@ -952,7 +953,7 @@ textarea { resize: vertical; line-height: 1.6; }
     padding: 20px;
     background: var(--surface);
     margin-bottom: 16px;
-    border-radius: 14px;
+    border-radius: var(--ds-radius-lg);
     border: 1px solid var(--border);
     position: relative;
     transition: box-shadow 0.18s ease, transform 0.18s ease;
@@ -1000,7 +1001,7 @@ textarea { resize: vertical; line-height: 1.6; }
     top: 16px; 
     border: none; 
     padding: 6px 12px; 
-    border-radius: 6px; 
+    border-radius: var(--ds-radius-input); 
     cursor: pointer; 
     font-size: 12px; 
     font-weight: bold; 
@@ -1020,7 +1021,7 @@ textarea { resize: vertical; line-height: 1.6; }
     justify-content: center;
     height: 32px;
     padding: 0 12px;
-    border-radius: 8px;
+    border-radius: var(--ds-radius-input);
     border: 1px solid transparent;
     background: #fff;
     font-size: 12px;
@@ -1052,7 +1053,7 @@ textarea { resize: vertical; line-height: 1.6; }
     flex-direction: column; 
     align-items: center; 
     border: 1px solid var(--border); 
-    border-radius: 10px; 
+    border-radius: var(--ds-radius-card); 
     overflow: hidden; 
     background: var(--bg); 
     /* 끌어서 순서 변경(포인터 기반) — 터치가 페이지 스크롤로 새지 않게 타일 위에서만 잠근다.
@@ -1197,7 +1198,7 @@ textarea { resize: vertical; line-height: 1.6; }
 #imageViewerModal img {
     max-width: 90%;
     max-height: 90%;
-    border-radius: 12px;
+    border-radius: var(--ds-radius-lg);
     animation: imgZoomIn 0.22s cubic-bezier(0.34, 1.3, 0.64, 1);
 }
 @keyframes imgZoomIn {
@@ -1230,7 +1231,7 @@ textarea { resize: vertical; line-height: 1.6; }
     );
     background-size: 200% 100%;
     animation: shimmer 1.6s ease-in-out infinite;
-    border-radius: 8px;
+    border-radius: var(--ds-radius-input);
 }
 @keyframes shimmer {
     from { background-position: 200% 0; }
@@ -1240,7 +1241,7 @@ textarea { resize: vertical; line-height: 1.6; }
     padding: 20px;
     background: var(--surface);
     margin-bottom: 16px;
-    border-radius: 14px;
+    border-radius: var(--ds-radius-lg);
     border: 1px solid var(--border);
 }
 .skeleton-line {
@@ -1258,7 +1259,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .tag {
     font-size: 12px;
     padding: 4px 10px;
-    border-radius: 6px;
+    border-radius: var(--ds-radius-input);
     font-weight: 600;
     margin-right: 8px;
     display: inline-block;
@@ -1338,7 +1339,7 @@ textarea { resize: vertical; line-height: 1.6; }
     padding: 0;
     padding: 14px;
     background: var(--bg);
-    border-radius: 12px;
+    border-radius: var(--ds-radius-lg);
     border: 1px solid var(--border);
     margin-top: 6px;
 }
@@ -1354,7 +1355,7 @@ textarea { resize: vertical; line-height: 1.6; }
     color: #94A3B8;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--ds-radius-input);
     padding: 3px 8px;
     white-space: nowrap;
     text-transform: uppercase;
@@ -1420,7 +1421,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .complaint-card {
     background: white;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--ds-radius-lg);
     padding: 18px;
     margin-bottom: 12px;
     transition: box-shadow 0.15s;
@@ -1442,7 +1443,7 @@ textarea { resize: vertical; line-height: 1.6; }
 
 .filter-btn {
     padding: 7px 14px;
-    border-radius: 8px;
+    border-radius: var(--ds-radius-input);
     border: 1.5px solid var(--border);
     background: white;
     color: var(--text-sub);
@@ -1460,7 +1461,7 @@ textarea { resize: vertical; line-height: 1.6; }
 
 .quick-status-btn {
     padding: 5px 11px;
-    border-radius: 6px;
+    border-radius: var(--ds-radius-input);
     border: 1px solid var(--border);
     background: var(--bg);
     color: var(--text-sub);
@@ -1519,7 +1520,7 @@ textarea { resize: vertical; line-height: 1.6; }
     padding: 4px 10px;
     font-size: 12px;
     font-weight: 600;
-    border-radius: 6px;
+    border-radius: var(--ds-radius-input);
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--text-sub);
@@ -1542,7 +1543,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .stat-card {
     background: white;
     border: 1px solid #F1F5F9;
-    border-radius: 16px;
+    border-radius: var(--ds-radius-lg);
     padding: 20px 22px;
     box-shadow: 0 1px 4px rgba(0,0,0,0.04);
     position: relative; overflow: hidden;
@@ -1574,7 +1575,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .stat-icon {
     position: absolute; right: 16px; top: 50%;
     transform: translateY(-50%);
-    width: 40px; height: 40px; border-radius: 12px;
+    width: 40px; height: 40px; border-radius: var(--ds-radius-lg);
     display: flex; align-items: center; justify-content: center;
     opacity: 0.1;
 }
@@ -1590,7 +1591,7 @@ textarea { resize: vertical; line-height: 1.6; }
     padding: 14px 16px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--ds-radius-lg);
     transition: box-shadow 0.15s;
 }
 .item-row:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
@@ -1625,7 +1626,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .dash-complaint-card {
     background: var(--danger-light);
     border: 1px solid rgba(240, 68, 82, 0.2);
-    border-radius: 12px;
+    border-radius: var(--ds-radius-lg);
     padding: 14px 16px;
     display: flex;
     align-items: center;
@@ -1727,7 +1728,7 @@ textarea { resize: vertical; line-height: 1.6; }
     margin-top: 10px;
     padding: 8px 12px;
     background: var(--bg);
-    border-radius: 8px;
+    border-radius: var(--ds-radius-input);
     font-size: 13px;
     color: var(--text-sub);
     line-height: 1.5;
@@ -1744,7 +1745,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .kanban-col {
     background: white;
     border: 1px solid #F1F5F9;
-    border-radius: 14px;
+    border-radius: var(--ds-radius-lg);
     padding: 14px;
     min-height: 200px;
 }
@@ -1799,7 +1800,7 @@ textarea { resize: vertical; line-height: 1.6; }
     align-items: center;
     gap: 10px;
     padding: 14px 18px;
-    border-radius: 12px;
+    border-radius: var(--ds-radius-lg);
     font-size: 14px;
     font-weight: 600;
     color: white;
@@ -1838,7 +1839,7 @@ textarea { resize: vertical; line-height: 1.6; }
     height: 44px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--ds-radius-lg);
     cursor: pointer;
     align-items: center;
     justify-content: center;
@@ -1892,7 +1893,7 @@ textarea { resize: vertical; line-height: 1.6; }
     gap: 4px;
     background: white;
     border: 1.5px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--ds-radius-card);
     padding: 4px 6px;
     position: relative;
 }
@@ -1901,7 +1902,7 @@ textarea { resize: vertical; line-height: 1.6; }
     border: none;
     cursor: pointer;
     padding: 5px 7px;
-    border-radius: 6px;
+    border-radius: var(--ds-radius-input);
     color: #64748B;
     display: flex;
     align-items: center;
@@ -1940,7 +1941,7 @@ textarea { resize: vertical; line-height: 1.6; }
     padding: 0 14px;
     font-size: 12.5px;
     white-space: nowrap;
-    border-radius: 8px;
+    border-radius: var(--ds-radius-input);
 }
 .moa-stat { font-weight: 600; }
 .moa-stat b { color: #0F172A; font-weight: 800; }
@@ -1951,7 +1952,7 @@ textarea { resize: vertical; line-height: 1.6; }
     font-weight: 500;
     padding: 3px 8px;
     background: var(--bg);
-    border-radius: 6px;
+    border-radius: var(--ds-radius-input);
     border: 1px solid var(--border);
 }
 /* 민원 0건이면 내용이 비는데 알약 배경만 남아 떠 있었다 */
@@ -1980,7 +1981,7 @@ textarea { resize: vertical; line-height: 1.6; }
     padding: 10px;
     background: none;
     border: 1.5px dashed var(--border);
-    border-radius: 10px;
+    border-radius: var(--ds-radius-card);
     color: #94A3B8;
     font-size: 12px;
     font-weight: 700;
@@ -2366,7 +2367,7 @@ textarea { resize: vertical; line-height: 1.6; }
 }
 .sb-logo-mark {
     width: 28px; height: 28px;
-    border-radius: 7px;
+    border-radius: var(--ds-radius-input);
     box-shadow: none;
     background: linear-gradient(135deg, #3b82f6, #1d4ed8);
 }
@@ -2772,7 +2773,7 @@ textarea { resize: vertical; line-height: 1.6; }
 #tabMaint .maint-record-row:hover .maint-row-actions { opacity: 1; }
 #tabMaint .maint-row-act-btn {
     width: 26px; height: 26px;
-    border-radius: 6px;
+    border-radius: var(--ds-radius-input);
     border: 1px solid var(--ds-border);
     background: var(--ds-surface);
     color: var(--ds-text-sub);
@@ -2793,7 +2794,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .sidebar .sb-fontsize-row { padding: 0 0 6px; border-bottom: 1px dashed var(--ds-divider); margin-bottom: 4px; gap: 3px; }
 .sidebar .sb-fs-btn {
     height: 26px;
-    border-radius: 6px;
+    border-radius: var(--ds-radius-input);
     border-color: var(--ds-border);
     color: var(--ds-text-muted);
     font-weight: 600;
@@ -2948,7 +2949,7 @@ textarea { resize: vertical; line-height: 1.6; }
 #tab2 .record-tag-row .tag-category-label { display: none; }
 .record-tag-row .tag-chip {
     padding: 7px 12px;
-    border-radius: 14px;
+    border-radius: var(--ds-radius-lg);
     font-size: 12px;
     cursor: pointer;
     border: 1px solid var(--ds-border);
@@ -3044,14 +3045,14 @@ textarea { resize: vertical; line-height: 1.6; }
 }
 .record-recent-row:hover { background: var(--ds-surface-hov); }
 /* 최근 일지 행 클릭 → 모아보기 해당 카드 잠깐 강조 */
-.log-item-flash { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 12px; transition: outline-color .3s; }
+.log-item-flash { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--ds-radius-lg); transition: outline-color .3s; }
 .record-recent-date { font-size: 12px; color: var(--ds-text-muted); width: 60px; flex-shrink: 0; padding-top: 1px; }
 .record-recent-summary { flex: 1; font-size: 13px; color: var(--ds-text); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.record-recent-chip { font-size: 11px; color: var(--ds-accent); background: var(--ds-accent-soft); padding: 2px 7px; border-radius: 12px; white-space: nowrap; }
+.record-recent-chip { font-size: 11px; color: var(--ds-accent); background: var(--ds-accent-soft); padding: 2px 7px; border-radius: var(--ds-radius-lg); white-space: nowrap; }
 
 /* 단일 사건 타임라인 — 모아보기 검색어 2글자 이상일 때 목록 위에 뜨는 카드 (worklog.js renderTimeline)
    표가 아니라 세로 레일 + 월 묶음: "몇 달에 걸쳐 반복됐다"가 한눈에 보여야 소명 자료가 된다 */
-.tl-card { background: #fff; border: 1px solid var(--border); border-radius: 16px;
+.tl-card { background: #fff; border: 1px solid var(--border); border-radius: var(--ds-radius-lg);
     padding: 18px 22px 14px; margin-bottom: 18px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
 .tl-msg { color: var(--ds-text-muted); font-size: 13px; }
 
@@ -3072,7 +3073,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .tl-meta { font-size: 12.5px; color: var(--ds-text-sub); margin-top: 3px; }   /* '9건 · 3개월에 걸쳐'가 이 화면의 결론 — muted(2.6:1)면 제일 안 보인다 */
 .tl-meta b { color: var(--ds-accent); font-weight: 800; }
 .tl-print { margin-left: auto; flex-shrink: 0; height: 32px; padding: 0 15px; font-size: 12.5px; font-weight: 700;
-    border-radius: 8px; background: #fff; color: var(--text-label); border: 1px solid var(--border); cursor: pointer; }
+    border-radius: var(--ds-radius-input); background: #fff; color: var(--text-label); border: 1px solid var(--border); cursor: pointer; }
 .tl-print:hover { background: var(--ds-surface-hov); }
 
 /* 레일 — 세로선 하나에 날짜 점을 꿴다 */
@@ -3082,7 +3083,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .tl-mon { font-size: 12.5px; font-weight: 800; color: var(--text-label); padding-left: 24px; margin: 9px 0 2px; }
 .tl-mon:first-child { margin-top: 0; }
 .tl-row { position: relative; display: flex; gap: 10px; align-items: baseline;
-    padding: 4px 8px 4px 24px; border-radius: 8px; }
+    padding: 4px 8px 4px 24px; border-radius: var(--ds-radius-input); }
 .tl-row:hover { background: var(--ds-surface-hov); }
 /* 흰 테두리로 레일 선을 끊고 그 위에 앉은 점 — 링 두 겹이면 도넛처럼 흐려진다 */
 .tl-dot { position: absolute; left: -1px; top: 10px; width: 14px; height: 14px; border-radius: 50%;
@@ -3091,7 +3092,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .tl-d { width: 34px; flex-shrink: 0; text-align: right; font-size: 12.5px; color: var(--ds-text-sub); font-variant-numeric: tabular-nums; }
 .tl-l { font-size: 15px; line-height: 1.55; color: var(--ds-text); }   /* 아래 일지 카드 본문(15px)보다 작아 보이지 않게 */
 .tl-tag, .tl-cat { font-style: normal; font-size: 12px; font-weight: 700; padding: 1px 7px;
-    border-radius: 10px; margin-left: 7px; white-space: nowrap; }
+    border-radius: var(--ds-radius-card); margin-left: 7px; white-space: nowrap; }
 .tl-tag { color: var(--danger); background: #FEF2F2; }
 .tl-cat { color: var(--ds-accent); background: var(--ds-accent-soft); font-weight: 600; }
 
@@ -3429,7 +3430,7 @@ button#scrollTopBtn { bottom: 92px; }
     height: min(660px, calc(100dvh - 48px));
     display: flex; flex-direction: column;
     background: var(--ds-bg);
-    border: 1px solid var(--ds-border); border-radius: 16px;
+    border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg);
     box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
     overflow: hidden;
     --dsp-fs: 15px;
@@ -3447,14 +3448,14 @@ html[data-fontsize="xlarge"] .dsp-panel { --dsp-fs: 19px; }
 .dsp-new-btn {
     flex-shrink: 0; min-height: 30px; padding: 4px 12px;
     background: var(--ds-surface); color: var(--ds-text-sub);
-    border: 1px solid var(--ds-border); border-radius: 15px;
+    border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg);
     font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
 }
 .dsp-new-btn:hover { background: var(--ds-surface-hov); color: var(--ds-text); }
 .dsp-close-btn {
     width: 32px; height: 32px; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
-    border: none; border-radius: 8px; background: none; cursor: pointer;
+    border: none; border-radius: var(--ds-radius-input); background: none; cursor: pointer;
     color: var(--ds-text-sub);
 }
 .dsp-close-btn:hover { background: var(--ds-surface-hov); color: var(--ds-text); }
@@ -3475,7 +3476,7 @@ html[data-fontsize="xlarge"] .dsp-panel { --dsp-fs: 19px; }
 .dsp-examples button {
     text-align: left; padding: 11px 13px;
     background: var(--ds-surface); color: var(--ds-text-label, #4E5968);
-    border: 1px solid var(--ds-border); border-radius: 10px;
+    border: 1px solid var(--ds-border); border-radius: var(--ds-radius-card);
     font-family: inherit; font-size: 13.5px; line-height: 1.4; cursor: pointer;
 }
 .dsp-examples button:hover { background: var(--ds-surface-hov); border-color: var(--ds-accent); }
@@ -3484,7 +3485,7 @@ html[data-fontsize="xlarge"] .dsp-panel { --dsp-fs: 19px; }
 .dsp-bubble {
     width: fit-content; max-width: 88%;
     padding: 9px 13px; margin-bottom: 10px;
-    border-radius: 14px;
+    border-radius: var(--ds-radius-lg);
     font-size: var(--dsp-fs); line-height: 1.55; word-break: break-word;
 }
 .dsp-bubble.user { margin-left: auto; background: var(--primary); color: #fff; border-bottom-right-radius: 4px; }
@@ -3514,7 +3515,7 @@ html[data-fontsize="xlarge"] .dsp-panel { --dsp-fs: 19px; }
     width: 40px; height: 40px; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
     background: var(--primary); color: #fff;
-    border: none; border-radius: 10px; cursor: pointer;
+    border: none; border-radius: var(--ds-radius-card); cursor: pointer;
 }
 .dsp-send:hover { background: var(--primary-hover); }
 .dsp-send:disabled { opacity: .45; cursor: default; }
@@ -3535,7 +3536,7 @@ html[data-fontsize="xlarge"] .dsp-panel { --dsp-fs: 19px; }
    ============================================ */
 .nav-badge-simple {
     font-size: 10.5px; font-weight: 700; color: #fff;
-    background: var(--primary); border-radius: 5px;
+    background: var(--primary); border-radius: var(--ds-radius-pill);
     padding: 2px 6px; margin-left: 6px; vertical-align: 1px;
 }
 
@@ -3566,7 +3567,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
    대화 영역이 먹고 입력창이 패널 바닥에 붙는다. (안 하면 입력창 아래가 통째로 빈다) */
 .today-panel {
     background: var(--ds-surface);
-    border: 1px solid var(--ds-border); border-radius: 16px;
+    border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg);
     overflow: hidden;
     display: flex; flex-direction: column;
     min-height: 0;
@@ -3592,7 +3593,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 #todayThread { display: flex; flex-direction: column; gap: 12px; }
 .tdy-b {
     width: fit-content; max-width: 86%;
-    padding: 11px 14px; border-radius: 15px;
+    padding: 11px 14px; border-radius: var(--ds-radius-lg);
     font-size: 15.5px; line-height: 1.55; word-break: break-word;
 }
 .tdy-b.ai { background: var(--ds-surface); color: var(--ds-text); border: 1px solid var(--ds-border); border-bottom-left-radius: 5px; }
@@ -3603,7 +3604,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy-draft {
     background: var(--ds-surface);
     border: 1px solid var(--ds-border);
-    border-radius: 15px; border-bottom-left-radius: 5px;
+    border-radius: var(--ds-radius-lg); border-bottom-left-radius: 5px;
     padding: 14px 15px; max-width: 94%;
 }
 .tdy-draft-hd { font-size: 14px; font-weight: 800; color: var(--ds-text-sub); margin-bottom: 10px; }
@@ -3615,7 +3616,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy-item-x, .tdy-item-edit {
     width: 32px; height: 32px;
     display: flex; align-items: center; justify-content: center;
-    border: 1px solid var(--ds-border); border-radius: 9px;
+    border: 1px solid var(--ds-border); border-radius: var(--ds-radius-card);
     background: var(--ds-surface); color: var(--ds-text-sub); cursor: pointer;
 }
 .tdy-item-x:hover { background: var(--ds-chip); color: var(--danger); }
@@ -3625,18 +3626,18 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     width: 100%; box-sizing: border-box; resize: none;
     font-family: inherit; font-size: 15.5px; line-height: 1.45;
     padding: 8px 10px;
-    border: 1.5px solid var(--primary); border-radius: 8px;
+    border: 1.5px solid var(--primary); border-radius: var(--ds-radius-input);
     background: var(--ds-bg); color: var(--ds-text);
 }
 /* 중의성 확인 힌트 — 비차단, 무시해도 됨 */
 .tdy-ask {
     margin-top: 7px; padding: 7px 10px;
-    background: var(--ds-chip); border-radius: 8px;
+    background: var(--ds-chip); border-radius: var(--ds-radius-input);
     font-size: 13.5px; line-height: 1.5; color: var(--ds-text-sub);
 }
 .tdy-item-ok {
     margin-top: 6px; min-height: 38px; padding: 0 16px;
-    border: none; border-radius: 8px;
+    border: none; border-radius: var(--ds-radius-input);
     background: var(--primary); color: #fff;
     font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
 }
@@ -3646,24 +3647,24 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy-draft td.tdy-date-past { color: var(--primary); }
 .tdy-chip {
     display: inline-block; background: var(--ds-chip); color: var(--ds-chip-text);
-    font-size: 13.5px; font-weight: 700; border-radius: 6px; padding: 2px 8px;
+    font-size: 13.5px; font-weight: 700; border-radius: var(--ds-radius-input); padding: 2px 8px;
 }
 /* 저장 카드의 카테고리 칩 — TURN5 색규칙: 카테고리는 회색(포인트색은 민원·결재·D-day 전용).
    kind 칩과 구분되게 옅은 회색 아웃라인 톤. 앱은 라이트 테마 */
 .tdy-chip.cat { background: transparent; color: #6B7684; border: 1px solid #D8DCE1; font-weight: 600; font-size: 12.5px; }
 
 /* 6a 설비 점검 결과 카드 — 클로드 디자인 6a 시안 그대로(파랑 박스 + 가로 설비 칩) */
-.tdy6-result { background: #EAF2FE; border-radius: 10px; padding: 11px 14px; margin: 4px 0 8px 58px; }
+.tdy6-result { background: #EAF2FE; border-radius: var(--ds-radius-card); padding: 11px 14px; margin: 4px 0 8px 58px; }
 .tdy6-result-hd { font-size: 13px; font-weight: 800; color: #2467C9; margin-bottom: 8px; }
 .tdy6-result-hd span { font-weight: 600; color: #6A7180; }
 .tdy6-fchips { display: flex; gap: 6px; flex-wrap: wrap; }
-.tdy6-fchip { white-space: nowrap; font-size: 13px; color: #3A4150; background: #fff; border: 1px solid #D6E2F5; border-radius: 6px; padding: 4px 9px; }
+.tdy6-fchip { white-space: nowrap; font-size: 13px; color: #3A4150; background: #fff; border: 1px solid #D6E2F5; border-radius: var(--ds-radius-input); padding: 4px 9px; }
 .tdy6-fchip.bad { font-weight: 800; color: #E5484D; border: 1.5px solid #E5484D; }
 .tdy6-fchip.na { color: #9AA2AF; border-color: var(--border); }
 .tdy6-result-foot { font-size: 11.5px; color: #8A8F98; margin-top: 9px; }
 
 /* 10a 오늘 적기 — 채팅방 문법: 헤더 + 말풍선 스트림(아래 정렬) + 하단 입력 고정 */
-.today-rec.tdy6card { background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; padding: 0; min-height: 0; }
+.today-rec.tdy6card { background: #fff; border: 1px solid var(--border); border-radius: var(--ds-radius-lg); overflow: hidden; display: flex; flex-direction: column; padding: 0; min-height: 0; }
 .tdy6-hd { display: flex; align-items: center; gap: 8px; padding: 11px 16px; border-bottom: 1px solid var(--line-row); flex-shrink: 0; }
 .tdy6-hd-date { font-size: 16px; font-weight: 800; color: var(--text-main); }
 .tdy6-hd-count { font-size: 13px; color: var(--text-muted); }
@@ -3686,7 +3687,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-saved-lbl { display: block; font-size: 13.5px; font-weight: 700; color: var(--text-main); margin-bottom: 5px; }
 .tdy6-gone { color: var(--text-muted); }
 .tdy6-thinking { color: var(--text-muted); }
-.tdy6-chip { display: inline-block; font-size: 12px; font-weight: 700; background: var(--chip-neutral); color: var(--text-sub); border-radius: 5px; padding: 2px 7px; margin-right: 4px; }
+.tdy6-chip { display: inline-block; font-size: 12px; font-weight: 700; background: var(--chip-neutral); color: var(--text-sub); border-radius: var(--ds-radius-pill); padding: 2px 7px; margin-right: 4px; }
 .tdy6-chip.pri { background: var(--primary-bg); color: var(--primary-text); font-weight: 800; }
 .tdy6-chip.dgr { background: var(--danger-light); color: var(--danger); font-weight: 800; }
 .tdy6-chip.ok { background: var(--chip-neutral); color: var(--text-sub); font-weight: 800; }
@@ -3701,7 +3702,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .tdy6-gate-q { font-size: 14.5px; font-weight: 700; color: var(--primary-text); }
 .tdy6-gate-hint { font-size: 13px; color: var(--text-sub); margin-top: 3px; }
 .tdy6-gate-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-.tdy6-gate-btn { background: #fff; border: 1px solid var(--line-input); border-radius: 8px; padding: 9px 14px; font-size: 14px; color: #3A4150; cursor: pointer; font-family: inherit; }
+.tdy6-gate-btn { background: #fff; border: 1px solid var(--line-input); border-radius: var(--ds-radius-input); padding: 9px 14px; font-size: 14px; color: #3A4150; cursor: pointer; font-family: inherit; }
 .tdy6-gate-btn:hover { border-color: var(--primary); }
 .tdy6-gate-btn.on { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 800; }
 .tdy6-insp-hd { font-size: 14px; font-weight: 800; color: var(--text-main); margin-bottom: 7px; }
@@ -3725,10 +3726,10 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 }
 /* 하단 입력 — 2줄 높이, 자동 5줄까지 (연속 입력 대응) */
 .tdy6-inbar { display: flex; gap: 8px; align-items: flex-end; padding: 12px 14px; background: #fff; border-top: 1px solid var(--border); flex-shrink: 0; }
-.tdy6-inbar textarea { flex: 1; background: var(--bg); border: 1.5px solid var(--line-input); border-radius: 14px; padding: 13px 16px; font-size: 15.5px; font-family: inherit; line-height: 1.5; resize: none; outline: none; color: var(--text-main); min-height: 52px; max-height: 132px; }
+.tdy6-inbar textarea { flex: 1; background: var(--bg); border: 1.5px solid var(--line-input); border-radius: var(--ds-radius-lg); padding: 13px 16px; font-size: 15.5px; font-family: inherit; line-height: 1.5; resize: none; outline: none; color: var(--text-main); min-height: 52px; max-height: 132px; }
 .tdy6-inbar textarea::placeholder { color: var(--text-muted); }
 .tdy6-inbar textarea:focus { border-color: var(--primary); background: #fff; }
-.tdy6-send { background: var(--primary); color: #fff; border: none; border-radius: 12px; padding: 14px 24px; font-size: 15.5px; font-weight: 800; cursor: pointer; white-space: nowrap; font-family: inherit; }
+.tdy6-send { background: var(--primary); color: #fff; border: none; border-radius: var(--ds-radius-lg); padding: 14px 24px; font-size: 15.5px; font-weight: 800; cursor: pointer; white-space: nowrap; font-family: inherit; }
 .tdy6-send:hover { background: var(--primary-hover); }
 .tdy6-send:disabled { background: #B7C6DA; cursor: default; }
 
@@ -3737,15 +3738,15 @@ button.tdy6-st:hover { filter: brightness(0.94); }
    ★높이를 상단바(.app-topbar 52px)와 똑같이 맞춘다 — 안 맞추면 로고와 페이지 제목이
    10px 어긋나 눈에 걸린다. 상단바 높이를 바꾸면 여기도 같이 바꿀 것. */
 .sb6-brand { display: flex; align-items: center; gap: 10px; padding: 0 6px; height: 52px; box-sizing: border-box; }
-.sb6-logo { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg,#3B82F6,#1D4ED8); color: #fff; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.sb6-logo { width: 36px; height: 36px; border-radius: var(--ds-radius-card); background: linear-gradient(135deg,#3B82F6,#1D4ED8); color: #fff; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
 .sb6-brandname { font-size: 17px; font-weight: 800; color: #191F28; }
-.sb6-site { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 0 2px 16px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #191F28; }
+.sb6-site { border: 1px solid var(--border); border-radius: var(--ds-radius-card); padding: 10px 12px; margin: 0 2px 16px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #191F28; }
 .sb6-site .sb6-caret { margin-left: auto; font-size: 13px; color: #A9A498; }
 /* 종합 현황판 진입 — 건물 이름 줄 오른쪽 (드로어 폐지) */
 .sb6-dash-link { margin-left: auto; background: none; border: none; font-size: 12px; font-weight: 700; color: #6A7180; cursor: pointer; padding: 4px 2px 4px 8px; font-family: inherit; white-space: nowrap; }
 .sb6-dash-link:hover { color: var(--primary); }
 .sb6-nav { display: flex; flex-direction: column; gap: 4px; }
-.sb6-item { display: flex; align-items: center; gap: 10px; padding: 13px 14px; font-size: 17px; font-weight: 600; color: #4B4842; border-radius: 10px; cursor: pointer; }
+.sb6-item { display: flex; align-items: center; gap: 10px; padding: 13px 14px; font-size: 17px; font-weight: 600; color: #4B4842; border-radius: var(--ds-radius-card); cursor: pointer; }
 .sb6-item:hover { background: var(--bg); }
 /* 9c: 사이드바 활성 = 파랑 채움 아님. primary-bg 배경 + primary-text 글자 */
 .sb6-item.active { background: var(--primary-bg); color: var(--primary-text); font-weight: 800; }
@@ -3771,13 +3772,13 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 /* wrap 필수 — 항목이 전부 flex:0 0 auto + nowrap이라 390px에서 합이 약 480px가 된다.
    wrap이 없으면 툴바가 넘쳐 페이지에 가로 스크롤이 생긴다(2026-08 모바일 회귀와 같은 유형). */
 .stdlog-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
-.stdlog-back { flex: 0 0 auto; white-space: nowrap; background: none; border: 1px solid var(--border); border-radius: 9px; padding: 8px 14px; font-size: 14px; font-weight: 700; color: #4B4842; cursor: pointer; }
+.stdlog-back { flex: 0 0 auto; white-space: nowrap; background: none; border: 1px solid var(--border); border-radius: var(--ds-radius-card); padding: 8px 14px; font-size: 14px; font-weight: 700; color: #4B4842; cursor: pointer; }
 .stdlog-back:hover { background: var(--bg); }
 /* 날짜 바로가기 — 툴바는 인쇄에서 통째로 숨겨지므로(.stdlog-bar) 화면 전용 취급 */
 /* ⚠ 선택자를 `.stdlog-jump` 하나로 쓰면 안 된다 — 전역 `input[type="date"] { width:100% }`가
    특이성(요소+속성 0,1,1)에서 클래스 하나(0,1,0)를 이겨 날짜칸이 툴바 폭을 다 먹는다.
    그러면 툴바가 3줄이 되고 '인쇄·PDF'가 혼자 마지막 줄로 밀린다(2026-08-07 실측). */
-.stdlog-bar .stdlog-jump { flex: 0 0 auto; width: 156px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 9px; padding: 7px 10px; font-size: 14px; font-weight: 700; color: #4B4842; background: #fff; min-height: 40px; }
+.stdlog-bar .stdlog-jump { flex: 0 0 auto; width: 156px; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--ds-radius-card); padding: 7px 10px; font-size: 14px; font-weight: 700; color: #4B4842; background: #fff; min-height: 40px; }
 /* 미기재 ↔ 해당없음 전환 버튼. 서식 안에 있으므로 평소엔 글자처럼 보이고 인쇄에선 완전히 글자가 된다 */
 /* '이상 무'는 확정 상태다(육안 확인 결과 특이사항 없음) — 점선 테두리로 두면 '아직 안 채운 칸'으로
    읽혀 서식 전체가 미완성처럼 보인다. 테두리 없이 본문과 같은 무게로. 누르면 '해당없음'으로
@@ -3787,14 +3788,14 @@ button.tdy6-st:hover { filter: brightness(0.94); }
    ② 좌패딩 8px 때문에 '이상 무'(버튼)가 '정상'(평문)보다 8px 오른쪽에서 시작해 열이 안 맞았다.
    → 높이는 셀 패딩에 맡기고, 좌우 패딩은 음수 마진으로 상쇄해 글자 시작점을 평문과 맞춘다
      (hover 배경은 그대로 남는다). 모바일 터치 44px 규칙은 아래 미디어블록이 따로 잡는다. */
-.stdlog-fac-btn { border: 1px solid transparent; background: none; border-radius: 6px; padding: 3px 8px; margin: 0 -8px; min-height: 0; font-size: inherit; color: inherit; font-family: inherit; cursor: pointer; }
+.stdlog-fac-btn { border: 1px solid transparent; background: none; border-radius: var(--ds-radius-input); padding: 3px 8px; margin: 0 -8px; min-height: 0; font-size: inherit; color: inherit; font-family: inherit; cursor: pointer; }
 .stdlog-fac-btn:hover { background: var(--line-row); border-color: #C9CEDA; }
 /* '해당없음'(그 현장에 없는 설비)만 흐리게 — 확인한 게 아니라 대상이 아니라는 뜻 */
 .stdlog-tr .st-na { color: #A9AEBB; }
 /* 4설비 선정 근거 각주 — 감사·분쟁에서 "왜 이 4개냐"의 답이라 인쇄에도 남긴다 */
 .stdlog-foot { font-size: 11px; color: #8A8F9C; line-height: 1.5; }
-.stdlog-print { flex: 0 0 auto; white-space: nowrap; margin-left: auto; background: #191F28; color: #fff; border: none; border-radius: 9px; padding: 8px 16px; font-size: 14px; font-weight: 700; cursor: pointer; }
-.stdlog-doc { background: #fff; border: 1px solid #D8D5CE; border-radius: 6px; box-shadow: 0 14px 38px rgba(20,25,40,.09); padding: 30px 36px; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.stdlog-print { flex: 0 0 auto; white-space: nowrap; margin-left: auto; background: #191F28; color: #fff; border: none; border-radius: var(--ds-radius-card); padding: 8px 16px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.stdlog-doc { background: #fff; border: 1px solid #D8D5CE; border-radius: var(--ds-radius-input); box-shadow: 0 14px 38px rgba(20,25,40,.09); padding: 30px 36px; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
 .stdlog-title { text-align: center; font-size: 22px; font-weight: 800; letter-spacing: .5em; color: #1B1F27; padding-bottom: 12px; border-bottom: 2px solid #1B1F27; }
 /* 현장/일자/작성 세 항목 — 좁은 폭에서 '한빛프라자 / 1차'처럼 값이 접히지 않게 항목 단위로 줄바꿈 */
 .stdlog-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: #3A4150; }
@@ -3805,7 +3806,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .stdlog-signonly { display: none; }
 .stdlog-sec { display: flex; flex-direction: column; gap: 6px; }
 .stdlog-h { font-size: 15px; font-weight: 800; color: #1B1F27; }
-.stdlog-tbl { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.stdlog-tbl { border: 1px solid var(--border); border-radius: var(--ds-radius-input); overflow: hidden; }
 /* align-items:center — 없으면 셀이 stretch되어 각 열의 글자가 제 칸 위쪽에 붙는다.
    비고가 두 줄로 접히는 행에서 설비·근거·상태가 위로 쏠려 표가 어긋나 보였다(.c2/.c3에는 원래 있던 규칙) */
 .stdlog-tr { display: flex; align-items: center; font-size: 14px; border-top: 1px solid var(--chip-neutral); }
@@ -3819,7 +3820,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .stdlog-tr .c-note { flex: 2; padding: 7px 12px; color: #9AA2AF; }
 /* ④ 지시·전달 — 서식 안에서 유일하게 입력 가능한 칸. 인쇄 시 테두리만 남기고 입력 티를 지운다 */
 .stdlog-input { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 14px; line-height: 1.8;
-    color: #3A4150; border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; resize: vertical; background: #fff; }
+    color: #3A4150; border: 1px solid var(--border); border-radius: var(--ds-radius-input); padding: 9px 12px; resize: vertical; background: #fff; }
 .stdlog-input:focus { outline: none; border-color: var(--primary, #3182F6); }
 .stdlog-input[readonly] { background: var(--bg); color: #6A7180; }
 .stdlog-tr.bad { background: #FDECED; }
@@ -3827,7 +3828,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .stdlog-tr .c-st.st-bad { font-weight: 800; color: #E5484D; }
 .stdlog-tr .c-st.st-na { color: #9AA2AF; }
 .stdlog-tr.bad .c-note { color: #3A4150; }
-.stdlog-box { font-size: 14px; line-height: 1.8; color: #3A4150; border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; }
+.stdlog-box { font-size: 14px; line-height: 1.8; color: #3A4150; border: 1px solid var(--border); border-radius: var(--ds-radius-input); padding: 9px 12px; }
 .stdlog-dim { font-size: 12px; color: #9AA2AF; }
 /* ③ 민원 4열 — 접수일이 없으면 열흘 된 누수 신고가 오늘 신고처럼 보인다 */
 .stdlog-tr.c3 { align-items: center; }
@@ -3838,7 +3839,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 /* nowrap 필수 — '처리중 · 10일째'가 접히면 그 행만 높이가 튄다 */
 .stdlog-tr.c3 .c-stat { flex: 0 0 122px; padding: 8px 10px; text-align: right; white-space: nowrap; }
 /* 오늘 요약 — 라벨 한 칸 + 4쌍 격자. 인쇄에도 남긴다(첫 줄에서 그날 상태가 성립해야 한다) */
-.stdlog-summary { display: flex; gap: 14px; align-items: flex-start; background: var(--line-row); border: 1px solid #9FC0C6; border-radius: 8px; padding: 10px 14px; }
+.stdlog-summary { display: flex; gap: 14px; align-items: flex-start; background: var(--line-row); border: 1px solid #9FC0C6; border-radius: var(--ds-radius-input); padding: 10px 14px; }
 .sl-sum-lab { flex: 0 0 76px; font-size: 13px; font-weight: 800; color: #3F6D78; line-height: 1.5; }
 .sl-sum-lab span { display: block; font-size: 11px; font-weight: 500; color: #7D97A0; }
 .sl-sum-grid { flex: 1; display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 4px 10px; font-size: 13.5px; color: #1B1F27; min-width: 0; }
@@ -3846,13 +3847,13 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .sl-sum-v { color: #3A4150; }
 .sl-sum-v .bad { color: #E5484D; }
 /* 증빙 연계 — 없으면 0으로 둔다. 없는 것을 채우지 않는다는 원칙이 지면에서 보여야 증거로 읽힌다 */
-.stdlog-evi { background: var(--line-row); border: 1px solid #9FC0C6; border-radius: 8px; padding: 8px 14px; font-size: 13px; color: #3A4150; }
+.stdlog-evi { background: var(--line-row); border: 1px solid #9FC0C6; border-radius: var(--ds-radius-input); padding: 8px 14px; font-size: 13px; color: #3A4150; }
 .stdlog-evi b { color: #3F6D78; margin-right: 4px; }
 .stdlog-tr.c2 { align-items: center; }
 .stdlog-tr.c2 .c-txt { flex: 1; padding: 8px 12px; color: #3A4150; }
 .stdlog-tr.c2 .c-txt.done { color: #6A7180; }
 .stdlog-tr.c2 .c-stat { flex: 0 0 74px; padding: 8px 12px; }
-.stat { font-size: 12px; font-weight: 800; border-radius: 5px; padding: 3px 7px; }
+.stat { font-size: 12px; font-weight: 800; border-radius: var(--ds-radius-pill); padding: 3px 7px; }
 .stat.red { color: #E5484D; background: #FDECED; }
 .stat.gray { color: #6A7180; background: var(--line-row); font-weight: 700; }
 
@@ -3875,7 +3876,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .hub-tabs.sub .hub-tab:not(.on) .hub-tab-sub { color: var(--text-muted); }
 
 /* 8f 법정 점검 카드 — 흰 카드 + 임박 건만 좌측 빨강(사람이 기다리는 일) */
-.insp-card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.insp-card { background: #fff; border: 1px solid var(--border); border-radius: var(--ds-radius-card); padding: 12px 14px; }
 .insp-card + .insp-card { margin-top: 8px; }
 .insp-card.urgent { border-left: 3px solid var(--danger); }
 .insp-card.done { opacity: 0.55; }
@@ -3917,7 +3918,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .df-act { margin-left: auto; font-size: 12px; font-weight: 800; color: #2467C9; background: none; border: none; cursor: pointer; font-family: inherit; padding: 0 0 0 10px; white-space: nowrap; }
 .df-act:hover { text-decoration: underline; }
 .doc-form input[type="text"], .doc-form input[type="date"], .doc-form input[type="time"], .doc-form textarea {
-    background: #fff; border: 1.5px solid #C9D0DB; border-radius: 8px; padding: 10px 12px;
+    background: #fff; border: 1.5px solid #C9D0DB; border-radius: var(--ds-radius-input); padding: 10px 12px;
     font-size: 14px; color: #1B1F27; font-family: inherit; width: 100%; box-sizing: border-box; outline: none;
 }
 /* 회의록 회계표 입력은 표 셀 문법 유지 (doc-form 토큰이 덮지 않게)
@@ -3928,14 +3929,14 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .doc-form input:focus, .doc-form textarea:focus { border-color: var(--primary); }
 .doc-form textarea { line-height: 1.6; resize: vertical; }
 .df-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.df-dashed { background: #fff; border: 1.5px dashed #C9D0DB; border-radius: 8px; padding: 8px 11px; font-size: 13px; color: #9AA2AF; }
+.df-dashed { background: #fff; border: 1.5px dashed #C9D0DB; border-radius: var(--ds-radius-input); padding: 8px 11px; font-size: 13px; color: #9AA2AF; }
 .df-note { font-size: 11px; color: #9AA2AF; padding-top: 3px; }
 .df-cap { font-size: 12px; font-weight: 700; color: #6A7180; margin-bottom: 8px; }
 /* 시안의 '가벼운 상자' — 미리보기는 얇은 보더 플랫 박스, 버튼은 카드 없이 맨몸 */
-.doc-2pane .hwp-preview.card { box-shadow: none; border: 1px solid var(--border); border-radius: 10px; padding: 20px 24px; margin-bottom: 0; }
+.doc-2pane .hwp-preview.card { box-shadow: none; border: 1px solid var(--border); border-radius: var(--ds-radius-card); padding: 20px 24px; margin-bottom: 0; }
 .doc-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 /* -아래- 항목: 시안처럼 한 박스 안 행 목록 (입력칸 보더 제거, 행 구분선) */
-.df-listbox { background: #fff; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.df-listbox { background: #fff; border: 1px solid var(--border); border-radius: var(--ds-radius-input); overflow: hidden; }
 .df-listbox .doc-item-row { padding: 5px 8px; border-bottom: 1px solid var(--line-row); }
 .df-listbox .doc-item-row:last-child { border-bottom: none; }
 .df-listbox input[type="text"]:focus { background: var(--bg) !important; }
@@ -3945,7 +3946,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 
 /* 8m 법률 상담 페이지 모드 — 기록 입력과 다른 옷(잉크 배경). 플로팅 패널 스타일을 페이지로 오버라이드 */
 .dsp-panel.dsp-page { position: static; width: auto; height: calc(100vh - 140px); max-width: 900px; margin: 0 auto;
-    background: #1B1F27; border: none; border-radius: 14px; box-shadow: 0 14px 38px rgba(20,25,40,.18); }
+    background: #1B1F27; border: none; border-radius: var(--ds-radius-lg); box-shadow: 0 14px 38px rgba(20,25,40,.18); }
 .dsp-page .dsp-head { background: transparent; border-bottom: none; padding: 18px 22px 4px; }
 .dsp-page .dsp-head-title { color: #fff; font-size: 16px; font-weight: 800; }
 .dsp-page .dsp-new-btn { background: #262B33; color: #B9BDC4; border: 1px solid #3A4150; }
@@ -3967,14 +3968,14 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .dsp-page .dsp-send { background: #fff; color: #1B1F27; }
 .tdy-draft-btns { display: flex; gap: 8px; margin-top: 12px; }
 .tdy-save {
-    flex: 2; min-height: 46px; border: none; border-radius: 10px;
+    flex: 2; min-height: 46px; border: none; border-radius: var(--ds-radius-card);
     background: var(--primary); color: #fff;
     font-family: inherit; font-size: 16px; font-weight: 800; cursor: pointer;
 }
 .tdy-save:hover { background: var(--primary-hover); }
 .tdy-fix {
     flex: 1; min-height: 46px;
-    border: 1px solid var(--ds-border); border-radius: 10px;
+    border: 1px solid var(--ds-border); border-radius: var(--ds-radius-card);
     background: var(--ds-surface); color: var(--ds-text-sub);
     font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
 }
@@ -3991,19 +3992,19 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .bld-badge.live .dot { background: #3B82F6; box-shadow: 0 0 0 2px rgba(59,130,246,0.22); }
 .bld-badge.demo { color: #94A3B8; }
 .bld-badge.demo .dot { background: #fff; border: 1.5px solid #CBD5E1; width: 6px; height: 6px; box-sizing: border-box; }
-.bld-row { display: flex; align-items: center; gap: 13px; cursor: pointer; border: 1.5px solid var(--border); background: #fff; border-radius: 14px; padding: 13px 15px; transition: all 0.16s; position: relative; }
+.bld-row { display: flex; align-items: center; gap: 13px; cursor: pointer; border: 1.5px solid var(--border); background: #fff; border-radius: var(--ds-radius-lg); padding: 13px 15px; transition: all 0.16s; position: relative; }
 .bld-row:hover { border-color: #3B82F6; background: #F8FBFF; }
 .bld-row.compact { padding: 10px 13px; gap: 11px; }
 /* 진주 광택 타일 — 얼핏 반짝이는 은은한 유리/진주 볼록 반사(실버·그레이 톤) */
-.bld-thumb { width: 44px; height: 44px; border-radius: 11px; flex-shrink: 0; background: linear-gradient(160deg, var(--bg) 0%, var(--border) 55%, #DDE3EB 100%); border: 1px solid #DBE0E8; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 rgba(255,255,255,0.95); }
+.bld-thumb { width: 44px; height: 44px; border-radius: var(--ds-radius-card); flex-shrink: 0; background: linear-gradient(160deg, var(--bg) 0%, var(--border) 55%, #DDE3EB 100%); border: 1px solid #DBE0E8; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 rgba(255,255,255,0.95); }
 .bld-thumb::before { content: ''; position: absolute; inset: 0; background: radial-gradient(115% 80% at 30% 18%, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0) 52%); }
-.bld-row.compact .bld-thumb { width: 34px; height: 34px; border-radius: 9px; }
+.bld-row.compact .bld-thumb { width: 34px; height: 34px; border-radius: var(--ds-radius-card); }
 .bld-thumb.demo { background: linear-gradient(160deg, var(--bg) 0%, var(--bg) 55%, var(--border) 100%); border-color: var(--border); }
 .bld-thumb svg { width: 18px; height: 18px; position: relative; z-index: 1; }
 .bld-thumb.plain::before { content: none; } /* 본사 관제뷰 등 단색 타일 — 진주 광택 억제 */
 /* 데모 행은 .bld-row 에 compact 가 없어 네모가 44px로 나왔다. 위 현장 목록(34px)과
    나란히 놓이면 데모 쪽만 확 커 보인다 — 네모만 목록 크기에 맞춘다(2026-08-18 지적). */
-.bld-thumb.demo, .bld-thumb.plain { width: 34px; height: 34px; border-radius: 9px; }
+.bld-thumb.demo, .bld-thumb.plain { width: 34px; height: 34px; border-radius: var(--ds-radius-card); }
 .bld-main { flex: 1; min-width: 0; }
 .bld-name { display: flex; align-items: center; gap: 8px; }
 .bld-name b { font-size: 14.5px; font-weight: 800; color: #0F172A; letter-spacing: -0.3px; }
@@ -4017,13 +4018,13 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .bld-group-h .line { flex: 1; height: 1px; background: var(--border); }
 .user-pick-head { display: flex; align-items: center; gap: 8px; margin: 4px 0 11px; font-size: 13px; font-weight: 800; color: #0F172A; }
 .user-pick-head .who { color: #3B82F6; }
-.user-pick-head .back { margin-left: auto; font-size: 11.5px; font-weight: 700; color: #64748B; cursor: pointer; border: 1.5px solid var(--border); border-radius: 8px; padding: 5px 10px; background: var(--bg); }
+.user-pick-head .back { margin-left: auto; font-size: 11.5px; font-weight: 700; color: #64748B; cursor: pointer; border: 1.5px solid var(--border); border-radius: var(--ds-radius-input); padding: 5px 10px; background: var(--bg); }
 .user-pick-head .back:hover { border-color: #CBD5E1; color: #334155; }
-.demo-enter-note { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; background: var(--bg); border: 1.5px solid var(--border); border-radius: 12px; padding: 11px 14px; font-size: 12.5px; font-weight: 600; color: #64748B; }
+.demo-enter-note { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; background: var(--bg); border: 1.5px solid var(--border); border-radius: var(--ds-radius-lg); padding: 11px 14px; font-size: 12.5px; font-weight: 600; color: #64748B; }
 .demo-enter-note svg { width: 16px; height: 16px; flex-shrink: 0; color: #94A3B8; }
 .site-search { position: relative; margin-bottom: 14px; }
 .site-search svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: #CBD5E1; pointer-events: none; }
-.site-search input { width: 100%; box-sizing: border-box; padding: 12px 15px 12px 42px; border: 1.5px solid var(--border); border-radius: 12px; font-size: 14px; font-family: inherit; font-weight: 600; color: #0F172A; background: #fff; outline: none; transition: all .16s; }
+.site-search input { width: 100%; box-sizing: border-box; padding: 12px 15px 12px 42px; border: 1.5px solid var(--border); border-radius: var(--ds-radius-lg); font-size: 14px; font-family: inherit; font-weight: 600; color: #0F172A; background: #fff; outline: none; transition: all .16s; }
 .site-search input::placeholder { color: #B6C0CE; font-weight: 500; }
 .site-search input:focus { border-color: #3B82F6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
 .fav-star { flex-shrink: 0; color: #F59E0B; cursor: pointer; }
@@ -4031,7 +4032,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .fav-star.off { color: #D8DEE6; }
 .site-list-scroll { display: flex; flex-direction: column; gap: 7px; overflow-y: auto; padding-right: 4px; margin-right: -4px; flex: 1; min-height: 0; }
 .site-list-scroll::-webkit-scrollbar { width: 5px; }
-.site-list-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+.site-list-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--ds-radius-pill); }
 .site-count-note { font-size: 11px; color: #94A3B8; font-weight: 600; margin: 2px 0 10px; }
 #loginPanel { display: flex; flex-direction: column; }
 
@@ -4052,14 +4053,14 @@ button.tdy6-st:hover { filter: brightness(0.94); }
     background: #fff; border-bottom: 1px solid var(--border);
 }
 .hq-head-l { display: flex; align-items: center; gap: 11px; }
-.hq-logo { width: 26px; height: 26px; border-radius: 7px; background: #3182F6; flex-shrink: 0; }
+.hq-logo { width: 26px; height: 26px; border-radius: var(--ds-radius-input); background: #3182F6; flex-shrink: 0; }
 .hq-brandname { font-size: 16px; font-weight: 800; color: #191F28; }
-.hq-badge { font-size: 11.5px; font-weight: 700; color: #3182F6; background: #EAF2FE; padding: 3px 9px; border-radius: 6px; }
+.hq-badge { font-size: 11.5px; font-weight: 700; color: #3182F6; background: #EAF2FE; padding: 3px 9px; border-radius: var(--ds-radius-input); }
 .hq-head-r { display: flex; align-items: center; gap: 16px; }
 .hq-date { font-size: 13px; color: #8B95A1; }
 .hq-org { font-size: 13px; color: #4E5968; font-weight: 600; }
 .hq-logout {
-    padding: 7px 13px; border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 13px; border: 1px solid var(--border); border-radius: var(--ds-radius-input);
     background: #fff; color: #8B95A1; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .hq-logout:hover { background: var(--bg); color: #4E5968; }
@@ -4070,19 +4071,19 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 /* 살펴보면 좋은 현장 — 2열 카드 */
 .hq-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 30px; }
 .hq-card {
-    background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    background: #fff; border: 1px solid var(--border); border-radius: var(--ds-radius-lg);
     padding: 17px 18px; cursor: pointer; transition: box-shadow .12s, border-color .12s;
 }
 .hq-card:hover { border-color: #C9D2DC; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
 .hq-card-top { display: flex; align-items: center; justify-content: space-between; }
 .hq-card-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .hq-card-name { font-size: 16px; font-weight: 800; color: #191F28; }
-.hq-badge-lvl { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px; flex-shrink: 0; }
+.hq-badge-lvl { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: var(--ds-radius-input); flex-shrink: 0; }
 .hq-card-type { font-size: 12px; color: #8B95A1; margin-top: 3px; }
 .hq-card-note { font-size: 13.5px; color: #4E5968; font-weight: 600; margin-top: 11px; line-height: 1.5; }
 .hq-arr { font-size: 16px; color: #B0B8C1; flex-shrink: 0; }
 /* 오늘 있었던 일 — 한 줄 목록 */
-.hq-feed { background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.hq-feed { background: #fff; border: 1px solid var(--border); border-radius: var(--ds-radius-lg); overflow: hidden; }
 .hq-row { display: flex; gap: 13px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--bg); cursor: pointer; }
 .hq-row:last-child { border-bottom: none; }
 .hq-row:hover { background: var(--bg); }
@@ -4091,7 +4092,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .hq-row-sum { font-size: 13.5px; color: #4E5968; flex: 1; min-width: 0; }
 .hq-feed-more { padding: 14px 18px; font-size: 13px; color: #8B95A1; text-align: center; }
 /* ── 현장 상세 ── */
-.hq-detail { background: #fff; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.hq-detail { background: #fff; border: 1px solid var(--border); border-radius: var(--ds-radius-lg); overflow: hidden; }
 .hq-dt-top {
     display: flex; align-items: flex-start; justify-content: space-between;
     padding: 20px 24px 16px; border-bottom: 1px solid var(--border);
@@ -4099,7 +4100,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .hq-dt-name { font-size: 19px; font-weight: 800; color: #191F28; }
 .hq-dt-meta { font-size: 12.5px; color: #8B95A1; margin-top: 5px; }
 .hq-back {
-    flex-shrink: 0; padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px;
+    flex-shrink: 0; padding: 7px 12px; border: 1px solid var(--border); border-radius: var(--ds-radius-input);
     background: #fff; color: #4E5968; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .hq-back:hover { background: var(--bg); }
@@ -4109,7 +4110,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
     font-family: inherit; font-size: 14.5px; font-weight: 700; color: #8B95A1; cursor: pointer;
 }
 .hq-tab.on { color: #191F28; }
-.hq-tab.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: #3182F6; border-radius: 3px; }
+.hq-tab.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: #3182F6; border-radius: var(--ds-radius-pill); }
 .hq-dt-body { padding: 6px 24px 20px; max-height: 620px; overflow-y: auto; }
 /* 일지 — 날짜 그룹 + 항목 */
 .hq-grp { display: flex; align-items: center; gap: 10px; padding: 18px 0 10px; }
@@ -4125,7 +4126,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .hq-comp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .hq-comp-text { font-size: 14.5px; line-height: 1.65; color: #333D4B; word-break: break-word; }
 .hq-comp-foot { display: flex; align-items: center; gap: 10px; }
-.hq-chip { font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 6px; }
+.hq-chip { font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: var(--ds-radius-input); }
 .hq-chip.open { color: #3182F6; background: #EAF2FE; }
 .hq-chip.done { color: #8B95A1; background: var(--bg); }
 .hq-comp-photo { font-size: 12px; color: #8B95A1; }
@@ -4140,7 +4141,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .tdy-sv-btns { display: flex; gap: 6px; flex-shrink: 0; }
 .tdy-sv-btns button {
     min-height: 38px; padding: 0 12px;
-    border: 1px solid var(--ds-border); border-radius: 9px;
+    border: 1px solid var(--ds-border); border-radius: var(--ds-radius-card);
     background: var(--ds-surface); color: var(--ds-text-sub);
     font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
 }
@@ -4150,7 +4151,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .tdy-choose-btn {
     display: block; width: 100%; text-align: left;
     min-height: 46px; padding: 10px 12px; margin-top: 8px;
-    border: 1px solid var(--ds-border); border-radius: 10px;
+    border: 1px solid var(--ds-border); border-radius: var(--ds-radius-card);
     background: var(--ds-bg); color: var(--ds-text);
     font-family: inherit; font-size: 15.5px; font-weight: 600; line-height: 1.45; cursor: pointer;
 }
@@ -4162,14 +4163,14 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .tdy-pending {
     max-width: 94%;
     background: var(--ds-surface);
-    border: 1.5px solid var(--primary); border-radius: 15px; border-bottom-left-radius: 5px;
+    border: 1.5px solid var(--primary); border-radius: var(--ds-radius-lg); border-bottom-left-radius: 5px;
     padding: 12px 14px;
     font-size: 15px; color: var(--ds-text); line-height: 1.5; word-break: break-word;
 }
 .tdy-pending-hint { margin-top: 6px; font-size: 13.5px; color: var(--ds-text-sub); }
 .tdy-pending-hint button {
     min-height: 34px; padding: 0 12px; margin-left: 6px;
-    border: 1px solid var(--ds-border); border-radius: 8px;
+    border: 1px solid var(--ds-border); border-radius: var(--ds-radius-input);
     background: var(--ds-surface); color: var(--ds-text-sub);
     font-family: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
 }
@@ -4184,7 +4185,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 }
 .today-inbar textarea {
     flex: 1; border: none; outline: none; resize: none;
-    background: var(--ds-bg); border-radius: 12px;
+    background: var(--ds-bg); border-radius: var(--ds-radius-lg);
     color: var(--ds-text);
     font-family: inherit; font-size: 16px; line-height: 1.45;
     padding: 12px 14px; max-height: 132px;
@@ -4193,7 +4194,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
     width: 46px; height: 46px; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
     background: var(--primary); color: #fff;
-    border: none; border-radius: 12px; cursor: pointer;
+    border: none; border-radius: var(--ds-radius-lg); cursor: pointer;
 }
 .today-send:hover { background: var(--primary-hover); }
 .today-send:disabled { opacity: .45; cursor: default; }
@@ -4209,7 +4210,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 /* 10a '오늘 챙길 일' 카드 — 흰 카드 + 급한 건만 좌측 빨강 보더(사람이 기다리는 일) */
 .tdy-card {
     background: #fff;
-    border: 1px solid var(--border); border-radius: 10px;
+    border: 1px solid var(--border); border-radius: var(--ds-radius-card);
     padding: 11px 13px; cursor: pointer;
 }
 .tdy-card:hover { border-color: var(--line-input); }
@@ -4240,11 +4241,11 @@ button.tdy6-st:hover { filter: brightness(0.94); }
     /* 세그먼트 표시 + 패널 전환 */
     .today-seg {
         display: flex; gap: 4px;
-        background: var(--ds-chip); border-radius: 12px; padding: 4px;
+        background: var(--ds-chip); border-radius: var(--ds-radius-lg); padding: 4px;
         margin-bottom: 12px;
     }
     .today-seg button {
-        flex: 1; min-height: 46px; border: none; border-radius: 9px;
+        flex: 1; min-height: 46px; border: none; border-radius: var(--ds-radius-card);
         background: none; font-family: inherit;
         font-size: 16.5px; font-weight: 700; color: var(--ds-text-sub); cursor: pointer;
     }
@@ -4257,7 +4258,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
     html[data-fontsize="large"]  #tabToday.active { height: calc((100dvh - 117px) / 1.13); }
     html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 117px) / 1.25); }
     .today-grid { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .today-panel { border-radius: 14px; flex: 1; min-height: 0; } /* 보이는 패널이 남는 높이 채움 */
+    .today-panel { border-radius: var(--ds-radius-lg); flex: 1; min-height: 0; } /* 보이는 패널이 남는 높이 채움 */
     .today-panel-hd { display: none; } /* 세그먼트가 제목 역할 */
     #tabToday[data-ttab="record"] .today-not { display: none; }
     #tabToday[data-ttab="notice"] .today-rec { display: none; }
@@ -4277,7 +4278,7 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .nav-fold > summary {
     display: flex; align-items: center; gap: 8px;
     min-height: 44px; padding: 9px 10px;
-    border-radius: 9px; cursor: pointer; list-style: none;
+    border-radius: var(--ds-radius-card); cursor: pointer; list-style: none;
     font-size: 13.5px; font-weight: 700; color: var(--ds-text-sub, #64748B);
 }
 .nav-fold > summary::-webkit-details-marker { display: none; }

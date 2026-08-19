@@ -176,11 +176,11 @@ function renderApprovedExpenses(items) {
         const photos = Array.isArray(item.raw.expPhotos) ? item.raw.expPhotos : [];
         const photoThumbs = photos.slice(0, 4).map((url, idx) => html`
             <img src="${url}" data-action="openImageViewer"
-                 style="width:56px; height:56px; object-fit:cover; border-radius:8px; border:1px solid var(--ds-border); cursor:pointer;"
+                 style="width:56px; height:56px; object-fit:cover; border-radius: var(--ds-radius-input); border:1px solid var(--ds-border); cursor:pointer;"
                  alt="영수증 ${idx + 1}">
         `);
         const moreBadge = photos.length > 4
-            ? html`<span style="display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius:8px; background:var(--ds-chip); color:var(--ds-chip-text); font-size:12px; font-weight:600;">+${photos.length - 4}</span>`
+            ? html`<span style="display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius: var(--ds-radius-input); background:var(--ds-chip); color:var(--ds-chip-text); font-size:12px; font-weight:600;">+${photos.length - 4}</span>`
             : '';
 
         const dateLabel = item.raw.expDate || item.date || '';
@@ -223,11 +223,11 @@ function renderMaintSection(items, pending = 0) {
         const allPhotos = [...before, ...after];
         const thumbs = allPhotos.slice(0, 4).map((url) => html`
             <img src="${url}" data-action="openImageViewer"
-                 style="width:56px; height:56px; object-fit:cover; border-radius:8px; border:1px solid var(--ds-border); cursor:pointer;"
+                 style="width:56px; height:56px; object-fit:cover; border-radius: var(--ds-radius-input); border:1px solid var(--ds-border); cursor:pointer;"
                  alt="보수 사진">
         `);
         const moreBadge = allPhotos.length > 4
-            ? html`<span style="display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius:8px; background:var(--ds-chip); color:var(--ds-chip-text); font-size:12px; font-weight:600;">+${allPhotos.length - 4}</span>`
+            ? html`<span style="display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius: var(--ds-radius-input); background:var(--ds-chip); color:var(--ds-chip-text); font-size:12px; font-weight:600;">+${allPhotos.length - 4}</span>`
             : '';
 
         // 자동 생성분은 금액·업체가 빈칸으로 시작한다(지출품의서에 그 칸이 없다).
@@ -297,7 +297,7 @@ function renderPhotoGallery({ complaints, worklogs, maint, meetings, approvedExp
     const tiles = shown.map(item => html`
         <div style="position:relative;">
             <img src="${item.url}" data-action="openImageViewer"
-                 style="width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:8px; border:1px solid var(--ds-border); cursor:pointer; display:block;"
+                 style="width:100%; aspect-ratio:1/1; object-fit:cover; border-radius: var(--ds-radius-input); border:1px solid var(--ds-border); cursor:pointer; display:block;"
                  alt="${item.label}">
             <span style="position:absolute; bottom:6px; left:6px; padding:2px 8px; background:rgba(15,23,42,0.72); color:#fff; font-size:11px; font-weight:600; border-radius:var(--ds-radius-pill);">${item.label}</span>
         </div>
@@ -424,7 +424,7 @@ function printMonthlyReport() {
     display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 26px;
   }
   .sum-card {
-    border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 14px; background: #fafbfc;
+    border: 1px solid #e2e8f0; border-radius: var(--ds-radius-input); padding: 12px 14px; background: #fafbfc;
   }
   .sum-card .lbl { font-size: 9pt; color: #64748b; font-weight: 500; }
   .sum-card .val { font-size: 18pt; font-weight: 700; color: #0f172a; margin-top: 2px; letter-spacing: -0.5px; }
@@ -457,14 +457,14 @@ function printMonthlyReport() {
     display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 6px;
   }
   .photo-tile {
-    aspect-ratio: 1/1; border: 1px solid #cbd5e1; border-radius: 4px;
+    aspect-ratio: 1/1; border: 1px solid #cbd5e1; border-radius: var(--ds-radius-pill);
     overflow: hidden; position: relative; background: #f1f5f9;
   }
   .photo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .photo-tile .tag {
     position: absolute; bottom: 3px; left: 3px;
     background: rgba(15,23,42,0.78); color: white;
-    font-size: 7.5pt; font-weight: 600; padding: 1px 5px; border-radius: 8px;
+    font-size: 7.5pt; font-weight: 600; padding: 1px 5px; border-radius: var(--ds-radius-input);
   }
   .photo-more {
     text-align: center; color: #64748b; font-size: 9pt; margin-top: 6px;

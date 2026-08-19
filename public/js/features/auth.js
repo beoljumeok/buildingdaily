@@ -131,11 +131,11 @@ function openForcedPwChange() {
         <div style="font-size:14px; color:#64748B; margin-bottom:16px; line-height:1.6;">
             처음 쓰시는 계정입니다. 비밀번호를 새로 정하고 시작해 주세요.
         </div>
-        ${who ? html`<div style="font-size:13px; color:#475569; background:#F1F5F9; border-radius:8px;
+        ${who ? html`<div style="font-size:13px; color:#475569; background:#F1F5F9; border-radius: var(--ds-radius-input);
                                  padding:8px 12px; margin-bottom:14px; text-align:left; font-weight:600;">${who}</div>` : ''}
         <div style="font-weight:500; text-align:left;">
             ${forcedNeedCur ? html`
-                <div style="font-size:13px; color:#B45309; background:#FEF3C7; border-radius:8px;
+                <div style="font-size:13px; color:#B45309; background:#FEF3C7; border-radius: var(--ds-radius-input);
                             padding:9px 12px; margin-bottom:10px; line-height:1.55;">
                     시간이 조금 지나서, 지금 쓰고 계신 비밀번호를 한 번만 더 확인할게요.
                 </div>

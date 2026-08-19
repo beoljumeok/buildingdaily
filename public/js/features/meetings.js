@@ -22,8 +22,8 @@ function setMeetType(type) {
     const label = document.getElementById('meetResolutionLabel');
     const btnLoadReport = document.getElementById('btnLoadToReport');
     // 13c 시안 밀도 — index.html 토글 초기 스타일과 한 쌍 (여기 cssText가 토글 때마다 덮어씀)
-    const ON  = 'flex:1; height:36px; background:var(--primary); color:white; border:none; border-radius:8px; font-size:13.5px; font-weight:700; cursor:pointer;';
-    const OFF = 'flex:1; height:36px; background:#fff; color:var(--text-sub); border:1.5px solid #C9D0DB; border-radius:8px; font-size:13.5px; font-weight:700; cursor:pointer;';
+    const ON  = 'flex:1; height:36px; background:var(--primary); color:white; border:none; border-radius: var(--ds-radius-input); font-size:13.5px; font-weight:700; cursor:pointer;';
+    const OFF = 'flex:1; height:36px; background:#fff; color:var(--text-sub); border:1.5px solid #C9D0DB; border-radius: var(--ds-radius-input); font-size:13.5px; font-weight:700; cursor:pointer;';
     if (type === 'regular') {
         btnR.style.cssText = ON;
         btnT.style.cssText = OFF;
@@ -245,7 +245,7 @@ function generateMeetDoc() {
             <p style="font-weight:bold; font-size:18px; text-align:left; margin-top: 0; margin-bottom: 20px;">※ 첨부 증빙 자료</p>
             <div style="display:flex; flex-direction:column; gap:15px; align-items:center;">`;
         state.currentMeetPhotos.forEach(src => {
-            attachedImagesHtml += `<img src="${src}" style="width: 100%; max-width: 750px; max-height: 230mm; object-fit: contain; border: 1px solid #ccc; border-radius: 4px; page-break-inside: avoid;">`;
+            attachedImagesHtml += `<img src="${src}" style="width: 100%; max-width: 750px; max-height: 230mm; object-fit: contain; border: 1px solid #ccc; border-radius: var(--ds-radius-pill); page-break-inside: avoid;">`;
         });
         attachedImagesHtml += `</div></div>`;
     }
@@ -471,7 +471,7 @@ function submitMeeting(action) {
 // ============================================
 function loadMeetings() {
     const BADGE = 'padding:5px 12px; border-radius:20px; font-size:12px; font-weight:700; white-space:nowrap;';
-    const CARD  = 'padding:12px 16px; background:var(--surface); border:1px solid var(--border); border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; transition:box-shadow 0.15s;';
+    const CARD  = 'padding:12px 16px; background:var(--surface); border:1px solid var(--border); border-radius: var(--ds-radius-card); display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; transition:box-shadow 0.15s;';
 
     setSubscription('meetings', aptCol("meetings").orderBy("timestamp", "desc").onSnapshot(snapshot => {
         state.meetingsData = [];
