@@ -108,10 +108,14 @@ function siteListInner() {
   const quick = filtered.filter(s => st.pins.has(s.id) || s.recent)
     .sort((a, b) => (st.pins.has(b.id) ? 1 : 0) - (st.pins.has(a.id) ? 1 : 0));
   const rest = filtered.filter(s => !(st.pins.has(s.id) || s.recent));
+  // ★비어 있는 묶음의 머리글은 그리지 않는다 — 처음 쓰는 기기는 '이 기기 최근·고정'
+  //   아래에 아무것도 없는 채로 줄만 하나 놓여 화면이 시끄러워진다(실사용 지적).
+  //   quick 이 비면 '전체 현장' 머리글도 뺀다: 묶음이 하나뿐인데 이름표를 달 이유가 없다.
+  if (!quick.length) return html`${rest.map(siteRow)}`;
   return html`
     <div class="bld-group-h">이 기기 최근 · 고정<span class="line"></span></div>
     ${quick.map(siteRow)}
-    <div class="bld-group-h">전체 현장 <span style="text-transform:none;letter-spacing:0;font-weight:600;color:#B6C0CE;">(${SITES.length}곳)</span><span class="line"></span></div>
+    <div class="bld-group-h">전체 현장 <span class="bld-group-n">(${SITES.length}곳)</span><span class="line"></span></div>
     ${rest.map(siteRow)}`;
 }
 
@@ -143,8 +147,13 @@ function authBlock(labelIcon, btnLabel) {
 // 본사 관제뷰 진입 줄 — 현장 목록 아래에도, 현장이 하나뿐일 땐 사용자 카드 아래에도 붙는다
 // 데모 진입 줄 — 코드 없이 항상 보인다(영업 시연용)
 function demoRows() {
-  if (!DEMOS.length) return '';
-  return html`${DEMOS.map(d => html`<div class="bld-row" style="margin-top:12px;flex-shrink:0;" data-action="loginPickDemo" data-demo-id="${d.id}">
+  // ★이 기기가 이미 기억하는 현장은 데모 줄로 또 그리지 않는다.
+  //   서버는 plan=="demo" 인 현장을 전부 내려보내므로, 기기에 저장된 현장이 데모이기도 하면
+  //   같은 이름이 위 목록과 아래 데모 줄에 두 번 나온다(실사용 지적 — 화면이 시끄러워진다).
+  const shown = new Set(SITES.map(s => s.id));
+  const list = DEMOS.filter(d => !shown.has(d.id));
+  if (!list.length) return '';
+  return html`${list.map(d => html`<div class="bld-row" style="margin-top:12px;flex-shrink:0;" data-action="loginPickDemo" data-demo-id="${d.id}">
       <div class="bld-thumb${d.control ? ' plain' : ' demo'}" ${d.control ? 'style="background:#000;color:#93B4FF;border:none;"' : ''}>${d.control ? html.raw(SVG.grid) : ''}</div>
       <div class="bld-main">
         <div class="bld-name"><b>${d.name}</b></div>

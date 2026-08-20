@@ -135,13 +135,15 @@ function closeImageViewer() { document.getElementById('imageViewerModal').style.
  * @param {number} duration - 표시 시간 ms (기본 2500)
  */
 function uiToast(msg, type = 'success', duration = 2500) {
-    const icons = { success: '✅', info: 'ℹ️', error: '❌' };
+    // ★이모지 아이콘(✅ℹ️❌)을 두지 않는다 — 앱의 다른 아이콘은 전부 선(SVG)인데 여기만
+    //   OS가 그리는 색 스티커라 혼자 튀고, 기기마다 모양이 다르다.
+    //   무엇을 알리는지는 이미 배경색이 말한다(성공=먹색·안내=파랑·오류=빨강).
     const container = document.getElementById('toastContainer');
     if (!container) return;
 
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
-    toast.innerHTML = `<span class="toast-icon">${icons[type] || '✅'}</span><span>${escHtml(msg)}</span>`;
+    toast.innerHTML = `<span>${escHtml(msg)}</span>`;
     container.appendChild(toast);
 
     setTimeout(() => {

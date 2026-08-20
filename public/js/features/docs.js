@@ -42,7 +42,7 @@ function addDocItem(label, value, vatSeparate) {
         '<input class="doc-item-label" type="text" placeholder="항목명" value="' + escHtml(label) + '" style="' + INPUT + '">' +
         '<input class="doc-item-value" type="text" placeholder="내용" value="' + escHtml(value) + '" style="' + INPUT + '">' +
         '<label class="doc-item-vat-wrap" style="display:flex; visibility:hidden; align-items:center; gap:5px; white-space:nowrap; margin:0; padding:0 4px; height:32px; font-size:12px; font-weight:700; color:#4E5968; cursor:pointer;">' +
-            '<input class="doc-item-vat-separate" type="checkbox" ' + (vatSeparate ? 'checked ' : '') + 'style="width:14px; height:14px; margin:0; accent-color:#3182F6;">' +
+            '<input class="doc-item-vat-separate" type="checkbox" ' + (vatSeparate ? 'checked ' : '') + 'style="width:14px; height:14px; margin:0; accent-color:var(--primary);">' +
             'VAT 별도' +
         '</label>' +
         '<button type="button" data-action="removeClosestRow" data-target=".doc-item-row" style="background:none; color:#C9CDD4; border:none; width:30px; height:30px; cursor:pointer; font-size:14px; font-weight:bold;">✕</button>';

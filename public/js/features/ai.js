@@ -16,7 +16,7 @@ async function aiRefineDoc(targetId) {
     const original = el.value.trim();
     if(!original) return uiAlert('기안 사유를 입력해주세요.');
 
-    showLoading('✨ AI가 공문서를 다듬고 있습니다 (약 5~10초 소요)');
+    showLoading('AI가 공문서를 다듬고 있습니다 (약 5~10초 소요)');
     try {
         const prompt = `당신은 아파트/상가 관리사무소의 공문서 작성 보조 AI입니다.
 아래 내용을 공문서 기안 사유에 적합한 형식으로 다듬어 주세요.

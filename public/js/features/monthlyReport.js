@@ -299,7 +299,7 @@ function renderPhotoGallery({ complaints, worklogs, maint, meetings, approvedExp
             <img src="${item.url}" data-action="openImageViewer"
                  style="width:100%; aspect-ratio:1/1; object-fit:cover; border-radius: var(--ds-radius-input); border:1px solid var(--ds-border); cursor:pointer; display:block;"
                  alt="${item.label}">
-            <span style="position:absolute; bottom:6px; left:6px; padding:2px 8px; background:rgba(15,23,42,0.72); color:#fff; font-size:11px; font-weight:600; border-radius:var(--ds-radius-pill);">${item.label}</span>
+            <span style="position:absolute; bottom:6px; left:6px; padding:2px 8px; background:rgba(15,23,42,0.72); color:#fff; font-size:12px; font-weight:600; border-radius:var(--ds-radius-pill);">${item.label}</span>
         </div>
     `);
 

@@ -110,7 +110,6 @@ registerActions({
     saveComplaint: () => comp.saveComplaint(),
     cancelComplaintEdit: () => comp.cancelComplaintEdit(),
     migrateAllLegacyComplaints: () => comp.migrateAllLegacyComplaints(),
-    filterComplaints: (el) => comp.filterComplaints(el.dataset.filter || 'all', el),
     shiftMonth: (el) => wl.shiftMonth(Number(el.dataset.delta || 0)),
     downloadExcel: () => excel.downloadExcel(),
     aiRefineDoc: (el) => ai.aiRefineDoc(el.dataset.target),
@@ -197,7 +196,6 @@ registerActions({
     editComplaint: (el) => comp.editComplaint(el.dataset.id),
     deleteComplaint: (el) => comp.deleteComplaint(el.dataset.id),
     migrateOneWorkLog: (el) => comp.migrateOneWorkLog(el.dataset.id),
-    toggleShowAllDone: () => comp.toggleShowAllDone(),
     complaintToggleDot: (el, ev) => {
         ev.stopPropagation();
         const { mode, id, next, idx } = el.dataset;
@@ -368,6 +366,9 @@ function initPreviewScaler(contentId, scalerId) {
         // 사진 등 늦게 로드되는 요소가 있으면 로드 후 한 번 더 맞춤
         doc.querySelectorAll('img').forEach(img => { if (!img.complete) img.addEventListener('load', fit, { once: true }); });
     }).observe(doc, { childList: true });
+    // 탭이 숨겨진 동안 화면 크기가 바뀌면 fit() 은 건너뛰지만(clientWidth 0), 탭에 들어올 때
+    // main.js 의 LIVE_PREVIEW[tabId]() 가 미리보기를 다시 그려 MutationObserver 가 fit() 을
+    // 태운다 — 그래서 이 resize 리스너만으로 충분하다. (2026-08-20 확인)
     window.addEventListener('resize', fit);
 }
 initPreviewScaler('docPreviewArea', 'docPreviewScaler');
@@ -427,7 +428,7 @@ function bindStaticEvents() {
     }
     bindPhotoInput('workFiles', 'work');
     bindPhotoInput('complaintFiles2', 'complaint');
-    bind('complaintSearch', 'input', () => comp.renderComplaints());
+    bindPhotoInput('todayFiles', 'today');
     bind('searchMonth', 'change', () => wl.onMonthInputChange());
     bind('logSearchInput', 'input', () => wl.renderLogsFiltered());
     bind('onlyPendingComplaints', 'change', () => wl.renderLogsFiltered());
@@ -447,24 +448,26 @@ function bindStaticEvents() {
             meet.calcAcc();
         });
     });
-    // 13b: 지출 첨부 드래그앤드롭 — 드롭 파일을 기존 파일 입력 change 경로로 흘려보냄
-    const expDz = document.getElementById('expDropZone');
-    if (expDz) {
-        const dzOn = (on) => { expDz.style.borderColor = on ? 'var(--primary)' : ''; expDz.style.background = on ? '#EFF6FF' : ''; };
-        expDz.addEventListener('dragover', (e) => { e.preventDefault(); dzOn(true); });
-        expDz.addEventListener('dragleave', () => dzOn(false));
-        expDz.addEventListener('drop', (e) => {
+    // 13b: 첨부 드래그앤드롭 — 드롭한 파일을 기존 파일 입력의 change 경로로 흘려보낸다.
+    //      지출·공문·회의록이 같은 코드를 쓴다. data-dropzone-for가 대상 input의 id다.
+    //      (예전엔 지출품의서에만 있었고 그 id가 코드에 박혀 있었다)
+    document.querySelectorAll('[data-dropzone-for]').forEach((dz) => {
+        const input = document.getElementById(dz.dataset.dropzoneFor);
+        if (!input) return;
+        const dzOn = (on) => dz.classList.toggle('on', on);
+        dz.addEventListener('dragover', (e) => { e.preventDefault(); dzOn(true); });
+        dz.addEventListener('dragleave', () => dzOn(false));
+        dz.addEventListener('drop', (e) => {
             e.preventDefault(); dzOn(false);
             const dt = new DataTransfer();
             Array.from(e.dataTransfer.files)
                 .filter(f => f.type.startsWith('image/') || f.type === 'application/pdf')
                 .forEach(f => dt.items.add(f));
             if (!dt.files.length) { dom.uiToast('이미지 또는 PDF만 첨부할 수 있습니다'); return; }
-            const input = document.getElementById('expPhotoInput');
             input.files = dt.files;
             input.dispatchEvent(new Event('change', { bubbles: true }));
         });
-    }
+    });
     bindPhotoInput('meetFiles', 'meet');
 }
 

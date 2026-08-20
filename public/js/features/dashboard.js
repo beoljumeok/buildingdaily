@@ -390,7 +390,7 @@ function renderMaintFileList() {
         }
         const displayName = name.length > 22 ? name.substring(0, 19) + '...' : name;
         return html`<div style="display:flex; align-items:center; gap:6px; padding:8px 12px; background:var(--bg); border-radius: var(--ds-radius-input); font-size:13px;">
-            <span>📄 ${displayName}</span>
+            <span>${displayName}</span>
             <button type="button" data-action="removeMaintFile" data-idx="${idx}" style="background:none; border:none; color:var(--danger); cursor:pointer; font-size:16px;">✕</button>
         </div>`;
     });
@@ -561,7 +561,7 @@ function renderMaintVendorHistory(companyName) {
                     <div style="font-size:14px; font-weight:800; color:var(--text-main); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.name || '보수 작업'}</div>
                     <div style="margin-top:4px; font-size:12px; color:var(--text-sub);">${item.date || '-'} · ${formatNumber(item.amount || 0)}원 · ${vatLabel}</div>
                 </div>
-                <span style="padding:6px 10px; border-radius:999px; background:#F2F4F6; color:#4E5968; font-size:11px; font-weight:700; white-space:nowrap;">${Array.isArray(item.beforePhotos) || Array.isArray(item.afterPhotos) ? `사진 ${(item.beforePhotos || []).length + (item.afterPhotos || []).length}장` : '사진 없음'}</span>
+                <span style="padding:6px 10px; border-radius:999px; background:#F2F4F6; color:#4E5968; font-size:12px; font-weight:700; white-space:nowrap;">${Array.isArray(item.beforePhotos) || Array.isArray(item.afterPhotos) ? `사진 ${(item.beforePhotos || []).length + (item.afterPhotos || []).length}장` : '사진 없음'}</span>
             </div>
             <div style="margin-top:8px; font-size:12px; color:#6B7684; line-height:1.5;">${reasonText}</div>
             ${item.memo ? html`<div style="margin-top:6px; font-size:12px; color:#8B95A1; line-height:1.5;">${item.memo}</div>` : ''}
@@ -721,7 +721,7 @@ function renderMaintHistoryList() {
             let name = raw;
             try { name = decodeURIComponent(raw); } catch (e) {}
             const displayName = name.length > 18 ? name.substring(0, 15) + '...' : name;
-            return html`<a href="${url}" target="_blank" style="padding:6px 10px; border-radius: var(--ds-radius-input); background:var(--ds-bg); color:var(--ds-accent); font-size:12px; font-weight:500;">📄 ${displayName}</a>`;
+            return html`<a href="${url}" target="_blank" style="padding:6px 10px; border-radius: var(--ds-radius-input); background:var(--ds-bg); color:var(--ds-accent); font-size:12px; font-weight:500;">${displayName}</a>`;
         });
         const beforeImages = beforePhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" style="width:100%; height:120px; object-fit:cover; border-radius: var(--ds-radius-input); cursor:pointer; border:1px solid var(--ds-border);">`);
         const afterImages = afterPhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" style="width:100%; height:120px; object-fit:cover; border-radius: var(--ds-radius-input); cursor:pointer; border:1px solid var(--ds-border);">`);
@@ -731,13 +731,13 @@ function renderMaintHistoryList() {
                 <div class="maint-row-date">${dateLabel}</div>
                 <div class="maint-row-info">
                     <div class="maint-row-name">${item.name || '보수 작업'}</div>
-                    <div class="maint-row-company">${companyLabel}${isAuto ? html`<span style="margin-left:6px; padding:1px 6px; border-radius: var(--ds-radius-pill); background:#EFF6FF; color:#1D4ED8; font-size:11px; font-weight:700;">결재 자동</span>` : ''}</div>
+                    <div class="maint-row-company">${companyLabel}${isAuto ? html`<span style="margin-left:6px; padding:1px 6px; border-radius: var(--ds-radius-pill); background:#EFF6FF; color:#1D4ED8; font-size:12px; font-weight:700;">결재 자동</span>` : ''}</div>
                 </div>
                 <div class="maint-row-amount">${amountLabel}</div>
                 <div class="maint-row-cat">
                     <span class="maint-row-cat-chip">${category}</span>
                     <div class="maint-row-actions">
-                        <button class="maint-row-act-btn" type="button" data-action="editMaintHistory" data-id="${item.id}" title="수정">✎</button>
+                        <button class="maint-row-act-btn" type="button" data-action="editMaintHistory" data-id="${item.id}" title="수정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>
                         <button class="maint-row-act-btn danger" type="button" data-action="deleteMaintHistory" data-id="${item.id}" title="삭제">×</button>
                     </div>
                 </div>
@@ -746,7 +746,7 @@ function renderMaintHistoryList() {
                 <div style="font-size:13px; color:var(--ds-text-sub);">
                     ${vatLabel} · ${reasonTags.length ? reasonTags.join(' · ') : '선정 이유 없음'} · 메모: ${item.memo || '없음'}
                 </div>
-                ${isAutoNeedsFill ? html`<div style="margin-top:10px; padding:10px 12px; border-radius: var(--ds-radius-input); background:#EFF6FF; color:#1D4ED8; font-size:13px; line-height:1.6;">결재가 끝난 지출품의서를 보고 자동으로 만든 항목입니다.<br>위 ✎ 버튼을 눌러 금액·업체·작업 전후 사진을 채워 주세요.</div>` : ''}
+                ${isAutoNeedsFill ? html`<div style="margin-top:10px; padding:10px 12px; border-radius: var(--ds-radius-input); background:#EFF6FF; color:#1D4ED8; font-size:13px; line-height:1.6;">결재가 끝난 지출품의서를 보고 자동으로 만든 항목입니다.<br>위 수정 버튼을 눌러 금액·업체·작업 전후 사진을 채워 주세요.</div>` : ''}
                 ${(beforePhotos.length || afterPhotos.length) ? html`<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
                     <div>
                         <div style="font-size:12px; color:var(--ds-text-muted); margin-bottom:6px;">작업 전 사진 (${beforePhotos.length}장)</div>

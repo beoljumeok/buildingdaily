@@ -219,7 +219,6 @@ function loadLegacyComplaintsAll() {
                 btn.style.display = 'none';
             }
         }
-        renderComplaints();
     }, err => console.error('레거시 민원 로드 오류:', err)));
 }
 
@@ -270,7 +269,6 @@ function loadComplaints() {
             });
             // 클라이언트 정렬: date 내림차순, date 없으면 맨 뒤
             state.complaintsData.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-            renderComplaints();
             // 통합 탭(오늘의 기록)도 리렌더
             document.dispatchEvent(new CustomEvent('record:refresh'));
             // 모아보기에도 반영
@@ -282,215 +280,6 @@ function loadComplaints() {
             console.error('민원 로드 오류:', err);
         })
     );
-}
-
-function filterComplaints(filter, btn) {
-    state.currentComplaintFilter = filter;
-    document.querySelectorAll('#tab9 .filter-btn').forEach(b => b.classList.remove('active'));
-    if (btn) btn.classList.add('active');
-    renderComplaints();
-}
-
-function renderComplaints() {
-    const container = document.getElementById('complaintListContainer');
-    if (!container) return;
-
-    const searchText = (document.getElementById('complaintSearch')?.value || '').toLowerCase().trim();
-
-    // 각 개별 건(레거시 bullet + 신규 민원)을 수집
-    const allItems = [];
-    (state.complaintsData || []).forEach(c => {
-        // 신규 민원도 content 안에 " - "로 여러 건이 묶여 있으면 분리
-        const parts = splitComplaintContent(c.content || c.title || '');
-        const finalParts = parts.length > 0 ? parts : [(c.content || c.title || '').trim()];
-        const subResolved = Array.isArray(c.subResolvedIdx) ? c.subResolvedIdx : [];
-        const parentDone = c.status === '완료';
-        finalParts.forEach((text, idx) => {
-            let itemDone;
-            if (finalParts.length === 1) {
-                itemDone = parentDone;
-            } else {
-                // 다건: subResolvedIdx 우선, 없으면 부모 status 상속
-                itemDone = subResolved.length > 0 ? subResolved.includes(idx) : parentDone;
-            }
-            allItems.push({
-                date: c.date,
-                resolvedAt: c.resolvedAt || null,
-                text: text,
-                status: itemDone ? '완료' : '처리중',
-                tags: c.tags || [],
-                memo: idx === 0 ? (c.memo || '') : '',
-                _legacy: false,
-                _id: c.id,
-                _subIdx: idx,
-                _totalSubs: finalParts.length,
-                _groupKey: 'new_' + c.id,
-            });
-        });
-    });
-    (state.legacyComplaintsAll || []).forEach(c => {
-        allItems.push({
-            date: c.date,
-            text: (c.content || c.title || '').replace(/^[-•·\s]+/, ''),
-            status: c.status,
-            tags: c.tags || [],
-            memo: '',
-            _legacy: true,
-            _realId: c._realId,
-            _itemIdx: c._itemIdx || 0,
-            _groupKey: 'legacy_' + c._realId, // 같은 workLog = 같은 카드
-        });
-    });
-
-    // 필터
-    const filtered = allItems.filter(it => {
-        if (state.currentComplaintFilter !== 'all' && it.status !== state.currentComplaintFilter) return false;
-        if (searchText) {
-            const inText = (it.text || '').toLowerCase().includes(searchText);
-            const inTags = (it.tags || []).some(t => t.toLowerCase().includes(searchText));
-            const inMemo = (it.memo || '').toLowerCase().includes(searchText);
-            if (!inText && !inTags && !inMemo) return false;
-        }
-        return true;
-    });
-
-    // 날짜별 카드 분류 기준:
-    //   - 레거시: 같은 workLog doc = 한 카드 (_groupKey 동일)
-    //   - 신규: 같은 날짜의 신규 민원들도 한 카드로 묶어서 보여줌
-    // 처리중 / 완료 기준으로 아이템 단위로 컬럼 분기
-    const buildGroups = (items) => {
-        // 먼저 날짜 기반 그룹 + 레거시는 워크로그별 그룹
-        const groups = new Map();
-        items.forEach(it => {
-            const key = it._legacy ? it._groupKey : ('new_' + it.date);
-            if (!groups.has(key)) groups.set(key, { date: it.date, _legacy: it._legacy, _realId: it._realId, items: [] });
-            groups.get(key).items.push(it);
-        });
-        return [...groups.values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    };
-
-    const pendingItems = filtered.filter(it => it.status !== '완료');
-    const doneItems   = filtered.filter(it => it.status === '완료');
-
-    // 완료 컷오프: resolvedAt(완료 처리 시각) 우선, 없으면 date(기입일) 사용
-    const today  = new Date();
-    const cutoff = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
-
-    const getResolvedDate = it => {
-        if (it.resolvedAt) {
-            return typeof it.resolvedAt.toDate === 'function'
-                ? it.resolvedAt.toDate()
-                : new Date(it.resolvedAt);
-        }
-        return it.date ? new Date(it.date) : null;
-    };
-
-    const recentDoneItems = doneItems.filter(it => {
-        const d = getResolvedDate(it);
-        return d && d >= cutoff;
-    });
-    const olderDoneItems  = doneItems.filter(it => {
-        const d = getResolvedDate(it);
-        return !d || d < cutoff;
-    });
-
-    const showAll = !!state.showAllDoneComplaints;
-    const displayedDoneItems = showAll ? doneItems : recentDoneItems;
-
-    const pendingGroups = buildGroups(pendingItems);
-    const doneGroups    = buildGroups(displayedDoneItems);
-
-    const renderCol = (groups, emptyMsg) =>
-        groups.length === 0
-            ? html`<div class="kanban-empty">${emptyMsg}</div>`
-            : groups.map(g => renderComplaintDateCard(g));
-
-    const olderCount  = olderDoneItems.length;
-    const doneFooter  = showAll
-        ? html`<button class="done-toggle-btn" data-action="toggleShowAllDone">최근만 보기 ▴</button>`
-        : (olderCount > 0
-            ? html`<button class="done-toggle-btn" data-action="toggleShowAllDone">이전 기록 더 보기 (${olderCount}건) ▾</button>`
-            : '');
-
-    const doneLabel = showAll
-        ? '완료 (전체)'
-        : html`완료 <span style="font-weight:500; font-size:12px; color:var(--text-sub);">(최근 30일)</span>`;
-
-    container.innerHTML = html`
-        <div class="kanban">
-            <div class="kanban-col kanban-pending">
-                <div class="kanban-head">
-                    <span class="kanban-title"><span class="kanban-title-dot"></span>처리중</span>
-                    <span class="kanban-count">${pendingItems.length}</span>
-                </div>
-                <div class="kanban-body">${renderCol(pendingGroups, '처리중인 민원이 없습니다.')}</div>
-            </div>
-            <div class="kanban-col kanban-done">
-                <div class="kanban-head">
-                    <span class="kanban-title"><span class="kanban-title-dot"></span>${doneLabel}</span>
-                    <span class="kanban-count">${displayedDoneItems.length}</span>
-                </div>
-                <div class="kanban-body">${renderCol(doneGroups, '완료된 민원이 없습니다.')}</div>
-                ${doneFooter}
-            </div>
-        </div>
-    `;
-}
-
-// 날짜별 카드 (업무일지 .log-item 스타일)
-function renderComplaintDateCard(group) {
-    const isLegacy = group._legacy;
-    // 카드 우상단 액션: 레거시는 이관, 신규는 첫 민원 기준 수정/삭제
-    let headerActions;
-    if (isLegacy) {
-        headerActions = html`<button class="btn-mini" data-action="migrateOneWorkLog" data-id="${group._realId}">이관</button>`;
-    } else {
-        const first = group.items[0];
-        headerActions = html`<button class="btn-mini" data-action="editComplaint" data-id="${first._id}">수정</button>
-                             <button class="btn-mini btn-mini-del" data-action="deleteComplaint" data-id="${first._id}">삭제</button>`;
-    }
-
-    const itemsHtml = group.items.map(it => {
-        const isDone = it.status === '완료';
-        const nextStatus = isDone ? '처리중' : '완료';
-        const mode = isLegacy ? 'legacy' : (it._totalSubs > 1 ? 'sub' : 'single');
-        const refId = isLegacy ? it._realId : it._id;
-        const idx = isLegacy ? it._itemIdx : it._subIdx;
-        const text = (it.text || '').replace(/\n+/g, ' ');
-        return html`
-            <div class="cl-row ${isDone ? 'cl-done' : ''}">
-                <span class="cl-dot ${isDone ? 'done' : ''}" role="checkbox" aria-checked="${isDone}" data-action="complaintToggleDot" data-mode="${mode}" data-id="${refId}" data-next="${nextStatus}" data-idx="${idx}"></span>
-                <span class="cl-text">${text}</span>
-            </div>`;
-    });
-
-    const allTags = [...new Set(group.items.flatMap(i => i.tags || []))];
-    const tagsHtml = renderTagChipsReadonly(allTags);
-    const firstMemo = group.items.find(i => i.memo)?.memo;
-    const memoBottom = firstMemo ? html`<div class="card-memo">${nl2br(firstMemo)}</div>` : '';
-
-    // 사진 렌더링: 신규 민원은 complaintsData에서, 레거시는 legacyComplaintsAll에서
-    let photos = [];
-    if (isLegacy) {
-        const leg = (state.legacyComplaintsAll || []).find(l => l._realId === group._realId);
-        photos = leg?.photos || [];
-    } else {
-        const orig = (state.complaintsData || []).find(c => c.id === group.items[0]?._id);
-        photos = orig?.photos || [];
-    }
-    const photosHtml = photos.length
-        ? html`<div class="photo-preview">${photos.map(p => html`<img src="${p}" style="width:90px;height:90px;object-fit:cover;margin-right:8px;border-radius: var(--ds-radius-card);cursor:pointer;border:1px solid var(--border);" data-action="openImageViewer">`)}</div>`
-        : '';
-
-    return html`
-        <div class="log-item card-complaint">
-            <div class="card-action-row">${headerActions}</div>
-            <div class="log-date">${group.date || ''}</div>
-            <div class="cl-lines">${itemsHtml}</div>
-            ${memoBottom}
-            ${photosHtml}
-            ${tagsHtml ? html`<div style="margin-top:10px;">${html.raw(tagsHtml)}</div>` : ''}
-        </div>`;
 }
 
 async function saveComplaint() {
@@ -613,11 +402,6 @@ function deleteComplaint(id) {
     });
 }
 
-function toggleShowAllDone() {
-    state.showAllDoneComplaints = !state.showAllDoneComplaints;
-    renderComplaints();
-}
-
 async function updateComplaintStatus(id, newStatus) {
     showLoading('상태 변경 중...');
     try {
@@ -665,4 +449,4 @@ async function toggleComplaintSubResolved(id, newStatus, subIdx) {
     } catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
 }
 
-export { splitComplaintContent, splitOnOuterDashes, renderComplaints, renderComplaintCard, renderComplaintDateCard, loadComplaints, loadLegacyComplaintsAll, toggleLegacyResolved, toggleComplaintSubResolved, migrateOneWorkLog, migrateAllLegacyComplaints, initComplaintTab, saveComplaint, editComplaint, cancelComplaintEdit, deleteComplaint, updateComplaintStatus, filterComplaints, toggleShowAllDone };
+export { splitComplaintContent, splitOnOuterDashes, renderComplaintCard, loadComplaints, loadLegacyComplaintsAll, toggleLegacyResolved, toggleComplaintSubResolved, migrateOneWorkLog, migrateAllLegacyComplaints, initComplaintTab, saveComplaint, editComplaint, cancelComplaintEdit, deleteComplaint, updateComplaintStatus };

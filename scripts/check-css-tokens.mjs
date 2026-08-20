@@ -81,4 +81,20 @@ assert.strictEqual(rawRadii.length, 0,
     `★단계로 접은 구간(3~16px)에 생px 반경이 ${rawRadii.length}곳 있다. var(--ds-radius-…) 를 쓸 것:\n  `
     + rawRadii.slice(0, 8).map((r) => `${r.px}px (약 ${r.at}행)`).join('\n  '));
 
-console.log(`check-css-tokens OK — 토큰 ${tokens.length}개 기준, 중복 생색 0곳 · 반경 4단계`);
+// ── 글자 크기 ────────────────────────────────────────────────
+// 9.5·10·10.5·11·11.5·12.5·13.5·14.5·15.5·16.5·17px … 본문 구간에만 17가지가 흩어져 있었다.
+// 반 px 차이는 개별로는 안 보이지만 화면 전체로는 "정돈이 안 됐다"만 남는다.
+// 여섯 단계(12·13·14·15·16·18)로 접었고, 그 구간의 다른 값을 다시 못 쓰게 막는다.
+// ★작은 쪽은 12px이 바닥이다 — 실사용자가 5060이라 11px 이하는 읽는 데 힘이 든다.
+//   (디자인 검토 25번 "작은 글자 + 넓은 빈 공간 → 큰 글자" 지적)
+// ★19px 이상은 안 본다 — 로그인 아트와 인쇄되는 표준일지 제목(.stdlog-title, letter-spacing
+//   .5em로 서식이 맞춰져 있다)이 섞여 있어, 나란히 놓일 일이 없는 한 번씩 쓰는 값들이다.
+const FS_STEPS = [12, 13, 14, 15, 16, 18];
+const strayFs = [...body.matchAll(/font-size:\s*([\d.]+)px/g)]
+    .map((m) => ({ px: Number(m[1]), at: body.slice(0, m.index).split('\n').length + rootBlock.split('\n').length - 1 }))
+    .filter((f) => f.px < 19 && !FS_STEPS.includes(f.px));
+assert.strictEqual(strayFs.length, 0,
+    `★본문 글자 크기가 여섯 단계(${FS_STEPS.join('·')}px)를 벗어난 곳이 ${strayFs.length}곳 있다:\n  `
+    + strayFs.slice(0, 10).map((f) => `${f.px}px (약 ${f.at}행)`).join('\n  '));
+
+console.log(`check-css-tokens OK — 토큰 ${tokens.length}개 기준, 중복 생색 0곳 · 반경 4단계 · 본문 글자 ${FS_STEPS.length}단계`);

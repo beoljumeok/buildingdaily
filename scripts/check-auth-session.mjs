@@ -96,8 +96,18 @@ const watchBody = auth.slice(auth.indexOf('function initAuthWatch'), auth.indexO
 assert.ok(/__PW_CHANGE_REQUIRED__[\s\S]{0,200}return;/.test(watchBody),
     '강제 변경 신호를 signOut 경로에서 빼내지 않는다 — 세션이 끊겨 비밀번호를 바꿀 수 없게 된다');
 
-// ⑤ 건너뛰기가 없어야 강제다
-assert.ok(/cancelBtn\.style\.display = 'none'/.test(auth), '강제 변경 모달에 취소 버튼이 살아 있다');
+// ⑤ ★불변식은 "취소 버튼이 없다"가 아니라 **"건너뛰고 앱에 들어갈 수 없다"** 이다.
+//   2026-08-20 이전엔 버튼을 숨겨서 이걸 지켰는데, 그러면 잘못 들어온 사람이 진짜로 갇힌다:
+//   자동 로그인(§4.15)이라 탭을 닫고 다시 열어도 같은 자리고, 앱에 못 들어갔으니 로그아웃
+//   버튼에도 닿지 못한다. 남는 길이 브라우저 저장소 비우기뿐이었다(실제로 파일럿 실계정으로
+//   잘못 들어가 갇혔고, 그대로 바꿨으면 소장에게 줄 임시 비밀번호가 죽었다).
+//   그래서 지금은 버튼이 '나가기'다 — 반드시 signOut 해야 하고, 그냥 닫기만 해서는 안 된다.
+const cancelWiring = /cancelBtn\.onclick = async \(\) => \{([\s\S]{0,400}?)\};/.exec(fn('openForcedPwChange'));
+assert.ok(cancelWiring, '강제 변경 모달의 나가기 버튼 배선을 못 찾았다');
+assert.ok(/auth\.signOut\(\)/.test(cancelWiring[1]),
+    '★나가기 버튼이 signOut 하지 않는다 — 닫기만 하면 비밀번호를 안 바꾸고 세션이 살아 있는 상태가 된다(건너뛰기)');
+assert.ok(!/cancelBtn\.onclick = closeModal/.test(fn('openForcedPwChange')),
+    '강제 변경 모달의 취소가 단순 닫기다 — 그건 건너뛰기다');
 
 // ⑥ 강제 변경 화면은 처음부터 '지금 비밀번호'를 묻지 않는다 (2026-08-19 실사용자 실패)
 //   제목도 안내문도 "새로 정해 주세요"인데 첫 칸만 옛 비밀번호를 요구하면 거기에 새

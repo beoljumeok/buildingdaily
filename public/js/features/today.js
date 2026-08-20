@@ -12,6 +12,7 @@ import { lineOf } from '../utils/text.js';
 import { getTodayStr, fetchWithTimeout } from '../utils/date.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText } from '../api/gemini.js';
+import { uploadPhotosToStorage, renderPhotos } from './photos.js';
 import { renderTodayChips } from './todayChips.js';
 import { refreshSiteSummary } from './summary.js';
 // main.js의 import 블록을 건드리지 않으려고 여기서 재수출한다 — data-action 등록은
@@ -285,7 +286,20 @@ function toDraft(x) {
 export async function sendTodayMsg() {
     const input = document.getElementById('todayInput');
     const text = (input.value || '').trim();
-    if (!text || state.todayBusy) return;
+    if (state.todayBusy) return;
+    // 사진만 붙이고 '적기'를 누른 경우 — 글이 없어도 그날 일지에 사진은 남긴다.
+    // (현장에서 찍고 나서 글은 나중에 쓰는 흐름이 실제로 흔하다)
+    if (!text) {
+        if (!(state.currentTodayPhotos || []).length) return;
+        try {
+            const n = await flushTodayPhotos(getTodayStr());
+            if (n) uiToast(`사진 ${n}장을 오늘 일지에 붙였어요.`);
+        } catch (e) {
+            console.error('사진 저장 실패:', e);
+            uiToast('사진을 저장하지 못했어요. 다시 눌러 주세요.', 'error');
+        }
+        return;
+    }
     input.value = '';
     autoGrow();
     state.todayMsgs.push({ role: 'user', content: text, t: timeLabel() });
@@ -473,6 +487,28 @@ async function persistInspection(date, insp) {
 // content는 손대지 않으므로 모아보기·인쇄·표준일지·엑셀 전부 무영향.
 // 사용자가 일지를 손으로 고쳐 줄이 어긋나면 meta는 그 줄에서 못 찾을 뿐이고,
 // 검색은 content 문자열 경로로 그대로 동작한다(조용한 열화 — 깨지지 않음).
+// 붙인 사진을 그 날짜 일지 문서의 workPhotos 로 올린다.
+// ★줄이 아니라 '하루' 단위다 — workPhotos 는 문서 필드고, 업무 기록 화면·표준일지가 읽는
+//   자리도 같다. 어느 줄의 사진인지까지 나누려면 스키마를 바꿔야 하는데, 소장이 하루에
+//   찍는 사진은 그날 일의 증빙이지 특정 문장의 증빙이 아니라 그럴 값어치가 없다.
+// 실패해도 글은 이미 저장된 뒤다 — 사진만 초안에 남겨 다시 시도할 수 있게 둔다.
+async function flushTodayPhotos(date) {
+    const arr = state.currentTodayPhotos || [];
+    if (!arr.length) return 0;
+    const urls = await uploadPhotosToStorage(arr, 'worklogs');
+    const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
+    if (snap.empty) {
+        await aptCol('workLogs').add({ date, content: '', workPhotos: urls, tags: [],
+            timestamp: firebase.firestore.FieldValue.serverTimestamp() });
+    } else {
+        const cur = snap.docs[0].data();
+        await snap.docs[0].ref.update({ workPhotos: [...(cur.workPhotos || []), ...urls] });
+    }
+    state.currentTodayPhotos = [];
+    renderPhotos('today');
+    return urls.length;
+}
+
 async function appendLogLines(date, items) {
     const sv = () => firebase.firestore.FieldValue.serverTimestamp();
     const joined = items.map(x => x.line).join('\n');
@@ -531,9 +567,16 @@ async function doSaveCore() {
                 }
             }
 
+            // 붙여 둔 사진도 같이 올린다. 실패해도 글 저장은 이미 끝났으므로 초안만 남긴다
+            // (여기서 throw 하면 저장된 글까지 실패로 보여 사용자가 다시 쓰게 된다).
+            let nPhoto = 0;
+            try { nPhoto = await flushTodayPhotos(getTodayStr()); }
+            catch (e) { console.error('사진 저장 실패:', e); uiToast('글은 저장했지만 사진은 못 올렸어요. 다시 눌러 주세요.', 'error'); }
+
             const nComp = drafts.filter(d => d.kind === '민원').length;
             const nLog = drafts.length - nComp;
-            const msg = [nLog && `일지 ${nLog}건`, nComp && `민원 ${nComp}건`].filter(Boolean).join(' · ');
+            const msg = [nLog && `일지 ${nLog}건`, nComp && `민원 ${nComp}건`, nPhoto && `사진 ${nPhoto}장`]
+                .filter(Boolean).join(' · ');
             state.todayDrafts = [];
             // 설비 점검은 세션 메모리 + 오늘 날짜 일지 문서에 영속(S5) — 새로고침·다음날에도 6b가 읽는다.
             // 별도 컬렉션 대신 기존 workLogs 문서 필드라 보안규칙 변경 불필요. 실패해도 세션 표시는 유지.
@@ -788,6 +831,15 @@ export function initTodayListeners() {
         renderTodayFeed();
     }, err => console.error('오늘화면 점검 오류:', err)));
 
+    // 오늘 잡혀 있는 일정(캘린더) — 법정 점검과 성격이 다르다. 점검은 '법으로 정해진 것',
+    // 일정은 '내가 잡아 둔 것'이라 둘 다 봐야 하루가 보인다. 오늘 날짜만 읽는다.
+    setSubscription('todayEvents', aptCol('events').where('date', '==', getTodayStr()).onSnapshot(snap => {
+        const items = [];
+        snap.forEach(doc => { const t = String(doc.data().text || '').trim(); if (t) items.push({ id: doc.id, text: t }); });
+        state.todayEvents = items;
+        renderTodayFeed();
+    }, err => console.error('오늘화면 일정 오류:', err)));
+
     setSubscription('todayApprovals', aptCol('approvals').limit(200).onSnapshot(snap => {
         let n = 0;
         snap.forEach(doc => {
@@ -803,87 +855,142 @@ export function renderTodayFeed() {
     const feed = document.getElementById('todayFeed');
     if (!feed) return;
 
-    const cards = [];
+    // 섹션 → 목록 → 상태. 예전엔 흰 패널 안에 흰 카드가 최대 10장이었다(카드 안의 카드).
+    // 무엇이 급한지는 상자 테두리가 아니라 점 색과 오른쪽 상태 글자가 말한다. (디자인 검토 19·25번)
+    const secs = [];
     let count = 0;
+    // 날짜는 '8/19'로 줄인다 — 여기는 최근 것만 모이는 자리라 '2026-'은 열 줄에 걸쳐
+    // 같은 글자를 되풀이할 뿐 정보가 아니다. 오른쪽 칸이 좁아지는 만큼 제목이 살아난다.
+    // 올해가 아니면 '25.12.3'으로 연도를 붙인다 — 그때는 연도가 정보다.
+    const thisYear = getTodayStr().slice(0, 4);
+    const md = (s) => {
+        const [y, m, d] = String(s || '').split('-');
+        if (!m || !d) return s || '';
+        return y === thisYear ? `${+m}/${+d}` : `${y.slice(2)}.${+m}.${+d}`;
+    };
+    // ★섹션 아이콘 — 훑을 때 무슨 묶음인지 글자를 읽기 전에 알아채라고 둔다.
+    //   이모지가 아니라 선 SVG다(앱의 다른 아이콘과 같은 결. 이모지는 OS마다 다르게 그려진다).
+    const ICON = {
+        민원: '<path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>',
+        점검: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>',
+        결재: '<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+        반복: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/>',
+        일지: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+        일정: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    };
+    // ref=참고 묶음(지금 할 일이 아님) — 배경 톤을 달리해 '할 일'과 성격을 가른다
+    const sec = (key, label, n, rows, more, ref) => html`<div class="tdy-sec${ref ? ' ref' : ''}">
+            <div class="tdy-sec-hd">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${html.raw(ICON[key] || '')}</svg>
+                ${label}${n ? html`<span class="tdy-sec-n">${n}</span>` : ''}
+            </div>
+            ${rows}${more || ''}
+        </div>`;
+    const GO = html.raw('<span class="tdy-r-go">›</span>');
 
-    // 1) 미해결 민원 (최근 3건) — 탭하면 완료 처리 (80%가 이미 해결하고 기록하는 패턴)
-    for (const c of state.todayComplaints.slice(0, 3)) {
-        count++;
-        cards.push(html`<div class="tdy-card tdy-card-tap" data-action="resolveTodayComplaint" data-id="${c.id}" data-title="${c.title}">
-            <div class="tdy-tag"><span class="tdy-dot urgent"></span>진행 중 민원 <span class="tdy-tap-hint">· 누르면 완료</span></div>
-            <div class="tdy-tt">${c.title}</div>
-            <div class="tdy-ds">${c.date ? c.date + ' 접수' : '접수일 미지정'} · ${c.status}</div>
-        </div>`);
+    // 0) 오늘 잡힌 일정 — 오늘 하루가 어떻게 생겼는지가 맨 위에 와야 한다
+    if ((state.todayEvents || []).length) {
+        const rows = state.todayEvents.map(e => {
+            count++;
+            return html`<div class="tdy-r" data-action="changeTab" data-tab="tab1">
+                <span class="tdy-dot"></span>
+                <span class="tdy-r-t">${e.text}</span>${GO}
+            </div>`;
+        });
+        secs.push(sec('일정', '오늘 일정', state.todayEvents.length, rows));
     }
-    if (state.todayComplaints.length > 3) {
-        cards.push(html`<div class="tdy-more" data-action="changeTab" data-tab="tab2">미해결 민원 ${state.todayComplaints.length}건 전체 보기</div>`);
+
+    // 1) 미해결 민원 (최근 3건)
+    // ★'완료'를 버튼으로 내놓는다. 예전엔 줄 전체가 버튼이고 안내는 섹션 제목에 한 번뿐이라,
+    //   ① 누를 수 있다는 걸 모르고 ② 알더라도 제목을 읽으려다 잘못 눌러 완료돼 버릴 수 있었다.
+    //   민원 완료는 되돌리기가 비싼 상태 변경이라 "명시적으로 누른 것"이어야 한다.
+    if (state.todayComplaints.length) {
+        const rows = state.todayComplaints.slice(0, 3).map(c => {
+            count++;
+            return html`<div class="tdy-r tdy-r-act">
+                <span class="tdy-dot urgent"></span>
+                <span class="tdy-r-body">
+                    <span class="tdy-r-t">${c.title}</span>
+                    <span class="tdy-r-sub">${c.date ? md(c.date) + ' 접수' : '접수일 미지정'}</span>
+                </span>
+                <button type="button" class="tdy-r-done" data-action="resolveTodayComplaint" data-id="${c.id}" data-title="${c.title}">완료</button>
+            </div>`;
+        });
+        const more = state.todayComplaints.length > 3
+            ? html`<div class="tdy-more" data-action="changeTab" data-tab="tab2">나머지 ${state.todayComplaints.length - 3}건 더 보기 ›</div>`
+            : '';
+        secs.push(sec('민원', '진행 중 민원', state.todayComplaints.length, rows, more));
     }
 
     // 2) 법정 점검 — 다가오는 것 2건 + 기한 지난 것
     const overdue = state.todaySafety.filter(s => diffFromToday(s.date) < 0);
     const upcoming = state.todaySafety.filter(s => diffFromToday(s.date) >= 0).slice(0, 2);
+    const safetyRows = [];
     for (const s of overdue.slice(0, 2)) {
         count++;
-        cards.push(html`<div class="tdy-card" data-action="changeTab" data-tab="tabSafety">
-            <div class="tdy-tag"><span class="tdy-dot urgent"></span>법정 점검</div>
-            <div class="tdy-tt"><span class="tdy-dday">기한 지남</span>${s.name}</div>
-            <div class="tdy-ds">${s.date}</div>
+        safetyRows.push(html`<div class="tdy-r" data-action="changeTab" data-tab="tabSafety">
+            <span class="tdy-dot urgent"></span>
+            <span class="tdy-r-t">${s.name}</span>
+            <span class="tdy-r-m urgent">기한 지남 · ${md(s.date)}</span>${GO}
         </div>`);
     }
     for (const s of upcoming) {
         const diff = diffFromToday(s.date);
         if (diff <= 30) count++;
-        cards.push(html`<div class="tdy-card" data-action="changeTab" data-tab="tabSafety">
-            <div class="tdy-tag"><span class="tdy-dot ${diff <= 7 ? 'urgent' : ''}"></span>법정 점검</div>
-            <div class="tdy-tt"><span class="tdy-dday">D-${diff}</span>${s.name}</div>
-            <div class="tdy-ds">${s.date}</div>
+        safetyRows.push(html`<div class="tdy-r" data-action="changeTab" data-tab="tabSafety">
+            <span class="tdy-dot ${diff <= 7 ? 'urgent' : ''}"></span>
+            <span class="tdy-r-t">${s.name}</span>
+            <span class="tdy-r-m ${diff <= 7 ? 'urgent' : ''}">D-${diff} · ${md(s.date)}</span>${GO}
         </div>`);
     }
+    if (safetyRows.length) secs.push(sec('점검', '법정 점검', safetyRows.length, safetyRows));
 
     // 3) 결재 대기
     if (state.todayApprovalCount > 0) {
         count++;
-        cards.push(html`<div class="tdy-card" data-action="changeTab" data-tab="tab6">
-            <div class="tdy-tag"><span class="tdy-dot"></span>결재 대기</div>
-            <div class="tdy-tt">문서 ${state.todayApprovalCount}건</div>
-            <div class="tdy-ds">누르면 전자결재함으로 이동해요</div>
-        </div>`);
+        secs.push(sec('결재', '결재 대기', 0, html`<div class="tdy-r" data-action="changeTab" data-tab="tab6">
+            <span class="tdy-dot"></span>
+            <span class="tdy-r-t">문서 ${state.todayApprovalCount}건</span>
+            <span class="tdy-r-m">전자결재함</span>${GO}
+        </div>`));
     }
 
     // 4) 몇 달째 반복되는 건 — 모아보기까지 안 들어가도 눈앞에 오게(관리단 보고·공사 근거).
     //    worklog.refreshRepeatHints가 state에 채운다(순환 import 회피). 오늘 처리할 일이 아니라
     //    참고 자료라 상단 'N건' 배지에는 넣지 않는다 — 매일 같은 게 떠서 배지가 무의미해진다.
     const HINT_AXIS = { ho: '같은 호실', part: '같은 부위', vendor: '같은 업체' };
-    for (const h of (state.repeatHints || [])) {
-        cards.push(html`<div class="tdy-card tdy-card-tap" data-action="openRepeatTimeline" data-q="${h.key}">
-            <div class="tdy-tag"><span class="tdy-dot"></span>몇 달째 반복 <span class="tdy-tap-hint">· 누르면 지난 기록</span></div>
-            <div class="tdy-tt">${h.kind === 'vendor' && !h.key.endsWith('업체') ? h.key + ' 업체' : h.key}</div>
-            <div class="tdy-ds">${HINT_AXIS[h.kind] || ''} · ${h.months}개월간 ${h.hits}건</div>
+    const hintRows = (state.repeatHints || []).map(h => html`<div class="tdy-r tdy-r-tap" data-action="openRepeatTimeline" data-q="${h.key}">
+            <span class="tdy-dot"></span>
+            <span class="tdy-r-t">${h.kind === 'vendor' && !h.key.endsWith('업체') ? h.key + ' 업체' : h.key}</span>
+            <span class="tdy-r-m">${HINT_AXIS[h.kind] || ''} · ${h.months}개월간 ${h.hits}건</span>${GO}
         </div>`);
-    }
+    // 안내 문구는 '진행 중 민원'에만 남긴다 — 거기만 누르는 순간 상태가 바뀌어서(완료 처리)
+    // 모르고 누르면 곤란하다. 나머지 줄은 눌러도 그 화면으로 넘어가는 게 전부라,
+    // 줄마다 안내를 달면 회색 글자만 늘어난다(실사용 지적).
+    if (hintRows.length) secs.push(sec('반복', '몇 달째 반복', 0, hintRows, '', true));
 
     // 5) 어제 일지 (logsData는 worklog 'logs' 구독이 채움 — 월 범위)
     const yesterday = shiftDateStr(getTodayStr(), -1);
     const ylog = (state.logsData || []).find(l => l.date === yesterday && (l.content || '').trim());
     if (ylog) {
         const n = ylog.content.trim().split('\n').filter(s => s.trim()).length;
-        cards.push(html`<div class="tdy-card" data-action="changeTab" data-tab="tab3">
-            <div class="tdy-tag"><span class="tdy-dot done"></span>어제 일지</div>
-            <div class="tdy-tt">저장돼 있어요</div>
-            <div class="tdy-ds">${yesterday} · 항목 ${n}건${(ylog.workPhotos || []).length ? ` · 사진 ${ylog.workPhotos.length}장` : ''}</div>
-        </div>`);
+        secs.push(sec('일지', '어제 일지', 0, html`<div class="tdy-r" data-action="changeTab" data-tab="tab3">
+            <span class="tdy-dot done"></span>
+            <span class="tdy-r-t">저장돼 있어요</span>
+            <span class="tdy-r-m">${md(yesterday)} · 항목 ${n}건${(ylog.workPhotos || []).length ? ` · 사진 ${ylog.workPhotos.length}장` : ''}</span>${GO}
+        </div>`));
     } else if ((state.logsData || []).length) {
         // ponytail: logsData는 worklog의 월 범위 구독이 채운다. 아직 비었으면(로그인 직후·매월 1일)
-        //   '비어 있어요'가 오탐이라 카드 자체를 생략. 정확히 하려면 어제 날짜 단건 get 추가.
-        cards.push(html`<div class="tdy-card tdy-quiet">
-            <div class="tdy-tag"><span class="tdy-dot"></span>어제 일지</div>
-            <div class="tdy-tt">아직 비어 있어요</div>
-            <div class="tdy-ds">기록 탭에서 "어제 ..."라고 말하면 채워져요</div>
-        </div>`);
+        //   '비어 있어요'가 오탐이라 줄 자체를 생략. 정확히 하려면 어제 날짜 단건 get 추가.
+        secs.push(sec('일지', '어제 일지', 0, html`<div class="tdy-r quiet">
+            <span class="tdy-dot"></span>
+            <span class="tdy-r-t">아직 비어 있어요</span>
+            <span class="tdy-r-m">기록 탭에서 "어제 …"라고 말하면 채워져요</span>
+        </div>`));
     }
 
-    if (!cards.length) cards.push(html`<div class="tdy-card tdy-quiet"><div class="tdy-tt">오늘은 챙길 일이 없어요</div></div>`);
-    feed.innerHTML = html`${cards}`;
+    if (!secs.length) secs.push(html`<div class="tdy-r quiet"><span class="tdy-r-t">오늘은 챙길 일이 없어요</span></div>`);
+    feed.innerHTML = html`${secs}`;
 
     const cnt = document.getElementById('todayFeedCount');
     if (cnt) cnt.textContent = count > 0 ? `${count}건` : '';
@@ -922,6 +1029,38 @@ async function syncElevatorCheckups() {
     }
 }
 
+// ★오늘 이미 저장된 기록을 스레드로 되살린다.
+//   state.todayMsgs 는 세션 메모리라, 아침에 세 건 적고 점심에 새로고침하면 기록은 남아 있는데
+//   화면만 텅 비었다. 소장 눈에는 "적은 게 사라졌다"로 보이고, 하루 대부분을 큰 빈 상자만
+//   보게 된다. 채팅이라 아래에서 위로 쌓이는데, 되살릴 게 없으면 영원히 안 쌓인다.
+//   ★앵커를 같이 만든다 — 그래야 되살린 줄에서도 '고치기·지우기'가 그대로 동작한다
+//     (findLogLine 이 날짜+본문으로 찾으므로 새 세션에서도 맞는다).
+//   ponytail: 오늘 것만 읽는다(일지 1문서 + 그날 민원). 과거는 '모아보기'가 할 일이다.
+async function restoreTodayThread() {
+    if (state.todayMsgs.length || state.todayDrafts.length) return;   // 이미 대화가 있으면 건드리지 않는다
+    const date = getTodayStr();
+    const [logSnap, compSnap] = await Promise.all([
+        aptCol('workLogs').where('date', '==', date).limit(1).get(),
+        aptCol('complaints').where('date', '==', date).get(),
+    ]);
+    const keys = [];
+    if (!logSnap.empty) {
+        const meta = logSnap.docs[0].data().meta;
+        const byLine = new Map((Array.isArray(meta) ? meta : []).map(m => [m.line, m.cat || '']));
+        for (const line of String(logSnap.docs[0].data().content || '').split('\n').map(s => s.trim()).filter(Boolean)) {
+            keys.push(mkAnchor({ kind: '일지', logDate: date, line, category: byLine.get(line) || '', date }).k);
+        }
+    }
+    compSnap.forEach(doc => {
+        const c = doc.data();
+        keys.push(mkAnchor({ kind: '민원', id: doc.id, line: c.content || c.title || '',
+                             category: c.category || '', date, status: c.status || '처리중' }).k);
+    });
+    if (!keys.length) return;
+    state.todayMsgs.push({ role: 'saved', head: '오늘 적어 두신 것이에요.', keys });
+    renderThread();
+}
+
 export function onTodayTabEnter() {
     const hd = document.getElementById('todayHdDate');
     if (hd) {
@@ -930,6 +1069,7 @@ export function onTodayTabEnter() {
     }
     renderTodayFeed();
     renderThread();
+    restoreTodayThread().catch(e => console.error('오늘 기록 불러오기 실패:', e));
     syncElevatorCheckups();
     refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 — '오늘' 탭 진입할 때마다 최신화
 }

@@ -11,7 +11,7 @@
     
     <!-- PWA -->
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#3182F6">
+    <meta name="theme-color" content="#2563eb">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="건물데일리">
@@ -110,8 +110,8 @@
         <div class="modal-inner">
             <div id="uiModalMsg" style="font-size: 18px; margin-bottom: 30px; line-height: 1.6; font-weight: 700; color: var(--text-main); word-break: keep-all;">내용</div>
             <div style="display: flex; gap: 10px; justify-content: center;">
-                <button id="modalCancel" data-action="closeModal" style="flex:1; background:var(--bg); color:var(--text-sub); border:none; padding:16px; border-radius: var(--ds-radius-lg); cursor:pointer; font-size:16px; font-weight:bold;">취소</button>
-                <button id="modalConfirm" style="flex:1; background:var(--primary); color:white; border:none; padding:16px; border-radius: var(--ds-radius-lg); cursor:pointer; font-size:16px; font-weight:bold;">확인</button>
+                <button id="modalCancel" data-action="closeModal">취소</button>
+                <button id="modalConfirm">확인</button>
             </div>
         </div>
     </div>
@@ -228,6 +228,10 @@
 
             <!-- 오늘 (간편 화면) — 기록·알림. 렌더/저장은 js/features/today.js -->
             <div id="tabToday" class="tab-pane active admin-only" data-ttab="record">
+                <!-- 형제 화면이 없어 이동할 곳은 없지만, 다른 탭과 같은 규격의 '현재 위치' 줄을
+                     둔다. 이게 없으면 이 탭만 콘텐츠가 53px 위에서 시작해 탭을 옮길 때마다
+                     화면이 위아래로 튄다. 다른 탭의 활성 항목과 같은 모양이다. -->
+                <div class="hub-tabs"><div class="hub-tab on" aria-current="page">오늘 적기</div></div>
                 <div class="today-seg">
                     <button type="button" class="on" data-action="setTodayTab" data-ttab="record">기록하기</button>
                     <button type="button" data-action="setTodayTab" data-ttab="notice">알림<span class="today-seg-dot" id="todayNoticeDot" style="display:none;"></span></button>
@@ -243,9 +247,18 @@
                         <div class="tdy6-stream" id="todayThread"></div>
                         <!-- 추천 입력 칩 — 누르면 입력창을 채우기만 한다(자동 전송 안 함). js/features/todayChips.js -->
                         <div class="tdy6-sugs" id="todaySuggest" style="display:none;"></div>
+                        <!-- 붙인 사진 미리보기 — 입력줄 바로 위. 저장하면 그 날짜 일지에 붙는다 -->
+                        <div id="todayPhotoPreview" class="photo-preview tdy6-photos"></div>
                         <div class="tdy6-inbar">
-                            <textarea id="todayInput" rows="2"></textarea>
-                            <button type="button" class="tdy6-send" id="todaySendBtn" data-action="sendTodayMsg">적기</button>
+                            <label for="todayFiles" class="tdy6-clip" title="사진 붙이기">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
+                            </label>
+                            <input type="file" id="todayFiles" accept="image/*,.pdf" multiple style="display:none;">
+                            <textarea id="todayInput" rows="1"></textarea>
+                            <button type="button" class="tdy6-send" id="todaySendBtn" data-action="sendTodayMsg">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                                적기
+                            </button>
                         </div>
                     </section>
                     <section class="today-panel today-not">
@@ -257,6 +270,7 @@
 
             <!-- 표준 관리일지 (6b · 읽기전용) -->
             <div id="tabStdLog" class="tab-pane admin-only">
+                <div class="hub-tabs"><div class="hub-tab on" aria-current="page">표준 관리일지</div></div>
                 <div class="stdlog-bar">
                     <button type="button" class="stdlog-back" data-action="changeTab" data-tab="tabToday">‹ 오늘 적기</button>
                     <!-- 날짜 이동 — 과거 일지도 같은 서식으로 (감사·증빙) -->
@@ -297,6 +311,7 @@
 
             <!-- 법률 상담 (8m) — 기록 입력과 확실히 다른 옷(잉크 배경). 렌더는 js/features/dispute.js -->
             <div id="tabLegal" class="tab-pane admin-only">
+                <div class="hub-tabs"><div class="hub-tab on" aria-current="page">분쟁 도우미</div></div>
                 <div id="dspPanel" class="dsp-panel dsp-page">
                     <div class="dsp-head">
                         <span class="dsp-head-title">집합건물 분쟁, 물어보세요</span>
@@ -327,6 +342,7 @@
 
             <!-- 종합 현황판 -->
             <div id="tabDash" class="tab-pane admin-only">
+                <div class="hub-tabs"><div class="hub-tab on" aria-current="page">현황판</div></div>
                 <div class="dash-header">
                     <div>
                         <h1 class="dash-title">관리소장님, 오늘도 수고 많으십니다</h1>
@@ -452,10 +468,10 @@
                     #tabMaint .maint-close-btn:hover { background: #F2F4F6; color: #191F28; }
                     #tabMaint .maint-progress-area { padding: 24px 28px 0; }
                     #tabMaint .maint-progress-track { width: 100%; height: 6px; background: #E8EEF5; border-radius: 999px; overflow: hidden; }
-                    #tabMaint .maint-progress-fill { width: 33.333%; height: 100%; background: #3182F6; transition: width 0.25s ease; }
+                    #tabMaint .maint-progress-fill { width: 33.333%; height: 100%; background: var(--primary); transition: width 0.25s ease; }
                     #tabMaint .maint-progress-meta { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; margin-top: 14px; }
                     #tabMaint .maint-step-title { font-size: 26px; font-weight: 800; color: var(--text-main); line-height: 1.2; }
-                    #tabMaint .maint-step-badge { font-size: 13px; font-weight: 800; color: #3182F6; white-space: nowrap; }
+                    #tabMaint .maint-step-badge { font-size: 13px; font-weight: 800; color: var(--primary); white-space: nowrap; }
                     #tabMaint .maint-drawer-body { flex: 1; overflow-y: auto; padding: 24px 28px 28px; }
                     #tabMaint .maint-step-panel { min-height: 0; }
                     #tabMaint .maint-field { margin-bottom: 18px; }
@@ -561,7 +577,7 @@
                                     <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:10px;">
                                         <label class="maint-field-label" for="maintAmt" style="margin:0; display:flex; align-items:center; line-height:1.2;">금액</label>
                                         <label style="display:flex; align-items:center; gap:8px; margin:0; font-size:14px; font-weight:700; line-height:1.2; color:#4E5968; cursor:pointer;">
-                                            <input type="checkbox" id="maintVatIncluded" checked style="width:16px; height:16px; accent-color:#3182F6; margin:0;">
+                                            <input type="checkbox" id="maintVatIncluded" checked style="width:16px; height:16px; accent-color:var(--primary); margin:0;">
                                             VAT 포함
                                         </label>
                                     </div>
@@ -605,7 +621,7 @@
                                     <div class="maint-photo-zone">
                                         <div class="maint-photo-zone-head">
                                             <span>작업 전 사진</span>
-                                            <label for="maintBeforePhotos" style="background:#E8F3FF; color:#3182F6; border:none; padding:8px 14px; border-radius: var(--ds-radius-card); font-size:13px; font-weight:700; cursor:pointer;">+ 사진 추가</label>
+                                            <label for="maintBeforePhotos" style="background:#E8F3FF; color:var(--primary); border:none; padding:8px 14px; border-radius: var(--ds-radius-card); font-size:13px; font-weight:700; cursor:pointer;">+ 사진 추가</label>
                                         </div>
                                         <input type="file" id="maintBeforePhotos" accept=".jpg,.jpeg,.png,.webp" multiple style="display:none;">
                                         <div id="maintBeforePhotoPreview" class="maint-photo-preview"></div>
@@ -613,7 +629,7 @@
                                     <div class="maint-photo-zone">
                                         <div class="maint-photo-zone-head">
                                             <span>작업 후 사진</span>
-                                            <label for="maintAfterPhotos" style="background:#E8F3FF; color:#3182F6; border:none; padding:8px 14px; border-radius: var(--ds-radius-card); font-size:13px; font-weight:700; cursor:pointer;">+ 사진 추가</label>
+                                            <label for="maintAfterPhotos" style="background:#E8F3FF; color:var(--primary); border:none; padding:8px 14px; border-radius: var(--ds-radius-card); font-size:13px; font-weight:700; cursor:pointer;">+ 사진 추가</label>
                                         </div>
                                         <input type="file" id="maintAfterPhotos" accept=".jpg,.jpeg,.png,.webp" multiple style="display:none;">
                                         <div id="maintAfterPhotoPreview" class="maint-photo-preview"></div>
@@ -850,11 +866,6 @@
                     </button>
                 </div>
 
-                <!-- 호환용 보조 필드 (다른 모듈이 접근하지만 새 UI에서는 노출 안 함) -->
-                <div style="display:none;">
-                    <input type="text" id="complaintSearch">
-                    <input type="checkbox" id="onlyPendingComplaints">
-                </div>
             </div>
 
             <!-- Tab 9: 민원 관리 — tab2(오늘의 기록)로 통합되어 더 이상 사용되지 않음 -->
@@ -868,15 +879,6 @@
                     <div class="hub-tab" data-action="changeTab" data-tab="tabMaint">보수 이력</div>
                 </div>
                 <div class="page-header">
-                    <div class="page-header-left">
-                        <div class="page-title-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
-                        </div>
-                        <div>
-                            <div class="page-title">월간 업무 모아보기</div>
-                            <div class="page-subtitle">업무일지와 민원 현황을 월별로 확인합니다</div>
-                        </div>
-                    </div>
                     <div class="moa-header-right">
                         <div class="month-nav">
                             <button class="month-nav-btn" data-action="shiftMonth" data-delta="-1">
@@ -900,7 +902,12 @@
 
                 <!-- 검색 + 태그 필터 -->
                 <div class="card" style="background:var(--bg);">
-                    <input type="text" id="logSearchInput" placeholder="호수·내용 검색 (예: 506호 — 지난 1년 기록이 시간순으로 나옵니다)" style="width:100%; padding:11px 14px; border-radius: var(--ds-radius-card); border:1px solid var(--border); font-size:14px; box-sizing:border-box;">
+                    <!-- 돋보기 없이 입력칸만 두면 안내문처럼 보여 "검색할 수 있다"가 안 읽힌다.
+                         로그인 화면의 .site-search 와 같은 구조를 쓴다(아이콘 + 왼쪽 여백). -->
+                    <div class="log-search">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                        <input type="text" id="logSearchInput" placeholder="호수·내용으로 검색 (예: 506호)">
+                    </div>
                     <!-- 태그 필터 숨김 — 실사용자 미사용. 되돌리려면 display:flex (인라인 style이라 hidden 속성 안 먹음 주의) -->
                     <div id="logTagFilterContainer" style="display:none; gap:6px; flex-wrap:wrap; align-items:center; min-height:24px;"></div>
                 </div>
@@ -947,17 +954,6 @@
                         <button type="button" data-action="resetDocForm" title="작성 내용 초기화" class="df-textbtn">초기화</button>
                     </div>
                 </div>
-                <div class="page-header">
-                    <div class="page-header-left">
-                        <div class="page-title-icon" style="background:#F0F7FF;">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                        </div>
-                        <div>
-                            <h2 class="page-title">기안서 / 품의서 작성</h2>
-                            <p class="page-subtitle">공문서를 작성하고 결재를 요청합니다</p>
-                        </div>
-                    </div>
-                </div>
                 <!-- 13a: 폼(좌) + 문서(우) 2단 -->
                 <div class="doc-2pane">
                 <!-- 13a 폼 — 시안 밀도(df-* 토큰). 모든 입력 id·data-action은 기존 그대로 -->
@@ -991,10 +987,10 @@
                         </div>
                         <div class="df-dashed" style="padding:8px;">
                             <div id="docTableHeader" style="display:grid; grid-template-columns:52px 1fr 1fr 1fr 30px; gap:6px; margin-bottom:4px; text-align:center;">
-                                <span style="font-size:11px; font-weight:700; color:var(--text-sub);">구분</span>
-                                <span style="font-size:11px; font-weight:700; color:var(--text-sub);">업체명/구분명</span>
-                                <span style="font-size:11px; font-weight:700; color:var(--text-sub);">금액(원)</span>
-                                <span style="font-size:11px; font-weight:700; color:var(--text-sub);">비고</span>
+                                <span style="font-size:12px; font-weight:700; color:var(--text-sub);">구분</span>
+                                <span style="font-size:12px; font-weight:700; color:var(--text-sub);">업체명/구분명</span>
+                                <span style="font-size:12px; font-weight:700; color:var(--text-sub);">금액(원)</span>
+                                <span style="font-size:12px; font-weight:700; color:var(--text-sub);">비고</span>
                                 <span></span>
                             </div>
                             <div id="docTableList" style="display:flex; flex-direction:column; gap:6px;"></div>
@@ -1007,7 +1003,15 @@
 
                     <div>
                         <div class="df-label">실제 증빙 자료 첨부 <span class="df-hint">· 문서 하단 분리 페이지에 나열</span></div>
-                        <label for="docFiles" class="df-dashed" style="display:block; cursor:pointer; margin:0;">📷 사진 및 파일 추가</label>
+                        <div class="df-dropzone" data-dropzone-for="docFiles">
+                            <div class="df-dropzone-row">
+                                <span class="df-dropzone-lead">끌어다 놓거나</span>
+                                <label for="docFiles" class="wl-photo-add" style="margin:0;">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                    파일 추가
+                                </label>
+                            </div>
+                        </div>
                         <input type="file" id="docFiles" accept="image/*,.pdf" multiple style="display:none;">
                         <div id="docPreviewPhotos" class="photo-preview"></div>
                     </div>
@@ -1051,17 +1055,6 @@
                     <!-- 13b: 초기화는 탭 줄 오른쪽 구석 (지출은 자동저장 미대상이라 표시 없음) -->
                     <button type="button" data-action="resetExpForm" title="작성 내용 초기화" class="df-textbtn" style="margin-left:auto; align-self:center;">초기화</button>
                 </div>
-                <div class="page-header">
-                    <div class="page-header-left">
-                        <div class="page-title-icon" style="background:#F0FDF4;">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2" stroke-linecap="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
-                        </div>
-                        <div>
-                            <h2 class="page-title">지출품의서 결재 요청</h2>
-                            <p class="page-subtitle">엑셀에서 작성한 지출품의서를 첨부하여 결재를 요청합니다</p>
-                        </div>
-                    </div>
-                </div>
                 <!-- 13b: 폼(좌) + 문서(우) 2단 -->
                 <div class="doc-2pane">
                 <!-- 13b 폼 — 시안 밀도(df-* 토큰). 첨부가 본문이라 드롭존을 가장 크게 -->
@@ -1075,16 +1068,16 @@
 
                     <div>
                         <div class="df-label">지출품의서 첨부 <span class="df-hint">· 이미지 또는 PDF · 엑셀 스크린샷 가능</span></div>
-                        <div id="expDropZone" style="border:1.5px dashed #C9D0DB; background:#fff; border-radius: var(--ds-radius-input); padding:34px 16px; text-align:center; transition:0.15s;">
-                            <div style="display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap;">
-                                <span style="color:var(--text-sub); font-size:13px;">끌어다 놓거나</span>
+                        <div id="expDropZone" class="df-dropzone" data-dropzone-for="expPhotoInput">
+                            <div class="df-dropzone-row">
+                                <span class="df-dropzone-lead">끌어다 놓거나</span>
                                 <label for="expPhotoInput" class="wl-photo-add" style="margin:0;">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
                                     파일 추가
                                 </label>
-                                <span id="expPhotoSize" style="color:var(--text-sub); font-size:12px; font-weight:600;"></span>
+                                <span id="expPhotoSize" class="df-dropzone-size"></span>
                             </div>
-                            <div style="color:var(--text-muted); font-size:12px; margin-top:8px;">첨부가 이 문서의 본문입니다</div>
+                            <div class="df-dropzone-cap">첨부가 이 문서의 본문입니다</div>
                         </div>
                         <input type="file" id="expPhotoInput" accept="image/*,application/pdf" multiple style="display:none;">
                         <div id="expPhotoPreview" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:8px;"></div>
@@ -1130,17 +1123,6 @@
                     <div style="margin-left:auto; align-self:center; display:flex; align-items:center; gap:10px;">
                         <span id="meetAutosaveHint" style="display:none; font-size:12px; color:var(--text-muted); white-space:nowrap;"></span>
                         <button type="button" data-action="resetMeetForm" title="작성 내용 초기화" class="df-textbtn">초기화</button>
-                    </div>
-                </div>
-                <div class="page-header">
-                    <div class="page-header-left">
-                        <div class="page-title-icon" style="background:#F5F3FF;">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="#8B5CF6" stroke-width="2" stroke-linecap="round"><path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
-                        </div>
-                        <div>
-                            <h2 class="page-title">회의 안건(회의록) 작성</h2>
-                            <p class="page-subtitle">회의 안건을 작성하고 결재를 요청합니다</p>
-                        </div>
                     </div>
                 </div>
                 <!-- 13c: 폼(좌) + 문서(우) 2단 -->
@@ -1245,7 +1227,15 @@
                     <!-- 증빙 자료 첨부 -->
                     <div>
                         <div class="df-label">실제 증빙 자료 첨부 <span class="df-hint">· 회의록 하단 분리 페이지에 나열</span></div>
-                        <label for="meetFiles" class="df-dashed" style="display:block; cursor:pointer; margin:0;">📷 사진 및 파일 추가</label>
+                        <div class="df-dropzone" data-dropzone-for="meetFiles">
+                            <div class="df-dropzone-row">
+                                <span class="df-dropzone-lead">끌어다 놓거나</span>
+                                <label for="meetFiles" class="wl-photo-add" style="margin:0;">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                    파일 추가
+                                </label>
+                            </div>
+                        </div>
                         <input type="file" id="meetFiles" accept="image/*,.pdf" multiple style="display:none;">
                         <div id="meetPreviewPhotos" class="photo-preview"></div>
                     </div>
@@ -1283,17 +1273,6 @@
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab5">회의록</div>
                     <div class="hub-tab" data-action="changeTab" data-tab="tab7">회의록 조회</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tabMonthly">월별 보고서</div>
-                </div>
-                <div class="page-header">
-                    <div class="page-header-left">
-                        <div class="page-title-icon" style="background:#F0F7FF;">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                        </div>
-                        <div>
-                            <div class="page-title" id="approvalTabTitle">전자결재함</div>
-                            <div class="page-subtitle">기안서 및 결재 문서를 조회합니다</div>
-                        </div>
-                    </div>
                 </div>
 
                 <style>
@@ -1382,17 +1361,6 @@
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab5">회의록</div>
                     <div class="hub-tab on">회의록 조회</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tabMonthly">월별 보고서</div>
-                </div>
-                <div class="page-header">
-                    <div class="page-header-left">
-                        <div class="page-title-icon" style="background:#F5F3FF;">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                        </div>
-                        <div>
-                            <div class="page-title">정기회의록 조회</div>
-                            <div class="page-subtitle">공유된 회의록을 조회합니다</div>
-                        </div>
-                    </div>
                 </div>
 
                 <style>

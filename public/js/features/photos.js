@@ -86,7 +86,7 @@ async function addPhotos(input, type) {
     else if(type === 'complaint') targetArray = state.currentComplaintPhotos;
     else if(type === 'doc') targetArray = state.currentDocPhotos;
     else if(type === 'meet') targetArray = state.currentMeetPhotos;
-    else if(type === 'exp') targetArray = state.currentExpPhotos;
+    else if(type === 'today') targetArray = state.currentTodayPhotos;
     
     for (let file of filesArr) {
         try {
@@ -155,7 +155,7 @@ async function addPhotos(input, type) {
     // 용량 체크
     const totalSize = getTotalPhotoSize(targetArray);
     if (totalSize > 700) {
-        uiAlert(`⚠️ 첨부 사진 용량이 ${totalSize}KB입니다.\n저장 시 오류가 발생할 수 있으니 사진을 줄여주세요.`);
+        uiAlert(`첨부 사진 용량이 ${totalSize}KB입니다.\n저장 시 오류가 발생할 수 있으니 사진을 줄여주세요.`);
     }
     
     renderPhotos(type);
@@ -169,7 +169,7 @@ function movePhoto(type, idx, dir) {
     else if(type === 'complaint') arr = state.currentComplaintPhotos;
     else if(type === 'doc') arr = state.currentDocPhotos;
     else if(type === 'meet') arr = state.currentMeetPhotos;
-    else if(type === 'exp') arr = state.currentExpPhotos;
+    else if(type === 'today') arr = state.currentTodayPhotos;
 
     if (idx + dir < 0 || idx + dir >= arr.length) return;
 
@@ -186,7 +186,7 @@ function getPhotoArr(type) {
     if(type === 'complaint') return state.currentComplaintPhotos;
     if(type === 'doc') return state.currentDocPhotos;
     if(type === 'meet') return state.currentMeetPhotos;
-    if(type === 'exp') return state.currentExpPhotos;
+    if(type === 'today') return state.currentTodayPhotos;
     return null;
 }
 
@@ -272,7 +272,7 @@ function renderPhotos(type) {
     else if(type === 'complaint') { container = document.getElementById('complaintPreview'); arr = state.currentComplaintPhotos; }
     else if(type === 'doc') { container = document.getElementById('docPreviewPhotos'); arr = state.currentDocPhotos; }
     else if(type === 'meet') { container = document.getElementById('meetPreviewPhotos'); arr = state.currentMeetPhotos; }
-    else if(type === 'exp') { container = document.getElementById('expPreviewPhotos'); arr = state.currentExpPhotos; }
+    else if(type === 'today') { container = document.getElementById('todayPhotoPreview'); arr = state.currentTodayPhotos; }
     if(!container) return;
 
     container.innerHTML = '';
@@ -307,7 +307,7 @@ function removePhoto(type, idx) {
     else if(type === 'complaint') { state.currentComplaintPhotos.splice(idx, 1); renderPhotos('complaint'); }
     else if(type === 'doc') { state.currentDocPhotos.splice(idx, 1); renderPhotos('doc'); }
     else if(type === 'meet') { state.currentMeetPhotos.splice(idx, 1); renderPhotos('meet'); }
-    else if(type === 'exp') { state.currentExpPhotos.splice(idx, 1); renderPhotos('exp'); }
+    else if(type === 'today') { state.currentTodayPhotos.splice(idx, 1); renderPhotos('today'); }
 }
 
 function clearPhotos(type) {
@@ -315,7 +315,7 @@ function clearPhotos(type) {
     else if(type === 'complaint') { state.currentComplaintPhotos = []; renderPhotos('complaint'); }
     else if(type === 'doc') { state.currentDocPhotos = []; renderPhotos('doc'); }
     else if(type === 'meet') { state.currentMeetPhotos = []; renderPhotos('meet'); }
-    else if(type === 'exp') { state.currentExpPhotos = []; renderPhotos('exp'); }
+    else if(type === 'today') { state.currentTodayPhotos = []; renderPhotos('today'); }
 }
 
 async function uploadFilesToStorage(filesArray, folder) {

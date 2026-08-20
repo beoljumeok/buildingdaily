@@ -147,7 +147,19 @@ function openForcedPwChange() {
 
     const cancelBtn = document.getElementById('modalCancel');
     const confirmBtn = document.getElementById('modalConfirm');
-    cancelBtn.style.display = 'none';        // 건너뛸 수 없다 — 이게 '강제'의 전부다
+    // 건너뛰기는 여전히 없다 — 비밀번호를 안 바꾸고 앱에 들어갈 길은 그대로 막혀 있다.
+    // 이 버튼은 '건너뛰기'가 아니라 '나가기'다.
+    // ★없으면 진짜로 갇힌다: 자동 로그인(§4.15)이라 탭을 닫고 다시 열어도 같은 자리로
+    //   돌아오고, 앱에 못 들어갔으니 로그아웃 버튼에도 닿지 못한다. 남는 길이 브라우저
+    //   저장소를 지우는 것뿐이었다. 실제로 남의 계정(파일럿 현장)으로 잘못 들어와
+    //   여기 갇혔고, 그대로 바꿨으면 소장에게 줄 임시 비밀번호가 죽을 뻔했다.
+    cancelBtn.style.display = 'block';
+    cancelBtn.textContent = '다른 계정으로 로그인';
+    cancelBtn.onclick = async () => {
+        closeModal();
+        forcedNeedCur = false;               // 다음 계정에 이 상태가 새지 않게
+        try { await auth.signOut(); } catch (e) { console.error('로그아웃 실패:', e); }
+    };
     confirmBtn.textContent = '변경하고 시작하기';
     confirmBtn.onclick = () => doPwChange(true);
     document.getElementById('uiModal').style.display = 'flex';
@@ -434,16 +446,12 @@ async function enterApp(user) {
         // 역할별 탭 명칭 변경
         // navMeetingText는 드로어 정기회의록 항목의 span이었고 9d에서 문서 탭바로 이동하며 제거됨 → 옵셔널
         const meetLabel = document.getElementById('navMeetingText');
-        // approvalTabTitle도 옛 page-header 안 요소라 화면 개편 중 사라질 수 있다 → 옵셔널
-        const apprTitle = document.getElementById('approvalTabTitle');
         if (state.currentUserRole === 'manager') {
             document.getElementById('navApprovalText').textContent = '문서·결재'; // 4목적지 라벨
             if (meetLabel) meetLabel.textContent = '회의록 관리';
-            if (apprTitle) apprTitle.textContent = '전자결재함';
         } else {
             document.getElementById('navApprovalText').textContent = '전자결재 수신함';
             if (meetLabel) meetLabel.textContent = '정기회의록';
-            if (apprTitle) apprTitle.textContent = '전자결재 수신함';
             // 관리단은 허브(작성 카드) 없이 결재 수신함으로 직행
             document.getElementById('navApproval').dataset.tab = 'tab6';
         }

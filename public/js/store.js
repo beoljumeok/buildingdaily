@@ -13,6 +13,8 @@ export const state = {
     currentDocPhotos: [],
     currentMeetPhotos: [],
     currentExpPhotos: [],
+    currentTodayPhotos: [],    // '오늘 적기'에서 붙인 사진 — 저장 시 그 날짜 일지의 workPhotos 로 간다
+    todayEvents: [],           // 오늘 잡힌 캘린더 일정 — '오늘 챙길 일' 맨 위 묶음
 
     editingLogId: null,
     editingMeetId: null,
@@ -20,7 +22,6 @@ export const state = {
     editingEventId: null,
 
     complaintsData: [],
-    currentComplaintFilter: 'all',
 
     legacyComplaintsAll: [],
 

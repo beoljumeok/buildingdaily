@@ -62,7 +62,7 @@ function setSanitizedHtml(elementId, html) {
 function loadApprovals() {
     const BADGE = 'padding:5px 12px; border-radius:20px; font-size:12px; font-weight:700; white-space:nowrap;';
     const CARD  = 'padding:12px 16px; background:var(--surface); border:1px solid var(--border); border-radius: var(--ds-radius-card); display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; transition:box-shadow 0.15s;';
-    const KINDBADGE = 'font-size:11px; padding:1px 7px; border-radius: var(--ds-radius-input); background:#F1F5F9; color:#64748B; white-space:nowrap;';
+    const KINDBADGE = 'font-size:12px; padding:1px 7px; border-radius: var(--ds-radius-input); background:#F1F5F9; color:#64748B; white-space:nowrap;';
 
     setSubscription('approvals', aptCol("approvals").orderBy("timestamp", "desc").limit(50).onSnapshot(snapshot => {
         state.approvalsData = [];
