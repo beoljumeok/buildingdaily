@@ -1055,15 +1055,14 @@ textarea { resize: vertical; line-height: 1.6; }
    ============================================ */
 .photo-preview { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 
-.photo-wrap { 
-    position: relative; 
-    display: flex; 
-    flex-direction: column; 
-    align-items: center; 
-    border: 1px solid var(--border); 
-    border-radius: var(--ds-radius-card); 
-    overflow: hidden; 
-    background: var(--bg); 
+.photo-wrap {
+    position: relative;
+    /* 상자 = 사진 그 자체. 예전엔 세로 flex 라 사진 아래에 조작 막대 자리가 따로 있었다 */
+    display: block; width: 100px; height: 100px;
+    border: 1px solid var(--border);
+    border-radius: var(--ds-radius-card);
+    overflow: hidden;
+    background: var(--bg);
     /* 끌어서 순서 변경(포인터 기반) — 터치가 페이지 스크롤로 새지 않게 타일 위에서만 잠근다.
        타일은 100px이라 그 밖 어디서나 평소처럼 스크롤된다. */
     touch-action: none;
@@ -1077,9 +1076,9 @@ textarea { resize: vertical; line-height: 1.6; }
     /* ★부모(.photo-wrap)의 grab 을 덮어쓰지 않는다 — 타일 전체가 이 img라, pointer로 두면
        끌어서 순서를 바꿀 수 있다는 신호가 화면에서 완전히 사라진다(실사용자 "되게 불편해").
        끌기 임계값이 8px이라 짧게 누르면 여전히 크게 보기가 열린다. */
-    cursor: grab; 
-    transition: 0.2s; 
-    border-bottom: 1px solid var(--border); 
+    cursor: grab;
+    transition: 0.2s;
+    display: block;
 }
 .photo-wrap img:hover { filter: brightness(0.9); }
 
@@ -1101,19 +1100,32 @@ textarea { resize: vertical; line-height: 1.6; }
     justify-content: center; 
 }
 
-.photo-controls { display: flex; width: 100%; }
-.photo-controls button { 
-    flex: 1; 
-    background: transparent; 
-    border: none; 
-    font-size: 12px; 
-    padding: 5px 0; 
-    cursor: pointer; 
-    color: var(--text-sub); 
-    transition: 0.2s; 
+/* ★순서 변경은 '끌기' 하나다 (2026-08-21). 예전엔 사진 아래 회색 막대에 ◀▶ 를 늘 띄웠는데,
+   한 칸씩 눌러 옮기는 건 사진 서너 장만 돼도 못 할 짓이고, 그 막대가 늘 떠 있어서
+   정작 "끌 수 있다"는 신호를 가렸다.
+   지금은 마우스를 올리면 아래쪽에 '끌어서 순서 바꾸기' 띠가 떠서 끌 수 있음을 알린다.
+   ★안내는 신호일 뿐 버튼이 아니다 — pointer-events:none 이라 끌기를 가로채지 않는다. */
+.photo-hint {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    padding: 5px 0 4px;
+    background: linear-gradient(transparent, rgba(15,23,42,0.78));
+    color: #fff; font-size: 12px; font-weight: 700; text-align: center;
+    opacity: 0; transition: opacity .15s;
+    pointer-events: none;
 }
-.photo-controls button:hover { background: var(--border); color: var(--text-main); }
-.photo-controls button:first-child { border-right: 1px solid var(--border); }
+.photo-wrap:hover .photo-hint { opacity: 1; }
+/* 끌리는 동안 — 집어 든 타일은 흐리게(스크립트가 opacity 를 직접 준다), 나머지는 자리를 비켜준다 */
+.photo-wrap.dragging { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+/* 지금 몇 번째인지 — 순서가 이 타일들의 요점이라 늘 보인다 */
+.photo-no {
+    position: absolute; top: 4px; left: 4px;
+    min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: var(--ds-radius-pill);
+    background: rgba(15,23,42,0.72); color: #fff;
+    font-size: 12px; font-weight: 800; line-height: 18px; text-align: center;
+    pointer-events: none;
+}
 
 /* ============================================
    HWP 미리보기
@@ -4478,7 +4490,10 @@ button.tdy6-st:hover { filter: brightness(0.94); }
        위가 비어 보여 줄인 것이었다. 이제 띠가 자리를 잡아 줄일 이유가 없다. */
     #tabToday.tab-pane.active { padding-top: 12px; }
     /* 사진 순서 ◀▶ — 기본 21px이라 손가락으로 못 누른다. 끌기가 어려운 손을 위한 확실한 길 */
-    .photo-controls button { padding: 12px 0; font-size: 14px; }
+    /* 터치 기기엔 hover 가 없다 — 늘 보이게. 안 그러면 폰에서 순서를 못 바꾼다 */
+    /* 터치 기기엔 hover 가 없다 — 안내를 늘 띄워 '끌면 된다'를 알린다 */
+    .photo-hint { opacity: 1; font-size: 12px; }
+    .photo-remove { width: 26px; height: 26px; font-size: 14px; }
     .today-seg { margin-bottom: 6px; }
     .today-feed { padding-top: 8px; }
     .tdy6-hd { padding: 8px 16px; }

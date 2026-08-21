@@ -234,6 +234,8 @@ function onDragMove(e) {
         if (Math.abs(e.clientX - _drag.x) < DRAG_START_PX && Math.abs(e.clientY - _drag.y) < DRAG_START_PX) return;
         _drag.moving = true;
         document.body.style.userSelect = 'none';
+        const t0 = dragTiles(_drag.type)[_drag.idx];
+        if (t0) t0.classList.add('dragging');
         _drag.raf = requestAnimationFrame(edgeScrollLoop);
     }
     e.preventDefault();   // 터치 스크롤이 끌기를 가로채지 않게
@@ -260,7 +262,7 @@ function onDragEnd() {
     document.removeEventListener('pointerup', onDragEnd);
     document.removeEventListener('pointercancel', onDragEnd);
     document.body.style.userSelect = '';
-    dragTiles(_drag.type).forEach(w => { w.style.opacity = ''; });
+    dragTiles(_drag.type).forEach(w => { w.style.opacity = ''; w.classList.remove('dragging'); });
     _drag = null;
     // 끌기 직후의 click 한 번만 삼킨다 — 안 그러면 손을 떼는 순간 사진 크게 보기가 열린다
     if (wasMoving) document.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
@@ -281,18 +283,21 @@ function renderPhotos(type) {
         wrap.className = 'photo-wrap';
         wrap.dataset.kind = type;       // elementFromPoint로 끌어놓을 자리를 찾을 때 쓴다
         wrap.dataset.idx = idx;
+        // 번호는 늘 보인다 — '순서'가 이 타일들의 요점인데, 예전엔 ◀▶ 버튼만 있고
+        // 지금 몇 번째인지는 어디에도 없었다. 화살표를 누르기 전에 순서가 먼저 보여야 한다.
         wrap.innerHTML = html`
             <img src="${src}" data-action="openImageViewer" draggable="false">
-            <button class="photo-remove" data-action="removePhoto" data-kind="${type}" data-idx="${idx}">✕</button>
-            <div class="photo-controls">
-                <button data-action="movePhoto" data-kind="${type}" data-idx="${idx}" data-delta="-1">◀</button>
-                <button data-action="movePhoto" data-kind="${type}" data-idx="${idx}" data-delta="1">▶</button>
-            </div>
+            <span class="photo-no">${idx + 1}</span>
+            <button class="photo-remove" data-action="removePhoto" data-kind="${type}" data-idx="${idx}" title="사진 빼기">✕</button>
+            <span class="photo-hint">끌어서 순서 바꾸기</span>
         `;
-        // 끌어서 순서 변경 — ◀▶ 버튼은 그대로 둔다(끌기가 어려운 손을 위한 확실한 길)
+        // 순서 변경은 '끌기' 하나다. ◀▶ 버튼은 2026-08-21 제거 —
+        // 한 칸씩 눌러 옮기는 건 사진이 서너 장만 돼도 못 할 짓이고, 버튼이 늘 떠 있어서
+        // 정작 끌 수 있다는 신호를 가렸다("방향키 하나하나 누르고 있어야 하는 건 에바").
+        // 끌기는 포인터 이벤트라 마우스·터치가 한 경로다(movePhoto 함수는 남겨 둔다 — 되돌릴 때 쓴다).
         wrap.addEventListener('pointerdown', (e) => {
             if (e.button !== undefined && e.button !== 0) return;           // 오른쪽 클릭 제외
-            if (e.target.closest('button')) return;                          // ✕·◀▶ 는 원래 동작
+            if (e.target.closest('button')) return;                          // ✕ 는 원래 동작
             _drag = { type, idx: Number(wrap.dataset.idx), x: e.clientX, y: e.clientY, lastY: e.clientY, moving: false, raf: 0, scroller: scrollParentOf(wrap) };
             document.addEventListener('pointermove', onDragMove, { passive: false });
             document.addEventListener('pointerup', onDragEnd);
