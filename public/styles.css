@@ -3781,9 +3781,12 @@ button.tdy6-st:hover { filter: brightness(0.94); }
    아이콘은 글자(15.5px)에 맞춘 17px — 더 키우면 글자가 아이콘에 딸려 보인다. */
 .tdy6-send { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; background: var(--primary); color: #fff; border: none; border-radius: var(--ds-radius-lg); padding: 0 22px; font-size: 16px; font-weight: 800; cursor: pointer; white-space: nowrap; font-family: inherit; }
 .tdy6-send svg { width: 17px; height: 17px; flex-shrink: 0; }
-/* 사진 붙이기 — 입력줄 왼쪽. 클릭 영역 44px(노안·손떨림 대비 최소치) */
+/* 사진 붙이기 — 입력줄 왼쪽. 클릭 영역 44px(노안·손떨림 대비 최소치)
+   ★margin:0 필수 — 전역 `label { margin-top:20px; margin-bottom:8px }`(855행)이 폼 라벨용으로
+     걸려 있어, 안 지우면 클립만 8px 위로 뜨고 입력바가 28px 두꺼워진다(모바일 실측). */
 .tdy6-clip {
     display: inline-flex; align-items: center; justify-content: center;
+    margin: 0;
     width: 44px; min-height: 52px; flex-shrink: 0;
     color: var(--text-sub); cursor: pointer; border-radius: var(--ds-radius-input);
 }
@@ -4411,6 +4414,10 @@ button.tdy6-st:hover { filter: brightness(0.94); }
     .today-chat, .today-feed { min-height: 0; } /* flex 안에서 내부 스크롤 허용 */
     /* 추천 입력 칩: 폭이 아주 좁으면 라벨까지 넣을 자리가 없다. 칩만 남긴다(가로 스크롤은 위 900px 블록) */
     .tdy6-sug-lbl { display: none; }
+    /* 375px 화면에서 클립(44)+적기(97)+여백이 다 먹고 정작 칠 곳이 148px 밖에 안 남았다.
+       좌우 여백과 버튼 안쪽 여백을 줄여 입력창에 32px 돌려준다(실측). */
+    .tdy6-inbar { padding: 12px 12px; }
+    .tdy6-send { padding: 0 14px; gap: 6px; }
     /* 기록 하위탭은 입력창이 우하단에 있어 분쟁 FAB와 전송버튼이 겹친다 → 기록 화면에서만 FAB 숨김
        (알림 하위탭·다른 탭에선 FAB 유지) */
     body:has(#tabToday.tab-pane.active[data-ttab="record"]) #dspFab { display: none; }
