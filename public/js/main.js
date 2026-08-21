@@ -115,6 +115,7 @@ registerActions({
     aiRefineDoc: (el) => ai.aiRefineDoc(el.dataset.target),
     addDocItem: () => docs.addDocItem(),
     addDocTableRow: () => docs.addDocTableRow(),
+    readDocQuote: () => docs.readDocQuote(),
     generateHWPDoc: () => docs.generateHWPDoc(),
     submitDoc: (el) => docs.submitDoc(el.dataset.status, el.dataset.area, el.dataset.titleId),
     printDoc: (el) => prt.printDoc(el.dataset.area),

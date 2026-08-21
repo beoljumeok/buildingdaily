@@ -4,6 +4,7 @@ import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
+import { geminiText } from '../api/gemini.js';
 
 // ============================================
 // 사진 관련
@@ -323,6 +324,37 @@ function clearPhotos(type) {
     else if(type === 'today') { state.currentTodayPhotos = []; renderPhotos('today'); }
 }
 
+// ── 사진에서 읽어오기 (견적서·영수증) ─────────────────────────
+// ★버튼을 눌렀을 때만 부른다. 사진을 붙이는 것만으로는 전송하지 않는다 —
+//   개인정보 처리방침에 그렇게 적어 두었고, 견적서에는 거래처 대표자 성명·연락처·
+//   계좌번호가 함께 찍혀 있을 수 있다.
+// ★결과는 '채워 넣기'까지다. 저장은 소장이 확인한 뒤에 한다(금액이 틀리면 손으로 치는 것만 못하다).
+// ponytail: 방금 붙인 사진(data: URL)만 읽는다. 이미 저장돼 http URL이 된 사진은
+//   Storage CORS에 기대야 해서 다루지 않는다 — 필요해지면 그때 붙일 것.
+const READ_PROMPT = `이 이미지는 건물 관리소장이 받은 견적서·영수증 사진이다.
+아래 JSON만 출력하라. 못 읽은 항목은 빈 문자열로 둔다. 추측해서 채우지 마라.
+{"vendor":"업체명","title":"공사·품목명","amount":"숫자만(쉼표 없이)","date":"YYYY-MM-DD","note":"그 밖에 적힌 참고 한 줄"}`;
+
+async function readQuoteFromPhoto(dataUrl) {
+    if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+        throw new Error('방금 붙이신 사진에서만 읽을 수 있어요. 사진을 다시 붙여 주세요.');
+    }
+    const [head, b64] = dataUrl.split(',');
+    const mimeType = (head.match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
+    // temperature 0 · json — 같은 사진이면 같은 답이 나오게(금액이 흔들리면 안 된다)
+    const raw = await geminiText({ prompt: READ_PROMPT, temperature: 0, json: true,
+                                   image: { mimeType, data: b64 } });
+    let d = {};
+    try { d = JSON.parse(raw); } catch { throw new Error('사진을 읽지 못했어요. 다시 시도해 주세요.'); }
+    if (Array.isArray(d)) d = d[0] || {};
+    const s = (v) => String(v ?? '').trim();
+    return {
+        vendor: s(d.vendor), title: s(d.title),
+        amount: s(d.amount).replace(/[^0-9]/g, ''),   // 쉼표·'원'이 남아 와도 숫자만
+        date: s(d.date), note: s(d.note),
+    };
+}
+
 async function uploadFilesToStorage(filesArray, folder) {
     if (!filesArray || filesArray.length === 0) return [];
     const timestamp = Date.now();
@@ -339,4 +371,4 @@ async function uploadFilesToStorage(filesArray, folder) {
     return urls;
 }
 
-export { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos };
+export { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos, readQuoteFromPhoto };

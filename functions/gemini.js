@@ -40,6 +40,11 @@ const ALLOWED_ORIGINS = new Set([
 const MAX_PROMPT_CHARS = 20000;
 const MAX_SYSTEM_CHARS = 4000;
 const MAX_OUTPUT_TOKENS = 8192; // Gemini 3계열은 thinking 토큰이 이 예산에서 차감됨(§4.11)
+// 사진 판독 입력 상한(base64 문자 수). 앱은 가로 800px·품질 0.7로 줄여 보내므로 보통 55~80KB다.
+// 1.5MB면 그보다 스무 배 — 원본 사진을 그대로 밀어 넣는 경로만 막고 정상 사용은 안 건드린다.
+// ★비용은 크기와 무관하다(실측: 480·800·1200px 모두 입력 1,168토큰). 상한은 요금이 아니라
+//   전송·타임아웃 방어용이다.
+const MAX_IMAGE_B64_CHARS = 1_500_000;
 // LLMjacking/폭주 방어 — 테넌트당 하루 호출 상한. 모든 단지가 GEMINI_KEY 지갑 하나를 공유하므로,
 //   한 계정이 탈취되거나 클라 버그로 폭주해도 하루 이 건수에서 끊긴다. 정상 사용(간편기록 등
 //   <20건/일)엔 여유가 크다. ponytail: uid 아닌 '테넌트' 단위 상한 — 지갑 보호가 목적이라 이 경계가
@@ -73,7 +78,7 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
     return res.status(401).json({ error: AUTH_MSG });
   }
 
-  const { prompt, system, temperature, json, maxOutputTokens, quality } = req.body || {};
+  const { prompt, system, temperature, json, maxOutputTokens, quality, image } = req.body || {};
   if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
     return res.status(400).json({ error: "내용이 비어 있습니다." });
   }
@@ -90,8 +95,24 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
   if (Number.isFinite(t)) generationConfig.temperature = Math.min(Math.max(t, 0), 2);
   if (json === true) generationConfig.responseMimeType = "application/json";
 
+  // 사진 판독('사진에서 읽어오기') — 선택값이다. 안 보내면 지금까지와 완전히 같게 동작한다.
+  // ★처리방침에 "버튼을 눌렀을 때만 전송"이라고 적었다 — 클라이언트가 자동으로 부르지 않게 할 것.
+  // ★크기 상한: base64 문자열 기준. 앱은 가로 800px·품질 0.7로 압축해 보내므로 보통 40~60KB(base64 약 55~80KB)다.
+  //   상한을 넉넉히 두되, 원본 사진을 그대로 밀어 넣는 경로는 막는다(요금·타임아웃 방어).
+  const parts = [{ text: prompt }];
+  if (image && typeof image === "object" && typeof image.data === "string") {
+    const mime = String(image.mimeType || "image/jpeg");
+    if (!/^image\/(jpeg|png|webp)$/.test(mime)) {
+      return res.status(400).json({ error: "사진 형식을 읽을 수 없습니다. 다시 찍어 주세요." });
+    }
+    if (image.data.length > MAX_IMAGE_B64_CHARS) {
+      return res.status(413).json({ error: "사진이 너무 큽니다. 다시 찍거나 더 작은 사진을 써 주세요." });
+    }
+    parts.push({ inline_data: { mime_type: mime, data: image.data } });
+  }
+
   const body = {
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    contents: [{ role: "user", parts }],
     generationConfig,
   };
   if (system && typeof system === "string" && system.trim()) {

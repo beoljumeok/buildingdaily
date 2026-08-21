@@ -4,7 +4,7 @@ import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, open
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos, readQuoteFromPhoto } from './photos.js';
 import { clearLocalStorageDraft } from './drafts.js';
 
 // ============================================
@@ -69,6 +69,42 @@ function addDocTableRow(name, amt, note, highlight) {
         '<input class="doc-tbl-note" type="text" placeholder="비고" value="' + escHtml(note) + '" style="' + TINPUT + '">' +
         '<button type="button" data-action="removeClosestRow" data-target=".doc-table-row" style="background:none; color:#C9CDD4; border:none; width:30px; height:30px; cursor:pointer; font-size:14px; font-weight:bold;">✕</button>';
     list.appendChild(row);
+}
+
+// ── 사진에서 읽어오기 (비교견적) ──────────────────────────────
+// ★버튼을 눌렀을 때만 사진이 전송된다(개인정보 처리방침). 첨부만으로는 아무 일도 안 일어난다.
+// ★읽은 값은 표에 '채워 넣기'까지다 — 저장은 소장이 확인한 뒤에 한다.
+//   견적 금액이 틀린 채로 결재가 올라가면 손으로 치는 것만 못하다.
+// 여러 장 붙였으면 각 장이 한 행이 된다(업체 3곳 비교가 이 표의 쓰임이다).
+async function readDocQuote() {
+    const photos = (state.currentDocPhotos || []).filter(p => typeof p === 'string' && p.startsWith('data:image/'));
+    if (!photos.length) {
+        uiAlert('먼저 견적서 사진을 붙여 주세요.<br><span style="color:var(--text-sub); font-size:13px;">아래 증빙 자료 첨부에서 사진을 고르시면 됩니다.</span>');
+        return;
+    }
+    const btn = document.getElementById('docReadQuoteBtn');
+    if (btn) btn.disabled = true;
+    showLoading(`사진 ${photos.length}장에서 읽는 중...`);
+    let added = 0, failed = 0;
+    try {
+        for (const p of photos) {
+            try {
+                const q = await readQuoteFromPhoto(p);
+                if (!q.vendor && !q.amount) { failed++; continue; }
+                addDocTableRow(q.vendor, q.amount ? formatNumber(q.amount) : '', q.title || q.note || '', false);
+                added++;
+                // 제목이 비어 있으면 첫 장의 공사명으로 채운다 — 소장이 다시 칠 이유가 없다
+                const titleEl = document.getElementById('docTitle');
+                if (titleEl && !titleEl.value.trim() && q.title) titleEl.value = q.title;
+            } catch (e) { console.error('사진 판독 실패:', e); failed++; }
+        }
+    } finally {
+        hideLoading();
+        if (btn) btn.disabled = false;
+    }
+    if (added) uiToast(`${added}장에서 읽어 표에 채웠어요. 금액을 확인해 주세요.`);
+    else uiAlert('사진에서 업체명·금액을 찾지 못했어요.<br><span style="color:var(--text-sub); font-size:13px;">글자가 잘 보이게 다시 찍어 주시면 됩니다.</span>');
+    if (added && failed) uiToast(`${failed}장은 읽지 못했어요.`, 'info');
 }
 
 function getDocItemsData() {
@@ -547,4 +583,4 @@ function resetDocForm() {
     });
 }
 
-export { addDocItem, addDocTableRow, getDocItemsData, getDocTableData, restoreDocItems, restoreDocTable, restoreDocFromRawData, updateDocNoPrefix, generateHWPDoc, submitDoc, updateApprovedDoc, resetDocForm };
+export { addDocItem, addDocTableRow, readDocQuote, getDocItemsData, getDocTableData, restoreDocItems, restoreDocTable, restoreDocFromRawData, updateDocNoPrefix, generateHWPDoc, submitDoc, updateApprovedDoc, resetDocForm };
