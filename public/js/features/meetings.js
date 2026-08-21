@@ -615,7 +615,7 @@ async function aiRefineMeet(targetId) {
 
 // 회의록 작성 폼 전체 초기화
 function resetMeetForm() {
-    uiConfirm('작성 중인 회의록 내용을 초기화하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:13px;">※ 자동 저장된 작성 내용도 함께 지워집니다. (결재함의 임시 저장 문서는 그대로예요)</span>', () => {
+    uiConfirm('작성 중인 회의록을 지울까요?<br><span style="color:var(--text-sub); font-size:13px;">결재함의 임시 저장 문서는 그대로 남습니다.</span>', () => {
         // 회의 유형: 기본 정기회의로
         setMeetType('regular');
 

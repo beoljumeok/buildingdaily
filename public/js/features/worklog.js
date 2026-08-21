@@ -78,7 +78,7 @@ async function saveWorkLog() {
                     content = serverContent + content.slice(loaded.length);
                     document.getElementById('logContent').value = content;
                 } else {
-                    uiConfirm('이 날짜 일지가 다른 화면(오늘 적기)에서 갱신되었습니다.<br>지금 내용으로 덮어쓰면 그 기록이 사라져서, 최신 내용을 다시 불러올게요.<br><br><span style="color:var(--text-sub); font-size:13px;">※ 쓰시던 부분은 불러온 내용 뒤에 다시 붙여 주세요.</span>', () => { checkExistingLog(); });
+                    uiConfirm('"오늘 적기"에서 이 날짜 일지가 바뀌었어요. 최신 내용을 다시 불러올게요.<br><span style="color:var(--text-sub); font-size:13px;">쓰시던 부분은 불러온 내용 뒤에 다시 붙여 주세요.</span>', () => { checkExistingLog(); });
                     return;
                 }
             }

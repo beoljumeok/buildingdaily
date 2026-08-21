@@ -387,7 +387,7 @@ function editRejectedApproval(id) {
     
     if(isApproved) {
         // 최종 승인된 문서: 재결재 없이 수정만
-        uiConfirm('승인된 문서를 수정하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:14px;">※ 결재 상태는 유지되며, 내용만 수정됩니다.</span>', async () => {
+        uiConfirm('승인된 문서를 수정하시겠습니까?<br><span style="color:var(--text-sub); font-size:13px;">결재 상태는 유지되며, 내용만 수정됩니다.</span>', async () => {
             showLoading('데이터 불러오는 중...');
             try {
                 // 수정할 문서 ID 저장
@@ -401,7 +401,7 @@ function editRejectedApproval(id) {
         });
     } else {
         // 기존 로직: 반려/임시저장 문서 수정
-        uiConfirm('문서를 수정하시겠습니까?<br><br><span style="color:var(--danger); font-size:14px;">※ 기존 문서는 삭제되며, 작성 폼으로 데이터를 불러옵니다.</span>', async () => {
+        uiConfirm('문서를 수정하시겠습니까?<br><span style="color:var(--danger); font-size:13px;">기존 문서는 삭제되며, 작성 폼으로 데이터를 불러옵니다.</span>', async () => {
             showLoading('데이터 불러오는 중...');
             try {
                 await aptCol("approvals").doc(id).delete();

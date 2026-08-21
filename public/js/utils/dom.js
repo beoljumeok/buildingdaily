@@ -100,8 +100,20 @@ function changeTab(tabId, el) {
     }
 }
 
+// ★한 줄로 끝나는 문구는 가운데, 두 줄 넘어가는 문구는 왼쪽.
+//   .modal-inner 가 text-align:center 라 긴 문장이 줄마다 양끝이 들쭉날쭉해져 읽기 어려웠다
+//   (실사용 지적). 팝업 119개 중 19개가 40자를 넘는데, 그것들만 왼쪽으로 보낸다.
+//   길이로 재는 이유: 실제 줄 수는 폭·글자확대에 따라 달라져 미리 알 수 없다. 30자면
+//   400px 팝업에서 대개 한 줄을 넘는다.
+function setModalMsg(msg) {
+    const el = document.getElementById('uiModalMsg');
+    el.innerHTML = msg;
+    const plain = (el.textContent || '').trim();
+    el.style.textAlign = (plain.length > 30 || /<br/i.test(String(msg))) ? 'left' : 'center';
+}
+
 function uiAlert(msg) {
-    document.getElementById('uiModalMsg').innerHTML = msg;
+    setModalMsg(msg);
     const cancelBtn = document.getElementById('modalCancel');
     const confirmBtn = document.getElementById('modalConfirm');
     cancelBtn.style.display = 'none';
@@ -111,7 +123,7 @@ function uiAlert(msg) {
     document.getElementById('uiModal').style.display = 'flex';
 }
 function uiConfirm(msg, callback) {
-    document.getElementById('uiModalMsg').innerHTML = msg;
+    setModalMsg(msg);
     const cancelBtn = document.getElementById('modalCancel');
     const confirmBtn = document.getElementById('modalConfirm');
     cancelBtn.style.display = 'block';

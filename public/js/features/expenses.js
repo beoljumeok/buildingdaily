@@ -165,7 +165,7 @@ async function updateApprovedExp() {
     const expNote = document.getElementById('expNote').value;
     const previewHtml = document.getElementById('expPreviewArea').innerHTML;
 
-    uiConfirm('승인된 지출품의서를 업데이트하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:14px;">※ 결재 상태(최종 승인)는 유지됩니다.</span>', async () => {
+    uiConfirm('승인된 지출품의서를 업데이트하시겠습니까?<br><span style="color:var(--text-sub); font-size:13px;">결재 상태(최종 승인)는 유지됩니다.</span>', async () => {
         showLoading('사진 업로드 중...');
         try {
             const expPhotoUrls = await uploadPhotosToStorage(state.currentExpPhotos, 'approvals/expense');

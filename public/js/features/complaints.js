@@ -230,7 +230,7 @@ async function migrateAllLegacyComplaints() {
     const itemCount = state.legacyComplaintsAll.length;
     if (docCount === 0) return uiAlert('이관할 이전 민원이 없습니다.');
 
-    uiConfirm(`이전 업무일지 ${docCount}건(총 ${itemCount}개 민원 항목)을 새 민원 시스템으로 이관하시겠습니까?<br><span style="font-size:13px; color:var(--text-sub);">불렛(-)으로 묶인 여러 민원은 각각 별도 건으로 자동 분리됩니다.</span>`, async () => {
+    uiConfirm(`옛 업무일지 ${docCount}건에서 민원 ${itemCount}건을 옮길까요?<br><span style="font-size:13px; color:var(--text-sub);">한 줄에 여러 건이 묶여 있으면 각각 나뉩니다.</span>`, async () => {
         showLoading(`0 / ${docCount} 이관 중...`);
         let success = 0;
         let totalItems = 0;

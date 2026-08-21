@@ -451,7 +451,7 @@ async function updateApprovedDoc() {
 
     const title = document.getElementById('docTitle').value || "제목 없음";
 
-    uiConfirm('승인된 문서를 업데이트하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:14px;">※ 결재 상태(최종 승인)는 유지됩니다.</span>', async () => {
+    uiConfirm('승인된 문서를 업데이트하시겠습니까?<br><span style="color:var(--text-sub); font-size:13px;">결재 상태(최종 승인)는 유지됩니다.</span>', async () => {
         showLoading('사진 업로드 중...');
         try {
             // 사진을 Storage에 업로드 (신규 Base64 → URL)
@@ -504,7 +504,7 @@ async function updateApprovedDoc() {
 
 // 작성 폼 전체 초기화 (사용자 명시 클릭 시에만)
 function resetDocForm() {
-    uiConfirm('작성 중인 기안서 내용을 초기화하시겠습니까?<br><br><span style="color:var(--text-sub); font-size:13px;">※ 자동 저장된 작성 내용도 함께 지워집니다. (결재함의 임시 저장 문서는 그대로예요)</span>', () => {
+    uiConfirm('작성 중인 공문을 지울까요?<br><span style="color:var(--text-sub); font-size:13px;">결재함의 임시 저장 문서는 그대로 남습니다.</span>', () => {
         // 기본 입력 필드
         const todayStr = getTodayStr();
         document.getElementById('docDraftDate').value   = todayStr;
