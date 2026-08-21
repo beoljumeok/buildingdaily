@@ -396,7 +396,7 @@ function submitDoc(action, areaId, titleId) {
     
     const title = document.getElementById(titleId).value || "제목 없음";
     const date = getTodayStr();
-    const msg = action === '임시저장' ? '기안 문서를 임시저장하시겠습니까?' : '관리단 결재함으로 상신하시겠습니까?';
+    const msg = action === '임시저장' ? '작성 중인 공문을 임시저장하시겠습니까?' : '관리단 결재함으로 올리시겠습니까?';
 
     uiConfirm(msg, async () => {
         showLoading('사진 업로드 중...');
@@ -428,7 +428,7 @@ function submitDoc(action, areaId, titleId) {
                 vpStatus: '대기', presStatus: '대기', rawData: rawData,
                 timestamp: firebase.firestore.FieldValue.serverTimestamp() 
             });
-            uiAlert(action === '임시저장' ? '임시저장 되었습니다.' : '결재권자에게 정상적으로 상신되었습니다.');
+            uiAlert(action === '임시저장' ? '임시저장 되었습니다.' : '결재권자에게 정상적으로 올렸습니다.');
             state.currentDocPhotos = [];
             renderPhotos('doc');
 

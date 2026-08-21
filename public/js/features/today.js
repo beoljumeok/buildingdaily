@@ -898,7 +898,6 @@ export function renderTodayFeed() {
         const rows = state.todayEvents.map(e => {
             count++;
             return html`<div class="tdy-r" data-action="changeTab" data-tab="tab1">
-                <span class="tdy-dot"></span>
                 <span class="tdy-r-t">${e.text}</span>${GO}
             </div>`;
         });
@@ -913,7 +912,6 @@ export function renderTodayFeed() {
         const rows = state.todayComplaints.slice(0, 3).map(c => {
             count++;
             return html`<div class="tdy-r tdy-r-act">
-                <span class="tdy-dot urgent"></span>
                 <span class="tdy-r-body">
                     <span class="tdy-r-t">${c.title}</span>
                     <span class="tdy-r-sub">${c.date ? md(c.date) + ' 접수' : '접수일 미지정'}</span>
@@ -934,7 +932,6 @@ export function renderTodayFeed() {
     for (const s of overdue.slice(0, 2)) {
         count++;
         safetyRows.push(html`<div class="tdy-r" data-action="changeTab" data-tab="tabSafety">
-            <span class="tdy-dot urgent"></span>
             <span class="tdy-r-t">${s.name}</span>
             <span class="tdy-r-m urgent">기한 지남 · ${md(s.date)}</span>${GO}
         </div>`);
@@ -943,7 +940,6 @@ export function renderTodayFeed() {
         const diff = diffFromToday(s.date);
         if (diff <= 30) count++;
         safetyRows.push(html`<div class="tdy-r" data-action="changeTab" data-tab="tabSafety">
-            <span class="tdy-dot ${diff <= 7 ? 'urgent' : ''}"></span>
             <span class="tdy-r-t">${s.name}</span>
             <span class="tdy-r-m ${diff <= 7 ? 'urgent' : ''}">D-${diff} · ${md(s.date)}</span>${GO}
         </div>`);
@@ -954,7 +950,6 @@ export function renderTodayFeed() {
     if (state.todayApprovalCount > 0) {
         count++;
         secs.push(sec('결재', '결재 대기', 0, html`<div class="tdy-r" data-action="changeTab" data-tab="tab6">
-            <span class="tdy-dot"></span>
             <span class="tdy-r-t">문서 ${state.todayApprovalCount}건</span>
             <span class="tdy-r-m">전자결재함</span>${GO}
         </div>`));
@@ -965,7 +960,6 @@ export function renderTodayFeed() {
     //    참고 자료라 상단 'N건' 배지에는 넣지 않는다 — 매일 같은 게 떠서 배지가 무의미해진다.
     const HINT_AXIS = { ho: '같은 호실', part: '같은 부위', vendor: '같은 업체' };
     const hintRows = (state.repeatHints || []).map(h => html`<div class="tdy-r tdy-r-tap" data-action="openRepeatTimeline" data-q="${h.key}">
-            <span class="tdy-dot"></span>
             <span class="tdy-r-t">${h.kind === 'vendor' && !h.key.endsWith('업체') ? h.key + ' 업체' : h.key}</span>
             <span class="tdy-r-m">${HINT_AXIS[h.kind] || ''} · ${h.months}개월간 ${h.hits}건</span>${GO}
         </div>`);
@@ -980,7 +974,6 @@ export function renderTodayFeed() {
     if (ylog) {
         const n = ylog.content.trim().split('\n').filter(s => s.trim()).length;
         secs.push(sec('일지', '어제 일지', 0, html`<div class="tdy-r" data-action="changeTab" data-tab="tab3">
-            <span class="tdy-dot done"></span>
             <span class="tdy-r-t">저장돼 있어요</span>
             <span class="tdy-r-m">${md(yesterday)} · 항목 ${n}건${(ylog.workPhotos || []).length ? ` · 사진 ${ylog.workPhotos.length}장` : ''}</span>${GO}
         </div>`));
@@ -988,7 +981,6 @@ export function renderTodayFeed() {
         // ponytail: logsData는 worklog의 월 범위 구독이 채운다. 아직 비었으면(로그인 직후·매월 1일)
         //   '비어 있어요'가 오탐이라 줄 자체를 생략. 정확히 하려면 어제 날짜 단건 get 추가.
         secs.push(sec('일지', '어제 일지', 0, html`<div class="tdy-r quiet">
-            <span class="tdy-dot"></span>
             <span class="tdy-r-t">아직 비어 있어요</span>
             <span class="tdy-r-m">기록 탭에서 "어제 …"라고 말하면 채워져요</span>
         </div>`));

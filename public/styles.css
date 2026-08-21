@@ -4348,12 +4348,9 @@ button.tdy6-st:hover { filter: brightness(0.94); }
 .tdy-r:hover { background: var(--ds-surface-hov); }
 .tdy-r.quiet { cursor: default; }
 .tdy-r.quiet:hover { background: transparent; }
-/* ★점은 뜻이 있을 때만 보인다. 예전엔 모든 줄에 회색 점이 있었는데, 전부 있으면
-   아무것도 가리키지 않는다. 자리는 남겨 줄을 세로로 맞추고, 색은 급한 것(빨강)과
-   끝난 것(파랑)에만 준다. */
-.tdy-dot { width: 6px; height: 6px; margin-top: 7px; border-radius: 50%; background: transparent; flex-shrink: 0; }
-.tdy-dot.urgent { background: var(--danger); }
-.tdy-dot.done { background: var(--primary); }
+/* ★상태 점(불릿)을 없앴다 — 색으로 급한 것을 알리려면 "빨강 = 급함"을 외워야 한다.
+   외워야 하는 신호는 63세 소장에게 신호가 아니다. 급한 것은 오른쪽 상태 글자가
+   말로 한다("기한 지남", "D-4"). 점은 되살리지 말 것. */
 .tdy-r-t {
     flex: 1; min-width: 0;
     font-size: 15px; font-weight: 700; color: var(--text-main);

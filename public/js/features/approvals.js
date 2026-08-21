@@ -409,7 +409,7 @@ function editRejectedApproval(id) {
                 restoreApprovalForm(doc);
 
                 document.getElementById('approvalViewArea').style.display = 'none';
-                uiAlert('데이터를 성공적으로 불러왔습니다. 내용을 변경한 뒤 다시 상신해 주십시오.');
+                uiAlert('데이터를 성공적으로 불러왔습니다. 내용을 변경한 뒤 다시 올려 주십시오.');
             } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
         });
     }
@@ -418,9 +418,9 @@ function editRejectedApproval(id) {
 function updateApprovalStatus(id, actionType) {
     const msg = actionType === '승인' ? '이 문서를 승인하시겠습니까?'
               : actionType === '반려' ? '이 문서를 반려하시겠습니까?'
-              : actionType === '대기' ? '이 문서를 결재 상신하시겠습니까?'
+              : actionType === '대기' ? '이 문서를 결재 올리시겠습니까?'
               // M2: 상신 취소 = 삭제가 아니라 임시 저장함으로 복귀 (버튼 라벨이 약속하는 동작)
-              : actionType === '임시저장' ? '상신을 취소하고 임시 저장함으로 되돌릴까요?<br><span style="color:var(--text-sub); font-size:13px;">문서는 삭제되지 않으며, 이미 진행된 결재 표시는 초기화됩니다.</span>'
+              : actionType === '임시저장' ? '결재 올린 것을 취소하고 임시 저장함으로 되돌릴까요?<br><span style="color:var(--text-sub); font-size:13px;">문서는 삭제되지 않으며, 이미 진행된 결재 표시는 초기화됩니다.</span>'
               : `이 문서를 [${actionType}] 처리하시겠습니까?`;
     uiConfirm(msg, async () => {
         showLoading('처리 중...');
@@ -460,7 +460,7 @@ function updateApprovalStatus(id, actionType) {
                 transaction.update(docRef, updateObj);
             });
             
-            uiAlert(actionType === '임시저장' ? '상신을 취소했습니다. 임시 저장함에 있습니다.' : '결재가 정상 처리되었습니다.');
+            uiAlert(actionType === '임시저장' ? '결재 올린 것을 취소했습니다. 임시 저장함에 있습니다.' : '결재가 정상 처리되었습니다.');
             document.getElementById('approvalViewArea').style.display = 'none';
             // 본사 관제뷰 캐시 갱신 — officer(role:'officer')가 승인/반려한 경우는 규칙상 쓰기 권한이 없어
             // permission-denied로 조용히 실패한다(무중단 원칙). 다음에 소장이 뭐라도 저장할 때 다시 맞춰진다.

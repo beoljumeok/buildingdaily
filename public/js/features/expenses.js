@@ -207,7 +207,7 @@ function submitExpDoc(status) {
     // 저장 직전 최신 입력·사진으로 문서 본문을 다시 생성 (미리보기 후 사진을 추가해도 누락 방지)
     if (!previewExpDoc()) return;
     // M3: 공문과 같은 보호 수준 — 확인 없이 즉시 상신되던 비일관 해소
-    const msg = status === '임시저장' ? '지출품의서를 임시저장하시겠습니까?' : '관리단 결재함으로 상신하시겠습니까?';
+    const msg = status === '임시저장' ? '지출품의서를 임시저장하시겠습니까?' : '관리단 결재함으로 올리시겠습니까?';
     uiConfirm(msg, () => doSubmitExpDoc(status));
 }
 
@@ -232,7 +232,7 @@ async function doSubmitExpDoc(status) {
             }
         }
         
-        showLoading(status === '임시저장' ? '임시 저장 중...' : '결재 상신 중...');
+        showLoading(status === '임시저장' ? '임시 저장 중...' : '결재 올리는 중...');
 
         // 승인됐던 지출품의서를 수정하여 재상신하는 경우: 원본을 in-place 업데이트 (중복 생성 방지)
         // 단, '임시저장' 클릭으로는 승인본을 덮어쓰지 않음 (결재 상태 손실 방지)
@@ -287,7 +287,7 @@ async function doSubmitExpDoc(status) {
         const updExpBtn = document.getElementById('updateApprovedExpBtn');
         if (updExpBtn) updExpBtn.style.display = 'none';
 
-        uiAlert(status === '임시저장' ? '임시 저장되었습니다.' : '결재 상신이 완료되었습니다.');
+        uiAlert(status === '임시저장' ? '임시 저장되었습니다.' : '결재를 올렸습니다.');
     } catch(err) {
         uiAlert('오류 발생: ' + err.message);
     } finally {
