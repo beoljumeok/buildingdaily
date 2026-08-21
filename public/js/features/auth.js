@@ -80,6 +80,47 @@ function pwField(id, label) {
         </div>`;
 }
 
+// ── 카톡 연결 ────────────────────────────────────────────────
+// 앱에서 6자리를 받아 카톡 채널에 그 숫자만 보내면 이어진다. 이후 카톡에 적는 한 줄이
+// 그날 업무일지로 들어간다(스킬 서버 = functions/kakao.js).
+// ★코드는 10분·1회용이다 — "지금 내 폰에서 한 번 잇는" 용도라 살아 있을 이유가 없다.
+const KAKAO_LINK_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/issueKakaoLinkCode';
+
+async function openKakaoLink() {
+    showLoading('연결 번호를 받는 중...');
+    let data;
+    try {
+        const token = await auth.currentUser.getIdToken();
+        const res = await fetch(KAKAO_LINK_FN, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+        data = await res.json();
+        if (!res.ok || !data.code) throw new Error(data.error || '발급 실패');
+    } catch (e) {
+        hideLoading();
+        console.error('카톡 연결코드 발급 실패:', e);
+        uiAlert('연결 번호를 받지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+        return;
+    }
+    hideLoading();
+    document.getElementById('uiModalMsg').innerHTML = html`
+        <div style="font-size:19px; font-weight:800; margin-bottom:10px;">카톡으로 적기</div>
+        <div style="font-size:14px; color:#64748B; line-height:1.7; text-align:left; margin-bottom:14px;">
+            카카오톡에서 <b>건물데일리</b> 채널을 친구 추가한 뒤,<br>
+            아래 숫자를 그대로 보내 주세요.
+        </div>
+        <div style="font-size:34px; font-weight:900; letter-spacing:.18em; color:var(--primary);
+                    background:var(--primary-bg); border-radius: var(--ds-radius-card); padding:14px 0; margin-bottom:12px;">${data.code}</div>
+        <div style="font-size:13px; color:var(--text-sub); line-height:1.7; text-align:left;">
+            ${data.expiresInMin}분 안에 보내 주세요. 한 번만 쓸 수 있습니다.<br>
+            연결하면 카톡에 적은 한 줄이 그날 업무일지에 들어갑니다.
+        </div>`;
+    const cancelBtn = document.getElementById('modalCancel');
+    const confirmBtn = document.getElementById('modalConfirm');
+    cancelBtn.style.display = 'none';
+    confirmBtn.textContent = '닫기';
+    confirmBtn.onclick = closeModal;
+    document.getElementById('uiModal').style.display = 'flex';
+}
+
 function openPwChange() {
     document.getElementById('uiModalMsg').innerHTML = html`
         <div style="font-size:19px; font-weight:800; margin-bottom:16px;">비밀번호 변경</div>
@@ -506,4 +547,4 @@ function doLogout() {
     });
 }
 
-export { doLogin, doLogout, loginPickCard, loginToggleEye, loginUseCustomEmail, openPwChange, validatePwChange, initAuthWatch };
+export { doLogin, doLogout, loginPickCard, loginToggleEye, loginUseCustomEmail, openPwChange, validatePwChange, initAuthWatch, openKakaoLink};

@@ -89,6 +89,7 @@ registerActions({
     toggleSidebar: () => dom.toggleSidebar(),
     doLogout: () => authMod.doLogout(),
     openPwChange: () => authMod.openPwChange(),
+    openKakaoLink: () => authMod.openKakaoLink(),
     addSafetyCheck: () => dash.addSafetyCheck(),
     addMaintHistory: () => dash.addMaintHistory(),
     openMaintWizard: () => dash.openMaintWizard(),

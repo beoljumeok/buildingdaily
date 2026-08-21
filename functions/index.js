@@ -701,6 +701,10 @@ exports.resetUserPassword = require("./bulk").resetUserPassword;
 //   confirm 없이 부르면 목록만 세어 보여 준다. 되돌릴 수 없으니 반드시 먼저 그렇게 볼 것.
 exports.purgeApartment = require("./purge").purgeApartment;
 
+// 카카오톡 챗봇 — 스킬 서버(웹훅) + 앱에서 쓰는 연결코드 발급
+exports.kakaoSkill = require("./kakao").kakaoSkill;
+exports.issueKakaoLinkCode = require("./kakao").issueKakaoLinkCode;
+
 /**
  * 기존 계정에 '최초 로그인 시 비밀번호 변경' 플래그를 붙인다 (관리자 전용).
  *
