@@ -395,7 +395,9 @@ function generateHWPDoc() {
                 </tr>
             </table>
 
-            <div style="padding: 20px 30px 20px 30px; line-height: 1.8; font-size: 15px;">
+            <!-- padding-bottom 60mm = 바닥에 앉은 맺음(첨부서류+발신명의)이 차지할 자리.
+                 본문이 길어져도 그 위를 침범하지 않는다. -->
+            <div style="padding: 20px 30px 60mm 30px; line-height: 1.8; font-size: 15px;">
                 <div>${purpose}</div>
                 <div style="margin-top: 26px;">
                     <div style="text-align:center; font-weight:bold; font-size: 15px; margin-bottom: 20px;">- 아 &nbsp;&nbsp;&nbsp;&nbsp; 래 -</div>
@@ -404,12 +406,19 @@ function generateHWPDoc() {
                     </div>
                     ${tableHtml ? `<div style="border-top: 1px solid #000; border-bottom: 1px solid #000; margin-top: 15px; margin-bottom: 0;">${tableHtml}</div>` : ''}
                 </div>
-                <div style="margin-top: 34px;">
-                    <div style="font-weight:bold; font-size: 15px; text-align: left; margin-bottom: 20px;">
-                        # 첨부서류 : <br> ${formattedAttach}
-                    </div>
-                    <div style="text-align: right; font-size: 15px; font-weight: bold; letter-spacing: 2px;">${escHtml(getAptName())} 관리사무소</div>
+            </div>
+            <!-- 맺음(첨부서류 + 발신명의) — 종이 아래쪽에 붙는다.
+                 ★바깥 상자가 position:relative + min-height:277mm 라 absolute 로 바닥에 앉힌다.
+                   흐름에 두면 본문이 짧을 때 위쪽에 붙고 아래가 통째로 비어, 공문서 꼴이 아니다.
+                 ★flex(margin-top:auto)로 밀지 않는다 — 인쇄 시 페이지 분할이 안 돼 넘치는 내용이
+                   다음 장으로 못 넘어가고 잘린다(§4.9, 회의록에서 겪은 그 문제).
+                 ★본문 쪽에 padding-bottom 으로 이만큼 자리를 비워 둔다 — 안 그러면 긴 공문에서
+                   본문 글자 위에 맺음이 겹쳐 인쇄된다. -->
+            <div style="position: absolute; left: 30px; right: 30px; bottom: 24mm;">
+                <div style="font-weight:bold; font-size: 15px; text-align: left; margin-bottom: 22px;">
+                    # 첨부서류 : <br> ${formattedAttach}
                 </div>
+                <div style="text-align: right; font-size: 15px; font-weight: bold; letter-spacing: 2px;">${escHtml(getAptName())} 관리사무소</div>
             </div>
         </div>
         ${attachedImagesHtml}
