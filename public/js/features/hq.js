@@ -6,6 +6,7 @@
 // ============================================
 import { state } from '../store.js';
 import { html, nl2br } from '../utils/dom.js';
+import { dateKo } from '../utils/date.js';
 import { fetchHqSites, fetchHqSiteData } from '../api/hq.js';
 import { DEMO_ORG, demoSites, demoSiteData } from './hq-demo.js';
 import { classifySummary } from './hqJudge.js';
@@ -168,7 +169,7 @@ export function renderHq() {
         } else if (isLog) {
             body = c.logGroups.length ? html`${c.logGroups.map(g => html`
                 <div class="hq-grp">
-                    <span class="hq-grp-date">${g.date}</span>
+                    <span class="hq-grp-date">${dateKo(g.date)}</span>
                     <span class="hq-grp-cnt">${g.items.length}건${g.photoLabel ? ' · ' + g.photoLabel : ''}</span>
                     <span class="hq-grp-line"></span>
                 </div>
@@ -177,7 +178,7 @@ export function renderHq() {
         } else {
             body = c.complaints.length ? html`${c.complaints.map(m => html`
                 <div class="hq-comp">
-                    <div class="hq-comp-date">${m.date}</div>
+                    <div class="hq-comp-date">${dateKo(m.date)}</div>
                     <div class="hq-comp-main">
                         <div class="hq-comp-text">${nl2br(m.content)}</div>
                         <div class="hq-comp-foot">
@@ -223,9 +224,11 @@ export function renderHq() {
 
     const nActive = sites.filter(s => s.todayLogLines > 0).length;
     const nNewComp = sites.reduce((a, s) => a + (s.todayComplaints || 0), 0);
-    const summary = (nActive || nNewComp)
-        ? `오늘 ${nActive}개 현장에서 업무일지가 올라왔고, 새 민원 ${nNewComp}건이 접수됐어요.`
-        : '아직 오늘 올라온 기록이 없어요.';
+    // 있는 것만 말한다 — 예전엔 일지가 0이어도 "0개 현장에서 업무일지가 올라왔고"가 나왔다.
+    const sumParts = [];
+    if (nActive)  sumParts.push(`${nActive}개 현장에서 기록`);
+    if (nNewComp) sumParts.push(`새 민원 ${nNewComp}건`);
+    const summary = sumParts.length ? '오늘 ' + sumParts.join(' · ') : '아직 오늘 올라온 기록이 없어요.';
 
     // 위험·주의만 상단에 — 60개를 다 보는 화면이 아니라 오늘 볼 5개만 보는 화면.
     // 위험 먼저, 그 다음 주의, 같은 등급이면 이름순.
@@ -241,11 +244,21 @@ export function renderHq() {
         .filter(s => s.todayLogLines > 0 || s.todayComplaints > 0)
         .map(s => ({ ...s, summary: [
             s.todayLogLines ? `업무일지 ${s.todayLogLines}건` : '',
-            s.todayComplaints ? `새 민원 ${s.todayComplaints}건` : '',
+            // 건수만으로는 "오늘 뭐 있었나"를 알 수 없어 현장을 다 눌러 봐야 했다 — 제목을 붙인다.
+            // ★제목뿐이다(본문 금지). 두 건 넘으면 첫 건 + "외 N건".
+            s.todayComplaints
+                ? (s.todayComplaintTitles && s.todayComplaintTitles.length
+                    ? `새 민원 — ${s.todayComplaintTitles[0]}` +
+                      (s.todayComplaints > 1 ? ` 외 ${s.todayComplaints - 1}건` : '')
+                    : `새 민원 ${s.todayComplaints}건`)
+                : '',
         ].filter(Boolean).join(' · ') }));
     const feed = feedAll.slice(0, 12);
     const feedMore = feedAll.length - 12;
 
+    // 유형(상가/오피스텔/…)은 '구분'일 때만 값이 있다. 보이는 카드가 전부 같은 유형이면
+    // 다섯 줄에 같은 글자가 반복될 뿐이라 감춘다(2026-08-22).
+    const showType = new Set(attention.map(s => s.type).filter(Boolean)).size > 1;
     const attnCards = attention.map(s => html`<div class="hq-card" data-action="openHqSite" data-apt-id="${s.aptId}">
         <div class="hq-card-top">
             <span class="hq-card-title">
@@ -254,7 +267,7 @@ export function renderHq() {
             </span>
             <span class="hq-arr">›</span>
         </div>
-        ${s.type ? html`<div class="hq-card-type">${s.type}</div>` : ''}
+        ${showType && s.type ? html`<div class="hq-card-type">${s.type}</div>` : ''}
         <div class="hq-card-note">${s.judge.reasons.join(' · ')}</div>
     </div>`);
 

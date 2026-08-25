@@ -134,7 +134,17 @@ function uiConfirm(msg, callback) {
     document.getElementById('uiModal').style.display = 'flex';
 }
 function closeModal() { document.getElementById('uiModal').style.display = 'none'; }
-function showLoading(msg) { document.getElementById('loadingMsg').innerText = msg; document.getElementById('loadingOverlay').style.display = 'flex'; }
+// sub = 아랫줄 보조 문구. 긴 안내("약 5~10초 걸립니다")를 본문에 붙이면
+//   ① #loadingMsg::after 의 점 애니메이션이 괄호 뒤에 찍히고
+//   ② 부차 정보가 17px 굵은 글씨의 무게를 갖는다.
+// ★안 넘기면 기본값으로 되돌린다 — 안 그러면 앞 화면의 보조 문구가 다음 로딩에 남는다
+//   (uiAlert/uiConfirm 이 버튼 라벨을 매번 리셋하는 것과 같은 이유, §4.3).
+function showLoading(msg, sub) {
+    document.getElementById('loadingMsg').innerText = msg;
+    const s = document.getElementById('loadingSub');
+    if (s) s.innerText = sub || '잠시만 기다려 주세요';
+    document.getElementById('loadingOverlay').style.display = 'flex';
+}
 function hideLoading() { document.getElementById('loadingOverlay').style.display = 'none'; }
 
 function openImageViewer(src) { document.getElementById('viewerImage').src = src; document.getElementById('imageViewerModal').style.display = 'flex'; }

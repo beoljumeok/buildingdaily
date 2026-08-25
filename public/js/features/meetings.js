@@ -1,10 +1,10 @@
 import { state } from '../store.js';
 import { db, auth, storage, aptCol, getAptName } from '../api/firebase.js';
 import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, dateKo } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { clearLocalStorageDraft } from './drafts.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText } from '../api/gemini.js';
@@ -75,7 +75,7 @@ async function loadWorklogsToReport() {
         };
         if (ta.value.trim()) uiConfirm('전월 업무보고에 이미 내용이 있습니다. 덮어쓸까요?', put);
         else put();
-    } catch (e) { uiAlert('일지를 불러오지 못했습니다: ' + e.message); } finally { hideLoading(); }
+    } catch (e) { uiAlert('일지를 불러오지 못했습니다: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
 
 // 전월 회의록의 누적(합계)을 이월 — 이월된 칸은 calcAcc가 '이월 + 당월 발생액'으로 자동 합산.
@@ -115,7 +115,7 @@ async function loadPrevAccCarry() {
         });
         calcAcc();
         uiAlert(`${prevMonthNum}월 누적액을 이월했습니다. 당월 발생액만 채우면 됩니다.`);
-    } catch (e) { uiAlert('이월하지 못했습니다: ' + e.message); } finally { hideLoading(); }
+    } catch (e) { uiAlert('이월하지 못했습니다: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
 
 // 저장 버튼 라벨 전환 — 공유된(기존) 회의록 수정 중이면 '수정 저장'으로
@@ -462,7 +462,7 @@ function submitMeeting(action) {
             state.currentMeetPhotos = [];
             renderPhotos('meet');
             setMeetSaveLabel(false);
-        } catch (err) { uiAlert('오류가 발생했습니다: ' + err.message); } finally { hideLoading(); }
+        } catch (err) { uiAlert('오류가 발생했습니다: ' + escHtml(err.message)); } finally { hideLoading(); }
     });
 }
 
@@ -493,9 +493,9 @@ function loadMeetings() {
                         <div style="${html.raw(CARD)}" data-action="viewApproval" data-id="${data.id}" data-type="meeting" class="card-hover-shadow">
                             <div>
                                 <div style="font-weight:700; font-size:14px; color:var(--text-main); min-width:0; overflow-wrap:anywhere;">${data.title}</div>
-                                <div style="font-size:12px; color:var(--text-sub); margin-top:3px;">${data.date}</div>
+                                <div style="font-size:12px; color:var(--text-sub); margin-top:3px;">${dateKo(data.date)}</div>
                             </div>
-                            <span style="${html.raw(BADGE)} background:#F1F5F9; color:#64748B;">임시저장</span>
+                            <span style="${html.raw(BADGE)} background:#F1F5F9; color: var(--text-muted);">임시저장</span>
                         </div>`);
                 }
             } else {
@@ -503,9 +503,9 @@ function loadMeetings() {
                     <div style="${html.raw(CARD)}" data-action="viewApproval" data-id="${data.id}" data-type="meeting" class="card-hover-shadow">
                         <div>
                             <div style="font-weight:700; font-size:14px; color:var(--text-main); min-width:0; overflow-wrap:anywhere;">${data.title}</div>
-                            <div style="font-size:12px; color:var(--text-sub); margin-top:4px;">${data.date}</div>
+                            <div style="font-size:12px; color:var(--text-sub); margin-top:4px;">${dateKo(data.date)}</div>
                         </div>
-                        <span style="${html.raw(BADGE)} background:#F1F5F9; color:#64748B;">공유됨</span>
+                        <span style="${html.raw(BADGE)} background:#F1F5F9; color: var(--text-muted);">공유됨</span>
                     </div>`);
             }
         });
@@ -534,7 +534,7 @@ function publishMeetingDraft(id) {
             });
             document.getElementById('meetViewArea').style.display = 'none';
             uiAlert('회의록이 관리단과 공유되었습니다.');
-        } catch (err) { uiAlert('오류 발생: ' + err.message); } finally { hideLoading(); }
+        } catch (err) { uiAlert('오류 발생: ' + escHtml(err.message)); } finally { hideLoading(); }
     });
 }
 
@@ -544,7 +544,7 @@ function deleteMeeting(id) {
         try {
             await aptCol("meetings").doc(id).delete();
             document.getElementById('meetViewArea').style.display = 'none';
-        } catch (err) { uiAlert('오류 발생: ' + err.message); } finally { hideLoading(); }
+        } catch (err) { uiAlert('오류 발생: ' + escHtml(err.message)); } finally { hideLoading(); }
     });
 }
 
@@ -580,9 +580,8 @@ function editMeeting(id) {
         document.getElementById('exp6_cur').value = doc.rawData.exp6_cur || ''; document.getElementById('exp6_acc').value = doc.rawData.exp6_acc || '';
         clearAccCarry(); // 13c: 남아 있던 이월이 불러온 누적값을 덮어쓰지 않게
         calcAcc();
-        // 13c: 회계표는 기본 접힘 — 불러온 문서에 회계 값이 있으면 펼쳐서 보여줌 (안 그러면 "데이터가 사라졌다"로 오인)
-        const accDetails = document.getElementById('meetAccDetails');
-        if (accDetails) accDetails.open = Object.keys(doc.rawData).some(k => /^(inc|exp)\d/.test(k) && doc.rawData[k]);
+        // ★회계표는 이제 항상 펼쳐져 있다(2026-08-26 실사용 요청).
+        //   예전엔 여기서 accDetails.open 을 켰다. <details> 가 <div> 로 바뀌어 죽은 줄이라 지웠다.
         
         state.currentMeetPhotos = doc.rawData.meetPhotos || [];
         renderPhotos('meet');
@@ -641,9 +640,7 @@ function resetMeetForm() {
         accIds.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
         clearAccCarry(); // 13c: 이월 상태도 함께 해제
         calcAcc();
-        // 13c: 회계표는 기본 접힘으로 복귀
-        const accDetails = document.getElementById('meetAccDetails');
-        if (accDetails) accDetails.open = false;
+        // (회계표 접기는 없앴다 — 항상 펼쳐져 있어 초기화할 상태가 없다)
 
         // 사진 비움
         state.currentMeetPhotos = [];

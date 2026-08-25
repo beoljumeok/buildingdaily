@@ -32,3 +32,20 @@ export async function geminiText(opts, timeoutMs = 63000) {
     if (!data.text) throw new Error('AI 응답이 비어 있습니다.');
     return data.text;
 }
+
+// 컨테이너 예열 — AI 를 부르지 않고 함수만 깨운다(서버가 warmup 분기에서 바로 돌려준다).
+// ★2026-08-26 실사용: 분류가 1분 넘게 걸린다는 신고. Gen2 함수는 유휴 뒤 첫 호출에서
+//   컨테이너를 새로 띄우느라 수십 초가 든다. '오늘 적기'에 들어올 때 미리 깨워 둔다.
+// 실패해도 조용히 넘어간다 — 예열은 있으면 좋은 것이지 없으면 안 되는 것이 아니다.
+export async function warmGemini() {
+    try {
+        const user = auth.currentUser;
+        if (!user) return;
+        const token = await user.getIdToken();
+        await fetchWithTimeout(FN_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+            body: JSON.stringify({ warmup: true }),
+        }, 8000);
+    } catch (e) { /* 예열 실패는 무시 */ }
+}

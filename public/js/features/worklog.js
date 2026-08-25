@@ -1,10 +1,10 @@
 import { state } from '../store.js';
 import { db, auth, storage, aptCol, logChange, getAptName } from '../api/firebase.js';
 import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, dateKo } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 
 import { renderComplaintCard, splitComplaintContent } from './complaints.js';
 import { setSubscription } from '../subscriptions.js';
@@ -119,7 +119,7 @@ async function saveWorkLog() {
         setTags('log', []);
         checkExistingLog(); loadLogs();
         refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
-    } catch (err) { uiAlert('저장 오류: ' + err.message); } finally { hideLoading(); }
+    } catch (err) { uiAlert('저장 오류: ' + escHtml(err.message)); } finally { hideLoading(); }
 }
 
 function editLogFromList(dateStr) {
@@ -139,7 +139,7 @@ function deleteLogEntry(id) {
             await aptCol("workLogs").doc(id).delete();
             checkExistingLog();
             refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
-        } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
+        } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); } finally { hideLoading(); }
     });
 }
 
@@ -180,6 +180,13 @@ function loadLogs() {
 let journalRecentExpanded = false;
 
 function renderJournalRecent() {
+    // 안내 배너는 아직 일지를 한 번도 안 쓴 사람에게만 — 몇 달 쓴 소장에게 매일 같은 문장을
+    // 띄우는 건 자리만 먹는다(2026-08-22). localStorage 플래그 없이 이미 있는 데이터로 판단한다.
+    // ponytail: 이 달 구독분만 본다. 매월 1일 잠깐 다시 보일 수 있는데, 그 값에 전체 조회를
+    //   더할 값어치는 없다. 거슬리면 users/{uid}에 'seenJournalTip' 한 칸.
+    const banner = document.getElementById('recordInfoBanner');
+    if (banner) banner.style.display = (state.logsData || []).some(d => (d.content || '').trim()) ? 'none' : '';
+
     const list = document.getElementById('journalRecentList');
     const empty = document.getElementById('journalRecentEmpty');
     const chevron = document.getElementById('journalRecentChevron');
@@ -211,22 +218,8 @@ function renderJournalRecent() {
     if (typeof window.updateRecordCounts === 'function') window.updateRecordCounts();
 }
 
-function formatRecentDate(dateStr) {
-    if (!dateStr) return '';
-    const [y, m, d] = dateStr.split('-').map(Number);
-    if (!y) return dateStr;
-    const dt = new Date(y, m - 1, d);
-    const wk = ['일','월','화','수','목','금','토'][dt.getDay()];
-    return `${m}.${d} (${wk})`;
-}
-
-// 모아보기 일지 카드 날짜 옆 요일 표시용 — " (월)" 형태 반환 (날짜 뒤에 붙임).
-function logDateWeekday(dateStr) {
-    const [y, m, d] = (dateStr || '').split('-').map(Number);
-    if (!y) return '';
-    const wk = ['일','월','화','수','목','금','토'][new Date(y, m - 1, d).getDay()];
-    return ` (${wk})`;
-}
+// 날짜 표기는 앱 전체가 공용 dateKo 하나 (utils/date.js) — 여기만 '8.21 (금)'이었다.
+const formatRecentDate = (v) => dateKo(v, { weekday: true });
 
 function toggleJournalRecent() {
     journalRecentExpanded = !journalRecentExpanded;
@@ -285,26 +278,44 @@ function renderLogsFiltered() {
 
             const tagHtml = ''; // 태그 숨김 — 실사용자 미사용 (renderTagChipsReadonly(data.tags) 복원하면 재노출)
 
-            // 4줄 초과 시 접기 (입력 화면의 하이픈 오버레이와 동일하게 줄마다 "— " 표시)
-            const lines = (data.content || '').split('\n').map(addLogHyphen);
+            // 줄마다 한 행으로 그리고 아래에 '시각 · 분류'를 붙인다.
+            //   ★예전엔 content 를 nl2br 로 통째로 찍었다. 그러면 "이 줄을 언제 적었나 / 어떤
+            //     종류인가"를 볼 데가 없다 — 그 둘은 today.js 가 meta 에 줄별로 남겨 두고 있었는데
+            //     화면이 안 쓰고 있었다.
+            //   ★옛 기록에는 at(시각)이 없다(뒤늦게 붙인 필드). 없으면 분류만, 둘 다 없으면
+            //     메타 줄을 아예 안 그린다 — 빈 회색 줄이 남으면 그게 더 지저분하다.
+            //   매칭은 검색(renderTimeline)과 같은 기준 — 손으로 쓴 줄머리 기호를 떼고 비교한다.
+            const lineMeta = Array.isArray(data.meta) ? data.meta : [];
+            const subOf = (key) => {
+                const m = lineMeta.find((x) => x && x.line === key);
+                return m ? [m.at, m.cat].filter(Boolean).join(' · ') : '';
+            };
+            const rows = (data.content || '').split('\n')
+                .map((s) => s.trim()).filter(Boolean)
+                .map((raw) => {
+                    const key = raw.replace(/^[-—–•·]\s*/, '');
+                    const sub = subOf(key);
+                    return html`<div class="moa-row">
+                        <div class="moa-row-t">${addLogHyphen(key)}</div>
+                        ${sub ? html`<div class="moa-row-m">${sub}</div>` : ''}
+                    </div>`;
+                });
             const MAX_LINES = 4;
             let contentHtml;
-            if (lines.length > MAX_LINES) {
-                const preview = nl2br(lines.slice(0, MAX_LINES).join('\n'));
-                const rest = nl2br(lines.slice(MAX_LINES).join('\n'));
-                contentHtml = html`<div style="font-size:15px; line-height:1.6; margin-top:8px;">
-                    ${preview}
-                    <span id="logMore_${data.id}" style="display:none"><br>${rest}</span>
-                    <br><button class="log-expand-btn" data-action="toggleLogMore" data-id="${data.id}">더 보기 ▾</button>
+            if (rows.length > MAX_LINES) {
+                contentHtml = html`<div class="moa-rows">
+                    ${rows.slice(0, MAX_LINES)}
+                    <div id="logMore_${data.id}" style="display:none">${rows.slice(MAX_LINES)}</div>
+                    <button class="log-expand-btn" data-action="toggleLogMore" data-id="${data.id}">더 보기 ▾</button>
                 </div>`;
             } else {
-                contentHtml = html`<div style="font-size:15px; line-height:1.6; margin-top:8px;">${nl2br(lines.join('\n'))}</div>`;
+                contentHtml = html`<div class="moa-rows">${rows}</div>`;
             }
 
             return html`<div class="log-item" data-logdate="${data.date}">
                 <button class="btn-small btn-modify" data-action="editLogFromList" data-date="${data.date}">수정</button>
                 <button class="btn-small btn-delete" data-action="deleteLogEntry" data-id="${data.id}">삭제</button>
-                <div class="log-date-row"><span class="log-date">${data.date}${logDateWeekday(data.date)}</span></div>
+                <div class="log-date-row"><span class="log-date">${dateKo(data.date, { weekday: true })}</span></div>
                 ${contentHtml}
                 ${photoHtml.length ? html`<div class="photo-preview">${photoHtml}</div>` : ''}
                 ${tagHtml ? html`<div style="margin-top:10px;">${html.raw(tagHtml)}</div>` : ''}
@@ -418,7 +429,9 @@ function toggleLogMore(id, btn) {
     const el = document.getElementById('logMore_' + id);
     if (!el) return;
     const hidden = el.style.display === 'none';
-    el.style.display = hidden ? 'inline' : 'none';
+    // ★'inline' 로 두면 안 된다 — 접히는 대상이 <span>+<br> 에서 줄별 <div> 묶음으로 바뀌었다.
+    //   빈 문자열이면 CSS 기본값(block)으로 돌아간다.
+    el.style.display = hidden ? '' : 'none';
     btn.textContent = hidden ? '접기 ▴' : '더 보기 ▾';
 }
 

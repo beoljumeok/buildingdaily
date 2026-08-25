@@ -1,10 +1,10 @@
 import { state } from '../store.js';
 import { db, auth, storage, aptCol } from '../api/firebase.js';
 import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, dateKo } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { setSubscription } from '../subscriptions.js';
 
 const holidaysByYear = {
@@ -154,7 +154,7 @@ async function updateEvent() {
         await aptCol("events").doc(state.editingEventId).update({ text: newText });
         closeModal();
     } catch(e) { 
-        uiAlert('오류 발생: ' + e.message); 
+        uiAlert('오류 발생: ' + escHtml(e.message)); 
     } finally { 
         hideLoading(); 
     }
@@ -184,8 +184,9 @@ function renderWeeklySchedule() {
     const strEnd = formatDt(targetSunday);
 
     if(weekTitle) {
-        weekTitle.innerHTML = isNextWeek ? "차주 업무 일정 (" + strStart.substring(5) + " ~ " + strEnd.substring(5) + ")" 
-                                         : "이번 주 업무 일정 (" + strStart.substring(5) + " ~ " + strEnd.substring(5) + ")";
+        // 날짜 표기는 앱 공용 dateKo 하나 — 여기만 "08-24" 였다(2026-08-22 통일에서 누락)
+        const span = dateKo(strStart) + " ~ " + dateKo(strEnd);
+        weekTitle.textContent = (isNextWeek ? "차주 업무 일정 " : "이번 주 업무 일정 ") + "(" + span + ")";
     }
 
     const rows = [];
@@ -194,9 +195,9 @@ function renderWeeklySchedule() {
             state.eventsData[date].forEach(ev => {
                 rows.push(html`
                     <div style="padding:12px 0; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:16px;">
-                        <span style="word-break:break-all; color:var(--text-main);"><b>${date.substring(5)}</b> : ${ev.text}</span>
+                        <span style="word-break:break-all; color:var(--text-main);"><b>${dateKo(date)}</b> · ${ev.text}</span>
                         <button class="event-delete-hover" data-action="deleteEvent" data-id="${ev.id}"
-                            style="background:transparent; border:none; color:var(--danger); cursor:pointer; font-weight:bold; font-size:16px; width:32px; height:32px; border-radius:50%; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;">✕</button>
+                            style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; font-weight:700; font-size:16px; width:32px; height:32px; border-radius:50%; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;">✕</button>
                     </div>`);
             });
         }
@@ -208,7 +209,7 @@ function renderWeeklySchedule() {
 }
 
 function moveMonth(v) { state.currentViewMonth.setMonth(state.currentViewMonth.getMonth() + v); renderCalendar(); }
-function selectDate(d) { state.selectedDate = d; document.getElementById('eventInput').placeholder = `${d} 일정 추가`; renderCalendar(); }
+function selectDate(d) { state.selectedDate = d; document.getElementById('eventInput').placeholder = `${dateKo(d)} 일정 추가`; renderCalendar(); }
 
 async function addEvent() {
     const val = document.getElementById('eventInput').value;
@@ -217,7 +218,7 @@ async function addEvent() {
     try {
         await aptCol("events").add({ date: state.selectedDate, text: val });
         document.getElementById('eventInput').value = '';
-    } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
+    } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
 
 function deleteEvent(id) {
@@ -225,7 +226,7 @@ function deleteEvent(id) {
         showLoading('삭제 중...');
         try {
             await aptCol("events").doc(id).delete();
-        } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
+        } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); } finally { hideLoading(); }
     });
 }
 

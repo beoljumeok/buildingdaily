@@ -12,6 +12,7 @@
  * ⚠ 못 받아오면 null을 준다. 추측으로 채우지 않는다 — 증빙 문서라 추정이 들어가면 증거력이 무너진다.
  */
 const { onRequest } = require("firebase-functions/https");
+const { onSchedule } = require("firebase-functions/scheduler");
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 
@@ -55,6 +56,43 @@ function summarize(rn, ddMes) {
   return `비 ${rn}mm`;
 }
 
+// ASOS 일자료 한 건. 못 받으면 null — 추측으로 채우지 않는다(증빙 문서라 추정이 들어가면 증거력이 무너진다).
+// getWeather(요청)와 backfillWeather(매일 자동)가 공유한다.
+async function fetchAsos(rawKey, stn, date) {
+  const q = new URLSearchParams({
+    serviceKey: normalizeKey(rawKey),
+    dataType: "JSON", dataCd: "ASOS", dateCd: "DAY",
+    startDt: date.replace(/-/g, ""), endDt: date.replace(/-/g, ""),
+    stnIds: stn, numOfRows: "1", pageNo: "1",
+  });
+  const r = await fetch(`${BASE}?${q}`, { signal: AbortSignal.timeout(15000) });
+  const text = await r.text();
+  // 에러는 XML 또는 OpenAPI_ServiceResponse JSON으로 온다 — 둘 다 여기서 걸러진다
+  if (!text.trim().startsWith("{")) throw new Error("non-json: " + text.slice(0, 120));
+  const j = JSON.parse(text);
+  if (j.OpenAPI_ServiceResponse) throw new Error(JSON.stringify(j).slice(0, 160));
+  const item = j?.response?.body?.items?.item?.[0];
+  if (!item) return null;                          // 당일 자료는 아직 확정 전일 수 있다
+
+  const rn = num(item.sumRn) ?? 0;                 // 빈 문자열 = 강수 없음
+  const ddMes = num(item.ddMes);
+  return {
+    summary: summarize(rn, ddMes),
+    ta: num(item.avgTa), taMin: num(item.minTa), taMax: num(item.maxTa),
+    rn, stn,
+  };
+}
+
+// 현장 → ASOS 관측지점. 설정 문서 우선, 없으면 기본표. 둘 다 없으면 날씨를 붙이지 않는다.
+async function resolveStn(aptId) {
+  let stn = DEFAULT_STN[aptId] || null;
+  try {
+    const snap = await admin.firestore().doc(`apartments/${aptId}/settings/stdlog`).get();
+    if (snap.exists && snap.get("asosStn")) stn = String(snap.get("asosStn"));
+  } catch (e) { console.error("관측지점 설정 읽기 실패:", aptId, e); }
+  return stn;
+}
+
 exports.getWeather = onRequest({ secrets: [dataGoKey], timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
   const origin = req.headers.origin;
   if (origin && ALLOWED_ORIGINS.has(origin)) {
@@ -78,42 +116,82 @@ exports.getWeather = onRequest({ secrets: [dataGoKey], timeoutSeconds: 30, memor
   const date = String(req.body?.date || "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: "날짜 형식이 올바르지 않습니다." });
 
-  // 현장별 관측지점 — 설정 문서 우선, 없으면 기본표. 둘 다 없으면 날씨를 붙이지 않는다.
-  let stn = DEFAULT_STN[aptId] || null;
-  try {
-    const snap = await admin.firestore().doc(`apartments/${aptId}/settings/stdlog`).get();
-    if (snap.exists && snap.get("asosStn")) stn = String(snap.get("asosStn"));
-  } catch (e) { console.error("관측지점 설정 읽기 실패:", e); }
+  const stn = await resolveStn(aptId);
   if (!stn) return res.json({ weather: null });
 
   try {
-    const q = new URLSearchParams({
-      serviceKey: normalizeKey(dataGoKey.value()),
-      dataType: "JSON", dataCd: "ASOS", dateCd: "DAY",
-      startDt: date.replace(/-/g, ""), endDt: date.replace(/-/g, ""),
-      stnIds: stn, numOfRows: "1", pageNo: "1",
-    });
-    const r = await fetch(`${BASE}?${q}`, { signal: AbortSignal.timeout(15000) });
-    const text = await r.text();
-    // 에러는 XML 또는 OpenAPI_ServiceResponse JSON으로 온다 — 둘 다 여기서 걸러진다
-    if (!text.trim().startsWith("{")) throw new Error("non-json: " + text.slice(0, 120));
-    const j = JSON.parse(text);
-    if (j.OpenAPI_ServiceResponse) throw new Error(JSON.stringify(j).slice(0, 160));
-    const item = j?.response?.body?.items?.item?.[0];
-    if (!item) return res.json({ weather: null });   // 당일 자료는 아직 확정 전일 수 있다
-
-    const rn = num(item.sumRn) ?? 0;                 // 빈 문자열 = 강수 없음
-    const ddMes = num(item.ddMes);
-    return res.json({
-      weather: {
-        summary: summarize(rn, ddMes),
-        ta: num(item.avgTa), taMin: num(item.minTa), taMax: num(item.maxTa),
-        rn, stn,
-      },
-    });
+    return res.json({ weather: await fetchAsos(dataGoKey.value(), stn, date) });
   } catch (e) {
     // 날씨를 못 받아도 일지는 살아야 한다 — 무중단 원칙(§4.11). 화면은 빈칸으로 둔다.
     console.error("getWeather error:", e);
     return res.json({ weather: null });
   }
+});
+
+// ── 매일 자동 기록 ────────────────────────────────────────────────────────
+// 왜: 예전엔 소장이 표준 관리일지를 '열어야' 날씨가 붙었다. 그래서 주말·공휴일·
+//   담당자 부재일이 통째로 비었다. 증빙 문서에 "그날 비가 왔다"가 없으면
+//   보험·분쟁에서 인과를 세울 수 없다 — 사람이 열었는지와 무관해야 한다.
+// 언제: 매일 07:00 KST. ASOS 일자료는 익일 새벽에 확정되므로 전날치부터 받는다.
+// 몇 일치: 최근 LOOKBACK_DAYS 중 '비어 있는 날'만. 한 번 실패해도 다음 날 스스로 메운다.
+//   (별도 백필 도구를 두지 않는 이유 — 같은 코드가 복구도 겸한다)
+// 어디에: apartments/{aptId}/weatherLog/{YYYY-MM-DD}. ★workLogs 에 넣지 않는다 —
+//   내용 없는 일지 문서가 매일 생기면 '마지막 기록일' 같은 집계가 오염되고,
+//   본사 관제뷰의 "N일째 기록 없음" 판정이 영구히 무력해진다.
+const LOOKBACK_DAYS = 7;
+
+// 백필 대상 날짜 — KST 기준 '어제'부터 거슬러 N일. 순수 함수라 검사에서 고정 시각으로 재현한다.
+// ★UTC로 계산하면 안 된다: 07시 실행은 UTC로 전날 22시라 하루가 통째로 밀린다.
+function lookbackDates(nowMs = Date.now(), days = LOOKBACK_DAYS) {
+  const kstNow = new Date(nowMs + 9 * 3600000);
+  const out = [];
+  for (let i = 1; i <= days; i++) {
+    out.push(new Date(kstNow.getTime() - i * 86400000).toISOString().slice(0, 10));
+  }
+  return out;
+}
+exports._lookbackDates = lookbackDates;   // 검사 전용. index.js가 이름으로만 내보내므로 배포되지 않는다
+
+exports.backfillWeather = onSchedule({
+  schedule: "0 7 * * *",
+  timeZone: "Asia/Seoul",
+  secrets: [dataGoKey],
+  timeoutSeconds: 540,
+  memory: "256MiB",
+}, async () => {
+  const db = admin.firestore();
+  const key = dataGoKey.value();
+
+  const dates = lookbackDates();
+
+  const apts = await db.collection("apartments").get();
+  let filled = 0, already = 0, noData = 0;
+  const noStn = [];
+
+  for (const a of apts.docs) {
+    const aptId = a.id;
+    const stn = await resolveStn(aptId);
+    if (!stn) { noStn.push(aptId); continue; }   // 관측지점 미매핑 — 조용히 넘기지 말고 로그로 남긴다
+
+    for (const date of dates) {
+      const ref = db.doc(`apartments/${aptId}/weatherLog/${date}`);
+      const snap = await ref.get();
+      if (snap.exists) { already++; continue; }
+
+      let w = null;
+      try {
+        w = await fetchAsos(key, stn, date);
+      } catch (e) {
+        console.error(`[backfillWeather] ${aptId} ${date} 실패:`, e.message);
+        continue;                                 // 한 날짜 실패가 나머지를 막지 않는다
+      }
+      if (!w) { noData++; continue; }             // 자료 없음 — 추측으로 채우지 않는다
+
+      await ref.set({ ...w, date, fetchedAt: admin.firestore.FieldValue.serverTimestamp() });
+      filled++;
+    }
+  }
+
+  console.log(`[backfillWeather] 채움 ${filled} · 이미있음 ${already} · 자료없음 ${noData}` +
+    (noStn.length ? ` · 관측지점 미매핑 ${noStn.length}곳: ${noStn.join(", ")}` : ""));
 });

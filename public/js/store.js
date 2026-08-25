@@ -2,6 +2,7 @@
 // `selectedDate` is initialized in main.js because it depends on getTodayStr().
 export const state = {
     currentUserRole: '',
+    currentUserName: '',   // users/{uid}.name — 없을 수 있다(공문 기안자 자동 채움용)
     currentViewMonth: new Date(),
     eventsData: {},
     logsData: [],

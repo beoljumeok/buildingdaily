@@ -118,6 +118,9 @@ export async function sendDisputeMsg() {
 
     let replied = false;
     try {
+        // 세션이 끊겼으면 currentUser 가 null 이다 — 그대로 두면 TypeError 가 화면까지 올라온다.
+        // §4.11 무중단 원칙: 죽는 것보다 무슨 일인지 말해 주는 쪽.
+        if (!auth.currentUser) throw new Error('로그인이 풀렸어요. 새로고침한 뒤 다시 물어봐 주세요.');
         const token = await auth.currentUser.getIdToken();
         const res = await fetch(FN_URL, {
             method: 'POST',

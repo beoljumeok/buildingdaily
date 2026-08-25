@@ -12,7 +12,7 @@ import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { clearAllDrafts } from './drafts.js';
 import { onHqEnter } from './hq.js';
 import * as usage from '../usage.js';
@@ -71,12 +71,12 @@ const PW_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 // 로그인 화면과 같은 구조(type=text + CSS 마스킹 + 눈 토글) — type=password의 Chrome 유출 경고 회피
 function pwField(id, label) {
     return html`
-        <div style="font-size:14px; font-weight:600; color:#64748B; margin:0 0 5px;">${label}</div>
+        <div style="font-size:14px; font-weight:600; color: var(--text-muted); margin:0 0 5px;">${label}</div>
         <div class="lp-pw-wrap">
             <input class="lp-pw-input" type="text" id="${id}"
                    autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                    data-lpignore="true" data-form-type="other">
-            <button class="lp-pw-toggle" type="button" data-action="loginToggleEye">${html.raw(PW_EYE)}</button>
+            <button class="lp-pw-toggle" type="button" data-action="loginToggleEye" aria-label="비밀번호 보기" title="비밀번호 보기">${html.raw(PW_EYE)}</button>
         </div>`;
 }
 
@@ -103,7 +103,7 @@ async function openKakaoLink() {
     hideLoading();
     document.getElementById('uiModalMsg').innerHTML = html`
         <div style="font-size:19px; font-weight:800; margin-bottom:10px;">카톡으로 적기</div>
-        <div style="font-size:14px; color:#64748B; line-height:1.7; text-align:left; margin-bottom:14px;">
+        <div style="font-size:14px; color: var(--text-muted); line-height:1.7; text-align:left; margin-bottom:14px;">
             카카오톡에서 <b>건물데일리</b> 채널을 친구 추가한 뒤,<br>
             아래 숫자를 그대로 보내 주세요.
         </div>
@@ -169,7 +169,7 @@ function openForcedPwChange() {
     const who = (auth.currentUser && auth.currentUser.email) || '';
     document.getElementById('uiModalMsg').innerHTML = html`
         <div style="font-size:19px; font-weight:800; margin-bottom:6px;">비밀번호를 새로 정해 주세요</div>
-        <div style="font-size:14px; color:#64748B; margin-bottom:16px; line-height:1.6;">
+        <div style="font-size:14px; color: var(--text-muted); margin-bottom:16px; line-height:1.6;">
             처음 쓰시는 계정입니다. 비밀번호를 새로 정하고 시작해 주세요.
         </div>
         ${who ? html`<div style="font-size:13px; color:#475569; background:#F1F5F9; border-radius: var(--ds-radius-input);
@@ -183,6 +183,13 @@ function openForcedPwChange() {
                 ${pwField('pwCur', '지금 쓰고 계신 비밀번호 (문자로 받으신 것)')}` : ''}
             ${pwField('pwNew', '새 비밀번호 (6자 이상)')}
             ${pwField('pwNew2', '새 비밀번호 다시 입력')}
+            <!-- 이름 — 공문 기안자란에 들어간다. 여기서 한 번 받아 두면 소장이 공문마다 안 쳐도 된다.
+                 선택값이다: 비워도 진행된다(안 받는다고 계정을 못 쓰게 만들 이유가 없다). -->
+            <input type="text" id="pwName" placeholder="이름 (공문 기안자란에 들어갑니다 · 선택)"
+                   autocomplete="name" maxlength="40"
+                   style="width:100%; box-sizing:border-box; height:46px; padding:0 14px; margin-top:2px;
+                          border:1.5px solid var(--line-input); border-radius: var(--ds-radius-input);
+                          font-size:16px; font-family:inherit;">
             <p id="pwErr" style="display:none; color:#EF4444; font-size:14px; font-weight:700; margin:2px 0 0;"></p>
         </div>`;
 
@@ -217,6 +224,19 @@ function validatePwChange(cur, np, np2, forced) {
     return '';
 }
 
+// 이름을 계정(users/{uid}.name)에 저장한다 — 기기를 바꿔도 따라오고, 공문 기안자란이 자동으로 찬다.
+// 보안규칙상 자기 문서만 쓸 수 있다(§3.4). merge:true 라 다른 필드는 그대로.
+async function saveUserName(user, raw) {
+    const name = String(raw || '').trim().slice(0, 40);
+    if (!name || !user) return;
+    try {
+        await db.collection('users').doc(user.uid).set({ name }, { merge: true });
+        state.currentUserName = name;
+    } catch (e) {
+        console.error('이름 저장 실패(진행에는 영향 없음):', e);
+    }
+}
+
 async function doPwChange(forced) {
     const user = auth.currentUser;
     // 강제 변경 화면에는 '지금 비밀번호' 칸이 없다(방금 그 비밀번호로 로그인해 왔으므로)
@@ -246,6 +266,9 @@ async function doPwChange(forced) {
         // 강제 변경이면 서버 플래그를 지우고 곧바로 앱으로 들어간다.
         // 여기서 실패하면 다음 로그인 때 또 물어볼 뿐이라 치명적이지 않다(사용자에겐 알리지 않는다).
         if (forced) {
+            // 이름은 있으면 계정에 붙인다. merge 로 써서 role·title·aptId 를 덮지 않는다.
+            // ★실패해도 비밀번호 변경은 이미 끝났다 — 여기서 throw 하면 소장이 갇힌다.
+            await saveUserName(user, (document.getElementById('pwName') || {}).value);
             try {
                 const token = await user.getIdToken(true);
                 await fetch(CLEAR_PW_FN, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
@@ -429,6 +452,10 @@ async function enterApp(user) {
         }
         
         const userData = userDoc.data();
+        // 실명 — 공문 기안자란에 자동으로 들어간다. title(직책)은 이름을 대신할 수 없다.
+        // 아직 users 문서에 name 이 없는 계정이 있어(2026-08-22 신설) 없으면 빈 문자열이고,
+        // 그때는 소장이 공문에서 직접 적는다(docs.restoreDrafter).
+        state.currentUserName = String(userData.name || '').trim();
 
         // [Phase 1a 호환 매핑]
         // 새 모델(role + title) → 기존 코드가 쓰던 옛날 role 키로 번역.

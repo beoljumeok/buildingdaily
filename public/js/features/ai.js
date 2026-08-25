@@ -4,7 +4,7 @@ import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, open
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { geminiText } from '../api/gemini.js';
 import { toSingleParagraph } from '../utils/text.js';
 
@@ -16,7 +16,7 @@ async function aiRefineDoc(targetId) {
     const original = el.value.trim();
     if(!original) return uiAlert('기안 사유를 입력해주세요.');
 
-    showLoading('AI가 공문서를 다듬고 있습니다 (약 5~10초 소요)');
+    showLoading('AI가 공문서를 다듬고 있습니다', '약 5~10초 걸립니다');
     try {
         const prompt = `당신은 아파트/상가 관리사무소의 공문서 작성 보조 AI입니다.
 아래 내용을 공문서 기안 사유에 적합한 형식으로 다듬어 주세요.
@@ -41,7 +41,7 @@ ${original}`;
         // 13a: .value 직접 대입은 input 이벤트가 없어 라이브 프리뷰가 못 봄 — 수동 발화
         el.dispatchEvent(new Event('input', { bubbles: true }));
     } catch(e) {
-        uiAlert('AI 처리 중 오류가 발생했습니다: ' + e.message);
+        uiAlert('AI 처리 중 오류가 발생했습니다: ' + escHtml(e.message));
     } finally {
         hideLoading();
     }

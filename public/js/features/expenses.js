@@ -4,7 +4,7 @@ import { escHtml, html, nl2br, uiAlert, uiConfirm, uiToast, closeModal, showLoad
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 
 // ============================================
 // 지출품의서
@@ -196,7 +196,7 @@ async function updateApprovedExp() {
             document.getElementById('expPreviewArea').style.display = 'none';
             document.getElementById('expActionBtns').style.display = 'flex';
         } catch (err) {
-            uiAlert('오류 발생: ' + err.message);
+            uiAlert('오류 발생: ' + escHtml(err.message));
         } finally {
             hideLoading();
         }
@@ -289,7 +289,7 @@ async function doSubmitExpDoc(status) {
 
         uiAlert(status === '임시저장' ? '임시 저장되었습니다.' : '결재를 올렸습니다.');
     } catch(err) {
-        uiAlert('오류 발생: ' + err.message);
+        uiAlert('오류 발생: ' + escHtml(err.message));
     } finally {
         hideLoading();
     }

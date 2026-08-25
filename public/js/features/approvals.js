@@ -1,15 +1,16 @@
 import { state } from '../store.js';
 import { db, auth, storage, aptCol } from '../api/firebase.js';
 import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, dateKo } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { restoreExpenseFromRawData } from './expenses.js';
 import { restoreDocFromRawData } from './docs.js';
 import { setSubscription } from '../subscriptions.js';
 import { syncMaintFromApprovals } from './maintAutogen.js';
 import { refreshSiteSummary } from './summary.js';
+import { approvalStatus } from './approvalStatus.js';
 
 // ============================================
 // 결재 관련
@@ -28,8 +29,24 @@ function sanitizeStoredHtml(html) {
         'style', 'class', 'colspan', 'rowspan', 'src', 'alt', 'width', 'height', 'id'
     ]);
 
+    // 안쪽이 '읽을 글'이 아닌 태그 — 벗기면 원문이 본문 글자로 튀어나온다.
+    // ★2026-08-24 실사용 장애: 지출품의서를 임시저장함에서 열면 @media print 규칙이
+    //   문서 맨 위에 통째로 글자로 찍혔다. 아래 unwrap(텍스트로 치환)이 <style>에도
+    //   그대로 걸렸기 때문이다.
+    const dropWhole = new Set(['SCRIPT', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'LINK', 'META', 'HEAD', 'IFRAME', 'OBJECT', 'EMBED']);
+    // <style>은 지우지 않고 살린다 — printDoc이 이 DOM을 그대로 인쇄해서, 없으면
+    //   첨부 사진 크기 같은 인쇄 전용 규칙(§4.9)이 통째로 빠진다.
+    //   다만 CSS는 style="" 속성과 달리 **남의 요소까지** 건드릴 수 있어 두 가지만 막는다:
+    //   외부 요청(@import·url())과 옛 IE 표현식. 우리 생성 CSS에는 셋 다 없다(실측).
+    const CSS_UNSAFE = /@import|url\s*\(|expression\s*\(|javascript:/i;
+
     const walk = (node) => {
         Array.from(node.children).forEach((child) => {
+            if (dropWhole.has(child.tagName)) { child.remove(); return; }
+            if (child.tagName === 'STYLE') {
+                if (CSS_UNSAFE.test(child.textContent || '')) child.remove();
+                return;   // 살리든 지우든 안쪽은 더 볼 것이 없다
+            }
             if (!allowedTags.has(child.tagName)) {
                 child.replaceWith(document.createTextNode(child.textContent || ''));
                 return;
@@ -60,15 +77,23 @@ function setSanitizedHtml(elementId, html) {
 }
 
 function loadApprovals() {
-    const BADGE = 'padding:5px 12px; border-radius:20px; font-size:12px; font-weight:700; white-space:nowrap;';
-    const CARD  = 'padding:12px 16px; background:var(--surface); border:1px solid var(--border); border-radius: var(--ds-radius-card); display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; transition:box-shadow 0.15s;';
-    const KINDBADGE = 'font-size:12px; padding:1px 7px; border-radius: var(--ds-radius-input); background:#F1F5F9; color:#64748B; white-space:nowrap;';
+    // 상태는 색이 아니라 글자로 말한다(2026-08-22 합의). 색 띠·색 배지·둥근 알약을 걷고,
+    // 목록은 카드가 아니라 행으로 둔다 — 항목을 가르는 데는 아래 실선 하나면 충분하다.
+    // '내 차례'는 색이 아니라 순서로 드러낸다(맨 위 묶음).
+    const ROW  = 'padding:14px 4px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:12px; cursor:pointer;';
+    const STAT = 'font-size:13px; font-weight:700; color:var(--text-sub); white-space:nowrap;';
+    const MINE = 'font-size:13px; font-weight:800; color:var(--text-main); white-space:nowrap;';
+    const SECT = 'font-size:13px; font-weight:800; color:var(--text-sub); padding:16px 4px 6px;';
+    const META = 'font-size:13px; color:var(--text-sub); margin-top:3px;';
+    const TTL  = 'font-weight:700; font-size:15px; color:var(--text-main); min-width:0; overflow-wrap:anywhere;';
+    // 날짜는 공용 dateKo 하나로 — 화면마다 다른 표기를 만들지 않는다(utils/date.js)
 
     setSubscription('approvals', aptCol("approvals").orderBy("timestamp", "desc").limit(50).onSnapshot(snapshot => {
         state.approvalsData = [];
         const draftContainer = document.getElementById('draftListContainer');
 
         const pendingCards = [];
+        const myTurnCards = [];   // 내 결재를 기다리는 건 — 색 대신 맨 위 묶음으로 드러낸다
         const finalizedCards = [];
         const draftCards = [];
 
@@ -82,77 +107,41 @@ function loadApprovals() {
             if (data.status === '임시저장') {
                 if (state.currentUserRole === 'manager') {
                     draftCards.push(html`
-                        <div style="${html.raw(CARD)} border-left:4px solid #CBD5E1;" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}" class="card-hover-shadow">
+                        <div style="${html.raw(ROW)}" class="appr-row" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}">
                             <div style="min-width:0;">
-                                <div style="font-weight:700; font-size:14px; color:var(--text-main); min-width:0; overflow-wrap:anywhere;">${data.title}</div>
-                                <div style="display:flex; align-items:center; gap:6px; margin-top:4px;">
-                                    <span style="${html.raw(KINDBADGE)}">${kindLabel}</span>
-                                    <span style="font-size:12px; color:var(--text-sub);">${data.date}</span>
-                                </div>
+                                <div style="${html.raw(TTL)}">${data.title}</div>
+                                <div style="${html.raw(META)}">${kindLabel} · ${dateKo(data.date)}</div>
                             </div>
-                            <span style="${html.raw(BADGE)} background:#F1F5F9; color:#64748B;">임시저장</span>
+                            <span style="${html.raw(STAT)}">임시저장</span>
                         </div>`);
                 }
             } else {
-                let borderColor, badgeStyle, badgeText;
-
-                const role      = state.currentUserRole;
-                const vpPending   = data.vpStatus   !== '승인';
-                const presPending = data.presStatus !== '승인';
-
-                if (data.vpStatus === '승인' && data.presStatus === '승인') {
-                    borderColor = '#10B981'; badgeStyle = BADGE + 'background:#D1FAE5; color:#065F46;'; badgeText = '✓ 최종 승인';
-                } else if (data.vpStatus === '반려' || data.presStatus === '반려') {
-                    borderColor = '#EF4444'; badgeStyle = BADGE + 'background:#FEE2E2; color:#991B1B;'; badgeText = '반려';
-                } else if (role === 'manager') {
-                    // 소장: 누가 결재 안 했는지 표시
-                    borderColor = '#F59E0B'; badgeStyle = BADGE + 'background:#FEF3C7; color:#92400E;';
-                    if (!vpPending && presPending)       badgeText = '회장 결재 대기';
-                    else if (vpPending && !presPending)  badgeText = '부회장 결재 대기';
-                    else                                 badgeText = '결재 대기중';
-                } else if (role === 'president') {
-                    // 회장: 내 차례면 "결재 요청", 이미 했으면 "결재 대기"
-                    if (presPending) {
-                        borderColor = '#F59E0B'; badgeStyle = BADGE + 'background:#FEF3C7; color:#92400E;'; badgeText = '결재 요청';
-                    } else {
-                        borderColor = '#CBD5E1'; badgeStyle = BADGE + 'background:#F1F5F9; color:#64748B;'; badgeText = '결재 대기';
-                    }
-                } else if (role === 'vp') {
-                    // 부회장: 내 차례면 "결재 요청", 이미 했으면 "결재 대기"
-                    if (vpPending) {
-                        borderColor = '#F59E0B'; badgeStyle = BADGE + 'background:#FEF3C7; color:#92400E;'; badgeText = '결재 요청';
-                    } else {
-                        borderColor = '#CBD5E1'; badgeStyle = BADGE + 'background:#F1F5F9; color:#64748B;'; badgeText = '결재 대기';
-                    }
-                } else {
-                    borderColor = '#F59E0B'; badgeStyle = BADGE + 'background:#FEF3C7; color:#92400E;'; badgeText = '결재 대기중';
-                }
-
-                const isFinalized =
-                    (data.vpStatus === '승인' && data.presStatus === '승인') ||
-                    data.vpStatus === '반려' || data.presStatus === '반려';
+                const { statusText, myTurn, done } = approvalStatus(data, state.currentUserRole);
 
                 const card = html`
-                    <div style="${html.raw(CARD)} border-left:4px solid ${borderColor};" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}" class="card-hover-shadow">
+                    <div style="${html.raw(ROW)}" class="appr-row" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}">
                         <div style="min-width:0;">
-                            <div style="font-weight:700; font-size:14px; color:var(--text-main); min-width:0; overflow-wrap:anywhere;">${data.title}</div>
-                            <div style="display:flex; align-items:center; gap:6px; margin-top:4px;">
-                                <span style="${html.raw(KINDBADGE)}">${kindLabel}</span>
-                                <span style="font-size:12px; color:var(--text-sub);">${data.date}</span>
-                            </div>
+                            <div style="${html.raw(TTL)}">${data.title}</div>
+                            <div style="${html.raw(META)}">${kindLabel} · ${dateKo(data.date)}</div>
                         </div>
-                        <span style="${html.raw(badgeStyle)}">${badgeText}</span>
+                        <span style="${html.raw(myTurn ? MINE : STAT)}">${statusText}</span>
                     </div>`;
 
-                if (isFinalized) finalizedCards.push(card);
-                else pendingCards.push(card);
+                if (done)                 finalizedCards.push(card);
+                else if (myTurn)          myTurnCards.push(card);
+                else                      pendingCards.push(card);
             }
         });
 
         const pendingEl   = document.getElementById('approvalPendingContainer');
         const finalizedEl = document.getElementById('approvalFinalizedContainer');
-        if (pendingEl) pendingEl.innerHTML = pendingCards.length
-            ? html`${pendingCards}`
+        // '내가 결재할 차례'를 맨 위 묶음으로 — 색을 걷은 자리를 순서가 대신한다.
+        // 소장 화면에는 내 차례가 없으므로 묶음 제목도 안 뜬다(빈 제목은 소음이다).
+        const pendingAll = myTurnCards.length
+            ? html`<div style="${html.raw(SECT)}">내가 결재할 차례 ${myTurnCards.length}건</div>${myTurnCards}${pendingCards.length ? html`<div style="${html.raw(SECT)}">기다리는 중</div>${pendingCards}` : ''}`
+            : html`${pendingCards}`;
+        if (pendingEl) pendingEl.innerHTML = (myTurnCards.length + pendingCards.length)
+            ? pendingAll
             : html`<p style="text-align:center; color:var(--text-sub); padding:30px;">진행중인 문서가 없습니다.</p>`;
         if (finalizedEl) finalizedEl.innerHTML = finalizedCards.length
             ? html`${finalizedCards}`
@@ -160,11 +149,11 @@ function loadApprovals() {
 
         const pendingCount   = document.getElementById('approvalTabCountPending');
         const finalizedCount = document.getElementById('approvalTabCountFinalized');
-        if (pendingCount)   pendingCount.textContent   = pendingCards.length;
+        if (pendingCount)   pendingCount.textContent   = myTurnCards.length + pendingCards.length;
         if (finalizedCount) finalizedCount.textContent = finalizedCards.length;
 
         // 9d: 진행중 건수를 사이드바 '문서·결재' 배지 + 문서 탭바 배지에 반영 ('사람이 기다리는 일'만 색)
-        const n = pendingCards.length;
+        const n = myTurnCards.length + pendingCards.length;
         const sbBadge = document.getElementById('navApprovalBadge');
         if (sbBadge) { sbBadge.textContent = n; sbBadge.style.display = n ? 'inline-block' : 'none'; }
         document.querySelectorAll('.hub-badge').forEach(b => { b.textContent = n; b.classList.toggle('on', n > 0); });
@@ -221,7 +210,7 @@ function viewApproval(id, type = 'approval') {
     const BTN_PRI  = BTN_BASE + 'background:#0F172A; color:white;';                                          // 승인 / 상신
     const BTN_SEC  = BTN_BASE + 'background:#F1F5F9; color:#0F172A; border:1.5px solid #E2E8F0;';            // 수정 / 인쇄
     const BTN_DEL  = BTN_BASE + 'background:white; color:#94A3B8; border:1.5px solid #E2E8F0;';              // 삭제 (조용하게)
-    const BTN_REJ  = BTN_BASE + 'background:white; color:#64748B; border:1.5px solid #E2E8F0;';              // 반려
+    const BTN_REJ  = BTN_BASE + 'background:white; color: var(--text-muted); border:1.5px solid #E2E8F0;';              // 반려
 
     const dataSet = type === 'meeting' ? state.meetingsData : state.approvalsData;
     const doc = dataSet.find(a => a.id === id);
@@ -297,7 +286,7 @@ function viewApproval(id, type = 'approval') {
                     else statusText = '결재 대기중';
                     actionHtml = `
                         <div style="display:flex; align-items:center; gap:12px; justify-content:center; flex-wrap:wrap;">
-                            <span style="background:#F1F5F9; color:#64748B; padding:10px 18px; border-radius: var(--ds-radius-card); font-weight:700; font-size:13px;">${statusText}</span>
+                            <span style="background:#F1F5F9; color: var(--text-muted); padding:10px 18px; border-radius: var(--ds-radius-card); font-weight:700; font-size:13px;">${statusText}</span>
                             <button data-action="printApproval" style="${BTN_SEC}">인쇄 / PDF 저장</button>
                             <button data-action="updateApprovalStatus" data-id="${id}" data-status="임시저장" style="${BTN_DEL}">상신 취소</button>
                         </div>
@@ -329,7 +318,7 @@ function deleteApproval(id) {
         try {
             await aptCol("approvals").doc(id).delete();
             document.getElementById('approvalViewArea').style.display = 'none';
-        } catch (err) { uiAlert('오류 발생: ' + err.message); } finally { hideLoading(); }
+        } catch (err) { uiAlert('오류 발생: ' + escHtml(err.message)); } finally { hideLoading(); }
     });
 }
 
@@ -397,7 +386,7 @@ function editRejectedApproval(id) {
 
                 document.getElementById('approvalViewArea').style.display = 'none';
                 uiAlert('데이터를 불러왔습니다. 수정 후 [승인 문서 업데이트] 버튼을 눌러주세요.');
-            } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
+            } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); } finally { hideLoading(); }
         });
     } else {
         // 기존 로직: 반려/임시저장 문서 수정
@@ -410,7 +399,7 @@ function editRejectedApproval(id) {
 
                 document.getElementById('approvalViewArea').style.display = 'none';
                 uiAlert('데이터를 성공적으로 불러왔습니다. 내용을 변경한 뒤 다시 올려 주십시오.');
-            } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
+            } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); } finally { hideLoading(); }
         });
     }
 }
@@ -465,7 +454,7 @@ function updateApprovalStatus(id, actionType) {
             // 본사 관제뷰 캐시 갱신 — officer(role:'officer')가 승인/반려한 경우는 규칙상 쓰기 권한이 없어
             // permission-denied로 조용히 실패한다(무중단 원칙). 다음에 소장이 뭐라도 저장할 때 다시 맞춰진다.
             refreshSiteSummary().catch(() => {});
-        } catch(e) { uiAlert('오류 발생: ' + e.message); } finally { hideLoading(); }
+        } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); } finally { hideLoading(); }
     });
 }
 
@@ -509,4 +498,7 @@ function fitApprovalDocPreview() {
     window.addEventListener('resize', fitApprovalDocPreview);
 })();
 
+// setSanitizedHtml 는 검사(scripts/check-stored-html.mjs)가 부른다 —
+// 저장 HTML 정화는 눈으로 확인하기 어려운 자리라 자동 점검이 붙어 있다.
+export { setSanitizedHtml };
 export { loadApprovals, setApprovalTab, setApprovalTypeFilter, viewApproval, deleteApproval, printApproval, loadDraftDoc, editRejectedApproval, updateApprovalStatus };

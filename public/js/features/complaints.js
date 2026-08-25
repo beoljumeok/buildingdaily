@@ -4,7 +4,7 @@ import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hide
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 // NOTE: worklog.js 를 직접 import 하면 worklog ↔ complaints 순환 참조 발생.
 // 모아보기 리렌더는 CustomEvent 로 느슨하게 통지 (worklog.js 에서 리스너 등록).
 import { setSubscription } from '../subscriptions.js';
@@ -95,7 +95,7 @@ async function toggleLegacyResolved(workLogId, newStatus, itemIdx) {
         if (newStatus === '완료' && pos === -1) arr.push(idx);
         if (newStatus === '처리중' && pos !== -1) arr.splice(pos, 1);
         await ref.update({ legacyResolvedIdx: arr });
-    } catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
+    } catch (e) { uiAlert('오류: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
 
 // 한 workLog 문서를 여러 건의 complaints 문서로 분리 이관
@@ -331,7 +331,7 @@ async function saveComplaint() {
         cancelComplaintEdit();
         refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
     } catch (err) {
-        uiAlert('저장 오류: ' + err.message);
+        uiAlert('저장 오류: ' + escHtml(err.message));
     } finally { hideLoading(); }
 }
 
@@ -398,7 +398,7 @@ function deleteComplaint(id) {
             await aptCol("complaints").doc(id).delete();
             if (state.editingComplaintId === id) cancelComplaintEdit();
             refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
-        } catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
+        } catch (e) { uiAlert('오류: ' + escHtml(e.message)); } finally { hideLoading(); }
     });
 }
 
@@ -416,7 +416,7 @@ async function updateComplaintStatus(id, newStatus) {
         }
         await aptCol("complaints").doc(id).update(updateData);
         refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
-    } catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
+    } catch (e) { uiAlert('오류: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
 
 // 신규 민원 doc 안의 하위 bullet 항목별 완료 토글 (subResolvedIdx 배열)
@@ -446,7 +446,7 @@ async function toggleComplaintSubResolved(id, newStatus, subIdx) {
             status: parentStatus,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
-    } catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
+    } catch (e) { uiAlert('오류: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
 
 export { splitComplaintContent, splitOnOuterDashes, renderComplaintCard, loadComplaints, loadLegacyComplaintsAll, toggleLegacyResolved, toggleComplaintSubResolved, migrateOneWorkLog, migrateAllLegacyComplaints, initComplaintTab, saveComplaint, editComplaint, cancelComplaintEdit, deleteComplaint, updateComplaintStatus };

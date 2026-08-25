@@ -26,17 +26,32 @@ export async function refreshSiteSummary() {
             aptCol('legalCheckups').orderBy('date', 'asc').limit(50).get(),
         ]);
 
+        // ★본사에 내려보내는 건 '제목'뿐이다. 본문(content)·주체·연락처는 절대 넣지 않는다 —
+        //   본사는 건수만 보고, 내용이 필요하면 현장을 열어야 한다는 게 지금 구조다(2026-08-22).
+        //   제목도 40자로 자른다. 제목이 없으면 본문 첫 줄이 title 에 들어와 있을 수 있어(complaints.add)
+        //   그 경우도 같은 상한이 걸린다.
+        const TITLE_MAX = 40;
         let staleComplaints = 0, todayComplaints = 0;
+        const todayComplaintTitles = [];
         compSnap.forEach(d => {
             const c = d.data();
-            if (c.date === today) todayComplaints++;
+            if (c.date === today) {
+                todayComplaints++;
+                const t = String(c.title || '').trim().split('\n')[0].slice(0, TITLE_MAX);
+                if (t && todayComplaintTitles.length < 3) todayComplaintTitles.push(t);
+            }
             const days = Math.round((new Date(today) - new Date(c.date)) / 86400000);
             if (days >= STALE_COMPLAINT_DAYS) staleComplaints++;
         });
 
         const logs = logSnap.docs.map(d => ({ date: d.get('date') || '', content: d.get('content') || '', inspection: d.get('inspection') || [] }));
-        const lastLogDate = logs.length ? logs[0].date : null;
-        const todayLogLines = (lastLogDate === today) ? logs[0].content.split('\n').filter(s => s.trim()).length : 0;
+        // ★내용이 있는 문서만 '일지를 썼다'로 센다. workLogs 에는 설비 점검만 있거나
+        //   사진만 붙은 빈 문서가 생길 수 있고(today.js), 그걸 최신 일지로 세면
+        //   본사 관제뷰의 'N일째 기록 없음'이 그 날짜로 초기화돼 판정이 무력해진다.
+        const written = logs.filter(l => (l.content || '').trim());
+        const lastLogDate = written.length ? written[0].date : null;
+        const todayLog = logs.find(l => l.date === today);
+        const todayLogLines = todayLog ? todayLog.content.split('\n').filter(s => s.trim()).length : 0;
         const facilityBadDays = computeFacilityBadDays(logs, today);
 
         let approvalPending = 0, approvalMaxWaitDays = 0;
@@ -63,6 +78,7 @@ export async function refreshSiteSummary() {
             openComplaints: compSnap.size,
             staleComplaints,
             todayComplaints,
+            todayComplaintTitles,
             lastLogDate,
             todayLogLines,
             facilityBadDays,

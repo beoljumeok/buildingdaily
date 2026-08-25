@@ -138,7 +138,7 @@ function authBlock(labelIcon, btnLabel) {
     <div class="lp-pw-wrap" style="margin-top:14px;">
       <input class="lp-pw-input" type="text" id="loginPass" placeholder="비밀번호 입력"
              autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">
-      <button class="lp-pw-toggle" type="button" data-action="loginToggleEye">${html.raw(SVG.eye)}</button>
+      <button class="lp-pw-toggle" type="button" data-action="loginToggleEye" aria-label="비밀번호 보기" title="비밀번호 보기">${html.raw(SVG.eye)}</button>
     </div>
     <button class="lp-btn" data-action="doLogin">${html.raw(labelIcon)} ${btnLabel}</button>
     <p id="loginError" style="color:#EF4444;font-size:13px;margin-top:10px;display:none;text-align:center;font-weight:600;"></p>`;

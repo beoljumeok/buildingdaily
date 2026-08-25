@@ -51,25 +51,58 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // 직함 — 클라이언트(auth.js)와 **똑같은 판정**을 쓴다: '회장'이 아니면 전부 부회장.
+    //   둘이 어긋나면 화면에선 되는데 저장이 막히는(또는 그 반대) 사고가 난다.
+    //   ★claim 이 아니라 users/{uid}.title 을 읽는 이유: claims 에 넣으면 관리단 전원이
+    //     재로그인해야 반영된다(§3.5). title 은 위 users 규칙의 hasOnly(['name']) 가
+    //     이미 막고 있어 본인이 못 바꾸므로, 문서를 읽어도 신뢰할 수 있다.
+    //   비용: 결재 쓰기 1회당 문서 읽기 1회. 결재는 월 몇 건이라 무시 가능.
+    function isPresident() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('title', '') == '회장';
+    }
+
     // approvals 예외 — officer는 결재 상태 3필드만 update 가능
     //   생성/삭제는 staff만. (approvals.js updateApprovalStatus가 쓰는 필드)
     //   {col}/{docId} 규칙과 OR 평가 → staff는 양쪽 다 allow, officer는 여기서만 allow
+    //   ★2026-08-24: 예전엔 officer 아무나 셋 다 쓸 수 있었다. approvals.js 는 역할별로
+    //     자기 칸만 쓰는데(413~422행) 규칙이 안 막아서, 콘솔에서 부회장이 회장 결재를
+    //     승인으로 바꿀 수 있었다 — 클라이언트만 강제하고 서버는 안 하던 상태.
+    //   status(합산 상태)는 둘 다 쓴다(둘째 승인이 들어올 때 '승인'으로 올린다). 남의 칸만 막는다.
     match /apartments/{aptId}/approvals/{docId} {
       allow create, delete: if isStaff(aptId);
       allow update: if isStaff(aptId)
         || (isAptMember(aptId)
             && request.auth.token.role == 'officer'
             && request.resource.data.diff(resource.data).affectedKeys()
-                 .hasOnly(['status', 'vpStatus', 'presStatus']));
+                 .hasOnly(['status', 'vpStatus', 'presStatus'])
+            && (isPresident()
+                ? !request.resource.data.diff(resource.data).affectedKeys().hasAny(['vpStatus'])
+                : !request.resource.data.diff(resource.data).affectedKeys().hasAny(['presStatus'])));
     }
 
-    // 사용자 메타데이터 — 자기 문서 읽기만 허용
-    // role/aptId/title 은 Cloud Functions(admin)만 쓸 수 있음
+    // 사용자 메타데이터 — 자기 문서 읽기 + 이름(name)만 본인이 수정
+    // role/aptId/title/mustChangePw 는 여전히 Cloud Functions(admin)만 쓸 수 있음
     match /users/{uid} {
       allow read: if request.auth != null
         && request.auth.uid == uid
         && request.auth.token.aptId is string;
-      allow write: if false;
+
+      // name = 공문 기안자란에 들어가는 실명. 소장이 직접 적는 게 자연스러워 본인 쓰기를 연다.
+      //   (2026-08-22 — 첫 로그인 화면 auth.saveUserName / 공문 기안자칸 docs.rememberDrafter)
+      // ★hasOnly(['name']) 가 이 규칙의 전부다. 이걸 빼면 같은 한 줄로 자기 role 을
+      //   'staff' 로 바꿔 남의 현장 데이터를 여는 길이 열린다. 절대 넓히지 말 것.
+      // ★create 는 계속 막는다 — 자기 users 문서를 스스로 만들 수 있으면 claims 없이
+      //   문서만 만들어 두는 우회가 생긴다. 문서 생성은 provisionApartment(admin)만.
+      allow update: if request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.aptId is string
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 40;
+
+      allow create, delete: if false;
     }
 
     // 그 외 모든 경로는 명시적으로 차단

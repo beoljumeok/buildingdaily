@@ -164,23 +164,6 @@ async function addPhotos(input, type) {
     hideLoading();
 }
 
-function movePhoto(type, idx, dir) {
-    let arr;
-    if(type === 'work') arr = state.currentWorkPhotos;
-    else if(type === 'complaint') arr = state.currentComplaintPhotos;
-    else if(type === 'doc') arr = state.currentDocPhotos;
-    else if(type === 'meet') arr = state.currentMeetPhotos;
-    else if(type === 'today') arr = state.currentTodayPhotos;
-
-    if (idx + dir < 0 || idx + dir >= arr.length) return;
-
-    let temp = arr[idx];
-    arr[idx] = arr[idx + dir];
-    arr[idx + dir] = temp;
-
-    renderPhotos(type);
-}
-
 // 타입별 사진 배열 반환 (드래그 재정렬용)
 function getPhotoArr(type) {
     if(type === 'work') return state.currentWorkPhotos;
@@ -295,7 +278,7 @@ function renderPhotos(type) {
         // 순서 변경은 '끌기' 하나다. ◀▶ 버튼은 2026-08-21 제거 —
         // 한 칸씩 눌러 옮기는 건 사진이 서너 장만 돼도 못 할 짓이고, 버튼이 늘 떠 있어서
         // 정작 끌 수 있다는 신호를 가렸다("방향키 하나하나 누르고 있어야 하는 건 에바").
-        // 끌기는 포인터 이벤트라 마우스·터치가 한 경로다(movePhoto 함수는 남겨 둔다 — 되돌릴 때 쓴다).
+        // 끌기는 포인터 이벤트라 마우스·터치가 한 경로다.
         wrap.addEventListener('pointerdown', (e) => {
             if (e.button !== undefined && e.button !== 0) return;           // 오른쪽 클릭 제외
             if (e.target.closest('button')) return;                          // ✕ 는 원래 동작
@@ -371,4 +354,4 @@ async function uploadFilesToStorage(filesArray, folder) {
     return urls;
 }
 
-export { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos, readQuoteFromPhoto };
+export { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos, readQuoteFromPhoto };

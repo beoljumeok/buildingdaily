@@ -1,0 +1,29 @@
+// 결재 한 건의 상태를 '글자'로 정한다 — 화면과 검사가 같은 함수를 쓰게 따로 두었다.
+// 의존성 없음(Firebase를 안 붙인다) — 그래야 검사 스크립트가 그대로 import 해서 돌린다.
+// 검사: node scripts/check-approval-status.mjs
+
+// 결재 한 건의 상태를 글자로 정한다 — 화면과 검사가 같은 함수를 쓰도록 밖으로 뺐다.
+// 색은 여기서 정하지 않는다(2026-08-22 합의: 상태는 글자·순서·굵기로만 말한다).
+//   myTurn = 내 결재를 기다리는 건. 결재함은 회장·부회장이 하루 한 번 열어 '내 것'만
+//   골라내는 화면이라, 색을 걷은 만큼을 정렬(맨 위 묶음)로 갚는다. 소장은 올린 쪽이라
+//   내 차례가 없다 — 소장 화면에는 묶음 제목도 뜨지 않는다.
+export function approvalStatus(data, role) {
+    const vpPending   = data.vpStatus   !== '승인';
+    const presPending = data.presStatus !== '승인';
+    const rejected    = data.vpStatus === '반려' || data.presStatus === '반려';
+    const approved    = data.vpStatus === '승인' && data.presStatus === '승인';
+    const myTurn = !approved && !rejected &&
+        ((role === 'president' && presPending) || (role === 'vp' && vpPending));
+
+    let statusText;
+    if (approved)      statusText = '최종 승인';
+    else if (rejected) statusText = '반려';
+    else if (myTurn)   statusText = '결재 요청';
+    else if (role === 'manager') {
+        if (!vpPending && presPending)      statusText = '회장 결재 대기';
+        else if (vpPending && !presPending) statusText = '부회장 결재 대기';
+        else                                statusText = '결재 대기중';
+    } else statusText = '결재 대기';
+
+    return { statusText, myTurn, done: approved || rejected };
+}

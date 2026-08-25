@@ -78,6 +78,14 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
     return res.status(401).json({ error: AUTH_MSG });
   }
 
+  // 예열(warmup) — Gemini 를 부르지 않고 컨테이너만 깨우고 끝낸다.
+  //   ★2026-08-26 실사용: 분류가 1분 넘게 걸린다는 신고. Gen2 함수는 유휴 뒤 첫 호출에서
+  //     컨테이너를 새로 띄우고 Secret 을 받아오느라 수십 초가 든다. 소장이 '오늘 적기' 화면을
+  //     열 때 미리 한 번 깨워 두면, 글을 다 칠 때쯤엔 인스턴스가 살아 있다.
+  //   ★반드시 인증 뒤에 둔다 — 인증 앞에 두면 아무나 함수를 깨워 과금시킬 수 있다.
+  //   AI 를 안 부르므로 일일 사용량(DAILY_AI_LIMIT)에도 안 센다.
+  if (req.body && req.body.warmup === true) return res.json({ warm: true });
+
   const { prompt, system, temperature, json, maxOutputTokens, quality, image } = req.body || {};
   if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
     return res.status(400).json({ error: "내용이 비어 있습니다." });
@@ -158,8 +166,10 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
       // 인프라 레벨 503은 HTML/빈 본문일 수 있어 json()이 throw → 재시도 판정 전에 죽지 않게 방어
       data = await gen.json().catch(() => ({}));
       if (gen.ok || gen.status !== 503 || attempt >= 2) break;
-      // 재시도 대기 2초 — 클라이언트 타임아웃(63초) 안에 재시도까지 끝나야 의미가 있다
-      await new Promise((r) => setTimeout(r, 2000));
+      // ★재시도 대기 600ms. 예전엔 2초였다 — 클라이언트가 63초를 기다리던 시절 기준이다.
+      //   간편기록 추출은 이제 10초 안에 끝나야 하므로(today.js EXTRACT_TIMEOUT_MS),
+      //   2초를 쉬면 재시도+교차강등이 그 예산을 다 먹는다. 실사용자는 5060대라 기다림에 민감하다.
+      await new Promise((r) => setTimeout(r, 600));
     }
     return { gen, data };
     };
@@ -175,6 +185,15 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
       console.warn(`geminiText: ${model} 503 → ${MODEL} 강등`);
       ({ gen, data } = await callOnce(MODEL));
       downgraded = gen.ok;
+    }
+    // ★반대 방향도 연다: lite 가 실패하면 상위 모델로 곧바로 한 번 더(2026-08-26).
+    //   예전엔 high→lite 한 방향뿐이라, 기본값인 lite 가 죽으면 그대로 500 이었다.
+    //   그러면 화면은 '원문 그대로' 초안으로 강등되는데, 그건 분류가 아예 안 된 상태다.
+    //   1.6초짜리 호출을 한 번 더 하는 값으로 제대로 된 분류를 건질 수 있으면 그게 남는다.
+    else if (!gen.ok && model === MODEL) {
+      console.warn(`geminiText: ${MODEL} ${gen.status} → ${MODEL_HIGH} 교차 시도`);
+      const alt = await callOnce(MODEL_HIGH);
+      if (alt.gen.ok) ({ gen, data } = alt);
     }
     if (!gen.ok) throw new Error(`generate ${gen.status}: ${JSON.stringify(data).slice(0, 200)}`);
 

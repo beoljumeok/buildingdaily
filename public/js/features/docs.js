@@ -4,7 +4,7 @@ import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, open
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos, readQuoteFromPhoto } from './photos.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos, readQuoteFromPhoto } from './photos.js';
 import { clearLocalStorageDraft } from './drafts.js';
 
 // ============================================
@@ -147,8 +147,10 @@ function restoreDocFromRawData(rawData) {
     document.getElementById('docDrafter').value     = rawData.docDrafter     || '';
     document.getElementById('docExecuteDate').value = rawData.docExecuteDate || '';
     document.getElementById('docNo').value          = rawData.docNo          || '';
-    // 이미 발행된 번호다 — 자동 채번이 덮어쓰면 대외 발신 이력이 바뀐다
+    // 이미 발행된 번호다 — 자동 채번이 덮어쓰면 대외 발신 이력이 바뀐다.
+    // 잠금까지 같이 건다: docNoTouched만으로는 값이 빈 문자열일 때 가드를 못 지난다.
     docNoTouched = true;
+    docNoLocked = true;
     document.getElementById('docTitle').value       = rawData.docTitle       || '';
     document.getElementById('docPurpose').value     = rawData.docPurpose     || '';
     document.getElementById('docRetention').value   = rawData.docRetention   || '5년';
@@ -177,6 +179,8 @@ function sitePrefix(name) {
 //   반려 등으로 실제 문서와 어긋나면 되돌릴 방법이 없지만, 이 방식은 언제 실행해도 스스로 맞는다.
 //   ★천장: 결재함 구독이 최근 50건이라 그보다 오래된 번호는 못 본다. 연 50건을 넘기는 현장이
 //   생기면 approvals를 docNo로 한 번 조회하는 방식으로 바꿀 것(소장이 직접 고칠 수도 있다).
+//   ★문자열 정렬로 최대값을 구하면 안 된다: '26-9' > '26-10' 이라 두 자리에서 뒤집힌다.
+//   반드시 숫자로 바꿔 비교할 것.
 function nextDocSeq(prefix, yy) {
     const head = `${prefix ? prefix + ' ' : ''}${yy}-`;
     let max = 0;
@@ -196,24 +200,73 @@ let docNoTouched = false;
 const _docNoEl = document.getElementById('docNo');
 if (_docNoEl) _docNoEl.addEventListener('input', () => { docNoTouched = true; });
 
+// 기안자 기억 — 기기 한 대에 소장 한 명이라 localStorage 로 충분하다.
+// ponytail: 계정별로 나누지 않는다. 한 기기를 여러 소장이 쓰기 시작하면
+//   키에 aptId+uid 를 붙이면 된다(그때까지는 값어치 없는 복잡도).
+const DRAFTER_KEY = 'bd_docDrafter';
+// 기안자 = ① 계정에 등록된 실명 ② 없으면 마지막에 손으로 쓴 값.
+// ★title('관리소장')은 직책이라 이름 자리에 넣지 않는다 — 공문 기안자란에 직책이 박히면
+//   그 문서의 작성 주체가 특정되지 않는다(2026-08-22).
+function recallDrafter() {
+    if (state.currentUserName) return state.currentUserName;
+    try { return localStorage.getItem(DRAFTER_KEY) || ''; } catch { return ''; }
+}
+export function restoreDrafter() {
+    const el = document.getElementById('docDrafter');
+    if (!el) return;
+    // 계정에 실명이 있으면 그 값이 맞다(직책이나 옛 입력이 남아 있어도 덮어쓴다).
+    // 실명이 없을 때만 마지막에 쓴 값으로 채우고, 그것도 없으면 소장이 직접 적는다.
+    if (state.currentUserName) el.value = state.currentUserName;
+    else if (!el.value) el.value = recallDrafter();
+}
+export function rememberDrafter() {
+    const el = document.getElementById('docDrafter');
+    if (!el) return;
+    const v = el.value.trim().slice(0, 40);
+    try { v ? localStorage.setItem(DRAFTER_KEY, v) : localStorage.removeItem(DRAFTER_KEY); } catch {}
+    // 계정에도 붙인다 — 기기를 바꿔도 따라온다. 최초 로그인 화면(auth.js)에서 이름을 받지만,
+    // 그 화면을 이미 지나온 기존 계정은 여기가 유일한 입구다(2026-08-22).
+    // merge 라 role·title·aptId 는 그대로. 실패해도 localStorage 값이 남으므로 조용히 넘긴다.
+    const u = auth.currentUser;
+    if (v && u) {
+        db.collection('users').doc(u.uid).set({ name: v }, { merge: true })
+            .then(() => { state.currentUserName = v; })
+            .catch(e => console.error('기안자 이름 계정 저장 실패(로컬 값은 유지):', e));
+    }
+}
+
+// 번호가 한 번 확정되면 다시는 안 바꾼다.
+// ★2026-08-24 실사용 장애: generateHWPDoc(미리보기)이 키 칠 때마다 updateDocNoPrefix를 부르는데
+//   자동으로 채운 번호는 docNoTouched가 false라 가드를 못 지나, 결재함 구독이 갱신될 때마다
+//   번호가 화면에서 조용히 바뀌었다. 상신취소해서 임시저장함에 돌아온 문서가 다른 번호로
+//   둔갑하는 사고가 났다. 로딩 창(결재함이 아직 안 실림)에서만 다시 계산하고, 실린 뒤엔 잠근다.
+// ★2026-08-24: 자동 채번을 화면에서 뗐다(실사용 요청). 아래 두 함수는 호출되지 않는다 —
+//   되살리려면 main.js 의 docDraftDate change 바인딩과 resetDocForm 에서 updateDocNoPrefix()를
+//   다시 부르면 된다. 그때도 '한 번 채우고 잠근다'(docNoLocked)를 반드시 유지할 것.
+let docNoLocked = false;
+
 function updateDocNoPrefix() {
     const dateVal = document.getElementById('docDraftDate').value;
     if (!dateVal) return;
     const docNoEl = document.getElementById('docNo');
     if (docNoTouched && docNoEl.value.trim()) return;
+    if (docNoLocked) return;
 
     const yy = dateVal.substring(2, 4);
     const prefix = sitePrefix(getAptName());
     docNoEl.value = `${prefix ? prefix + ' ' : ''}${yy}-${nextDocSeq(prefix, yy)}`;
+    // 결재함이 한 번이라도 실렸으면 이 번호로 확정 — 이후 렌더에서 더는 안 바뀐다.
+    if ((state.approvalsData || []).length > 0) docNoLocked = true;
 }
 
 // ============================================
 // 기안서 렌더링 - 서식 100% 유지
 // ============================================
 function generateHWPDoc() {
-    // 소장이 손대지 않은 동안은 매 렌더에서 번호를 다시 계산한다 — 로그인 직후 결재함이 늦게
-    // 실려도 번호가 뒤늦게 제자리를 찾는다. 손댄 뒤에는 updateDocNoPrefix가 스스로 물러난다.
-    updateDocNoPrefix();
+    // ★여기서 채번하지 않는다(2026-08-24 실사용 장애). 미리보기는 키를 칠 때마다 다시 그리는데,
+    //   그때마다 번호를 계산하니 결재함 구독이 갱신될 때 화면의 번호가 조용히 바뀌었다.
+    //   상신취소해서 임시저장함에 돌아온 공문의 번호가 둔갑했다 — 대외 발신 이력이 어긋난다.
+    //   문서번호는 소장이 직접 적는다.
 
     // 사용자 입력값은 모두 escHtml()로 이스케이프해서 XSS 방어
     const docNo = escHtml(document.getElementById("docNo").value || "");
@@ -311,9 +364,14 @@ function generateHWPDoc() {
         }
 
         const alignedLabel = alignLabel(item.pureLabel, maxLabelLen);
-        // 행 이어쓰기 — 값이 길어 두 줄이 되면 둘째 줄이 '1.' 아래로 파고들지 않고 라벨에 맞춰 선다.
-        // padding-left와 text-indent가 상쇄되어 첫 줄 시작점은 그대로다 → alignLabel 픽셀 정렬 불변.
-        bodyInfoHtml += `<div style="margin-bottom:4px; padding-left:22px; text-indent:-22px;">${i+1}. ${alignedLabel} : ${valHtml}</div>`;
+        // 번호는 고정폭 상자에 넣는다 — 그래야 라벨의 첫 글자가 번호 자리에 겹치지 않는다.
+        // ★2026-08-24 실인쇄 사고: 예전엔 `padding-left:22px; text-indent:-22px`(행 이어쓰기)를
+        //   썼는데, alignLabel 이 만드는 inline-block 스팬에 그 음수 들여쓰기가 한 번 더 먹었다.
+        //   PDF 실측에서 라벨 첫 글자가 번호보다 22px 왼쪽에 찍혀 "2."+"금"이 "굶"으로 겹쳤다
+        //   (1번 항목만 멀쩡했던 이유 — 가장 긴 라벨은 스팬을 안 만들고 평문으로 나간다).
+        //   행 이어쓰기는 유지한다 — 번호와 본문을 각각 고정폭 상자에 넣으면
+        //   음수 들여쓰기 없이도 둘째 줄이 번호 아래로 안 파고든다(vertical-align:top 필수).
+        bodyInfoHtml += `<div style="margin-bottom:4px;"><span style="display:inline-block; width:22px; vertical-align:top;">${i+1}.</span><span style="display:inline-block; width:calc(100% - 24px); vertical-align:top;">${alignedLabel} : ${valHtml}</span></div>`;
     });
 
     let tableHtml = '';
@@ -395,9 +453,13 @@ function generateHWPDoc() {
                 </tr>
             </table>
 
-            <!-- padding-bottom 60mm = 바닥에 앉은 맺음(첨부서류+발신명의)이 차지할 자리.
-                 본문이 길어져도 그 위를 침범하지 않는다. -->
-            <div style="padding: 20px 30px 60mm 30px; line-height: 1.8; font-size: 15px;">
+            <!-- padding-bottom 46mm = 바닥에 앉은 맺음(첨부서류+발신명의)이 차지할 자리.
+                 본문이 길어져도 그 위를 침범하지 않는다.
+                 ★맺음의 bottom(10mm)과 한 쌍이다. 46 = 10(바닥 여백) + 36(맺음이 쓰는 최대 높이).
+                   맺음을 24mm→10mm 로 내렸으므로 예약도 60→46 으로 같이 줄인다. 안 줄이면
+                   14mm 를 헛되이 비워 둬서 본문이 2페이지로 넘어가는 시점만 빨라진다.
+                   ★맺음 위치를 다시 옮기면 이 숫자도 반드시 같이 옮길 것(§9 — 한 쌍으로 움직이는 값). -->
+            <div style="padding: 20px 30px 46mm 30px; line-height: 1.8; font-size: 15px;">
                 <div>${purpose}</div>
                 <div style="margin-top: 26px;">
                     <div style="text-align:center; font-weight:bold; font-size: 15px; margin-bottom: 20px;">- 아 &nbsp;&nbsp;&nbsp;&nbsp; 래 -</div>
@@ -414,7 +476,9 @@ function generateHWPDoc() {
                    다음 장으로 못 넘어가고 잘린다(§4.9, 회의록에서 겪은 그 문제).
                  ★본문 쪽에 padding-bottom 으로 이만큼 자리를 비워 둔다 — 안 그러면 긴 공문에서
                    본문 글자 위에 맺음이 겹쳐 인쇄된다. -->
-            <div style="position: absolute; left: 30px; right: 30px; bottom: 24mm;">
+            <!-- bottom 10mm = 테두리 바로 위. 실사용자 지적(2026-08-24): 24mm 는 너무 떠 있어
+                 종이 아래가 휑했다. 참조 서식은 발신명의가 테두리에 거의 붙는다. -->
+            <div style="position: absolute; left: 30px; right: 30px; bottom: 10mm;">
                 <div style="font-weight:bold; font-size: 15px; text-align: left; margin-bottom: 22px;">
                     # 첨부서류 : <br> ${formattedAttach}
                 </div>
@@ -481,7 +545,7 @@ function submitDoc(action, areaId, titleId) {
             window.editingApprovedDocId = null;
             const updDocBtn = document.getElementById('updateApprovedDocBtn');
             if (updDocBtn) updDocBtn.style.display = 'none';
-        } catch (err) { uiAlert('오류가 발생했습니다: ' + err.message); } finally { hideLoading(); }
+        } catch (err) { uiAlert('오류가 발생했습니다: ' + escHtml(err.message)); } finally { hideLoading(); }
     });
 }
 
@@ -540,7 +604,7 @@ async function updateApprovedDoc() {
             state.currentDocPhotos = [];
             renderPhotos('doc');
         } catch (err) {
-            uiAlert('오류가 발생했습니다: ' + err.message);
+            uiAlert('오류가 발생했습니다: ' + escHtml(err.message));
         } finally {
             hideLoading();
         }
@@ -553,16 +617,17 @@ function resetDocForm() {
         // 기본 입력 필드
         const todayStr = getTodayStr();
         document.getElementById('docDraftDate').value   = todayStr;
-        document.getElementById('docDrafter').value     = '';
+        // 19: 기안자는 늘 같은 사람인데 매번 손으로 쳤다. 이제 '문서 정보'가 접혀 있어
+        //     비워 두면 빈 기안자로 결재에 올라간다 — 마지막에 쓴 값을 되살린다.
+        document.getElementById('docDrafter').value     = recallDrafter();
         document.getElementById('docExecuteDate').value = '';
         document.getElementById('docNo').value          = '';
         docNoTouched = false;   // 새 문서 → 다음 번호를 다시 자동으로 받는다
+        docNoLocked = false;
         document.getElementById('docTitle').value       = '';
         document.getElementById('docPurpose').value     = '';
         document.getElementById('docRetention').value   = '5년';
         document.getElementById('docAttach').value      = '';
-        // 문서번호 자동 접두어(한빛 YY-) 다시 채우기 — 비워두면 문서번호 칸이 사라져 보임
-        updateDocNoPrefix();
 
         // -아래- 항목 기본값으로 리셋 — 13a: 공문의 기본은 빈 항목 2줄 (계정과목·금액·입금처는 지출품의 소관)
         document.getElementById('docItemList').innerHTML = '';

@@ -1,10 +1,10 @@
 import { state } from '../store.js';
 import { db, auth, storage, aptCol } from '../api/firebase.js';
 import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, dateKo } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, movePhoto, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { parseAccValue } from './meetings.js';
 import { setSubscription } from '../subscriptions.js';
 import { isVisibleMaint, removeMaintRecord } from './maintAutogen.js';
@@ -90,7 +90,7 @@ function initDashboardListeners() {
         const top = items.slice(0, 3);
         const rows = top.map(it => {
             const isUrgent = it.status === '신규';
-            const meta = it.date ? `${it.date} 접수` : '접수일 미지정';
+            const meta = it.date ? `${dateKo(it.date)} 접수` : '접수일 미지정';
             return html`<div class="dash-comp-row" data-action="resolveComplaintFromDash" data-id="${it.id}">
                 <span class="dash-comp-dot ${isUrgent ? 'urgent' : ''}"></span>
                 <div style="flex:1; min-width:0;">
@@ -125,37 +125,32 @@ function initDashboardListeners() {
                 closestName = d.name || '';
             }
 
-            let badgeClass = 'gray';
-            let badgeText = `D-${diff < 0 ? '지남' : diff}`;
-            if (isCompleted) {
-                badgeClass = 'green';
-                badgeText = '완료';
-            } else if (diff < 0) {
-                badgeClass = 'red';
-                badgeText = '기한 지남';
-            } else if (diff <= 7) {
-                badgeClass = 'red';
-            } else if (diff <= 30) {
-                badgeClass = 'orange';
-            }
+            // D-day 임박도 — 색은 '경고'에만 쓴다. '주의'는 굵기가 말한다.
+            //   기한 지남·D-3 이하 → 빨강 / D-7 이하 → 진한 글자 + 굵게 / 그 밖 → 기본 회색
+            //   (색을 세 단계로 쓰면 소장이 색의 의미를 외워야 한다 — 그건 이 앱의 금지사항)
+            let ddayText = `D-${diff}`;
+            let ddayCls = '';
+            if (isCompleted)      ddayText = '완료';
+            else if (diff < 0)  { ddayText = '기한 지남'; ddayCls = 'over'; }
+            else if (diff <= 3)   ddayCls = 'over';
+            else if (diff <= 7)   ddayCls = 'soon';
 
+            // 완료만 버튼, 수정·삭제는 글자 — 이 화면에서 실제로 누르는 건 '완료' 하나다
             const completeBtn = isCompleted
-                ? html`<button class="act-btn act-btn--neutral" data-action="reopenSafetyCheck" data-id="${doc.id}">재개</button>`
-                : html`<button class="act-btn act-btn--success" data-action="completeSafetyCheck" data-id="${doc.id}">완료</button>`;
+                ? html`<button type="button" class="insp-done-btn" data-action="reopenSafetyCheck" data-id="${doc.id}">재개</button>`
+                : html`<button type="button" class="insp-done-btn" data-action="completeSafetyCheck" data-id="${doc.id}">완료</button>`;
 
-            // 8f 시안 카드 — 흰 카드 + 임박/기한지남만 좌측 빨강 보더, D-day는 우측 상단
-            const urgent = !isCompleted && diff <= 7;
-            rows.push(html`<div class="insp-card${urgent ? ' urgent' : ''}${isCompleted ? ' done' : ''}">
-                <div class="insp-top">
-                    <span class="insp-name">${d.name || ''}</span>
-                    <span class="insp-dday ${urgent ? 'urgent' : ''}">${badgeText}</span>
-                </div>
-                <div class="insp-sub">${d.date || ''}${isCompleted ? ' · 완료' : ''}</div>
-                <div class="insp-acts">
+            // 같은 속성을 가진 일정의 목록이라 카드가 아니라 행이다(2026-08-22).
+            // 정보는 네 조각(이름·날짜·남은 일수·조치)뿐인데 카드가 120px을 먹고 있었다.
+            rows.push(html`<div class="insp-row${isCompleted ? ' done' : ''}">
+                <span class="insp-name">${d.name || ''}</span>
+                <span class="insp-date">${dateKo(d.date)}</span>
+                <span class="insp-dday ${ddayCls}">${ddayText}</span>
+                <span class="insp-acts">
                     ${completeBtn}
-                    <button class="act-btn act-btn--modify" data-action="editSafetyCheck" data-id="${doc.id}">수정</button>
-                    <button class="act-btn act-btn--danger" data-action="deleteSafetyCheck" data-id="${doc.id}">삭제</button>
-                </div>
+                    <button type="button" class="insp-txt" data-action="editSafetyCheck" data-id="${doc.id}">수정</button>
+                    <button type="button" class="insp-txt del" data-action="deleteSafetyCheck" data-id="${doc.id}">삭제</button>
+                </span>
             </div>`);
 
             // 대시보드 — 미완료 + D-day 가까운 4건
@@ -165,7 +160,7 @@ function initDashboardListeners() {
                     <div class="dash-insp-dday ${isUrgent ? 'urgent' : ''}">D-${diff}</div>
                     <div class="dash-insp-info">
                         <div class="dash-insp-name">${d.name || ''}</div>
-                        <div class="dash-insp-date">${d.date || ''}</div>
+                        <div class="dash-insp-date">${dateKo(d.date)}</div>
                     </div>
                     ${isUrgent ? html.raw('<span class="dash-pill-urgent">긴급</span>') : ''}
                 </div>`);
@@ -277,7 +272,7 @@ function resolveComplaintFromDash(id) {
                 status: '완료',
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp()
             });
-        } catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
+        } catch (e) { uiAlert('오류: ' + escHtml(e.message)); } finally { hideLoading(); }
     });
 }
 
@@ -303,7 +298,7 @@ async function addSafetyCheck() {
         }
         cancelSafetyEdit();
         refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
-    } catch (e) { uiAlert('저장 오류: ' + e.message); } finally { hideLoading(); }
+    } catch (e) { uiAlert('저장 오류: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
 
 function editSafetyCheck(id) {
@@ -334,7 +329,7 @@ async function completeSafetyCheck(id) {
         });
         uiAlert('완료 처리되었습니다.');
         refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
-    } catch (e) { uiAlert('오류: ' + e.message); }
+    } catch (e) { uiAlert('오류: ' + escHtml(e.message)); }
 }
 
 async function reopenSafetyCheck(id) {
@@ -345,7 +340,7 @@ async function reopenSafetyCheck(id) {
         });
         uiAlert('재개되었습니다.');
         refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
-    } catch (e) { uiAlert('오류: ' + e.message); }
+    } catch (e) { uiAlert('오류: ' + escHtml(e.message)); }
 }
 
 function deleteSafetyCheck(id) {
@@ -355,7 +350,7 @@ function deleteSafetyCheck(id) {
             await aptCol('legalCheckups').doc(id).delete();
             refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
         }
-        catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
+        catch (e) { uiAlert('오류: ' + escHtml(e.message)); } finally { hideLoading(); }
     });
 }
 
@@ -487,7 +482,7 @@ function renderMaintPhotoPreview(kind) {
     const arr = getMaintPhotoArray(kind);
     if (!arr.length) {
         container.style.display = 'block';
-        container.innerHTML = html`<div style="width:100%; min-height:92px; display:flex; align-items:center; justify-content:center; border:1px dashed #D6E4FF; border-radius: var(--ds-radius-lg); color:#8B95A1; font-size:13px; background:#FFFFFF; white-space:nowrap;">사진을 추가하면 여기에 표시됩니다</div>`;
+        container.innerHTML = html`<div style="width:100%; min-height:92px; display:flex; align-items:center; justify-content:center; border:1px dashed #D6E4FF; border-radius: var(--ds-radius-lg); color: var(--text-muted); font-size:13px; background:#FFFFFF; white-space:nowrap;">사진을 추가하면 여기에 표시됩니다</div>`;
         return;
     }
     container.style.display = 'grid';
@@ -550,7 +545,7 @@ function renderMaintVendorHistory(companyName) {
     subEl.textContent = `누적 ${sorted.length}건 · 최근 작업 ${sorted[0].date || '날짜 없음'}`;
     badgeEl.textContent = recentCount ? `3개월 내 ${recentCount}건` : '최근 3개월 이력 없음';
     badgeEl.style.background = recentCount >= 2 ? '#FFF1F2' : '#EEF3F8';
-    badgeEl.style.color = recentCount >= 2 ? '#E11D48' : '#64748B';
+    badgeEl.style.color = recentCount >= 2 ? '#E11D48' : 'var(--text-muted)';
 
     const historyCards = sorted.slice(0, 4).map((item) => {
         const reasonText = Array.isArray(item.reasonTags) && item.reasonTags.length ? item.reasonTags.join(' · ') : '선정 이유 없음';
@@ -564,7 +559,7 @@ function renderMaintVendorHistory(companyName) {
                 <span style="padding:6px 10px; border-radius:999px; background:#F2F4F6; color:#4E5968; font-size:12px; font-weight:700; white-space:nowrap;">${Array.isArray(item.beforePhotos) || Array.isArray(item.afterPhotos) ? `사진 ${(item.beforePhotos || []).length + (item.afterPhotos || []).length}장` : '사진 없음'}</span>
             </div>
             <div style="margin-top:8px; font-size:12px; color:#6B7684; line-height:1.5;">${reasonText}</div>
-            ${item.memo ? html`<div style="margin-top:6px; font-size:12px; color:#8B95A1; line-height:1.5;">${item.memo}</div>` : ''}
+            ${item.memo ? html`<div style="margin-top:6px; font-size:12px; color: var(--text-muted); line-height:1.5;">${item.memo}</div>` : ''}
         </div>`;
     });
     listEl.innerHTML = html`${historyCards}`;
@@ -584,29 +579,29 @@ function renderMaintReviewSummary() {
     const vatIncluded = document.getElementById('maintVatIncluded')?.checked !== false;
     const reasonTags = state.selectedMaintReasonTags.length
         ? state.selectedMaintReasonTags.map((tag) => html`<span style="padding:6px 10px; border-radius:999px; background:#EEF3FF; color:#2563EB; font-size:12px; font-weight:700;">${tag}</span>`)
-        : html`<span style="font-size:13px; color:#8B95A1;">선정 이유 없음</span>`;
+        : html`<span style="font-size:13px; color: var(--text-muted);">선정 이유 없음</span>`;
 
     container.innerHTML = html`
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:18px;">
             <div style="padding:18px; border-radius:18px; background:#F8FAFC;">
-                <div style="font-size:12px; color:#8B95A1; margin-bottom:6px;">작업명</div>
+                <div style="font-size:12px; color: var(--text-muted); margin-bottom:6px;">작업명</div>
                 <div style="font-size:18px; font-weight:800; color:var(--text-main);">${name}</div>
             </div>
             <div style="padding:18px; border-radius:18px; background:#F8FAFC;">
-                <div style="font-size:12px; color:#8B95A1; margin-bottom:6px;">업체</div>
+                <div style="font-size:12px; color: var(--text-muted); margin-bottom:6px;">업체</div>
                 <div style="font-size:18px; font-weight:800; color:var(--text-main);">${company}</div>
             </div>
             <div style="padding:18px; border-radius:18px; background:#F8FAFC;">
-                <div style="font-size:12px; color:#8B95A1; margin-bottom:6px;">작업 일자</div>
+                <div style="font-size:12px; color: var(--text-muted); margin-bottom:6px;">작업 일자</div>
                 <div style="font-size:16px; font-weight:700; color:var(--text-main);">${date}</div>
             </div>
             <div style="padding:18px; border-radius:18px; background:#F8FAFC;">
-                <div style="font-size:12px; color:#8B95A1; margin-bottom:6px;">금액</div>
+                <div style="font-size:12px; color: var(--text-muted); margin-bottom:6px;">금액</div>
                 <div style="font-size:16px; font-weight:700; color:var(--text-main);">${formatNumber(amount || 0)}원 · ${vatIncluded ? 'VAT 포함' : 'VAT 별도'}</div>
             </div>
         </div>
         <div style="margin-bottom:18px;">
-            <div style="font-size:12px; color:#8B95A1; margin-bottom:8px;">업체 선정 이유</div>
+            <div style="font-size:12px; color: var(--text-muted); margin-bottom:8px;">업체 선정 이유</div>
             <div style="display:flex; flex-wrap:wrap; gap:8px;">${reasonTags}</div>
         </div>
         <div style="padding:18px; border-radius:18px; background:#F8FAFC; font-size:15px; color:#4E5968; line-height:1.8; margin-bottom:14px;"><b>필요성</b><br>${memo}</div>
@@ -713,7 +708,7 @@ function renderMaintHistoryList() {
         // 안내 박스는 아직 빈 칸이 남았을 때만. isAuto만 보면 소장이 다 채운 뒤에도 영원히 남는다
         // (addMaintHistory의 update가 autoFromApproval을 지우지 않는다).
         const isAutoNeedsFill = isAuto && (!Number(item.amount) || !(item.company || '').trim());
-        const dateLabel = (item.date || '-').replace(/-/g, '.');
+        const dateLabel = item.date ? dateKo(item.date) : '-';
         const category = reasonTags.length ? reasonTags[0] : '기타';
 
         const fileLinks = files.map((url) => {
@@ -856,7 +851,7 @@ async function addMaintHistory() {
         clearMaintForm();
         setMaintDrawerOpen(false);
     } catch (e) {
-        uiAlert('저장 오류: ' + e.message);
+        uiAlert('저장 오류: ' + escHtml(e.message));
         console.error(e);
     } finally { hideLoading(); }
 }
@@ -934,7 +929,7 @@ function deleteMaintHistory(id) {
                 serverTimestamp: () => firebase.firestore.FieldValue.serverTimestamp()
             });
         }
-        catch (e) { uiAlert('오류: ' + e.message); } finally { hideLoading(); }
+        catch (e) { uiAlert('오류: ' + escHtml(e.message)); } finally { hideLoading(); }
     });
 }
 

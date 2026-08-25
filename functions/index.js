@@ -191,7 +191,7 @@ exports.createUserDoc = onRequest(
       return;
     }
 
-    const { email, aptId, role, title } = req.body ?? {};
+    const { email, aptId, role, title, name } = req.body ?? {};
     const isDevDoc = role === "dev";
     if (!email || !role || !title || (!aptId && !isDevDoc)) {
       res.status(400).json({ ok: false, error: "email, role, title 필수 (dev 외에는 aptId도 필수)" });
@@ -222,7 +222,10 @@ exports.createUserDoc = onRequest(
     // ★신규 계정은 최초 로그인 때 비밀번호를 반드시 바꾸게 한다.
     //   초기 비밀번호는 만든 사람(대표)이 알고 있다 — 안 바꾸면 그 사람이 계속 들어갈 수 있고,
     //   "기록은 사후에 조작되지 않는다"는 제품의 핵심 주장이 성립하지 않는다.
+    // name = 실명. 공문 기안자란에 들어간다 — title(직책)은 이름을 대신할 수 없다.
+    // 선택값이라 안 주면 필드를 아예 안 만든다(빈 문자열이 남으면 "있다"로 읽힌다).
     const doc = { role, title, email, mustChangePw: true, createdAt: FieldValue.serverTimestamp() };
+    if (name) doc.name = String(name).trim().slice(0, 40);
     if (!isDevDoc) doc.aptId = aptId;    // dev는 소속이 없다
     await userRef.set(doc);
 
@@ -257,7 +260,9 @@ exports.provisionApartment = onRequest(
       return;
     }
 
-    const { aptId, name, email, role, title, plan } = req.body ?? {};
+    // ★name 은 아파트 이름이다(apartments/{aptId}.name). 사람 실명은 userName 으로 받는다 —
+    //   같은 이름을 쓰면 현장명이 기안자란에 들어간다.
+    const { aptId, name, email, role, title, plan, userName } = req.body ?? {};
     if (!aptId || !name || !email || !role || !title) {
       res.status(400).json({ ok: false, error: "aptId, name, email, role, title 필수" });
       return;
@@ -327,6 +332,8 @@ exports.provisionApartment = onRequest(
         role,
         title,
         email,
+        // 실명(공문 기안자란). 선택값이라 없으면 필드 자체를 만들지 않는다.
+        ...(userName ? { name: String(userName).trim().slice(0, 40) } : {}),
         createdAt: FieldValue.serverTimestamp(),
       });
       steps.userDoc = { status: "created" };
@@ -683,6 +690,8 @@ exports.syncElevatorCheckups = require("./elevator").syncElevatorCheckups;
 // 기상청 ASOS 일자료 → 관리일지 헤더 날씨 (functions/weather.js)
 //   누수·동파 보험 청구에서 그날의 강수·한파가 인과관계 근거가 된다.
 exports.getWeather = require("./weather").getWeather;
+// 매일 07:00 KST — 전날 날씨를 자동 기록(사람이 화면을 열었는지와 무관)
+exports.backfillWeather = require("./weather").backfillWeather;
 
 // 초대코드 — 로그인 화면의 현장 하드코딩 제거(§invite.js 주석 참고)
 exports.resolveSite = require("./invite").resolveSite;

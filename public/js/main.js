@@ -36,6 +36,7 @@ import * as hq from './features/hq.js';
 // 이벤트 위임 라우터 (HTML data-action → feature 핸들러로 라우팅)
 import { registerAction, registerActions, initDispatcher } from './dispatch.js';
 import * as usage from './usage.js';
+import * as habit from './features/habit.js';
 
 // Initialize state values that depend on imported functions.
 state.selectedDate = date.getTodayStr();
@@ -153,7 +154,6 @@ registerActions({
         if (src) dom.openImageViewer(src);
     },
     removePhoto: (el) => ph.removePhoto(el.dataset.kind, Number(el.dataset.idx)),
-    movePhoto: (el) => ph.movePhoto(el.dataset.kind, Number(el.dataset.idx), Number(el.dataset.delta)),
 
     // --- worklog ---
     editLogFromList: (el) => wl.editLogFromList(el.dataset.date),
@@ -206,6 +206,10 @@ registerActions({
         else comp.updateComplaintStatus(id, next);
     },
 
+    // --- habit (습관 달력) ---
+    habitPrevMonth: () => habit.habitPrevMonth(),
+    habitNextMonth: () => habit.habitNextMonth(),
+
     // --- dashboard ---
     resolveComplaintFromDash: (el) => dash.resolveComplaintFromDash(el.dataset.id),
     editSafetyCheck: (el) => dash.editSafetyCheck(el.dataset.id),
@@ -235,6 +239,8 @@ registerActions({
     editSavedItem: (el) => today.editSavedItem(el),
     deleteSavedItem: (el) => today.deleteSavedItem(el),
     toggleComplaintStatus: (el) => today.toggleComplaintStatus(el),
+    switchSavedKind: (el) => today.switchSavedKind(el),
+    toggleDraftKind: (el) => today.toggleDraftKind(el),
     chooseTodayTarget: (el) => today.chooseTodayTarget(el),
     cancelTodayPending: () => today.cancelTodayPending(),
     // 본사(HQ) 화면
@@ -275,6 +281,10 @@ registerAction('changeTab', (el) => {
         today.onTodayTabEnter();
         wl.refreshRepeatHints();   // 반복 이력 카드 — worklog가 계산해 state에 담고 피드를 다시 그린다
     }
+    // 점검·일정 진입 시 습관 달력(모바일 전용) — 모듈이 화면 폭을 보고 스스로 건너뛴다
+    if (tabId === 'tabSafety') {
+        habit.onPlanTabEnter();
+    }
     // 표준 관리일지(6b) 진입 시 그날 데이터로 채움
     if (tabId === 'tabStdLog') {
         stdlog.onStdLogTabEnter();
@@ -284,8 +294,16 @@ registerAction('changeTab', (el) => {
         wl.refreshLogIfUntouched();
     }
     // 오늘 적기를 떠날 때 미저장 초안 자동 확정 (이어서 입력한 뒤 답 없이 탭 이동하는 실사용 대비)
+    // ★기다리지 않고 배경에서 돌린다 — 분류가 1분 걸려도 탭 전환이 멈추면 안 된다.
+    //   대신 저장이 끝난 뒤 '업무 기록'을 보고 있으면 그 화면을 다시 읽는다. 안 그러면
+    //   방금 저장된 줄이 화면에 없어서 "저장이 안 됐다"고 오해하고 같은 내용을 또 친다
+    //   (2026-08-26 실사용: 그래서 중복 저장까지 났다).
     if (tabId !== 'tabToday') {
-        today.autoCommitPending();
+        today.autoCommitPending()
+            .then(() => {
+                if (document.getElementById('tab2')?.classList.contains('active')) wl.refreshLogIfUntouched();
+            })
+            .catch(() => {});
     }
     // 13a~c: 문서 작성 탭 진입 시 즉시 렌더 — 미리보기 버튼 없이 항상 살아있는 문서
     if (LIVE_PREVIEW[tabId]) {
@@ -434,7 +452,7 @@ function bindStaticEvents() {
     bind('searchMonth', 'change', () => wl.onMonthInputChange());
     bind('logSearchInput', 'input', () => wl.renderLogsFiltered());
     bind('onlyPendingComplaints', 'change', () => wl.renderLogsFiltered());
-    bind('docDraftDate', 'change', () => docs.updateDocNoPrefix());
+    bind('docDrafter', 'change', () => docs.rememberDrafter());
     bindPhotoInput('docFiles', 'doc');
     bind('expPhotoInput', 'change', (event) => exp.addExpPhotos(event.currentTarget));
     bind('lastMonthReport', 'focus', (event) => text.initCircleNum(event.currentTarget));
@@ -505,9 +523,9 @@ window.addEventListener('load', function() {
     rec.setRecordDate(date.getTodayStr(), { skipLogLoad: true });
     rec.setComplaintSubject('tenant');
     document.getElementById('searchMonth').value = date.getMonthStr();
-    document.getElementById('eventInput').placeholder = `${state.selectedDate} 일정 추가`;
+    document.getElementById('eventInput').placeholder = `${date.dateKo(state.selectedDate)} 일정 추가`;
     document.getElementById('docDraftDate').value = date.getTodayStr();
-    docs.updateDocNoPrefix();
+    docs.restoreDrafter();
     document.getElementById('meetDate').value = date.getTodayStr();
 
     // 13a: 공문의 기본은 빈 항목 2줄 (계정과목·금액·입금처는 지출품의 소관)

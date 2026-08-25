@@ -133,6 +133,10 @@ exports.hqSites = onRequest({ timeoutSeconds: 60, memory: "256MiB" }, async (req
         lastLogDate: s ? (s.lastLogDate || null) : null,
         todayLogLines: s ? (s.todayLogLines || 0) : 0,
         todayComplaints: s ? (s.todayComplaints || 0) : 0,
+        // ★제목만. 본문·주체·연락처는 내려보내지 않는다 — 본사가 내용을 보려면 현장을 열어야 한다.
+        //   길이·개수 상한은 쓰는 쪽(summary.js)에서 이미 걸었고, 여기서 한 번 더 자른다.
+        todayComplaintTitles: s && Array.isArray(s.todayComplaintTitles)
+          ? s.todayComplaintTitles.slice(0, 3).map((t) => String(t).slice(0, 40)) : [],
         legalDueSoon: s ? (s.legalDueSoon || 0) : 0,
         legalOverdue: s ? (s.legalOverdue || 0) : 0,
         approvalPending: s ? (s.approvalPending || 0) : 0,

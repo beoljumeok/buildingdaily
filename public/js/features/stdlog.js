@@ -6,7 +6,7 @@
 // ============================================
 import { state } from '../store.js';
 import { aptCol, auth } from '../api/firebase.js';
-import { html, uiConfirm, uiAlert } from '../utils/dom.js';
+import { html, uiConfirm, uiAlert, uiToast } from '../utils/dom.js';
 import { getTodayStr, fetchWithTimeout } from '../utils/date.js';
 
 // 4분야 — 각각 소관 법률이 다르면서(모델 v3 §4-1 '법률 축'), 동시에 건축물관리법 정기점검
@@ -247,13 +247,21 @@ export async function onStdLogTabEnter(dateStr) {
     //   ★오늘은 조회하지 않는다 — ASOS 일자료는 익일 확정이라 당일엔 항상 빈 응답이다(2026-08-07 실측).
     //     오늘 일지의 날씨는 내일 그 일지를 열 때 채워진다. 확정값만 박는 편이 증빙에도 맞다.
     //   못 받아오면 빈칸. 추측으로 채우지 않는다.
-    renderWeather(logDoc?.weather || null);
-    // ★일지를 안 쓴 날(주말·연차)에도 날씨는 보여 준다 — logRef 없어도 조회한다.
-    //   그런 날 빈 일지 문서를 만들어 저장하지는 않는다: 문서가 생기면 본사 관제의
-    //   'N일째 기록 없음'이 그 날짜로 초기화돼 "썼다"로 보인다. 화면에만 띄우고 만다.
-    if (!logDoc?.weather && date < today && !weatherTried.has(date)) {
+    //   읽는 순서: ① 일지 문서에 박힌 값(옛 기록) ② weatherLog/{date}(매일 07시 자동 기록)
+    //   ★예전엔 '일지 문서가 있을 때만' 저장했다. 그래서 주말·연차처럼 일지를 안 쓴 날은
+    //     열 때마다 다시 조회했고, 아무도 안 열면 영영 비어 있었다.
+    //     지금은 functions/weather.js 의 backfillWeather 가 매일 대신 채운다.
+    let w = logDoc?.weather || null;
+    if (!w) {
+        try {
+            const ws = await aptCol('weatherLog').doc(date).get();
+            if (ws.exists) w = ws.data();
+        } catch (e) { console.error('날씨 캐시 읽기 실패:', e); }
+    }
+    renderWeather(w);
+    if (!w && date < today && !weatherTried.has(date)) {
         weatherTried.add(date);   // 자료가 없는 날짜를 탭 열 때마다 다시 부르지 않는다
-        fetchWeather(date, logRef);
+        fetchWeather(date);
     }
 }
 
@@ -270,7 +278,7 @@ function renderWeather(w) {
 
 // 기상청 ASOS 일자료 — 서버(functions/weather.js)가 Secret Manager 키로 대신 부른다.
 // 실패해도 조용히 넘어간다: 날씨를 못 받아도 일지는 살아야 한다(무중단 원칙 §4.11).
-async function fetchWeather(date, logRef) {
+async function fetchWeather(date) {
     try {
         const user = auth.currentUser;
         if (!user) return;
@@ -283,8 +291,9 @@ async function fetchWeather(date, logRef) {
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.weather) return;
         if (state.stdlogDate === date) renderWeather(data.weather);   // 그새 날짜를 옮겼으면 그리지 않는다
-        // 일지 문서가 있을 때만 박아 둔다(그날 값 고정 = 증빙). 없으면 화면 표시로 끝낸다.
-        if (logRef) await logRef.update({ weather: data.weather });   // 다음부터는 호출 없이 읽는다
+        // 어느 날짜든 저장한다 — weatherLog 는 일지와 별개 컬렉션이라 문서가 생겨도
+        // 본사 관제의 'N일째 기록 없음' 판정에 영향이 없다(그래서 옛 제약이 풀렸다).
+        await aptCol('weatherLog').doc(date).set({ ...data.weather, date });
     } catch (e) { console.error('날씨 조회 실패:', e); }
 }
 
@@ -319,11 +328,22 @@ export async function saveStdLogDirective(el) {
     const text = el.value.trim().slice(0, 2000);
     try {
         const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
-        if (snap.empty) return;
+        if (snap.empty) {
+            // ★조용히 버리지 않는다(2026-08-26). 예전엔 그냥 return 이라, 일지 한 줄도 없는 날에
+            //   지시사항만 적으면 화면엔 글자가 남아 저장된 것처럼 보이고 실제로는 사라졌다.
+            //   문서를 새로 만들지 않는 판단 자체는 유지한다 — 빈 일지 문서가 생기면
+            //   모아보기·월별보고가 그걸 '기록한 날'로 센다.
+            if (text) uiToast('그날 업무일지가 아직 없어 지시사항만은 저장되지 않아요. 일지를 한 줄 먼저 적어 주세요.', 'info', 5000);
+            return;
+        }
         const doc0 = snap.docs[0];
         if ((doc0.data().directive || '') === text) return;   // 변경 없음 — 쓰기 생략
         await doc0.ref.update({ directive: text });
-    } catch (e) { console.error('지시사항 저장 실패:', e); }
+    } catch (e) {
+        // 실패를 알리지 않으면 화면의 글자 때문에 저장된 줄 안다 — 다음에 열었을 때 없어져 있다
+        console.error('지시사항 저장 실패:', e);
+        uiToast('지시사항을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.', 'error', 5000);
+    }
 }
 
 // 설비 보유/미보유 전환 — 건물에 없는 설비를 '해당없음'으로 고정한다(단지 설정, 날짜 무관).

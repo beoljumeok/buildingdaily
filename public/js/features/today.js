@@ -9,9 +9,9 @@ import { aptCol, logChange, auth } from '../api/firebase.js';
 import { entryStart, entryDone } from '../usage.js';
 import { html, escHtml, uiConfirm, uiToast } from '../utils/dom.js';
 import { lineOf } from '../utils/text.js';
-import { getTodayStr, fetchWithTimeout } from '../utils/date.js';
+import { getTodayStr, fetchWithTimeout, dateKo } from '../utils/date.js';
 import { setSubscription } from '../subscriptions.js';
-import { geminiText } from '../api/gemini.js';
+import { geminiText, warmGemini } from '../api/gemini.js';
 import { uploadPhotosToStorage, renderPhotos } from './photos.js';
 import { renderTodayChips } from './todayChips.js';
 import { refreshSiteSummary } from './summary.js';
@@ -96,12 +96,13 @@ function diffFromToday(dateStr) {
     const d = new Date(dateStr);
     return Math.round((d - t) / 86400000);
 }
+// 초안 카드의 날짜 — '오늘/어제/그저께'는 오인식을 잡아내는 신호라 남기고,
+// 실제 날짜는 앱 공용 표기(dateKo)를 붙인다. 예전엔 여기만 '(8/22 토)'였다.
 function dateLabel(dateStr) {
     const diff = diffFromToday(dateStr);
-    const [, m, d] = dateStr.split('-').map(Number);
-    const wd = '일월화수목금토'[new Date(dateStr).getDay()];
-    const rel = diff === 0 ? '오늘' : diff === -1 ? '어제' : diff === -2 ? '그저께' : `${m}월 ${d}일`;
-    return `${rel} (${m}/${d} ${wd})`;
+    const rel = diff === 0 ? '오늘' : diff === -1 ? '어제' : diff === -2 ? '그저께' : '';
+    const abs = dateKo(dateStr, { weekday: true });
+    return rel ? `${rel} · ${abs}` : abs;
 }
 
 // ── 기록: 챗 렌더 ────────────────────────────────
@@ -111,7 +112,13 @@ function renderThread() {
     // 갱신 전에 판단해야 한다 — innerHTML을 갈고 나면 '읽던 위치'가 이미 사라져 있다
     const nearBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
     // 10a 말풍선 문법: 내 말=오른쪽 파랑(원문 보존), AI=왼쪽 흰 풍선(저장 결과·칩·고치기)
-    const parts = state.todayMsgs.map(m => {
+    // 액션은 '방금 적은 것'에만 — 기능을 줄이는 게 아니라, 안 쓰는 기능의 존재감을 줄인다.
+    // ★'줄 하나'가 아니라 '직전 적기 묶음' 기준이다. 한 번에 세 줄을 적으면 세 줄 다
+    //   고칠 수 있어야 분류 오류 되돌리기(90.2% 정확도의 안전장치)가 살아 있다.
+    //   새로고침 뒤 복원된 줄은 전부 '이전'이라 ×만 남는다 — 그때는 민원·모아보기 화면에서 고친다.
+    let lastSavedIdx = -1;
+    state.todayMsgs.forEach((m, i) => { if (m.role === 'saved') lastSavedIdx = i; });
+    const parts = state.todayMsgs.map((m, mi) => {
         if (m.role === 'user') {
             return html`<div class="tdy6-me">${m.content}<div class="tdy6-me-t">${m.t || ''}</div></div>`;
         }
@@ -121,15 +128,19 @@ function renderThread() {
                 const a = findAnchor(k);
                 if (!a) return '';
                 if (a.deleted) return html`<div class="tdy6-ai tdy6-gone">지웠어요 — ${a.line}</div>`;
-                return html`<div class="tdy6-ai">
-                    <b class="tdy6-saved-lbl">${a.kind === '민원' ? '민원으로 접수했어요' : '일지로 저장했어요'}</b>
-                    ${a.kind === '민원' ? html`<span class="tdy6-chip pri">민원</span><button type="button" class="tdy6-chip tdy6-st ${a.status === '완료' ? 'ok' : 'dgr'}" data-action="toggleComplaintStatus" data-k="${a.k}" title="눌러서 접수 ↔ 완료">${a.status === '완료' ? '완료' : '접수'}</button>` : ''}
-                    ${a.category ? html`<span class="tdy6-chip">${a.category}</span>` : ''}
-                    <span class="tdy6-ai-line">${a.line}</span>
-                    <span class="tdy6-acts">
+                // 적은 내용이 주인공이다. "민원으로 접수했어요" 같은 시스템 문장을 앞세우면
+                // 소장이 '기록하는 사람'이 아니라 'AI 분류를 검토하는 사람'이 된다(2026-08-22).
+                // 분류·상태는 아래 한 줄 회색 메타로 내리고 색은 쓰지 않는다.
+                return html`<div class="tdy6-ai tdy6-saved">
+                    <button type="button" class="tdy6-saved-x" data-action="deleteSavedItem" data-k="${a.k}"
+                            aria-label="이 기록 지우기" title="지우기">×</button>
+                    <div class="tdy6-saved-line">${a.line}</div>
+                    <div class="tdy6-saved-meta">${a.kind}${a.category ? ' · ' + a.category : ''}${a.kind === '민원' ? (a.status === '완료' ? ' · 완료' : ' · 접수') : ''}</div>
+                    ${mi === lastSavedIdx ? html`<div class="tdy6-acts">
                         <button type="button" data-action="editSavedItem" data-k="${a.k}">고치기</button>
-                        <button type="button" data-action="deleteSavedItem" data-k="${a.k}">지우기</button>
-                    </span>
+                        <button type="button" data-action="switchSavedKind" data-k="${a.k}">${a.kind === '민원' ? '일지로 바꾸기' : '민원으로 바꾸기'}</button>
+                        ${a.kind === '민원' ? html`<button type="button" data-action="toggleComplaintStatus" data-k="${a.k}">${a.status === '완료' ? '접수로 되돌리기' : '완료 표시'}</button>` : ''}
+                    </div>` : ''}
                 </div>`;
             });
             return html`${rows}`;
@@ -175,7 +186,7 @@ function renderThread() {
             </span>
             <table>
                 <tr><th>날짜</th><td class="${diffFromToday(d.date) !== 0 ? 'tdy-date-past' : ''}">${dateLabel(d.date)}</td></tr>
-                <tr><th>구분</th><td><span class="tdy-chip">${d.kind}${d.category ? ' · ' + d.category : ''}</span></td></tr>
+                <tr><th>구분</th><td><span class="tdy-chip">${d.kind}${d.category ? ' · ' + d.category : ''}</span><button type="button" class="tdy-kind-sw" data-action="toggleDraftKind" data-idx="${i}">${d.kind === '민원' ? '일지로 바꾸기' : '민원으로 바꾸기'}</button></td></tr>
                 ${d.location ? html`<tr><th>위치</th><td>${d.location}</td></tr>` : ''}
                 ${state.todayDraftEditIdx === i
                     ? html`<tr><th>내용</th><td><textarea class="tdy-item-editta" rows="2">${d.summary}</textarea>
@@ -196,9 +207,12 @@ function renderThread() {
         </div>`);
     }
     if (state.todayBusy) parts.push(html`<div class="tdy6-ai tdy6-thinking">정리하는 중…</div>`);
-    // 빈 상태 안내문·placeholder는 뺐다(실사용자 요청 2026-08-06) — 몇 달 쓴 사용자에게 매일
-    // 보이는 설명문은 자리만 차지한다. 모바일에선 그 몇 줄이 말풍선 영역을 갉아먹는다.
-    thread.innerHTML = parts.length ? html`${parts}` : '';
+    // 아직 아무것도 안 적은 화면은 '빈 화면'이 아니라 '적으라는 화면'이어야 한다(2026-08-22).
+    // ★2026-08-06에 실사용자 요청으로 뺐던 자리다 — 그때 문제는 '몇 줄짜리 설명문'이었으므로
+    //   한 줄만 둔다. 예시는 아래 추천 칩(todayChips)이 이미 맡고 있어 겹쳐 쓰지 않는다.
+    //   되돌리려면 이 삼항의 뒷항을 다시 ''로.
+    thread.innerHTML = parts.length ? html`${parts}`
+        : html`<div class="tdy6-empty">오늘 있었던 일을 편하게 적어 주세요.</div>`;
 
     const btn = document.getElementById('todaySendBtn');
     if (btn) btn.disabled = state.todayBusy;
@@ -207,7 +221,7 @@ function renderThread() {
     if (nearBottom) thread.scrollTop = thread.scrollHeight;
     // 오늘 N건 = 저장된 앵커 수
     const cnt = document.getElementById('todayHdCount');
-    if (cnt) { const n = state.todayRecent.filter(a => !a.deleted).length; cnt.textContent = n ? `오늘 ${n}건` : ''; }
+    if (cnt) { const n = state.todayRecent.filter(a => !a.deleted).length; cnt.textContent = n ? `기록 ${n}건` : ''; }
     renderTodayChips(); // 첫 메시지가 들어오는 순간 칩이 사라진다
 }
 
@@ -228,7 +242,7 @@ async function extractDraft(text) {
 - 서술과 "저장해줘"가 한 입력에 섞이면 op는 "add"로 하고, 저장 명령 문구는 items의 summary에 절대 넣지 말 것.
 - 소장은 한 번에 여러 건을 말할 수 있다. 서로 다른 일이면 각각 나눠라(예: "옥상 누수 확인했고 203호 주차등록 해줬어" → 2건). 같은 일의 부연 설명이면 합쳐라.
 - 민원 = 입주민·세입자·상가가 먼저 불편이나 요구를 제기해 접수된 건("~민원 들어옴", "~해달라고 함"). 소장이 먼저 시작한 일(점검·순찰·수리·수납·검색)은 상대가 세입자·소유주·업체여도 일지다. ★다만 상대의 용무를 받아 처리해 준 건(요청·문의·신청·취소·등록·변경을 안내·전달·처리)은 문장이 소장의 조치로만 적혀 있어도 민원이다. 예: "213호 소유주와 세입자에게 미납 관리비 건으로 통화함" → 일지, "조경업체 사장과 화단 건으로 통화함" → 일지, "507호에서 천정 누수 민원 들어옴" → 민원, "507호 방문차량 등록 주소 전송" → 민원.
-- 각 건마다 날짜를 따로 판단: "어제"면 dateOffset -1, "그저께"면 -2, 그 외 오늘이면 0. "7월 10일"처럼 명시하면 dateISO에 "2026-07-10" 형식으로(없으면 null).
+- 각 건마다 날짜를 따로 판단: "어제"면 dateOffset -1, "그저께"면 -2, 그 외 오늘이면 0. ★앞에 나온 날짜는 뒤에 다른 날짜가 나오기 전까지 이어진다 — "어제 A하고 B했고 C함 D함"이면 넷 다 -1. "7월 10일"처럼 명시하면 dateISO에 "2026-07-10" 형식으로(없으면 null).
 - summary에 날짜 표현("어제" 등)이나 위치(호수·장소)를 넣지 말 것 — 위치는 location 필드에만. summary는 무엇을 했는지 행동만 적어라.
 - summary를 명사 사슬로 압축하지 말 것: "~로 인한"·"~관련"으로 명사를 이어 붙이지 말고 조사로 풀어 쓰고, 사건과 조치가 같이 있으면 쉼표로 구분. 예: "변압기 점검으로 인한 전원 차단 관련 민원 접수 및 방문 내용 전달"(나쁨) → "변압기 점검으로 전원 차단됐다는 민원 접수, 세대 방문해 조치 내용 안내"(좋음).
 - 다듬되 뜻은 바꾸지 말 것: 원문에 없는 사실을 만들어 넣지 말 것. 목적어가 빠진 서술은 대상을 지어내지 말고 원문 표현 그대로 둘 것(예: "일단 잠가놓고"는 무엇을 잠갔는지 원문에 없으므로 "출입문 잠금"처럼 채우지 말고 "잠금 조치"로). 특히 여러 뜻으로 읽히는 구절은 한쪽으로 확정하지 말고 그 구절만 원문 표현 그대로 둘 것. 예: "소유주와 세입자 관리비 미납건으로 통화했어"는 통화 상대가 소유주 한쪽인지 둘 다인지 원문이 애매하므로 "소유주 및 세입자 대상 통화"로 확정하지 말고 "소유주와 세입자 관리비 미납건 통화 완료"처럼 애매함을 유지하고, 그 항목의 ask에 "통화 상대가 소유주 한 분인가요, 세입자도 포함인가요?"처럼 짧은 확인 질문을 넣어라. 뜻이 분명한 항목은 ask를 반드시 빈문자열로(사소한 것까지 묻지 말 것).
@@ -242,7 +256,13 @@ async function extractDraft(text) {
   ★언급 안 된 설비를 정상으로 채우지 마라. 이 기록은 법정 점검 증거라 추측은 금지다.
 입력: ${text}`;
     // 모델·키는 서버(functions/gemini.js)가 쥔다. maxOutputTokens는 서버 기본값(8192).
-    const raw = await geminiText({ prompt, temperature: 0, json: true });
+    // ★추출은 63초(기본값)를 쓰지 않는다. 이 작업은 실측 1.6초짜리다 —
+    //   네트워크가 한 번 막히면 소장이 63초를 멍하니 기다리게 되고, 안 들어간 줄 알고
+    //   같은 내용을 다시 쳐서 중복 저장이 난다(2026-08-26 실사용 신고 "1분 이상").
+    //   10초면 정상 응답은 다 들어오고, 안 오면 원문 그대로 초안으로 강등된다(§4.14 무중단).
+    //   ★§4.13 의 "서버(60초)보다 길게" 원칙에서 의도적으로 벗어난 자리다. 버려진 응답에
+    //     과금이 될 수 있지만 lite 모델이라 무시 가능하고, 기다리게 두는 쪽이 훨씬 비싸다.
+    const raw = await geminiText({ prompt, temperature: 0, json: true }, EXTRACT_TIMEOUT_MS);
     let parsed = JSON.parse(raw);
     // 모델 응답 변형 흡수 1: 최상위를 배열로 한 겹 감싼 [{op,items:[...]}] 꼴 (긴 멀티 문장에서 실측)
     // — 이걸 항목 배열로 오인하면 summary가 없어 전부 무효 → 원문 강등(분류 소실) 사고
@@ -268,6 +288,11 @@ async function extractDraft(text) {
     return { op: 'add', ref: '', newText: '', items: valid, inspection: [...topInsp, ...nestedInsp] };
 }
 
+// 추출 대기 상한 10초. 실측: 모델 1.6초 + 콜드스타트 2.8초 = 최악 4.4초라 두 배 여유다.
+// ★20초였다가 10초로 줄였다(2026-08-26 실사용 요청) — "20초도 길다. 늙은이들은 성미가 급하다".
+//   넘으면 기다리게 두지 않고 원문 그대로 초안으로 강등한다. 기록은 절대 안 잃는다(§4.14).
+const EXTRACT_TIMEOUT_MS = 10000;
+
 // 추출 항목(dateOffset/dateISO 포함) → 저장용 draft(확정 date)로 정규화
 function toDraft(x) {
     let date = getTodayStr();
@@ -283,7 +308,20 @@ function toDraft(x) {
     };
 }
 
-export async function sendTodayMsg() {
+// 진행 중인 입력 처리(추출 포함). 탭을 옮길 때 이걸 기다렸다가 저장해야 초안이 안 샌다.
+// ★2026-08-26 실사용 장애: 분류가 1분 넘게 걸리는 동안 소장이 '업무 기록' 탭으로 옮기면
+//   autoCommitPending 이 todayBusy 를 보고 그냥 돌아가, 방금 친 내용이 통째로 유실됐다.
+//   저장이 안 된 줄 알고 같은 내용을 다시 쳐서 중복 저장까지 났다.
+let sendInFlight = null;
+
+export function sendTodayMsg() {
+    const p = _sendTodayMsg();
+    sendInFlight = p;
+    p.catch(() => {}).finally(() => { if (sendInFlight === p) sendInFlight = null; });
+    return p;
+}
+
+async function _sendTodayMsg() {
     const input = document.getElementById('todayInput');
     const text = (input.value || '').trim();
     if (state.todayBusy) return;
@@ -321,22 +359,33 @@ export async function sendTodayMsg() {
 
     // 이어서 적는 입력: 새 입력이 오면 이전 초안을 먼저 자동 확정 — "저장할까요?"에
     // 답 안 해도 유실 없음. (사흘 이상 과거 포함 시엔 자동 저장 안 함 — autoCommitPending 참고)
-    await autoCommitPending();
+    // ★여기서는 진행 중인 입력을 기다리지 않는다 — 그 '진행 중인 입력'이 바로 나 자신이라 교착된다.
+    await autoCommitPending({ waitForSend: false });
     // 자동 확정 결과는 방금 친 말 '위'로 — 안 그러면 새 입력 아래에 이전 건 저장 결과가 붙어 순서가 밀린다
     if (state.todayMsgs.at(-1)?.role === 'saved') state.todayMsgs.splice(-1, 0, state.todayMsgs.pop());
 
     state.todayBusy = true;
     renderThread(); // ★초안은 여기서 안 버림 — 명령이면 기존 초안 유지 (실사용 초안유실 사고 방지)
 
+    // ★finally 로 내린다 — 예전엔 마지막 줄에서 내려서, 이 사이에서 뭐라도 던지면
+    //   todayBusy 가 true 로 굳었다. 그러면 '적기' 버튼이 영영 안 눌리고 "정리하는 중…"만
+    //   떠 있어, 소장이 보기엔 분류가 끝없이 걸리는 것과 구별되지 않는다.
+    const t0 = Date.now();
     let ex;
     try {
-        ex = await extractDraft(text);
-    } catch (e) {
-        // 추출 실패 → 원문 그대로 한 건 (무중단 강등: AI가 죽어도 기록은 남는다. 파괴 동작은 절대 안 함)
-        console.warn('간편기록 추출 폴백:', String(e).slice(0, 120));
-        ex = { op: 'add', ref: '', newText: '', items: [{ kind: '일지', summary: text, location: '', category: '', dateOffset: 0, dateISO: null }] };
+        try {
+            ex = await extractDraft(text);
+        } catch (e) {
+            // 추출 실패 → 원문 그대로 한 건 (무중단 강등: AI가 죽어도 기록은 남는다. 파괴 동작은 절대 안 함)
+            console.warn('간편기록 추출 폴백:', String(e).slice(0, 120));
+            ex = { op: 'add', ref: '', newText: '', items: [{ kind: '일지', summary: text, location: '', category: '', dateOffset: 0, dateISO: null }] };
+        }
+    } finally {
+        // 느린 사례를 나중에 추적하려면 실제 숫자가 있어야 한다("체감 1분"으로는 원인을 못 좁힌다)
+        const ms = Date.now() - t0;
+        if (ms > 5000) console.warn(`간편기록 추출 ${ms}ms — 느림`);
+        state.todayBusy = false;
     }
-    state.todayBusy = false;
 
     if (ex.op === 'save') {
         if (state.todayDrafts.length) { renderThread(); saveTodayDraft(); }
@@ -513,8 +562,12 @@ async function appendLogLines(date, items) {
     const sv = () => firebase.firestore.FieldValue.serverTimestamp();
     const joined = items.map(x => x.line).join('\n');
     // 폴백 저장 등으로 한 항목이 여러 줄일 수 있어 실제 저장 줄 단위로 펼친다 (앵커 로직과 같은 기준)
+    // at = 적은 시각('HH:MM'). 일지는 하루에 문서 하나라 문서의 timestamp 로는 "이 줄을 언제
+    //   적었나"를 알 수 없다 — 줄마다 남겨야 모아보기에서 '15:10 · 시설·수리'로 보여줄 수 있다.
+    //   ★옛 기록에는 없다(뒤늦게 붙인 필드). 읽는 쪽은 없을 때를 반드시 견뎌야 한다.
+    const at = timeLabel();
     const meta = items.flatMap(x => String(x.line).split('\n').map(s => s.trim()).filter(Boolean)
-        .map(line => ({ line, cat: x.category || '', loc: (x.src && x.src.location) || '' })));
+        .map(line => ({ line, cat: x.category || '', loc: (x.src && x.src.location) || '', at })));
     const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
     if (snap.empty) {
         await aptCol('workLogs').add({ date, content: joined, meta, workPhotos: [], tags: [], timestamp: sv() });
@@ -532,11 +585,21 @@ async function appendLogLines(date, items) {
 // 연속 입력 대응: "저장할까요?"에 답 안 하고 계속 입력하는 흐름 — 새 입력이 오거나
 // 탭을 떠나면 이전 초안을 자동 확정한다. 사흘 이상 과거가 섞였으면 자동 저장하지 않음
 // (그 경우는 확인창이 필요한 위험 케이스라 수동 저장 때 묻는다). 실패 시 초안 보존(M1).
-export async function autoCommitPending() {
+export async function autoCommitPending({ waitForSend = true } = {}) {
+    // 추출이 아직 돌고 있으면 끝날 때까지 기다린다 — 예전엔 여기서 그냥 돌아가서,
+    // 분류가 느린 동안 탭을 옮기면 초안이 통째로 유실됐다(2026-08-26).
+    // 실패해도 그냥 진행한다: 추출이 실패해도 원문 그대로 초안이 남기 때문이다(무중단 §4.14).
+    if (waitForSend && sendInFlight) { try { await sendInFlight; } catch (e) { /* 초안은 남는다 */ } }
     if (!state.todayDrafts.length || state.todayBusy) return;
     if (state.todayDraftEditIdx != null) commitTodayDraftItem();
     const oldest = state.todayDrafts.reduce((a, d) => Math.min(a, diffFromToday(d.date)), 0);
-    if (oldest < -2) return;
+    if (oldest < -2) {
+        // ★조용히 넘기지 않는다(2026-08-26). 보류 자체는 유지한다 — 사흘 이상 지난 일지를
+        //   오인식으로 조용히 바꾸는 쪽이 더 위험하다. 다만 아무 말 없이 안 저장하면
+        //   소장은 "적었는데 없다"로 겪는다. 오늘 실제로 그 사고가 났다.
+        uiToast('지난 날짜가 섞여 있어 아직 저장하지 않았어요. 오늘 적기에서 확인해 주세요.', 'info', 5000);
+        return;
+    }
     await doSaveCore();
 }
 
@@ -698,25 +761,87 @@ async function applyEdit(a, newText, confirmFirst) {
     else run();
 }
 
+// 저장된 항목을 원래 자리에서 걷어낸다 — 삭제와 '구분 바꾸기'가 공유한다.
+// 일지 줄 스플라이스는 사진·태그·설비점검을 보존해야 해서, 복제하면 한쪽만 고쳐지기 쉽다.
+async function removeStored(a) {
+    if (a.kind === '민원') {
+        logChange(`complaints/${a.id}`, a.line, '', { date: a.date || '', kind: '민원', op: 'delete' });
+        await aptCol('complaints').doc(a.id).delete();
+        return;
+    }
+    const { doc, data, lines, idx } = await findLogLine(a);
+    logChange(`workLogs/${doc.id}`, lines[idx], '', { date: a.logDate || a.date || '', kind: '일지', op: 'delete' });
+    lines.splice(idx, 1);
+    const rest = lines.join('\n');
+    if (rest.trim()) await doc.ref.update({ content: rest, timestamp: svNow() });
+    // 마지막 줄이어도 사진·태그·설비점검이 있으면 문서는 남긴다 (동반 소실 방지 — 점검은 표준일지에 인쇄되는 기록)
+    else if ((data.workPhotos || []).length || (data.tags || []).length || data.inspection) await doc.ref.update({ content: '', timestamp: svNow() });
+    else await doc.ref.delete();
+}
+
+// 분류가 틀렸을 때 저장한 뒤에도 되돌린다. AI 분류는 실측 90%대라 열 줄에 한 줄쯤 어긋나는데,
+// ★민원이 일지로 들어가면 '오늘 챙길 일'에서 조용히 빠져 소장이 잊는다. 반대 방향은 알림이
+//   하나 더 뜰 뿐이라 훨씬 가볍다 — 그래서 되돌리는 길이 반드시 있어야 한다.
+// 컬렉션이 달라 update로는 못 옮긴다. ★반드시 '넣고 나서 걷어낸다' — 순서를 뒤집으면 뒤쪽이
+//   실패했을 때 기록이 사라진다. 이 순서면 최악이 눈에 보이는 중복이고, 그건 지우면 그만이다.
+export function switchSavedKind(el) {
+    const a = findAnchor(el.dataset.k);
+    if (!a || a.deleted || state.todayBusy) return;
+    const to = a.kind === '민원' ? '일지' : '민원';
+    uiConfirm(`"${escHtml(a.line)}"<br>이 기록을 ${to === '민원' ? '민원으로' : '일지로'} 옮길까요?`, async () => {
+        state.todayBusy = true;
+        renderThread();
+        try {
+            const date = a.logDate || a.date || getTodayStr();
+            const from = { ...a };   // 걷어낼 원본 좌표 — 아래에서 a를 갈아끼우므로 미리 복사
+            let newId = null;
+            if (to === '민원') {
+                // addComplaint가 앵커를 새로 만들지만 말풍선은 기존 키(a.k)를 들고 있다.
+                // 새 앵커는 id만 취하고 스택에서 뺀다 — 안 빼면 같은 줄이 후보 목록에 두 번 뜬다.
+                const na = await addComplaint({ date, summary: a.line, location: '', category: a.category });
+                state.todayRecent = state.todayRecent.filter(x => x !== na);
+                newId = na.id;
+            } else {
+                await appendLogLines(date, [{ line: a.line, category: a.category, src: {} }]);
+            }
+            // 여기부터는 이미 새 자리에 들어간 뒤다. 걷어내기가 실패해도 기록은 살아 있으므로
+            // 되돌리지 않고, 중복이 남았다고 알린다(조용히 두면 같은 건이 두 곳에서 센다).
+            try { await removeStored(from); }
+            catch (e2) {
+                console.error('구분 변경 — 원래 자리 정리 실패:', e2);
+                uiToast('옮기긴 했는데 원래 자리에 하나가 남았어요. 확인해 주세요.', 'error');
+            }
+            Object.assign(a, to === '민원'
+                ? { kind: '민원', id: newId, date, logDate: null, status: '처리중' }
+                : { kind: '일지', id: null, date, logDate: date });
+            state.todayMsgs.push({ role: 'ai', content: `${to === '민원' ? '민원으로' : '일지로'} 옮겼어요.` });
+            uiToast('옮겼습니다.');
+        } catch (e) {
+            console.error('구분 변경 오류:', e);
+            state.todayMsgs.push({ role: 'ai', content: CMD_ERR[e.message] || '옮기지 못했어요. 잠시 후 다시 시도해주세요.' });
+        } finally {
+            state.todayBusy = false;
+            renderThread();
+            renderTodayFeed();
+        }
+    });
+}
+
+// 초안 단계에서 구분을 바꾼다 — 아직 저장 전이라 화면 상태만 건드리면 된다.
+export function toggleDraftKind(el) {
+    const d = state.todayDrafts[Number(el.dataset.idx)];
+    if (!d || state.todayBusy) return;
+    d.kind = d.kind === '민원' ? '일지' : '민원';
+    renderThread();
+}
+
 function applyDelete(a) {
     // 지울 그 문장을 그대로 보여주고 확인 — 파괴 동작의 유일한 관문
     uiConfirm(`"${escHtml(a.line)}"<br>이 ${a.kind === '민원' ? '민원을' : '기록을'} 지울까요? 되돌릴 수 없어요.`, async () => {
         state.todayBusy = true;
         renderThread();
         try {
-            if (a.kind === '민원') {
-                logChange(`complaints/${a.id}`, a.line, '', { date: a.date || '', kind: '민원', op: 'delete' });
-                await aptCol('complaints').doc(a.id).delete();
-            } else {
-                const { doc, data, lines, idx } = await findLogLine(a);
-                logChange(`workLogs/${doc.id}`, lines[idx], '', { date: a.logDate || a.date || '', kind: '일지', op: 'delete' });
-                lines.splice(idx, 1);
-                const rest = lines.join('\n');
-                if (rest.trim()) await doc.ref.update({ content: rest, timestamp: svNow() });
-                // 마지막 줄이어도 사진·태그·설비점검이 있으면 문서는 남긴다 (동반 소실 방지 — 점검은 표준일지에 인쇄되는 기록)
-                else if ((data.workPhotos || []).length || (data.tags || []).length || data.inspection) await doc.ref.update({ content: '', timestamp: svNow() });
-                else await doc.ref.delete();
-            }
+            await removeStored(a);
             a.deleted = true;
             // 같은 항목이 수정 대기 중이었다면 해제 (유령 배너 → 다음 입력이 NOT_FOUND로 새는 것 방지)
             if (state.todayPending && state.todayPending.k === a.k) state.todayPending = null;
@@ -864,15 +989,10 @@ export function renderTodayFeed() {
     // 무엇이 급한지는 상자 테두리가 아니라 점 색과 오른쪽 상태 글자가 말한다. (디자인 검토 19·25번)
     const secs = [];
     let count = 0;
-    // 날짜는 '8/19'로 줄인다 — 여기는 최근 것만 모이는 자리라 '2026-'은 열 줄에 걸쳐
-    // 같은 글자를 되풀이할 뿐 정보가 아니다. 오른쪽 칸이 좁아지는 만큼 제목이 살아난다.
-    // 올해가 아니면 '25.12.3'으로 연도를 붙인다 — 그때는 연도가 정보다.
-    const thisYear = getTodayStr().slice(0, 4);
-    const md = (s) => {
-        const [y, m, d] = String(s || '').split('-');
-        if (!m || !d) return s || '';
-        return y === thisYear ? `${+m}/${+d}` : `${y.slice(2)}.${+m}.${+d}`;
-    };
+    // 날짜 표기는 앱 전체가 공용 dateKo 하나를 쓴다(2026-08-22 합의) — 예전엔 여기만 '8/19'로
+    //   줄였는데, 화면마다 8/19 · 8.19 · 2026-08-19 로 갈려 같은 날짜가 세 얼굴이었다.
+    //   좁은 칸에서 두 글자 손해를 보더라도 읽고 바로 아는 쪽을 택한다.
+    const md = dateKo;
     // ★섹션 아이콘 — 훑을 때 무슨 묶음인지 글자를 읽기 전에 알아채라고 둔다.
     //   이모지가 아니라 선 SVG다(앱의 다른 아이콘과 같은 결. 이모지는 OS마다 다르게 그려진다).
     const ICON = {
@@ -892,16 +1012,23 @@ export function renderTodayFeed() {
             ${rows}${more || ''}
         </div>`;
     const GO = html.raw('<span class="tdy-r-go">›</span>');
+    // ★잘라낸 나머지는 반드시 길을 남긴다. 섹션 제목의 건수와 보이는 줄 수가 어긋나면
+    //   "4건이라더니 2줄뿐"인 화면이 된다 — 소장은 나머지가 어디 갔는지 알 수 없다.
+    const moreLink = (total, shown, tab) => total > shown
+        ? html`<div class="tdy-more" data-action="changeTab" data-tab="${tab}">나머지 ${total - shown}건 더 보기 ›</div>`
+        : '';
+
 
     // 0) 오늘 잡힌 일정 — 오늘 하루가 어떻게 생겼는지가 맨 위에 와야 한다
     if ((state.todayEvents || []).length) {
-        const rows = state.todayEvents.map(e => {
+        const rows = state.todayEvents.slice(0, 2).map(e => {
             count++;
             return html`<div class="tdy-r" data-action="changeTab" data-tab="tab1">
                 <span class="tdy-r-t">${e.text}</span>${GO}
             </div>`;
         });
-        secs.push(sec('일정', '오늘 일정', state.todayEvents.length, rows));
+        secs.push(sec('일정', '오늘 일정', state.todayEvents.length, rows,
+                      moreLink(state.todayEvents.length, 2, 'tab1')));
     }
 
     // 1) 미해결 민원 (최근 3건)
@@ -909,7 +1036,7 @@ export function renderTodayFeed() {
     //   ① 누를 수 있다는 걸 모르고 ② 알더라도 제목을 읽으려다 잘못 눌러 완료돼 버릴 수 있었다.
     //   민원 완료는 되돌리기가 비싼 상태 변경이라 "명시적으로 누른 것"이어야 한다.
     if (state.todayComplaints.length) {
-        const rows = state.todayComplaints.slice(0, 3).map(c => {
+        const rows = state.todayComplaints.slice(0, 2).map(c => {
             count++;
             return html`<div class="tdy-r tdy-r-act">
                 <span class="tdy-r-body">
@@ -919,15 +1046,14 @@ export function renderTodayFeed() {
                 <button type="button" class="tdy-r-done" data-action="resolveTodayComplaint" data-id="${c.id}" data-title="${c.title}">완료</button>
             </div>`;
         });
-        const more = state.todayComplaints.length > 3
-            ? html`<div class="tdy-more" data-action="changeTab" data-tab="tab2">나머지 ${state.todayComplaints.length - 3}건 더 보기 ›</div>`
-            : '';
+        const more = moreLink(state.todayComplaints.length, 2, 'tab2');
         secs.push(sec('민원', '진행 중 민원', state.todayComplaints.length, rows, more));
     }
 
     // 2) 법정 점검 — 다가오는 것 2건 + 기한 지난 것
     const overdue = state.todaySafety.filter(s => diffFromToday(s.date) < 0);
-    const upcoming = state.todaySafety.filter(s => diffFromToday(s.date) >= 0).slice(0, 2);
+    const upcomingAll = state.todaySafety.filter(s => diffFromToday(s.date) >= 0);
+    const upcoming = upcomingAll.slice(0, 1);
     const safetyRows = [];
     for (const s of overdue.slice(0, 2)) {
         count++;
@@ -944,7 +1070,8 @@ export function renderTodayFeed() {
             <span class="tdy-r-m ${diff <= 7 ? 'urgent' : ''}">D-${diff} · ${md(s.date)}</span>${GO}
         </div>`);
     }
-    if (safetyRows.length) secs.push(sec('점검', '법정 점검', safetyRows.length, safetyRows));
+    if (safetyRows.length) secs.push(sec('점검', '법정 점검', safetyRows.length, safetyRows,
+        moreLink(overdue.length + upcomingAll.length, safetyRows.length, 'tabSafety')));
 
     // 3) 결재 대기
     if (state.todayApprovalCount > 0) {
@@ -959,7 +1086,7 @@ export function renderTodayFeed() {
     //    worklog.refreshRepeatHints가 state에 채운다(순환 import 회피). 오늘 처리할 일이 아니라
     //    참고 자료라 상단 'N건' 배지에는 넣지 않는다 — 매일 같은 게 떠서 배지가 무의미해진다.
     const HINT_AXIS = { ho: '같은 호실', part: '같은 부위', vendor: '같은 업체' };
-    const hintRows = (state.repeatHints || []).map(h => html`<div class="tdy-r tdy-r-tap" data-action="openRepeatTimeline" data-q="${h.key}">
+    const hintRows = (state.repeatHints || []).slice(0, 1).map(h => html`<div class="tdy-r tdy-r-tap" data-action="openRepeatTimeline" data-q="${h.key}">
             <span class="tdy-r-t">${h.kind === 'vendor' && !h.key.endsWith('업체') ? h.key + ' 업체' : h.key}</span>
             <span class="tdy-r-m">${HINT_AXIS[h.kind] || ''} · ${h.months}개월간 ${h.hits}건</span>${GO}
         </div>`);
@@ -971,18 +1098,14 @@ export function renderTodayFeed() {
     // 5) 어제 일지 (logsData는 worklog 'logs' 구독이 채움 — 월 범위)
     const yesterday = shiftDateStr(getTodayStr(), -1);
     const ylog = (state.logsData || []).find(l => l.date === yesterday && (l.content || '').trim());
-    if (ylog) {
-        const n = ylog.content.trim().split('\n').filter(s => s.trim()).length;
-        secs.push(sec('일지', '어제 일지', 0, html`<div class="tdy-r" data-action="changeTab" data-tab="tab3">
-            <span class="tdy-r-t">저장돼 있어요</span>
-            <span class="tdy-r-m">${md(yesterday)} · 항목 ${n}건${(ylog.workPhotos || []).length ? ` · 사진 ${ylog.workPhotos.length}장` : ''}</span>${GO}
-        </div>`));
-    } else if ((state.logsData || []).length) {
+    // ★어제 일지가 '있다'는 건 오늘 할 일이 아니다 — 채워져 있으면 줄 자체를 내지 않는다.
+    //   오른쪽은 참고 패널이라, 처리할 게 없는 줄이 자리를 먹으면 기록이 밀린다(2026-08-22).
+    if (!ylog && (state.logsData || []).length) {
         // ponytail: logsData는 worklog의 월 범위 구독이 채운다. 아직 비었으면(로그인 직후·매월 1일)
         //   '비어 있어요'가 오탐이라 줄 자체를 생략. 정확히 하려면 어제 날짜 단건 get 추가.
         secs.push(sec('일지', '어제 일지', 0, html`<div class="tdy-r quiet">
             <span class="tdy-r-t">아직 비어 있어요</span>
-            <span class="tdy-r-m">기록 탭에서 "어제 …"라고 말하면 채워져요</span>
+            <span class="tdy-r-m">"어제 …"라고 적으면 채워져요</span>
         </div>`));
     }
 
@@ -1059,6 +1182,9 @@ async function restoreTodayThread() {
 }
 
 export function onTodayTabEnter() {
+    // AI 함수 예열 — 소장이 글을 다 칠 때쯤엔 컨테이너가 살아 있게. 기다리지 않는다.
+    // (Gen2 는 유휴 뒤 첫 호출에서 컨테이너를 새로 띄우느라 수십 초가 든다 — 2026-08-26 신고)
+    warmGemini();
     const hd = document.getElementById('todayHdDate');
     if (hd) {
         const d = new Date(getTodayStr() + 'T00:00:00');

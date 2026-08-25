@@ -101,7 +101,7 @@
         <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
             <div class="spinner"></div>
             <span id="loadingMsg" style="color:white; font-weight:700; font-size:17px; letter-spacing:-0.3px; text-align:center; max-width:260px; line-height:1.5;">처리 중</span>
-            <span style="color:rgba(255,255,255,0.55); font-size:13px; margin-top:2px;">잠시만 기다려 주세요</span>
+            <span id="loadingSub" style="color:rgba(255,255,255,0.55); font-size:13px; margin-top:2px;">잠시만 기다려 주세요</span>
         </div>
     </div>
 
@@ -147,23 +147,18 @@
         <div class="sidebar-overlay" id="sidebarOverlay" data-action="toggleSidebar"></div>
 
         <!-- 모바일 하단 탭바 (≤640px 전용, JS 없음 — 기존 changeTab/toggleSidebar 디스패치 재사용) -->
+        <!-- 하단 탭바 — 데스크톱 사이드바와 **같은 4목적지**(오늘·기록·일정·문서).
+             ★예전엔 오늘/업무기록/모아보기/전체(서랍)였다. 모아보기는 '업무 기록' 안 허브탭으로
+               한 번에 가고, 서랍에 숨어 있던 점검·일정과 문서·결재가 탭으로 올라왔다.
+               서랍을 없애도 사이드바는 좌상단 햄버거(≤900px)로 그대로 열린다 —
+               분쟁 도우미·글자 크기·나가기가 거기 있다.
+             ★아이콘 없음은 설계 결정이다(5060 사용자 — 글자와 숫자로만 뜻을 전한다).
+               되돌리려면 <span> 앞에 svg 를 다시 넣고 .m-tabbar 의 flex-direction 을 column 으로. -->
         <nav class="m-tabbar" aria-label="주요 메뉴">
-            <button type="button" class="admin-only" data-action="changeTab" data-tab="tabToday">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
-                <span>오늘</span>
-            </button>
-            <button type="button" class="admin-only" data-action="changeTab" data-tab="tab2">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                <span>업무기록</span>
-            </button>
-            <button type="button" class="admin-only" data-action="changeTab" data-tab="tab3">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>
-                <span>모아보기</span>
-            </button>
-            <button type="button" data-action="toggleSidebar">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
-                <span>전체</span>
-            </button>
+            <button type="button" class="admin-only" data-action="changeTab" data-tab="tabToday"><span>오늘</span></button>
+            <button type="button" class="admin-only" data-action="changeTab" data-tab="tab2"><span>기록</span></button>
+            <button type="button" class="admin-only" data-action="changeTab" data-tab="tabSafety"><span>일정</span></button>
+            <button type="button" data-action="changeTab" data-tab="tab6"><span>문서</span><span class="hub-badge">0</span></button>
         </nav>
 
         <!-- 사이드바 -->
@@ -243,7 +238,7 @@
                         <div class="tdy6-hd">
                             <span class="tdy6-hd-date" id="todayHdDate">오늘</span>
                             <span class="tdy6-hd-count" id="todayHdCount"></span>
-                            <span class="tdy6-hd-link" data-action="changeTab" data-tab="tabStdLog">오늘 관리일지 보기 ›</span>
+                            <span class="tdy6-hd-link" data-action="changeTab" data-tab="tabStdLog">오늘 관리일지 ›</span>
                         </div>
                         <div class="tdy6-stream" id="todayThread"></div>
                         <!-- 추천 입력 칩 — 누르면 입력창을 채우기만 한다(자동 전송 안 함). js/features/todayChips.js -->
@@ -273,12 +268,16 @@
             <div id="tabStdLog" class="tab-pane admin-only">
                 <div class="hub-tabs"><div class="hub-tab on" aria-current="page">표준 관리일지</div></div>
                 <div class="stdlog-bar">
+                    <!-- 성격이 셋이라 셋으로 묶는다(2026-08-22): 화면 이동 / 날짜 탐색 / 출력.
+                         예전엔 넷이 같은 간격으로 늘어서 '오늘 적기'가 날짜 버튼처럼 읽혔다. -->
                     <button type="button" class="stdlog-back" data-action="changeTab" data-tab="tabToday">‹ 오늘 적기</button>
-                    <!-- 날짜 이동 — 과거 일지도 같은 서식으로 (감사·증빙) -->
-                    <button type="button" class="stdlog-back" data-action="shiftStdLog" data-delta="-1">‹ 전날</button>
-                    <button type="button" class="stdlog-back" id="stdlogNextBtn" data-action="shiftStdLog" data-delta="1" style="visibility:hidden;">다음 ›</button>
-                    <!-- 날짜 바로가기 — 보험사가 "6월 9일 기록 주세요" 할 때 ‹전날을 59번 누르지 않도록 -->
-                    <input type="date" class="stdlog-jump" id="stdlogJump" aria-label="일지 날짜 선택">
+                    <div class="stdlog-datenav">
+                        <!-- 날짜 이동 — 과거 일지도 같은 서식으로 (감사·증빙) -->
+                        <button type="button" class="stdlog-back" data-action="shiftStdLog" data-delta="-1">‹ 전날</button>
+                        <!-- 날짜 바로가기 — 보험사가 "6월 9일 기록 주세요" 할 때 ‹전날을 59번 누르지 않도록 -->
+                        <input type="date" class="stdlog-jump" id="stdlogJump" aria-label="일지 날짜 선택">
+                        <button type="button" class="stdlog-back" id="stdlogNextBtn" data-action="shiftStdLog" data-delta="1" style="visibility:hidden;">다음 ›</button>
+                    </div>
                     <button type="button" class="stdlog-print" data-action="printStdLog">인쇄 · PDF</button>
                 </div>
                 <div class="stdlog-doc">
@@ -346,7 +345,7 @@
                 <div class="hub-tabs"><div class="hub-tab on" aria-current="page">현황판</div></div>
                 <div class="dash-header">
                     <div>
-                        <h1 class="dash-title">관리소장님, 오늘도 수고 많으십니다</h1>
+                        <h1 class="dash-title">오늘 현황</h1>
                         <p class="dash-sub">미해결 항목 <span class="dash-pending-emph" id="dashHeaderPendingCount">0건</span>이 있습니다</p>
                     </div>
                     <button type="button" class="dash-cta" data-action="changeTab" data-tab="tab2">
@@ -415,19 +414,26 @@
                     <div class="hub-tab on">법정 점검</div>
                     <div class="hub-tab" data-action="changeTab" data-tab="tab1">캘린더</div>
                 </div>
-                <div class="card">
-                    <div class="dash-card-title" style="margin-bottom:16px;">
-                        <div class="dash-card-dot" style="background:#3B82F6;"></div>
-                        새 점검 일정 등록
-                    </div>
-                    <div class="safety-add-row" style="display:grid; grid-template-columns: 2fr 1fr 120px; gap:12px; margin-bottom:24px; align-items:stretch;">
-                        <input type="text" id="safetyName" placeholder="점검명 (예: 승강기 정기검사)" style="height:46px; box-sizing:border-box; font-size:14px; font-family:inherit;">
-                        <input type="date" id="safetyDate" style="height:46px; box-sizing:border-box; font-size:14px; font-weight:600; font-family:inherit;">
-                        <button class="btn btn-accent" id="safetySubmitBtn" data-action="addSafetyCheck" style="height:46px; font-size:14px; font-weight:700; border-radius: var(--ds-radius-card);">등록</button>
-                    </div>
-                    <input type="hidden" id="editingSafetyId" value="">
-                    <div id="safetyListArea" style="display:flex; flex-direction:column; gap:12px;"></div>
+                <!-- 습관 달력 — 모바일 전용(CSS 가 641px 이상에서 감춘다).
+                     데스크톱엔 바로 위 '캘린더' 허브탭에 일정 캘린더가 따로 있어 둘이 겹친다.
+                     내용은 features/habit.js 가 채운다. -->
+                <div id="habitCal" class="hc"></div>
+
+                <!-- 등록과 목록을 하나의 흐름으로 둔다 — 바깥 큰 카드를 걷었다(2026-08-22).
+                     장식용 파란 점(.dash-card-dot)도 뺐다.
+                     ★모바일에선 이 등록 폼이 첫 화면을 통째로 먹어 목록이 안 보였다.
+                       <details> 로 접어 '+ 일정'을 눌러야 펴지게 했다(2026-08-24).
+                       데스크톱은 폭이 남으므로 CSS 가 항상 펼쳐 둔다 — 회귀 없음. -->
+                <details class="insp-add-fold">
+                <summary class="insp-add-hd">새 점검 일정 등록</summary>
+                <div class="safety-add-row" style="display:grid; grid-template-columns: 2fr 1fr 120px; gap:12px; margin-bottom:22px; align-items:stretch;">
+                    <input type="text" id="safetyName" placeholder="점검명 (예: 승강기 정기검사)" style="height:46px; box-sizing:border-box; font-size:16px; font-family:inherit;">
+                    <input type="date" id="safetyDate" style="height:46px; box-sizing:border-box; font-size:16px; font-weight:600; font-family:inherit;">
+                    <button class="btn btn-accent" id="safetySubmitBtn" data-action="addSafetyCheck" style="height:46px; font-size:15px; font-weight:700; border-radius: var(--ds-radius-input);">등록</button>
                 </div>
+                <input type="hidden" id="editingSafetyId" value="">
+                </details>
+                <div id="safetyListArea" class="insp-list"></div>
             </div>
 
             <!-- 보수 이력 -->
@@ -465,7 +471,7 @@
                     #tabMaint .maint-drawer.active { right: 0; }
                     #tabMaint .maint-drawer-head { padding: 24px 28px; border-bottom: 1px solid #E5E8EB; display: flex; justify-content: space-between; align-items: center; }
                     #tabMaint .maint-drawer-head h3 { margin: 0; font-size: 22px; font-weight: 800; color: var(--text-main); }
-                    #tabMaint .maint-close-btn { width: 36px; height: 36px; border: none; border-radius: 999px; background: transparent; color: #8B95A1; font-size: 28px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.18s ease; }
+                    #tabMaint .maint-close-btn { width: 36px; height: 36px; border: none; border-radius: 999px; background: transparent; color: var(--text-muted); font-size: 28px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.18s ease; }
                     #tabMaint .maint-close-btn:hover { background: #F2F4F6; color: #191F28; }
                     #tabMaint .maint-progress-area { padding: 24px 28px 0; }
                     #tabMaint .maint-progress-track { width: 100%; height: 6px; background: #E8EEF5; border-radius: 999px; overflow: hidden; }
@@ -486,7 +492,7 @@
                     #tabMaint .maint-photo-preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 88px)); gap: 8px; min-height: 88px; }
                     #tabMaint .maint-file-row { display: flex; align-items: center; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
                     #tabMaint .maint-vendor-history { margin-top: 18px; padding: 16px; border-radius: var(--ds-radius-lg); border: 1px solid #E8EEF5; background: #F8FBFF; }
-                    #tabMaint .maint-vendor-history-empty { margin-top: 18px; padding: 18px; border-radius: var(--ds-radius-lg); border: 1px dashed #D7DFE8; background: #FAFBFC; color: #8B95A1; font-size: 13px; text-align: center; }
+                    #tabMaint .maint-vendor-history-empty { margin-top: 18px; padding: 18px; border-radius: var(--ds-radius-lg); border: 1px dashed #D7DFE8; background: #FAFBFC; color: var(--text-muted); font-size: 13px; text-align: center; }
                     #tabMaint .maint-wizard-actions { padding: 20px 28px 24px; border-top: 1px solid #E5E8EB; display: flex; gap: 12px; }
                     #tabMaint .maint-wizard-actions .btn,
                     #tabMaint .maint-wizard-actions .btn.outline { flex: 1; height: 48px; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: var(--ds-radius-lg); font-size: 15px; font-weight: 800; }
@@ -684,11 +690,11 @@
                 <div class="calendar-layout">
                     <div class="card">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-                            <button class="month-nav-btn" data-action="moveMonth" data-delta="-1" style="border:1.5px solid #E2E8F0; padding:8px 10px; border-radius: var(--ds-radius-input);">
+                            <button class="month-nav-btn" data-action="moveMonth" data-delta="-1" aria-label="지난 달" title="지난 달" style="border:1.5px solid #E2E8F0; padding:8px 10px; border-radius: var(--ds-radius-input);">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
                             </button>
                             <span id="calTitle" style="font-size:20px; font-weight:800; color:var(--text-main);"></span>
-                            <button class="month-nav-btn" data-action="moveMonth" data-delta="1" style="border:1.5px solid #E2E8F0; padding:8px 10px; border-radius: var(--ds-radius-input);">
+                            <button class="month-nav-btn" data-action="moveMonth" data-delta="1" aria-label="다음 달" title="다음 달" style="border:1.5px solid #E2E8F0; padding:8px 10px; border-radius: var(--ds-radius-input);">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
                             </button>
                         </div>
@@ -754,7 +760,10 @@
                             <span class="record-card-head-meta" id="recordJournalDateMini"></span>
                         </div>
                         <div class="record-journal-body">
-                            <div class="record-info-banner">
+                            <!-- 이 안내는 아직 일지를 한 번도 안 쓴 사용자에게만 보인다(2026-08-22).
+                                 몇 달 쓴 소장에게 매일 같은 문장이 뜨면 자리만 먹는다.
+                                 판단은 record.js — 저장된 일지가 하나라도 있으면 숨긴다. -->
+                            <div class="record-info-banner" id="recordInfoBanner">
                                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M12 11v5" stroke-linecap="round"/></svg>
                                 <div>
                                     <div class="record-info-title">업무일지는 꼭 작성하세요</div>
@@ -882,12 +891,12 @@
                 <div class="page-header">
                     <div class="moa-header-right">
                         <div class="month-nav">
-                            <button class="month-nav-btn" data-action="shiftMonth" data-delta="-1">
+                            <button class="month-nav-btn" data-action="shiftMonth" data-delta="-1" aria-label="지난 달" title="지난 달">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
                             </button>
                             <span id="monthNavLabel" class="month-nav-label"></span>
                             <input type="month" id="searchMonth" style="position:absolute; opacity:0; pointer-events:none; width:1px; height:1px;">
-                            <button class="month-nav-btn" data-action="shiftMonth" data-delta="1">
+                            <button class="month-nav-btn" data-action="shiftMonth" data-delta="1" aria-label="다음 달" title="다음 달">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
                             </button>
                         </div>
@@ -897,12 +906,14 @@
                         <span class="moa-divider">·</span>
                         <span class="moa-stat">민원 <b id="moaComplaintTotal">0</b>건</span>
                         <span id="moaComplaintDetail" class="moa-stat-sub"></span>
-                        <button class="btn moa-excel-btn" data-action="downloadExcel">엑셀 다운로드</button>
+                        <button class="btn moa-excel-btn" data-action="downloadExcel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>엑셀 다운로드</button>
                     </div>
                 </div>
 
-                <!-- 검색 + 태그 필터 -->
-                <div class="card" style="background:var(--bg);">
+                <!-- 검색 + 태그 필터.
+                     ★카드로 감싸지 않는다 — 회색 배경 위 흰 카드 안에 또 카드가 되고,
+                       검색창 하나가 기록 목록과 같은 무게로 떠 보인다(2026-08-22). -->
+                <div class="moa-search">
                     <!-- 돋보기 없이 입력칸만 두면 안내문처럼 보여 "검색할 수 있다"가 안 읽힌다.
                          로그인 화면의 .site-search 와 같은 구조를 쓴다(아이콘 + 왼쪽 여백). -->
                     <div class="log-search">
@@ -959,64 +970,86 @@
                 <div class="doc-2pane">
                 <!-- 13a 폼 — 시안 밀도(df-* 토큰). 모든 입력 id·data-action은 기존 그대로 -->
                 <div class="doc-form">
-                    <div class="df-grid2">
-                        <div><div class="df-label">기안 일자</div><input type="date" id="docDraftDate"></div>
-                        <div><div class="df-label">기안자</div><input type="text" id="docDrafter" placeholder="기안자 이름"></div>
-                        <div><div class="df-label">시행 일자</div><input type="date" id="docExecuteDate"></div>
-                        <div><div class="df-label">문서 번호</div><input type="text" id="docNo" placeholder="기안 일자 선택 시 자동 완성"></div>
+                    <!-- 순서: 문서 정보 → 제목 → 내용 → 항목·비교견적·첨부.
+                         접기를 전부 걷었다 — 실사용자가 "접힌 걸 찾느라 어렵다"고 했다(2026-08-24). -->
+                    <!-- 문서 정보 — 접지 않는다. 소장이 먼저 확인하는 칸이라 맨 위에 둔다
+                         (2026-08-24 실사용 요청: 접힌 것 전부 펼치고 순서 재배치).
+                         ★문서번호 자동 완성은 뺐다 — 미리보기가 다시 그릴 때마다 번호가
+                           바뀌어 상신취소한 공문의 번호가 둔갑하는 사고가 났다. 소장이 직접 적는다. -->
+                    <div class="df-sec">
+                        <div class="df-sec-hd">문서 정보</div>
+                        <div class="df-grid2">
+                            <div><div class="df-label">기안 일자</div><input type="date" id="docDraftDate"></div>
+                            <div><div class="df-label">기안자</div><input type="text" id="docDrafter" placeholder="기안자 이름"></div>
+                            <div><div class="df-label">시행 일자</div><input type="date" id="docExecuteDate"></div>
+                            <div><div class="df-label">문서 번호</div><input type="text" id="docNo" placeholder="예: 한빛 26-12"></div>
+                        </div>
                     </div>
 
-                    <div><div class="df-label">문서 제목</div><input type="text" id="docTitle" placeholder="예: 1층 주차장 배관 누수 공사의 건"></div>
-
-                    <div>
-                        <div class="df-label">기안 사유 및 목적 <span class="df-hint">· AI 단일 문장</span>
-                            <button type="button" class="df-act" data-action="aiRefineDoc" data-target="docPurpose">AI 공문서 형식 다듬기</button>
-                        </div>
-                        <textarea id="docPurpose" rows="3" placeholder="작업 내용을 평소 말로 적으면 공문 문장으로 바뀝니다"></textarea>
-                    </div>
-
-                    <div>
-                        <div class="df-label">-아래- 항목 <span class="df-hint">· 자유롭게 추가/삭제</span>
-                            <button type="button" class="df-act" data-action="addDocItem">+ 항목 추가</button>
-                        </div>
-                        <div id="docItemList" class="df-listbox"></div>
+                    <div class="df-sec">
+                        <div class="df-sec-hd">문서 제목</div>
+                        <input type="text" id="docTitle" placeholder="예: 1층 주차장 배관 누수 공사의 건">
                     </div>
 
                     <div>
-                        <div class="df-label">비교견적 테이블 <span class="df-hint">· 필요할 때만</span>
-                            <button type="button" class="df-act" data-action="readDocQuote" id="docReadQuoteBtn">사진에서 읽어오기</button>
-                            <button type="button" class="df-act" data-action="addDocTableRow">+ 행 추가</button>
-                        </div>
-                        <div class="df-dashed" style="padding:8px;">
-                            <div id="docTableHeader" style="display:grid; grid-template-columns:52px 1fr 1fr 1fr 30px; gap:6px; margin-bottom:4px; text-align:center;">
-                                <span style="font-size:12px; font-weight:700; color:var(--text-sub);">구분</span>
-                                <span style="font-size:12px; font-weight:700; color:var(--text-sub);">업체명/구분명</span>
-                                <span style="font-size:12px; font-weight:700; color:var(--text-sub);">금액(원)</span>
-                                <span style="font-size:12px; font-weight:700; color:var(--text-sub);">비고</span>
-                                <span></span>
+                        <!-- AI는 이 화면의 주인공이 아니라 작성 부담을 더는 보조다(2026-08-22).
+                             제목줄 오른쪽 끝에 파란 버튼으로 있으면 무엇을 다듬는지 연결이 끊긴다 —
+                             입력칸 바로 아래에 조용한 글자 링크로 둔다. 'AI 단일 문장'은 무슨 말인지
+                             알 수 없어 뺐다. -->
+                        <div class="df-label">공문 내용</div>
+                        <textarea id="docPurpose" rows="4" placeholder="작업 내용을 평소 말로 적으면 공문 문장으로 바뀝니다"></textarea>
+                        <button type="button" class="df-ai" data-action="aiRefineDoc" data-target="docPurpose">AI로 다듬기</button>
+                    </div>
+
+                    <div class="df-sec">
+                        <div class="df-sec-hd">항목 · 비교견적 · 첨부</div>
+                        <div>
+                            <div class="df-label">-아래- 항목 <span class="df-hint">· 자유롭게 추가/삭제</span>
+                                <button type="button" class="df-act" data-action="addDocItem">+ 항목 추가</button>
                             </div>
-                            <div id="docTableList" style="display:flex; flex-direction:column; gap:6px;"></div>
+                            <div id="docItemList" class="df-listbox"></div>
+                        </div>
+
+                        <div>
+                            <div class="df-label">비교견적 테이블
+                                <button type="button" class="df-act" data-action="addDocTableRow">+ 행 추가</button>
+                            </div>
+                            <div class="df-dashed" style="padding:8px;">
+                                <div id="docTableHeader" style="display:grid; grid-template-columns:52px 1fr 1fr 1fr 30px; gap:6px; margin-bottom:4px; text-align:center;">
+                                    <span style="font-size:12px; font-weight:700; color:var(--text-sub);">구분</span>
+                                    <span style="font-size:12px; font-weight:700; color:var(--text-sub);">업체명/구분명</span>
+                                    <span style="font-size:12px; font-weight:700; color:var(--text-sub);">금액(원)</span>
+                                    <span style="font-size:12px; font-weight:700; color:var(--text-sub);">비고</span>
+                                    <span></span>
+                                </div>
+                                <div id="docTableList" style="display:flex; flex-direction:column; gap:6px;"></div>
+                                <!-- 표를 채우는 도구라 표 아래 우측에 둔다 — 라벨줄에 있으면
+                                     '+ 행 추가'와 나란해서 무엇을 읽어오는지 연결이 끊긴다(2026-08-24). -->
+                                <div class="df-quote-foot">
+                                    <button type="button" class="df-act" data-action="readDocQuote" id="docReadQuoteBtn">사진에서 읽어오기</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div><div class="df-label">첨부서류 내역</div><textarea id="docAttach" rows="2" placeholder="예: 1. 견적서 1부.&#10;2. 수리 전후 사진 1부."></textarea></div>
+
+                        <div>
+                            <div class="df-label">영수증·사진·파일 첨부 <span class="df-hint">· 문서 하단 분리 페이지에 나열</span></div>
+                            <div class="df-dropzone" data-dropzone-for="docFiles">
+                                <div class="df-dropzone-row">
+                                    <span class="df-dropzone-lead">끌어다 놓거나</span>
+                                    <label for="docFiles" class="wl-photo-add" style="margin:0;">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                        파일 추가
+                                    </label>
+                                </div>
+                            </div>
+                            <input type="file" id="docFiles" accept="image/*,.pdf" multiple style="display:none;">
+                            <div id="docPreviewPhotos" class="photo-preview"></div>
                         </div>
                     </div>
 
                     <input type="hidden" id="docRetention" value="5년">
-
-                    <div><div class="df-label">첨부서류 내역</div><textarea id="docAttach" rows="2" placeholder="예: 1. 견적서 1부.&#10;2. 수리 전후 사진 1부."></textarea></div>
-
-                    <div>
-                        <div class="df-label">영수증·사진·파일 첨부 <span class="df-hint">· 문서 하단 분리 페이지에 나열</span></div>
-                        <div class="df-dropzone" data-dropzone-for="docFiles">
-                            <div class="df-dropzone-row">
-                                <span class="df-dropzone-lead">끌어다 놓거나</span>
-                                <label for="docFiles" class="wl-photo-add" style="margin:0;">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                                    파일 추가
-                                </label>
-                            </div>
-                        </div>
-                        <input type="file" id="docFiles" accept="image/*,.pdf" multiple style="display:none;">
-                        <div id="docPreviewPhotos" class="photo-preview"></div>
-                    </div>
                 </div>
 
                 <!-- 13a: 우측 열 — 미리보기 버튼 없이 항상 살아있는 문서 + 행동 버튼 (렌더는 main.js 라이브 프리뷰 배선) -->
@@ -1025,7 +1058,7 @@
                     <div class="card hwp-preview" style="margin-top:0;">
                         <div id="docPreviewScaler" style="overflow:hidden;">
                             <div id="docPreviewArea">
-                                <p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>
+                                <p style="text-align:center; color:var(--text-muted); margin:40px 0; font-size:15px;">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>
                             </div>
                         </div>
                     </div>
@@ -1132,9 +1165,10 @@
                 <!-- 13c 폼 — 시안 밀도(df-* 토큰). 모든 id·data-action 기존 그대로 -->
                 <div class="doc-form">
                     <!-- 회의 유형 토글 (setMeetType가 cssText를 다시 쓰므로 meetings.js와 한 쌍) -->
-                    <div style="display:flex; gap:8px;">
-                        <button id="meetTypeRegular" data-action="setMeetType" data-type="regular" style="flex:1; height:36px; background:var(--primary); color:white; border:none; border-radius: var(--ds-radius-input); font-size:13.5px; font-weight:700; cursor:pointer;">정기회의</button>
-                        <button id="meetTypeTemp" data-action="setMeetType" data-type="temp" style="flex:1; height:36px; background:#fff; color:var(--text-sub); border:1.5px solid #C9D0DB; border-radius: var(--ds-radius-input); font-size:13.5px; font-weight:700; cursor:pointer;">임시회의</button>
+                    <!-- 선택지인지 버튼인지 애매했다 — 폭을 내용만큼만 주고 왼쪽에 붙인다 -->
+                    <div style="display:flex; gap:8px; justify-content:flex-start;">
+                        <button id="meetTypeRegular" data-action="setMeetType" data-type="regular" style="min-width:120px; height:38px; background:var(--primary); color:white; border:none; border-radius: var(--ds-radius-input); font-size:13.5px; font-weight:700; cursor:pointer;">정기회의</button>
+                        <button id="meetTypeTemp" data-action="setMeetType" data-type="temp" style="min-width:120px; height:38px; background:#fff; color:var(--text-sub); border:1.5px solid #C9D0DB; border-radius: var(--ds-radius-input); font-size:13.5px; font-weight:700; cursor:pointer;">임시회의</button>
                     </div>
 
                     <div class="df-grid2" style="grid-template-columns:1fr 1fr 1fr;">
@@ -1144,40 +1178,36 @@
                     </div>
 
                     <div>
-                        <div class="df-label">회의 안건
-                            <button type="button" class="df-act" data-action="aiRefineMeet" data-target="agendaTitle">AI 안건 형식으로 다듬기</button>
-                        </div>
+                        <!-- AI는 각 입력칸 아래 조용한 글자로 — 라벨 옆마다 파란 링크가 붙으면
+                             "회의록을 쓰는 화면"이 아니라 "AI 기능을 고르는 화면"이 된다(2026-08-22). -->
+                        <div class="df-label">회의 안건</div>
                         <input type="text" id="agendaTitle" placeholder="예: 관리비 미납세대 처리의 건">
+                        <button type="button" class="df-ai" data-action="aiRefineMeet" data-target="agendaTitle">AI로 다듬기</button>
                     </div>
 
                     <!-- 전월 업무보고 -->
                     <div id="meetRegularSection">
                         <div class="df-label">전월 업무보고 <span class="df-hint">· 엔터를 치면 ① ② ③ 번호 자동</span>
                             <button type="button" id="btnLoadToReport" data-action="loadWorklogsToReport" class="df-act">전월 일지에서 초안 생성</button>
-                            <button type="button" class="df-act" data-action="aiRefineMeet" data-target="lastMonthReport">AI 다듬기</button>
                         </div>
                         <textarea id="lastMonthReport" rows="4" placeholder="내용을 입력하세요"></textarea>
+                        <button type="button" class="df-ai" data-action="aiRefineMeet" data-target="lastMonthReport">AI로 다듬기</button>
                     </div>
 
                     <!-- 당월 의결사항 -->
                     <div>
                         <div class="df-label"><span id="meetResolutionLabel">당월 의결사항</span> <span class="df-hint">· 엔터를 치면 ① ② ③ 번호 자동</span>
-                            <button type="button" class="df-act" data-action="aiRefineMeet" data-target="thisMonthResolution">AI 다듬기</button>
                         </div>
                         <textarea id="thisMonthResolution" rows="4" placeholder="내용을 입력하세요"></textarea>
+                        <button type="button" class="df-ai" data-action="aiRefineMeet" data-target="thisMonthResolution">AI로 다듬기</button>
                     </div>
 
                     <!-- 전월 회계보고 -->
-                    <!-- 13c: 세로 길이의 주범 — 기본 접힘, 필요할 때만 펼쳐서 입력 -->
                     <div id="meetAccSection">
-                        <details id="meetAccDetails">
-                        <summary style="cursor:pointer; list-style-position:inside;">
-                            <span class="dash-card-title" style="display:inline-flex; align-items:center;">
-                                <div class="dash-card-dot" style="background:#94A3B8;"></div>
-                                전월 회계보고
-                                <span class="wl-label-hint" style="margin-left:8px;">관리외수익 / 관리외비용 · 펼쳐서 입력</span>
-                            </span>
-                        </summary>
+                        <!-- 펼친 채로 둔다(2026-08-26 실사용 요청: "디자인 바꾸니까 항의 장난 아님").
+                             ★id 는 그대로 둬야 한다 — meetings.js 가 meetAccDetails 로 이 영역을 찾는다. -->
+                        <div id="meetAccDetails" class="df-sec">
+                        <div class="df-sec-hd">전월 회계보고</div>
                         <!-- 13c: 지난달 표에서 누적액 이월 — 당월 발생액만 채우면 누적이 자동 합산 -->
                         <div style="display:flex; align-items:center; gap:10px; margin-top:14px;">
                             <button type="button" data-action="loadPrevAcc" class="btn outline" style="height:30px; padding:0 12px; font-size:12.5px; font-weight:700;">전월 회의록에서 누적액 이월</button>
@@ -1223,12 +1253,14 @@
                                 </div>
                             </div>
                         </div>
-                        </details>
+                        </div>
                     </div>
 
                     <!-- 증빙 자료 첨부 -->
-                    <div>
-                        <div class="df-label">영수증·사진·파일 첨부 <span class="df-hint">· 회의록 하단 분리 페이지에 나열</span></div>
+                    <!-- 첨부는 모든 회의에 필요한 게 아니다 — 큰 점선 상자가 늘 떠 있으면 화면이 무거워진다.
+                         <details>라 접혀도 DOM에 남아 저장·미리보기 코드는 그대로다(2026-08-22). -->
+                    <div class="df-sec">
+                        <div class="df-sec-hd">영수증 · 사진 · 파일 첨부</div>
                         <div class="df-dropzone" data-dropzone-for="meetFiles">
                             <div class="df-dropzone-row">
                                 <span class="df-dropzone-lead">끌어다 놓거나</span>
@@ -1249,7 +1281,7 @@
                     <div class="card hwp-preview" style="margin-top:0;">
                         <div id="meetPreviewScaler" style="overflow:hidden;">
                             <div id="meetPreviewArea">
-                                <p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>
+                                <p style="text-align:center; color:var(--text-muted); margin:40px 0; font-size:15px;">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>
                             </div>
                         </div>
                     </div>
@@ -1294,6 +1326,10 @@
                     #tab6 #apprListCard.filter-official [data-kind="expense"],
                     #tab6 #apprListCard.filter-expense [data-kind="official"] { display:none !important; }
                     @media (max-width:1180px) { #tab6 .appr-two-pane { grid-template-columns:1fr; } }
+                    /* ★1칼럼으로 접히는 순간 "왼쪽 목록에서 선택하면"이 거짓말이 된다 — 위아래로 쌓이니까.
+                       그런데도 빈 박스가 남아 390px 화면에서 194px(내용 높이의 29%)를 먹었다.
+                       비어 있을 때만 감춘다 — 문서를 고르면 #approvalViewArea 가 그대로 뜬다(회귀 없음). */
+                    @media (max-width:640px) { #tab6 .appr-placeholder { display:none; } }
                 </style>
 
                 <div class="appr-two-pane">
@@ -1303,7 +1339,7 @@
                                 <div class="dash-card-dot" style="background:#CBD5E1;"></div>
                                 임시 저장함
                             </div>
-                            <div id="draftListContainer" style="display:flex; flex-direction:column; gap:10px;">
+                            <div id="draftListContainer" style="display:flex; flex-direction:column; gap:0;">
                                 <p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 문서가 없습니다.</p>
                             </div>
                         </div>
@@ -1326,10 +1362,10 @@
                                     완료 <span class="record-tab-count" id="approvalTabCountFinalized">0</span>
                                 </button>
                             </div>
-                            <div id="approvalPendingContainer" style="display:flex; flex-direction:column; gap:10px;">
+                            <div id="approvalPendingContainer" style="display:flex; flex-direction:column; gap:0;">
                                 <p style="text-align:center; color:var(--text-sub); padding:30px;">진행중인 문서가 없습니다.</p>
                             </div>
-                            <div id="approvalFinalizedContainer" style="display:none; flex-direction:column; gap:10px;">
+                            <div id="approvalFinalizedContainer" style="display:none; flex-direction:column; gap:0;">
                                 <p style="text-align:center; color:var(--text-sub); padding:30px;">완료된 문서가 없습니다.</p>
                             </div>
                         </div>
@@ -1374,6 +1410,8 @@
                     #tab7 .meet-placeholder { border:1px dashed var(--border); border-radius: var(--ds-radius-lg); background:var(--surface); padding:72px 24px; text-align:center; color:var(--text-sub); font-size:14px; line-height:1.7; }
                     /* meetViewArea 가 보일 때만 안내문 숨김 — viewApproval 이 인라인 display:block 설정 → :has 로 감지 (닫기 시 다시 표시) */
                     #tab7 .meet-right:has(#meetViewArea[style*="display: block"]) .meet-placeholder { display:none; }
+                    /* 결재함(#tab6)과 같은 문제 — 1칼럼으로 접히면 "왼쪽"이 없다. 비었을 때만 감춘다. */
+                    @media (max-width:640px) { #tab7 .meet-placeholder { display:none; } }
                     #tab7 #meetActionArea button { transition:filter .12s, transform .08s; }
                     #tab7 #meetActionArea button:hover { filter:brightness(0.93); }
                     #tab7 #meetActionArea button:active { transform:scale(0.98); }

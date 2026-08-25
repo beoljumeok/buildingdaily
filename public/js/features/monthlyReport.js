@@ -124,7 +124,7 @@ async function loadMonthlyReport(monthStr) {
         }
     } catch (e) {
         console.error('월별 보고서 로드 오류:', e);
-        uiAlert('보고서를 불러오는 중 오류가 발생했습니다: ' + e.message);
+        uiAlert('보고서를 불러오는 중 오류가 발생했습니다: ' + escHtml(e.message));
     } finally {
         hideLoading();
     }
