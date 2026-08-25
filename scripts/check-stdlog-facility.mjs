@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../public/js/features/stdlog.js', import.meta.url), 'utf8')
     .replace(/^import[^\n]*\r?\n/gm, '');
 const m = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(src));
-const { facilityState, promoteNotes, extractVendors } = m;
+const { facilityState, facilityLogged, promoteNotes, extractVendors } = m;
 for (const [n, f] of Object.entries({ facilityState, promoteNotes, extractVendors })) {
     assert.equal(typeof f, 'function', `${n}를 stdlog.js에서 못 찾았습니다 (이름이 바뀌었나?)`);
 }
@@ -40,8 +40,13 @@ check('기록 없음 + 보유            → 이상 무', facilityState(undefine
 check('기록 없음 + 미보유          → 해당없음', facilityState(undefined, true), '해당없음');
 check('status 미기재 + 미보유      → 해당없음', facilityState(NA, true), '해당없음');
 check('★status 미기재 + 보유       → 이상 무 (모델이 못 채운 것도 육안 확인으로 본다)', facilityState(NA, false), '이상 무');
-check('정상 기록 + 보유            → 정상', facilityState(OK, false), '정상');
-check('★정상 기록 + 미보유         → 정상 (기록이 설정을 이긴다)', facilityState(OK, true), '정상');
+// ★표시 라벨에 '정상'은 없다 — 사용자 지시로 '이상 무' 하나로 통일했다(stdlog.js:65 주석).
+//   기록이 있든 없든 이상이 아니면 '이상 무'다. '기록 N건'은 facilityLogged 가 따로 센다.
+//   (이 두 줄이 옛 라벨('정상')을 기대한 채 남아 있어 검사가 오래 빨간불이었다 — 2026-08-22 정정)
+check('정상 기록 + 보유            → 이상 무', facilityState(OK, false), '이상 무');
+check('★정상 기록 + 미보유         → 이상 무 (기록이 설정을 이긴다 — 해당없음이 아니다)', facilityState(OK, true), '이상 무');
+check('★정상 기록은 "기록 있음"으로 센다', facilityLogged(OK), true);
+check('★미기재는 기록으로 세지 않는다', facilityLogged(NA), false);
 check('★이상 기록 + 미보유         → 이상 (설정이 이상을 지우면 안 된다)', facilityState(BAD, true), '이상');
 check('null 기록                   → 이상 무', facilityState(null, false), '이상 무');
 const ALLOWED = new Set(['정상', '이상', '이상 무', '해당없음']);

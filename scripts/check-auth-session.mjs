@@ -68,8 +68,20 @@ const inv = read('functions/invite.js');
 const idx = read('functions/index.js');
 
 // ① 플래그는 서버만 지운다 — 클라이언트가 지울 수 있으면 강제가 강제가 아니다
-assert.ok(/users\/\{uid\}/.test(read('firestore.rules')) && /allow write: if false/.test(read('firestore.rules')),
-    'users/{uid} 쓰기가 열려 있다 — 클라이언트가 강제 플래그를 스스로 지울 수 있다');
+// ★2026-08-22: users/{uid} 는 이제 완전 닫힘이 아니다 — 실명(name) 한 칸만 본인이 쓴다.
+//   그래서 'allow write: if false' 유무로 재면 안 되고, **무엇을 쓸 수 있는가**를 봐야 한다.
+//   지켜야 할 것은 하나다: mustChangePw 를 클라이언트가 못 지운다.
+const rules = read('firestore.rules');
+const usersBlock = (rules.match(/match \/users\/\{uid\}\s*\{([\s\S]*?)\n\s{4}\}/) || [, ''])[1];
+assert.ok(usersBlock, 'firestore.rules 에서 users/{uid} 블록을 못 찾았다');
+assert.ok(usersBlock.includes("hasOnly(['name'])"),
+    "users/{uid} 쓰기가 hasOnly(['name']) 로 좁혀져 있지 않다 — 이 한 줄이 빠지면"
+    + ' 같은 규칙으로 role 을 staff 로 바꾸거나 mustChangePw 를 스스로 지울 수 있다');
+// 이름 말고 다른 필드가 쓰기 목록에 슬쩍 들어오지 않았는지
+assert.ok(!/hasOnly\(\[[^\]]*(role|aptId|title|mustChangePw)/.test(usersBlock),
+    'users/{uid} 쓰기 허용 목록에 role·aptId·title·mustChangePw 가 들어갔다 — 권한 상승 경로다');
+assert.ok(/allow create, delete: if false/.test(usersBlock),
+    'users/{uid} 문서 생성·삭제가 열려 있다 — claims 없이 문서만 심어 두는 우회가 생긴다');
 assert.ok(/clearMustChangePw/.test(inv), '플래그 해제 함수가 없다');
 assert.ok(/auth_time/.test(inv),
     '해제 함수가 토큰 신선도를 안 본다 — 비밀번호를 안 바꾸고 플래그만 지우는 우회가 열린다');

@@ -118,6 +118,15 @@ const CASES = [
           const all = r.items.map((x) => x.summary).join(' ');
           return /안 왔|미방문|미이행|불이행|지연/.test(all) || `미이행 사실이 사라짐: ${all}`;
       } },
+    { name: '★신규: 앞에 말한 날짜가 뒤 항목까지 이어지는가',
+      // 2026-08-26 실사용 실패. "어제 A B C함 D함" 에서 D 만 오늘로 갈라져 저장됐다.
+      // 소장이 903호를 인식 못 한 줄 알고 "903호도 어제건임" 을 덧붙여 다시 쳤고, 중복이 났다.
+      text: '어제 시설물 점검하고 직원회의했고 관리단 정기회의함 903호 출입카드 이상으로 한결보안 콜센타 별도 접수 이후 조치함',
+      check: (r) => {
+          const bad = r.items.filter((x) => (x.dateOffset ?? 0) !== -1 && !x.dateISO);
+          return bad.length === 0
+              || `어제로 안 간 항목 ${bad.length}건: ${JSON.stringify(bad.map((x) => [x.summary, x.dateOffset]))}`;
+      } },
     { name: '민원 vs 일지 — 소장이 건 통화는 일지',
       text: '213호 소유주랑 세입자한테 미납 관리비 건으로 통화함',
       check: (r) => (r.items.every((x) => x.kind === '일지')) || JSON.stringify(r.items.map((x) => [x.kind, x.summary])) },

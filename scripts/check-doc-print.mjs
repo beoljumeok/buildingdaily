@@ -10,6 +10,7 @@
 // ponytail: 서식 HTML을 사본으로 두지 않는다. 로컬 서버에 띄운 실제 앱에서 폼을 채우고
 //   앱의 generateHWPDoc()이 만든 결과를 그대로 인쇄한다(드리프트 없음).
 //   ★천장: 로컬 서버(5599)가 떠 있어야 한다. 없으면 SKIP.
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -94,7 +95,10 @@ check(L.text.includes('관리사무소'), '긴 공문에서 발신명의가 사�
 
 // ③ 서식 — 본문은 문단마다 첫 줄 들여쓰기, 개조식 항목은 행 이어쓰기
 check(/text-indent:15px/.test(L.html), '본문 문단 들여쓰기가 없다 — <br> 나열로 되돌아갔다(둘째 문단부터 들여쓰기가 사라진다)');
-check(/text-indent:-22px/.test(L.html), '개조식 항목에 행 이어쓰기가 없다 — 값이 두 줄이면 둘째 줄이 번호 아래로 파고든다');
+// 행 이어쓰기는 이제 음수 들여쓰기가 아니라 '번호 상자 + 본문 상자'로 만든다.
+// (음수 들여쓰기는 alignLabel 의 inline-block 과 겹쳐 번호가 라벨에 파묻혔다 — 2026-08-24)
+check(/width:calc\(100% - 24px\)/.test(L.html),
+    '개조식 항목에 행 이어쓰기가 없다 — 값이 두 줄이면 둘째 줄이 번호 아래로 파고든다');
 // (본문에 <br>이 남았는지는 따로 안 본다 — 결재란 헤더의 정적 <br>까지 걸려 오탐이 난다.
 //  위 text-indent:15px 검사가 문단 렌더를 이미 보장한다)
 
@@ -109,44 +113,55 @@ await printPage.close();
 const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
 check(pages >= 2, `긴 공문이 A4 ${pages}장으로 나왔다 — 2장 이상으로 넘어가야 한다(잘림 의심)`);
 
-// ⑤ 문서번호 — 현장명에서 접두어를 뽑고, 이전 기록 다음 번호를 자동으로 매긴다
-//    (현장명 하드코딩 '한빛 YY-'가 되살아나면 여기서 걸린다)
-const NO_CASES = [
-    { apt: '한빛프라자', prev: [], want: '한빛 26-1' },
-    { apt: '한빛건물', prev: ['한빛 26-1', '한빛 26-2'], want: '한빛 26-3' },
-    { apt: '예시빌딩', prev: ['대영 26-7'], want: '대영 26-8' },
-    { apt: '아인스퀘어', prev: ['아인 25-9'], want: '아인 26-1' },   // 연도가 다르면 다시 1번
-];
-for (const c of NO_CASES) {
-    const got = await page.evaluate(async (cc) => {
-        const store = await import('/js/store.js');
-        const fb = await import('/js/api/firebase.js');
-        const d = await import('/js/features/docs.js');
-        fb.setAptName(cc.apt);
-        store.state.approvalsData = cc.prev.map((no, i) => ({ id: 'p' + i, rawData: { docNo: no } }));
-        // 번호 칸을 비우면 '소장이 손댔는지' 플래그와 무관하게 다시 자동으로 채워진다
-        // (resetDocForm은 uiConfirm 안에서 도니 검사에서는 쓸 수 없다)
-        document.getElementById('docNo').value = '';
-        document.getElementById('docDraftDate').value = '2026-08-13';
-        d.updateDocNoPrefix();
-        return document.getElementById('docNo').value;
-    }, c);
-    check(got === c.want, `문서번호: ${c.apt} + [${c.prev.join(', ') || '없음'}] → "${got}" (기대 "${c.want}")`);
+// ⑤-0 '- 아래 -' 항목 행 — 번호와 라벨 첫 글자가 겹치면 안 된다.
+//    2026-08-24 실인쇄 사고: 행에 `text-indent:-22px`(행 이어쓰기)가 걸려 있었는데,
+//    alignLabel 이 만드는 inline-block 스팬에 그 음수 들여쓰기가 한 번 더 먹었다.
+//    PDF 실측에서 라벨 첫 글자가 번호보다 22px 왼쪽에 찍혀 "2."+"금" 이 "굶" 으로 겹쳤다.
+//    ★DOM 의 getBoundingClientRect 로는 안 잡힌다 — 박스는 제자리인데 글자만 밀려 그려졌다.
+//      그래서 '그 CSS 조합을 다시 쓰지 않는다'를 원본에서 지킨다.
+{
+    const src = readFileSync(new URL('../public/js/features/docs.js', import.meta.url), 'utf8');
+    const i = src.indexOf('bodyInfoHtml +=');
+    check(i > 0, "항목 행 생성부(bodyInfoHtml)를 못 찾았다 — 검사가 낡았다");
+    const row = src.slice(i, i + 400).split(String.fromCharCode(10))[0];
+    check(!row.includes('text-indent:-'),
+        '★항목 행에 음수 text-indent 가 돌아왔다 — alignLabel 의 inline-block 과 겹쳐 번호가 라벨에 파묻힌다');
+    check(row.includes('display:inline-block'),
+        '항목 번호가 고정폭 상자에 들어 있지 않다 — 라벨 길이에 따라 번호 자리가 흔들린다');
 }
 
-// ⑥ 소장이 직접 고친 번호는 자동 채번이 덮어쓰지 않는다
-const kept = await page.evaluate(async () => {
-    const fb = await import('/js/api/firebase.js');
-    const d = await import('/js/features/docs.js');
-    fb.setAptName('한빛건물');
-    const el = document.getElementById('docNo');
-    document.getElementById('docDraftDate').value = '2026-08-13';
-    el.value = '한빛 특-3';
-    el.dispatchEvent(new Event('input', { bubbles: true }));   // 소장이 손댔다
-    d.updateDocNoPrefix();
-    return el.value;
-});
-check(kept === '한빛 특-3', `직접 고친 문서번호가 덮어써졌다 → "${kept}"`);
+// ⑤ 문서번호 — 화면은 더 이상 자동으로 채우지 않는다(2026-08-24 실사용 장애 후 제거).
+//    미리보기가 키 입력마다 다시 그리면서 번호를 재계산해, 상신취소한 공문의 번호가
+//    임시저장함에서 둔갑했다. 이제 소장이 직접 적는다.
+//    채번 함수(nextDocSeq/updateDocNoPrefix)는 되살릴 때를 위해 남겨 뒀지만 아무도 안 부른다 —
+//    그 '안 부름'을 여기서 지킨다. 정규식을 안 쓴다(이 저장소는 CRLF라 줄 단위 매칭이 미끄럽다).
+{
+    const rd = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+    const docsSrc = rd('../public/js/features/docs.js');
+    const mainSrc = rd('../public/js/main.js');
+
+    const gs = docsSrc.indexOf('function generateHWPDoc()');
+    const ge = docsSrc.indexOf('\nfunction ', gs + 10);
+    const gen = docsSrc.slice(gs, ge > 0 ? ge : gs + 4000);
+    check(!gen.includes('updateDocNoPrefix()'),
+        '★미리보기(generateHWPDoc)가 다시 채번한다 — 키를 칠 때마다 번호가 바뀐다');
+    check(!mainSrc.includes('docs.updateDocNoPrefix()'),
+        '★main.js 가 자동 채번을 다시 부른다 — 기안일자만 바꿔도 번호가 갈아엎힌다');
+
+    // 화면에서 실제로 안 채워지는지 — 날짜만 바꾸고 번호칸이 비어 있어야 한다
+    const auto = await page.evaluate(async () => {
+        const fb = await import('/js/api/firebase.js');
+        fb.setAptName('한빛건물');
+        const el = document.getElementById('docNo');
+        el.value = '';
+        const dt = document.getElementById('docDraftDate');
+        dt.value = '2026-08-13';
+        dt.dispatchEvent(new Event('change', { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 150));
+        return el.value;
+    });
+    check(auto === '', '기안일자를 바꿨더니 문서번호가 저절로 채워졌다 -> "' + auto + '"');
+}
 
 await browser.close();
 
