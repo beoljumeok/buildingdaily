@@ -531,6 +531,13 @@ async function addComplaint(d) {
 
 // 같은 날짜의 일지 여러 줄은 그 날짜 문서 하나에 모아서 한 번에 append (날짜당 1문서 유지 → 모아보기 통합)
 // S5: 설비 점검을 그 날짜 workLogs 문서의 inspection 필드로 저장 (표준서식 6b가 읽음)
+// ★P0-3 dual-write 를 여기 붙이지 않는다 — 빠뜨린 게 아니라 뺀 것이다.
+//   근거(2026-08-26 라이브 실측): inspection 이 있는 workLogs 문서 10건이 **전부 content 를 갖고 있다**
+//   (content 가 빈 inspection 문서 0건). 설비 점검은 항상 일지 줄과 함께 들어오므로
+//   그 줄이 appendLogLines 에서 이미 records 로 간다. 여기서 또 만들면 같은 사건이 두 번 기록된다.
+//   inspection 은 '그 기록의 부가 정보'이지 별도 기록이 아니다 — P0-7 에서 records.facility 로 흡수한다.
+//   ※ 이 판단을 뒤집으려면 먼저 위 실측을 다시 할 것(scripts/probe-live-schema.mjs).
+//     scripts/check-dualwrite.mjs 가 "여기 dual-write 가 없음"을 검사로 지키고 있다.
 async function persistInspection(date, insp) {
     const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
     if (snap.empty) {
