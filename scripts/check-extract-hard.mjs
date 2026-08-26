@@ -40,7 +40,15 @@ const REFERER = 'https://buildingdaily-app.web.app/';
 // 프롬프트는 today.js 원문에서 잘라 쓴다(사본 금지). CRLF 라 \r? 필수(§8-9)
 const TEMPLATE = (readFileSync(SRC, 'utf8').match(/const prompt = `([\s\S]*?)`;\r?\n/) || [])[1];
 if (!TEMPLATE) { console.error('today.js 프롬프트 블록을 못 찾음'); process.exit(1); }
-const buildPrompt = (t) => TEMPLATE.replace('${text}', t);
+// ★실사용자는 **줄바꿈을 쓸 줄 모른다**(대표 확인, 2026-08-26).
+//   실제 입력은 줄 하나에 이어 붙은 한 덩어리다. 그래서 기본값은 줄바꿈을 걷어낸 형태다.
+//   케이스는 읽기 쉬우라고 여러 줄로 적어 두고, 보낼 때 공백으로 합친다
+//   (~음/~함 종결어가 문장 경계를 대신한다 — 실사용 글투가 그렇다).
+//   LINEBREAKS=1 을 주면 줄바꿈을 살려 보낸다. 두 형태를 견주면 모델이 날짜 판단에
+//   줄바꿈을 얼마나 기대고 있는지가 드러난다.
+const KEEP_BREAKS = process.env.LINEBREAKS === '1';
+const asUserTypes = (t) => (KEEP_BREAKS ? t : t.split('\n').map((l) => l.trim()).filter(Boolean).join(' '));
+const buildPrompt = (t) => TEMPLATE.replace('${text}', asUserTypes(t));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function askGemini(text) {
@@ -288,7 +296,8 @@ let fail = 0; let ran = 0;
 const tally = { 날짜: 0, 건수: 0, 숫자: 0, 지어냄: 0, 분류: 0 };
 
 console.log(`\n══════ 간편기록 추출 · 어려운 케이스 ══════`);
-console.log(`  모델 ${isClaude ? CLAUDE_MODEL : MODEL} · ${only ? only.size : C.length}건\n`);
+console.log(`  모델 ${isClaude ? CLAUDE_MODEL : MODEL} · ${only ? only.size : C.length}건`);
+console.log(`  입력 형태: ${KEEP_BREAKS ? '줄바꿈 있음' : '★줄바꿈 없음(실사용자는 줄바꿈을 못 쓴다)'}\n`);
 
 for (let i = 0; i < C.length; i++) {
     if (only && !only.has(i + 1)) continue;
