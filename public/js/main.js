@@ -60,7 +60,9 @@ function applyFontSize(size) {
     try { localStorage.setItem('danjion_font_size', size); } catch (e) {}
 }
 // 페이지 로드 시 active 표시 동기화 (zoom 적용은 head의 inline script가 이미 처리)
-applyFontSize(localStorage.getItem('danjion_font_size') || 'normal');
+// ★기본값은 head 의 인라인 스크립트와 **같아야 한다**(둘 다 'large').
+//   다르면 화면은 커져 있는데 '가 가 가' 활성 표시가 엉뚱한 칸에 붙는다.
+applyFontSize(localStorage.getItem('danjion_font_size') || 'large');
 
 registerActions({
     // 11b 모아보기 탭 분리 — 렌더는 그대로, 표시만 전환(업무 기록=아카이브 / 민원=상태 추적)

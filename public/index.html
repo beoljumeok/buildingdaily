@@ -41,7 +41,11 @@
     <script>
         (function () {
             try {
-                var fs = localStorage.getItem('danjion_font_size');
+                // ★기본값 'large'(1.13배 = 실효 본문 17px). 실사용자가 5060대다 —
+                //   예전 기본값 normal 은 15px 이라, 사이드바 맨 아래 '가 가 가' 를 직접
+                //   찾아 누르지 않으면 평생 작은 글씨로 썼다. 안 고른 사람에게 좋은 쪽을 준다.
+                //   보통을 원하면 '가'(작은 것)를 누르면 되고, 그 선택은 저장된다.
+                var fs = localStorage.getItem('danjion_font_size') || 'large';
                 if (fs === 'large' || fs === 'xlarge') {
                     document.documentElement.dataset.fontsize = fs;
                 }
