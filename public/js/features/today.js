@@ -295,7 +295,12 @@ async function extractDraft(text) {
 const EXTRACT_TIMEOUT_MS = 10000;
 
 // 추출 항목(dateOffset/dateISO 포함) → 저장용 draft(확정 date)로 정규화
-function toDraft(x) {
+// ★rawInput = 소장이 실제로 친 문장. AI 결과(summary)와 **다르다** —
+//   "순찰 돌았어" → "건물 순찰 실시" 처럼 다듬어지고, 감정 표현은 중화된다(§4.14).
+//   records 스키마 v0.3 의 rawText 는 그 **중화 전 원문**이어야 한다.
+//   여기서 안 실어 보내면 appendLogLines 에는 AI 결과밖에 안 남아
+//   rawText 가 text 의 복사본이 된다(2026-08-27 첫 실입력에서 실제로 그랬다).
+function toDraft(x, rawInput) {
     let date = getTodayStr();
     if (x.dateISO && /^\d{4}-\d{2}-\d{2}$/.test(x.dateISO) && diffFromToday(x.dateISO) <= 0) date = x.dateISO;
     else if (x.dateOffset === -1 || x.dateOffset === -2) date = shiftDateStr(date, x.dateOffset);
@@ -306,6 +311,8 @@ function toDraft(x) {
         category: String(x.category || '').trim().slice(0, 12),
         ask: String(x.ask || '').trim().slice(0, 120), // 중의성 확인 질문 — 초안 카드 힌트로만 쓰고 저장 안 함
         date,
+        // 화면에는 안 쓴다. records dual-write 가 recordRaw 로 보낼 원문이다.
+        rawInput: String(rawInput || ''),
     };
 }
 
@@ -415,7 +422,7 @@ async function _sendTodayMsg() {
     // add — 이전 미저장 초안 뒤에 이어 붙인다.
     // (교체하면 연속으로 보낸 앞 메시지의 초안이 조용히 사라짐 — 실사용 "마지막 것만 남는" 사고)
     const hadPending = state.todayDrafts.length > 0;
-    state.todayDrafts = [...state.todayDrafts, ...ex.items.map(toDraft)];
+    state.todayDrafts = [...state.todayDrafts, ...ex.items.map(x => toDraft(x, text))];
     // 점검 서술이면 설비 카드. "전부 정상"을 말했는데 LLM이 놓쳤으면 결정적 규칙으로 보완
     // (단, 점검·순찰 항목이 실제로 있을 때만 — "형광등 이상 없음" 같은 단건에 4설비를 채우지 않게)
     let insp = ex.inspection;
@@ -514,9 +521,10 @@ async function addComplaint(d) {
         tags: [], photos: [], createdAt: sv(), updatedAt: sv(),
     });
     // ── P0-3 dual-write ── (기존 저장 뒤. throw 하지 않음)
+    //   d.rawInput = 소장이 친 원문. 없으면(옛 경로) 정리된 문장으로 대체한다.
     await dualWriteRecords([buildRecord({
         date: d.date,
-        rawText: content, text: content,
+        rawText: d.rawInput || content, text: content,
         kind: '민원',
         aiStatus: 'ok',
         source: 'today',
@@ -605,15 +613,25 @@ async function appendLogLines(date, items) {
     // ★기존 저장이 끝난 뒤에 부른다. 이 호출은 절대 throw 하지 않으며,
     //   실패해도 위 workLogs 저장은 이미 끝나 있다. 실패는 recordFailures 에 남는다.
     //   읽는 쪽은 아직 records 를 안 본다(P0-7 에서 화면을 옮긴다).
-    await dualWriteRecords(meta.map((m) => buildRecord({
-        date,
-        rawText: m.line, text: m.line,
-        kind: '일지',
-        aiStatus: 'ok',            // 오늘 적기는 AI 추출을 거친 결과다
-        source: 'today',
-        loc: m.loc, at: m.at,
-        legacyCategory: m.cat,
-    })));
+    //
+    // ★meta 가 아니라 items 에서 만든다. meta 는 workLogs 에 저장되는 필드라
+    //   거기에 원문을 넣으면 **기존 컬렉션의 형태가 바뀐다**(P0-3 승인 조건 위반).
+    //   items[].src 가 draft 이고 draft.rawInput 이 소장이 친 원문이다.
+    //   한 draft 가 여러 줄이면 그 줄들이 같은 원문을 공유한다(같은 입력에서 나왔으므로).
+    await dualWriteRecords(items.flatMap((it) => {
+        const src = it.src || {};
+        return String(it.line).split('\n').map((s) => s.trim()).filter(Boolean)
+            .map((line) => buildRecord({
+                date,
+                rawText: src.rawInput || line,   // 원문이 없으면(옛 경로) 줄로 대체
+                text: line,
+                kind: '일지',
+                aiStatus: 'ok',            // 오늘 적기는 AI 추출을 거친 결과다
+                source: 'today',
+                loc: src.location || '', at,
+                legacyCategory: it.category || '',
+            }));
+    }));
 }
 
 // 연속 입력 대응: "저장할까요?"에 답 안 하고 계속 입력하는 흐름 — 새 입력이 오거나
