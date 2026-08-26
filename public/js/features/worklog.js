@@ -1,5 +1,6 @@
 import { state } from '../store.js';
 import { db, auth, storage, aptCol, logChange, getAptName } from '../api/firebase.js';
+import { buildRecord, dualWriteRecords } from '../api/records.js';
 import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, dateKo } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -105,6 +106,22 @@ async function saveWorkLog() {
             uiAlert('수정 내용이 저장되었습니다.');
         } else {
             await aptCol("workLogs").add(logDataObj);
+            // ── P0-3 dual-write ──────────────────────────────────────
+            // ★이 경로가 meta 없는 87% 의 출처다(2026-08-26 실측).
+            //   여기를 빠뜨리면 입력의 대부분이 records 에 안 들어간다.
+            //   손으로 친 것이라 AI 를 안 거쳤다 → aiStatus:'none' · kind 는 '일지'로 확정
+            //   (직접 입력은 AI 실패가 아니라 '분류가 필요 없는' 경우다).
+            //   '- ' 글머리는 벗긴다 — 실측상 이 경로 줄의 44% 에 붙어 있다.
+            await dualWriteRecords(
+                String(content || '').split('\n').map((s) => s.trim()).filter(Boolean)
+                    .map((line) => buildRecord({
+                        date,
+                        rawText: line,
+                        text: line.replace(/^[-·•*]\s*/, ''),
+                        kind: '일지',
+                        aiStatus: 'none',
+                        source: 'worklog',
+                    })));
             uiAlert('새 일지가 저장되었습니다.');
         }
 

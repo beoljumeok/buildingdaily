@@ -10,6 +10,7 @@ import { entryStart, entryDone } from '../usage.js';
 import { html, escHtml, uiConfirm, uiToast } from '../utils/dom.js';
 import { lineOf } from '../utils/text.js';
 import { getTodayStr, fetchWithTimeout, withTimeout, dateKo } from '../utils/date.js';
+import { buildRecord, dualWriteRecords } from '../api/records.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText, warmGemini } from '../api/gemini.js';
 import { uploadPhotosToStorage, renderPhotos } from './photos.js';
@@ -512,6 +513,18 @@ async function addComplaint(d) {
         category: String(d.category || '').trim().slice(0, 12),
         tags: [], photos: [], createdAt: sv(), updatedAt: sv(),
     });
+    // ── P0-3 dual-write ── (기존 저장 뒤. throw 하지 않음)
+    await dualWriteRecords([buildRecord({
+        date: d.date,
+        rawText: content, text: content,
+        kind: '민원',
+        aiStatus: 'ok',
+        source: 'today',
+        loc: String(d.location || '').trim(),
+        status: '처리중',
+        legacyRef: `complaints/${docRef.id}`,
+        legacyCategory: String(d.category || '').trim(),
+    })]);
     // 문서 ID를 앵커로 남긴다 — "아까 507호 거 지워" 참조해소용
     return mkAnchor({ kind: '민원', id: docRef.id, line: content, category: d.category, date: d.date, status: '처리중' });
 }
@@ -580,6 +593,20 @@ async function appendLogLines(date, items) {
             timestamp: sv(),
         });
     }
+
+    // ── P0-3 dual-write ──────────────────────────────────────────────
+    // ★기존 저장이 끝난 뒤에 부른다. 이 호출은 절대 throw 하지 않으며,
+    //   실패해도 위 workLogs 저장은 이미 끝나 있다. 실패는 recordFailures 에 남는다.
+    //   읽는 쪽은 아직 records 를 안 본다(P0-7 에서 화면을 옮긴다).
+    await dualWriteRecords(meta.map((m) => buildRecord({
+        date,
+        rawText: m.line, text: m.line,
+        kind: '일지',
+        aiStatus: 'ok',            // 오늘 적기는 AI 추출을 거친 결과다
+        source: 'today',
+        loc: m.loc, at: m.at,
+        legacyCategory: m.cat,
+    })));
 }
 
 // 연속 입력 대응: "저장할까요?"에 답 안 하고 계속 입력하는 흐름 — 새 입력이 오거나
