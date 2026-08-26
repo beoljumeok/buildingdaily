@@ -32,7 +32,10 @@ service cloud.firestore {
     //   ★history 제외 — 규칙은 OR로 평가되므로 여기서 빼지 않으면
     //     아래 append-only 규칙이 무력해진다(수정·삭제가 그대로 열린 채 남는다)
     match /apartments/{aptId}/{col}/{docId} {
-      allow write: if isStaff(aptId) && col != 'history';
+      allow write: if isStaff(aptId)
+        && col != 'history'
+        && col != 'records'          // P0-1: 아래 전용 규칙에서 delete 를 막는다
+        && col != 'recordFailures';  // P0-3: append-only
     }
 
     // history(기록 변경 이력) — append-only
@@ -48,6 +51,66 @@ service cloud.firestore {
       allow create: if isStaff(aptId)
         && request.resource.data.by == request.auth.uid
         && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
+    // ── records (P0-1, 2026-08-26) ─────────────────────────────────────
+    // 건물의 원본 기록. workLogs/complaints 를 대체할 단일 원본(records 스키마 v0.3).
+    // 읽기는 위 {document=**} 규칙이 이미 단지 멤버에게 허용한다.
+    //
+    // ★delete 를 막는 이유: v0.3 이 소프트 삭제(deletedAt)로 정해졌다.
+    //   catch-all 의 allow write 는 delete 를 포함하므로, 거기서 records 를 빼고
+    //   여기서 create/update 만 열지 않으면 소프트 삭제는 관례일 뿐 강제가 없다.
+    //   §2 의 '관리소장이 당당할 수 있는 시스템' = 증거 시스템이라 하드 삭제는 위험하다.
+    //
+    // ★한계 — 알고 열어 둔 것이므로 반드시 읽을 것:
+    //   update 가 열려 있어 deletedAt 을 찍는 것도, rawText·text 를 고치는 것도 가능하다.
+    //   그런데 **records 수정은 지금 history 에 안 남는다** — api/records.js 는 logChange 를
+    //   부르지 않는다(2026-08-26 검토에서 확인. 이전 주석은 "history 가 남긴다"고 잘못 적혀 있었다).
+    //   지금은 dual-write 가 create 만 하므로 실害가 없다. 그러나 P0-4~6 에서 update 가 생기면
+    //   **원본 기록 수정이 추적 없이 일어난다** — 증거 시스템(§2)에서 그건 구멍이다.
+    //   → P0-4 착수 시 records 수정 경로에 logChange 를 배선할 것. 그때까지 이 주석을 지우지 말 것.
+    //   진짜 불변성이 필요해지면 Cloud Function 전용 쓰기로 옮길 것.
+    match /apartments/{aptId}/records/{docId} {
+      allow create, update: if isStaff(aptId);
+      allow delete: if false;
+    }
+
+    // ── recordFailures (P0-3, 2026-08-26) ──────────────────────────────
+    // dual-write 실패를 사후에 조회·집계하기 위한 로그. append-only.
+    // 기존 저장은 성공했는데 records 저장만 실패한 경우가 여기 남는다 —
+    // 이게 없으면 "workLogs 엔 있는데 records 엔 없는 기록"이 조용히 생긴다.
+    // ★기존 컬렉션에 필드를 더하지 않기 위해 별도 컬렉션으로 뒀다(P0-3 승인 조건).
+    match /apartments/{aptId}/recordFailures/{docId} {
+      allow create: if isStaff(aptId);
+      allow update, delete: if false;
+    }
+
+    // ── recordRaw (P0-1, 2026-08-26) ───────────────────────────────────
+    // 소장이 실제로 친 **원문**. records 에서 분리해 여기 둔다(records.rawRef 가 가리킨다).
+    //
+    // ★왜 apartments/ 밖에 두는가 — Firestore 규칙은 OR 평가라, 위
+    //   `match /apartments/{aptId}/{document=**} { allow read: if isAptMember }` 가
+    //   이미 허용한 읽기를 하위 규칙으로 **되돌릴 수 없다.** apartments/ 아래 두면
+    //   그 catch-all 을 손봐야 하는데, 그건 기존 전 컬렉션의 읽기 규칙을 건드리는 일이다
+    //   (게다가 {document=**} 는 apartments/{aptId} 문서 자체도 덮고 있어 —
+    //    auth.js:442 가 그걸 읽는다 — 좁히면 그 읽기가 깨진다).
+    //   경로를 밖으로 빼면 기존 규칙을 **한 글자도 안 건드리고** staff 전용을 만들 수 있다.
+    //   top-level 컬렉션 선례: users.
+    //
+    // ★왜 staff 전용인가 — rawText 는 **감정 중화 전 원문**이다.
+    //   today.js 프롬프트가 "자꾸 안 와서 한소리 했어" → "요청분 미이행 확인, 방문 재요청" 으로
+    //   바꾸는 이유가 "일지는 분쟁에 제출될 수 있는 증빙이라 감정이 남으면 불리해서" 인데,
+    //   원문을 그대로 보존하면서 officer(회장·부회장)에게 열어 두면 그 방어가 무력해진다.
+    //   §2 의 동기가 나중에 근거로 쓸 기록을 남기는 것이라 더욱 그렇다.
+    //
+    // ★왜 update 도 막는가 — 원본성. 고칠 수 있으면 원본이 아니다.
+    //   고쳐 쓸 일이 생기면 새 record 를 만들 것(기존 것은 deletedAt).
+    //
+    // 멀티테넌시: 경로의 {aptId} 를 isStaff 가 토큰 claim 과 대조한다 — apartments/ 아래와 동일.
+    match /recordRaw/{aptId}/items/{docId} {
+      allow create: if isStaff(aptId);
+      allow read:   if isStaff(aptId);
       allow update, delete: if false;
     }
 
