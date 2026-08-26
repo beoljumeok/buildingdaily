@@ -11,11 +11,24 @@
 
 import { readFileSync } from 'node:fs';
 
-const key = process.env.GEMINI_KEY;
+// 제공자 전환 — 같은 프롬프트·같은 케이스·같은 판정으로 모델만 갈아끼운다.
+//   PROVIDER=claude 를 주면 Anthropic 으로 간다. 이사 비용을 숫자로 재기 위한 것이다
+//   (2026-08-26: "제미나이 구독 끊을 건데 클로드로 옮기면 안 되나?").
+//   ★케이스를 별도 파일로 복사하지 않는다 — 사본은 조용히 어긋난다. 여기 한 곳만 분기.
+const PROVIDER = (process.env.PROVIDER || 'gemini').toLowerCase();
+const isClaude = PROVIDER === 'claude';
+
+const key = isClaude ? process.env.ANTHROPIC_API_KEY : process.env.GEMINI_KEY;
 if (!key) {
-    console.error('GEMINI_KEY 없음 — 아래처럼 실행하세요\n  GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/check-extract-live.mjs');
+    console.error(isClaude
+        ? 'ANTHROPIC_API_KEY 없음 — 아래처럼 실행하세요\n'
+          + '  PROVIDER=claude ANTHROPIC_API_KEY=... node scripts/check-extract-live.mjs'
+        : 'GEMINI_KEY 없음 — 아래처럼 실행하세요\n'
+          + '  GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/check-extract-live.mjs');
     process.exit(1);
 }
+// 값싼 추출용 등급끼리 견준다 — gemini-3.1-flash-lite 의 대응이 haiku 다.
+const CLAUDE_MODEL = process.env.CLAUDE_MODEL || 'claude-haiku-4-5-20251001';
 
 const SRC = new URL('../public/js/features/today.js', import.meta.url);
 const GEM = new URL('../functions/gemini.js', import.meta.url);
@@ -33,21 +46,52 @@ const buildPrompt = (text) => TEMPLATE.replace('${text}', text);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function ask(text, tries = 3) {
+// Gemini 는 responseMimeType 으로 JSON 을 강제할 수 있다. Claude 는 그 옵션이 없어
+//   assistant 턴을 '{' 로 미리 채워(prefill) 첫 글자를 못 벗어나게 하고, 받은 뒤 다시 붙인다.
+//   today.js 프롬프트가 {"op":...} 객체를 요구하므로 이 강제가 맞다(배열 응답도 norm 이 흡수).
+async function askClaude(text) {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+            'content-type': 'application/json',
+            'x-api-key': key,
+            'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify({
+            model: CLAUDE_MODEL,
+            max_tokens: 8192,
+            temperature: 0,
+            messages: [
+                { role: 'user', content: buildPrompt(text) },
+                { role: 'assistant', content: '{' },
+            ],
+        }),
+    });
+    const j = await res.json();
+    const body = j?.content?.map((p) => p.text || '').join('') || '';
+    if (!body) throw new Error(JSON.stringify(j).slice(0, 200));
+    return JSON.parse('{' + body);
+}
+
+async function askGemini(text) {
     const body = {
         contents: [{ role: 'user', parts: [{ text: buildPrompt(text) }] }],
         generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 8192 },
     };
+    const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${key}`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json', Referer: REFERER }, body: JSON.stringify(body) },
+    );
+    const j = await res.json();
+    const out = j?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+    if (!out) throw new Error(JSON.stringify(j).slice(0, 200));
+    return JSON.parse(out);
+}
+
+async function ask(text, tries = 3) {
     for (let i = 1; ; i++) {
         try {
-            const res = await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${key}`,
-                { method: 'POST', headers: { 'Content-Type': 'application/json', Referer: REFERER }, body: JSON.stringify(body) },
-            );
-            const j = await res.json();
-            const out = j?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
-            if (!out) throw new Error(JSON.stringify(j).slice(0, 200));
-            return JSON.parse(out);
+            return isClaude ? await askClaude(text) : await askGemini(text);
         } catch (e) {
             if (i >= tries) throw e;
             await sleep(4000 * i);   // 503 수요폭주 대비(§4.11 무중단 원칙과 같은 결)
@@ -143,5 +187,5 @@ for (const c of CASES) {
     else { console.log(`  FAIL ${c.name}\n       → ${verdict}`); fail++; }
     await sleep(1200);   // 분당 요청 제한 회피
 }
-console.log(`\n모델 ${MODEL} · ${CASES.length}케이스 중 ${fail}건 실패`);
+console.log(`\n모델 ${isClaude ? CLAUDE_MODEL : MODEL} · ${CASES.length}케이스 중 ${fail}건 실패`);
 process.exit(fail ? 1 : 0);
