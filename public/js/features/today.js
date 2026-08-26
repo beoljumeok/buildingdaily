@@ -9,7 +9,7 @@ import { aptCol, logChange, auth } from '../api/firebase.js';
 import { entryStart, entryDone } from '../usage.js';
 import { html, escHtml, uiConfirm, uiToast } from '../utils/dom.js';
 import { lineOf } from '../utils/text.js';
-import { getTodayStr, fetchWithTimeout, dateKo } from '../utils/date.js';
+import { getTodayStr, fetchWithTimeout, withTimeout, dateKo } from '../utils/date.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText, warmGemini } from '../api/gemini.js';
 import { uploadPhotosToStorage, renderPhotos } from './photos.js';
@@ -1139,7 +1139,7 @@ async function syncElevatorCheckups() {
     try {
         const user = auth.currentUser;
         if (!user) return;
-        const token = await user.getIdToken();
+        const token = await withTimeout(user.getIdToken(), 10000, '로그인 확인 지연');
         await fetchWithTimeout('https://us-central1-buildingdaily-app.cloudfunctions.net/syncElevatorCheckups', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },

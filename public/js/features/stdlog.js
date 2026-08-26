@@ -7,7 +7,7 @@
 import { state } from '../store.js';
 import { aptCol, auth } from '../api/firebase.js';
 import { html, uiConfirm, uiAlert, uiToast } from '../utils/dom.js';
-import { getTodayStr, fetchWithTimeout } from '../utils/date.js';
+import { getTodayStr, fetchWithTimeout, withTimeout } from '../utils/date.js';
 
 // 4분야 — 각각 소관 법률이 다르면서(모델 v3 §4-1 '법률 축'), 동시에 건축물관리법 정기점검
 // (국토부 고시 제2020-361호)의 '기능 유지'·'화재안전'에 통째로 포섭된다(§7-5-2).
@@ -282,7 +282,7 @@ async function fetchWeather(date) {
     try {
         const user = auth.currentUser;
         if (!user) return;
-        const token = await user.getIdToken();
+        const token = await withTimeout(user.getIdToken(), 10000, '로그인 확인 지연');
         const res = await fetchWithTimeout(WEATHER_FN, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },

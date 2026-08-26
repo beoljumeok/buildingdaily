@@ -601,10 +601,19 @@ async function aiRefineMeet(targetId) {
     if(!content.trim()) return uiAlert('내용을 입력해주세요.');
     showLoading('AI 회의 안건 생성 중...');
     
-    const systemPrompt = `입력된 텍스트를 회의 안건 형식에 맞게 명확한 개조식(번호 매기기 등)으로 요약 및 변환하시오. 격식 있는 문어체를 사용하며 불필요한 사담은 배제할 것. 결과 텍스트만 출력할 것.`;
+    // ★마지막 두 문장이 각각 실측으로 들어온 것이다(scripts/compare-ai-quality.mjs, 8케이스×3회):
+    //   · '지어내지 말 것' — 없으면 막연한 표현을 구체 숫자로 메운다
+    //   · '마크다운 금지' — 이 결과는 textarea 로 들어가고 문서에선 utils/text.js 의 formatIndent() 를
+    //     지나는데, 그 함수는 HTML 이스케이프만 하고 마크다운을 변환하지 않는다.
+    //     즉 '**굵게**' 가 인쇄된 회의록에 별표 그대로 찍힌다. 지금 배포본(3.5-flash)이 22/24 오염이었다.
+    //     이 한 절로 0/24. ★formatIndent 가 마크다운을 렌더하게 바뀌면 이 절은 빼도 된다(한 쌍).
+    const systemPrompt = `입력된 텍스트를 회의 안건 형식에 맞게 명확한 개조식(번호 매기기 등)으로 요약 및 변환하시오. 격식 있는 문어체를 사용하며 불필요한 사담은 배제할 것. 결과 텍스트만 출력할 것. 원본에 있는 금액·수량은 결과에도 반드시 남기고, 원본에 없는 날짜·금액·수치를 새로 지어내지 말 것. 별표(*)나 우물정(#) 같은 마크다운 기호는 쓰지 말고 일반 텍스트로만 쓸 것.`;
 
     try {
-        const text = await geminiText({ prompt: content, system: systemPrompt, temperature: 0.3, quality: 'high' });
+        // ★quality:'high' 를 뗐다(2026-08-26). 실측에서 lite 가 전 항목 우위였다 —
+        //   형식 24/24 동률, 사실누락 0/69, 지어냄 1/24(상위 9/24), 마크다운 0/24(상위 22/24),
+        //   중앙 1.3초(상위 7.9초). 상위 모델은 같은 날 503 을 세 번 냈다.
+        const text = await geminiText({ prompt: content, system: systemPrompt, temperature: 0.3 });
         const targetEl = document.getElementById(targetId);
         targetEl.value = text.trim();
         // 13c: .value 직접 대입은 input 이벤트가 없어 라이브 프리뷰가 못 봄 — 수동 발화

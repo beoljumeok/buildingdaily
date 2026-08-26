@@ -104,7 +104,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {
-    font-family: 'Pretendard', 'Malgun Gothic', '맑은 고딕', sans-serif;
+    font-family: 'Pretendard Variable', 'Pretendard', 'Malgun Gothic', '맑은 고딕', sans-serif;
     background-color: var(--bg);
     color: var(--text-main);
     letter-spacing: -0.3px;

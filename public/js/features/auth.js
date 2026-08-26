@@ -9,7 +9,7 @@ import { loadMeetings } from './meetings.js';
 import { state } from '../store.js';
 import { db, auth, storage, setAptId, setAptName } from '../api/firebase.js';
 import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, withTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
@@ -90,8 +90,9 @@ async function openKakaoLink() {
     showLoading('연결 번호를 받는 중...');
     let data;
     try {
-        const token = await auth.currentUser.getIdToken();
-        const res = await fetch(KAKAO_LINK_FN, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+        const token = await withTimeout(auth.currentUser.getIdToken(), 10000, '로그인 확인 지연');
+        const res = await fetchWithTimeout(KAKAO_LINK_FN,
+            { method: 'POST', headers: { Authorization: 'Bearer ' + token } }, 20000);
         data = await res.json();
         if (!res.ok || !data.code) throw new Error(data.error || '발급 실패');
     } catch (e) {
@@ -270,8 +271,9 @@ async function doPwChange(forced) {
             // ★실패해도 비밀번호 변경은 이미 끝났다 — 여기서 throw 하면 소장이 갇힌다.
             await saveUserName(user, (document.getElementById('pwName') || {}).value);
             try {
-                const token = await user.getIdToken(true);
-                await fetch(CLEAR_PW_FN, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+                const token = await withTimeout(user.getIdToken(true), 10000, '로그인 확인 지연');
+                await fetchWithTimeout(CLEAR_PW_FN,
+                    { method: 'POST', headers: { Authorization: 'Bearer ' + token } }, 20000);
             } catch (e) { console.error('비밀번호 변경 플래그 해제 실패:', e); }
             hideLoading();
             closeModal();

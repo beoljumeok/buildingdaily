@@ -139,13 +139,50 @@ function closeModal() { document.getElementById('uiModal').style.display = 'none
 //   ② 부차 정보가 17px 굵은 글씨의 무게를 갖는다.
 // ★안 넘기면 기본값으로 되돌린다 — 안 그러면 앞 화면의 보조 문구가 다음 로딩에 남는다
 //   (uiAlert/uiConfirm 이 버튼 라벨을 매번 리셋하는 것과 같은 이유, §4.3).
+// ── 화면 잠김 방지(탈출구) ────────────────────────────────────────────
+// showLoading 호출 52곳 중 응답 상한이 있는 곳이 0곳이었다(scripts/audit-freeze.mjs).
+// 응답이 안 오면 오버레이가 영영 안 걷혀 앱이 '뻑난' 것처럼 보인다 — 미팅 시연 중 실제로 났다.
+// 최악은 부팅 경로다: auth.js 는 showLoading 을 켜고 onAuthStateChanged 를 기다리는데,
+// 네트워크가 막힌 곳(낯선 회의실 와이파이)에서는 콜백이 아예 안 와서 '불러오는 중...'에 멈춘다.
+//
+// 여기 한 곳에서 막는다 — 호출부 52곳은 건드리지 않는다(업무 로직 회귀 0).
+// ponytail: 자동으로 걷지 않고 '닫기'를 내주기만 한다. 저장이 아직 날아가는 중일 수 있어
+//   조용히 걷으면 사용자가 실패로 알고 다시 눌러 중복 저장이 난다. 끝낼지는 사람이 정한다.
+//   ★버튼은 data-action 을 안 쓰고 직접 바인딩한다 — 앱이 멎은 상황에서 쓰는 탈출구라
+//     main.js 의 dispatch 가 살아 있다는 전제를 두면 안 된다.
+//   ceiling: 12초는 고정값이다. 사진 업로드처럼 정말 오래 걸리는 작업은 진행 표시로
+//     showLoading 을 다시 부르면 타이머가 재무장된다(complaints.js 이관 루프가 그 꼴).
+//     그것도 아닌 장기 작업이 생기면 그때 showLoading 에 인자를 하나 더하면 된다.
+const STUCK_MS = 12000;
+let stuckTimer = null;
+
+function armStuckExit() {
+    clearTimeout(stuckTimer);
+    stuckTimer = setTimeout(() => {
+        const s = document.getElementById('loadingSub');
+        if (s) s.innerText = '응답이 늦어요. 인터넷 연결을 확인해 주세요.';
+        const b = document.getElementById('loadingEscape');
+        if (!b) return;
+        b.style.display = 'block';
+        if (!b.dataset.bound) { b.dataset.bound = '1'; b.addEventListener('click', hideLoading); }
+    }, STUCK_MS);
+}
+
 function showLoading(msg, sub) {
     document.getElementById('loadingMsg').innerText = msg;
     const s = document.getElementById('loadingSub');
     if (s) s.innerText = sub || '잠시만 기다려 주세요';
+    const b = document.getElementById('loadingEscape');
+    if (b) b.style.display = 'none';
     document.getElementById('loadingOverlay').style.display = 'flex';
+    armStuckExit();
 }
-function hideLoading() { document.getElementById('loadingOverlay').style.display = 'none'; }
+function hideLoading() {
+    clearTimeout(stuckTimer);
+    const b = document.getElementById('loadingEscape');
+    if (b) b.style.display = 'none';
+    document.getElementById('loadingOverlay').style.display = 'none';
+}
 
 function openImageViewer(src) { document.getElementById('viewerImage').src = src; document.getElementById('imageViewerModal').style.display = 'flex'; }
 function closeImageViewer() { document.getElementById('imageViewerModal').style.display = 'none'; }

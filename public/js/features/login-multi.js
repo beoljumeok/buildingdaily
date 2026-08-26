@@ -6,6 +6,7 @@
 //   쇼케이스 상가(실계정 없음)는 스케일 인상용 — 누르면 비번화면(dead-end, 의도됨).
 // ============================================
 import { html } from '../utils/dom.js';
+import { fetchWithTimeout } from '../utils/date.js';
 
 // ── 아이콘 ──
 const SVG = {
@@ -38,6 +39,11 @@ const RESOLVE_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/res
 //   데모는 우리 샘플이라 가릴 것이 없다. 비밀번호는 그대로 필요하다.
 const DEMO_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/listDemoSites';
 let DEMOS = [];
+
+// 로그인 화면의 두 호출은 사람이 버튼을 누르고 기다리는 자리다 — 짧게 끊고 말을 해 주는 쪽이 맞다.
+// 서버(resolveSite/listDemoSites)는 Firestore 한 번 읽는 게 전부라 정상이면 1~2초다.
+const RESOLVE_TIMEOUT_MS = 15000;
+const DEMO_TIMEOUT_MS = 15000;
 
 function loadSites() {
   try {
@@ -286,10 +292,12 @@ async function resolveCode(code, errEl) {
   const btn = document.querySelector('[data-action="loginResolveCode"]');
   if (btn) { btn.disabled = true; btn.textContent = '불러오는 중…'; }
   try {
-    const res = await fetch(RESOLVE_FN, {
+    // ★천장 없이 두면 안 된다 — 응답이 안 오면 finally 가 안 와서 버튼이 '불러오는 중…'에
+    //   영영 멈춘다. 코드 입력은 시연에서 제일 먼저 하는 동작이라 여기서 멎으면 그 자리가 끝난다.
+    const res = await fetchWithTimeout(RESOLVE_FN, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: clean }),
-    });
+    }, RESOLVE_TIMEOUT_MS);
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.site) { fail(data.error || '코드를 찾을 수 없습니다.'); return false; }
 
@@ -325,7 +333,7 @@ export function initLoginMulti() {
   // 초대링크(?c=코드)로 들어온 경우 — 코드를 자동으로 풀고 주소창에서 지운다.
   // 주소창에 남겨두면 화면 공유·즐겨찾기로 코드가 새어 나간다.
   // 데모 목록은 코드 없이 받아 온다 — 실패해도 로그인 화면은 그대로 뜬다(치명적이지 않다)
-  fetch(DEMO_FN)
+  fetchWithTimeout(DEMO_FN, {}, DEMO_TIMEOUT_MS)
     .then(r => r.json())
     .then(d => { if (Array.isArray(d.demos) && d.demos.length) { DEMOS = d.demos; renderLogin(); } })
     .catch(e => console.warn('데모 목록 로드 실패:', e));

@@ -7,8 +7,18 @@
 import { state } from '../store.js';
 import { auth } from '../api/firebase.js';
 import { html, mdLite, uiConfirm } from '../utils/dom.js';
+import { fetchWithTimeout, withTimeout } from '../utils/date.js';
 
 const FN_URL = 'https://us-central1-buildingdaily-app.cloudfunctions.net/disputeChat';
+
+// ★2026-08-26 실사용 장애: 여기가 무한 로딩이었다. 맨 fetch 라 상한이 아예 없었고,
+//   서버(functions/dispute.js)는 timeoutSeconds:120 이라 최악 2분을 그냥 기다렸다.
+//   §4.13 의 "클라이언트 상한 > 서버 상한" 원칙에서 의도적으로 벗어난 자리다 —
+//   today.js 가 추출에서 같은 선택을 했다. 버려진 응답에 과금될 수 있지만,
+//   2분 동안 화면이 멎어 있는 쪽이 훨씬 비싸다(영업 시연 중 실제로 났다).
+//   45초 = 검색(임베딩)+생성이 정상일 때의 몇 배 여유. 더 줄이려면 실측부터 할 것.
+const CHAT_TIMEOUT_MS = 45000;
+const TOKEN_TIMEOUT_MS = 10000;
 
 state.disputeMsgs = [];       // {role:'user'|'assistant', content, refs?, error?}
 state.disputeSending = false;
@@ -121,12 +131,13 @@ export async function sendDisputeMsg() {
         // 세션이 끊겼으면 currentUser 가 null 이다 — 그대로 두면 TypeError 가 화면까지 올라온다.
         // §4.11 무중단 원칙: 죽는 것보다 무슨 일인지 말해 주는 쪽.
         if (!auth.currentUser) throw new Error('로그인이 풀렸어요. 새로고침한 뒤 다시 물어봐 주세요.');
-        const token = await auth.currentUser.getIdToken();
-        const res = await fetch(FN_URL, {
+        const token = await withTimeout(auth.currentUser.getIdToken(), TOKEN_TIMEOUT_MS,
+            '로그인 확인이 늦어요. 잠시 후 다시 물어봐 주세요.');
+        const res = await fetchWithTimeout(FN_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
             body: JSON.stringify({ message: msg, history }),
-        });
+        }, CHAT_TIMEOUT_MS);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
         state.disputeMsgs.push({ role: 'assistant', content: data.reply, refs: data.refs || [] });

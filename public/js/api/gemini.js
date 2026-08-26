@@ -4,7 +4,7 @@
 //    요즘 발급되는 Gemini 키는 서비스 계정 바인딩이라 HTTP 리퍼러 제한을 걸 수 없어(콘솔 옵션 비활성),
 //    config.js 같은 공개 파일에 키를 두면 누구나 긁어 쓸 수 있다. 서버(functions/gemini.js)가 대신 호출한다.
 import { auth } from './firebase.js';
-import { fetchWithTimeout } from '../utils/date.js';
+import { fetchWithTimeout, withTimeout } from '../utils/date.js';
 
 const FN_URL = 'https://us-central1-buildingdaily-app.cloudfunctions.net/geminiText';
 
@@ -16,10 +16,14 @@ const FN_URL = 'https://us-central1-buildingdaily-app.cloudfunctions.net/geminiT
 // timeout 63초 — 서버 timeoutSeconds가 60초라, 그보다 짧게 끊으면 서버는 계속 돌며 과금하는데
 // 클라만 포기해 유료 호출을 버리게 된다. 서버 예산(60) + 네트워크 여유(3)로 맞춘다.
 // 서버 timeoutSeconds를 바꾸면 이 값도 그보다 크게 유지할 것.
+// 토큰 갱신 대기 상한 — 캐시된 토큰이면 즉시 돌아오므로 짧아도 정상 흐름을 안 건드린다.
+const TOKEN_TIMEOUT_MS = 10000;
+
 export async function geminiText(opts, timeoutMs = 63000) {
     const user = auth.currentUser;
     if (!user) throw new Error('로그인이 필요합니다.');
-    const token = await user.getIdToken();
+    // ★토큰이 만료됐으면 여기서 네트워크를 탄다 — 상한이 없으면 fetch 근처도 못 가고 멎는다.
+    const token = await withTimeout(user.getIdToken(), TOKEN_TIMEOUT_MS, '로그인 확인이 늦어요. 잠시 후 다시 시도해 주세요.');
 
     const res = await fetchWithTimeout(FN_URL, {
         method: 'POST',
@@ -41,7 +45,7 @@ export async function warmGemini() {
     try {
         const user = auth.currentUser;
         if (!user) return;
-        const token = await user.getIdToken();
+        const token = await withTimeout(user.getIdToken(), TOKEN_TIMEOUT_MS, '로그인 확인 지연');
         await fetchWithTimeout(FN_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },

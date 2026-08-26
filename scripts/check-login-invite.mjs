@@ -28,7 +28,13 @@ assert.ok(/localStorage\.getItem\(SITES_KEY\)/.test(lm), '현장 목록을 local
 assert.ok(/^let SITES = loadSites\(\);/m.test(lm), 'SITES가 기기 저장소에서 초기화되지 않는다');
 
 // ③ 코드 해석 경로
-assert.ok(/RESOLVE_FN/.test(lm) && /fetch\(RESOLVE_FN/.test(lm), 'resolveSite 함수를 호출하지 않는다');
+// ★맨 fetch 가 아니라 상한이 걸린 호출이어야 한다(2026-08-26). 천장 없이 두면 응답이 안 올 때
+//   finally 가 안 와서 '현장 불러오기' 버튼이 '불러오는 중…'에 영영 멈춘다 —
+//   코드 입력은 시연에서 제일 먼저 하는 동작이라 거기서 멎으면 그 자리가 끝난다.
+assert.ok(/RESOLVE_FN/.test(lm) && /fetchWithTimeout\(RESOLVE_FN/.test(lm),
+    'resolveSite 를 상한 걸린 호출(fetchWithTimeout)로 부르지 않는다');
+assert.ok(!/[^a-zA-Z]fetch\(RESOLVE_FN/.test(lm),
+    '상한 없는 맨 fetch 로 resolveSite 를 부르는 자리가 남아 있다');
 assert.ok(/^[ \t]*export function loginResolveCode/m.test(lm), 'loginResolveCode를 export하지 않는다');
 assert.ok(/^[ \t]*loginResolveCode: \(\) => loginMulti\.loginResolveCode\(\),/m.test(main),
     'main.js에 loginResolveCode 액션이 등록되지 않았다(버튼이 죽는다)');
@@ -123,7 +129,10 @@ assert.ok(!/\.set\(|\.update\(|\.delete\(|\.add\(/.test(hqNoRes),
 // ⑪ 데모는 코드 없이 뜬다(영업 시연) — 단 실현장이 섞이면 안 된다
 assert.ok(/where\("plan", "==", "demo"\)/.test(fn), 'listDemoSites가 plan=demo로 거르지 않는다 — 실현장이 샐 수 있다');
 assert.ok(/where\("demo", "==", true\)/.test(fn), 'listDemoSites가 데모 조직만 거르지 않는다');
-assert.ok(/DEMO_FN/.test(lm) && /fetch\(DEMO_FN\)/.test(lm), '로그인 화면이 데모 목록을 받아오지 않는다');
+// 데모 목록도 상한 걸린 호출로 — 비차단이라 화면은 안 멈추지만, 천장 없는 fetch 를
+// 남겨 두면 다음 사람이 그걸 본보기로 복사한다(2026-08-26 천장 전수 정리).
+assert.ok(/DEMO_FN/.test(lm) && /fetchWithTimeout\(DEMO_FN/.test(lm),
+    '로그인 화면이 데모 목록을 상한 걸린 호출로 받아오지 않는다');
 
 // ⑫ 코드 입력칸에 항상 도달할 수 있어야 한다
 //    기억된 현장이 하나뿐이면 목록을 건너뛰고 카드 화면으로 바로 간다. 그 화면에는 코드 칸이

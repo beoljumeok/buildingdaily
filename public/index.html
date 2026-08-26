@@ -3,8 +3,25 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>건물데일리</title>
-    
+    <title>건물데일리 – 집합건물 관리소장 업무일지·민원·전자결재</title>
+    <meta name="description" content="집합건물·꼬마빌딩 관리소장을 위한 업무 도구. 말하듯 적으면 업무일지와 민원이 자동으로 정리되고, 공문 기안·전자결재·회의록까지 한 화면에서 처리합니다.">
+
+    <!-- 앱이 buildingdaily-app.web.app 으로도 열려서, 검색엔진에 대표 주소를 못박는다 -->
+    <link rel="canonical" href="https://buildingdaily.co.kr/">
+
+    <!-- 링크 미리보기(카톡·문자·슬랙) + 검색 노출 -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="건물데일리">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:title" content="건물데일리 – 관리사무소의 모든 업무를 한 화면에">
+    <meta property="og:description" content="업무일지·민원·공문 기안·전자결재. 집합건물 관리소장을 위한 업무 도구.">
+    <meta property="og:url" content="https://buildingdaily.co.kr/">
+    <meta property="og:image" content="https://buildingdaily.co.kr/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="건물데일리 — 관리사무소의 모든 업무를 한 화면에">
+    <meta name="twitter:card" content="summary_large_image">
+
     <!-- 파비콘 -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233B82F6'/%3E%3Cstop offset='1' stop-color='%231D4ED8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='22' fill='url(%23g)'/%3E%3Cg fill='white'%3E%3Crect x='20' y='20' width='28' height='28' rx='6'/%3E%3Crect x='52' y='20' width='28' height='28' rx='6'/%3E%3Crect x='20' y='52' width='28' height='28' rx='6'/%3E%3Crect x='52' y='52' width='28' height='28' rx='6'/%3E%3C/g%3E%3C/svg%3E">
     <link rel="shortcut icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233B82F6'/%3E%3Cstop offset='1' stop-color='%231D4ED8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='22' fill='url(%23g)'/%3E%3Cg fill='white'%3E%3Crect x='20' y='20' width='28' height='28' rx='6'/%3E%3Crect x='52' y='20' width='28' height='28' rx='6'/%3E%3Crect x='20' y='52' width='28' height='28' rx='6'/%3E%3Crect x='52' y='52' width='28' height='28' rx='6'/%3E%3C/g%3E%3C/svg%3E">
@@ -17,8 +34,13 @@
     <meta name="apple-mobile-web-app-title" content="건물데일리">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233B82F6'/%3E%3Cstop offset='1' stop-color='%231D4ED8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Cg fill='white'%3E%3Crect x='36' y='36' width='50' height='50' rx='11'/%3E%3Crect x='94' y='36' width='50' height='50' rx='11'/%3E%3Crect x='36' y='94' width='50' height='50' rx='11'/%3E%3Crect x='94' y='94' width='50' height='50' rx='11'/%3E%3C/g%3E%3C/svg%3E">
     
-    <!-- Pretendard 폰트 -->
-    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <!-- Pretendard 폰트 — variable 동적 서브셋.
+         정적 전체판은 7단 굵기를 통째로 받아 4.6MB 였다(우리 JS 전체의 4배).
+         동적 서브셋은 화면에 실제 쓰인 글자 범위만 받아 292KB.
+         ★패밀리 이름이 'Pretendard Variable' 이라 styles.css 의 font-family 와 한 쌍으로 움직인다 —
+         한쪽만 고치면 폰트가 조용히 안 받아지고 맑은 고딕으로 떨어진다(바이트만 보면 절감처럼 보인다). -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
     
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
@@ -106,6 +128,9 @@
             <div class="spinner"></div>
             <span id="loadingMsg" style="color:white; font-weight:700; font-size:17px; letter-spacing:-0.3px; text-align:center; max-width:260px; line-height:1.5;">처리 중</span>
             <span id="loadingSub" style="color:rgba(255,255,255,0.55); font-size:13px; margin-top:2px;">잠시만 기다려 주세요</span>
+            <!-- 탈출구 — 응답이 12초 넘게 없으면 나타난다(dom.js armStuckExit).
+                 이게 없으면 응답이 안 올 때 화면이 영영 덮인 채로 남는다(미팅 시연 중 실제 발생). -->
+            <button id="loadingEscape" type="button" style="display:none; margin-top:18px; min-height:44px; padding:0 22px; border:1px solid rgba(255,255,255,0.45); border-radius:10px; background:transparent; color:#fff; font-family:inherit; font-size:15px; font-weight:700; letter-spacing:-0.3px; cursor:pointer;">닫기</button>
         </div>
     </div>
 
@@ -123,7 +148,7 @@
     <!-- 이미지 뷰어 -->
     <div id="imageViewerModal" data-action="closeImageViewer">
         <span class="viewer-close">&times;</span>
-        <img id="viewerImage" src="" data-action="stopPropagation">
+        <img id="viewerImage" data-action="stopPropagation">
     </div>
 
     <!-- 토스트 컨테이너 -->

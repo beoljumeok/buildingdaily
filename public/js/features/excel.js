@@ -162,7 +162,8 @@ async function downloadExcel() {
         let colIndex = 1; // B열부터 시작
         for (const photoUrl of allPhotos.slice(0, 5)) {
             try {
-                const response = await fetch(photoUrl);
+                // 사진 한 장이 안 오면 엑셀 저장 전체가 멎는다(showLoading 이 덮인 채로) — 장당 상한
+                const response = await fetchWithTimeout(photoUrl, {}, 20000);
                 const blob = await response.blob();
                 const arrayBuffer = await blob.arrayBuffer();
                 const base64 = btoa(new Uint8Array(arrayBuffer).reduce((data, byte) => data + String.fromCharCode(byte), ''));

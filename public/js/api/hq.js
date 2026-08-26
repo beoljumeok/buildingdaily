@@ -2,6 +2,7 @@
 // 본사 계정은 Firestore SDK를 쓰지 않는다(aptId claim이 없어 규칙상 아무것도 못 읽음).
 // 모든 데이터는 이 두 함수로만 들어온다.
 import { auth } from './firebase.js';
+import { withTimeout } from '../utils/date.js';
 
 const BASE = 'https://us-central1-buildingdaily-app.cloudfunctions.net';
 // 서버 timeoutSeconds(60) + 여유 3 — 서버보다 짧으면 응답을 버리고 과금만 된다(§4.13와 동일 원칙)
@@ -10,28 +11,33 @@ const TIMEOUT_MS = 63000;
 async function callHq(fnName, payload) {
     const user = auth.currentUser;
     if (!user) throw new Error('로그인이 필요합니다.');
-    const idToken = await user.getIdToken();
+    // 토큰이 만료됐으면 여기서 네트워크를 탄다 — 상한이 없으면 fetch 근처도 못 가고 멎는다
+    const idToken = await withTimeout(user.getIdToken(), 10000, '로그인 확인이 늦습니다. 잠시 후 다시 시도해 주세요.');
 
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-    let res;
     try {
-        res = await fetch(`${BASE}/${fnName}`, {
+        const res = await fetch(`${BASE}/${fnName}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
             body: JSON.stringify(payload || {}),
             signal: ctrl.signal,
         });
-    } catch (e) {
-        throw new Error(e.name === 'AbortError' ? '응답이 너무 늦습니다. 잠시 후 다시 시도해 주세요.' : '연결에 실패했습니다.');
-    } finally {
+        // ★res.json() 을 이 try 안에서 읽는다. 예전엔 fetch 직후 finally 로 타이머를 껐는데,
+        //   fetch 가 풀리는 시점은 '헤더까지'라 본문을 기다리는 구간엔 상한이 없었다
+        //   (utils/date.js 의 fetchWithTimeout 이 앓던 것과 같은 버그 — 본사 관제뷰가
+        //    시연 도중 무한 로딩될 수 있었다). 타이머는 본문까지 읽은 뒤에 끈다.
+        const data = await res.json().catch(() => ({}));
         clearTimeout(timer);
+        // 서버가 한국어 고정 문구만 내려준다 — 그대로 노출해도 안전
+        if (!res.ok) throw new Error(data.error || '불러오지 못했습니다.');
+        return data;
+    } catch (e) {
+        clearTimeout(timer);
+        if (e.name === 'AbortError') throw new Error('응답이 너무 늦습니다. 잠시 후 다시 시도해 주세요.');
+        if (e instanceof Error && e.message) throw e;   // 위에서 던진 서버 문구는 그대로
+        throw new Error('연결에 실패했습니다.');
     }
-
-    // 서버가 한국어 고정 문구만 내려준다 — 그대로 노출해도 안전
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || '불러오지 못했습니다.');
-    return data;
 }
 
 export const fetchHqSites = () => callHq('hqSites');

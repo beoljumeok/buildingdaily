@@ -28,7 +28,11 @@ if (!key) {
     process.exit(1);
 }
 // 값싼 추출용 등급끼리 견준다 — gemini-3.1-flash-lite 의 대응이 haiku 다.
-const CLAUDE_MODEL = process.env.CLAUDE_MODEL || 'claude-haiku-4-5-20251001';
+// ★모델 ID 에 날짜 접미사를 붙이지 말 것 — 위 문자열이 그대로 완전한 ID 다.
+//   'claude-haiku-4-5-20251001' 처럼 날짜를 붙이는 건 옛 관습이고 지금은 틀린 값이다.
+// 추출은 값싼 등급끼리 견줘야 의미가 있다(gemini-3.1-flash-lite 와 같은 자리).
+// 문체 작업(공문 다듬기)을 견주려면 CLAUDE_MODEL=claude-sonnet-5 로 덮어쓸 것.
+const CLAUDE_MODEL = process.env.CLAUDE_MODEL || 'claude-haiku-4-5';
 
 const SRC = new URL('../public/js/features/today.js', import.meta.url);
 const GEM = new URL('../functions/gemini.js', import.meta.url);
