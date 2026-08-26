@@ -44,7 +44,13 @@ function normalizeKey(raw) {
 
 // 강수 0인 날은 sumRn이 "0"이 아니라 빈 문자열로 온다. 그대로 넘기면 서식에 빈칸이 찍힌다.
 const num = (v) => {
-  const n = Number(String(v ?? "").trim());
+  const t = String(v ?? "").trim();
+  // ★빈 값은 0이 아니라 '없음'이다. Number("") 는 NaN 이 아니라 0 을 준다 —
+  //   그래서 기상청이 기온을 빈 문자열로 주면 화면에 "0℃" 가 찍혔다(2026-08-26 실사용 신고:
+  //   "어제 온도가 0도가 나오네"). 8월에 0℃ 는 명백히 거짓인데 형식은 멀쩡해서 안 걸렸다.
+  //   강수(rn)만 호출부에서 `?? 0` 으로 '비 안 옴'을 명시한다 — 거기서만 빈 값 = 0 이 맞다.
+  if (t === "") return null;
+  const n = Number(t);
   return Number.isFinite(n) ? n : null;
 };
 
@@ -139,6 +145,9 @@ exports.getWeather = onRequest({ secrets: [dataGoKey], timeoutSeconds: 30, memor
 //   내용 없는 일지 문서가 매일 생기면 '마지막 기록일' 같은 집계가 오염되고,
 //   본사 관제뷰의 "N일째 기록 없음" 판정이 영구히 무력해진다.
 const LOOKBACK_DAYS = 7;
+// 저장본 형식 판. 읽는 규칙이 바뀌면 올린다 — 백필이 낡은 판을 다시 받아 스스로 고친다.
+//   2 = 빈 값을 0 으로 읽던 버그를 고친 뒤(2026-08-26).
+const WEATHER_V = 2;
 
 // 백필 대상 날짜 — KST 기준 '어제'부터 거슬러 N일. 순수 함수라 검사에서 고정 시각으로 재현한다.
 // ★UTC로 계산하면 안 된다: 07시 실행은 UTC로 전날 22시라 하루가 통째로 밀린다.
@@ -176,7 +185,9 @@ exports.backfillWeather = onSchedule({
     for (const date of dates) {
       const ref = db.doc(`apartments/${aptId}/weatherLog/${date}`);
       const snap = await ref.get();
-      if (snap.exists) { already++; continue; }
+      // ★v 가 낡은 문서는 다시 받는다 — 빈 값을 0으로 읽던 시절에 저장된 "0℃" 를 스스로 고친다.
+      //   한 번 고쳐지면 v:2 가 찍혀 다음부터는 건너뛴다(재조회가 영원히 반복되지 않는다).
+      if (snap.exists && snap.get("v") === WEATHER_V) { already++; continue; }
 
       let w = null;
       try {
@@ -187,7 +198,7 @@ exports.backfillWeather = onSchedule({
       }
       if (!w) { noData++; continue; }             // 자료 없음 — 추측으로 채우지 않는다
 
-      await ref.set({ ...w, date, fetchedAt: admin.firestore.FieldValue.serverTimestamp() });
+      await ref.set({ ...w, date, v: WEATHER_V, fetchedAt: admin.firestore.FieldValue.serverTimestamp() });
       filled++;
     }
   }

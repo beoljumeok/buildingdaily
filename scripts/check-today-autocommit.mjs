@@ -134,3 +134,16 @@ console.log('  ↳ 추출 대기 상한 · busy 해제 보장 확인');
       '★사흘 이상 과거라 저장을 보류하면서 아무 말도 안 한다 — 소장은 유실로 겪는다');
 }
 console.log('  ↳ 보류 시 알림 확인');
+
+// ── 추가 점검: 화면을 떠날 때(창 닫기·앱 전환)도 초안이 저장되는가 ──────
+// 탭 전환만 걸어 두면, 창을 닫거나 폰에서 다른 앱으로 넘어갈 때 초안이 통째로 사라진다.
+// 모바일에서는 앱 전환이 탭 전환보다 잦아 이쪽이 더 흔한 경로다.
+{
+  const m = readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8');
+  const i = m.indexOf("visibilitychange");
+  assert.ok(i > 0, 'visibilitychange 핸들러가 없다');
+  const blk = m.slice(i, i + 900);
+  assert.ok(blk.includes('autoCommitPending'),
+      '★화면을 떠날 때 초안을 확정하지 않는다 — 창을 닫거나 앱을 전환하면 방금 친 내용이 사라진다');
+}
+console.log('  ↳ 화면 이탈 시 초안 확정 확인');

@@ -314,7 +314,15 @@ registerAction('changeTab', (el) => {
 initDispatcher();
 
 // 탭 전환 없이 창을 떠날 때의 체류 시간 마감. visibilitychange가 pagehide보다 먼저·확실하다
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') usage.flushTab(); });
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return;
+    usage.flushTab();
+    // ★화면을 떠날 때도 초안을 확정한다(2026-08-26). 예전엔 '탭 전환'에서만 저장해서,
+    //   창을 닫거나 폰에서 다른 앱으로 넘어가면 방금 친 내용이 통째로 사라졌다.
+    //   모바일에서는 앱 전환이 흔해 이 경로가 탭 전환보다 잦다.
+    //   pagehide 가 아니라 visibilitychange 에 건다 — pagehide 시점엔 비동기 쓰기가 잘린다.
+    today.autoCommitPending().catch(() => {});
+});
 window.addEventListener('pagehide', () => usage.flushTab());
 
 // ============================================

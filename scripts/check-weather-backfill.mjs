@@ -40,8 +40,13 @@ assert.ok(/weatherLog\/\$\{date\}/.test(wCode), '백필이 weatherLog 경로에 
 assert.ok(!/workLogs/.test(wCode),
     '★날씨를 workLogs 에 쓰고 있다 — 내용 없는 일지 문서가 매일 생기면\n'
     + '  본사 관제뷰의 "N일째 기록 없음" 판정이 영구히 무력해진다');
-assert.ok(/if \(snap\.exists\)/.test(wCode),
+assert.ok(/snap\.exists && snap\.get\("v"\) === WEATHER_V/.test(wCode),
     '이미 있는 날짜를 건너뛰지 않는다 — 매일 전량 재조회하면 API 쿼터가 샌다');
+// 저장본 판이 찍혀야 '한 번 고치고 그만'이 된다 — 안 찍으면 낡은 판 재조회가 영원히 반복된다
+assert.ok(/v: WEATHER_V/.test(wCode), '저장할 때 형식 판(v)을 안 찍는다 — 자가치유가 무한 반복이 된다');
+// 빈 값을 0으로 읽으면 8월에 "0℃" 가 찍힌다(2026-08-26 실사용 신고)
+assert.ok(/if \(t === ""\) return null;/.test(wCode),
+    '★빈 값을 0으로 읽는다 — Number("") 는 NaN 이 아니라 0 이라 기온이 0℃ 로 찍힌다');
 assert.ok(/timeZone: "Asia\/Seoul"/.test(wCode), '스케줄 시간대가 KST가 아니다');
 
 // ── ③ 화면 읽기 사슬 ─────────────────────────────────────────────────
