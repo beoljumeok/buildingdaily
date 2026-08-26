@@ -11,7 +11,8 @@ import { readFileSync } from 'node:fs';
 
 const TOKEN = process.env.TOKEN;
 if (!TOKEN) { console.error('TOKEN 없음'); process.exit(1); }
-const FILE = process.env.FILE || 'firestore.rules.new';
+// 기본은 적용된 규칙. 배포 전 후보를 검증하려면 FILE=firestore.rules.new 로 준다.
+const FILE = process.env.FILE || 'firestore.rules';
 const APT = 'sample-site-1';
 const OTHER = 'other-apt';
 const source = readFileSync(FILE, 'utf8');
