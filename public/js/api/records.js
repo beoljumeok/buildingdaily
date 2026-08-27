@@ -85,7 +85,7 @@ export function buildRecord({
         text: String(text ?? ''),
         kind,                      // ★AI 실패/대기 중엔 null. '일지'로 채우지 않는다(v0.3 ②)
         aiStatus,                  // 'none' | 'pending' | 'ok' | 'failed'
-        source,                    // 'today' | 'worklog'
+        source,                    // 'today' | 'worklog' ('kakao'는 서버가 functions/kakao.js 에서 직접 쓴다)
         schema: SCHEMA,
     };
     if (inputId) r.inputId = inputId;

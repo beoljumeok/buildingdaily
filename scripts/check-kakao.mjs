@@ -81,7 +81,110 @@ assert.ok(replyArgs.length > 0, 'reply() 호출을 못 찾았다 — 검사가 �
 assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
     `오류 원문을 그대로 답장에 담는다: ${replyArgs.find((a) => /\be\b|err/.test(a))}`);
 
-console.log('check-kakao OK — 배선 · 신원확인 선행 · AI 미호출(5초) · 응답형식 · 1회용 코드 · 상한 · 동일 스키마');
+// ── ⑨ records dual-write (P0-3 서버판) ────────────────────────
+//   P0-7 에서 모아보기·습관 달력이 records 를 읽게 바뀌었다. workLogs 에만 쓰면
+//   카톡으로 적은 줄이 그 두 화면에서 조용히 사라진다 — 그래서 여기가 검사 대상이다.
+//   ★문자열 일치로 끝내지 않는다(운영 가이드 §8-4). 함수를 **원문에서 잘라 실제로 돌린다.**
+{
+    // 배선: workLogs 저장 **뒤**여야 한다. 기존 저장이 먼저다.
+    // ★핸들러 **본문만** 본다. 파일 끝까지 재면 아래쪽 함수 **정의**가 호출로 읽혀
+    //   호출을 통째로 지워도 검사가 초록이다(머테이션으로 실제로 뚫렸다).
+    const body = skill.slice(0, skill.search(/\r?\n\);/));
+    assert.ok(body.length > 200, '핸들러 본문을 못 잡았다 — 검사가 낡았다');
+    const skillCode = body.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
+    const iLog = skillCode.indexOf('appendLine(');
+    const iRec = skillCode.indexOf('saveRecordsQuietly(');
+    assert.ok(iRec >= 0,
+        '★핸들러가 saveRecordsQuietly 를 안 부른다 — 카톡 기록이 모아보기·습관 달력에서 사라진다');
+    assert.ok(iLog >= 0 && iRec > iLog,
+        '★records 쓰기가 workLogs 저장보다 먼저다 — 기존 저장이 우선이어야 한다');
+
+    // SCHEMA 는 앱과 한 쌍이다. 한쪽만 올리면 두 경로의 문서가 서로 다른 스키마가 된다.
+    const appSchema = /const SCHEMA = '([^']+)'/.exec(read('public/js/api/records.js'));
+    const srvSchema = /const SCHEMA = "([^"]+)"/.exec(src);
+    assert.ok(appSchema && srvSchema, 'SCHEMA 상수를 못 찾았다 — 검사가 낡았다');
+    assert.strictEqual(srvSchema[1], appSchema[1],
+        `★kakao.js SCHEMA(${srvSchema[1]}) 가 records.js(${appSchema[1]}) 와 다르다`);
+
+    // 원문에서 잘라 온다 — 베끼면 사본이 낡아 '검사만 통과'가 된다.
+    const grab = (name) => {
+        const i = src.indexOf(`async function ${name}(`);
+        assert.ok(i >= 0, `${name} 을 못 찾았다 — 검사가 낡았다`);
+        const m = /\r?\n\}/.exec(src.slice(i));   // ★CRLF (§9)
+        assert.ok(m, `${name} 의 끝을 못 찾았다 — 검사가 낡았다`);
+        return src.slice(i, i + m.index + m[0].length);
+    };
+    const logs = [];
+    const make = () => new Function('FieldValue', 'SCHEMA', 'logger', 'RECORDS_CAP_MS', `
+        ${grab('appendRecords')}
+        ${grab('saveRecordsQuietly')}
+        return { appendRecords, saveRecordsQuietly };`)(
+        { serverTimestamp: () => 'TS' }, srvSchema[1],
+        { error: (tag, o) => logs.push({ tag, ...o }) },
+        Number(/RECORDS_CAP_MS = (\d+)/.exec(src)[1]));
+    const { appendRecords, saveRecordsQuietly } = make();
+
+    // 가짜 db — 쓰기 순서·경로·내용을 그대로 받아 적는다
+    const writes = [];
+    const stub = (onSet) => {
+        const doc = (path) => (id) => {
+            const at = `${path}/${id ?? 'AUTOID'}`;
+            return { id: id ?? 'AUTOID', collection: (c) => ({ doc: doc(`${at}/${c}`) }), set: (d) => onSet(at, d) };
+        };
+        return { collection: (c) => ({ doc: doc(c) }) };
+    };
+
+    const id = await appendRecords(stub(async (at, d) => { writes.push([at, d]); }), 'apt-1', '2026-08-27', '3층 화장실 누수 확인함');
+    assert.strictEqual(writes.length, 2, `쓰기가 2건이 아니다: ${writes.length}`);
+
+    const [rawAt, raw] = writes[0], [recAt, rec] = writes[1];
+    // ★원문이 먼저다. 뒤집히면 원문 없는 기록이 남는다(증거로서 반쪽).
+    assert.ok(rawAt.startsWith('recordRaw/'), `★원문보다 기록을 먼저 쓴다: ${rawAt}`);
+    assert.strictEqual(rawAt, `recordRaw/apt-1/items/${id}`, `원문 경로가 앱과 다르다: ${rawAt}`);
+    assert.strictEqual(recAt, `apartments/apt-1/records/${id}`, `기록 경로가 앱과 다르다: ${recAt}`);
+    assert.strictEqual(raw.rawText, '3층 화장실 누수 확인함', '원문이 그대로 안 담긴다');
+    // ★records 문서에 원문을 담지 않는다 — officer 가 읽는 자리다(records.js 주석).
+    assert.ok(!('rawText' in rec), '★records 문서에 rawText 를 담는다 — 원문이 officer 에게 노출된다');
+    assert.strictEqual(rec.rawRef, `recordRaw/${id}`, 'rawRef 가 원문 ID 를 안 가리킨다');
+    // ★이 세 값이 이 기능의 전부다. pending/null 이면 두 화면이 이 줄을 세지 않는다.
+    assert.strictEqual(rec.kind, '일지',
+        '★kind 가 일지가 아니다 — ensureRecCache 가 kind:null 을 빼서 모아보기에 안 뜬다');
+    assert.strictEqual(rec.aiStatus, 'none',
+        '★aiStatus 가 none 이 아니다 — habit.js 가 pending/failed 를 빼서 습관 달력에 안 찍힌다');
+    assert.strictEqual(rec.source, 'kakao', 'source 가 kakao 가 아니다');
+    assert.strictEqual(rec.date, '2026-08-27', 'date 가 안 담긴다');
+    assert.strictEqual(rec.text, '3층 화장실 누수 확인함', 'text 가 안 담긴다');
+
+    // ★답장을 막지 않는다 — 터져도, 영영 안 돌아와도.
+    //   문자열로 "try/catch 가 있다"를 보는 대신 실제로 터뜨리고 매달아 본다.
+    const guard = (p) => Promise.race([p.then(() => 'done'),
+        new Promise((r) => setTimeout(() => r('HUNG'), 6000))]);
+
+    // ★멀쩡한 db 에서는 조용히·빨리 끝나야 한다.
+    //   이걸 안 재면 Promise.race 를 Promise.all 로 바꿔도 검사가 초록이다(실제로 뚫렸다) —
+    //   all 은 타이머까지 기다리므로 **정상 저장마다** 1.5초를 태우고 실패로 기록한다.
+    logs.length = 0;
+    const tOk = Date.now();
+    await saveRecordsQuietly(stub(async () => {}), 'apt-1', '2026-08-27', 'x');
+    assert.strictEqual(logs.length, 0, `★정상 저장을 실패로 기록한다: ${JSON.stringify(logs[0])}`);
+    assert.ok(Date.now() - tOk < 500,
+        `★정상 저장이 천장까지 기다린다(${Date.now() - tOk}ms) — 메시지마다 그만큼 5초 예산을 태운다`);
+
+    logs.length = 0;
+    assert.strictEqual(await guard(saveRecordsQuietly(stub(async () => { throw new Error('boom'); }), 'apt-1', '2026-08-27', 'x')),
+        'done', '★records 실패가 위로 던져진다 — 소장 화면에 "오류가 발생했습니다"만 뜬다');
+    assert.strictEqual(logs.length, 1, '실패를 로그에 안 남긴다 — 사후 조회가 안 된다');
+    assert.strictEqual(logs[0].capped, false, '진짜 실패를 천장으로 표시한다');
+
+    logs.length = 0;
+    const t0 = Date.now();
+    assert.strictEqual(await guard(saveRecordsQuietly(stub(() => new Promise(() => {})), 'apt-1', '2026-08-27', 'x')),
+        'done', '★천장이 없다 — 느린 쓰기 하나가 5초 SLA 를 넘겨 답장을 통째로 죽인다');
+    assert.ok(Date.now() - t0 < 5000, `천장이 너무 높다: ${Date.now() - t0}ms (5초 SLA)`);
+    assert.strictEqual(logs[0]?.capped, true, '천장에 걸린 것을 진짜 실패와 구별해 남기지 않는다');
+}
+
+console.log('check-kakao OK — 배선 · 신원확인 선행 · AI 미호출(5초) · 응답형식 · 1회용 코드 · 상한 · 동일 스키마 · records dual-write');
 
 // ── (선택) 실호출 ─────────────────────────────────────────────
 if (process.env.KAKAO_LIVE === '1') {

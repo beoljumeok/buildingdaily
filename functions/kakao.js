@@ -28,6 +28,7 @@ const { getAuth } = require("firebase-admin/auth");
 // 연결코드: 숫자 6자리 · 10분 · 1회용. 초대코드(7일·5회)보다 훨씬 짧다 —
 // 이건 "지금 내 폰에서 한 번 잇는다"라서 살아 있을 이유가 없다.
 const LINK_CODE_TTL_MS = 10 * 60 * 1000;
+const SCHEMA = "v0.3";          // ★public/js/api/records.js 의 SCHEMA 와 같은 값이어야 한다
 const MAX_UTTERANCE = 500;      // 한 줄 기록용. 넘으면 잘라 저장하고 알린다
 const DAILY_LINE_LIMIT = 100;   // 한 사람이 하루에 남길 수 있는 줄 수(폭주·오작동 방어)
 
@@ -118,6 +119,8 @@ exports.kakaoSkill = onRequest(
 
       const line = utterance.slice(0, MAX_UTTERANCE).replace(/\s*\n\s*/g, " ");
       await appendLine(db, aptId, day, line);
+      // ★workLogs **다음**이다. 기존 저장이 먼저고, 이건 그 옆에 붙어 도는 일이다.
+      await saveRecordsQuietly(db, aptId, day, line);
       logger.info("kakao_line_saved", { aptId, len: line.length });
 
       const cut = utterance.length > MAX_UTTERANCE ? "\n(너무 길어 앞부분만 적었어요)" : "";
@@ -173,4 +176,67 @@ async function appendLine(db, aptId, date, line) {
     meta: [...(Array.isArray(cur.meta) ? cur.meta : []), ...meta],
     timestamp: FieldValue.serverTimestamp(),
   });
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// records dual-write (P0-3 의 서버판, 2026-08-27)
+// ══════════════════════════════════════════════════════════════════════
+// 왜 여기에 또 쓰나: P0-7 에서 **모아보기 타임라인과 습관 달력의 읽기 경로가
+//   workLogs → records 로 옮겨졌다.** 앱의 dual-write 는 public/js/api/records.js 에
+//   있고 브라우저에서만 돈다 — 카톡은 그 코드를 안 거친다. 그래서 이 줄을 안 쓰면
+//   카톡으로 적은 기록이 **업무일지 화면에만 보이고 모아보기·습관 달력에서 사라진다.**
+//
+// 계약은 앱과 같다(records.js 의 buildRecord + dualWriteRecords):
+//   같은 ID 를 공유해 **원문 먼저(recordRaw) → 기록 나중(records)**.
+//   순서를 뒤집으면 원문 없는 기록이 남는다 — 증거로서 반쪽이다.
+//   records 문서에는 rawText 를 담지 않는다(rawRef 만). 원문은 staff 만 읽는다.
+//
+// ★kind 는 '일지', aiStatus 는 'none' 이다. 'pending' 이 아니다 —
+//   worklog.js 의 직접 입력 경로와 같은 값이고, 그래야 하는 실제 이유가 있다:
+//   worklog.js ensureRecCache 와 habit.js writtenDays 가 **pending/failed 와 kind:null 을
+//   빼고 센다.** 여기서 'pending' 을 쓰면 이 함수를 붙인 목적(두 화면에 보이게 하기)이
+//   그대로 무효가 된다. 저장처가 이미 workLogs 이므로 '일지'가 사실에도 맞다.
+//
+// ★줄머리를 벗기지 않는다(worklog.js 는 벗긴다). 대조는 읽는 쪽 normLine 이 양쪽에
+//   걸어 주므로 어긋나지 않고, 여기서 벗기면 **같은 자를 맞춰야 할 곳이 네 곳이 된다**
+//   (운영 가이드 §9). 카톡은 한 메시지가 한 줄이라 글머리가 붙을 일도 사실상 없다.
+const RECORDS_CAP_MS = 1500;
+
+// 실패해도 **절대 throw 하지 않는다.** 카카오 스킬 타임아웃은 5초 고정이라
+// 여기서 늦어지거나 터지면 소장 화면엔 "오류가 발생했습니다"만 뜬다 —
+// workLogs 는 이미 저장된 뒤라 답장을 막을 이유가 없다.
+//
+// ponytail: 앱의 recordFailures 컬렉션을 서버에선 안 만든다. 그게 필요했던 이유가
+//   "console.error 로 끝나면 사후 조회·집계가 안 된다"인데, 서버 로그는 그 자체로
+//   조회·집계된다. ceiling: Cloud Logging 보존기간(기본 30일)을 넘으면 못 본다.
+//   그때까지 어긋난 건은 P0-9 건수 대조가 잡는다.
+async function saveRecordsQuietly(db, aptId, date, line, log = logger) {
+  try {
+    // ★타이머를 안 걷는다. 여기서 재는 건 '요청 전체'라 걷어도 되는 자리지만
+    //   (§4.13 의 fetch 함정과 다르다), 안 걷어서 잃는 건 답장 뒤 1.5초뿐이고
+    //   이 파일에 clearTimeout 선례를 남기지 않는 편이 낫다.
+    await Promise.race([
+      appendRecords(db, aptId, date, line),
+      new Promise((_, rej) => setTimeout(
+        () => rej(Object.assign(new Error("records 응답이 늦어요"), { capped: true })), RECORDS_CAP_MS)),
+    ]);
+  } catch (e) {
+    // 천장에 걸린 것과 진짜 실패를 구별해 남긴다 — 천장은 쓰기가 진행 중일 수 있다.
+    log.error("kakao_records_failed", { aptId, date, capped: !!e.capped, err: String(e) });
+  }
+}
+
+async function appendRecords(db, aptId, date, line, now = FieldValue.serverTimestamp) {
+  const records = db.collection("apartments").doc(aptId).collection("records");
+  const id = records.doc().id;                       // ★1:1 — 원문과 기록이 같은 ID 를 쓴다
+  // ① 원문 먼저. apartments/ 밖이라 staff 전용 규칙을 따로 걸 수 있다(records.js 주석 참고).
+  await db.collection("recordRaw").doc(aptId).collection("items").doc(id).set({
+    rawText: line, date, source: "kakao", schema: SCHEMA, createdAt: now(),
+  });
+  // ② 기록. 원문 대신 참조만 담는다.
+  await records.doc(id).set({
+    date, text: line, kind: "일지", aiStatus: "none", source: "kakao",
+    rawRef: `recordRaw/${id}`, schema: SCHEMA, createdAt: now(),
+  });
+  return id;
 }
