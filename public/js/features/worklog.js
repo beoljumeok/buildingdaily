@@ -200,6 +200,7 @@ function deleteLogEntry(id) {
 
 function loadLogs() {
     tlCache = null;   // 새로 저장된 기록이 타임라인에 빠지지 않게 (월 이동·탭 진입 시 재조회)
+    recCache = null;  // ★records 쪽도 같이 버린다. 한쪽만 비우면 검색 결과가 낡은 채로 남는다
     // 월 레이블 초기화
     const monthInput = document.getElementById('searchMonth');
     if (monthInput && !monthInput.value) {
@@ -610,6 +611,67 @@ async function timelineRows(q) {
     return rows.sort((a, b) => a.date.localeCompare(b.date));  // 오래된 순 = 소명하는 순서
 }
 
+// ══════════════════════════════════════════════════════════════════════
+// P0-7 ① · 타임라인 읽기 경로 이전 (workLogs+complaints → records)
+// ══════════════════════════════════════════════════════════════════════
+// 위 timelineRows 는 **지우지 않는다.** 되돌리기가 renderTimeline 의 호출 한 줄이라
+// 문제가 생기면 그 줄만 되돌리면 끝이다(P0-7 은 화면별 독립 롤백이 원칙).
+//
+// 두 컬렉션을 훑던 것을 하나로 줄인다. 같은 rows 를 만들어야 하므로 대응은 이렇다:
+//   일지 줄  content 한 줄  → r.text        meta.cat → r.legacyCategory   meta.loc → r.loc
+//   민원     content|title  → r.text        category → r.legacyCategory   subjectMain → r.loc
+//                                           status   → r.status
+//
+// ★빠지는 것 하나: 민원 검색의 마지막 그물에 있던 tags. records 에는 태그가 없다.
+//   태그가 붙은 민원이 없어 결과가 바뀌지 않는다(2026-08-27 실측).
+//   태그를 실제로 쓰기 시작하면 records 에 얹고 여기 haystack 에 되넣을 것.
+//
+// 검증: node scripts/verify-read-switch.mjs — 15개 검색어의 rows 가 기준선과 같은지 본다.
+let recCache = null;
+async function ensureRecCache() {
+    const from = tlFromDate();
+    if (!recCache || recCache.from !== from) {
+        const s = await aptCol('records').where('date', '>=', from).get();
+        recCache = {
+            from,
+            // 닫힌 것(사람이 지움·분류돼 갈라짐)과 아직 정리 안 된 것은 뺀다 —
+            // 전자는 화면에 없어야 하고, 후자는 '정리 안 된 기록' 목록이 따로 맡는다.
+            rows: s.docs.map((d) => d.data()).filter((r) => !r.deletedAt && !r.supersededAt
+                && r.kind != null && r.aiStatus !== 'pending' && r.aiStatus !== 'failed'),
+        };
+    }
+    return recCache;
+}
+
+async function recordsTimelineRows(q) {
+    await ensureRecCache();
+    // 공백은 AND — 위 timelineRows 와 같은 규칙이어야 결과가 같다.
+    const needles = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const hitsAll = (hay) => { const h = hay.toLowerCase(); return needles.every((n) => h.includes(n)); };
+    const rows = [];
+    for (const r of recCache.rows) {
+        const cat = r.legacyCategory || '';
+        if (r.kind === '민원') {
+            const rawText = String(r.text || '').trim();
+            if (!rawText) continue;
+            const push = (line) => rows.push({ date: r.date || '', kind: '민원', line, cat, status: r.status || '' });
+            // 민원 한 건에 여러 항목이 뭉쳐 있는 실데이터가 많다 — 모아보기 카드와 같은 기준으로 쪼갠다.
+            const hits = splitComplaintContent(rawText).filter(hitsAll);
+            if (hits.length) { hits.forEach(push); continue; }
+            // 본문엔 없고 접수 주체·분류에만 있는 경우(수동 접수분) — 그때만 통짜로 한 줄
+            if (hitsAll(`${rawText} ${subjText(r.loc)} ${cat}`)) push(rawText);
+            continue;
+        }
+        // 일지 — 줄머리는 저장 때 이미 벗겨져 있지만, 옛 손입력분을 위해 한 번 더 훑는다
+        const line = String(r.text || '').trim().replace(/^[-—•·]\s*/, '');
+        if (!line || isRoutineOnly(line)) continue;
+        if (hitsAll(`${line} ${r.loc || ''} ${cat}`)) {
+            rows.push({ date: r.date || '', kind: '일지', line, cat });
+        }
+    }
+    return rows.sort((a, b) => a.date.localeCompare(b.date));  // 오래된 순 = 소명하는 순서
+}
+
 // ── 검색어 제안 칩 ────────────────────────────────
 // 빈 검색창은 아무것도 알려주지 않는다 — 3개월 전 일은 기억나지 않는다.
 // "많이"가 아니라 "여러 달에 걸쳐" 반복된 것만 띄운다: 재발이라야 공사·소명 근거가 된다.
@@ -761,7 +823,8 @@ async function renderTimeline() {
     box.innerHTML = html`<div class="tl-card tl-msg">"${q}" — 지난 1년 기록을 찾는 중…</div>`;
     let rows;
     try {
-        rows = await timelineRows(q);
+        // ★P0-7 ① 되돌리기 = 이 한 줄을 timelineRows(q) 로. 위 함수는 그대로 살아 있다.
+        rows = await recordsTimelineRows(q);
     } catch (e) {
         console.error('타임라인 조회 실패:', e);   // 아래 월별 목록은 그대로 쓸 수 있으므로 alert 안 띄움
         if (!stale()) box.innerHTML = html`<div class="tl-card tl-msg">지난 1년 기록을 불러오지 못했어요. 아래 이 달 목록은 그대로 보실 수 있어요.</div>`;
