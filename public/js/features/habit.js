@@ -30,16 +30,30 @@ const monthOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
  * 그 달에 '내용이 있는' 일지를 남긴 날짜 집합.
  * ★내용 없는 문서는 세지 않는다 — 설비 점검만 있거나 사진만 붙은 빈 문서가 생길 수 있고
  *   (today.js), 그걸 '적은 날'로 세면 달력이 거짓말을 한다. summary.js 의 lastLogDate 와 같은 기준.
+ *
+ * ── P0-7 ② · 읽기 경로 이전 (workLogs → records) ──────────────────
+ * ★세는 기준을 **바꾸지 않았다.** kind === '일지' 만 센다 — 그래야 옛 화면과 같은 날이 나온다
+ *   (실측 110일 ↔ 110일, 차이 0. 2026-08-27).
+ *   records 는 줄이 있어야 생기므로 '내용 없는 문서' 문제는 저절로 사라진다.
+ * ★민원만 있고 일지가 없는 날이 3일 있다(2026-03-08 · 06-20 · 08-22).
+ *   그날을 '적은 날'로 셀지는 **동작 변경**이라 여기서 하지 않는다. 바꾸려면
+ *   아래 kind 조건을 빼면 되지만, 달력이 세는 것의 뜻이 '일지를 썼나' → '뭐라도 남겼나'로
+ *   달라진다는 걸 알고 바꿀 것.
+ * 되돌리기: 이 함수 본문을 workLogs 판으로. 다른 곳은 안 건드렸다.
  */
 async function writtenDays(month) {
     const days = new Set();
     try {
-        const snap = await aptCol('workLogs')
+        const snap = await aptCol('records')
             .where('date', '>=', `${month}-01`)
             .where('date', '<=', `${month}-31`)
             .get();
         snap.forEach((doc) => {
-            if (String(doc.get('content') || '').trim()) days.add(doc.get('date'));
+            const r = doc.data();
+            // 닫힌 것(지웠거나 분류돼 갈라짐)과 아직 정리 안 된 것은 세지 않는다
+            if (r.deletedAt || r.supersededAt) return;
+            if (r.kind !== '일지' || r.aiStatus === 'pending' || r.aiStatus === 'failed') return;
+            if (String(r.text || '').trim()) days.add(r.date);
         });
     } catch (e) {
         // 못 읽어도 화면은 살아야 한다(무중단 원칙 §4.11). 빈 집합이면 전부 '안 적은 날'로
