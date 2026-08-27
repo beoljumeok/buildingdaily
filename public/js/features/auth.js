@@ -279,6 +279,10 @@ async function doPwChange(forced) {
             closeModal();
             forcedNeedCur = false;   // 다음 계정에 이 상태가 새지 않게
             uiToast('비밀번호가 바뀌었습니다. 이제 시작하실 수 있어요.');
+            // ★수동 진입으로 표시한다 — 방금 사용자가 비밀번호를 직접 쳤다.
+            //   안 세우면 '자동 로그인 · ○○님' 배너가 뜬다(2026-08-27 실측). enterApp 은
+            //   mustChangePw 에서 throw 하고 나오므로 doLogin 이 세운 값이 남아 있지 않다.
+            manualLogin = true;
             try { await enterApp(user); } catch (e) { console.error('진입 실패:', e); }
             return;
         }
@@ -337,6 +341,7 @@ async function doLogin() {
     try {
         // 비밀번호 확인만 여기서 한다. 화면 진입은 onAuthStateChanged(initAuthWatch)가 맡는다 —
         // 자동 로그인과 같은 경로를 타야 두 흐름이 어긋나지 않는다.
+        manualLogin = true;
         await auth.signInWithEmailAndPassword(email, pass);
         errorEl.style.display = 'none';
     } catch (error) {
@@ -360,6 +365,47 @@ async function doLogin() {
 // 브라우저 자동완성도 못 쓴다(styles.css .lp-pw-input 주석 참고).
 let entering = false;
 let entered = false;
+// doLogin(수동)과 자동 로그인은 enterApp 한 경로를 공유한다(§4.15). 방금 카드를 고르고
+// 비번을 친 사람에게 '당신은 누구입니다'는 방해일 뿐이라, 자동 진입일 때만 배너를 띄운다.
+let manualLogin = false;
+
+// ── 자동 로그인 알림 배너 ──────────────────────────────────
+// ★2026-08-27 사고에서 나왔다: 현장 PC에 남아 있던 관리단 세션이 자동 진입했는데
+//   '누구로 들어왔는지'를 들어간 뒤에야 알았다. 탑바에 역할명이 이미 떠 있었지만
+//   아무도 안 봤다 — 그래서 상시 표시가 아니라 **진입 순간의 알림**이어야 한다.
+// 진입을 막지 않는다: 자동 로그인의 목적이 매일 비번을 안 치는 것이라, 확인 단계를 두면
+//   그 목적을 매번 조금씩 깎는다. 대신 눈에 띄게 띄우고 그 자리에서 계정을 바꿀 길을 준다.
+// '자동 로그인 ·' 을 앞에 붙이는 이유: 현재 사용자를 보여주는 게 아니라 **저장된 세션으로
+//   들어왔다는 사실**을 알리는 것이 요점이다.
+function showAutoLoginBanner(who, where) {
+    const old = document.getElementById('autoLoginBanner');
+    if (old) old.remove();
+    const el = document.createElement('div');
+    el.id = 'autoLoginBanner';
+    el.className = 'auto-login-banner';
+    el.innerHTML = html`<div class="alb-main">자동 로그인 · ${who}</div>
+        <div class="alb-sub">${where}</div>
+        <button type="button" class="alb-switch">다른 계정으로 로그인</button>`;
+    if (!where) el.querySelector('.alb-sub').remove();
+    el.querySelector('.alb-switch').addEventListener('click', () => {
+        // doLogout 과 같은 순서 — 리스너를 먼저 끊어야 signOut 직후 permission-denied 가 안 뜬다
+        clearAllSubscriptions();
+        clearAllDrafts();
+        showLoading('로그아웃 중...');
+        auth.signOut().then(() => location.reload());
+    });
+    document.body.appendChild(el);
+    setTimeout(() => {
+        el.classList.add('hide');
+        // ★animationend 만 믿으면 안 된다 — 배경 탭에서는 브라우저가 애니메이션을 진행시키지
+        //   않아 이벤트가 영영 오지 않는다. 그러면 배너가 화면 상단에 남아 **클릭을 가로챈다**
+        //   (2026-08-27 실측: playState 'running' 인 채 opacity 1, elementFromPoint 가 배너를 집었다).
+        //   앱을 배경 탭으로 열어두는 건 흔한 일이라 가정으로 둘 수 없다. 시간으로 못을 박는다.
+        const kill = () => el.remove();                 // 두 번 불려도 무해
+        el.addEventListener('animationend', kill, { once: true });
+        setTimeout(kill, 400);                          // albOut 0.24s + 여유
+    }, 4000);
+}
 
 function initAuthWatch() {
     // 세션 확인 전까지 로그인 화면이 번쩍이지 않게 먼저 덮어둔다.
@@ -512,6 +558,15 @@ async function enterApp(user) {
 
         document.getElementById('loginScreen').style.display = 'none';
         document.getElementById('mainDashboard').style.display = 'flex';
+
+        // 자동 진입일 때만 알린다. name 이 없는 계정이 있어(users 문서 신설 전) 그때는 역할명으로 떨어진다.
+        if (!manualLogin) {
+            const who = state.currentUserName
+                ? `${avatarLabels[state.currentUserRole] || '관리'} ${state.currentUserName}님`
+                : (roleName || '');
+            showAutoLoginBanner(who, aptName);
+        }
+        manualLogin = false;
 
         // 역할별 탭 명칭 변경
         // navMeetingText는 드로어 정기회의록 항목의 span이었고 9d에서 문서 탭바로 이동하며 제거됨 → 옵셔널

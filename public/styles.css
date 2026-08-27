@@ -4750,3 +4750,50 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     margin-left: 14px;
 }
 .brand-legal:hover { color: #fff; border-bottom-color: rgba(255,255,255,0.7); }
+
+/* 자동 로그인 알림 배너 (auth.js showAutoLoginBanner)
+   ★2026-08-27 사고에서 나온 것 — 저장된 세션으로 자동 진입했다는 사실을 진입 순간에 알린다.
+   우하단 토스트를 안 쓴 이유: 그날 놓친 탑바 역할명과 같은 주변시 자리라 또 놓친다.
+   그래서 상단 중앙. 실사용자가 5060이라 본문 17px / 부제 14px 로 잡았다.
+   z-index 는 토스트(20000) 아래, 나머지 화면 위. */
+.auto-login-banner {
+    position: fixed;
+    top: 20px; left: 50%;
+    transform: translateX(-50%);
+    z-index: 15000;
+    min-width: 280px; max-width: 92vw;
+    padding: 16px 24px;
+    border-radius: var(--ds-radius-lg);
+    background: #1a1a2e;
+    color: white;
+    text-align: center;
+    box-shadow: 0 10px 34px rgba(0,0,0,0.26);
+    animation: albIn 0.34s cubic-bezier(0.34, 1.4, 0.64, 1);
+    word-break: keep-all;
+}
+.auto-login-banner .alb-main { font-size: 17px; font-weight: 700; line-height: 1.45; }
+.auto-login-banner .alb-sub  { font-size: 14px; font-weight: 500; opacity: 0.78; margin-top: 3px; }
+.auto-login-banner .alb-switch {
+    display: block; margin: 13px auto 0;
+    padding: 9px 18px;
+    background: transparent;
+    border: 1.5px solid rgba(255,255,255,0.45);
+    border-radius: var(--ds-radius-lg);
+    color: white; font-family: inherit; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: background 0.15s, border-color 0.15s;
+}
+.auto-login-banner .alb-switch:hover { background: rgba(255,255,255,0.13); border-color: rgba(255,255,255,0.7); }
+/* ★사라지는 중에는 클릭을 가로채지 않는다 — 애니메이션이 안 도는 환경(배경 탭)에서
+   요소가 남아도 아래 화면을 막지 않게 하는 두 번째 안전장치. auth.js 의 시간 제거와 한 쌍. */
+.auto-login-banner.hide { animation: albOut 0.24s ease forwards; pointer-events: none; }
+/* ★translateX(-50%) 를 키프레임 안에도 넣어야 한다 — transform 은 통째로 덮이므로
+   빼면 애니메이션 동안 배너가 왼쪽으로 튄다. */
+@keyframes albIn  { from { opacity: 0; transform: translateX(-50%) translateY(-18px); }
+                    to   { opacity: 1; transform: translateX(-50%) translateY(0); } }
+@keyframes albOut { from { opacity: 1; transform: translateX(-50%) translateY(0); }
+                    to   { opacity: 0; transform: translateX(-50%) translateY(-14px); } }
+
+/* 로그인 계정 칸 (읽기전용) — 카드로 고른 이메일을 그대로 보여준다.
+   브라우저 비밀번호 관리자가 '이 비번이 누구 것인지' 알아보려면 username 필드가 있어야 한다.
+   한 오리진(buildingdaily-app.web.app)에 계정이 3개라 이게 없으면 자동완성이 엉킨다.
+   회색 배경 = 편집 대상이 아니라는 신호. 타이핑은 시키지 않는다. */
