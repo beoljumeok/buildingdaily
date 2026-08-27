@@ -42,9 +42,26 @@
 //
 // ponytail: 재시도 큐를 두지 않았다. 재처리는 P0-5 가 aiStatus 로 하는 일이다.
 //   ceiling: 그래서 실패분이 자동 복구되지 않는다. 기록만 남는다.
-import { db, aptCol, APT_ID } from './firebase.js';
+import { db, aptCol, APT_ID, logChange } from './firebase.js';
+import { withTimeout } from '../utils/date.js';
 
 const SCHEMA = 'v0.3';
+
+// ★Firestore 쓰기에 천장을 씌운다 (운영 가이드 §4.13 · 2026-08-27).
+//   compat SDK 의 set()/update() 는 오프라인이면 **거부하지 않고 영원히 매달린다** —
+//   쓰기를 로컬 큐에 넣고 서버 확인을 기다리기 때문이다. 미팅 중 무한 로딩 3건과
+//   같은 종류의 함정이고, 이쪽이 더 조용하다(fetch 가 아니라 SDK 안이라 눈에 안 띈다).
+//   천장에 걸려도 **쓰기는 취소되지 않는다** — 연결이 돌아오면 그대로 반영된다.
+//   그래서 기다리기를 그만두는 것이 안전하다. 잃는 건 '확인'뿐이고, 못 쓴 건 P0-9 가 잡는다.
+const CAP_MS = 8000;
+// ★천장에 걸린 것과 진짜로 실패한 것을 **구별할 수 있게** 표시를 남긴다.
+//   둘을 같이 다루면 "느렸을 뿐인데 실패로 처리"해서 같은 기록이 두 번 생긴다(아래 참고).
+const cap = (promise, what) => withTimeout(promise, CAP_MS, `records: ${what} 응답이 늦어요`)
+    .catch((e) => { if (String(e && e.message).startsWith('records: ')) e.capped = true; throw e; });
+const sv = () => firebase.firestore.FieldValue.serverTimestamp();
+// 줄 대조용 정규화. 백필·검증 스크립트와 **같은 자**여야 한다 —
+// 한쪽만 글머리를 벗기면 같은 줄이 서로 다른 줄로 보인다.
+const normLine = (s) => String(s || '').trim().replace(/^[-·•*]\s*/, '').replace(/\s+/g, ' ');
 
 // 원문 저장소. apartments/ 밖 — 위 주석 참고.
 function rawCol() {
@@ -86,7 +103,7 @@ export function buildRecord({
 // 기존 저장까지 말아먹는다. 그 경우는 P0-9 건수 대조가 잡는다.
 async function noteFailure(items, err, stage) {
     try {
-        await aptCol('recordFailures').add({
+        await cap(aptCol('recordFailures').add({
             at: firebase.firestore.FieldValue.serverTimestamp(),
             stage,                                   // 'raw' | 'record' — 어디서 끊겼는지
             count: items.length,
@@ -94,7 +111,7 @@ async function noteFailure(items, err, stage) {
             sample: String(items[0]?.text || '').slice(0, 200),   // ★원문(rawText)은 안 남긴다
             reason: String(err && err.message ? err.message : err).slice(0, 300),
             schema: SCHEMA,
-        });
+        }), 'noteFailure');
     } catch (e2) {
         console.error('recordFailures 기록도 실패(건수 대조로만 잡힌다):', e2);
     }
@@ -113,9 +130,8 @@ export async function dualWriteRecords(items) {
     const list = (items || []).filter((x) => x && x.date && (x.text || x.rawText));
     if (!list.length) return { ok: true, written: 0 };
 
-    const sv = () => firebase.firestore.FieldValue.serverTimestamp();
     try {
-        await Promise.all(list.map(async (item) => {
+        await cap(Promise.all(list.map(async (item) => {
             // ★1:1 — 같은 ID 를 공유한다. rawRef 가 있어도 ID 로 대조가 되므로 검증이 쉽다.
             const id = aptCol('records').doc().id;
             const { rawText, ...rec } = item;        // ← 원문을 records 문서에서 떼어 낸다
@@ -135,11 +151,171 @@ export async function dualWriteRecords(items) {
                 rawRef: `recordRaw/${id}`,
                 createdAt: sv(),
             });
-        }));
+        })), 'dualWrite');
         return { ok: true, written: list.length };
     } catch (e) {
         console.error('records dual-write 실패(기존 저장은 정상):', e);
         await noteFailure(list, e, 'record');
         return { ok: false, written: 0 };
     }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// P0-4 · 원본 즉시 저장 + 소프트 삭제 (2026-08-27)
+// ══════════════════════════════════════════════════════════════════════
+// 여기 함수들은 **절대 throw 하지 않는다.** 기존 저장 흐름 옆에 붙어 도는 것이라,
+// 이쪽이 실패했다고 소장의 기록이 실패하면 주객이 뒤바뀐다.
+
+/**
+ * AI 를 부르기 **전에** 소장이 친 문장을 그대로 남긴다.
+ * 브라우저가 닫히든 AI 가 죽든, 여기까지 왔으면 원문은 남는다.
+ *
+ * 이 문서는 아직 '분류되지 않은 기록'이다 — `kind: null` · `aiStatus: 'pending'`.
+ * 분류가 끝나 개별 기록으로 갈라지면 `supersededAt` 을 찍어 **닫는다(지우지 않는다)**.
+ * ★닫히지 않은 채 남은 것들이 곧 P0-6 의 '정리 안 된 기록' 목록이다.
+ *   그 목록이 없으면 `kind: null` 은 개선이 아니라 새로운 유실 경로다.
+ * @returns {Promise<string|null>} 기록 ID. 실패하면 null(호출부는 그대로 진행)
+ */
+export async function openPendingRecord({ date, rawText, source = 'today' }) {
+    const text = String(rawText || '').trim();
+    if (!text || !date) return null;
+    // ★ID 를 try 밖에서 만든다 — 천장에 걸려도 이 ID 를 돌려주기 위해서다(아래 catch 참고).
+    let id;
+    try {
+        id = aptCol('records').doc().id;
+        // ① 원문 먼저 — dualWriteRecords 와 같은 순서. 뒤집으면 원문 없는 기록이 남는다.
+        await cap(rawCol().doc(id).set({ rawText: text, date, source, schema: SCHEMA, createdAt: sv() }), 'openPending raw');
+        await cap(aptCol('records').doc(id).set({
+            date,
+            text,                    // ★분류 전이라 text = 원문 그대로. 이게 '원본 보존'의 실체다
+            kind: null,              // 아직 일지인지 민원인지 모른다. '일지'로 채우지 않는다
+            aiStatus: 'pending',
+            source,
+            inputId: id,             // 이 입력에서 갈라져 나온 기록들이 같은 값을 갖는다
+            rawRef: `recordRaw/${id}`,
+            schema: SCHEMA,
+            createdAt: sv(),
+        }), 'openPending rec');
+        return id;
+    } catch (e) {
+        // ★천장에 걸린 것은 '실패'가 아니다 — 기다리기를 그만뒀을 뿐, 쓰기는 로컬 큐에 남아
+        //   연결이 돌아오면 그대로 반영된다. 그래서 **ID 를 돌려준다.**
+        //   여기서 null 을 돌려주면 나중에 그 문서를 닫을 길이 없어져, 저장은 정상적으로 됐는데
+        //   '정리 안 된 기록' 목록에 같은 내용이 하나 더 남는다(= 소장이 보기엔 중복이다).
+        //   뒤이어 오는 markRecordAi·closePendingRecords 의 update 는 같은 문서에 대한
+        //   후속 쓰기라 SDK 가 순서를 지켜 큐에 이어 붙인다 — 늦게 반영돼도 순서는 안 어긋난다.
+        if (e && e.capped) { console.warn('원본 즉시 저장이 느리다(쓰기는 진행 중):', e.message); return id || null; }
+        console.error('원본 즉시 저장 실패(기존 흐름은 계속):', e);
+        await noteFailure([{ date, text }], e, 'pending');
+        return null;
+    }
+}
+
+/**
+ * AI 결과가 나왔을 때 상태 전이를 기록한다. pending → ok | failed.
+ * ★`aiAt` 을 같이 찍는다 — 상태만 남기면 "언제 끝났나/얼마나 걸렸나"를 나중에 못 잰다.
+ */
+export async function markRecordAi(id, aiStatus, reason = '') {
+    if (!id) return;
+    try {
+        const patch = { aiStatus, aiAt: sv() };
+        if (reason) patch.aiError = String(reason).slice(0, 200);
+        await cap(aptCol('records').doc(id).update(patch), 'markRecordAi');
+    } catch (e) { console.error('aiStatus 갱신 실패(기록은 그대로 있다):', e); }
+}
+
+/**
+ * 입력 기록을 닫는다. 지우는 게 아니라 "더는 살아 있는 기록이 아니다"를 표시한다.
+ *   '분류됨' — 개별 기록으로 갈라져 저장이 끝났다(같은 inputId 로 따라갈 수 있다)
+ *   '명령'   — "저장해줘"·"아까 그거 지워" 처럼 기록이 아니라 지시였다
+ * 원문(recordRaw)은 어느 쪽이든 그대로 남는다.
+ */
+export async function closePendingRecords(ids, reason) {
+    const list = (ids || []).filter(Boolean);
+    if (!list.length) return;
+    try {
+        await cap(Promise.all(list.map((id) => aptCol('records').doc(id).update({
+            supersededAt: sv(), supersededReason: String(reason || ''),
+        }))), 'closePending');
+    } catch (e) { console.error('입력 기록 닫기 실패(P0-9 미분류로 잡힌다):', e); }
+}
+
+// 대상 record 찾기. legacyRef 가 있으면 그것으로, 없으면 날짜+문장으로.
+// ★날짜 단일 조건 쿼리다(복합 색인 불필요). 하루 몇 줄이라 메모리에서 걸러도 싸다.
+async function findRecords({ date, text, legacyRef }) {
+    if (legacyRef) {
+        const s = await cap(aptCol('records').where('legacyRef', '==', legacyRef).limit(10).get(), 'find by ref');
+        return s.docs.filter((d) => !d.data().deletedAt);
+    }
+    if (!date) return [];
+    const want = normLine(text);
+    if (!want) return [];
+    const s = await cap(aptCol('records').where('date', '==', date).limit(200).get(), 'find by date');
+    return s.docs.filter((d) => {
+        const r = d.data();
+        return !r.deletedAt && !r.supersededAt && normLine(r.text) === want;
+    });
+}
+
+/**
+ * 기존 컬렉션에서 줄이 지워졌을 때 대응 record 를 **소프트 삭제**한다.
+ * ★실제 delete 는 하지 않는다 — 보안규칙이 막고 있고(원본성), 증거 시스템에서
+ *   "지웠다"는 사실 자체가 기록이어야 한다. `deletedAt` 있는 문서는 어느 목록에도 안 뜬다.
+ * ★legacy(workLogs·complaints) 쪽 삭제는 그대로 둔다 — 화면 동작을 바꾸지 않기 위해서다.
+ *   여기서 하는 일은 records 를 legacy 와 **어긋나지 않게 맞추는 것**뿐이다.
+ */
+export async function softDeleteRecords({ date, text, legacyRef, reason = '', kind = '' }) {
+    try {
+        const docs = await findRecords({ date, text, legacyRef });
+        if (!docs.length) return 0;
+        await cap(Promise.all(docs.map((d) => {
+            logChange(`records/${d.id}`, d.data().text || '', '', { date: date || '', kind, op: 'delete' });
+            return d.ref.update({
+                deletedAt: sv(),
+                deletedReason: String(reason || '원본 삭제'),
+                deletedSource: legacyRef || '',
+            });
+        })), 'softDelete');
+        return docs.length;
+    } catch (e) { console.error('record 소프트 삭제 실패(P0-9 고아로 잡힌다):', e); return 0; }
+}
+
+/** 기존 컬렉션의 줄이 고쳐졌을 때 대응 record 의 text 를 따라 고친다. */
+export async function updateRecordText({ date, oldText, newText, legacyRef, kind = '' }) {
+    const to = normLine(newText);
+    if (!to) return 0;
+    try {
+        const docs = await findRecords({ date, text: oldText, legacyRef });
+        if (!docs.length) return 0;
+        await cap(Promise.all(docs.map((d) => {
+            logChange(`records/${d.id}`, d.data().text || '', to, { date: date || '', kind, op: 'update' });
+            return d.ref.update({ text: to, updatedAt: sv() });
+        })), 'updateText');
+        return docs.length;
+    } catch (e) { console.error('record 수정 반영 실패(P0-9 어긋남으로 잡힌다):', e); return 0; }
+}
+
+/**
+ * 정리 안 된 기록(P0-6 목록)에서 소장이 "이건 아니다"라고 버린 것.
+ * ★지우는 게 아니라 표시만 한다 — 원문(recordRaw)은 그대로 남는다.
+ */
+export async function discardRecord(id, reason = '소장이 버림') {
+    if (!id) return false;
+    try {
+        const ref = aptCol('records').doc(id);
+        const snap = await cap(ref.get(), 'discard get');
+        if (snap.exists) logChange(`records/${id}`, snap.data().text || '', '', { date: snap.data().date || '', kind: '미분류', op: 'delete' });
+        await cap(ref.update({ deletedAt: sv(), deletedReason: String(reason) }), 'discard');
+        return true;
+    } catch (e) { console.error('기록 버리기 실패:', e); return false; }
+}
+
+/** 정리 안 된 기록 질의 — aiStatus 가 pending/failed 이거나 kind 가 null. */
+export function unsortedQueries() {
+    return {
+        byStatus: aptCol('records').where('aiStatus', 'in', ['pending', 'failed']).limit(50),
+        // ★kind == null 을 따로 본다. 이걸 빼면 '분류가 안 된 기록'이 어느 목록에도 안 걸려
+        //   null 이 개선이 아니라 새로운 유실 경로가 된다(v0.3 ②의 전제).
+        byKind: aptCol('records').where('kind', '==', null).limit(50),
+    };
 }

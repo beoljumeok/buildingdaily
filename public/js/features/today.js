@@ -10,7 +10,11 @@ import { entryStart, entryDone } from '../usage.js';
 import { html, escHtml, uiConfirm, uiToast } from '../utils/dom.js';
 import { lineOf } from '../utils/text.js';
 import { getTodayStr, fetchWithTimeout, withTimeout, dateKo } from '../utils/date.js';
-import { buildRecord, dualWriteRecords } from '../api/records.js';
+import {
+    buildRecord, dualWriteRecords,
+    openPendingRecord, markRecordAi, closePendingRecords,
+    softDeleteRecords, updateRecordText, discardRecord, unsortedQueries,
+} from '../api/records.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText, warmGemini } from '../api/gemini.js';
 import { uploadPhotosToStorage, renderPhotos } from './photos.js';
@@ -23,6 +27,8 @@ export { applyTodayChip } from './todayChips.js';
 state.todayMsgs = [];        // {role:'user'|'ai', content} | {role:'saved', head, keys} | {role:'choose', keys}
 state.todayDrafts = [];      // [{kind, summary, location, category, date}] — 한 입력이 여러 건일 수 있음
 state.todayDraftRaw = '';    // 이 초안들을 만든 원문 (고치기용)
+state.todayPendingRecIds = []; // P0-4: 아직 안 닫힌 '원본 즉시 저장' 문서들
+state.todayUnsorted = [];    // P0-6: 정리 안 된 기록(pending/failed/kind null)
 state.todayInspection = null; // 6a 설비 점검 구조화 — "점검" 서술 시 [{facility,status,note}], 언급 안 된 설비는 미기재(추측 금지)
 state.todayInspectionSaved = null; // 저장된 오늘 설비 상태(세션 메모리) — 표준서식(6b)이 읽음
 state.todayBusy = false;     // 추출 or 저장 중
@@ -300,7 +306,7 @@ const EXTRACT_TIMEOUT_MS = 10000;
 //   records 스키마 v0.3 의 rawText 는 그 **중화 전 원문**이어야 한다.
 //   여기서 안 실어 보내면 appendLogLines 에는 AI 결과밖에 안 남아
 //   rawText 가 text 의 복사본이 된다(2026-08-27 첫 실입력에서 실제로 그랬다).
-function toDraft(x, rawInput) {
+function toDraft(x, rawInput, inputId) {
     let date = getTodayStr();
     if (x.dateISO && /^\d{4}-\d{2}-\d{2}$/.test(x.dateISO) && diffFromToday(x.dateISO) <= 0) date = x.dateISO;
     else if (x.dateOffset === -1 || x.dateOffset === -2) date = shiftDateStr(date, x.dateOffset);
@@ -313,6 +319,9 @@ function toDraft(x, rawInput) {
         date,
         // 화면에는 안 쓴다. records dual-write 가 recordRaw 로 보낼 원문이다.
         rawInput: String(rawInput || ''),
+        // ★P0-4: 이 초안이 어느 입력에서 갈라져 나왔는지. 저장될 record 에 그대로 들어가
+        //   '원본 즉시 저장' 문서와 한 사슬이 된다(같은 inputId).
+        inputId: inputId || null,
     };
 }
 
@@ -323,7 +332,15 @@ function toDraft(x, rawInput) {
 let sendInFlight = null;
 
 export function sendTodayMsg() {
-    const p = _sendTodayMsg();
+    // ★P0-5: 이전 입력이 아직 분류 중이어도 **버리지 않고 줄을 세운다.**
+    //   예전엔 _sendTodayMsg 첫 줄의 todayBusy 검사에 걸려 그냥 return 했다 —
+    //   버튼이 죽은 것처럼 보이고, 실사용자는 같은 말을 다시 쳐서 중복 저장이 났다.
+    //   순서를 지키려고 병렬로 풀지 않고 직렬로 잇는다(초안이 뒤섞이면 더 나쁘다).
+    const prev = sendInFlight;
+    const p = (async () => {
+        if (prev) { try { await prev; } catch (e) { /* 앞 건이 실패해도 내 차례는 온다 */ } }
+        return _sendTodayMsg();
+    })();
     sendInFlight = p;
     p.catch(() => {}).finally(() => { if (sendInFlight === p) sendInFlight = null; });
     return p;
@@ -378,14 +395,25 @@ async function _sendTodayMsg() {
     // ★finally 로 내린다 — 예전엔 마지막 줄에서 내려서, 이 사이에서 뭐라도 던지면
     //   todayBusy 가 true 로 굳었다. 그러면 '적기' 버튼이 영영 안 눌리고 "정리하는 중…"만
     //   떠 있어, 소장이 보기엔 분류가 끝없이 걸리는 것과 구별되지 않는다.
+    // ★P0-4 · 원본 즉시 저장 — AI 를 부르기 **전에** 친 문장을 그대로 남긴다.
+    //   여기까지 왔으면 브라우저를 닫든 AI 가 죽든 기록은 남는다.
+    //   실패해도(null) 흐름은 그대로 간다 — 이건 안전망이지 관문이 아니다.
+    //   날짜는 오늘로 둔다: 진짜 날짜는 AI 가 정하는데 아직 안 불렀다. 분류가 끝나면
+    //   갈라져 나온 기록이 제 날짜를 갖고, 이 문서는 supersededAt 으로 닫힌다.
+    const inputRecId = await openPendingRecord({ date: getTodayStr(), rawText: text, source: 'today' });
+    if (inputRecId) state.todayPendingRecIds.push(inputRecId);
+
     const t0 = Date.now();
     let ex;
     try {
         try {
             ex = await extractDraft(text);
+            markRecordAi(inputRecId, 'ok');
         } catch (e) {
             // 추출 실패 → 원문 그대로 한 건 (무중단 강등: AI가 죽어도 기록은 남는다. 파괴 동작은 절대 안 함)
             console.warn('간편기록 추출 폴백:', String(e).slice(0, 120));
+            // ★상태 전이를 남긴다. 'failed' 로 남은 채 저장까지 못 가면 P0-6 목록에 뜬다.
+            markRecordAi(inputRecId, 'failed', String(e && e.message ? e.message : e));
             ex = { op: 'add', ref: '', newText: '', items: [{ kind: '일지', summary: text, location: '', category: '', dateOffset: 0, dateISO: null }] };
         }
     } finally {
@@ -393,6 +421,13 @@ async function _sendTodayMsg() {
         const ms = Date.now() - t0;
         if (ms > 5000) console.warn(`간편기록 추출 ${ms}ms — 느림`);
         state.todayBusy = false;
+    }
+
+    // ★명령은 기록이 아니다 — "저장해줘"·"아까 그거 지워"가 일지로 남으면 안 된다.
+    //   지우지 않고 닫는다(원문은 recordRaw 에 그대로 남는다).
+    if (ex.op !== 'add' && inputRecId) {
+        state.todayPendingRecIds = state.todayPendingRecIds.filter((x) => x !== inputRecId);
+        closePendingRecords([inputRecId], `명령(${ex.op}) — 기록이 아님`);
     }
 
     if (ex.op === 'save') {
@@ -422,7 +457,7 @@ async function _sendTodayMsg() {
     // add — 이전 미저장 초안 뒤에 이어 붙인다.
     // (교체하면 연속으로 보낸 앞 메시지의 초안이 조용히 사라짐 — 실사용 "마지막 것만 남는" 사고)
     const hadPending = state.todayDrafts.length > 0;
-    state.todayDrafts = [...state.todayDrafts, ...ex.items.map(x => toDraft(x, text))];
+    state.todayDrafts = [...state.todayDrafts, ...ex.items.map(x => toDraft(x, text, inputRecId))];
     // 점검 서술이면 설비 카드. "전부 정상"을 말했는데 LLM이 놓쳤으면 결정적 규칙으로 보완
     // (단, 점검·순찰 항목이 실제로 있을 때만 — "형광등 이상 없음" 같은 단건에 4설비를 채우지 않게)
     let insp = ex.inspection;
@@ -528,6 +563,7 @@ async function addComplaint(d) {
         kind: '민원',
         aiStatus: 'ok',
         source: 'today',
+        inputId: d.inputId || null,     // ★P0-4: '원본 즉시 저장' 문서와 같은 사슬
         loc: String(d.location || '').trim(),
         status: '처리중',
         legacyRef: `complaints/${docRef.id}`,
@@ -628,6 +664,7 @@ async function appendLogLines(date, items) {
                 kind: '일지',
                 aiStatus: 'ok',            // 오늘 적기는 AI 추출을 거친 결과다
                 source: 'today',
+                inputId: src.inputId || null,   // ★P0-4: '원본 즉시 저장' 문서와 같은 사슬
                 loc: src.location || '', at,
                 legacyCategory: it.category || '',
             }));
@@ -698,6 +735,12 @@ async function doSaveCore() {
             const msg = [nLog && `일지 ${nLog}건`, nComp && `민원 ${nComp}건`, nPhoto && `사진 ${nPhoto}장`]
                 .filter(Boolean).join(' · ');
             state.todayDrafts = [];
+            // ★P0-4: 초안이 개별 기록으로 다 갈라져 저장됐으니 '원본 즉시 저장' 문서를 닫는다.
+            //   지우지 않는다 — 원문은 recordRaw 에 남고, 같은 inputId 로 따라갈 수 있다.
+            if (state.todayPendingRecIds.length) {
+                closePendingRecords(state.todayPendingRecIds, '분류됨 — 개별 기록으로 저장');
+                state.todayPendingRecIds = [];
+            }
             // 설비 점검은 세션 메모리 + 오늘 날짜 일지 문서에 영속(S5) — 새로고침·다음날에도 6b가 읽는다.
             // 별도 컬렉션 대신 기존 workLogs 문서 필드라 보안규칙 변경 불필요. 실패해도 세션 표시는 유지.
             if (state.todayInspection) {
@@ -715,6 +758,12 @@ async function doSaveCore() {
             // M1: 성공분은 초안에서 제거 — "다시 저장"이 실패분만 다시 시도하게
             if (savedSet.size) {
                 state.todayDrafts = state.todayDrafts.filter(d => !savedSet.has(d));
+                // ★부분 실패 — 아직 못 저장한 초안이 딸린 입력은 **열어 둔다.**
+                //   닫아 버리면 그 원문이 P0-6 목록에서도 사라져 조용히 새는 길이 된다.
+                const stillOpen = new Set(state.todayDrafts.map(d => d.inputId).filter(Boolean));
+                const done = state.todayPendingRecIds.filter(id => !stillOpen.has(id));
+                if (done.length) closePendingRecords(done, '분류됨 — 개별 기록으로 저장');
+                state.todayPendingRecIds = state.todayPendingRecIds.filter(id => stillOpen.has(id));
                 state.todayMsgs.push({ role: 'ai', content: `일부(${savedSet.size}건)는 저장됐어요. 남은 ${state.todayDrafts.length}건만 다시 저장해 주세요.` });
             } else {
                 state.todayMsgs.push({ role: 'ai', content: '저장에 실패했어요. 잠시 후 다시 시도해주세요.' });
@@ -790,12 +839,15 @@ async function applyEdit(a, newText, confirmFirst) {
                 await aptCol('complaints').doc(a.id).update({
                     content: newText, title: newText.split('\n')[0].substring(0, 80), updatedAt: svNow(),
                 });
+                updateRecordText({ date: a.date || '', oldText: a.line, newText, legacyRef: `complaints/${a.id}`, kind: '민원' });
             } else {
                 const { doc, lines, idx } = await findLogLine(a);
                 // 한 문서에 여러 줄이 있으므로 바뀐 그 줄만 남긴다 (문서 통짜보다 이력이 읽기 쉽다)
                 logChange(`workLogs/${doc.id}`, lines[idx], newText, { date: a.logDate || a.date || '', kind: '일지', op: 'update' });
+                const wasLine = lines[idx];
                 lines[idx] = newText;
                 await doc.ref.update({ content: lines.join('\n'), timestamp: svNow() });
+                updateRecordText({ date: a.logDate || a.date || '', oldText: wasLine, newText, kind: '일지' });
             }
             a.line = newText;
             state.todayMsgs.push({ role: 'ai', content: '고쳤어요.' });
@@ -819,10 +871,14 @@ async function removeStored(a) {
     if (a.kind === '민원') {
         logChange(`complaints/${a.id}`, a.line, '', { date: a.date || '', kind: '민원', op: 'delete' });
         await aptCol('complaints').doc(a.id).delete();
+        // ★P0-4: 대응 record 도 같이 닫는다. 안 하면 원본 없는 record 가 남는다(고아).
+        //   실제 delete 는 안 한다 — 증거 시스템에서는 '지웠다'는 사실도 기록이어야 한다.
+        softDeleteRecords({ date: a.date || '', text: a.line, legacyRef: `complaints/${a.id}`, reason: '원본 민원 삭제', kind: '민원' });
         return;
     }
     const { doc, data, lines, idx } = await findLogLine(a);
     logChange(`workLogs/${doc.id}`, lines[idx], '', { date: a.logDate || a.date || '', kind: '일지', op: 'delete' });
+    softDeleteRecords({ date: a.logDate || a.date || '', text: lines[idx], reason: '원본 일지 줄 삭제', kind: '일지' });
     lines.splice(idx, 1);
     const rest = lines.join('\n');
     if (rest.trim()) await doc.ref.update({ content: rest, timestamp: svNow() });
@@ -950,6 +1006,43 @@ export async function toggleComplaintStatus(el) {
 }
 
 // 후보 2건+에서 하나를 탭으로 선택
+// ── P0-6 · 정리 안 된 기록의 두 갈래 ───────────────────────────────
+// [일지로] 원문을 그대로 그날 일지에 넣는다. AI 를 다시 부르지 않는다 —
+//   여기까지 온 건 AI 가 이미 한 번 실패했거나 중단된 것이라, 확실한 쪽으로 건진다.
+//   저장은 평소와 같은 경로(appendLogLines)를 탄다. 그 경로가 새 record 를 만들고,
+//   원래의 미분류 문서는 '분류됨'으로 닫힌다 — 중복이 안 생긴다.
+export function keepUnsortedRecord(el) {
+    const r = (state.todayUnsorted || []).find(x => x.id === el.dataset.id);
+    if (!r || state.todayBusy) return;
+    uiConfirm(`"${escHtml(r.text)}"<br>이 내용을 ${dateKo(r.date)} 일지로 저장할까요?`, async () => {
+        state.todayBusy = true;
+        renderThread();
+        try {
+            await appendLogLines(r.date, [{ line: r.text, category: '', src: {} }]);
+            await closePendingRecords([r.id], '정리 안 된 기록 → 일지로 저장');
+            uiToast('일지에 저장했어요.');
+        } catch (e) {
+            console.error('미분류 기록 저장 실패:', e);
+            uiToast('저장하지 못했어요. 잠시 후 다시 눌러 주세요.', 'error');
+        } finally {
+            state.todayBusy = false;
+            renderThread();
+            renderTodayFeed();
+        }
+    });
+}
+
+// [지우기] 기록으로 안 남긴다. ★원문(recordRaw)은 지워지지 않는다 — 표시만 바뀐다.
+export function dropUnsortedRecord(el) {
+    const r = (state.todayUnsorted || []).find(x => x.id === el.dataset.id);
+    if (!r || state.todayBusy) return;
+    uiConfirm(`"${escHtml(r.text)}"<br>이 내용을 기록으로 남기지 않을까요?`, async () => {
+        if (await discardRecord(r.id, '정리 안 된 기록 — 소장이 버림')) uiToast('목록에서 뺐어요.');
+        else uiToast('처리하지 못했어요. 다시 눌러 주세요.', 'error');
+        renderTodayFeed();
+    });
+}
+
 export function chooseTodayTarget(el) {
     const sel = state.todayChoose;
     const a = findAnchor(el.dataset.k);
@@ -1022,6 +1115,29 @@ export function initTodayListeners() {
         renderTodayFeed();
     }, err => console.error('오늘화면 일정 오류:', err)));
 
+    // ── P0-6 · 정리 안 된 기록 ────────────────────────────────────────
+    // aiStatus 가 pending/failed 이거나 kind 가 null 인 기록. 두 조건을 한 쿼리로 묶을 수
+    // 없어(compat SDK 는 OR 이 없다) 둘로 나눠 읽고 ID 로 합친다.
+    // ★kind == null 쪽을 빼면 안 된다 — 그 기록은 일지에도 민원에도 안 걸려
+    //   '분류 보류'가 조용한 유실이 된다(v0.3 ②의 전제).
+    const q = unsortedQueries();
+    const unsortedParts = { byStatus: [], byKind: [] };
+    const mergeUnsorted = () => {
+        const seen = new Map();
+        for (const r of [...unsortedParts.byStatus, ...unsortedParts.byKind]) {
+            if (r.deletedAt || r.supersededAt) continue;   // 버렸거나 이미 분류돼 닫힌 것
+            seen.set(r.id, r);
+        }
+        state.todayUnsorted = [...seen.values()].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        renderTodayFeed();
+    };
+    for (const key of ['byStatus', 'byKind']) {
+        setSubscription(`todayUnsorted_${key}`, q[key].onSnapshot(snap => {
+            unsortedParts[key] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            mergeUnsorted();
+        }, err => console.error('오늘화면 미분류 오류:', err)));
+    }
+
     setSubscription('todayApprovals', aptCol('approvals').limit(200).onSnapshot(snap => {
         let n = 0;
         snap.forEach(doc => {
@@ -1056,7 +1172,7 @@ export function renderTodayFeed() {
         일정: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     };
     // ref=참고 묶음(지금 할 일이 아님) — 배경 톤을 달리해 '할 일'과 성격을 가른다
-    const sec = (key, label, n, rows, more, ref) => html`<div class="tdy-sec${ref ? ' ref' : ''}">
+    const sec = (key, label, n, rows, more, ref, extra) => html`<div class="tdy-sec${ref ? ' ref' : ''}${extra ? ' ' + extra : ''}">
             <div class="tdy-sec-hd">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${html.raw(ICON[key] || '')}</svg>
                 ${label}${n ? html`<span class="tdy-sec-n">${n}</span>` : ''}
@@ -1070,6 +1186,27 @@ export function renderTodayFeed() {
         ? html`<div class="tdy-more" data-action="changeTab" data-tab="${tab}">나머지 ${total - shown}건 더 보기 ›</div>`
         : '';
 
+
+    // ★맨 위 · 정리 안 된 기록 (P0-6)
+    //   AI 가 실패했거나 분류가 안 끝난 원문이다. 여기 안 띄우면 어느 목록에도 안 걸려
+    //   소장은 "적었는데 없다"로 겪는다 — 오늘 적기의 무중단 강등이 지켜 낸 원문을
+    //   화면이 다시 흘려 보내는 셈이다. 그래서 일정·민원보다 위다.
+    if ((state.todayUnsorted || []).length) {
+        const rows = state.todayUnsorted.slice(0, 3).map(r => {
+            count++;
+            const why = r.aiStatus === 'failed' ? '정리 실패' : r.aiStatus === 'pending' ? '정리 중단' : '분류 안 됨';
+            return html`<div class="tdy-r tdy-r-act">
+                <span class="tdy-r-body">
+                    <span class="tdy-r-t">${r.text}</span>
+                    <span class="tdy-r-sub">${r.date ? md(r.date) : ''} · ${why}</span>
+                </span>
+                <button type="button" class="tdy-r-done" data-action="keepUnsortedRecord" data-id="${r.id}">일지로</button>
+                <button type="button" class="tdy-r-drop" data-action="dropUnsortedRecord" data-id="${r.id}">지우기</button>
+            </div>`;
+        });
+        // tdy-sec-raw = 원문 줄이라 두 줄 자르기를 푼다(styles.css)
+        secs.push(sec('일지', '정리 안 된 기록', state.todayUnsorted.length, rows, '', false, 'tdy-sec-raw'));
+    }
 
     // 0) 오늘 잡힌 일정 — 오늘 하루가 어떻게 생겼는지가 맨 위에 와야 한다
     if ((state.todayEvents || []).length) {

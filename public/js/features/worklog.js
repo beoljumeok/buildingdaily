@@ -1,6 +1,6 @@
 import { state } from '../store.js';
 import { db, auth, storage, aptCol, logChange, getAptName } from '../api/firebase.js';
-import { buildRecord, dualWriteRecords } from '../api/records.js';
+import { buildRecord, dualWriteRecords, softDeleteRecords } from '../api/records.js';
 import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, dateKo } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -103,6 +103,13 @@ async function saveWorkLog() {
             // 덮어쓰기 전 원본을 이력에 남긴다 — state.logLoadedContent가 이 화면에서 마지막으로 읽은 서버본
             logChange(`workLogs/${state.editingLogId}`, state.logLoadedContent || '', content, { date, kind: '일지', op: 'update' });
             await aptCol("workLogs").doc(state.editingLogId).update(logDataObj);
+            // ── P0-4 · 수정 동기화 ──────────────────────────────────
+            // ★이 경로가 그동안 records 를 가장 크게 어긋나게 하던 자리다. 여기서는 하루치
+            //   content 를 통째로 덮어쓰므로, 줄이 지워지거나 새로 생긴 것을 대조해야 안다.
+            //   문서 통짜 비교로는 무엇이 지워졌는지 알 수 없다 → 줄 단위로 뺄셈한다.
+            //   한 줄 고침 = 옛 줄 삭제 + 새 줄 추가로 잡힌다(그 편이 이력이 읽기 쉽다).
+            syncRecordsAfterEdit(date, state.logLoadedContent || '', content)
+                .catch(e => console.error('records 수정 동기화 실패(일지 저장은 정상):', e));
             uiAlert('수정 내용이 저장되었습니다.');
         } else {
             await aptCol("workLogs").add(logDataObj);
@@ -146,6 +153,31 @@ function editLogFromList(dateStr) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+// 줄 나누기. records.js 의 normLine 과 같은 자여야 한다(글머리 '- ' 포함).
+const logLines = (c) => String(c || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+
+// 하루치 content 가 통째로 덮인 뒤, 줄 단위로 무엇이 빠지고 무엇이 늘었는지 대조해
+// records 를 따라가게 한다. ★중복 줄까지 세려고 배열에서 하나씩 소진한다 —
+//   Set 으로 하면 같은 문장이 두 줄 있다가 한 줄만 지워진 경우를 놓친다.
+async function syncRecordsAfterEdit(date, before, after) {
+    const strip = (l) => l.replace(/^[-·•*]\s*/, '');
+    const now = logLines(after).map(strip);
+    const removed = [];
+    for (const l of logLines(before).map(strip)) {
+        const i = now.indexOf(l);
+        if (i >= 0) now.splice(i, 1); else removed.push(l);
+    }
+    // now 에 남은 것 = 새로 생긴 줄
+    for (const line of removed) {
+        await softDeleteRecords({ date, text: line, reason: '업무 기록 수정 — 줄 삭제', kind: '일지' });
+    }
+    if (now.length) {
+        await dualWriteRecords(now.map((line) => buildRecord({
+            date, rawText: line, text: line, kind: '일지', aiStatus: 'none', source: 'worklog',
+        })));
+    }
+}
+
 function deleteLogEntry(id) {
     uiConfirm(`해당 업무 기록을 완전히 삭제하시겠습니까?`, async () => {
         showLoading('삭제 중...');
@@ -154,6 +186,12 @@ function deleteLogEntry(id) {
             const gone = (state.logsData || []).find(l => l.id === id);
             if (gone) logChange(`workLogs/${id}`, gone.content || '', '', { date: gone.date || '', kind: '일지', op: 'delete' });
             await aptCol("workLogs").doc(id).delete();
+            // ★P0-4: 그날 줄에 대응하는 record 도 전부 닫는다(실제 delete 아님).
+            //   legacy 문서는 예전처럼 그대로 지운다 — 화면 동작은 바꾸지 않는다.
+            if (gone) for (const line of logLines(gone.content)) {
+                softDeleteRecords({ date: gone.date || '', text: line, reason: '원본 일지 문서 삭제', kind: '일지' })
+                    .catch(e => console.error('records 삭제 동기화 실패:', e));
+            }
             checkExistingLog();
             refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
         } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); } finally { hideLoading(); }

@@ -238,6 +238,8 @@ registerActions({
     editTodayDraftItem: (el) => today.editTodayDraftItem(el),
     commitTodayDraftItem: () => today.commitTodayDraftItem(),
     resolveTodayComplaint: (el) => today.resolveTodayComplaint(el),
+    keepUnsortedRecord: (el) => today.keepUnsortedRecord(el),   // P0-6 정리 안 된 기록 → 일지로
+    dropUnsortedRecord: (el) => today.dropUnsortedRecord(el),   // P0-6 정리 안 된 기록 → 버림
     editSavedItem: (el) => today.editSavedItem(el),
     deleteSavedItem: (el) => today.deleteSavedItem(el),
     toggleComplaintStatus: (el) => today.toggleComplaintStatus(el),

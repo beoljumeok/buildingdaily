@@ -4551,6 +4551,12 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     word-break: keep-all; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
+/* ★'정리 안 된 기록'만 두 줄 자르기를 푼다. 여기 줄은 다듬어진 요약이 아니라
+   소장이 친 원문이라, 뒤가 잘리면 '일지로'와 '지우기' 중 무엇을 누를지 판단이 안 된다.
+   다른 섹션은 제목이 이미 짧아 두 줄 제한이 맞다 — 이 섹션만 예외다. */
+.tdy-sec-raw .tdy-r-t { -webkit-line-clamp: unset; display: block; }
+.tdy-sec-raw .tdy-r-t { font-weight: 600; }   /* 원문은 제목이 아니라 문장이다 */
+
 /* 오른쪽 상태 — '5개월간 6건'·'D-12'가 그 줄의 결론이다. 노안 대비 13px 유지 */
 .tdy-r-m { flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--ds-text-sub); line-height: 21.75px; }
 
@@ -4571,6 +4577,16 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     font-family: inherit; cursor: pointer; transition: all .15s;
 }
 .tdy-r-done:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-bg); }
+/* '정리 안 된 기록'의 두 번째 버튼(지우기). 같은 크기·같은 자리에 두되 색만 낮춘다 —
+   ★파괴 쪽이 더 눈에 띄면 잘못 눌린다. 강조는 '일지로'(건지는 쪽)가 가져간다. */
+.tdy-r-drop {
+    flex-shrink: 0; align-self: flex-start; margin-left: 6px;
+    min-height: 34px; padding: 0 12px;
+    background: transparent; border: 1.5px solid transparent; border-radius: var(--ds-radius-input);
+    font-size: 13px; font-weight: 700; color: var(--text-sub);
+    font-family: inherit; cursor: pointer; transition: all .15s;
+}
+.tdy-r-drop:hover { border-color: var(--danger); color: var(--danger); }
 .tdy-r-m.urgent { color: var(--danger); font-weight: 800; }
 .tdy-more {
     padding: 8px 2px 0;
