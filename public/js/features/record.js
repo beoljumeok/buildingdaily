@@ -34,6 +34,13 @@ function setRecordDate(dateStr, opts = {}) {
     if (dateEl) dateEl.textContent = `${y}년 ${m}월 ${d}일`;
     if (wkEl) wkEl.textContent = WEEKDAYS[dt.getDay()];
     if (miniEl) miniEl.textContent = `${m}월 ${d}일`;
+    // ★① 날짜가 바뀌면 편집 대상을 **먼저** 끊는다 (사건 B, 2026-08-27).
+    //   logDate 는 이 줄에서 즉시 바뀌는데 editingLogId 는 아래 checkExistingLog() 의
+    //   서버 왕복이 끝나야 갱신된다. 그 사이에 저장하면 **옛 날짜 문서를 덮어쓴다** —
+    //   실제로 8/26 일지 6줄이 그렇게 사라졌다. 끊어 두면 최악이라도 새 문서가 하나
+    //   생길 뿐이고, checkExistingLog() 가 곧 올바른 문서로 다시 채운다.
+    //   ★같은 날짜면 끊지 않는다. 공연히 끊으면 같은 날에 문서가 둘 생긴다.
+    if (state.logLoadedDate && state.logLoadedDate !== state.recordDate) state.editingLogId = null;
     if (logDateInput) logDateInput.value = state.recordDate;
     if (complaintDateInput) complaintDateInput.value = state.recordDate;
     if (!opts.skipLogLoad && typeof window.checkExistingLog === 'function') {

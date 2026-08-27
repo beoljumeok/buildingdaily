@@ -75,6 +75,10 @@ console.log('\n══════ P0-4·5·6 검사 ══════\n');
     } else {
         const removed = []; const added = [];
         const harness = `
+            // ★syncRecordsAfterEdit 는 state.logLoadedDate 로 '기준선이 어느 날짜에서 왔나'를 본다
+            //   (사건 B, 2026-08-27). 여기서는 같은 날짜를 넣어 **줄 대조 자체**만 잰다 —
+            //   날짜 어긋남 쪽은 scripts/check-log-edit-date.mjs 가 따로 맡는다.
+            const state = { logLoadedDate: '2026-08-27' };
             const logLines = ${cut(WORKLOG, linesNode)};
             const softDeleteRecords = async ({ text }) => { REM.push(text); };
             const dualWriteRecords = async (list) => { list.forEach(r => ADD.push(r.text)); };

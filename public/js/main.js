@@ -436,7 +436,11 @@ function bindStaticEvents() {
     bind('maintBeforePhotos', 'change', (event) => dash.handleMaintPhotoFiles(event.currentTarget, 'before'));
     bind('maintAfterPhotos', 'change', (event) => dash.handleMaintPhotoFiles(event.currentTarget, 'after'));
     bind('maintCompany', 'input', () => dash.renderMaintVendorHistory());
-    bind('logDate', 'change', () => wl.checkExistingLog());
+    // ★④ 여기 있던 bind('logDate','change', checkExistingLog) 를 지웠다 (2026-08-27).
+    //   logDate 는 <input type="hidden"> 이라 change 가 **영원히 발화하지 않는다** —
+    //   방어선이 아닌데 방어선처럼 보여서 사건 B 를 더 오래 못 찾게 만들었다.
+    //   실제 갱신 경로는 record.js setRecordDate() 와 worklog.js editLogFromList() 가
+    //   checkExistingLog() 를 직접 부르는 것이다.
     // 표준일지 ④ 지시·전달 — 포커스 뗄 때만 저장(타이핑마다 쓰면 Firestore 쓰기 폭주)
     bind('stdlogDirective', 'blur', (event) => stdlog.saveStdLogDirective(event.currentTarget));
     bind('stdlogJump', 'change', (event) => { if (event.currentTarget.value) stdlog.onStdLogTabEnter(event.currentTarget.value); });

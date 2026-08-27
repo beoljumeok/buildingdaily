@@ -45,6 +45,10 @@ async function checkExistingLog() {
     }
     // S1: 서버에서 마지막으로 불러온 내용 스냅샷 — 진입 새로고침·저장 가드가 "사용자가 손댔는지" 판단 기준
     state.logLoadedContent = document.getElementById('logContent').value;
+    // ★editingLogId · logLoadedContent · logLoadedDate 는 **한 세트**다 (§9).
+    //   어느 날짜 문서를 잡고 있는지를 남겨 둬야 폼 날짜와 어긋난 것을 알 수 있다.
+    //   이게 없으면 날짜만 바뀐 채 옛 문서를 덮어쓴다(사건 B, 2026-08-27).
+    state.logLoadedDate = date;
     // 하이픈 오버레이 동기화
     if (typeof window.updateHyphenOverlay === 'function') window.updateHyphenOverlay();
 }
@@ -69,9 +73,23 @@ async function saveWorkLog() {
     // S1: 저장 직전 서버본 대조 — 이 화면을 연 뒤 '오늘 적기'가 같은 날짜에 줄을 추가했으면
     // 그대로 덮어쓰지 않는다. 뒤에 덧붙이기만 한 편집이면 서버본+덧붙임으로 자동 합침(유실 0),
     // 그 외 편집이면 묻고 최신본을 다시 불러온다.
+    // ★② 편집 대상이 **다른 날짜의 문서**면 절대 덮어쓰지 않는다 (사건 B, 2026-08-27).
+    //   ①이 실패하거나 비동기 타이밍이 꼬여도 여기서 막힌다. 추가 왕복은 없다 —
+    //   아래 S1 가드가 어차피 읽는 그 문서에서 필드 하나를 더 볼 뿐이다.
+    //   막는 방식은 '거절'이 아니라 **신규 저장으로 강등**이다. 최악이라도 같은 날짜에
+    //   문서가 둘 생길 뿐, 남의 날짜 하루치를 지우지 않는다 — 안전한 쪽의 실패다.
+    let cur = null;
     if (state.editingLogId) {
+        try { cur = await aptCol("workLogs").doc(state.editingLogId).get(); }
+        catch (e) { console.error('일지 저장 전 조회 실패(저장은 계속):', e); }
+        if (cur && cur.exists && cur.data().date !== date) {
+            console.warn('편집 대상이 폼 날짜와 어긋나 신규 저장으로 강등:', cur.data().date, '!=', date);
+            state.editingLogId = null;
+            state.logLoadedContent = '';   // 옛 날짜 내용을 기준선으로 쓰지 않는다
+        }
+    }
+    if (state.editingLogId && cur) {
         try {
-            const cur = await aptCol("workLogs").doc(state.editingLogId).get();
             const serverContent = cur.exists ? (cur.data().content || '') : '';
             const loaded = state.logLoadedContent || '';
             if (serverContent !== loaded && serverContent !== content) {
@@ -160,6 +178,16 @@ const logLines = (c) => String(c || '').split(/\r?\n/).map(s => s.trim()).filter
 // records 를 따라가게 한다. ★중복 줄까지 세려고 배열에서 하나씩 소진한다 —
 //   Set 으로 하면 같은 문장이 두 줄 있다가 한 줄만 지워진 경우를 놓친다.
 async function syncRecordsAfterEdit(date, before, after) {
+    // ★③ before 가 **어느 날짜에서 온 내용인지** 확인한다 (사건 B, 2026-08-27).
+    //   로드 당시 날짜와 폼 날짜가 다르면 before 는 다른 날의 내용이다. 그대로 대조하면
+    //   그 날의 멀쩡한 record 를 '지워진 줄'로 오인해 닫는다 — 실제로 8/26 줄을 지우면서
+    //   8/27 의 같은 문장 record 를 닫았다. 덮어쓰기 방어가 아니라 **증빙 오폐기 방어**다.
+    //   ★닫힌 record 는 되돌리기 어렵고, 안 닫힌 record 는 P0-9 대조가 '고아'로 잡아 준다.
+    //   그래서 애매하면 **아무것도 안 하는 쪽**으로 실패한다.
+    if (state.logLoadedDate && state.logLoadedDate !== date) {
+        console.warn('records 동기화 건너뜀 — 로드 날짜와 폼 날짜가 다르다:', state.logLoadedDate, '!=', date);
+        return;
+    }
     const strip = (l) => l.replace(/^[-·•*]\s*/, '');
     const now = logLines(after).map(strip);
     const removed = [];
