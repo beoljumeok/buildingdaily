@@ -1,6 +1,6 @@
 import { state } from '../store.js';
 import { db, auth, storage } from '../api/firebase.js';
-import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
+import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, loadExcelLib } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
@@ -30,7 +30,17 @@ async function downloadExcel() {
     if(sortedLogs.length === 0) { uiAlert('해당 월에 저장된 일지가 없습니다.'); return; }
     
     showLoading('엑셀 파일 생성 중...');
-    
+
+    // ExcelJS·FileSaver 는 이제 여기서 받는다(§부팅 지연 제거). 못 받으면 오버레이를 걷고 알린다 —
+    // 안 걷으면 화면이 잠긴 채로 남는다.
+    try {
+        await loadExcelLib();
+    } catch (e) {
+        hideLoading();
+        uiAlert(e.message);
+        return;
+    }
+
     const yearStr = month.split('-')[0];
     const monthStr = month.split('-')[1];
 

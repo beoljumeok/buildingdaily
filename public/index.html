@@ -39,8 +39,14 @@
          동적 서브셋은 화면에 실제 쓰인 글자 범위만 받아 292KB.
          ★패밀리 이름이 'Pretendard Variable' 이라 styles.css 의 font-family 와 한 쌍으로 움직인다 —
          한쪽만 고치면 폰트가 조용히 안 받아지고 맑은 고딕으로 떨어진다(바이트만 보면 절감처럼 보인다). -->
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <!-- ★자체 호스팅 (2026-08-28). 예전엔 cdn.jsdelivr.net 에서 받았는데,
+         스타일시트가 스크립트 실행을, 폰트 파일이 window.load 를 막아 부팅을 지연시켰다.
+         실측: jsdelivr 만 15초 늦추면 window.load 1.3초 → 30.6초.
+         파일은 public/fonts/pretendard/ 에 92개(2.9MB) — unicode-range 로 나뉘어 있어
+         실제로는 화면에 쓰인 글자에 해당하는 것만(약 220KB) 내려온다.
+         ★패밀리 이름 'Pretendard Variable' 은 styles.css 의 font-family 와 한 쌍이다(§9).
+           파일명에 'pretendardvariable-dynamic-subset' 을 유지해야 check-font-swap.mjs 가 통과한다. -->
+    <link rel="stylesheet" href="fonts/pretendard/pretendardvariable-dynamic-subset.min.css" />
     
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
@@ -48,13 +54,11 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-storage-compat.js"></script>
     
-    <!-- 외부 라이브러리 -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
-    <script>
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
-    </script>
+    <!-- 외부 라이브러리 (exceljs · FileSaver · pdf.js) 는 여기서 동기로 받지 않는다.
+         셋 다 첫 화면에서 안 쓰이는데 <head> 동기 <script> 라 HTML 파싱을 막고 있었다 —
+         실측(콜드 · 느린 3G) window.load 20,497ms → 14,777ms. 쓰는 순간 받는다:
+         utils/dom.js 의 loadExcelLib() / loadPdfLib(). workerSrc 설정도 그 안으로 옮겼다
+         (여기 인라인으로 두면 pdfjsLib 보다 먼저 돌아 죽는다). 되돌리지 말 것. -->
 
     <!-- 설정 및 스타일 -->
     <script src="config.js"></script>

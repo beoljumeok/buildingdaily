@@ -386,14 +386,11 @@ body {
     border: 1.5px solid var(--border); border-radius: var(--ds-radius-lg);
     font-size: 15px; font-family: inherit; color: #0F172A;
     background: white; outline: none; transition: all 0.18s; font-weight: 600;
-    /* type=text + CSS 마스킹: Chrome 유출 비밀번호 경고 회피용
-       (브라우저 자동완성/저장 기능은 포기) */
-    -webkit-text-security: disc;
-    text-security: disc;
-}
-.lp-pw-input.show-text {
-    -webkit-text-security: none;
-    text-security: none;
+    /* 가림 처리는 input[type=password] 의 native 동작에 위임 (auth.js loginToggleEye 가 type 전환).
+       ★2026-08-27 복원 — f6e23ec(2026-04-28)가 넣었던 CSS 마스킹을 걷었다. 그 우회는 여기에
+       "브라우저 자동완성/저장 기능은 포기"라고 스스로 적어 뒀고, 그 포기가 소장의 매일
+       손입력 → 자동 로그인 → 2026-08-27 세션 사고로 이어졌다.
+       .show-text 규칙도 같이 걷는다 — 눈 버튼은 다시 input.type 을 바꾼다. */
 }
 .lp-pw-input:focus {
     border-color: var(--primary); background: white;
@@ -4797,3 +4794,45 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
    브라우저 비밀번호 관리자가 '이 비번이 누구 것인지' 알아보려면 username 필드가 있어야 한다.
    한 오리진(buildingdaily-app.web.app)에 계정이 3개라 이게 없으면 자동완성이 엉킨다.
    회색 배경 = 편집 대상이 아니라는 신호. 타이핑은 시키지 않는다. */
+/* ★특이도 함정: styles.css:875 의 전역 `input[type="text"], ...` 는 (0,1,1) 이라
+   클래스 하나(0,1,0)로는 못 이긴다. `.lp-user-input` 으로 적었더니 padding·border-radius
+   ·color·background·font-size 가 **전부 조용히 무시됐다**(2026-08-27 실측 — 읽기전용 칸이
+   일반 입력칸과 똑같이 보였다). 그래서 `input.lp-user-input` 으로 (0,1,1) 을 맞춘다.
+   같은 특이도면 뒤에 오는 쪽이 이기고, 이 규칙은 파일 끝에 있다.
+   ★font-size 는 일부러 안 적는다 — 전역 16px 을 그대로 쓴다. 그보다 작게 두면 iOS 가
+   포커스 때 화면을 확대하고, 실사용자가 5060 이라 크기는 클수록 낫다. */
+input.lp-user-input {
+    margin-top: 14px;
+    border-radius: var(--ds-radius-lg);   /* .lp-pw-input 과 같은 모양 */
+    background: #F8FAFC;                  /* 편집 대상이 아니라는 신호 */
+    color: var(--text-muted);
+    font-weight: 600;
+    cursor: default;
+    text-overflow: ellipsis;
+}
+
+/* ============================================
+   641~900px — 햄버거와 상단바를 한 줄로
+   ============================================
+   이 구간에만 나던 문제(2026-08-28 실사용 신고): 스크롤을 내리면 상단바가 햄버거와
+   따로 노는 '떠 있는 카드'로 보였다. 원인 두 가지가 겹쳤다 —
+     ① .main-content 의 padding-top:72px(햄버거 자리 확보, 1851행) 때문에 sticky 의
+        고정 기준이 패딩 박스가 되어, top:0 인데도 실제로는 y=81 에 멈췄다(실측).
+        햄버거는 y=16~60 이라 그 아래로 21px 떨어져 앉는다.
+     ② 좌우도 .main-content 의 20px(1294행)만큼 들어가 전폭이 아니었다.
+        ≤640px 에만 있는 margin:0 -14px(3503행)가 이 구간엔 없다.
+   고침: 위 패딩을 걷어 sticky 가 y=0 에 붙게 하고, 상단바가 햄버거를 왼쪽 패딩으로 품는다.
+   ★≤640px 은 햄버거를 숨기고 모바일 탭바를 쓰므로 건드리지 않는다(min-width:641px).
+     >900px 은 사이드바가 상시 노출이라 역시 무관하다.
+   ★햄버거는 .main-content 밖의 fixed 라 글자확대 zoom(1.13/1.25)을 안 받는데
+     상단바는 안쪽이라 받는다 — 그래서 상단바 높이가 52 가 아니라 59(=52×1.13)로 그려진다.
+     세로 가운데를 zoom 배율마다 정확히 맞출 수는 없어, 기본값(large)에서 맞도록 7px 로 둔다. */
+@media (min-width: 641px) and (max-width: 900px) {
+    .main-content { padding-top: 0; }
+    .app-topbar {
+        margin: 0 -20px 14px;   /* .main-content 좌우 20px 상쇄 → 전폭 */
+        padding-left: 64px;     /* 햄버거(left 14 + 폭 44 = 58) 자리 + 여백 */
+        padding-right: 20px;
+    }
+    .hamburger-btn { top: 7px; left: 14px; }
+}

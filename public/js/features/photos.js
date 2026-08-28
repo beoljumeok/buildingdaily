@@ -1,6 +1,6 @@
 import { state } from '../store.js';
 import { db, auth, storage, aptStorageRef } from '../api/firebase.js';
-import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
+import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, loadPdfLib } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
@@ -92,6 +92,7 @@ async function addPhotos(input, type) {
     for (let file of filesArr) {
         try {
             if (file.type === 'application/pdf') {
+                await loadPdfLib();      // 쓰는 순간 받는다 (workerSrc 설정 포함)
                 const arrayBuffer = await file.arrayBuffer();
                 const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
                 

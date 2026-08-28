@@ -32,6 +32,10 @@ state.todayUnsorted = [];    // P0-6: 정리 안 된 기록(pending/failed/kind 
 state.todayInspection = null; // 6a 설비 점검 구조화 — "점검" 서술 시 [{facility,status,note}], 언급 안 된 설비는 미기재(추측 금지)
 state.todayInspectionSaved = null; // 저장된 오늘 설비 상태(세션 메모리) — 표준서식(6b)이 읽음
 state.todayBusy = false;     // 추출 or 저장 중
+state.todayBusyMsg = '';     // 진행 중 말풍선 문구 — 비면 '정리하는 중…'(기본)
+// 사진 업로드 대기 상한. Storage 업로드 + Firestore 쓰기라 records.js 의 8초보다 넉넉하다.
+// 짧게 잡으면 느린 회선에서 '아직 올라가는 중' 안내가 자주 떠 오히려 헷갈린다.
+const PHOTO_CAP_MS = 45000;
 state.todayComplaints = [];  // 미해결 민원
 state.todaySafety = [];      // 미완료 점검
 state.todayApprovalCount = 0;
@@ -213,7 +217,7 @@ function renderThread() {
             </div>
         </div>`);
     }
-    if (state.todayBusy) parts.push(html`<div class="tdy6-ai tdy6-thinking">정리하는 중…</div>`);
+    if (state.todayBusy) parts.push(html`<div class="tdy6-ai tdy6-thinking">${state.todayBusyMsg || '정리하는 중…'}</div>`);
     // 아직 아무것도 안 적은 화면은 '빈 화면'이 아니라 '적으라는 화면'이어야 한다(2026-08-22).
     // ★2026-08-06에 실사용자 요청으로 뺐던 자리다 — 그때 문제는 '몇 줄짜리 설명문'이었으므로
     //   한 줄만 둔다. 예시는 아래 추천 칩(todayChips)이 이미 맡고 있어 겹쳐 쓰지 않는다.
@@ -354,12 +358,40 @@ async function _sendTodayMsg() {
     // (현장에서 찍고 나서 글은 나중에 쓰는 흐름이 실제로 흔하다)
     if (!text) {
         if (!(state.currentTodayPhotos || []).length) return;
+        // ★사진만 보낼 때도 '무슨 일이 일어났는지'가 화면에 남아야 한다 (2026-08-28 실사용 신고).
+        //   예전엔 업로드 동안 아무 표시가 없었고, 끝나면 flushTodayPhotos 가 미리보기까지
+        //   비워서 화면에 흔적이 0이 됐다 — 소장 눈에는 "눌렀는데 아무 일도 안 일어남"이었다.
+        //   정작 workLogs 에는 정상 저장돼 '업무 기록에는 있는데 오늘 화면엔 없다'가 됐다.
+        //   ★PDF 특유의 문제가 아니다 — 사진만 붙여도 같다. PDF 는 변환이 느려 더 오래 멎어 보일 뿐이다.
+        //   전체 화면 오버레이 대신 이 화면의 기존 관용구(todayBusy 말풍선)를 쓴다 — 전송 버튼도 같이 잠긴다.
+        state.todayBusy = true;
+        state.todayBusyMsg = '사진을 올리는 중…';
+        renderThread();
         try {
-            const n = await flushTodayPhotos(getTodayStr());
-            if (n) uiToast(`사진 ${n}장을 오늘 일지에 붙였어요.`);
+            // ★천장을 씌운다 (§4.13). Storage 업로드와 Firestore 쓰기는 오프라인이면
+            //   거부하지 않고 **영원히 매달린다** — 그러면 위 '올리는 중…' 말풍선이 영영 안 걷히고
+            //   전송 버튼도 잠긴 채로 남는다(실측: 오프라인에서 안 돌아옴).
+            //   사진은 원본 PDF/이미지까지 변환해 올리므로 records.js 의 8초보다 넉넉히 잡는다.
+            const n = await withTimeout(flushTodayPhotos(getTodayStr()), PHOTO_CAP_MS, '__CAPPED__');
+            if (n) {
+                state.todayMsgs.push({ role: 'ai', content: `사진 ${n}장을 오늘 일지에 붙였어요.` });
+                uiToast(`사진 ${n}장을 오늘 일지에 붙였어요.`);
+            }
         } catch (e) {
             console.error('사진 저장 실패:', e);
-            uiToast('사진을 저장하지 못했어요. 다시 눌러 주세요.', 'error');
+            // ★'느린 것'과 '실패한 것'을 구별한다. 천장에 걸려도 쓰기는 취소되지 않아서,
+            //   느림을 실패로 말해 버리면 소장이 다시 눌러 **같은 사진이 두 벌** 붙는다.
+            //   그래서 천장일 때는 '다시 눌러라'가 아니라 '확인해 보라'고 말한다.
+            const capped = String(e && e.message) === '__CAPPED__';
+            const msg = capped
+                ? '사진이 아직 올라가는 중이에요. 업무 기록에서 확인하고, 없으면 다시 눌러 주세요.'
+                : '사진을 저장하지 못했어요. 사진은 그대로 두었으니 다시 눌러 주세요.';
+            state.todayMsgs.push({ role: 'ai', content: msg });
+            uiToast(msg, capped ? 'info' : 'error');
+        } finally {
+            state.todayBusy = false;
+            state.todayBusyMsg = '';
+            renderThread();
         }
         return;
     }

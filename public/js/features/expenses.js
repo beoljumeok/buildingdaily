@@ -1,6 +1,6 @@
 import { state } from '../store.js';
 import { db, auth, storage, aptCol, getAptName } from '../api/firebase.js';
-import { escHtml, html, nl2br, uiAlert, uiConfirm, uiToast, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
+import { escHtml, html, nl2br, uiAlert, uiConfirm, uiToast, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, loadPdfLib } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
@@ -18,6 +18,7 @@ async function addExpPhotos(input) {
     for (let file of Array.from(input.files)) {
         if (file.type === 'application/pdf') {
             // PDF를 이미지로 변환
+            await loadPdfLib();          // 쓰는 순간 받는다 (workerSrc 설정 포함)
             const arrayBuffer = await file.arrayBuffer();
             const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
             for (let i = 1; i <= pdf.numPages; i++) {

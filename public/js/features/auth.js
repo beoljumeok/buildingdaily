@@ -54,11 +54,14 @@ async function enterHqMode() {
 }
 
 // 로그인 화면 — 비밀번호 눈 토글
-// type=password 로 바꾸면 Chrome 유출 경고가 다시 뜨므로 CSS 클래스로만 마스킹 토글.
 function loginToggleEye(btn) {
     const input = btn.closest('.lp-pw-wrap').querySelector('.lp-pw-input');
-    const isShowing = input.classList.toggle('show-text');
-    btn.style.color = isShowing ? '#3B82F6' : '#CBD5E1';
+    // ★2026-08-27 복원 — f6e23ec 이전 동작(input.type 전환)으로 되돌렸다.
+    //   CSS 의 -webkit-text-security 를 걷었으므로 클래스 토글로는 더 이상 가려지지 않는다.
+    //   이 둘은 한 쌍이다: 한쪽만 되돌리면 눈 버튼이 조용히 죽거나 비번이 노출된다.
+    const isShowing = input.type === 'text';
+    input.type = isShowing ? 'password' : 'text';
+    btn.style.color = isShowing ? '#CBD5E1' : '#3B82F6';
 }
 
 // ── 비밀번호 변경 ────────────────────────────────────────────
@@ -69,13 +72,15 @@ function loginToggleEye(btn) {
 const PW_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
 
 // 로그인 화면과 같은 구조(type=text + CSS 마스킹 + 눈 토글) — type=password의 Chrome 유출 경고 회피
-function pwField(id, label) {
+// ★2026-08-27: type="text" 였다. styles.css 의 `-webkit-text-security` 로 가리고 있었는데
+//   그 마스킹을 걷으면서(§4.17 복원) **이 칸들이 평문으로 보이게 됐다.** 로그인 칸만 고치고
+//   같은 클래스를 쓰는 여기를 놓친 것이다 — §9 '한 쌍' 목록에 적힌 그 함정에 실제로 걸렸다.
+//   이제 native type=password 로 가린다. 눈 버튼은 loginToggleEye 가 type 을 바꾼다.
+function pwField(id, label, ac = 'new-password') {
     return html`
-        <div style="font-size:14px; font-weight:600; color: var(--text-muted); margin:0 0 5px;">${label}</div>
-        <div class="lp-pw-wrap">
-            <input class="lp-pw-input" type="text" id="${id}"
-                   autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-                   data-lpignore="true" data-form-type="other">
+        <div style="font-size:14px; font-weight:600; color: var(--text-muted); margin:0 0 7px;">${label}</div>
+        <div class="lp-pw-wrap" style="margin-bottom:18px;">   <!-- 칸 사이를 벌린다: 라벨↔자기 칸 7px 대비 2.6배라 어느 라벨이 어느 칸의 것인지 한눈에 갈린다 -->
+            <input class="lp-pw-input" type="password" id="${id}" autocomplete="${ac}">
             <button class="lp-pw-toggle" type="button" data-action="loginToggleEye" aria-label="비밀번호 보기" title="비밀번호 보기">${html.raw(PW_EYE)}</button>
         </div>`;
 }
@@ -126,7 +131,7 @@ function openPwChange() {
     document.getElementById('uiModalMsg').innerHTML = html`
         <div style="font-size:19px; font-weight:800; margin-bottom:16px;">비밀번호 변경</div>
         <div style="font-weight:500; text-align:left;">
-            ${pwField('pwCur', '지금 비밀번호')}
+            ${pwField('pwCur', '지금 비밀번호', 'current-password')}
             ${pwField('pwNew', '새 비밀번호 (6자 이상)')}
             ${pwField('pwNew2', '새 비밀번호 다시 입력')}
             <p id="pwErr" style="display:none; color:#EF4444; font-size:14px; font-weight:700; margin:2px 0 0;"></p>
@@ -159,6 +164,12 @@ const CLEAR_PW_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/cl
 // updatePassword 가 requires-recent-login 을 낼 때만 켜서 칸을 하나 더 붙인다.
 let forcedNeedCur = false;
 
+// ★문구는 '첫 사용'과 '보안 변경'을 구분하지 않는다 (2026-08-27).
+//   mustChangePw 는 두 경우에 같은 플래그라, 구분하려면 이유를 claims 로 실어 보내고
+//   여기서 읽어야 한다. 그 배선을 더하는 대신 **양쪽 모두에 참인 문구**로 바꿨다 —
+//   옛 문구 '처음 쓰시는 계정입니다'는 5개월 쓰신 관리단에게 사실이 아니었다.
+//   'pwCur' 라벨의 '(문자로 받으신 것)'도 같은 이유로 '(방금 로그인에 쓰신 것)'으로 바꿨다.
+//   계정별로 다른 말을 해야 할 이유가 생기면 그때 claims 에 reason 을 싣는다.
 function openForcedPwChange() {
     // ★기본 화면에는 '지금 비밀번호' 칸이 없다 (2026-08-19 실사용자 실패로 제거).
     //   제목도 안내문도 "새로 정해 주세요"인데 첫 칸만 옛 비밀번호를 요구하면 거기에
@@ -169,19 +180,19 @@ function openForcedPwChange() {
     //   칸을 붙이고 **왜 묻는지 함께 말한다**. 처음부터 묻는 것과 다르다.
     const who = (auth.currentUser && auth.currentUser.email) || '';
     document.getElementById('uiModalMsg').innerHTML = html`
-        <div style="font-size:19px; font-weight:800; margin-bottom:6px;">비밀번호를 새로 정해 주세요</div>
-        <div style="font-size:14px; color: var(--text-muted); margin-bottom:16px; line-height:1.6;">
-            처음 쓰시는 계정입니다. 비밀번호를 새로 정하고 시작해 주세요.
+        <div style="font-size:20px; font-weight:800; margin-bottom:10px; line-height:1.45;">비밀번호를 변경해 주세요.</div>
+        <div style="font-size:15px; color: var(--text-muted); margin-bottom:20px; line-height:1.65;">
+            새 비밀번호를 설정해 주세요.
         </div>
-        ${who ? html`<div style="font-size:13px; color:#475569; background:#F1F5F9; border-radius: var(--ds-radius-input);
-                                 padding:8px 12px; margin-bottom:14px; text-align:left; font-weight:600;">${who}</div>` : ''}
+        ${who ? html`<div style="font-size:14px; color:#475569; background:#F1F5F9; border-radius: var(--ds-radius-input);
+                                 padding:10px 14px; margin-bottom:18px; text-align:left; font-weight:600;">${who}</div>` : ''}
         <div style="font-weight:500; text-align:left;">
             ${forcedNeedCur ? html`
-                <div style="font-size:13px; color:#B45309; background:#FEF3C7; border-radius: var(--ds-radius-input);
-                            padding:9px 12px; margin-bottom:10px; line-height:1.55;">
+                <div style="font-size:14px; color:#B45309; background:#FEF3C7; border-radius: var(--ds-radius-input);
+                            padding:11px 14px; margin-bottom:14px; line-height:1.6;">
                     시간이 조금 지나서, 지금 쓰고 계신 비밀번호를 한 번만 더 확인할게요.
                 </div>
-                ${pwField('pwCur', '지금 쓰고 계신 비밀번호 (문자로 받으신 것)')}` : ''}
+                ${pwField('pwCur', '지금 쓰고 계신 비밀번호 (방금 로그인에 쓰신 것)', 'current-password')}` : ''}
             ${pwField('pwNew', '새 비밀번호 (6자 이상)')}
             ${pwField('pwNew2', '새 비밀번호 다시 입력')}
             <!-- 이름 — 공문 기안자란에 들어간다. 여기서 한 번 받아 두면 소장이 공문마다 안 쳐도 된다.
@@ -288,10 +299,13 @@ async function doPwChange(forced) {
         }
         hideLoading();
         closeModal();
-        // 옛 비번은 이 시점에 죽어 '새로 로그인'은 막힌다. 다만 남이 **이미 열어둔** 화면은
-        // 자동 로그인(initAuthWatch) 때문에 세션이 계속 갱신될 수 있어, 1시간 안에 끊긴다고
-        // 단정하면 거짓이 된다. 확실히 끊으려면 그 기기에서 로그아웃해야 한다고 안내한다.
-        uiAlert('비밀번호가 바뀌었습니다.<br><span style="color:var(--text-sub); font-size:13px;">다른 기기에 열어둔 화면이 있으면 그 기기에서 로그아웃해 주세요.</span>');
+        // ★2026-08-27 실측으로 문구를 고쳤다. 여기엔 '세션이 계속 갱신될 수 있어 1시간 안에
+        //   끊긴다고 단정하면 거짓'이라고 적혀 있었는데, 사실이 아니다 — updatePassword 는
+        //   validSince 를 올리고 그 전에 발급된 refresh token 은 TOKEN_EXPIRED 로 거부된다
+        //   (일회용 계정으로 직접 확인). 바로 위 71행 주석이 처음부터 맞게 적고 있었다.
+        //   그러니 '그 기기에서 로그아웃하라'고 시킬 필요가 없다. 다만 즉시는 아니다 —
+        //   이미 발급된 ID 토큰이 만료될 때까지 최대 1시간은 그 화면이 살아 있다.
+        uiAlert('비밀번호가 바뀌었습니다.<br><span style="color:var(--text-sub); font-size:13px;">다른 기기에 열어둔 화면이 있으면 한 시간 안에 로그아웃됩니다.</span>');
     } catch (error) {
         hideLoading();
         // ★세션이 오래돼 거절당한 경우 — 로그아웃시키지 않는다. 칸을 하나 붙여 이어서 하게 한다.

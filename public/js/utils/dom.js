@@ -239,4 +239,46 @@ function showSkeleton(containerId, count = 3) {
     el.innerHTML = card.repeat(count);
 }
 
-export { escHtml, html, nl2br, mdLite, changeTab, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, showSkeleton, uiToast, toggleSidebar };
+// ── 외부 라이브러리 지연 로딩 (2026-08-28) ──────────────────────────
+// 왜: exceljs · FileSaver · pdf.js 가 index.html <head> 에 동기 <script> 로 박혀 있었다.
+//   셋 다 첫 화면(로그인 · '오늘')에서는 한 번도 안 쓰이는데 HTML 파싱을 막아
+//   부팅 전체를 늦췄다. 실측(콜드 · 느린 3G): 이 셋을 임계 경로에서 빼면
+//   window.load 20,497ms → 14,777ms, 첫 페인트 11,536ms → 5,863ms.
+//   버튼을 누른 그 순간에 받는다 — 그때는 사용자가 어차피 결과를 기다리는 화면이다.
+// ★실패하면 지도에서 지운다. 한 번 못 받았다고 영영 못 쓰게 되면 안 된다(무중단 원칙 §4.11).
+const _libs = new Map();
+function loadScript(src) {
+    if (!_libs.has(src)) {
+        _libs.set(src, new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = src;
+            s.onload = () => resolve();
+            s.onerror = () => {
+                _libs.delete(src);
+                reject(new Error('필요한 기능을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.'));
+            };
+            document.head.appendChild(s);
+        }));
+    }
+    return _libs.get(src);
+}
+
+const LIB_CDN = 'https://cdnjs.cloudflare.com/ajax/libs';
+
+// ExcelJS 와 FileSaver 는 한 쌍으로만 쓰인다 — excel.js 가 만든 버퍼를 saveAs 가 저장한다.
+function loadExcelLib() {
+    return Promise.all([
+        loadScript(`${LIB_CDN}/exceljs/4.3.0/exceljs.min.js`),
+        loadScript(`${LIB_CDN}/FileSaver.js/2.0.5/FileSaver.min.js`),
+    ]);
+}
+
+// ★workerSrc 설정은 pdf.js 로딩과 한 쌍이다. 예전엔 index.html 의 인라인 <script> 가 했는데,
+//   지연 로딩으로 바꾸면 그 인라인이 pdfjsLib 보다 먼저 돌아 ReferenceError 로 죽는다.
+//   그래서 로더 안으로 옮겼다 — 둘을 다시 떼어 놓지 말 것.
+async function loadPdfLib() {
+    await loadScript(`${LIB_CDN}/pdf.js/2.16.105/pdf.min.js`);
+    pdfjsLib.GlobalWorkerOptions.workerSrc = `${LIB_CDN}/pdf.js/2.16.105/pdf.worker.min.js`;
+}
+
+export { escHtml, html, nl2br, mdLite, changeTab, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, showSkeleton, uiToast, toggleSidebar, loadScript, loadExcelLib, loadPdfLib };

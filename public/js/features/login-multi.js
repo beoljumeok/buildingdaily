@@ -138,12 +138,23 @@ function userCards(users) {
   </div>`;
 }
 
-// 비번 + 로그인 버튼 — 앱 기존 lp-pw-* 사용(좌측 자물쇠 아이콘 없음, 마스킹·눈토글 검증된 구조)
+// 계정(읽기전용) + 비번 + 로그인 버튼
+// ★2026-08-27 복원: f6e23ec(2026-04-28, '유출 경고 회피')가 넣었던 억제 속성 6개를 걷었다.
+//   type=text·autocomplete=off·data-lpignore·data-form-type 이 브라우저 비밀번호 관리자를
+//   통째로 막고 있었고, 그래서 소장이 매일 손으로 쳤고, 그 불편이 자동 로그인을 낳았다.
+//   ★전제: 비밀번호가 유출 목록에 없는 값이어야 한다(scripts/set-password.mjs 로 확인).
+//   유출된 값 그대로 되돌리면 Chrome 경고만 다시 뜬다.
+// ★readonly 계정 칸을 두는 이유: 한 오리진에 계정이 3개인데 username 필드가 없으면
+//   브라우저가 '이 비번이 누구 것인지' 구분하지 못해 자동완성이 엉킨다. 타이핑은 안 시킨다 —
+//   카드로 고른 값을 그대로 보여줄 뿐이고, 덤으로 '지금 누구로 로그인하는지'가 화면에 남는다.
 function authBlock(labelIcon, btnLabel) {
   return html`
-    <div class="lp-pw-wrap" style="margin-top:14px;">
-      <input class="lp-pw-input" type="text" id="loginPass" placeholder="비밀번호 입력"
-             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">
+    <input class="lp-user-input" id="loginUser" type="text" readonly aria-label="로그인 계정"
+           value="${st.site && st.site.users[st.uidx] ? st.site.users[st.uidx].email : ''}"
+           autocomplete="username">
+    <div class="lp-pw-wrap" style="margin-top:10px;">
+      <input class="lp-pw-input" type="password" id="loginPass" placeholder="비밀번호 입력"
+             autocomplete="current-password">
       <button class="lp-pw-toggle" type="button" data-action="loginToggleEye" aria-label="비밀번호 보기" title="비밀번호 보기">${html.raw(SVG.eye)}</button>
     </div>
     <button class="lp-btn" data-action="doLogin">${html.raw(labelIcon)} ${btnLabel}</button>
@@ -268,6 +279,9 @@ export function loginPickUser(el) {
   const i = Number(el.dataset.idx);
   st.uidx = i;
   window._selectedLoginEmail = el.dataset.email || '';
+  // 계정 칸도 같이 갱신 — 여기선 전체 재렌더를 안 하므로 직접 써야 한다
+  const uEl = document.getElementById('loginUser');
+  if (uEl) uEl.value = el.dataset.email || '';
   // 선택 표시만 갱신 (전체 재렌더 시 비번 입력 내용이 날아가므로 클래스만 토글)
   document.querySelectorAll('#loginPanel .lp-card').forEach((c, ci) => c.classList.toggle('selected', ci === i));
   focusPass();
