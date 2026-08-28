@@ -73,6 +73,23 @@ exports.issueKakaoLinkCode = onRequest(
 );
 
 // ── 2) 카카오 스킬 서버(웹훅) ──────────────────────────────────
+// ★콜백(useCallback:true)은 **있으면 쓰고 없으면 지금처럼 돈다** (2026-08-28).
+//   분기 기준은 요청의 `userRequest.callbackUrl` 존재 여부 — 오픈빌더 콘솔에서 켜야 온다.
+//   이렇게 두는 이유:
+//     · 배포와 콘솔 설정의 순서가 풀린다. 코드를 먼저 올려도 아무것도 안 깨진다
+//     · 되돌리기가 콘솔에서 끄는 것으로 끝난다 — **롤백에 배포가 필요 없다**
+//     · 시뮬레이터는 콜백을 지원하지 않는다(카카오 공식) → 동기 경로로 떨어져 그대로 테스트된다
+//
+// ★왜 콜백인가: 콜드스타트가 5초 SLA 를 넘겨(실측 5.52s·6.45s) 저장은 됐는데 사용자에겐
+//   1001 타임아웃이 떴다. 콜백은 그 제한 자체를 없앤다. 응답 후에도 코드가 계속 도는 것은
+//   콜드·웜 모두 60초까지 실측했다 — docs/측정_CloudRun_응답후실행_20260827.md
+//
+// ★callbackUrl 은 **멱등성 키가 아니다.** 이 invocation 의 답장 채널 주소일 뿐이라
+//   사용자가 다시 보내면 새 요청·새 URL 이 된다. 1회용이 막는 건 '답장 중복'이지
+//   '기록 중복'이 아니다. 콜백의 중복 기여는 간접적이다 — 오류가 안 뜨니 재전송할 이유가 없어진다.
+const WAIT_TEXT = "적는 중이에요…";
+const CALLBACK_CAP_MS = 5000;   // 콜백 POST 자체의 천장. timeoutSeconds(10) 를 태우지 않게
+
 exports.kakaoSkill = onRequest(
   { invoker: "public", timeoutSeconds: 10, memory: "256MiB" },
   async (req, res) => {
@@ -82,56 +99,107 @@ exports.kakaoSkill = onRequest(
     const body = req.body || {};
     const utterance = String(body.userRequest?.utterance ?? "").trim();
     const botUserKey = String(body.userRequest?.user?.id ?? "").trim();
+    const callbackUrl = String(body.userRequest?.callbackUrl ?? "").trim();
 
     if (!botUserKey) return res.json(reply("사용자를 확인하지 못했어요."));
     if (!utterance) return res.json(reply("무엇을 적을까요? 오늘 하신 일을 한 줄로 보내 주세요."));
 
     const db = getFirestore();
 
-    try {
-      // 2-a) 6자리 숫자만 보냈으면 '연결' 시도로 본다
-      const onlyDigits = utterance.replace(/\D/g, "");
-      if (/^\d{6}$/.test(onlyDigits) && utterance.length <= 8) {
-        return res.json(reply(await linkAccount(db, onlyDigits, botUserKey)));
-      }
-
-      // 2-b) 그 밖의 말은 기록으로 본다 — 연결돼 있어야 한다
-      const linkRef = db.collection("kakaoLinks").doc(botUserKey);
-      const link = await linkRef.get();
-      if (!link.exists) {
-        return res.json(reply(
-          "아직 연결되지 않았어요.\n건물데일리 앱에서 '카톡 연결'을 눌러 6자리 숫자를 받은 뒤, 여기로 그 숫자만 보내 주세요."
-        ));
-      }
-      const { aptId } = link.data();
-
-      // 하루 상한 — 잘못된 자동화나 오작동이 기록을 뒤덮는 것을 막는다
-      const day = kstDay();
-      const cntRef = db.collection("kakaoUsage").doc(`${botUserKey}__${day}`);
-      const over = await db.runTransaction(async (tx) => {
-        const s = await tx.get(cntRef);
-        const n = (s.exists ? s.data().n : 0) || 0;
-        if (n >= DAILY_LINE_LIMIT) return true;
-        tx.set(cntRef, { n: n + 1, aptId, at: FieldValue.serverTimestamp() }, { merge: true });
-        return false;
-      });
-      if (over) return res.json(reply("오늘은 여기까지 적었어요. 나머지는 앱에서 이어서 적어 주세요."));
-
-      const line = utterance.slice(0, MAX_UTTERANCE).replace(/\s*\n\s*/g, " ");
-      await appendLine(db, aptId, day, line);
-      // ★workLogs **다음**이다. 기존 저장이 먼저고, 이건 그 옆에 붙어 도는 일이다.
-      await saveRecordsQuietly(db, aptId, day, line);
-      logger.info("kakao_line_saved", { aptId, len: line.length });
-
-      const cut = utterance.length > MAX_UTTERANCE ? "\n(너무 길어 앞부분만 적었어요)" : "";
-      return res.json(reply(`적었습니다.\n· ${line}${cut}`));
-    } catch (e) {
-      logger.error("kakao_skill_error", { err: String(e) });
-      // ★사용자에게 서버 오류 원문을 보이지 않는다(§4.13 과 같은 원칙)
-      return res.json(reply("지금은 저장하지 못했어요. 잠시 뒤 다시 보내 주세요."));
+    // 2-a) 6자리 숫자만 보냈으면 '연결' 시도로 본다.
+    //   ★연결은 콜백으로 넘기지 않는다 — 빠르고(트랜잭션 1회), "적는 중이에요…" 뒤에
+    //     "연결됐어요"가 오는 건 어색하다.
+    const onlyDigits = utterance.replace(/\D/g, "");
+    if (/^\d{6}$/.test(onlyDigits) && utterance.length <= 8) {
+      return res.json(reply(await safeLink(db, onlyDigits, botUserKey)));
     }
+
+    // 2-b) 콜백 안 켜짐 — 지금까지와 똑같이 동기로 처리한다
+    if (!callbackUrl) return res.json(reply(await safeHandle(db, botUserKey, utterance)));
+
+    // 2-c) 콜백 켜짐 — 먼저 답하고 그 다음에 일한다
+    res.json({ version: "2.0", useCallback: true, data: { text: WAIT_TEXT } });
+    // ★★이 아래에서 res 를 다시 만지지 않는다. 이미 보낸 응답에 또 쓰면 죽는다.
+    //   그리고 아래 둘은 **절대 throw 하지 않는다** — 여기서 던지면 unhandled rejection 이 되어
+    //   저장도 콜백도 안 된다. safeHandle·postCallback 이 편의가 아니라 구조인 이유다.
+    const text = await safeHandle(db, botUserKey, utterance);
+    await postCallback(callbackUrl, text);
   }
 );
+
+// 동기·콜백 두 경로가 **같은 코드**를 타게 하는 자리. 절대 throw 하지 않는다.
+//   ★두 경로가 갈리면 한쪽만 고쳐지는 사고가 난다(2026-08-27 editingLogId 가 그 모양이었다).
+async function safeHandle(db, botUserKey, utterance) {
+  try {
+    return await handleUtterance(db, botUserKey, utterance);
+  } catch (e) {
+    logger.error("kakao_skill_error", { err: String(e) });
+    // ★사용자에게 서버 오류 원문을 보이지 않는다(§4.13 과 같은 원칙)
+    return "지금은 저장하지 못했어요. 잠시 뒤 다시 보내 주세요.";
+  }
+}
+
+async function safeLink(db, code, botUserKey) {
+  try {
+    return await linkAccount(db, code, botUserKey);
+  } catch (e) {
+    logger.error("kakao_link_error", { err: String(e) });
+    return "연결하지 못했어요. 앱에서 6자리 숫자를 새로 받아 다시 보내 주세요.";
+  }
+}
+
+// 실제 일. 답장 문구를 **반환**한다 — 어떻게 보낼지는 호출부가 정한다(동기 res.json / 콜백 POST).
+async function handleUtterance(db, botUserKey, utterance) {
+  // 그 밖의 말은 기록으로 본다 — 연결돼 있어야 한다
+  const link = await db.collection("kakaoLinks").doc(botUserKey).get();
+  if (!link.exists) {
+    return "아직 연결되지 않았어요.\n건물데일리 앱에서 '카톡 연결'을 눌러 6자리 숫자를 받은 뒤, 여기로 그 숫자만 보내 주세요.";
+  }
+  const { aptId } = link.data();
+
+  // 하루 상한 — 잘못된 자동화나 오작동이 기록을 뒤덮는 것을 막는다
+  const day = kstDay();
+  const cntRef = db.collection("kakaoUsage").doc(`${botUserKey}__${day}`);
+  const over = await db.runTransaction(async (tx) => {
+    const s = await tx.get(cntRef);
+    const n = (s.exists ? s.data().n : 0) || 0;
+    if (n >= DAILY_LINE_LIMIT) return true;
+    tx.set(cntRef, { n: n + 1, aptId, at: FieldValue.serverTimestamp() }, { merge: true });
+    return false;
+  });
+  if (over) return "오늘은 여기까지 적었어요. 나머지는 앱에서 이어서 적어 주세요.";
+
+  const line = utterance.slice(0, MAX_UTTERANCE).replace(/\s*\n\s*/g, " ");
+  await appendLine(db, aptId, day, line);
+  // ★workLogs **다음**이다. 기존 저장이 먼저고, 이건 그 옆에 붙어 도는 일이다.
+  await saveRecordsQuietly(db, aptId, day, line);
+  logger.info("kakao_line_saved", { aptId, len: line.length });
+
+  const cut = utterance.length > MAX_UTTERANCE ? "\n(너무 길어 앞부분만 적었어요)" : "";
+  return `적었습니다.\n· ${line}${cut}`;
+}
+
+// 콜백 URL 로 최종 말풍선을 보낸다. **절대 throw 하지 않는다.**
+//   ★저장은 이미 끝났다. 여기서 실패해도 기록은 남는다 — 되돌리지 않는다(유실 방지 우선, §4.20).
+//   ★URL 은 1분·1회용이라 재시도는 한 번이면 족하다. 그 이상은 만료라 의미가 없다.
+//   형식은 스킬 응답 포맷과 같다 — reply() 를 그대로 쓴다.
+async function postCallback(url, text, doFetch = fetch, log = logger) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const r = await doFetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reply(text)),
+        signal: AbortSignal.timeout(CALLBACK_CAP_MS),
+      });
+      if (r && r.ok) return true;
+      log.error("kakao_callback_failed", { attempt, status: r && r.status });
+    } catch (e) {
+      log.error("kakao_callback_failed", { attempt, err: String(e) });
+    }
+  }
+  return false;
+}
 
 // 연결코드 검증 → botUserKey ↔ 현장 매핑 생성
 async function linkAccount(db, code, botUserKey) {

@@ -29,12 +29,15 @@ assert.strictEqual((src.match(/invoker: "public"/g) || []).length, 2,
 const skill = src.slice(src.indexOf('exports.kakaoSkill'));
 assert.ok(/kakaoLinks"\)\.doc\(botUserKey\)/.test(skill),
     '발화 처리에서 kakaoLinks 매핑을 조회하지 않는다');
-const linkIdx = skill.indexOf('const link = await linkRef.get()');
+const linkIdx = skill.indexOf('const link = await db.collection("kakaoLinks").doc(botUserKey).get()');
 const writeIdx = skill.indexOf('appendLine(');
 assert.ok(linkIdx >= 0 && writeIdx > linkIdx,
     '★매핑 확인보다 저장이 먼저다 — 연결 안 된 사람이 글을 남길 수 있다');
-assert.ok(/if \(!link\.exists\)[\s\S]{0,300}return res\.json/.test(skill),
-    '매핑이 없을 때 곧바로 되돌려보내지 않는다');
+// ★2026-08-28 콜백 전환으로 handleUtterance 가 res.json 대신 **문구를 반환**한다.
+//   성질은 그대로다: 매핑이 없으면 저장에 닿기 전에 되돌려보낸다.
+const unlinked = /if \(!link\.exists\) \{[\s\S]{0,300}?return "아직 연결되지 않았어요/.exec(skill);
+assert.ok(unlinked, '매핑이 없을 때 곧바로 되돌려보내지 않는다');
+assert.ok(skill.indexOf(unlinked[0]) < writeIdx, '★미연결 반환이 저장보다 뒤에 있다');
 
 // ── ③ 5초 SLA — AI를 부르지 않는다 ────────────────────────────
 //   카카오 스킬 타임아웃은 5초 고정인데 Gemini 추출은 실측 2~8초다.
@@ -86,18 +89,29 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
 //   카톡으로 적은 줄이 그 두 화면에서 조용히 사라진다 — 그래서 여기가 검사 대상이다.
 //   ★문자열 일치로 끝내지 않는다(운영 가이드 §8-4). 함수를 **원문에서 잘라 실제로 돌린다.**
 {
-    // 배선: workLogs 저장 **뒤**여야 한다. 기존 저장이 먼저다.
-    // ★핸들러 **본문만** 본다. 파일 끝까지 재면 아래쪽 함수 **정의**가 호출로 읽혀
-    //   호출을 통째로 지워도 검사가 초록이다(머테이션으로 실제로 뚫렸다).
+    // 배선: 저장은 handleUtterance 안에 있고, records 는 **workLogs 다음**이다.
+    // ★2026-08-28 콜백 전환으로 저장이 핸들러 본문에서 handleUtterance 로 옮겨졌다.
+    //   그래서 그 함수를 본다 — 핸들러 본문만 보면 이제 아무것도 없어 검사가 헛돈다.
+    const grabFn = (name) => {
+        const i = src.indexOf(`async function ${name}(`);
+        assert.ok(i >= 0, `${name} 을 못 찾았다 — 검사가 낡았다`);
+        const m = /\r?\n\}/.exec(src.slice(i));
+        return src.slice(i, i + m.index + m[0].length);
+    };
+    const hu = grabFn('handleUtterance').replace(/^[ \t]*\/\/.*$/gm, '');
+    const iLog = hu.indexOf('appendLine(');
+    const iRec = hu.indexOf('saveRecordsQuietly(');
+    assert.ok(iRec >= 0,
+        '★handleUtterance 가 saveRecordsQuietly 를 안 부른다 — 카톡 기록이 모아보기·습관 달력에서 사라진다');
+    assert.ok(iLog >= 0 && iRec > iLog,
+        '★records 쓰기가 workLogs 저장보다 먼저다 — 기존 저장이 우선이어야 한다');
+
+    // ★동기·콜백 두 경로가 **같은 코드**를 타야 한다. 갈리면 한쪽만 고쳐지는 사고가 난다.
     const body = skill.slice(0, skill.search(/\r?\n\);/));
     assert.ok(body.length > 200, '핸들러 본문을 못 잡았다 — 검사가 낡았다');
     const skillCode = body.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
-    const iLog = skillCode.indexOf('appendLine(');
-    const iRec = skillCode.indexOf('saveRecordsQuietly(');
-    assert.ok(iRec >= 0,
-        '★핸들러가 saveRecordsQuietly 를 안 부른다 — 카톡 기록이 모아보기·습관 달력에서 사라진다');
-    assert.ok(iLog >= 0 && iRec > iLog,
-        '★records 쓰기가 workLogs 저장보다 먼저다 — 기존 저장이 우선이어야 한다');
+    assert.strictEqual((skillCode.match(/safeHandle\(/g) || []).length, 2,
+        '★핸들러가 safeHandle 을 두 번(동기·콜백) 부르지 않는다 — 두 경로가 갈렸다');
 
     // SCHEMA 는 앱과 한 쌍이다. 한쪽만 올리면 두 경로의 문서가 서로 다른 스키마가 된다.
     const appSchema = /const SCHEMA = '([^']+)'/.exec(read('public/js/api/records.js'));
@@ -184,7 +198,82 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
     assert.strictEqual(logs[0]?.capped, true, '천장에 걸린 것을 진짜 실패와 구별해 남기지 않는다');
 }
 
-console.log('check-kakao OK — 배선 · 신원확인 선행 · AI 미호출(5초) · 응답형식 · 1회용 코드 · 상한 · 동일 스키마 · records dual-write');
+// ── ⑩ 콜백 구조 (useCallback:true, 2026-08-28) ────────────────
+//   콜드스타트가 5초 SLA 를 넘겨 1001 타임아웃이 뜨던 것을 콜백으로 없앴다.
+//   ★여기서 지켜야 하는 건 '순서'와 '절대 안 던진다' 둘이다 —
+//     응답을 먼저 보낸 뒤라 예외가 새면 저장도 콜백도 안 되고 되돌릴 길이 없다.
+{
+    const body = skill.slice(0, skill.search(/\r?\n\);/));
+    const bodyCode = body.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
+
+    // 분기: callbackUrl 이 있을 때만 콜백. 없으면 예전처럼 동기 — 콘솔 설정과 배포 순서를 푼다
+    assert.ok(/callbackUrl = String\(body\.userRequest\?\.callbackUrl/.test(bodyCode),
+        '★요청에서 callbackUrl 을 읽지 않는다 — 콜백으로 갈 수가 없다');
+    assert.ok(/if \(!callbackUrl\) return res\.json/.test(bodyCode),
+        '★callbackUrl 이 없을 때 동기로 떨어지는 길이 없다 — 콘솔을 끄면 되돌릴 수 없게 된다');
+
+    // 즉시 응답 형식 — template 을 넣으면 카카오가 콜백으로 안 본다
+    const imm = /res\.json\(\{[^}]*useCallback: true[\s\S]{0,120}?\}\);/.exec(bodyCode);
+    assert.ok(imm, '즉시 응답(useCallback:true)을 못 찾았다 — 검사가 낡았다');
+    assert.ok(!/template/.test(imm[0]),
+        '★useCallback 응답에 template 을 넣었다 — 카카오 규격 위반이라 콜백으로 처리되지 않는다');
+    assert.ok(/data: \{ text: WAIT_TEXT \}/.test(imm[0]), '대기 문구를 data.text 로 안 보낸다');
+
+    // ★대기 문구가 성공을 단정하면 안 된다 — 응답 뒤 죽으면 사용자는 이것만 보고 끝난다
+    const wait = /const WAIT_TEXT = "([^"]+)"/.exec(src);
+    assert.ok(wait, 'WAIT_TEXT 를 못 찾았다');
+    assert.ok(!/적었습니다|저장했|완료/.test(wait[1]),
+        `★대기 문구가 성공을 단정한다: "${wait[1]}" — 응답 뒤 죽으면 거짓말이 된다`);
+
+    // ★순서: 응답 → 저장 → 콜백. 저장이 콜백보다 먼저여야 콜백이 실패해도 기록이 남는다
+    const iRes = bodyCode.indexOf('useCallback: true');
+    const iHandle = bodyCode.indexOf('safeHandle(', iRes);
+    const iPost = bodyCode.indexOf('postCallback(', iRes);
+    assert.ok(iHandle > iRes, '★저장이 즉시 응답보다 먼저다 — 그러면 콜백을 쓰는 의미가 없다');
+    assert.ok(iPost > iHandle, '★콜백 전송이 저장보다 먼저다 — 실패하면 기록이 안 남는다');
+
+    // ★즉시 응답 뒤로 res 를 다시 만지지 않는다(이미 보낸 응답에 또 쓰면 죽는다)
+    assert.ok(!/res\./.test(bodyCode.slice(iRes + 20)),
+        '★즉시 응답 뒤에 res 를 또 만진다 — Cannot set headers after they are sent');
+
+    // ★safeHandle · postCallback 은 절대 throw 하지 않는다. 문자열이 아니라 **실제로 터뜨려** 본다.
+    const cutFn = (name) => {
+        const i = src.indexOf(`async function ${name}(`);
+        assert.ok(i >= 0, `${name} 을 못 찾았다 — 검사가 낡았다`);
+        const m = /\r?\n\}/.exec(src.slice(i));
+        return src.slice(i, i + m.index + m[0].length);
+    };
+    const logs = [];
+    const { safeHandle, postCallback } = new Function('logger', 'reply', 'CALLBACK_CAP_MS', 'handleUtterance', `
+        ${cutFn('safeHandle')}
+        ${cutFn('postCallback')}
+        return { safeHandle, postCallback };`)(
+        { error: (t, o) => logs.push({ t, ...o }) },
+        (text) => ({ version: '2.0', template: { outputs: [{ simpleText: { text } }] } }),
+        50,
+        async () => { throw new Error('boom'); });
+
+    const text = await safeHandle({}, 'k', '한 줄');
+    assert.ok(typeof text === 'string' && text.length > 0,
+        '★safeHandle 이 예외를 위로 던진다 — 응답 뒤라 저장도 콜백도 안 되고 되돌릴 길이 없다');
+    assert.ok(!/boom/.test(text), '오류 원문을 사용자 문구에 담는다');
+
+    logs.length = 0;
+    assert.strictEqual(await postCallback('https://x', 'y', async () => { throw new Error('net'); }), false,
+        '★postCallback 이 네트워크 오류를 위로 던지거나 성공으로 본다');
+    assert.strictEqual(logs.length, 2,
+        `★콜백 실패를 로그에 안 남긴다(재시도 포함 2건 기대, 실제 ${logs.length}) — 사후 조회가 안 된다`);
+
+    assert.strictEqual(await postCallback('https://x', 'y', async () => ({ ok: true })), true,
+        '정상 전송을 실패로 본다');
+
+    let n = 0;
+    await postCallback('https://x', 'y', async () => { n++; return { ok: false, status: 500 }; });
+    assert.strictEqual(n, 2,
+        `★재시도가 1회가 아니다(호출 ${n}회) — URL 이 1분·1회용이라 그 이상은 의미가 없다`);
+}
+
+console.log('check-kakao OK — 배선 · 신원확인 선행 · AI 미호출(5초) · 응답형식 · 1회용 코드 · 상한 · 동일 스키마 · records dual-write · 콜백 구조');
 
 // ── (선택) 실호출 ─────────────────────────────────────────────
 if (process.env.KAKAO_LIVE === '1') {
