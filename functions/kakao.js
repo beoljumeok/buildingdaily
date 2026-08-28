@@ -90,8 +90,26 @@ exports.issueKakaoLinkCode = onRequest(
 const WAIT_TEXT = "적는 중이에요…";
 const CALLBACK_CAP_MS = 5000;   // 콜백 POST 자체의 천장. timeoutSeconds(10) 를 태우지 않게
 
+// ★memory 가 512MiB 인 이유 — 성능이 아니라 **전제**다 (2026-08-28).
+//   응답을 먼저 보내고 나서 저장하는 구조라, 응답 뒤에도 CPU 를 받아야 한다.
+//   기본값(cpu-throttling = 요청 중에만 CPU)에서는 응답 후 I/O 가 **58배** 느려져
+//   저장이 4분 40초 걸리고 콜백 URL(1분)이 만료돼 최종 답장이 영영 안 갔다.
+//   `--no-cpu-throttling` 을 걸면 4.8초로 줄어드는 것을 실기기로 확인했다.
+//   그런데 Cloud Run 은 **512Mi 미만에서 --no-cpu-throttling 을 거부한다.**
+//   → 256MiB 로 되돌리는 순간 그 설정이 충돌해 무너진다. 둘은 한 쌍이다.
+//
+// ★cpu-throttling 은 여기 못 적는다. firebase-functions 7.2.5 에 그런 옵션이 없고
+//   (`cpu` 는 vCPU 개수다), firebase-tools 15.11.0 은 그 문자열을 아예 모른다(lib 전체 0건).
+//   그래서 **Cloud Run 외부 설정으로만 존재한다**:
+//     gcloud run services update kakaoskill --region us-central1 --no-cpu-throttling
+//   재배포해도 살아남는 것을 실측했다(소스 동일·소스 변경 배포 각 1회, 애너테이션 유지).
+//   ★단 이건 **관측이지 플랫폼 보증이 아니다.** firebase-tools 업그레이드나 API 변경으로
+//     바뀔 수 있고, 함수를 삭제 후 재생성하면 새 서비스라 사라진다.
+//   → 그래서 배포 뒤에 **실제 서버 상태를 조회하는 검사**를 둔다:
+//     node scripts/check-deployed-config.mjs
+//     "코드에 적혀 있으니 적용됐겠지"로 넘어가지 말 것(운영 가이드 §8-4).
 exports.kakaoSkill = onRequest(
-  { invoker: "public", timeoutSeconds: 10, memory: "256MiB" },
+  { invoker: "public", timeoutSeconds: 10, memory: "512MiB" },
   async (req, res) => {
     // 카카오는 항상 POST 한다. 그 밖의 메서드는 조용히 물린다(주소 탐색에 정보를 주지 않는다).
     if (req.method !== "POST") return res.status(405).json(reply("잘못된 요청입니다."));
