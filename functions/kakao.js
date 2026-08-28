@@ -120,6 +120,17 @@ exports.kakaoSkill = onRequest(
     const callbackUrl = String(body.userRequest?.callbackUrl ?? "").trim();
 
     if (!botUserKey) return res.json(reply("사용자를 확인하지 못했어요."));
+
+    // ── 0-a probe (임시, 2026-08-28) ──────────────────────────────────
+    // 사진 payload 가 실제로 어떤 모양인지만 본다. 확인이 끝나면 이 세 줄과 파일 끝 헬퍼 셋을 지운다.
+    //   ★사진이면 여기서 끝난다 — 저장 경로에 닿지 않는다(workLogs·records·하루 상한 전부 무관).
+    //   ★safePhotoProbe 는 **절대 throw 하지 않는다.** 이 핸들러엔 최상위 try/catch 가 없어서
+    //     (safeHandle·safeLink 가 그 역할을 나눠 맡는다) 여기서 새면 500 이 나가고
+    //     그날 소장이 보낸 한 줄이 통째로 저장되지 않는다. 같은 이유로 이름이 safe- 로 시작한다.
+    if (safePhotoProbe(body, logger)) {
+      return res.json(reply("점검 중이라 사진은 아직 저장되지 않아요. 글로 적어 주시면 기록됩니다."));
+    }
+
     if (!utterance) return res.json(reply("무엇을 적을까요? 오늘 하신 일을 한 줄로 보내 주세요."));
 
     const db = getFirestore();
@@ -325,4 +336,101 @@ async function appendRecords(db, aptId, date, line, now = FieldValue.serverTimes
     rawRef: `recordRaw/${id}`, schema: SCHEMA, createdAt: now(),
   });
   return id;
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// 0-a probe 헬퍼 (임시, 2026-08-28) — 확인이 끝나면 위 분기와 함께 지운다
+// ══════════════════════════════════════════════════════════════════════
+// payload 의 **모양만** 남긴다. 값은 남기지 않는다.
+//   ★secureUrl 은 사진 원본을 여는 접근 토큰이다. 통째로 로그에 넣으면 **로그를 읽을 수 있는
+//     사람이 곧 사진을 볼 수 있는 사람**이 된다(Cloud Logging 기본 보존 30일).
+//   그래서 `{ body: req.body }` 나 `JSON.stringify(value)` 같은 통째 덤프를 쓰지 않는다 —
+//   그 한 줄이면 utterance 원문(민원이면 호수·이름·연락처)과 botUserKey 까지 같이 앉는다.
+//   botUserKey 는 이 시스템에서 사실상 bearer 자격증명이다(머리말) — 어디에도 안 남긴다.
+//   검사: node scripts/check-photo-probe.mjs
+//
+// ★URL 을 건드리지 않는다 — 이 구역에 fetch·HEAD·Range 가 한 줄도 없다.
+//   이 주소는 서명이 없어서(머리말) payload 의 URL 을 가져오는 순간 임의 URL 을 대신
+//   불러 주는 SSRF 가 된다. host 를 알아낸 뒤 허용목록과 함께 별도 승인으로 잰다(0-b).
+// ★Firestore 도 안 읽는다(승인 범위). 그래서 연결 여부로 거르지 못한다 — 감수하는 근거는
+//   남기는 것이 전부 '모양'뿐이고(개수·길이·키 이름), 한 건 크기가 5건으로 묶여 있으며,
+//   이 블록이 며칠짜리라서다. 사진 자체는 내려받는 코드가 없어 함수 메모리에도 안 들어온다.
+
+// 사진 payload 였으면 로그를 남기고 true. **절대 throw 하지 않는다**(호출부 주석 참고).
+//   ★파라미터 '이름'이 아니라 값 안의 `secureUrls` 로 찾는다 — 이름은 관리자센터에서 정하는
+//     것이라 우리가 모른다. 못 찾았을 때도 키 이름만은 남겨 다음 시도의 단서로 쓴다
+//     (사진이 안 잡히면 관리자센터 설정을 다시 보게 되는데, 그때 키 이름이 유일한 단서다).
+function safePhotoProbe(body, log) {
+  // 키 목록에 상한을 건다. ★`detailParams` 가 문자열로 오면 Object.keys 가 글자 인덱스를
+  //   통째로 내놓아(["0","1",…]) 긴 문자열 한 방으로 로그가 부푼다 — 실호출로 확인했다.
+  //   이 주소는 서명이 없어 누구나 그 모양을 보낼 수 있으므로 '고정 크기'를 여기서 참으로 만든다.
+  const keys = (o) => (o && typeof o === "object" ? Object.keys(o) : []).sort().slice(0, 20);
+  try {
+    const dp = (body.action?.detailParams && typeof body.action.detailParams === "object")
+      ? body.action.detailParams : {};
+    const imgKey = Object.keys(dp).find((k) => {
+      // 여기서 터져도 아래 catch 가 받는다 — 안쪽에 가드를 또 두지 않는다(실패 모드가 같다)
+      const v = dp[k]?.value;
+      return (typeof v === "string" ? v : JSON.stringify(v ?? "")).includes("secureUrls");
+    });
+    if (!imgKey) {
+      if (Object.keys(dp).length) log.info("kakao_params_seen", { detailKeys: keys(dp) });
+      return false;
+    }
+    log.info("kakao_photo_probe", {
+      imgKey: String(imgKey).slice(0, 60),
+      paramKeys: keys(body.action?.params),
+      detailKeys: keys(dp),
+      ...shapeOf(dp[imgKey]),
+    });
+    return true;
+  } catch (e) {
+    // 여기서 false 를 주면 평소 경로로 흘러간다 — probe 가 죽어도 기록은 남는다.
+    log.error("kakao_photo_probe_error", { err: String(e) });
+    return false;
+  }
+}
+
+function shapeOf(secure) {
+  const raw = secure?.value;
+  let v = raw;
+  // 플러그인 값이 JSON 문자열로 오는 꼴이 있다 — 어느 쪽인지도 이번에 알아내려는 것 중 하나다
+  if (typeof raw === "string") { try { v = JSON.parse(raw); } catch { v = null; } }
+  const urls = v?.secureUrls;
+  const list = Array.isArray(urls) ? urls : (typeof urls === "string" ? [urls] : []);
+  return {
+    valueType: typeof raw,
+    parsedKeys: v && typeof v === "object" ? Object.keys(v).sort() : null,
+    urlsType: Array.isArray(urls) ? "array" : typeof urls,
+    urlCount: list.length,
+    urlUnique: new Set(list.map(String)).size,   // 여러 장일 때 서로 다른 URL 인지
+    imageQuantity: v?.imageQuantity ?? null,
+    imageQuantityType: typeof v?.imageQuantity, // 문자열 "1" 로 오는 꼴이 흔하다
+    privacyAgreement: v?.privacyAgreement ?? null,
+    expire: v?.expire ?? null,                   // ★단위를 모른다 — 문서 예시가 epoch 를 1970년
+    expireType: typeof v?.expire,                //   날짜로 찍어 놨다. 값과 타입을 같이 보고 판단한다
+    // 원소가 객체로 오는 꼴도 있다 — 그땐 키 이름만 본다(값은 안 본다)
+    urls: list.slice(0, 5).map((u) =>            // 5개 상한 — 로그 한 건 크기를 묶어 둔다
+      typeof u === "string" ? redactUrl(u) : { keys: Object.keys(u || {}).sort() }),
+  };
+}
+
+// URL 을 '식별만' 가능하게 부순다.
+//   ★쿼리는 **키 이름만** 남긴다 — 값에 서명·토큰이 들어 있다.
+//   ★경로도 내용을 안 남긴다(깊이·확장자만) — 서명을 경로에 싣는 CDN 이 있다.
+//   host 를 남기는 이유는 하나다: 0-b 의 허용목록을 추측이 아니라 실측으로 채우려고.
+function redactUrl(u) {
+  const s = String(u);
+  try {
+    const x = new URL(s);
+    return {
+      host: x.host,                              // ★href 가 아니다. userinfo 도 안 들어온다
+      pathDepth: x.pathname.split("/").filter(Boolean).length,
+      ext: (x.pathname.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || null,
+      queryKeys: [...x.searchParams.keys()].sort(),
+      len: s.length,
+    };
+  } catch {
+    return { host: null, len: s.length };        // 파싱에 실패해도 원문을 남기지 않는다
+  }
 }
