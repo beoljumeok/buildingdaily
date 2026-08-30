@@ -63,9 +63,10 @@ async function main() {
         '★probe 가 저장·Firestore 에 닿는다 — 승인 범위 밖이다');
 
     // ── ③ ★리댁트를 실제로 돌린다 ────────────────────────────────
-    const { safePhotoProbe, shapeOf, redactUrl } = new Function(
+    const { safePhotoProbe, shapeOf, redactUrl, urlList } = new Function(
         `${grab('safePhotoProbe')}\n${grab('shapeOf')}\n${grab('redactUrl')}
-         return { safePhotoProbe, shapeOf, redactUrl };`)();
+         ${grab('urlList')}\n${grab('urlsShape')}
+         return { safePhotoProbe, shapeOf, redactUrl, urlList };`)();
 
     // ★probe 는 절대 throw 하지 않는다 — 이 핸들러엔 최상위 try/catch 가 없어서
     //   여기서 새면 500 이 나가고 그날 소장이 보낸 한 줄이 통째로 저장되지 않는다.
@@ -107,8 +108,13 @@ async function main() {
     const URL_ = `https://dn-media.kakao.example.com/talk/secure/${SEG}/photo.jpg`
         + `?token=${TOKEN}&sig=${SIG}&expire=1756400000`;
 
-    // 문서에 나온 꼴(값이 JSON 문자열) + 배열 + 객체 원소 + 깨진 값, 넷 다 새면 안 된다
+    // ★카카오 공식 예시 꼴 — value 는 JSON 문자열이고 그 안의 secureUrls 는 `List(...)` 문자열이다.
+    //   배열이 아니다. 이걸 배열로 가정하면 여러 장이 1건으로 뭉개지고 host 를 잃는다.
+    const OFFICIAL = JSON.stringify({
+        privacyAgreement: 'Y', imageQuantity: '2', secureUrls: `List(${URL_}, ${URL_}2)`,
+    });
     const cases = [
+        OFFICIAL,
         JSON.stringify({ secureUrls: [URL_], imageQuantity: '1', privacyAgreement: 'Y', expire: 1756400000 }),
         { secureUrls: [URL_, URL_], imageQuantity: 2, expire: '2026-08-28T12:00:00+0900' },
         { secureUrls: URL_ },
@@ -124,30 +130,43 @@ async function main() {
         }
     }
 
-    // 새지 않으면서 **쓸모는 있어야** 한다 — 0-b 허용목록은 여기 host 로 채운다
-    const ok = shapeOf({ value: cases[0] });
-    assert.strictEqual(ok.urls[0].host, 'dn-media.kakao.example.com', 'host 를 안 남긴다 — 0-b 를 못 짠다');
-    assert.deepStrictEqual(ok.urls[0].queryKeys, ['expire', 'sig', 'token'], '쿼리 키 이름을 안 남긴다');
-    assert.strictEqual(ok.urls[0].ext, 'jpg', '확장자를 안 남긴다');
-    assert.strictEqual(ok.imageQuantity, '1', 'imageQuantity 를 안 남긴다');
-    assert.strictEqual(ok.expire, 1756400000, 'expire 를 안 남긴다');
-    assert.strictEqual(ok.urlCount, 1, 'urlCount 가 틀리다');
+    // ★공식 꼴에서 List(...) 를 갈라 세고 host 까지 건져야 한다 — 0-b 허용목록의 유일한 재료다
+    const off = shapeOf({ origin: `List(${URL_})`, value: OFFICIAL });
+    assert.strictEqual(off.urlsShape, 'List()', `List(...) 를 못 알아본다: ${off.urlsShape}`);
+    assert.strictEqual(off.urlCount, 2,
+        `★List(...) 를 안 갈랐다(${off.urlCount}건) — 여러 장이 1건으로 뭉개지고 host 를 잃는다`);
+    assert.strictEqual(off.urlUnique, 2, '서로 다른 URL 을 같은 것으로 센다');
+    assert.strictEqual(off.urls[0].host, 'dn-media.kakao.example.com', 'host 를 안 남긴다 — 0-b 를 못 짠다');
+    assert.deepStrictEqual(off.urls[0].queryKeys, ['expire', 'sig', 'token'], '쿼리 키 이름을 안 남긴다');
+    assert.strictEqual(off.imageQuantity, '2', 'imageQuantity 를 안 남긴다');
+    assert.deepStrictEqual(off.secureKeys, ['origin', 'value'],
+        '★detailParams.secureimage 자체의 키(origin·value)를 안 남긴다');
 
-    // 여러 장 — 같은 URL 이 반복인지 서로 다른지 구별돼야 한다
-    const two = shapeOf({ value: cases[1] });
+    // ★쿼리스트링 안의 쉼표에 걸려 잘리면 안 된다
+    const comma = 'https://h.example.com/a.jpg?tags=x,y,z&sig=Q';
+    assert.strictEqual(urlList(`List(${comma}, ${comma})`).length, 2,
+        '★쉼표로 그냥 잘라 URL 안의 쉼표에 걸린다');
+
+    // 배열로 오던 옛 꼴도 계속 받는다(형식이 바뀌어도 깨지지 않게)
+    const one = shapeOf({ value: cases[1] });
+    assert.strictEqual(one.urlsShape, 'array', '배열 꼴을 못 알아본다');
+    assert.strictEqual(one.urlCount, 1, 'urlCount 가 틀리다');
+    assert.strictEqual(one.expire, 1756400000, 'expire 를 안 남긴다');
+    const two = shapeOf({ value: cases[2] });
     assert.strictEqual(two.urlCount, 2, '여러 장에서 개수를 못 센다');
     assert.strictEqual(two.urlUnique, 1, '중복 URL 을 구별 못 한다');
 
-    // ★로그 한 건 크기를 묶어 둔다 — 상한이 없으면 한 요청이 로그를 밀어낼 수 있다
+    // ★로그 한 건 크기를 묶어 둔다 — 상한은 플러그인 최대 장수(10장)에 맞춘다
     const many = shapeOf({ value: { secureUrls: Array(50).fill(URL_) } });
     assert.strictEqual(many.urlCount, 50, '개수는 그대로 세야 한다');
-    assert.strictEqual(many.urls.length, 5, `★urls 상한이 없다(${many.urls.length}건) — 로그 한 건이 무한정 커진다`);
+    assert.strictEqual(many.urls.length, 10, `★urls 상한이 없다(${many.urls.length}건) — 로그 한 건이 무한정 커진다`);
 
     // 파싱 실패해도 원문을 안 남긴다
     assert.strictEqual(redactUrl('not a url').host, null, '파싱 실패를 host 로 처리한다');
     assert.ok(!JSON.stringify(redactUrl(URL_)).includes(TOKEN), 'redactUrl 이 토큰을 남긴다');
 
-    console.log('check-photo-probe OK — 네트워크 미사용 · 원문/자격증명 미기록 · 리댁트 실측 6꼴 · 상한 5건');
+    console.log('check-photo-probe OK — 네트워크 미사용 · 원문/자격증명 미기록 · 리댁트 실측 7꼴'
+        + ' · List(...) 분리 · 상한 10건');
 }
 
 // ★process.exit() 금지(§8-4) — undici 소켓 때문에 Windows 에서 종료코드가 127 로 망가진다

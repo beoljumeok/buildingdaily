@@ -397,11 +397,13 @@ function shapeOf(secure) {
   // 플러그인 값이 JSON 문자열로 오는 꼴이 있다 — 어느 쪽인지도 이번에 알아내려는 것 중 하나다
   if (typeof raw === "string") { try { v = JSON.parse(raw); } catch { v = null; } }
   const urls = v?.secureUrls;
-  const list = Array.isArray(urls) ? urls : (typeof urls === "string" ? [urls] : []);
+  const list = urlList(urls);
   return {
+    // detailParams.secureimage 자체의 키 — 카카오 공식 예시엔 origin·value 둘이 있다
+    secureKeys: secure && typeof secure === "object" ? Object.keys(secure).sort() : null,
     valueType: typeof raw,
     parsedKeys: v && typeof v === "object" ? Object.keys(v).sort() : null,
-    urlsType: Array.isArray(urls) ? "array" : typeof urls,
+    urlsShape: urlsShape(urls),                  // "array" | "List()" | "string" | 그 밖의 typeof
     urlCount: list.length,
     urlUnique: new Set(list.map(String)).size,   // 여러 장일 때 서로 다른 URL 인지
     imageQuantity: v?.imageQuantity ?? null,
@@ -410,9 +412,29 @@ function shapeOf(secure) {
     expire: v?.expire ?? null,                   // ★단위를 모른다 — 문서 예시가 epoch 를 1970년
     expireType: typeof v?.expire,                //   날짜로 찍어 놨다. 값과 타입을 같이 보고 판단한다
     // 원소가 객체로 오는 꼴도 있다 — 그땐 키 이름만 본다(값은 안 본다)
-    urls: list.slice(0, 5).map((u) =>            // 5개 상한 — 로그 한 건 크기를 묶어 둔다
+    urls: list.slice(0, 10).map((u) =>           // 10개 상한 = 플러그인 최대 장수. 로그 크기를 묶는다
       typeof u === "string" ? redactUrl(u) : { keys: Object.keys(u || {}).sort() }),
   };
+}
+
+// ★secureUrls 는 JSON 배열이 아니라 `List(url1, url2)` 꼴 **문자열**로 온다(카카오 공식 예시).
+//   배열로 가정하면 여러 장이 통째로 1건이 되고 redactUrl 이 파싱에 실패해 host 를 잃는다 —
+//   그 host 가 0-b 허용목록의 유일한 재료다.
+//   ★쉼표로 그냥 자르지 않는다. 서명 URL 의 쿼리스트링에 쉼표가 들어갈 수 있어서,
+//     '다음 URL 이 시작하는 자리'에서만 자른다.
+function urlList(v) {
+  if (Array.isArray(v)) return v;
+  const s = String(v ?? "").trim();
+  if (!s) return [];
+  const inner = /^List\(([\s\S]*)\)$/.exec(s);
+  return (inner ? inner[1] : s).split(/,\s*(?=https?:\/\/)/).map((x) => x.trim()).filter(Boolean);
+}
+
+// 어떤 꼴로 왔는지 한 낱말로 남긴다 — 다음에 형식이 바뀌면 이 값이 먼저 달라진다
+function urlsShape(v) {
+  if (Array.isArray(v)) return "array";
+  if (typeof v !== "string") return typeof v;
+  return /^List\(/.test(v.trim()) ? "List()" : "string";
 }
 
 // URL 을 '식별만' 가능하게 부순다.
