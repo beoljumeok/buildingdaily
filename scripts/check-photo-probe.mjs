@@ -21,7 +21,7 @@ const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, ''
 
 // 함수 본문을 원문에서 잘라 온다 — 베끼면 사본이 낡아 '검사만 통과'가 된다.
 const grab = (name) => {
-    const i = src.search(new RegExp(`^function ${name}\\(`, 'm'));
+    const i = src.search(new RegExp(`^(async )?function ${name}\\(`, 'm'));
     assert.ok(i >= 0, `${name} 을 못 찾았다 — probe 가 지워졌거나 검사가 낡았다`);
     const m = /\r?\n\}/.exec(src.slice(i));      // ★CRLF (§8-9)
     assert.ok(m, `${name} 의 끝을 못 찾았다`);
@@ -35,16 +35,29 @@ const span = (name) => {
 };
 
 async function main() {
-    // ── ① 0-a 는 네트워크를 안 탄다 ───────────────────────────────
-    //   이 파일에서 정당한 네트워크는 postCallback 하나뿐이다. 그 밖에서 나오면 0-b 가 새 들어온 것.
-    const pc = span('postCallback');
+    // ── ① 네트워크는 두 곳에서만 — postCallback(답장) · safeUrlProbe(0-b) ────
+    //   그 밖에서 나오면 통제 밖 호출이 새로 생긴 것이다.
+    const allowed = [span('postCallback'), span('safeUrlProbe'), span('safePhotoFollowUp')];
     for (const m of code.matchAll(/\bfetch\b/g)) {
-        assert.ok(m.index >= pc.start && m.index < pc.end,
-            `★postCallback 밖에서 네트워크를 부른다(offset ${m.index}) — 0-a 는 URL 을 건드리지 않기로 했다`);
+        assert.ok(allowed.some((s) => m.index >= s.start && m.index < s.end),
+            `★postCallback·safeUrlProbe 밖에서 네트워크를 부른다(offset ${m.index})`);
     }
-    // HEAD·Range 는 이 파일에 있을 이유가 없다(postCallback 은 POST 다)
-    assert.ok(!/method:\s*["']HEAD["']|["']Range["']|bytes=/i.test(code),
-        '★HEAD/Range 요청이 들어와 있다 — 0-b 는 아직 승인 전이다');
+    // ★0-b 의 경계(2026-09-06 승인) — HEAD 와 `Range: bytes=0-0` GET 까지.
+    //   본문은 한 바이트도 읽지 않는다. 사진 저장·분석 로직은 아직 승인 밖이다.
+    const hp = code.slice(allowed[1].start, allowed[1].end);
+    assert.ok(/method:\s*"HEAD"/.test(hp), '★safeUrlProbe 가 HEAD 를 쓰지 않는다');
+    assert.ok(/method:\s*"GET"/.test(hp),
+        '★GET 이 없다 — HEAD 404 가 "메서드 문제"인지 "아예 못 받는 것"인지 가를 수 없다');
+    // Range 는 **정확히 1바이트**여야 한다. 다른 범위를 적는 순간 그건 다운로드다.
+    const ranges = [...hp.matchAll(/Range:\s*"([^"]*)"/g)].map((m) => m[1]);
+    assert.deepStrictEqual(ranges, ['bytes=0-0'],
+        `★Range 가 1바이트가 아니다: ${JSON.stringify(ranges)} — 승인 범위는 bytes=0-0 뿐이다`);
+    // ★본문 수신 호출은 한 줄도 없어야 한다. `.body?.cancel()` 은 '읽기'가 아니라 '끊기'라 예외다.
+    assert.ok(!/\.arrayBuffer\(|\.blob\(|\.text\(|\.json\(|for await|getReader\(|pipeTo\(|pipeThrough\(/.test(hp),
+        '★본문을 읽는 코드가 있다 — 서버가 Range 를 무시하고 200+전체를 보내면 그대로 메모리에 들어온다');
+    assert.ok(/\.body\?\.cancel\(\)/.test(hp),
+        '★본문 스트림을 안 끊는다 — Range 가 무시되면 전체를 계속 받는다(승인 조건 5·6)');
+    assert.ok(/AbortSignal\.timeout\(/.test(hp), '★요청에 천장이 없다(§4.13)');
 
     // ── ② probe 가 사람 것을 로그에 안 넘긴다 ─────────────────────
     const call = /log\.info\("kakao_photo_probe",\s*\{[\s\S]*?\n\s*\}\);/.exec(code);
@@ -54,19 +67,216 @@ async function main() {
             `★probe 로그가 ${bad} 를 넘긴다 — 원문·자격증명이 30일간 로그에 앉는다`);
     }
     // 저장 경로에 닿지 않는다 — 사진이면 되돌려보내는지 본다
-    const branch = /if \(safePhotoProbe\(body, logger\)\) \{[\s\S]*?\n    \}/.exec(code);
-    assert.ok(branch && /return res\.json\(reply\(/.test(branch[0]),
+    const branch = /const photo = safePhotoProbe\(body, logger\);[\s\S]*?\n    \}/.exec(code);
+    assert.ok(branch && /res\.json\(reply\(/.test(branch[0]),
         '★사진 payload 를 되돌려보내지 않는다 — 사진 메시지가 업무일지에 저장된다');
+    // ★HEAD 는 응답 **뒤**여야 한다 — 앞에 두면 5초 SLA 를 먹어 답장이 통째로 죽는다
+    assert.ok(branch[0].indexOf('safePhotoFollowUp(') > branch[0].indexOf('res.json('),
+        '★HEAD 를 응답보다 먼저 한다 — 5초 SLA 를 먹어 "오류가 발생했습니다"만 뜬다');
+    // ★핸들러가 safeUrlProbe 를 직접 부르면 연결 확인을 통째로 건너뛴다
+    assert.ok(!branch[0].includes('safeUrlProbe('),
+        '★핸들러가 safeUrlProbe 를 직접 부른다 — 미연결 요청이 그대로 바깥으로 나간다');
     const probeFn = span('safePhotoProbe');
     assert.ok(!/appendLine|saveRecordsQuietly|getFirestore|collection\(/.test(
         code.slice(probeFn.start, probeFn.end)),
         '★probe 가 저장·Firestore 에 닿는다 — 승인 범위 밖이다');
 
     // ── ③ ★리댁트를 실제로 돌린다 ────────────────────────────────
-    const { safePhotoProbe, shapeOf, redactUrl, urlList } = new Function(
+    const hosts = /const PHOTO_HOSTS = new Set\((\[[^\]]*\])\)/.exec(src);
+    assert.ok(hosts, 'PHOTO_HOSTS 를 못 찾았다 — 검사가 낡았다');
+    assert.deepStrictEqual(JSON.parse(hosts[1].replace(/"/g, '"')), ['secure.kakaocdn.net'],
+        `★허용 호스트가 실측값과 다르다: ${hosts[1]}`);
+
+    // ★예산을 밖에서 넣는다 — 타이밍 검사(④-나)를 7초씩 기다리지 않으려고.
+    //   진짜 값(PROBE_BUDGET_MS)은 ④-가 가 원문에서 읽어 따로 잰다. 사본을 두지 않는다.
+    const build = (budget) => new Function('PROBE_BUDGET_MS',
         `${grab('safePhotoProbe')}\n${grab('shapeOf')}\n${grab('redactUrl')}
-         ${grab('urlList')}\n${grab('urlsShape')}
-         return { safePhotoProbe, shapeOf, redactUrl, urlList };`)();
+         ${grab('urlList')}\n${grab('urlsShape')}\n${grab('qGuard')}
+         ${grab('safeUrlProbe')}\n${grab('safePhotoFollowUp')}
+         const PHOTO_HOSTS = new Set(${hosts[1]});
+         return { safePhotoProbe, shapeOf, redactUrl, urlList, safeUrlProbe, safePhotoFollowUp };`)(budget);
+    const { safePhotoProbe, shapeOf, redactUrl, urlList, safeUrlProbe, safePhotoFollowUp } = build(7000);
+
+    // ★★SSRF 가드 — 허용목록 밖은 **부르지 않는다**. 이 주소는 서명이 없어 body 가
+    //   통째로 공격자 제어다. '있다'가 아니라 실제로 불러 보고 호출 0회를 확인한다.
+    for (const bad of [
+        'http://169.254.169.254/computeMetadata/v1/',      // GCP 메타데이터 — 최악의 표적
+        'http://localhost:8080/', 'https://evil.example.com/x.jpg',
+        'https://secure.kakaocdn.net.evil.com/x.jpg',      // 접미사 위장
+        // ★접두사 위장 — endsWith 로 비교하면 이게 통과한다. 공격자가 실제로 등록할 수 있는
+        //   도메인이라 정확히 일치가 아니면 뚫린다(머테이션으로 발견).
+        'https://evil-secure.kakaocdn.net/x.jpg',
+        'https://xsecure.kakaocdn.net/x.jpg',
+        'https://evil.com/?x=secure.kakaocdn.net',         // 쿼리 위장
+        'https://user@evil.com/x.jpg',                     // userinfo 위장
+        'not-a-url', '',
+    ]) {
+        let calls = 0;
+        const errs = [];
+        await safeUrlProbe([bad], { info: () => { }, error: (t, o) => errs.push(o) },
+            async () => { calls++; return { ok: true, status: 200, headers: { get: () => null } }; });
+        assert.strictEqual(calls, 0, `★허용목록 밖 URL 을 불렀다(SSRF): ${bad}`);
+    }
+    // 허용된 호스트는 정상적으로 부른다 — 가드가 전부를 막아 버리면 잴 수가 없다
+    let okCalls = 0;
+    await safeUrlProbe(['https://secure.kakaocdn.net/a/b/c/d/e.jpg?credential=X'],
+        { info: () => { }, error: () => { } },
+        async () => { okCalls++; return { ok: true, status: 200, headers: { get: () => null } }; });
+    assert.strictEqual(okCalls, 1, `★허용 호스트를 못 부른다(호출 ${okCalls}회) — 0-b 를 잴 수 없다`);
+
+    // ★HEAD 가 실패하면 GET + Range 로 간다 — 이게 0-b 의 목적 전부다.
+    //   (referer 변형은 뺐다: 실측에서 plain·referer 가 똑같이 404 였고 guards 도 비어 있었다.
+    //    남은 예산을 가르는 시도 쪽에 몰아준다)
+    const sent = [];
+    await safeUrlProbe(['https://secure.kakaocdn.net/a/b/c/d/e.jpg'],
+        { info: () => { }, error: () => { } },
+        async (_u, o) => {
+            sent.push({ method: o.method, range: o.headers && o.headers.Range });
+            return { ok: false, status: 404, headers: { get: () => null } };
+        });
+    assert.deepStrictEqual(sent, [
+        { method: 'HEAD', range: undefined },
+        { method: 'GET', range: 'bytes=0-0' },
+    ], `★HEAD 404 뒤에 GET+Range 로 안 간다: ${JSON.stringify(sent)}`);
+
+    // ★★승인 조건 6 — 서버가 Range 를 **무시하고** 200 + 전체를 보내려 해도
+    //   본문을 읽지 않고 곧바로 끊는다. '읽으면 터지는' 스트림으로 실제로 확인한다.
+    let cancelled = 0, readTried = 0;
+    await safeUrlProbe(['https://secure.kakaocdn.net/a.jpg'], { info: () => { }, error: () => { } },
+        async () => ({
+            ok: true, status: 200,                       // ← Range 무시. 5MB 를 통째로 보내려는 서버
+            headers: { get: (k) => (k === 'content-length' ? '5242880' : null) },
+            body: {
+                cancel: async () => { cancelled++; },
+                getReader: () => { readTried++; throw new Error('본문을 읽으면 안 된다'); },
+                arrayBuffer: () => { readTried++; throw new Error('본문을 읽으면 안 된다'); },
+            },
+        }));
+    assert.strictEqual(readTried, 0, '★본문을 읽었다 — 5MB 가 함수 메모리에 들어온다');
+    assert.strictEqual(cancelled, 1, `★본문 스트림을 안 끊었다(cancel ${cancelled}회) — 전체를 계속 받는다`);
+
+    // ★성공하면 두 번 부르지 않는다 — 쓸데없이 1회용 URL 을 한 번 더 건드리지 않는다
+    let n2 = 0;
+    await safeUrlProbe(['https://secure.kakaocdn.net/a/b/c/d/e.jpg'], { info: () => { }, error: () => { } },
+        async () => { n2++; return { ok: true, status: 200, headers: { get: () => null } }; });
+    assert.strictEqual(n2, 1, `★200 인데도 또 부른다(${n2}회)`);
+
+    // ── ④ ★HEAD 두 번의 **합계**가 함수 상한을 못 넘는다 ─────────────
+    //   예전엔 '한 번당 8000ms' 라 최악 16초였는데 timeoutSeconds 는 10초다.
+    //   느려지는 경우가 곧 allow_ip 가 의심되는 경우라, 재고 싶은 바로 그 상황에서만
+    //   두 번째 로그가 사라졌다. 두 방향으로 잰다 — 산술(진짜 상수)과 동작(구조).
+
+    // ④-가) 진짜 상수끼리의 산술. 둘 다 원문에서 읽는다(둘 중 하나만 바뀌어도 빨개진다)
+    const budget = /const PROBE_BUDGET_MS = (\d+)/.exec(src);
+    assert.ok(budget, 'PROBE_BUDGET_MS 를 못 찾았다 — 검사가 낡았다');
+    const tmo = /exports\.kakaoSkill = onRequest\(\s*\{[^}]*timeoutSeconds:\s*(\d+)/.exec(src);
+    assert.ok(tmo, 'kakaoSkill 의 timeoutSeconds 를 못 찾았다 — 검사가 낡았다');
+    assert.ok(Number(budget[1]) < Number(tmo[1]) * 1000,
+        `★HEAD 예산(${budget[1]}ms)이 함수 상한(${tmo[1]}s)을 넘는다 — 인스턴스가 먼저 죽어\n`
+        + '  두 번째(referer) 시도의 로그가 통째로 사라진다. URL 이 10분짜리라 다시 못 잰다');
+
+    // ④-나) 동작. 응답이 영영 안 오는 서버를 세워 **합계**가 예산 안에서 끝나는지 재고,
+    //   그러면서도 **GET+Range 가 반드시 한 번은 나가는지** 함께 본다.
+    //   ★한쪽만 재면 안 된다 — 예산만 보면 "두 번째를 아예 안 보내기"로도 통과하고,
+    //     시도 횟수만 보면 예전의 16초짜리도 통과한다.
+    //   ★그리고 늘어지는 경우가 곧 가르고 싶은 경우다. HEAD 가 매달려 GET 이 안 나가면
+    //     '메서드 문제인지 아예 못 받는지'를 재려던 그 판별이 통째로 사라진다.
+    const small = build(400);
+    const tried = [];
+    // ★`AbortSignal.timeout` 의 타이머는 **unref** 다 — 이벤트 루프를 붙잡지 않는다.
+    //   붙잡는 걸 하나 걸어 두지 않으면 abort 가 오기 전에 node 가 그냥 끝나 버리고,
+    //   main() 이 안 끝난 채 **출력도 없이 exit 0** 이 된다(실제로 한 번 그렇게 초록이었다).
+    const hang = (_u, o) => new Promise((_, rej) => {
+        const keep = setTimeout(() => rej(new Error('안 끊긴다')), 5000);
+        o.signal.addEventListener('abort', () => { clearTimeout(keep); rej(new Error('aborted')); }, { once: true });
+    });
+    const t0 = Date.now();
+    await small.safeUrlProbe(['https://secure.kakaocdn.net/a.jpg'],
+        { info: () => { }, error: (_t, o) => tried.push(o.tag) },
+        (u, o) => { tried.push(o.method === 'GET' ? 'sent-get' : 'sent-head'); return hang(u, o); });
+    const spent = Date.now() - t0;
+    assert.ok(spent < 400 * 1.6,
+        `★멎은 서버에 예산(400ms)의 1.6배를 넘겨 매달린다(${spent}ms) — 시도마다 예산을 새로 쓴다`);
+    assert.ok(tried.includes('sent-head') && tried.includes('sent-get'),
+        `★첫 시도가 늘어지자 GET+Range 를 아예 못 보냈다: ${tried} — 가르려던 그 판별이 사라진다`);
+
+    // ④-다) 첫 시도가 **제 몫을 넘겨** 끝나면 두 번째 몫이 줄어야 한다(합계 천장).
+    //   ★AbortSignal 이 잡아 주니 필요 없어 보이지만, abort 전파·body cancel 대기처럼
+    //     신호 밖의 지연이 쌓이면 합계가 예산을 넘는다. 시도마다 예산을 새로 쓰면 최악 2배고,
+    //     그러면 timeoutSeconds(10초) 안에 못 끝나 인스턴스가 먼저 죽는다.
+    //   ★④-나 만으로는 못 잡는다 — 거기선 두 시도가 다 제 몫 안에 끝나 차이가 안 난다(머테이션으로 발견).
+    const slow = build(400);
+    let nth = 0;
+    const t2 = Date.now();
+    await slow.safeUrlProbe(['https://secure.kakaocdn.net/a.jpg'],
+        { info: () => { }, error: () => { } },
+        () => {                                   // ★signal 을 일부러 무시하는 서버
+            nth++;
+            return new Promise((_, rej) => setTimeout(() => rej(new Error('늦게 끝남')), nth === 1 ? 500 : 200));
+        });
+    const spent2 = Date.now() - t2;
+    assert.ok(spent2 < 400 * 1.6,
+        `★첫 시도가 제 몫을 넘겼는데 두 번째가 예산을 새로 쓴다(${spent2}ms) — 합계가 최악 2배가 된다`);
+
+    // ── ⑤ ★리디렉션을 따라가지 않는다 ────────────────────────────
+    //   허용목록은 **최초 URL** 에만 걸린다. 기본값(follow)이면 3xx 한 번으로 가드 밖
+    //   호스트에 때려가는데, 그 요청은 우리 코드가 아니라 위 SSRF 검사 7종이 못 본다.
+    let opts = null;
+    await safeUrlProbe(['https://secure.kakaocdn.net/a.jpg'], { info: () => { }, error: () => { } },
+        async (_u, o) => { opts = o; return { ok: true, status: 200, headers: { get: () => null } }; });
+    assert.strictEqual(opts && opts.redirect, 'manual',
+        `★fetch 에 redirect:"manual" 이 없다(${opts && opts.redirect}) — 302 를 따라 허용목록 밖으로 나간다`);
+
+    const hops = [];
+    await safeUrlProbe(['https://secure.kakaocdn.net/a.jpg'], { info: () => { }, error: () => { } },
+        async (u) => {
+            hops.push(u);
+            return { ok: false, status: 302, headers: { get: (k) => (/^location$/i.test(k) ? 'https://evil.example.com/x' : null) } };
+        });
+    for (const u of hops) {
+        assert.strictEqual(new URL(u).host, 'secure.kakaocdn.net',
+            `★302 의 Location 을 따라 허용목록 밖 호스트를 불렀다: ${u}`);
+    }
+
+    // ── ⑥ ★미연결 요청은 바깥으로 나가지 않는다 ──────────────────
+    //   이 주소는 서명이 없어(머리말) 아무나 POST 할 수 있다. 사진 분기가 kakaoLinks 조회보다
+    //   앞에 있으면 미연결 요청 한 건이 인스턴스를 HEAD 예산만큼 붙잡는다 —
+    //   512MiB · no-cpu-throttling 이라 그 시간이 그대로 돈이다.
+    //   ★저장이 아니라 '나가는 요청'이라 check-kakao 의 신원확인 검사(저장 기준)엔 안 걸린다.
+    const fakeDb = (exists) => ({ collection: () => ({ doc: () => ({ get: async () => ({ exists }) }) }) });
+    const photoArg = { urls: ['https://secure.kakaocdn.net/a.jpg'] };
+    const okRes = async () => ({ ok: true, status: 200, headers: { get: () => null } });
+    let out = 0;
+    await safePhotoFollowUp(fakeDb(false), 'stranger', photoArg, { info: () => { }, error: () => { } },
+        async () => { out++; return okRes(); });
+    assert.strictEqual(out, 0, `★연결된 적 없는 botUserKey 가 외부 HEAD 를 일으킨다(${out}회)`);
+
+    await safePhotoFollowUp(fakeDb(true), 'known', photoArg, { info: () => { }, error: () => { } },
+        async () => { out++; return okRes(); });
+    assert.strictEqual(out, 1, `★연결된 기기인데 재지 않는다(${out}회) — 0-b 가 아무것도 못 얻는다`);
+
+    // 조회가 터지면 **닫는 쪽**으로. 못 재는 건 다시 하면 되지만 과금은 못 되돌린다.
+    let threwF = null;
+    try {
+        await safePhotoFollowUp({ collection() { throw new Error('boom'); } }, 'k', photoArg,
+            { info: () => { }, error: () => { } }, async () => { out++; return okRes(); });
+    } catch (e) { threwF = e; }
+    assert.ok(!threwF, `★safePhotoFollowUp 이 예외를 위로 던진다 — 응답 뒤라 잡을 곳이 없다 (${threwF && threwF.message})`);
+    assert.strictEqual(out, 1, '★연결 조회가 실패했는데도 외부로 나간다 — 실패는 닫는 쪽이어야 한다');
+
+    // ★응답 뒤에 도는 코드다 — 터지면 잡을 곳이 없다. 실제로 터뜨려 본다.
+    //   ★안쪽(fetch 실패)과 바깥쪽(그 밖의 모든 것) 둘 다 봐야 한다 — 안쪽만 재면
+    //     바깥 catch 를 지워도 검사가 초록이다(머테이션으로 발견).
+    for (const [what, urls, fetcher] of [
+        ['네트워크 실패', ['https://secure.kakaocdn.net/a.jpg'], async () => { throw new Error('net down'); }],
+        ['urls 접근 자체가 터짐', { get 0() { throw new Error('boom'); } }, async () => ({ ok: true, status: 200, headers: { get: () => null } })],
+    ]) {
+        let threw2 = null;
+        try { await safeUrlProbe(urls, { info() { }, error() { } }, fetcher); }
+        catch (e) { threw2 = e; }
+        assert.ok(!threw2,
+            `★safeUrlProbe 가 예외를 위로 던진다(${what}) — 응답 뒤라 잡을 곳이 없다 (${threw2 && threw2.message})`);
+    }
 
     // ★probe 는 절대 throw 하지 않는다 — 이 핸들러엔 최상위 try/catch 가 없어서
     //   여기서 새면 500 이 나가고 그날 소장이 보낸 한 줄이 통째로 저장되지 않는다.
@@ -76,18 +286,18 @@ async function main() {
     let threw = null;
     // ★던진 예외를 여기서 받아 우리 문구로 바꾼다 — 안 그러면 실패 메시지가 그냥 'boom' 이라
     //   무엇이 왜 빨간지 읽히지 않는다(머테이션 돌려 보고 알았다).
-    try { assert.strictEqual(safePhotoProbe(poison, noop), false); }
+    try { assert.ok(!safePhotoProbe(poison, noop)); }
     catch (e) { threw = e; }
     assert.ok(!threw,
-        '★probe 가 예외를 위로 던지거나 true 를 준다 — 이 핸들러엔 최상위 try/catch 가 없어\n'
+        '★probe 가 예외를 위로 던지거나 사진으로 본다 — 이 핸들러엔 최상위 try/catch 가 없어\n'
         + `  500 이 나가고 그날 소장이 보낸 한 줄이 통째로 저장되지 않는다 (${threw && threw.message})`);
     for (const junk of [{}, null, { action: null }, { action: { detailParams: 'x' } }]) {
-        assert.strictEqual(safePhotoProbe(junk ?? {}, noop), false, `깨진 body 에서 true 를 준다: ${JSON.stringify(junk)}`);
+        assert.ok(!safePhotoProbe(junk ?? {}, noop), `깨진 body 를 사진으로 본다: ${JSON.stringify(junk)}`);
     }
-    // 평소 텍스트 경로는 건드리지 않는다 — 로그도 안 남기고 false
+    // 평소 텍스트 경로는 건드리지 않는다 — 로그도 안 남기고 빠져나간다
     let logged = 0;
-    assert.strictEqual(safePhotoProbe({ userRequest: { utterance: '3층 누수' } },
-        { info: () => logged++, error: () => logged++ }), false, '텍스트 발화를 사진으로 본다');
+    assert.ok(!safePhotoProbe({ userRequest: { utterance: '3층 누수' } },
+        { info: () => logged++, error: () => logged++ }), '텍스트 발화를 사진으로 본다');
     assert.strictEqual(logged, 0, '★텍스트 발화마다 로그를 남긴다 — 평소 경로에 부담을 준다');
 
     // ★로그 한 건 크기는 어떤 입력에도 묶여 있어야 한다. 이 주소는 서명이 없어 누구나
@@ -165,9 +375,21 @@ async function main() {
     assert.strictEqual(redactUrl('not a url').host, null, '파싱 실패를 host 로 처리한다');
     assert.ok(!JSON.stringify(redactUrl(URL_)).includes(TOKEN), 'redactUrl 이 토큰을 남긴다');
 
-    console.log('check-photo-probe OK — 네트워크 미사용 · 원문/자격증명 미기록 · 리댁트 실측 7꼴'
-        + ' · List(...) 분리 · 상한 10건');
+    // ★probe 가 URL 을 실제로 돌려줘야 HEAD 가 돈다 — 빈 배열이면 0-b 가 조용히 안 잰다
+    const got = safePhotoProbe({
+        action: { detailParams: { secureimage: { origin: 'x', value: OFFICIAL } } },
+    }, noop);
+    assert.ok(got && Array.isArray(got.urls), 'probe 가 urls 를 안 돌려준다 — HEAD 가 돌 수 없다');
+    assert.strictEqual(got.urls.length, 2, `★urls 를 ${got.urls.length}건 돌려준다 — List(...) 를 안 갈랐다`);
+    assert.ok(got.urls[0].startsWith('http'), 'urls 원소가 URL 이 아니다');
+
+    console.log('check-photo-probe OK — 원문/자격증명 미기록 · 리댁트 실측 7꼴 · List(...) 분리'
+        + ' · 상한 10건 · SSRF 허용목록 7종 차단 · HEAD+GET(Range 1B, 본문 미수신·즉시 cancel)');
 }
 
 // ★process.exit() 금지(§8-4) — undici 소켓 때문에 Windows 에서 종료코드가 127 로 망가진다
-main().catch((e) => { console.error(e.message); process.exitCode = 1; });
+// ★★기본값을 실패로 둔다. main() 이 끝까지 못 가면(예: 안 풀리는 await 하나로 node 가
+//   조용히 끝나면) 아무 출력 없이 **exit 0** 이 나온다 — 검사가 없는 것만 못한 상태다.
+//   실제로 겪었다: AbortSignal.timeout 의 타이머가 unref 라 루프가 먼저 말랐다.
+process.exitCode = 1;
+main().then(() => { process.exitCode = 0; }).catch((e) => { console.error(e.message); process.exitCode = 1; });

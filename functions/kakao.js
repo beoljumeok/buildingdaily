@@ -127,13 +127,18 @@ exports.kakaoSkill = onRequest(
     //   ★safePhotoProbe 는 **절대 throw 하지 않는다.** 이 핸들러엔 최상위 try/catch 가 없어서
     //     (safeHandle·safeLink 가 그 역할을 나눠 맡는다) 여기서 새면 500 이 나가고
     //     그날 소장이 보낸 한 줄이 통째로 저장되지 않는다. 같은 이유로 이름이 safe- 로 시작한다.
-    if (safePhotoProbe(body, logger)) {
-      return res.json(reply("점검 중이라 사진은 아직 저장되지 않아요. 글로 적어 주시면 기록됩니다."));
+    const db = getFirestore();
+
+    const photo = safePhotoProbe(body, logger);
+    if (photo) {
+      // ★먼저 답하고 그 다음에 잰다. HEAD 가 5초 SLA 를 먹지 않게 — 콜백과 같은 원칙이다.
+      //   여기 아래에서 res 를 다시 만지지 않는다.
+      res.json(reply("점검 중이라 사진은 아직 저장되지 않아요. 글로 적어 주시면 기록됩니다."));
+      await safePhotoFollowUp(db, botUserKey, photo, logger);
+      return;
     }
 
     if (!utterance) return res.json(reply("무엇을 적을까요? 오늘 하신 일을 한 줄로 보내 주세요."));
-
-    const db = getFirestore();
 
     // 2-a) 6자리 숫자만 보냈으면 '연결' 시도로 본다.
     //   ★연결은 콜백으로 넘기지 않는다 — 빠르고(트랜잭션 1회), "적는 중이에요…" 뒤에
@@ -383,11 +388,113 @@ function safePhotoProbe(body, log) {
       detailKeys: keys(dp),
       ...shapeOf(dp[imgKey]),
     });
-    return true;
+    // ★URL 원문은 **반환만** 한다(메모리). 로그엔 위 shape 만 나간다.
+    let v = dp[imgKey]?.value;
+    if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = null; } }
+    return { urls: urlList(v?.secureUrls) };
   } catch (e) {
-    // 여기서 false 를 주면 평소 경로로 흘러간다 — probe 가 죽어도 기록은 남는다.
+    // 여기서 null 을 주면 평소 경로로 흘러간다 — probe 가 죽어도 기록은 남는다.
     log.error("kakao_photo_probe_error", { err: String(e) });
-    return false;
+    return null;
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// 0-b — 사진 URL 에 HEAD 한 번. **본문은 받지 않는다**(다운로드가 아니다)
+// ══════════════════════════════════════════════════════════════════════
+// 무엇을 가리려는 건가: 서명 URL 쿼리에 `allow_ip`·`allow_referer` 가 있다.
+//   실제로 묶여 있으면 Cloud Run 은 송신 IP 가 고정이 아니라 **사진을 아예 못 받는다.**
+//   그러면 사진 기능 설계가 달라진다(고정 IP 를 위한 VPC 커넥터 + Cloud NAT).
+//   그래서 이건 크기·지연 재기가 아니라 '받을 수 있는가'를 가르는 관문이다.
+//
+// ★허용목록 밖 호스트는 절대 부르지 않는다. 이 주소는 서명이 없어서(머리말) body 가
+//   통째로 공격자 제어다 — 가드가 없으면 임의 URL 을 대신 불러 주는 SSRF 가 된다.
+//   그래서 호스트를 실측으로 확인한 뒤에야 이 코드를 넣었다(0-a → 0-b 로 쪼갠 이유).
+const PHOTO_HOSTS = new Set(["secure.kakaocdn.net"]);
+// ★두 번을 **합쳐서** 이 안에 끝낸다. 예전엔 '한 번당 8초'라 최악 16초였는데
+//   kakaoSkill 의 timeoutSeconds 는 10초다 — 첫 시도가 늘어지면 인스턴스가 먼저 죽어
+//   두 번째(referer) 로그가 통째로 사라졌다. 그런데 늘어지는 경우가 곧 allow_ip 가
+//   의심되는 경우라, **재고 싶은 바로 그 상황에서만 측정이 잘리는** 꼴이었다.
+//   지금은 시도마다 예산의 1/n 만 쓰므로 referer 변형이 반드시 한 번은 나간다.
+//   ★timeoutSeconds 를 줄이면 이 값도 같이 줄일 것 — check-photo-probe 가 산술을 잰다.
+const PROBE_BUDGET_MS = 7000;
+
+// ★연결된 기기만 잰다 (2026-09-06).
+//   이 주소는 서명이 없어서(머리말) 아무나 POST 할 수 있는데, 사진 분기는 kakaoLinks 조회보다
+//   앞에 있었다. 즉 미연결 요청 한 건이 인스턴스를 HEAD 예산(7초)만큼 붙잡을 수 있었다 —
+//   512MiB · no-cpu-throttling 이라 그 시간이 그대로 돈이다. 저장이 아니라 '바깥으로 나가는
+//   요청'이라 check-kakao 의 '신원확인 선행'(저장 기준)에도 안 걸렸다.
+//   ★실패는 닫는 쪽으로 — 조회가 터지면 재지 않는다. 못 재는 건 되돌릴 수 있지만 과금은 아니다.
+// **절대 throw 하지 않는다** — 응답을 이미 보낸 뒤다.
+async function safePhotoFollowUp(db, botUserKey, photo, log, doFetch = fetch) {
+  try {
+    const known = await db.collection("kakaoLinks").doc(botUserKey).get();
+    if (!known.exists) { log.info("kakao_head_skipped_unlinked"); return; }
+    await safeUrlProbe(photo.urls, log, doFetch);
+  } catch (e) {
+    log.error("kakao_photo_followup_error", { err: String(e) });
+  }
+}
+
+// **절대 throw 하지 않는다** — 응답을 이미 보낸 뒤다(§4.20 과 같은 이유).
+//
+// ★2026-09-06: HEAD 가 plain·referer 둘 다 404(text/html)였다. 그런데 같은 요청의
+//   guards 는 `allow_ip:"empty"` · `allow_referer:"empty"` — **제한이 안 걸려 있다.**
+//   403 이 아니라 404 라는 점과 합치면 '권한 거부'가 아니라 **서명이 메서드를 덮어
+//   HEAD 를 안 받는 것**이 유력하다. 그러나 HEAD 만으로는 그것과 '아예 못 받는다'를
+//   가를 수 없다 — 사진 기능의 성패가 여기 걸려 있어 넘겨짚지 않고 GET 으로 가른다.
+//
+// ★GET 은 `Range: bytes=0-0` 한 줄만 붙인다. 1바이트 요청이지 다운로드가 아니다.
+//   206 이면 Range 가 먹은 것이고 `content-range` 에 전체 크기가 실려 온다.
+//   ★서버가 Range 를 **무시하고** 200 + 전체를 보내려 해도 우리는 본문을 읽지 않는다:
+//   fetch 는 헤더에서 풀리고, 아래 finally 가 곧바로 스트림을 끊는다. 그래서
+//   `.arrayBuffer()`·`.text()` 같은 본문 수신 호출이 이 함수에 한 줄도 없다(검사가 지킨다).
+async function safeUrlProbe(urls, log, doFetch = fetch) {
+  try {
+    const u = (urls || [])[0];
+    if (!u) return;
+    let host = null;
+    try { host = new URL(u).host; } catch { /* 파싱 실패면 아래에서 막힌다 */ }
+    // 호스트는 공격자가 정하는 값이다(이 주소는 서명이 없다) — 이 파일의 다른 로그처럼 길이를 묶는다.
+    if (!host || !PHOTO_HOSTS.has(host)) { log.error("kakao_probe_blocked", { host: String(host || "").slice(0, 80) }); return; }
+
+    // ①HEAD 먼저 — 되면 거기서 끝이고, 404 면 ②와 대조해 '메서드 문제'를 짚어낸다.
+    // ②GET + Range. 이게 가르는 시도다. referer 변형은 뺐다 — ①에서 plain·referer 가
+    //   똑같이 404 였고 guards 도 비어 있어, 남은 예산을 ②에 몰아주는 편이 낫다.
+    const tries = [
+      ["head", { method: "HEAD" }],
+      ["get-range", { method: "GET", headers: { Range: "bytes=0-0" } }],
+    ];
+    const per = Math.floor(PROBE_BUDGET_MS / tries.length);  // 시도당 몫 — ②가 반드시 한 번은 나간다
+    const deadline = Date.now() + PROBE_BUDGET_MS;           // 합계 천장. 둘 중 먼저 걸리는 쪽이 이긴다
+    for (const [tag, init] of tries) {
+      const cap = Math.min(per, deadline - Date.now());
+      if (cap <= 0) { log.error("kakao_probe_budget_out", { tag }); break; }
+      const t0 = Date.now();
+      let r = null;
+      try {
+        // ★redirect:"manual" — 허용목록은 **최초 URL** 에만 걸린다. 기본값(follow)이면
+        //   3xx 한 번으로 가드 밖 호스트에 때려가고, 그건 우리 코드가 아니라 검사가 못 본다.
+        //   3xx 도 답이다 — '받을 수 있는가'를 가르는 데는 status 하나면 충분하다.
+        r = await doFetch(u, { ...init, redirect: "manual", signal: AbortSignal.timeout(cap) });
+        log.info("kakao_url_probe", {
+          tag, status: r.status, ok: r.ok, ms: Date.now() - t0,
+          contentType: r.headers.get("content-type"),
+          contentLength: r.headers.get("content-length"),
+          contentRange: r.headers.get("content-range"),   // 206 이면 여기에 전체 크기가 있다
+          rangeApplied: r.status === 206,                 // ★200 이면 서버가 Range 를 무시한 것
+        });
+      } catch (e) {
+        log.error("kakao_url_probe", { tag, ms: Date.now() - t0, err: String(e) });
+      } finally {
+        // ★본문은 한 바이트도 읽지 않고 끊는다. Range 가 무시돼 200 + 전체가 오더라도
+        //   우리 프로세스로는 안 들어온다(이미 전송 중인 것까지 막지는 못한다 — 버퍼링을 막는 것이다).
+        try { await r?.body?.cancel(); } catch { /* 이미 닫혔으면 그만 */ }
+      }
+      if (r && r.ok) return;
+    }
+  } catch (e) {
+    log.error("kakao_url_probe_error", { err: String(e) });
   }
 }
 
@@ -430,6 +537,15 @@ function urlList(v) {
   return (inner ? inner[1] : s).split(/,\s*(?=https?:\/\/)/).map((x) => x.trim()).filter(Boolean);
 }
 
+// 쿼리 파라미터가 '비어 있나 / 채워져 있나'만. 값은 절대 안 남긴다.
+function qGuard(x, k) {
+  const v = x.searchParams.get(k);
+  if (v === null) return "absent";
+  if (v === "") return "empty";        // 있지만 비었다 = 사실상 무제한
+  if (v === "*") return "*";
+  return `set(${v.length}자)`;         // 걸려 있다. 무엇인지는 안 본다
+}
+
 // 어떤 꼴로 왔는지 한 낱말로 남긴다 — 다음에 형식이 바뀌면 이 값이 먼저 달라진다
 function urlsShape(v) {
   if (Array.isArray(v)) return "array";
@@ -450,6 +566,9 @@ function redactUrl(u) {
       pathDepth: x.pathname.split("/").filter(Boolean).length,
       ext: (x.pathname.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || null,
       queryKeys: [...x.searchParams.keys()].sort(),
+      // ★제한이 '걸려 있는지'만 본다. 값은 안 남긴다 — allow_ip 값은 보낸 사람의 IP 일 수 있다.
+      //   실제로 막히는지는 이걸로 단정하지 않는다. 그건 safeUrlProbe 가 재는 몫이다.
+      guards: { allow_ip: qGuard(x, "allow_ip"), allow_referer: qGuard(x, "allow_referer") },
       len: s.length,
     };
   } catch {
