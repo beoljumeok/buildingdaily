@@ -66,10 +66,20 @@ async function main() {
         assert.ok(!call[0].includes(bad),
             `★probe 로그가 ${bad} 를 넘긴다 — 원문·자격증명이 30일간 로그에 앉는다`);
     }
+    // ★callbackUrl 은 **불리언으로만** 남긴다. 원문은 이 invocation 의 답장 채널 주소라
+    //   로그에 앉으면 그 자체가 답장을 가로챌 수 있는 값이 된다(§4.20).
+    assert.ok(/hasCallbackUrl:\s*!!/.test(call[0]),
+        '★callbackUrl 을 불리언으로 안 만든다 — 주소 원문이 로그에 남는다');
+    assert.ok(!/callbackUrl(?!:)/.test(call[0].replace(/hasCallbackUrl/g, '').replace(/\?\?\s*""/g, '')) ||
+        /!!String\(body\.userRequest\?\.callbackUrl \?\? ""\)\.trim\(\)/.test(call[0]),
+        '★callbackUrl 원문이 로그 인자에 그대로 들어간다');
     // 저장 경로에 닿지 않는다 — 사진이면 되돌려보내는지 본다
     const branch = /const photo = safePhotoProbe\(body, logger\);[\s\S]*?\n    \}/.exec(code);
-    assert.ok(branch && /res\.json\(reply\(/.test(branch[0]),
+    assert.ok(branch && /res\.json\(out\)/.test(branch[0]),
         '★사진 payload 를 되돌려보내지 않는다 — 사진 메시지가 업무일지에 저장된다');
+    // ★내보내는 그 객체를 그대로 재서 남긴다 — 다른 걸 재면 진단이 거짓말을 한다(2104 추적).
+    assert.ok(/const out = reply\([\s\S]*?logger\.info\("kakao_reply_shape",[\s\S]*?shapeOfReply\(out\)[\s\S]*?res\.json\(out\)/.test(branch[0]),
+        '★보내는 객체와 재는 객체가 다르다 — 실제로 나간 응답을 증명하지 못한다');
     // ★HEAD 는 응답 **뒤**여야 한다 — 앞에 두면 5초 SLA 를 먹어 답장이 통째로 죽는다
     assert.ok(branch[0].indexOf('safePhotoFollowUp(') > branch[0].indexOf('res.json('),
         '★HEAD 를 응답보다 먼저 한다 — 5초 SLA 를 먹어 "오류가 발생했습니다"만 뜬다');
@@ -92,10 +102,10 @@ async function main() {
     const build = (budget) => new Function('PROBE_BUDGET_MS',
         `${grab('safePhotoProbe')}\n${grab('shapeOf')}\n${grab('redactUrl')}
          ${grab('urlList')}\n${grab('urlsShape')}\n${grab('qGuard')}
-         ${grab('safeUrlProbe')}\n${grab('safePhotoFollowUp')}
+         ${grab('safeUrlProbe')}\n${grab('safePhotoFollowUp')}\n${grab('shapeOfReply')}
          const PHOTO_HOSTS = new Set(${hosts[1]});
-         return { safePhotoProbe, shapeOf, redactUrl, urlList, safeUrlProbe, safePhotoFollowUp };`)(budget);
-    const { safePhotoProbe, shapeOf, redactUrl, urlList, safeUrlProbe, safePhotoFollowUp } = build(7000);
+         return { safePhotoProbe, shapeOf, redactUrl, urlList, safeUrlProbe, safePhotoFollowUp, shapeOfReply };`)(budget);
+    const { safePhotoProbe, shapeOf, redactUrl, urlList, safeUrlProbe, safePhotoFollowUp, shapeOfReply } = build(7000);
 
     // ★★SSRF 가드 — 허용목록 밖은 **부르지 않는다**. 이 주소는 서명이 없어 body 가
     //   통째로 공격자 제어다. '있다'가 아니라 실제로 불러 보고 호출 0회를 확인한다.
@@ -161,8 +171,36 @@ async function main() {
         async () => { n2++; return { ok: true, status: 200, headers: { get: () => null } }; });
     assert.strictEqual(n2, 1, `★200 인데도 또 부른다(${n2}회)`);
 
+    // ── ③-b ★응답 구조 진단이 '빈 말풍선'을 실제로 잡아내는가 ──────────
+    //   2104("전송할 내용이 없습니다. 필드에 내용을 채워 주세요")가 가리키는 게 그것이다.
+    //   ★진단이 못 잡으면 초록인 채로 원인을 놓친다 — 그래서 빈 꼴을 실제로 먹여 본다.
+    const replyFn = (t) => ({ version: '2.0', template: { outputs: [{ simpleText: { text: String(t).slice(0, 1000) } }] } });
+    for (const [what, obj, wantEmpty] of [
+        ['정상 문구', replyFn('점검 중이라 사진은 아직 저장되지 않아요.'), false],
+        ['빈 문자열', replyFn(''), true],
+        ['공백만', replyFn('   '), true],
+        ['text 없음', { version: '2.0', template: { outputs: [{ simpleText: {} }] } }, true],
+        ['text 가 null', { version: '2.0', template: { outputs: [{ simpleText: { text: null } }] } }, true],
+    ]) {
+        const sh = shapeOfReply(obj);
+        assert.strictEqual(sh.bubbles[0].textEmpty, wantEmpty,
+            `★빈 말풍선 판정이 틀리다(${what}): textEmpty=${sh.bubbles[0].textEmpty}`);
+        assert.strictEqual(sh.bubbles[0].kind, 'simpleText', `말풍선 종류를 못 읽는다(${what})`);
+    }
+    // outputs 자체가 비거나 없는 꼴도 '전송할 내용 없음'이다
+    assert.strictEqual(shapeOfReply({ version: '2.0', template: { outputs: [] } }).outputsCount, 0,
+        '★빈 outputs 를 못 센다');
+    assert.strictEqual(shapeOfReply({ version: '2.0', template: {} }).outputsIsArray, false,
+        '★outputs 가 없는 응답을 못 알아본다');
+    assert.strictEqual(shapeOfReply({ version: '2.0', useCallback: true, data: { text: 'x' } }).outputsIsArray, false,
+        '★useCallback 응답을 template 응답으로 본다');
+    // ★진단이 문구 자체를 남기면 안 된다 — 민원 원문이 실릴 수 있는 자리다
+    const secret = '303호 김씨 연락처 010-0000-0000';
+    assert.ok(!JSON.stringify(shapeOfReply(replyFn(secret))).includes('303호'),
+        '★응답 구조 진단이 문구 원문을 남긴다');
+
     // ── ④ ★HEAD 두 번의 **합계**가 함수 상한을 못 넘는다 ─────────────
-    //   예전엔 '한 번당 8000ms' 라 최악 16초였는데 timeoutSeconds 는 10초다.
+    //   예전엔 '한 번당 8000ms' 라 최악 16초였는데 그때 timeoutSeconds 는 10초였다(지금은 60초).
     //   느려지는 경우가 곧 allow_ip 가 의심되는 경우라, 재고 싶은 바로 그 상황에서만
     //   두 번째 로그가 사라졌다. 두 방향으로 잰다 — 산술(진짜 상수)과 동작(구조).
 
@@ -203,7 +241,7 @@ async function main() {
     // ④-다) 첫 시도가 **제 몫을 넘겨** 끝나면 두 번째 몫이 줄어야 한다(합계 천장).
     //   ★AbortSignal 이 잡아 주니 필요 없어 보이지만, abort 전파·body cancel 대기처럼
     //     신호 밖의 지연이 쌓이면 합계가 예산을 넘는다. 시도마다 예산을 새로 쓰면 최악 2배고,
-    //     그러면 timeoutSeconds(10초) 안에 못 끝나 인스턴스가 먼저 죽는다.
+    //     그러면 timeoutSeconds 안에 못 끝나 인스턴스가 먼저 죽는다(값은 ④-가 가 원문에서 읽는다).
     //   ★④-나 만으로는 못 잡는다 — 거기선 두 시도가 다 제 몫 안에 끝나 차이가 안 난다(머테이션으로 발견).
     const slow = build(400);
     let nth = 0;

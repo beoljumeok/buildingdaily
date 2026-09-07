@@ -88,7 +88,7 @@ exports.issueKakaoLinkCode = onRequest(
 //   사용자가 다시 보내면 새 요청·새 URL 이 된다. 1회용이 막는 건 '답장 중복'이지
 //   '기록 중복'이 아니다. 콜백의 중복 기여는 간접적이다 — 오류가 안 뜨니 재전송할 이유가 없어진다.
 const WAIT_TEXT = "적는 중이에요…";
-const CALLBACK_CAP_MS = 5000;   // 콜백 POST 자체의 천장. timeoutSeconds(10) 를 태우지 않게
+const CALLBACK_CAP_MS = 5000;   // 콜백 POST 자체의 천장(2회 시도 = 최악 10초). timeoutSeconds(60) 안에서 논다
 
 // ★memory 가 512MiB 인 이유 — 성능이 아니라 **전제**다 (2026-08-28).
 //   응답을 먼저 보내고 나서 저장하는 구조라, 응답 뒤에도 CPU 를 받아야 한다.
@@ -108,8 +108,27 @@ const CALLBACK_CAP_MS = 5000;   // 콜백 POST 자체의 천장. timeoutSeconds(
 //   → 그래서 배포 뒤에 **실제 서버 상태를 조회하는 검사**를 둔다:
 //     node scripts/check-deployed-config.mjs
 //     "코드에 적혀 있으니 적용됐겠지"로 넘어가지 말 것(운영 가이드 §8-4).
+// ★timeoutSeconds 60 (2026-09-07). 10초에서 올렸다 — 사진을 붙이기 전 선행 작업이다.
+//   콜백 경로에서는 이 값이 **아무것도 안 막는다**(실측): 256Mi·기본 스로틀 때
+//   응답 후 저장이 4분 40초 걸렸는데도 끝까지 돌았고 콜백 POST 도 두 번 나갔다.
+//   그런데도 올리는 이유 둘:
+//     ① **동기 경로에는 실제로 걸린다.** callbackUrl 이 없으면(시뮬레이터, 콘솔에서
+//        콜백 끄기 = 설계된 롤백 경로) 작업 전체가 요청 안에서 돈다. 사진이 들어가면
+//        10초를 넘길 수 있고, 그때는 **저장이 중간에 잘린다.** 롤백 경로가 데이터를
+//        자르는 건 곤란하다.
+//     ② 위 실측은 **관측이지 플랫폼 보증이 아니다**(cpu-throttling 이 재배포에
+//        살아남는 것과 같은 범주, §4.20). 타임아웃은 실제 실행시간으로만 과금되므로
+//        올리는 비용이 0 이다 — 검증 안 된 플랫폼 동작에 대한 공짜 보험이다.
+//   ★상한이 60인 이유는 라운드 넘버가 아니라 **측정의 끝**이다. 응답 후 실행은
+//     docs/측정_CloudRun_응답후실행_20260827.md 에서 60초까지만 확인됐다. 그 너머는
+//     모르고, 카카오 callbackUrl 수명(보수적으로 1분)을 넘기면 답장도 못 간다.
+//   ★이 값은 예산이 아니라 **백스톱**이다. 실제 제어는 단계별 천장(CALLBACK_CAP_MS ·
+//     RECORDS_CAP_MS · PROBE_BUDGET_MS)과 '텍스트 먼저 저장하는 순서'가 한다.
+//     여기에 닿았다면 그건 타임아웃 문제가 아니라 설계 문제다.
+//   ★옵션 객체와 `onRequest(` 사이에 주석을 끼우지 말 것 — 검사 정규식이
+//     `onRequest\(\s*\{` 로 잡아서 값을 못 찾고 "검사가 낡았다"로 빨개진다(실제로 걸렸다).
 exports.kakaoSkill = onRequest(
-  { invoker: "public", timeoutSeconds: 10, memory: "512MiB" },
+  { invoker: "public", timeoutSeconds: 60, memory: "512MiB" },
   async (req, res) => {
     // 카카오는 항상 POST 한다. 그 밖의 메서드는 조용히 물린다(주소 탐색에 정보를 주지 않는다).
     if (req.method !== "POST") return res.status(405).json(reply("잘못된 요청입니다."));
@@ -133,7 +152,13 @@ exports.kakaoSkill = onRequest(
     if (photo) {
       // ★먼저 답하고 그 다음에 잰다. HEAD 가 5초 SLA 를 먹지 않게 — 콜백과 같은 원칙이다.
       //   여기 아래에서 res 를 다시 만지지 않는다.
-      res.json(reply("점검 중이라 사진은 아직 저장되지 않아요. 글로 적어 주시면 기록됩니다."));
+      // ★2104("전송할 내용이 없습니다. 필드에 내용을 채워 주세요")를 가리려고 **실제로 나가는
+      //   응답의 구조**를 잰다. 정적으로는 이 자리에 빈 텍스트가 올 수 없지만(인자가 리터럴),
+      //   '못 만든다'와 '안 만들었다'는 다른 말이다 — 재현이 아니라 그 요청을 재야 갈린다.
+      //   문구·URL·원문은 안 남긴다. 길이와 빈칸 여부만.
+      const out = reply("점검 중이라 사진은 아직 저장되지 않아요. 글로 적어 주시면 기록됩니다.");
+      logger.info("kakao_reply_shape", { path: "photo", ...shapeOfReply(out) });
+      res.json(out);
       await safePhotoFollowUp(db, botUserKey, photo, logger);
       return;
     }
@@ -384,6 +409,11 @@ function safePhotoProbe(body, log) {
     }
     log.info("kakao_photo_probe", {
       imgKey: String(imgKey).slice(0, 60),
+      // ★불리언으로만 남긴다. callbackUrl 은 이 invocation 의 답장 채널 주소라 원문을 남기면
+      //   그 자체가 답장을 가로챌 수 있는 값이 된다(§4.20 — 멱등성 키가 아니라 채널 주소다).
+      //   왜 필요한가: 사진 분기는 텍스트 경로와 달리 callbackUrl 을 **안 본다.** 콜백이
+      //   켜진 블록에 일반 template 응답을 주고 있는지 여부가 '말풍선 가이드 위반'의 후보다.
+      hasCallbackUrl: !!String(body.userRequest?.callbackUrl ?? "").trim(),
       paramKeys: keys(body.action?.params),
       detailKeys: keys(dp),
       ...shapeOf(dp[imgKey]),
@@ -412,7 +442,7 @@ function safePhotoProbe(body, log) {
 //   그래서 호스트를 실측으로 확인한 뒤에야 이 코드를 넣었다(0-a → 0-b 로 쪼갠 이유).
 const PHOTO_HOSTS = new Set(["secure.kakaocdn.net"]);
 // ★두 번을 **합쳐서** 이 안에 끝낸다. 예전엔 '한 번당 8초'라 최악 16초였는데
-//   kakaoSkill 의 timeoutSeconds 는 10초다 — 첫 시도가 늘어지면 인스턴스가 먼저 죽어
+//   kakaoSkill 의 timeoutSeconds 는 60초다(2026-09-07 상향) — 첫 시도가 늘어지면 인스턴스가 먼저 죽어
 //   두 번째(referer) 로그가 통째로 사라졌다. 그런데 늘어지는 경우가 곧 allow_ip 가
 //   의심되는 경우라, **재고 싶은 바로 그 상황에서만 측정이 잘리는** 꼴이었다.
 //   지금은 시도마다 예산의 1/n 만 쓰므로 referer 변형이 반드시 한 번은 나간다.
@@ -438,17 +468,30 @@ async function safePhotoFollowUp(db, botUserKey, photo, log, doFetch = fetch) {
 
 // **절대 throw 하지 않는다** — 응답을 이미 보낸 뒤다(§4.20 과 같은 이유).
 //
-// ★2026-09-06: HEAD 가 plain·referer 둘 다 404(text/html)였다. 그런데 같은 요청의
-//   guards 는 `allow_ip:"empty"` · `allow_referer:"empty"` — **제한이 안 걸려 있다.**
-//   403 이 아니라 404 라는 점과 합치면 '권한 거부'가 아니라 **서명이 메서드를 덮어
-//   HEAD 를 안 받는 것**이 유력하다. 그러나 HEAD 만으로는 그것과 '아예 못 받는다'를
-//   가를 수 없다 — 사진 기능의 성패가 여기 걸려 있어 넘겨짚지 않고 GET 으로 가른다.
+// ── 관측 (2026-09-06, demo-apt 실기기 · 같은 secureUrl 한 건에 대해) ──────────
+//   HEAD  → 404 · text/html          (plain·referer 두 변형 모두)
+//   GET   → 200 · image/jpeg · content-length 361022 · 헤더까지 447ms
+//   URL 쿼리의 allow_ip·allow_referer 는 **값이 비어 있었다**
+//   Range 는 무시됐다 — 206 이 아니라 200, content-range 없음
+//
+// ── 추측 (검증하지 않았다. 사실로 쓰지 말 것) ────────────────────────────────
+//   HEAD 만 404 인 이유는 **모른다.** 서명이 메서드를 덮어서일 수도, CDN 이 HEAD 를
+//   라우팅하지 않아서일 수도, 앞단 WAF 일 수도 있다. 우리는 '왜'를 가르는 실험을
+//   하지 않았다 — 서명 대상에서 메서드를 빼 본 적도, 다른 URL 로 대조한 적도 없다.
+//   ★403 이 아니라 404 라는 점이 '권한 거부'와 안 맞는다는 것까지가 우리가 말할 수 있는
+//     전부다. 원인을 확정해 두면 다음 사람이 그 위에 설계를 얹는다.
+//
+// ── 그래서 이 함수가 잰 것 ────────────────────────────────────────────────
+//   원인이 아니라 **결과**다: "Cloud Run 에서 이 URL 을 받을 수 있는가" → 받을 수 있다.
+//   사진 기능에 필요한 건 그 한 가지고, HEAD 만 재고 끝냈으면 있지도 않은 벽을
+//   우회하는 설계(고정 IP 용 VPC 커넥터 + Cloud NAT)를 지을 뻔했다.
 //
 // ★GET 은 `Range: bytes=0-0` 한 줄만 붙인다. 1바이트 요청이지 다운로드가 아니다.
 //   206 이면 Range 가 먹은 것이고 `content-range` 에 전체 크기가 실려 온다.
-//   ★서버가 Range 를 **무시하고** 200 + 전체를 보내려 해도 우리는 본문을 읽지 않는다:
+//   ★실측에서는 무시됐다(200 + 전체를 보내려 함). 그래도 본문은 읽지 않는다:
 //   fetch 는 헤더에서 풀리고, 아래 finally 가 곧바로 스트림을 끊는다. 그래서
 //   `.arrayBuffer()`·`.text()` 같은 본문 수신 호출이 이 함수에 한 줄도 없다(검사가 지킨다).
+//   ★막는 것은 '우리 프로세스의 버퍼링'이다. 이미 전송 중인 바이트까지 되돌리진 못한다.
 async function safeUrlProbe(urls, log, doFetch = fetch) {
   try {
     const u = (urls || [])[0];
@@ -535,6 +578,32 @@ function urlList(v) {
   if (!s) return [];
   const inner = /^List\(([\s\S]*)\)$/.exec(s);
   return (inner ? inner[1] : s).split(/,\s*(?=https?:\/\/)/).map((x) => x.trim()).filter(Boolean);
+}
+
+// 내보내는 응답의 **구조만** 남긴다. 문구 자체는 안 남긴다(민원 원문이 실릴 수 있는 자리다).
+//   ★찾는 것은 '빈 말풍선'이다 — 2104 는 그걸 가리킨다. 그래서 각 말풍선의
+//     종류·텍스트 타입·길이·공백여부를 따로 센다. 길이 0 이나 공백뿐이면 textEmpty 가 true 다.
+//   ★outputs 가 배열인지, 몇 개인지도 본다. 카카오는 빈 배열도 '전송할 내용 없음'으로 본다.
+function shapeOfReply(o) {
+  const outs = o?.template?.outputs;
+  return {
+    topKeys: o && typeof o === "object" ? Object.keys(o).sort() : null,
+    version: o?.version ?? null,
+    useCallback: o?.useCallback ?? null,
+    outputsIsArray: Array.isArray(outs),
+    outputsCount: Array.isArray(outs) ? outs.length : null,
+    bubbles: Array.isArray(outs) ? outs.slice(0, 5).map((b) => {
+      const kind = b && typeof b === "object" ? (Object.keys(b)[0] ?? null) : null;
+      const t = kind ? b[kind]?.text : undefined;
+      return {
+        kind,
+        textType: typeof t,
+        textLen: typeof t === "string" ? t.length : null,
+        textEmpty: typeof t !== "string" || t.trim() === "",   // ★2104 가 가리키는 그 조건
+      };
+    }) : null,
+    bytes: (() => { try { return Buffer.byteLength(JSON.stringify(o), "utf8"); } catch { return null; } })(),
+  };
 }
 
 // 쿼리 파라미터가 '비어 있나 / 채워져 있나'만. 값은 절대 안 남긴다.
