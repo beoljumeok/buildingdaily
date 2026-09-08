@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const WORKLOG = read('public/js/features/worklog.js');
 const RECORD = read('public/js/features/record.js');
+const DATE = read('public/js/utils/date.js');
 const cut = (src, sig) => {
     const i = src.indexOf(sig);
     assert.ok(i >= 0, `못 찾음: ${sig} — 검사가 낡았다`);
@@ -66,7 +67,12 @@ const noop = () => {};
 const { checkExistingLog, saveWorkLog } = new Function(
     'state', 'aptCol', 'uiAlert', 'uiConfirm', 'showLoading', 'hideLoading', 'uploadPhotosToStorage',
     'firebase', 'logChange', 'softDeleteRecords', 'dualWriteRecords', 'buildRecord', 'entryDone',
-    'renderPhotos', 'setTags', 'loadLogs', 'refreshSiteSummary', 'escHtml', 'alerts', 'softDeletes', `
+    'renderPhotos', 'setTags', 'loadLogs', 'refreshSiteSummary', 'escHtml', 'alerts', 'softDeletes',
+    'uiToast', `
+    ${cut(DATE, 'function withTimeout(')}
+    ${/let logLoadSeq = \d+;/.exec(WORKLOG)[0]}
+    ${/const LOG_LOAD_CAP_MS = \d+;/.exec(WORKLOG)[0]}
+    ${cut(WORKLOG, 'function clearLogForm()')}
     ${/const logLines = .*/.exec(WORKLOG)[0]}
     ${cut(WORKLOG, 'async function checkExistingLog()')}
     ${cut(WORKLOG, 'async function syncRecordsAfterEdit(')}
@@ -75,7 +81,7 @@ const { checkExistingLog, saveWorkLog } = new Function(
     state, aptCol, (m) => alerts.push(m), noop, noop, noop, async () => [],
     { firestore: { FieldValue: { serverTimestamp: () => 'TS' } } }, noop,
     async (a) => { softDeletes.push(a); return 0; }, async () => ({ ok: true }), (o) => o,
-    noop, noop, noop, noop, async () => {}, (s) => s, [], []);
+    noop, noop, noop, noop, async () => {}, (s) => s, [], [], noop);
 globalThis.window.checkExistingLog = checkExistingLog;
 
 const setRecordDate = new Function('state', 'todayStr', 'WEEKDAYS', 'renderRecordComplaintList',

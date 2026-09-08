@@ -2,7 +2,7 @@ import { state } from '../store.js';
 import { db, auth, storage, aptCol, logChange, getAptName } from '../api/firebase.js';
 import { buildRecord, dualWriteRecords, softDeleteRecords } from '../api/records.js';
 import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, dateKo } from '../utils/date.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, withTimeout, dateKo } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
@@ -16,9 +16,60 @@ import { refreshSiteSummary } from './summary.js';
 // ============================================
 // 업무일지 관련
 // ============================================
+// ★사건 C (2026-09-08) — 날짜를 넘겼는데 일지 칸이 안 따라오던 자리.
+//   실측 화면: 헤더 '9월 5일 · 업무일지 0건' / 칸에는 9월 8일 5줄 / 버튼은 '수정 저장'.
+//   카운트는 state.logsData 에서 **동기로** 계산돼 늘 맞는데, 칸만 이 비동기 왕복에
+//   매달려 있어 한 화면이 서로 다른 날짜를 보여 준 것이다. 그 상태로 저장하면 §4.10 ②가
+//   신규 저장으로 강등해 주지만, **엉뚱한 날짜에 남의 내용이 새 문서로 들어간다** — 못 막는다.
+let logLoadSeq = 0;
+const LOG_LOAD_CAP_MS = 8000;
+
+// 폼을 '어느 날짜도 아닌' 빈 상태로 되돌린다.
+// ★반드시 **동기**여야 한다. 서버 왕복을 기다리는 사이 화면은 새 날짜 라벨 밑에 옛 날짜
+//   내용을 이고 있게 되고, 그 창이 바로 위 사고다. 미저장 타이핑도 같이 지워진다 —
+//   이번 수정의 범위는 'stale 을 절대 남기지 않는 것'이고, 타이핑 보존은 별도 draft UX 다.
+function clearLogForm() {
+    logLoadSeq++;                    // 이미 날아간 조회의 응답을 무효로 만든다
+    const ta = document.getElementById('logContent');
+    if (ta) ta.value = '';
+    state.editingLogId = null;
+    state.logLoadedContent = '';
+    state.logLoadedDate = null;
+    state.currentWorkPhotos = [];
+    renderPhotos('work');
+    setTags('log', []);
+    const btn = document.getElementById('btnSaveLog');
+    if (btn) { btn.innerHTML = '저장'; btn.style.background = ''; }
+    if (typeof window.updateHyphenOverlay === 'function') window.updateHyphenOverlay();
+}
+
 async function checkExistingLog() {
     const date = document.getElementById('logDate').value;
-    const snapshot = await aptCol("workLogs").where("date", "==", date).limit(50).get();
+    // 다른 날짜를 부르는 순간 옛 내용을 **먼저** 지운다. 같은 날짜 재조회(탭 진입 새로고침·
+    // 저장 직후)면 건드리지 않는다 — 공연히 비우면 칸이 깜빡이고 쓰던 게 날아간다.
+    if (state.logLoadedDate !== date) clearLogForm();
+    const seq = ++logLoadSeq;
+
+    let snapshot;
+    try {
+        // ★천장 없는 대기 금지 (§4.13). Firestore compat 의 get() 은 오프라인이면
+        //   거부하지 않고 영원히 매달린다 — 그러면 아래가 통째로 안 돌아 화면이 굳는다.
+        snapshot = await withTimeout(
+            aptCol("workLogs").where("date", "==", date).limit(50).get(),
+            LOG_LOAD_CAP_MS, '업무일지 조회 응답이 늦어요');
+    } catch (e) {
+        // ★실패를 조용히 넘기지 않는다. 넘기면 화면에 남은 내용이 어느 날짜 것인지
+        //   아무도 모르는 채로 '수정 저장'이 떠 있게 된다 — 그게 사건 C 였다.
+        console.error('업무일지 불러오기 실패:', e);
+        if (seq === logLoadSeq) {
+            clearLogForm();
+            uiToast('일지를 불러오지 못했어요. 새로고침 후 다시 확인해 주세요.', 'error', 4000);
+        }
+        return;
+    }
+    // 그 사이 날짜가 또 바뀌었으면 이 응답은 옛 날짜 것이다. 새 화면을 덮지 않고 버린다.
+    if (seq !== logLoadSeq) return;
+
     const btn = document.getElementById('btnSaveLog');
 
     if(!snapshot.empty) {
