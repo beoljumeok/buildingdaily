@@ -24,6 +24,8 @@ const { onRequest } = require("firebase-functions/https");
 const logger = require("firebase-functions/logger");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
+const { getStorage } = require("firebase-admin/storage");
+const { randomUUID } = require("node:crypto");
 
 // 연결코드: 숫자 6자리 · 10분 · 1회용. 초대코드(7일·5회)보다 훨씬 짧다 —
 // 이건 "지금 내 폰에서 한 번 잇는다"라서 살아 있을 이유가 없다.
@@ -123,7 +125,7 @@ const CALLBACK_CAP_MS = 5000;   // 콜백 POST 자체의 천장(2회 시도 = �
 //     docs/측정_CloudRun_응답후실행_20260827.md 에서 60초까지만 확인됐다. 그 너머는
 //     모르고, 카카오 callbackUrl 수명(보수적으로 1분)을 넘기면 답장도 못 간다.
 //   ★이 값은 예산이 아니라 **백스톱**이다. 실제 제어는 단계별 천장(CALLBACK_CAP_MS ·
-//     RECORDS_CAP_MS · PROBE_BUDGET_MS)과 '텍스트 먼저 저장하는 순서'가 한다.
+//     RECORDS_CAP_MS · PHOTO_DL_CAP_MS)과 '텍스트 먼저 저장하는 순서'가 한다.
 //     여기에 닿았다면 그건 타임아웃 문제가 아니라 설계 문제다.
 //   ★옵션 객체와 `onRequest(` 사이에 주석을 끼우지 말 것 — 검사 정규식이
 //     `onRequest\(\s*\{` 로 잡아서 값을 못 찾고 "검사가 낡았다"로 빨개진다(실제로 걸렸다).
@@ -140,30 +142,18 @@ exports.kakaoSkill = onRequest(
 
     if (!botUserKey) return res.json(reply("사용자를 확인하지 못했어요."));
 
-    // ── 0-a probe (임시, 2026-08-28) ──────────────────────────────────
-    // 사진 payload 가 실제로 어떤 모양인지만 본다. 확인이 끝나면 이 세 줄과 파일 끝 헬퍼 셋을 지운다.
-    //   ★사진이면 여기서 끝난다 — 저장 경로에 닿지 않는다(workLogs·records·하루 상한 전부 무관).
-    //   ★safePhotoProbe 는 **절대 throw 하지 않는다.** 이 핸들러엔 최상위 try/catch 가 없어서
-    //     (safeHandle·safeLink 가 그 역할을 나눠 맡는다) 여기서 새면 500 이 나가고
-    //     그날 소장이 보낸 한 줄이 통째로 저장되지 않는다. 같은 이유로 이름이 safe- 로 시작한다.
+    // ── 사진 (2026-09-07) ─────────────────────────────────────────────
+    // 두 경로에서 온다. 뽑는 방법만 다르고 그 뒤는 같다 — extractPhotoUrls 가 흡수한다.
+    //   ① 직접 첨부: 카톡 `+` 로 보낸 사진이 `utterance` 에 서명 URL 하나로 온다
+    //      (talk.kakaocdn.net · 3년). ★주 경로다 — 0탭이고 되묻기가 없어 유실 위험이 없다
+    //   ② 플러그인: `detailParams.<param>.value` 안의 secureUrls
+    //      (secure.kakaocdn.net · 10분). 여러 장·개인정보 사진용 보조 경로
+    // ★사진도 텍스트와 **같은 자리**에서 답한다(safeHandle). 경로가 갈리면 한쪽만 고쳐진다.
+    //   그래야 신원 확인·하루 상한도 사진에 똑같이 걸린다.
     const db = getFirestore();
+    const photos = extractPhotoUrls(body);
 
-    const photo = safePhotoProbe(body, logger);
-    if (photo) {
-      // ★먼저 답하고 그 다음에 잰다. HEAD 가 5초 SLA 를 먹지 않게 — 콜백과 같은 원칙이다.
-      //   여기 아래에서 res 를 다시 만지지 않는다.
-      // ★2104("전송할 내용이 없습니다. 필드에 내용을 채워 주세요")를 가리려고 **실제로 나가는
-      //   응답의 구조**를 잰다. 정적으로는 이 자리에 빈 텍스트가 올 수 없지만(인자가 리터럴),
-      //   '못 만든다'와 '안 만들었다'는 다른 말이다 — 재현이 아니라 그 요청을 재야 갈린다.
-      //   문구·URL·원문은 안 남긴다. 길이와 빈칸 여부만.
-      const out = reply("점검 중이라 사진은 아직 저장되지 않아요. 글로 적어 주시면 기록됩니다.");
-      logger.info("kakao_reply_shape", { path: "photo", ...shapeOfReply(out) });
-      res.json(out);
-      await safePhotoFollowUp(db, botUserKey, photo, logger);
-      return;
-    }
-
-    if (!utterance) return res.json(reply("무엇을 적을까요? 오늘 하신 일을 한 줄로 보내 주세요."));
+    if (!utterance && !photos.length) return res.json(reply("무엇을 적을까요? 오늘 하신 일을 한 줄로 보내 주세요."));
 
     // 2-a) 6자리 숫자만 보냈으면 '연결' 시도로 본다.
     //   ★연결은 콜백으로 넘기지 않는다 — 빠르고(트랜잭션 1회), "적는 중이에요…" 뒤에
@@ -174,23 +164,23 @@ exports.kakaoSkill = onRequest(
     }
 
     // 2-b) 콜백 안 켜짐 — 지금까지와 똑같이 동기로 처리한다
-    if (!callbackUrl) return res.json(reply(await safeHandle(db, botUserKey, utterance)));
+    if (!callbackUrl) return res.json(reply(await safeHandle(db, botUserKey, utterance, photos)));
 
     // 2-c) 콜백 켜짐 — 먼저 답하고 그 다음에 일한다
     res.json({ version: "2.0", useCallback: true, data: { text: WAIT_TEXT } });
     // ★★이 아래에서 res 를 다시 만지지 않는다. 이미 보낸 응답에 또 쓰면 죽는다.
     //   그리고 아래 둘은 **절대 throw 하지 않는다** — 여기서 던지면 unhandled rejection 이 되어
     //   저장도 콜백도 안 된다. safeHandle·postCallback 이 편의가 아니라 구조인 이유다.
-    const text = await safeHandle(db, botUserKey, utterance);
+    const text = await safeHandle(db, botUserKey, utterance, photos);
     await postCallback(callbackUrl, text);
   }
 );
 
 // 동기·콜백 두 경로가 **같은 코드**를 타게 하는 자리. 절대 throw 하지 않는다.
 //   ★두 경로가 갈리면 한쪽만 고쳐지는 사고가 난다(2026-08-27 editingLogId 가 그 모양이었다).
-async function safeHandle(db, botUserKey, utterance) {
+async function safeHandle(db, botUserKey, utterance, photos = []) {
   try {
-    return await handleUtterance(db, botUserKey, utterance);
+    return await handleUtterance(db, botUserKey, utterance, photos);
   } catch (e) {
     logger.error("kakao_skill_error", { err: String(e) });
     // ★사용자에게 서버 오류 원문을 보이지 않는다(§4.13 과 같은 원칙)
@@ -208,7 +198,7 @@ async function safeLink(db, code, botUserKey) {
 }
 
 // 실제 일. 답장 문구를 **반환**한다 — 어떻게 보낼지는 호출부가 정한다(동기 res.json / 콜백 POST).
-async function handleUtterance(db, botUserKey, utterance) {
+async function handleUtterance(db, botUserKey, utterance, photos = []) {
   // 그 밖의 말은 기록으로 본다 — 연결돼 있어야 한다
   const link = await db.collection("kakaoLinks").doc(botUserKey).get();
   if (!link.exists) {
@@ -223,16 +213,25 @@ async function handleUtterance(db, botUserKey, utterance) {
     const s = await tx.get(cntRef);
     const n = (s.exists ? s.data().n : 0) || 0;
     if (n >= DAILY_LINE_LIMIT) return true;
-    tx.set(cntRef, { n: n + 1, aptId, at: FieldValue.serverTimestamp() }, { merge: true });
+    // 사진은 장당 한 줄이 된다 — 상한도 장수만큼 센다
+    tx.set(cntRef, { n: n + Math.max(1, photos.length), aptId, at: FieldValue.serverTimestamp() }, { merge: true });
     return false;
   });
   if (over) return "오늘은 여기까지 적었어요. 나머지는 앱에서 이어서 적어 주세요.";
 
+  // ── 사진 ──────────────────
+  // ★받는 즉시 저장한다. 설명을 기다리느라 미루면 이탈하는 순간 사진이 사라진다
+  //   (§4.20 — 증빙 시스템에서는 중복 방지보다 유실 방지가 우선).
+  //   그래서 pending 은 '저장을 미루는 장치'가 아니라 **다음 입력을 같은 묶음에 잇는 포인터**다.
+  if (photos.length) return await savePhotos(db, aptId, botUserKey, day, photos);
+
+  // pending 이 살아 있으면 방금 그 사진들과 같은 묶음이 된다. 한 번 묶으면 pending 은 닫힌다.
+  const inputId = await takePendingInputId(db, botUserKey);
   const line = utterance.slice(0, MAX_UTTERANCE).replace(/\s*\n\s*/g, " ");
   await appendLine(db, aptId, day, line);
   // ★workLogs **다음**이다. 기존 저장이 먼저고, 이건 그 옆에 붙어 도는 일이다.
-  await saveRecordsQuietly(db, aptId, day, line);
-  logger.info("kakao_line_saved", { aptId, len: line.length });
+  await saveRecordsQuietly(db, aptId, day, line, { inputId });
+  logger.info("kakao_line_saved", { aptId, len: line.length, grouped: !!inputId });
 
   const cut = utterance.length > MAX_UTTERANCE ? "\n(너무 길어 앞부분만 적었어요)" : "";
   return `적었습니다.\n· ${line}${cut}`;
@@ -284,6 +283,21 @@ async function linkAccount(db, code, botUserKey) {
 }
 
 // 그 날짜 workLogs 문서에 줄 추가 — 앱(today.js appendLogLines)과 같은 스키마
+// 그 날짜 workLogs 문서의 `workPhotos` 에 URL 을 덧붙인다 — 앱의 `flushTodayPhotos` 와 같은 자리·같은 모양.
+//   ★실제 저장 구조를 Firestore 에서 확인하고 맞췄다: **평평한 다운로드 URL 문자열 배열**
+//     (`arrayValue.values[].stringValue`). 객체나 중첩 배열로 바꾸면 읽는 네 화면이 다 깨진다 —
+//     worklog.js 는 `<img src="${p}">` 로, monthlyReport.js 는 `typeof url === 'string'` 로 거른다.
+//   ★사진은 줄이 아니라 **하루** 단위다. 앱이 그렇게 살고 있고(today.js 주석), 줄 단위로 나누려면
+//     네 화면의 스키마를 다 바꿔야 한다. 줄 단위 정보는 `records.photos` 가 이미 들고 있다.
+async function appendWorkPhotos(db, aptId, date, urls) {
+  const col = db.collection("apartments").doc(aptId).collection("workLogs");
+  const snap = await col.where("date", "==", date).limit(1).get();
+  if (snap.empty) return;                      // appendLine 이 먼저 만든다 — 없으면 조용히 넘긴다
+  const doc = snap.docs[0];
+  const cur = Array.isArray(doc.data().workPhotos) ? doc.data().workPhotos : [];
+  await doc.ref.update({ workPhotos: [...cur, ...urls] });
+}
+
 async function appendLine(db, aptId, date, line) {
   const col = db.collection("apartments").doc(aptId).collection("workLogs");
   const snap = await col.where("date", "==", date).limit(1).get();
@@ -337,13 +351,13 @@ const RECORDS_CAP_MS = 1500;
 //   "console.error 로 끝나면 사후 조회·집계가 안 된다"인데, 서버 로그는 그 자체로
 //   조회·집계된다. ceiling: Cloud Logging 보존기간(기본 30일)을 넘으면 못 본다.
 //   그때까지 어긋난 건은 P0-9 건수 대조가 잡는다.
-async function saveRecordsQuietly(db, aptId, date, line, log = logger) {
+async function saveRecordsQuietly(db, aptId, date, line, opts = {}, log = logger) {
   try {
     // ★타이머를 안 걷는다. 여기서 재는 건 '요청 전체'라 걷어도 되는 자리지만
     //   (§4.13 의 fetch 함정과 다르다), 안 걷어서 잃는 건 답장 뒤 1.5초뿐이고
     //   이 파일에 clearTimeout 선례를 남기지 않는 편이 낫다.
     await Promise.race([
-      appendRecords(db, aptId, date, line),
+      appendRecords(db, aptId, date, line, opts),
       new Promise((_, rej) => setTimeout(
         () => rej(Object.assign(new Error("records 응답이 늦어요"), { capped: true })), RECORDS_CAP_MS)),
     ]);
@@ -353,7 +367,7 @@ async function saveRecordsQuietly(db, aptId, date, line, log = logger) {
   }
 }
 
-async function appendRecords(db, aptId, date, line, now = FieldValue.serverTimestamp) {
+async function appendRecords(db, aptId, date, line, opts = {}, now = FieldValue.serverTimestamp) {
   const records = db.collection("apartments").doc(aptId).collection("records");
   const id = records.doc().id;                       // ★1:1 — 원문과 기록이 같은 ID 를 쓴다
   // ① 원문 먼저. apartments/ 밖이라 staff 전용 규칙을 따로 걸 수 있다(records.js 주석 참고).
@@ -361,216 +375,79 @@ async function appendRecords(db, aptId, date, line, now = FieldValue.serverTimes
     rawText: line, date, source: "kakao", schema: SCHEMA, createdAt: now(),
   });
   // ② 기록. 원문 대신 참조만 담는다.
-  await records.doc(id).set({
+  const rec = {
     date, text: line, kind: "일지", aiStatus: "none", source: "kakao",
     rawRef: `recordRaw/${id}`, schema: SCHEMA, createdAt: now(),
-  });
+  };
+  // ★있을 때만 얹는다. 빈 값으로라도 넣으면 기존 문서와 모양이 갈린다.
+  //   photos 는 **우리 Storage 다운로드 URL** 이다 — 카카오 서명 URL 은 여기 오지 않는다.
+  if (opts.photos && opts.photos.length) rec.photos = opts.photos;
+  if (opts.inputId) rec.inputId = opts.inputId;
+  await records.doc(id).set(rec);
   return id;
 }
 
 // ══════════════════════════════════════════════════════════════════════
-// 0-a probe 헬퍼 (임시, 2026-08-28) — 확인이 끝나면 위 분기와 함께 지운다
+// 사진 (2026-09-07)
 // ══════════════════════════════════════════════════════════════════════
-// payload 의 **모양만** 남긴다. 값은 남기지 않는다.
-//   ★secureUrl 은 사진 원본을 여는 접근 토큰이다. 통째로 로그에 넣으면 **로그를 읽을 수 있는
-//     사람이 곧 사진을 볼 수 있는 사람**이 된다(Cloud Logging 기본 보존 30일).
-//   그래서 `{ body: req.body }` 나 `JSON.stringify(value)` 같은 통째 덤프를 쓰지 않는다 —
-//   그 한 줄이면 utterance 원문(민원이면 호수·이름·연락처)과 botUserKey 까지 같이 앉는다.
-//   botUserKey 는 이 시스템에서 사실상 bearer 자격증명이다(머리말) — 어디에도 안 남긴다.
-//   검사: node scripts/check-photo-probe.mjs
+// 들어오는 길이 둘이고, **뽑는 방법만 다르고 그 뒤는 같다.**
+//   ① 직접 첨부(주 경로) — 카톡 `+` 로 보낸 사진이 `utterance` 에 서명 URL 하나로 온다.
+//      host `talk.kakaocdn.net` · 서명 유효기간 약 3년(실측 2029-09-06).
+//      0탭이고 되묻기가 없어 **유실 위험이 없다.**
+//   ② 플러그인(보조) — `detailParams.<param>.value` 안의 `secureUrls`.
+//      host `secure.kakaocdn.net` · 10분. 여러 장·개인정보 사진용.
+//      ★되묻기 대기 중 글을 쓰면 그 글이 통째로 버려진다(2026-09-07 실측) — 그래서 주 경로가 아니다.
 //
-// ★URL 을 건드리지 않는다 — 이 구역에 fetch·HEAD·Range 가 한 줄도 없다.
-//   이 주소는 서명이 없어서(머리말) payload 의 URL 을 가져오는 순간 임의 URL 을 대신
-//   불러 주는 SSRF 가 된다. host 를 알아낸 뒤 허용목록과 함께 별도 승인으로 잰다(0-b).
-// ★Firestore 도 안 읽는다(승인 범위). 그래서 연결 여부로 거르지 못한다 — 감수하는 근거는
-//   남기는 것이 전부 '모양'뿐이고(개수·길이·키 이름), 한 건 크기가 5건으로 묶여 있으며,
-//   이 블록이 며칠짜리라서다. 사진 자체는 내려받는 코드가 없어 함수 메모리에도 안 들어온다.
+// ★카카오 서명 URL 은 **어디에도 저장하지 않는다.** 3년짜리라 Firestore 에 남으면
+//   사실상 3년짜리 공개 링크가 되고, `recordRaw` 는 원문 보존 규칙상 지우기도 어렵다.
+//   받는 즉시 우리 Storage 로 옮기고 URL 은 버린다.
+const PHOTO_HOSTS = new Set(["talk.kakaocdn.net", "secure.kakaocdn.net"]);
+const PHOTO_SIG = ["credential", "expires", "signature"];   // 서명 URL 임을 가르는 쿼리 3종
+const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+const PHOTO_MAX_COUNT = 10;                 // 플러그인 상한과 같다
+const PHOTO_DL_CAP_MS = 20000;              // 한 장당 다운로드 천장
+const PENDING_TTL_MS = 5 * 60 * 1000;       // 사진 뒤 설명을 같은 묶음으로 볼 창
 
-// 사진 payload 였으면 로그를 남기고 true. **절대 throw 하지 않는다**(호출부 주석 참고).
-//   ★파라미터 '이름'이 아니라 값 안의 `secureUrls` 로 찾는다 — 이름은 관리자센터에서 정하는
-//     것이라 우리가 모른다. 못 찾았을 때도 키 이름만은 남겨 다음 시도의 단서로 쓴다
-//     (사진이 안 잡히면 관리자센터 설정을 다시 보게 되는데, 그때 키 이름이 유일한 단서다).
-function safePhotoProbe(body, log) {
-  // 키 목록에 상한을 건다. ★`detailParams` 가 문자열로 오면 Object.keys 가 글자 인덱스를
-  //   통째로 내놓아(["0","1",…]) 긴 문자열 한 방으로 로그가 부푼다 — 실호출로 확인했다.
-  //   이 주소는 서명이 없어 누구나 그 모양을 보낼 수 있으므로 '고정 크기'를 여기서 참으로 만든다.
-  const keys = (o) => (o && typeof o === "object" ? Object.keys(o) : []).sort().slice(0, 20);
+const PHOTO_LINE = "사진 1장";
+const PHOTO_FAIL_LINE = "사진 1장 (받지 못함)";
+
+// 사진 URL 인가. ★확장자로 거르지 않는다 — png·jpg 가 섞여 나오고 gif·heic 도 가능하다.
+//   실제 타입은 받을 때 `content-type` 으로 본다.
+//   ★공백이 있으면 사진이 아니다 — "메시지 전체가 URL 하나"가 직접 첨부의 성질이다(실측).
+//     이 조건이 "사용자가 링크를 글에 섞어 보낸 경우"를 사진으로 오인하는 것을 막는다.
+function isPhotoUrl(s) {
+  const t = String(s ?? "").trim();
+  if (!t || /\s/.test(t)) return false;
   try {
-    const dp = (body.action?.detailParams && typeof body.action.detailParams === "object")
+    const x = new URL(t);
+    if (!PHOTO_HOSTS.has(x.host)) return false;         // ★정확히 일치. endsWith 로 바꾸지 말 것
+    return PHOTO_SIG.every((k) => x.searchParams.get(k));
+  } catch { return false; }
+}
+
+// 두 경로를 한 자리에서 흡수한다. **절대 throw 하지 않는다** — 못 뽑으면 빈 배열이고,
+//   그러면 평소처럼 텍스트로 저장된다(모르는 호스트가 와도 유실이 없다).
+function extractPhotoUrls(body) {
+  try {
+    const out = [];
+    const dp = (body?.action?.detailParams && typeof body.action.detailParams === "object")
       ? body.action.detailParams : {};
-    const imgKey = Object.keys(dp).find((k) => {
-      // 여기서 터져도 아래 catch 가 받는다 — 안쪽에 가드를 또 두지 않는다(실패 모드가 같다)
-      const v = dp[k]?.value;
-      return (typeof v === "string" ? v : JSON.stringify(v ?? "")).includes("secureUrls");
-    });
-    if (!imgKey) {
-      if (Object.keys(dp).length) log.info("kakao_params_seen", { detailKeys: keys(dp) });
-      return false;
+    for (const k of Object.keys(dp).slice(0, 20)) {
+      let v = dp[k]?.value;
+      if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = null; } }
+      if (v && v.secureUrls) out.push(...urlList(v.secureUrls));
     }
-    log.info("kakao_photo_probe", {
-      imgKey: String(imgKey).slice(0, 60),
-      // ★불리언으로만 남긴다. callbackUrl 은 이 invocation 의 답장 채널 주소라 원문을 남기면
-      //   그 자체가 답장을 가로챌 수 있는 값이 된다(§4.20 — 멱등성 키가 아니라 채널 주소다).
-      //   왜 필요한가: 사진 분기는 텍스트 경로와 달리 callbackUrl 을 **안 본다.** 콜백이
-      //   켜진 블록에 일반 template 응답을 주고 있는지 여부가 '말풍선 가이드 위반'의 후보다.
-      hasCallbackUrl: !!String(body.userRequest?.callbackUrl ?? "").trim(),
-      paramKeys: keys(body.action?.params),
-      detailKeys: keys(dp),
-      ...shapeOf(dp[imgKey]),
-    });
-    // ★URL 원문은 **반환만** 한다(메모리). 로그엔 위 shape 만 나간다.
-    let v = dp[imgKey]?.value;
-    if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = null; } }
-    return { urls: urlList(v?.secureUrls) };
+    if (!out.length) out.push(String(body?.userRequest?.utterance ?? "").trim());
+    return out.filter(isPhotoUrl).slice(0, PHOTO_MAX_COUNT);
   } catch (e) {
-    // 여기서 null 을 주면 평소 경로로 흘러간다 — probe 가 죽어도 기록은 남는다.
-    log.error("kakao_photo_probe_error", { err: String(e) });
-    return null;
+    logger.error("kakao_photo_extract_error", { err: String(e) });
+    return [];
   }
-}
-
-// ══════════════════════════════════════════════════════════════════════
-// 0-b — 사진 URL 에 HEAD 한 번. **본문은 받지 않는다**(다운로드가 아니다)
-// ══════════════════════════════════════════════════════════════════════
-// 무엇을 가리려는 건가: 서명 URL 쿼리에 `allow_ip`·`allow_referer` 가 있다.
-//   실제로 묶여 있으면 Cloud Run 은 송신 IP 가 고정이 아니라 **사진을 아예 못 받는다.**
-//   그러면 사진 기능 설계가 달라진다(고정 IP 를 위한 VPC 커넥터 + Cloud NAT).
-//   그래서 이건 크기·지연 재기가 아니라 '받을 수 있는가'를 가르는 관문이다.
-//
-// ★허용목록 밖 호스트는 절대 부르지 않는다. 이 주소는 서명이 없어서(머리말) body 가
-//   통째로 공격자 제어다 — 가드가 없으면 임의 URL 을 대신 불러 주는 SSRF 가 된다.
-//   그래서 호스트를 실측으로 확인한 뒤에야 이 코드를 넣었다(0-a → 0-b 로 쪼갠 이유).
-const PHOTO_HOSTS = new Set(["secure.kakaocdn.net"]);
-// ★두 번을 **합쳐서** 이 안에 끝낸다. 예전엔 '한 번당 8초'라 최악 16초였는데
-//   kakaoSkill 의 timeoutSeconds 는 60초다(2026-09-07 상향) — 첫 시도가 늘어지면 인스턴스가 먼저 죽어
-//   두 번째(referer) 로그가 통째로 사라졌다. 그런데 늘어지는 경우가 곧 allow_ip 가
-//   의심되는 경우라, **재고 싶은 바로 그 상황에서만 측정이 잘리는** 꼴이었다.
-//   지금은 시도마다 예산의 1/n 만 쓰므로 referer 변형이 반드시 한 번은 나간다.
-//   ★timeoutSeconds 를 줄이면 이 값도 같이 줄일 것 — check-photo-probe 가 산술을 잰다.
-const PROBE_BUDGET_MS = 7000;
-
-// ★연결된 기기만 잰다 (2026-09-06).
-//   이 주소는 서명이 없어서(머리말) 아무나 POST 할 수 있는데, 사진 분기는 kakaoLinks 조회보다
-//   앞에 있었다. 즉 미연결 요청 한 건이 인스턴스를 HEAD 예산(7초)만큼 붙잡을 수 있었다 —
-//   512MiB · no-cpu-throttling 이라 그 시간이 그대로 돈이다. 저장이 아니라 '바깥으로 나가는
-//   요청'이라 check-kakao 의 '신원확인 선행'(저장 기준)에도 안 걸렸다.
-//   ★실패는 닫는 쪽으로 — 조회가 터지면 재지 않는다. 못 재는 건 되돌릴 수 있지만 과금은 아니다.
-// **절대 throw 하지 않는다** — 응답을 이미 보낸 뒤다.
-async function safePhotoFollowUp(db, botUserKey, photo, log, doFetch = fetch) {
-  try {
-    const known = await db.collection("kakaoLinks").doc(botUserKey).get();
-    if (!known.exists) { log.info("kakao_head_skipped_unlinked"); return; }
-    await safeUrlProbe(photo.urls, log, doFetch);
-  } catch (e) {
-    log.error("kakao_photo_followup_error", { err: String(e) });
-  }
-}
-
-// **절대 throw 하지 않는다** — 응답을 이미 보낸 뒤다(§4.20 과 같은 이유).
-//
-// ── 관측 (2026-09-06, demo-apt 실기기 · 같은 secureUrl 한 건에 대해) ──────────
-//   HEAD  → 404 · text/html          (plain·referer 두 변형 모두)
-//   GET   → 200 · image/jpeg · content-length 361022 · 헤더까지 447ms
-//   URL 쿼리의 allow_ip·allow_referer 는 **값이 비어 있었다**
-//   Range 는 무시됐다 — 206 이 아니라 200, content-range 없음
-//
-// ── 추측 (검증하지 않았다. 사실로 쓰지 말 것) ────────────────────────────────
-//   HEAD 만 404 인 이유는 **모른다.** 서명이 메서드를 덮어서일 수도, CDN 이 HEAD 를
-//   라우팅하지 않아서일 수도, 앞단 WAF 일 수도 있다. 우리는 '왜'를 가르는 실험을
-//   하지 않았다 — 서명 대상에서 메서드를 빼 본 적도, 다른 URL 로 대조한 적도 없다.
-//   ★403 이 아니라 404 라는 점이 '권한 거부'와 안 맞는다는 것까지가 우리가 말할 수 있는
-//     전부다. 원인을 확정해 두면 다음 사람이 그 위에 설계를 얹는다.
-//
-// ── 그래서 이 함수가 잰 것 ────────────────────────────────────────────────
-//   원인이 아니라 **결과**다: "Cloud Run 에서 이 URL 을 받을 수 있는가" → 받을 수 있다.
-//   사진 기능에 필요한 건 그 한 가지고, HEAD 만 재고 끝냈으면 있지도 않은 벽을
-//   우회하는 설계(고정 IP 용 VPC 커넥터 + Cloud NAT)를 지을 뻔했다.
-//
-// ★GET 은 `Range: bytes=0-0` 한 줄만 붙인다. 1바이트 요청이지 다운로드가 아니다.
-//   206 이면 Range 가 먹은 것이고 `content-range` 에 전체 크기가 실려 온다.
-//   ★실측에서는 무시됐다(200 + 전체를 보내려 함). 그래도 본문은 읽지 않는다:
-//   fetch 는 헤더에서 풀리고, 아래 finally 가 곧바로 스트림을 끊는다. 그래서
-//   `.arrayBuffer()`·`.text()` 같은 본문 수신 호출이 이 함수에 한 줄도 없다(검사가 지킨다).
-//   ★막는 것은 '우리 프로세스의 버퍼링'이다. 이미 전송 중인 바이트까지 되돌리진 못한다.
-async function safeUrlProbe(urls, log, doFetch = fetch) {
-  try {
-    const u = (urls || [])[0];
-    if (!u) return;
-    let host = null;
-    try { host = new URL(u).host; } catch { /* 파싱 실패면 아래에서 막힌다 */ }
-    // 호스트는 공격자가 정하는 값이다(이 주소는 서명이 없다) — 이 파일의 다른 로그처럼 길이를 묶는다.
-    if (!host || !PHOTO_HOSTS.has(host)) { log.error("kakao_probe_blocked", { host: String(host || "").slice(0, 80) }); return; }
-
-    // ①HEAD 먼저 — 되면 거기서 끝이고, 404 면 ②와 대조해 '메서드 문제'를 짚어낸다.
-    // ②GET + Range. 이게 가르는 시도다. referer 변형은 뺐다 — ①에서 plain·referer 가
-    //   똑같이 404 였고 guards 도 비어 있어, 남은 예산을 ②에 몰아주는 편이 낫다.
-    const tries = [
-      ["head", { method: "HEAD" }],
-      ["get-range", { method: "GET", headers: { Range: "bytes=0-0" } }],
-    ];
-    const per = Math.floor(PROBE_BUDGET_MS / tries.length);  // 시도당 몫 — ②가 반드시 한 번은 나간다
-    const deadline = Date.now() + PROBE_BUDGET_MS;           // 합계 천장. 둘 중 먼저 걸리는 쪽이 이긴다
-    for (const [tag, init] of tries) {
-      const cap = Math.min(per, deadline - Date.now());
-      if (cap <= 0) { log.error("kakao_probe_budget_out", { tag }); break; }
-      const t0 = Date.now();
-      let r = null;
-      try {
-        // ★redirect:"manual" — 허용목록은 **최초 URL** 에만 걸린다. 기본값(follow)이면
-        //   3xx 한 번으로 가드 밖 호스트에 때려가고, 그건 우리 코드가 아니라 검사가 못 본다.
-        //   3xx 도 답이다 — '받을 수 있는가'를 가르는 데는 status 하나면 충분하다.
-        r = await doFetch(u, { ...init, redirect: "manual", signal: AbortSignal.timeout(cap) });
-        log.info("kakao_url_probe", {
-          tag, status: r.status, ok: r.ok, ms: Date.now() - t0,
-          contentType: r.headers.get("content-type"),
-          contentLength: r.headers.get("content-length"),
-          contentRange: r.headers.get("content-range"),   // 206 이면 여기에 전체 크기가 있다
-          rangeApplied: r.status === 206,                 // ★200 이면 서버가 Range 를 무시한 것
-        });
-      } catch (e) {
-        log.error("kakao_url_probe", { tag, ms: Date.now() - t0, err: String(e) });
-      } finally {
-        // ★본문은 한 바이트도 읽지 않고 끊는다. Range 가 무시돼 200 + 전체가 오더라도
-        //   우리 프로세스로는 안 들어온다(이미 전송 중인 것까지 막지는 못한다 — 버퍼링을 막는 것이다).
-        try { await r?.body?.cancel(); } catch { /* 이미 닫혔으면 그만 */ }
-      }
-      if (r && r.ok) return;
-    }
-  } catch (e) {
-    log.error("kakao_url_probe_error", { err: String(e) });
-  }
-}
-
-function shapeOf(secure) {
-  const raw = secure?.value;
-  let v = raw;
-  // 플러그인 값이 JSON 문자열로 오는 꼴이 있다 — 어느 쪽인지도 이번에 알아내려는 것 중 하나다
-  if (typeof raw === "string") { try { v = JSON.parse(raw); } catch { v = null; } }
-  const urls = v?.secureUrls;
-  const list = urlList(urls);
-  return {
-    // detailParams.secureimage 자체의 키 — 카카오 공식 예시엔 origin·value 둘이 있다
-    secureKeys: secure && typeof secure === "object" ? Object.keys(secure).sort() : null,
-    valueType: typeof raw,
-    parsedKeys: v && typeof v === "object" ? Object.keys(v).sort() : null,
-    urlsShape: urlsShape(urls),                  // "array" | "List()" | "string" | 그 밖의 typeof
-    urlCount: list.length,
-    urlUnique: new Set(list.map(String)).size,   // 여러 장일 때 서로 다른 URL 인지
-    imageQuantity: v?.imageQuantity ?? null,
-    imageQuantityType: typeof v?.imageQuantity, // 문자열 "1" 로 오는 꼴이 흔하다
-    privacyAgreement: v?.privacyAgreement ?? null,
-    expire: v?.expire ?? null,                   // ★단위를 모른다 — 문서 예시가 epoch 를 1970년
-    expireType: typeof v?.expire,                //   날짜로 찍어 놨다. 값과 타입을 같이 보고 판단한다
-    // 원소가 객체로 오는 꼴도 있다 — 그땐 키 이름만 본다(값은 안 본다)
-    urls: list.slice(0, 10).map((u) =>           // 10개 상한 = 플러그인 최대 장수. 로그 크기를 묶는다
-      typeof u === "string" ? redactUrl(u) : { keys: Object.keys(u || {}).sort() }),
-  };
 }
 
 // ★secureUrls 는 JSON 배열이 아니라 `List(url1, url2)` 꼴 **문자열**로 온다(카카오 공식 예시).
-//   배열로 가정하면 여러 장이 통째로 1건이 되고 redactUrl 이 파싱에 실패해 host 를 잃는다 —
-//   그 host 가 0-b 허용목록의 유일한 재료다.
-//   ★쉼표로 그냥 자르지 않는다. 서명 URL 의 쿼리스트링에 쉼표가 들어갈 수 있어서,
+//   배열로 가정하면 여러 장이 1건으로 뭉개지고 host 를 잃는다.
+//   ★쉼표로 그냥 자르지 않는다. 서명 URL 의 쿼리스트링에 쉼표가 들어갈 수 있어서
 //     '다음 URL 이 시작하는 자리'에서만 자른다.
 function urlList(v) {
   if (Array.isArray(v)) return v;
@@ -580,67 +457,143 @@ function urlList(v) {
   return (inner ? inner[1] : s).split(/,\s*(?=https?:\/\/)/).map((x) => x.trim()).filter(Boolean);
 }
 
-// 내보내는 응답의 **구조만** 남긴다. 문구 자체는 안 남긴다(민원 원문이 실릴 수 있는 자리다).
-//   ★찾는 것은 '빈 말풍선'이다 — 2104 는 그걸 가리킨다. 그래서 각 말풍선의
-//     종류·텍스트 타입·길이·공백여부를 따로 센다. 길이 0 이나 공백뿐이면 textEmpty 가 true 다.
-//   ★outputs 가 배열인지, 몇 개인지도 본다. 카카오는 빈 배열도 '전송할 내용 없음'으로 본다.
-function shapeOfReply(o) {
-  const outs = o?.template?.outputs;
-  return {
-    topKeys: o && typeof o === "object" ? Object.keys(o).sort() : null,
-    version: o?.version ?? null,
-    useCallback: o?.useCallback ?? null,
-    outputsIsArray: Array.isArray(outs),
-    outputsCount: Array.isArray(outs) ? outs.length : null,
-    bubbles: Array.isArray(outs) ? outs.slice(0, 5).map((b) => {
-      const kind = b && typeof b === "object" ? (Object.keys(b)[0] ?? null) : null;
-      const t = kind ? b[kind]?.text : undefined;
-      return {
-        kind,
-        textType: typeof t,
-        textLen: typeof t === "string" ? t.length : null,
-        textEmpty: typeof t !== "string" || t.trim() === "",   // ★2104 가 가리키는 그 조건
-      };
-    }) : null,
-    bytes: (() => { try { return Buffer.byteLength(JSON.stringify(o), "utf8"); } catch { return null; } })(),
-  };
-}
-
-// 쿼리 파라미터가 '비어 있나 / 채워져 있나'만. 값은 절대 안 남긴다.
-function qGuard(x, k) {
-  const v = x.searchParams.get(k);
-  if (v === null) return "absent";
-  if (v === "") return "empty";        // 있지만 비었다 = 사실상 무제한
-  if (v === "*") return "*";
-  return `set(${v.length}자)`;         // 걸려 있다. 무엇인지는 안 본다
-}
-
-// 어떤 꼴로 왔는지 한 낱말로 남긴다 — 다음에 형식이 바뀌면 이 값이 먼저 달라진다
-function urlsShape(v) {
-  if (Array.isArray(v)) return "array";
-  if (typeof v !== "string") return typeof v;
-  return /^List\(/.test(v.trim()) ? "List()" : "string";
-}
-
-// URL 을 '식별만' 가능하게 부순다.
-//   ★쿼리는 **키 이름만** 남긴다 — 값에 서명·토큰이 들어 있다.
-//   ★경로도 내용을 안 남긴다(깊이·확장자만) — 서명을 경로에 싣는 CDN 이 있다.
-//   host 를 남기는 이유는 하나다: 0-b 의 허용목록을 추측이 아니라 실측으로 채우려고.
-function redactUrl(u) {
-  const s = String(u);
+// 한 장을 받아 온다. **절대 throw 하지 않는다** — 실패는 null.
+//   ★상한이 두 겹이다. `content-length` 로 미리 거르고, 그게 없거나 거짓이어도
+//     **실제 바이트를 세며** 넘으면 끊는다. 헤더만 믿으면 그건 상한이 아니다.
+//   ★Range 는 이 CDN 이 무시한다(실측 200, content-range 없음) — 부분 수신을 기대하지 말 것.
+//   ★redirect:"manual" — 허용목록은 최초 URL 에만 걸린다. 따라가면 가드 밖으로 나간다.
+async function fetchPhoto(url, log, doFetch = fetch) {
+  let r = null;
   try {
-    const x = new URL(s);
-    return {
-      host: x.host,                              // ★href 가 아니다. userinfo 도 안 들어온다
-      pathDepth: x.pathname.split("/").filter(Boolean).length,
-      ext: (x.pathname.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || null,
-      queryKeys: [...x.searchParams.keys()].sort(),
-      // ★제한이 '걸려 있는지'만 본다. 값은 안 남긴다 — allow_ip 값은 보낸 사람의 IP 일 수 있다.
-      //   실제로 막히는지는 이걸로 단정하지 않는다. 그건 safeUrlProbe 가 재는 몫이다.
-      guards: { allow_ip: qGuard(x, "allow_ip"), allow_referer: qGuard(x, "allow_referer") },
-      len: s.length,
-    };
-  } catch {
-    return { host: null, len: s.length };        // 파싱에 실패해도 원문을 남기지 않는다
+    if (!isPhotoUrl(url)) { log.error("kakao_photo_blocked", { host: hostOf(url) }); return null; }
+    r = await doFetch(url, { redirect: "manual", signal: AbortSignal.timeout(PHOTO_DL_CAP_MS) });
+    if (!r.ok) { log.error("kakao_photo_fetch", { status: r.status }); return null; }
+    const declared = Number(r.headers.get("content-length") || 0);
+    if (declared > PHOTO_MAX_BYTES) { log.error("kakao_photo_too_big", { declared }); return null; }
+    const type = String(r.headers.get("content-type") || "").split(";")[0].trim();
+    const chunks = [];
+    let bytes = 0;
+    for await (const c of r.body) {
+      bytes += c.length;
+      if (bytes > PHOTO_MAX_BYTES) { log.error("kakao_photo_too_big", { streamed: bytes }); return null; }
+      chunks.push(c);
+    }
+    if (!bytes) { log.error("kakao_photo_empty"); return null; }
+    const buf = Buffer.concat(chunks);
+    // ★파일 종류는 **바이트로** 정한다. CDN 의 content-type 도 URL 확장자도 못 믿는다 —
+    //   `.png` 에 `image/png` 를 주면서 내용은 JPEG 인 것을 실측했다(2026-09-07).
+    const kind = sniffImage(buf);
+    if (!kind) {
+      // ★모르는 형식은 이미지로 가정하지 않는다. 저장하면 타입을 믿는 곳이 전부 틀린다 —
+      //   다운로드 실패와 같은 경로로 강등해 '받지 못함' 줄을 남긴다(유실은 없다).
+      log.error("kakao_photo_unknown_type", { declared: type, head: buf.subarray(0, 8).toString("hex") });
+      return null;
+    }
+    if (type && type !== kind.type) log.info("kakao_photo_type_mismatch", { declared: type, actual: kind.type });
+    return { buf, type: kind.type, ext: kind.ext, bytes };
+  } catch (e) {
+    log.error("kakao_photo_fetch", { err: String(e) });
+    return null;
+  } finally {
+    try { await r?.body?.cancel(); } catch { /* 다 읽었으면 이미 닫혀 있다 */ }
   }
+}
+
+const hostOf = (u) => { try { return new URL(String(u)).host.slice(0, 80); } catch { return null; } };
+
+// 매직 바이트로 이미지 종류를 판정한다. 목록에 없으면 **null** — 이미지로 가정하지 않는다.
+//   ★좁게 잡으면 멀쩡한 사진이 '받지 못함'으로 강등되므로, 카톡이 실제로 낼 만한 웹 형식만 담는다.
+const MAGIC = [
+  { ext: "jpg", type: "image/jpeg", sig: [0xff, 0xd8, 0xff] },
+  { ext: "png", type: "image/png", sig: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
+  { ext: "gif", type: "image/gif", sig: [0x47, 0x49, 0x46, 0x38] },                      // "GIF8"
+  { ext: "webp", type: "image/webp", sig: [0x52, 0x49, 0x46, 0x46], at8: [0x57, 0x45, 0x42, 0x50] }, // "RIFF"…"WEBP"
+];
+function sniffImage(buf) {
+  if (!buf || buf.length < 12) return null;
+  for (const m of MAGIC) {
+    if (m.sig.every((b, i) => buf[i] === b) && (!m.at8 || m.at8.every((b, i) => buf[8 + i] === b))) return m;
+  }
+  return null;
+}
+
+// 우리 Storage 에 올리고 **다운로드 URL** 을 돌려준다. **절대 throw 하지 않는다.**
+//   ★경로 격리(§4.8)를 여기서 코드가 직접 지킨다 — admin SDK 는 storage.rules 를 우회한다.
+//     앱의 `aptStorageRef` 와 같은 `apartments/{aptId}/…` 규칙이어야 기존 사진과 같은 자리에 쌓인다.
+//   ★반환값이 경로가 아니라 다운로드 URL 인 이유: 앱 화면이 `workPhotos`/`photos` 를
+//     `<img src>` 에 그대로 넣는다(worklog.js). 토큰 내장 URL 이라야 그대로 그려진다.
+// ★확장자·contentType 둘 다 **매직 바이트 판정 결과**에서 온다(kind). 헤더에서 유도하지 말 것.
+async function storePhoto(aptId, buf, kind, log) {
+  try {
+    const { ext, type } = kind;
+    const name = `apartments/${aptId}/kakao/${Date.now()}_${randomUUID().slice(0, 8)}.${ext}`;
+    const bucket = getStorage().bucket();
+    const token = randomUUID();
+    await bucket.file(name).save(buf, {
+      contentType: type,
+      metadata: { metadata: { firebaseStorageDownloadTokens: token } },
+    });
+    return "https://firebasestorage.googleapis.com/v0/b/" + bucket.name
+      + "/o/" + encodeURIComponent(name) + "?alt=media&token=" + token;
+  } catch (e) {
+    log.error("kakao_photo_store", { err: String(e) });
+    return null;
+  }
+}
+
+// 다음 입력을 같은 묶음에 잇는 포인터. **기존 record 를 고치는 장치가 아니다** —
+//   고치면 workLogs 줄과 어긋나 verify-p0 가 고아로 잡는다(전수 조사 2026-09-07).
+//   사진: 살아 있으면 그 묶음에 이어 붙이고, 없으면 새로 연다. 그리고 5분을 다시 잰다.
+async function photoInputId(db, botUserKey) {
+  const ref = db.collection("kakaoPending").doc(botUserKey);
+  const s = await ref.get();
+  const d = s.exists ? s.data() : null;
+  const alive = d && Date.now() < (d.expiresAt || 0);
+  const inputId = alive ? d.inputId : randomUUID();
+  await ref.set({ inputId, expiresAt: Date.now() + PENDING_TTL_MS, at: FieldValue.serverTimestamp() });
+  return inputId;
+}
+
+// 글: 살아 있으면 그 묶음에 붙이고 **닫는다**. 없거나 만료면 null — 평소대로 독립 기록이다.
+//   ★만료돼도 지운다. 남겨 두면 다음 사진이 옛 묶음을 되살린다.
+async function takePendingInputId(db, botUserKey) {
+  try {
+    const ref = db.collection("kakaoPending").doc(botUserKey);
+    const s = await ref.get();
+    if (!s.exists) return null;
+    const d = s.data();
+    await ref.delete();
+    return Date.now() < (d.expiresAt || 0) ? (d.inputId || null) : null;
+  } catch (e) {
+    logger.error("kakao_pending_read", { err: String(e) });
+    return null;   // 못 읽으면 안 묶는다 — 묶음이 틀리는 것보다 안 묶이는 편이 낫다
+  }
+}
+
+// 사진 저장. 장당 **정상 신규 record 한 건**이라 기존 정합성을 건드리지 않는다.
+//   ★workLogs 줄과 records.text 가 같은 문자열이어야 verify-p0 가 짝을 찾는다.
+//     그리고 빈 줄이면 원본 단위가 안 생겨 고아가 된다 — 문구가 반드시 있어야 한다.
+//   ★실패해도 줄은 남긴다(§4.20 유실 방지 우선). 사진을 못 받은 사실 자체가 기록이다.
+async function savePhotos(db, aptId, botUserKey, day, photos) {
+  const inputId = await photoInputId(db, botUserKey);
+  const saved = [];
+  let ok = 0;
+  for (const u of photos) {
+    const got = await fetchPhoto(u, logger);
+    const url = got ? await storePhoto(aptId, got.buf, got, logger) : null;
+    const line = url ? PHOTO_LINE : PHOTO_FAIL_LINE;
+    if (url) { ok++; saved.push(url); }
+    await appendLine(db, aptId, day, line);
+    await saveRecordsQuietly(db, aptId, day, line, { photos: url ? [url] : [], inputId });
+    logger.info("kakao_photo_saved", { aptId, ok: !!url, bytes: got ? got.bytes : 0, type: got ? got.type : null, ext: got ? got.ext : null });
+  }
+  // ★기존 화면 호환 — `records.photos` 는 그대로 두고 `workLogs.workPhotos` 에도 같이 쓴다.
+  //   앱에서 사진을 **읽는** 곳은 전부 `workLogs.workPhotos` 다(업무기록·표준일지·월별보고서·엑셀).
+  //   `records.photos` 는 아직 읽는 화면이 없다 — 저장 경로만 만들고 읽는 쪽을 확인 안 해서
+  //   사진이 어디에도 안 뜬 적이 있다(2026-09-08). 새 필드는 쓰기·읽기·기존 소비처를 함께 볼 것.
+  //   ★날짜 문서 단위인 것은 앱과 같은 성질이다(today.js flushTodayPhotos 주석 참고).
+  if (saved.length) await appendWorkPhotos(db, aptId, day, saved);
+  if (!ok) return "사진을 저장하지 못했습니다. 다시 보내주세요.";
+  const part = ok < photos.length ? `\n(${photos.length - ok}장은 받지 못했어요)` : "";
+  return `사진 ${ok}장 받았어요.${part}\n무슨 일인지 한 줄 적어 주세요.`;
 }
