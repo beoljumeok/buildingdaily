@@ -333,12 +333,20 @@ function renderJournalRecent() {
     const limit = journalRecentExpanded ? 20 : 3;
     const items = all.slice(0, limit);
     const rows = items.map(d => {
-        const summary = (d.content || '').split('\n').filter(Boolean).slice(0, 2).join(' ').substring(0, 80);
+        // ★이 줄은 '요약'이다 — 첫 두 줄만 붙인다. 그 사실을 화면에 안 적으면 같은 날짜가
+        //   위 칸에는 7줄, 아래 목록에는 2줄로 보여 **저장이 반쯤 된 것처럼 읽힌다**
+        //   (2026-09-09 실사용 문의. 대부분의 일지가 3줄 이상이라 늘 겪는 일이었다).
+        const allLines = (d.content || '').split('\n').filter(Boolean);
+        const summary = allLines.slice(0, 2).join(' ').substring(0, 80);
+        const more = allLines.length - 2;
         const dateLabel = formatRecentDate(d.date || '');
         const tagChip = ''; // 태그 숨김 — 실사용자 미사용 (데이터는 보존, 되돌리려면 f0298e2 이전 렌더 복원)
+        // ★'외 N줄'을 요약 칸 **안**에 넣지 말 것 — 그 칸은 nowrap + ellipsis 라
+        //   길어지면 표시까지 같이 잘려 없느니만 못하다. 형제 요소로 둔다.
         return html`<div class="record-recent-row" data-action="viewLogInMoa" data-date="${d.date}">
             <div class="record-recent-date">${dateLabel}</div>
             <div class="record-recent-summary">${summary}</div>
+            ${more > 0 ? html`<div class="record-recent-more">외 ${more}줄</div>` : ''}
             ${tagChip}
         </div>`;
     });
@@ -983,4 +991,4 @@ document.addEventListener('logs:refresh', () => renderLogsFiltered());
 const _logContent = document.getElementById('logContent');
 if (_logContent) _logContent.addEventListener('input', () => entryStart('form'));
 
-export { checkExistingLog, refreshLogIfUntouched, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange, toggleJournalRecent, viewLogInMoa, printTimeline, searchTimeline, openRepeatTimeline };
+export { checkExistingLog, refreshLogIfUntouched, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, renderJournalRecent, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange, toggleJournalRecent, viewLogInMoa, printTimeline, searchTimeline, openRepeatTimeline };

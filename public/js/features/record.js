@@ -47,6 +47,13 @@ function setRecordDate(dateStr, opts = {}) {
         window.checkExistingLog();
     }
     renderRecordComplaintList();
+    // ★'최근 업무일지' 목록은 **보고 있는 날짜를 빼고** 그린다(renderJournalRecent 의
+    //   `d.date !== state.recordDate`). 그래서 날짜가 바뀌면 다시 그려야 한다 —
+    //   안 그리면 지금 보고 있는 그 날이 목록에도 남아, 같은 날짜가 위아래로 두 번 나온다
+    //   (2026-09-09 실사용 문의: 9/8 을 보는데 아래 목록에도 9/8 이 있었다).
+    //   ★2-8(c18bf6c)이 고친 것은 칸과 헤더다. 이 목록은 그 손이 닿지 않은 자리였다.
+    //   window 경유는 위 checkExistingLog 와 같은 패턴 — record.js ↔ worklog.js 순환 import 회피.
+    if (typeof window.renderJournalRecent === 'function') window.renderJournalRecent();
     updateRecordCounts();
     updateHyphenOverlay();
 }

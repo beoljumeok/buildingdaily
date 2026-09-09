@@ -3125,6 +3125,9 @@ textarea { resize: vertical; line-height: 1.6; }
 .record-recent-date { font-size: 13px; color: var(--ds-text-muted); width: 92px; flex-shrink: 0;
     padding-top: 1px; white-space: nowrap; }   /* 92px = '8월 21일 (금)' 한 줄 */
 .record-recent-summary { flex: 1; font-size: 14px; color: var(--ds-text); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* '외 5줄' — 요약이라는 표시. 내용이 아니라 분량이라 날짜와 같은 무게(muted)로 둔다.
+   ★flex-shrink:0 이 핵심 — 줄어들면 긴 요약에 밀려 잘리고, 그러면 표시가 있으나 마나다. */
+.record-recent-more { font-size: 13px; color: var(--ds-text-muted); flex-shrink: 0; white-space: nowrap; padding-top: 1px; }
 .record-recent-chip { font-size: 12px; color: var(--ds-accent); background: var(--ds-accent-soft); padding: 2px 7px; border-radius: var(--ds-radius-lg); white-space: nowrap; }
 
 /* 단일 사건 타임라인 — 모아보기 검색어 2글자 이상일 때 목록 위에 뜨는 카드 (worklog.js renderTimeline)
