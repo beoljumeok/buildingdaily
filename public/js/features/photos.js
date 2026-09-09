@@ -172,6 +172,7 @@ function getPhotoArr(type) {
     if(type === 'doc') return state.currentDocPhotos;
     if(type === 'meet') return state.currentMeetPhotos;
     if(type === 'today') return state.currentTodayPhotos;
+    if(type === 'exp') return state.currentExpPhotos;
     return null;
 }
 
@@ -186,7 +187,10 @@ const EDGE_PX = 70;         // 화면 위/아래 이 안으로 들어오면 자�
 const EDGE_SPEED = 14;
 
 function dragTiles(type) {
-    return [...document.querySelectorAll('.photo-wrap')].filter(w => w.dataset.kind === type);
+    // ★따라다니는 복제본은 타일이 아니다. cloneNode 가 data-kind 를 그대로 물려받아서
+    //   빼지 않으면 3장짜리 목록이 4개로 잡히고, 맨 뒤에 놓는 자리가 경계 밖으로 밀려
+    //   조용히 무시된다(2026-08-28 실측: 끝으로 옮기면 순서가 안 바뀌었다).
+    return [...document.querySelectorAll('.photo-wrap:not(.photo-ghost)')].filter(w => w.dataset.kind === type);
 }
 
 // 실제로 스크롤되는 조상을 찾는다. 이 앱은 window가 아니라 .main-content가 스크롤 주체라
@@ -215,6 +219,11 @@ function edgeScrollLoop() {
 function onDragMove(e) {
     if (!_drag) return;
     _drag.lastY = e.clientY;
+    // ★지출품의서(exp)는 '집어서 가져다 놓는' 방식이라 아래 공통 경로를 아예 안 탄다(2026-08-31).
+    //   공통 경로는 손가락이 지나가는 즉시 배열을 밀어 다시 그리고 .dragging 강조를 붙이는데,
+    //   exp 에서는 강조를 그리는 대신 **배치 자체가 놓을 자리를 알려 준다.**
+    //   나머지 화면(업무일지·공문·회의록·오늘)은 기존 UX 그대로다 — 요청 범위가 exp 다.
+    if (_drag.type === 'exp') { liftMove(e); return; }
     if (!_drag.moving) {
         if (Math.abs(e.clientX - _drag.x) < DRAG_START_PX && Math.abs(e.clientY - _drag.y) < DRAG_START_PX) return;
         _drag.moving = true;
@@ -239,10 +248,165 @@ function onDragMove(e) {
     if (t2) t2.style.opacity = '0.45';
 }
 
+// ── 집어서 옮기기 (exp 전용) ────────────────────────────────────────────
+// ★원칙: 표시를 그리지 않는다. **배치가 곧 표시다.**
+//   집으면 그 자리가 빈 칸으로 남고, 들고 이동하면 그 빈 칸이 따라 움직이며 주변이 밀린다.
+//   삽입선·선택 테두리·파란 glow 를 다시 넣지 말 것 — 넣는 순간 예전 방식으로 되돌아간다.
+// 배열은 여기서 절대 안 바꾼다. 바꾸는 곳은 liftDrop() 한 곳뿐이다.
+const HOLD_MS = 280;      // 꾹 누르기. 8px 이동과 함께 '먼저 오는 쪽'이 끌기를 연다
+
+// 접근성 — OS 의 '동작 줄이기'. **CSS 미디어쿼리로는 못 끈다**: 아래 전환들은 JS 가 인라인
+//   style 로 박아서 !important 없는 규칙이 이기지 못한다(styles.css 의 그 블록은 그림자만 줄인다).
+//   세션 중에 설정을 바꿀 수 있어 값이 아니라 함수다.
+const noMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ★끌고 있는 동안만 네이티브 롱프레스 메뉴를 막는다 — 평소 우클릭(사진 저장)은 그대로 둔다.
+//   exp 는 280ms 꾹 누르기로 끌기를 여는데 모바일 브라우저는 500ms 쯤 이미지 메뉴를 띄운다.
+//   그 시트가 뜨면 집어 든 사진을 놓을 수가 없다. 예전 방식(8px 이동)엔 정지 롱프레스가
+//   아예 없어서 겪지 않던 문제다. iOS 는 이벤트가 아니라 콜아웃이라
+//   styles.css 의 `-webkit-touch-callout: none` 과 **한 쌍**이다 — 한쪽만 두면 반쪽만 막힌다.
+document.addEventListener('contextmenu', (e) => { if (_drag && _drag.ghost) e.preventDefault(); }, { capture: true });
+
+function liftBegin(cx, cy) {
+    if (!_drag || _drag.ghost) return;
+    clearTimeout(_drag.hold);
+    const src = dragTiles('exp')[_drag.idx];
+    if (!src) return;
+    _drag.moving = true;
+    document.body.style.userSelect = 'none';
+    if (!_drag.raf) _drag.raf = requestAnimationFrame(edgeScrollLoop);
+    const r = src.getBoundingClientRect();
+    // ★.main-content 의 zoom(1.13/1.25) 배율. rect 는 배율이 곱해진 값이고 transform 은
+    //   배율 안쪽 값이라, 나눠 주지 않으면 FLIP 이동이 13~25% 오버슈트한다.
+    _drag.zoom = (src.offsetWidth ? r.width / src.offsetWidth : 1) || 1;
+    const g = src.cloneNode(true);
+    g.className = 'photo-wrap photo-ghost';
+    g.removeAttribute('data-kind');            // 타일 목록에 섞이지 않게
+    g.style.cssText = 'position:fixed; left:0; top:0; margin:0; pointer-events:none; z-index:20000; width:'
+        + r.width + 'px; height:' + r.height + 'px;';
+    document.body.appendChild(g);
+    _drag.ghost = g;
+    _drag.gx = cx - r.left;
+    _drag.gy = cy - r.top;
+    _drag.ph = src;
+    src.classList.add('photo-ph');             // 원래 자리 = 빈 칸(크기 유지 → 레이아웃이 안 튄다)
+    liftFollow(cx, cy);
+}
+
+function liftFollow(cx, cy) {
+    const g = _drag.ghost;
+    if (g) g.style.transform = 'translate(' + (cx - _drag.gx) + 'px,' + (cy - _drag.gy) + 'px) scale(1.04)';
+}
+
+// FLIP — 브라우저가 재배치한 결과의 '차이'만 애니메이션한다.
+//   좌우로 밀어 흉내내지 않는 이유: 사진이 두 줄로 접히면 줄 끝 → 다음 줄 첫 칸 이동이
+//   가로 이동이 아니라서 그 방식은 깨진다. 배치는 브라우저에 맡기는 게 맞다.
+function flipMove(mutate) {
+    const tiles = dragTiles('exp');
+    // 동작 줄이기 — 자리는 바꾸되 움직임은 그리지 않는다(남은 transform 도 걷는다)
+    if (noMotion()) { tiles.forEach((t) => { t.style.transition = 'none'; t.style.transform = ''; }); mutate(); return; }
+    const before = tiles.map((t) => t.getBoundingClientRect());   // 지금 '보이는' 위치(transform 포함)
+    tiles.forEach((t) => { t.style.transition = 'none'; t.style.transform = ''; });
+    mutate();
+    const z = _drag.zoom || 1;
+    const moved = [];
+    tiles.forEach((t, k) => {
+        const a = t.getBoundingClientRect();
+        const dx = (before[k].left - a.left) / z;
+        const dy = (before[k].top - a.top) / z;
+        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+        t.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+        moved.push(t);
+    });
+    if (!moved.length) return;
+    requestAnimationFrame(() => moved.forEach((t) => {
+        t.style.transition = 'transform 160ms cubic-bezier(.2,.7,.3,1)';
+        t.style.transform = '';
+    }));
+}
+
+// 놓을 자리 판정 — 손끝이 아니라 **들고 있는 사진의 중심**이 기준이다.
+//   손가락으로 대충 잡아도 의도한 자리가 나오게(모바일 우선). elementFromPoint 는
+//   타일 사이 간격에 빠지면 null 이라 안 쓴다.
+function liftHover() {
+    const ph = _drag.ph, g = _drag.ghost;
+    if (!ph || !g) return;
+    const tiles = dragTiles('exp');
+    if (tiles.length < 2) return;
+    const gr = g.getBoundingClientRect();
+    const px = gr.left + gr.width / 2, py = gr.top + gr.height / 2;
+    let best = null, bestD = Infinity;
+    for (const t of tiles) {
+        if (t === ph) continue;
+        const r = t.getBoundingClientRect();
+        const d = Math.hypot(px - (r.left + r.width / 2), py - (r.top + r.height / 2));
+        if (d < bestD) { bestD = d; best = t; }
+    }
+    if (!best) return;
+    const br = best.getBoundingClientRect();
+    // 두 줄 배치까지 본다: 아래 줄이면 뒤, 위 줄이면 앞, 같은 줄이면 좌우 절반
+    const after = py > br.bottom ? true : (py < br.top ? false : px > br.left + br.width / 2);
+    const ref = after ? best.nextSibling : best;
+    if (ref === ph || ph.nextSibling === ref) return;      // 이미 그 자리면 건드리지 않는다
+    flipMove(() => best.parentNode.insertBefore(ph, ref));
+}
+
+function liftMove(e) {
+    if (!_drag.ghost) {
+        if (Math.abs(e.clientX - _drag.x) < DRAG_START_PX && Math.abs(e.clientY - _drag.y) < DRAG_START_PX) return;
+        liftBegin(e.clientX, e.clientY);     // 8px 이동이 꾹 누르기보다 먼저 왔다
+        if (!_drag.ghost) return;
+    }
+    e.preventDefault();
+    liftFollow(e.clientX, e.clientY);
+    liftHover();
+}
+
+// 끌던 것을 **배열은 그대로 둔 채** 접는다. 다시 그리기 직전에만 쓴다.
+function liftCancel() {
+    if (!_drag) return;
+    if (_drag.ghost) _drag.ghost.remove();
+    if (_drag.raf) cancelAnimationFrame(_drag.raf);
+    clearTimeout(_drag.hold);
+    document.body.style.userSelect = '';
+    document.removeEventListener('pointermove', onDragMove);
+    document.removeEventListener('pointerup', onDragEnd);
+    document.removeEventListener('pointercancel', onDragEnd);
+    _drag = null;
+}
+
+// ★배열이 바뀌는 유일한 지점. 손을 뗄 때 한 번만 돈다.
+//   최종 위치는 placeholder 의 DOM 순서가 그대로 알려 준다 — 따로 계산하지 않는다.
+//
+// ★★상태 변경은 **동기**로 끝낸다 (2026-09-06). 예전엔 splice 와 renderPhotos 가
+//   `setTimeout(finish, 190)` 안에 있었다. 그 190ms 동안 배열은 옛 순서, DOM 은 새 순서라
+//   둘이 어긋난 채로 열려 있었고, 그 사이에 ✕(removePhoto)나 사진 추가가 끼어들면
+//   `from`/`to` 가 이미 낡은 인덱스여서 **엉뚱한 사진이 옮겨졌다.** 새 pointerdown 이
+//   들어오면 dataset.idx 까지 낡아 다른 사진을 집었다. 지출품의서 증빙은 순서가 곧
+//   항목 대응이라 조용히 틀리면 알아채기 어렵다.
+//   → 타이머에는 **고스트를 지우는 일만** 남긴다. 그건 상태가 아니라 그림이다.
+function liftDrop() {
+    const a = getPhotoArr('exp');
+    const ph = _drag.ph, g = _drag.ghost, from = _drag.idx;
+    const to = ph ? dragTiles('exp').indexOf(ph) : -1;
+    const r = ph ? ph.getBoundingClientRect() : null;   // 다시 그리기 전에 잡아 둔다(곧 사라질 노드)
+    _drag.ghost = null; _drag.ph = null;                // 아래 renderPhotos 가 liftCancel 로 새지 않게
+    if (a && to >= 0 && to !== from) { const [m] = a.splice(from, 1); a.splice(to, 0, m); }
+    renderPhotos('exp');                                // 배열과 DOM 이 어긋난 창을 남기지 않는다
+    // 남은 건 그림뿐 — 고스트를 빈자리로 미끄러뜨린 뒤 지운다.
+    if (g && r && !noMotion()) {
+        g.style.transition = 'transform 180ms cubic-bezier(.2,.7,.3,1)';
+        g.style.transform = 'translate(' + r.left + 'px,' + r.top + 'px) scale(1)';
+        setTimeout(() => g.remove(), 190);
+    } else if (g) g.remove();
+}
+
 function onDragEnd() {
     if (!_drag) return;
     const wasMoving = _drag.moving;
     if (_drag.raf) cancelAnimationFrame(_drag.raf);
+    clearTimeout(_drag.hold);
+    if (_drag.type === 'exp' && _drag.ghost) liftDrop();   // 배열 변경은 여기서 딱 한 번
     document.removeEventListener('pointermove', onDragMove);
     document.removeEventListener('pointerup', onDragEnd);
     document.removeEventListener('pointercancel', onDragEnd);
@@ -254,13 +418,31 @@ function onDragEnd() {
 }
 
 function renderPhotos(type) {
+    // ★끌고 있는 중에 다시 그리면 placeholder 노드가 통째로 사라져 _drag.ph 가 허공을 가리킨다.
+    //   그러면 고스트만 body 에 남고 놓을 자리를 못 찾는다(indexOf -1). 지금 경로에서는
+    //   드래그 중에 이걸 부를 일이 없지만, 나중에 exp 쪽에 렌더 호출이 하나만 늘어도 그렇게 된다.
+    //   배열은 건드리지 않고 끌기만 접는다 — 사진이 사라지거나 순서가 틀어지지 않는다.
+    //   ★liftDrop 은 이제 **자기가 동기로** 다시 그린다. 부르기 전에 _drag.ghost 를 비워
+    //     여기 걸리지 않게 해 두었다 — 그 한 줄을 지우면 liftCancel 이 _drag 를 비우고,
+    //     돌아간 onDragEnd 가 `dragTiles(_drag.type)` 에서 TypeError 로 죽는다(실측).
+    //     순서는 안 틀어진다(splice 가 먼저다) — 그래서 더 엉뚱한 곳에서 터진다. 둘은 한 쌍이다.
+    if (_drag && _drag.ghost && _drag.type === type) liftCancel();
     let container, arr;
     if(type === 'work') { container = document.getElementById('workPreview'); arr = state.currentWorkPhotos; }
     else if(type === 'complaint') { container = document.getElementById('complaintPreview'); arr = state.currentComplaintPhotos; }
     else if(type === 'doc') { container = document.getElementById('docPreviewPhotos'); arr = state.currentDocPhotos; }
     else if(type === 'meet') { container = document.getElementById('meetPreviewPhotos'); arr = state.currentMeetPhotos; }
     else if(type === 'today') { container = document.getElementById('todayPhotoPreview'); arr = state.currentTodayPhotos; }
+    // ★지출품의서도 이 공통 경로를 탄다 (2026-08-28). 예전엔 expenses.js 가 타일을 직접 그려서
+    //   포인터 끌기 시스템 밖에 있었고, 그래서 그 화면만 순서 변경이 아예 안 됐다.
+    else if(type === 'exp')   { container = document.getElementById('expPhotoPreview');   arr = state.currentExpPhotos; }
     if(!container) return;
+    // 용량 표시는 이 화면에만 있다. 렌더와 한자리에 둬야 지우기·순서변경 뒤에도 숫자가 따라온다
+    // (renderExpPhotos 쪽에 두면 removePhoto 경로에서 갱신이 빠진다).
+    if (type === 'exp') {
+        const sizeEl = document.getElementById('expPhotoSize');
+        if (sizeEl) sizeEl.textContent = `총 용량: 약 ${Math.round(arr.reduce((s, x) => s + x.length, 0) * 0.75 / 1024)}KB`;
+    }
 
     container.innerHTML = '';
     arr.forEach((src, idx) => {
@@ -284,6 +466,12 @@ function renderPhotos(type) {
             if (e.button !== undefined && e.button !== 0) return;           // 오른쪽 클릭 제외
             if (e.target.closest('button')) return;                          // ✕ 는 원래 동작
             _drag = { type, idx: Number(wrap.dataset.idx), x: e.clientX, y: e.clientY, lastY: e.clientY, moving: false, raf: 0, scroller: scrollParentOf(wrap) };
+            // exp: 꾹 누르기(280ms) 또는 8px 이동 중 **먼저 오는 쪽**이 끌기를 연다.
+            //   짧은 탭은 둘 다 아니므로 사진 크게 보기가 그대로 열린다.
+            if (type === 'exp') {
+                const cx = e.clientX, cy = e.clientY;
+                _drag.hold = setTimeout(() => liftBegin(cx, cy), HOLD_MS);
+            }
             document.addEventListener('pointermove', onDragMove, { passive: false });
             document.addEventListener('pointerup', onDragEnd);
             document.addEventListener('pointercancel', onDragEnd);
@@ -298,6 +486,7 @@ function removePhoto(type, idx) {
     else if(type === 'doc') { state.currentDocPhotos.splice(idx, 1); renderPhotos('doc'); }
     else if(type === 'meet') { state.currentMeetPhotos.splice(idx, 1); renderPhotos('meet'); }
     else if(type === 'today') { state.currentTodayPhotos.splice(idx, 1); renderPhotos('today'); }
+    else if(type === 'exp')   { state.currentExpPhotos.splice(idx, 1);   renderPhotos('exp'); }
 }
 
 function clearPhotos(type) {
@@ -306,6 +495,7 @@ function clearPhotos(type) {
     else if(type === 'doc') { state.currentDocPhotos = []; renderPhotos('doc'); }
     else if(type === 'meet') { state.currentMeetPhotos = []; renderPhotos('meet'); }
     else if(type === 'today') { state.currentTodayPhotos = []; renderPhotos('today'); }
+    else if(type === 'exp')   { state.currentExpPhotos = [];   renderPhotos('exp'); }
 }
 
 // ── 사진에서 읽어오기 (견적서·영수증) ─────────────────────────

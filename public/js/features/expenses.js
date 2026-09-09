@@ -58,24 +58,18 @@ async function addExpPhotos(input) {
     renderExpPhotos();
 }
 
+// ★타일을 직접 그리지 않고 photos.js 의 공통 경로에 위임한다 (2026-08-28).
+//   예전엔 여기서 인라인 스타일로 <div><img><button> 을 만들어서, 이 화면만 포인터 끌기
+//   시스템(.photo-wrap + data-kind) 밖에 있었고 순서 변경이 아예 안 됐다.
+//   이름을 남겨 두는 이유: 이 파일 안 8곳이 이미 이 함수를 부르고 있고 뜻도 그대로다.
 function renderExpPhotos() {
-    const container = document.getElementById('expPhotoPreview');
-    const items = state.currentExpPhotos.map((src, idx) => html`
-        <div style="position:relative; width:100px; height:100px;">
-            <img src="${src}" style="width:100px; height:100px; object-fit:cover; border-radius: var(--ds-radius-input); border:1px solid var(--border); cursor:pointer;" data-action="openImageViewer">
-            <button data-action="removeExpPhoto" data-idx="${idx}" style="position:absolute; top:-8px; right:-8px; background:var(--danger); color:white; border:none; width:24px; height:24px; border-radius:50%; cursor:pointer; font-size:14px;">✕</button>
-        </div>`);
-    container.innerHTML = html`${items}`;
-    
-    // 용량 표시
-    const totalSize = state.currentExpPhotos.reduce((sum, src) => sum + src.length, 0);
-    const sizeKB = Math.round(totalSize * 0.75 / 1024);
-    document.getElementById('expPhotoSize').textContent = `총 용량: 약 ${sizeKB}KB`;
+    renderPhotos('exp');
 }
 
+// 공통 경로로 위임. 새 타일은 data-action="removePhoto" data-kind="exp" 를 쓰지만,
+// main.js 의 removeExpPhoto 배선도 살려 둔다 — 두 경로가 서로 다른 일을 하면 안 된다.
 function removeExpPhoto(idx) {
-    state.currentExpPhotos.splice(idx, 1);
-    renderExpPhotos();
+    removePhoto('exp', idx);
 }
 
 // silent=true: 라이브 프리뷰용 — 빈 필드여도 알림 없이 자리표시 문구로 렌더 (13b)
