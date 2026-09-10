@@ -413,8 +413,23 @@ function onDragEnd() {
     document.body.style.userSelect = '';
     dragTiles(_drag.type).forEach(w => { w.style.opacity = ''; w.classList.remove('dragging'); });
     _drag = null;
-    // 끌기 직후의 click 한 번만 삼킨다 — 안 그러면 손을 떼는 순간 사진 크게 보기가 열린다
-    if (wasMoving) document.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
+    // 끌기 직후의 click 한 번만 삼킨다 — 안 그러면 손을 떼는 순간 사진 크게 보기가 열린다.
+    // ★그 click 은 **안 올 때가 더 많다.** 실제로 움직여 끈 경우 pointermove 의 preventDefault 가
+    //   호환 click 을 막아 아예 생기지 않는다(2026-09-10 실측: 터치·마우스 둘 다 0건). 그러면
+    //   once 리스너가 살아남아 **사용자의 다음 클릭을 페이지 어디서든** 먹었다 — ✕ 가 한 번에
+    //   안 먹고 '결재 올리기'가 안 눌리던 것이 이것이다(끌기와 무관한 버튼까지 먹혔다).
+    //   → §4.19 와 같은 꼴이다: 빠른 경로(once)와 시간 기반 해제를 **한 쌍**으로 둔다.
+    //   창은 250ms — 진짜 오는 경우 pointerup 뒤 6~9ms 에 온다(실측). 사람의 다음 탭보다 훨씬 짧다.
+    //   대상도 좁힌다: 이 삼키기가 막아야 하는 건 '사진이 크게 열리는 것' 하나뿐이라, 사진 이미지
+    //   위가 아니면 통과시킨다. once 라 통과시켜도 리스너는 그 클릭으로 소모된다.
+    if (wasMoving) {
+        const eat = (ev) => {
+            if (!ev.target.closest || !ev.target.closest('.photo-wrap img')) return;
+            ev.stopPropagation(); ev.preventDefault();
+        };
+        document.addEventListener('click', eat, { capture: true, once: true });
+        setTimeout(() => document.removeEventListener('click', eat, { capture: true }), 250);
+    }
 }
 
 function renderPhotos(type) {
