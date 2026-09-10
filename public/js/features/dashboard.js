@@ -1,7 +1,7 @@
 import { state } from '../store.js';
 import { db, auth, storage, aptCol } from '../api/firebase.js';
 import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, dateKo } from '../utils/date.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, withTimeout, dateKo } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
@@ -499,6 +499,120 @@ function removeMaintPhoto(kind, idx) {
     renderMaintPhotoPreview(kind);
 }
 
+// ── 이미 올린 사진에서 고르기 ────────────────────────────────────────
+// 전/후 비교를 위해 **새 컬렉션·새 필드·마이그레이션을 만들지 않는다.** 저장 자리는
+// `maintHistory.beforePhotos / afterPhotos` 그대로다 — 읽는 화면 3개(보수이력 2열 ·
+// 월별보고서 보수 행 · 인쇄본 갤러리)가 이미 그 필드를 그리고 있다.
+// 근거: `uploadPhotosToStorage` 는 'http' 로 시작하는 값을 그대로 통과시킨다(photos.js:50-53).
+//   그래서 배열에 URL 문자열만 넣어 두면 저장 경로가 손대지 않고 그대로 작동한다.
+// ★한계(알고 고른 것): 의미가 '보수 이력'으로 고정된다. 보수가 아닌 전/후(청소·경과 관찰)도
+//   보수이력에 쌓이고, 금액이 0이면 월별보고서에 '자가 보수 · 0원'으로 잡힌다.
+//   회장 보고 문서라 오독 여지가 있다 — 실사용에서 그런 건이 실제로 쌓이면 별도 컬렉션(②)으로.
+let maintPickKind = 'before';
+let maintPickList = [];
+let maintPickSel = [];
+
+// 후보 = 최근 업무일지 사진 + 민원 사진. 카톡으로 온 사진도 `workLogs.workPhotos` 로 들어온다.
+// ★화면 구독분(`state.logsData`)을 쓰지 않는 이유: 그건 '보고 있는 달'만이라 지난달 사진을
+//   못 고른다 — 이 기능의 요점이 바로 그것이다. 단일 orderBy 라 복합 색인이 필요 없다.
+async function loadMaintPhotoCandidates() {
+    // 이미 이 보수 건에 들어간 사진은 후보에서 뺀다 — 같은 URL 이 전·후 양쪽에 들어가면
+    // '전과 후가 같은 사진'이 되어 비교가 무의미해진다.
+    const used = new Set([...(state.currentMaintBeforePhotos || []), ...(state.currentMaintAfterPhotos || [])]);
+    const seen = new Set();
+    const out = [];
+    const add = (url, date, from) => {
+        if (typeof url !== 'string' || !url.startsWith('http')) return;   // 편집 중 base64 는 후보가 아니다
+        if (seen.has(url) || used.has(url)) return;
+        seen.add(url);
+        out.push({ url, date: date || '', from });
+    };
+    // ★천장을 씌운다(§4.13) — Firestore SDK 의 get() 은 오프라인이면 거부하지 않고 매달린다.
+    const snap = await withTimeout(aptCol('workLogs').orderBy('date', 'desc').limit(60).get(), 15000, '사진 목록');
+    snap.forEach((doc) => {
+        const d = doc.data() || {};
+        (d.workPhotos || []).forEach((url) => add(url, d.date, '업무일지'));
+    });
+    (state.complaintsData || []).forEach((c) => (c.photos || []).forEach((url) => add(url, c.date, '민원')));
+    out.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    return out;
+}
+
+function renderMaintPickGrid() {
+    const grid = document.getElementById('maintPickGrid');
+    if (!grid) return;
+    if (!maintPickList.length) {
+        grid.innerHTML = html`<div class="maint-pick-empty">고를 사진이 없습니다. 업무일지·민원에 올린 사진과 카톡으로 보낸 사진이 여기에 모입니다.</div>`;
+        return;
+    }
+    // 칸이 104px 라 '2026-09-08 · 업무일지'는 잘려 나간다(실측). 어차피 최근 것만 뜨므로
+    // 연도를 떼고 출처도 두 글자로 줄인다 — 잘린 글자보다 짧은 글자가 낫다.
+    const md = (d) => (d && d.length >= 10) ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '날짜 없음';
+    const cells = maintPickList.map((p, idx) => html`<button type="button" class="maint-pick-cell" data-action="toggleMaintPickPhoto" data-idx="${idx}">
+        <img src="${p.url}" loading="lazy" alt="">
+        <span class="maint-pick-meta">${md(p.date)} · ${p.from === '민원' ? '민원' : '일지'}</span>
+    </button>`);
+    grid.innerHTML = html`${cells}`;
+}
+
+function updateMaintPickCount() {
+    const el = document.getElementById('maintPickCount');
+    if (el) el.textContent = maintPickSel.length ? `${maintPickSel.length}장 선택` : '사진을 눌러 고르세요';
+}
+
+async function openMaintPhotoPicker(el) {
+    maintPickKind = (el && el.dataset && el.dataset.kind === 'after') ? 'after' : 'before';
+    maintPickList = [];
+    maintPickSel = [];
+    const modal = document.getElementById('maintPickModal');
+    const grid = document.getElementById('maintPickGrid');
+    if (!modal || !grid) return;
+    const title = document.getElementById('maintPickTitle');
+    if (title) title.textContent = (maintPickKind === 'before' ? '작업 전' : '작업 후') + ' 사진 고르기';
+    grid.innerHTML = html`<div class="maint-pick-empty">사진을 찾는 중…</div>`;
+    updateMaintPickCount();
+    modal.style.display = 'flex';
+    try {
+        maintPickList = await loadMaintPhotoCandidates();
+    } catch (e) {
+        // ★모달을 닫아 버리지 않는다 — 닫으면 무엇이 잘못됐는지 화면에 아무것도 안 남는다.
+        console.error('사진 후보 조회 실패:', e);
+        grid.innerHTML = html`<div class="maint-pick-empty">사진을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</div>`;
+        return;
+    }
+    if (modal.style.display === 'none') return;   // 기다리는 사이 닫았으면 그리지 않는다
+    renderMaintPickGrid();
+}
+
+function toggleMaintPickPhoto(el) {
+    const idx = Number(el.dataset.idx);
+    if (Number.isNaN(idx)) return;
+    const at = maintPickSel.indexOf(idx);
+    if (at >= 0) { maintPickSel.splice(at, 1); el.classList.remove('on'); }
+    else { maintPickSel.push(idx); el.classList.add('on'); }
+    updateMaintPickCount();   // ★격자를 다시 그리지 않는다 — 수십 장이라 스크롤이 맨 위로 튄다
+}
+
+function confirmMaintPhotoPick() {
+    const arr = getMaintPhotoArray(maintPickKind);
+    const kind = maintPickKind;
+    const picked = maintPickSel.length;
+    // 고른 순서대로 들어간다 — 그 순서가 보수이력 2열과 인쇄본에 그대로 쓰인다.
+    maintPickSel.forEach((idx) => {
+        const p = maintPickList[idx];
+        if (p && !arr.includes(p.url)) arr.push(p.url);
+    });
+    closeMaintPhotoPicker();
+    renderMaintPhotoPreview(kind);
+    if (picked) uiToast(`사진 ${picked}장을 넣었습니다.`);
+}
+
+function closeMaintPhotoPicker() {
+    const modal = document.getElementById('maintPickModal');
+    if (modal) modal.style.display = 'none';
+    maintPickSel = [];
+}
+
 function renderMaintCompanySuggestions() {
     const datalist = document.getElementById('maintCompanySuggestions');
     if (!datalist) return;
@@ -933,4 +1047,4 @@ function deleteMaintHistory(id) {
     });
 }
 
-export { initDashboardListeners, resolveComplaintFromDash, addSafetyCheck, editSafetyCheck, cancelSafetyEdit, deleteSafetyCheck, completeSafetyCheck, reopenSafetyCheck, handleMaintFiles, renderMaintFileList, removeMaintFile, handleMaintPhotoFiles, removeMaintPhoto, toggleMaintReasonTag, renderMaintVendorHistory, openMaintWizard, nextMaintStep, prevMaintStep, toggleMaintCardDetail, applyMaintVendor, addMaintHistory, clearMaintForm, cancelMaintEdit, editMaintHistory, deleteMaintHistory, setMaintListTab };
+export { initDashboardListeners, resolveComplaintFromDash, addSafetyCheck, editSafetyCheck, cancelSafetyEdit, deleteSafetyCheck, completeSafetyCheck, reopenSafetyCheck, handleMaintFiles, renderMaintFileList, removeMaintFile, handleMaintPhotoFiles, removeMaintPhoto, openMaintPhotoPicker, toggleMaintPickPhoto, confirmMaintPhotoPick, closeMaintPhotoPicker, toggleMaintReasonTag, renderMaintVendorHistory, openMaintWizard, nextMaintStep, prevMaintStep, toggleMaintCardDetail, applyMaintVendor, addMaintHistory, clearMaintForm, cancelMaintEdit, editMaintHistory, deleteMaintHistory, setMaintListTab };
