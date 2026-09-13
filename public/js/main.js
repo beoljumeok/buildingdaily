@@ -154,8 +154,19 @@ registerActions({
     openImageViewer: (el) => {
         // <img data-action="openImageViewer"> 에서 자신의 src 사용
         const src = el.dataset.src || el.getAttribute('src') || '';
-        if (src) dom.openImageViewer(src);
+        if (!src) return;
+        // ★2-3: 같은 묶음의 사진을 좌우로 넘긴다. 묶음 = **부모**. 부모가 사진 한 장만 감싼 틀(.photo-wrap 등)이면
+        //   그 한 단계 위까지만. 그 이상은 올라가지 않는다 — '사진 2장 이상 나올 때까지 올라가기'로 했더니
+        //   사진 한 장짜리 카드에서 목록 전체로 올라가 **옆 카드 사진까지 6장이 한 줄로 섞였다**(check-viewer-nav ④ 실측).
+        const srcOf = (i) => i.dataset.src || i.getAttribute('src') || '';
+        const groupIn = (p) => (p ? [...p.querySelectorAll('img[data-action="openImageViewer"]')].filter(srcOf) : []);
+        let imgs = groupIn(el.parentElement);
+        if (imgs.length === 1) imgs = groupIn(el.parentElement && el.parentElement.parentElement);
+        const many = imgs.length > 1;
+        dom.openImageViewer(src, many ? imgs.map(srcOf) : undefined, many ? imgs.indexOf(el) : undefined);
     },
+    viewerPrev: () => dom.viewerStep(-1),
+    viewerNext: () => dom.viewerStep(1),
     removePhoto: (el) => ph.removePhoto(el.dataset.kind, Number(el.dataset.idx)),
     // 전후 비교(compare.js) — 진입점은 위 뷰어의 [비교에 담기] 하나
     addToCompare: () => cmp.addToCompare(),

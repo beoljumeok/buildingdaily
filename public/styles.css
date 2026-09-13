@@ -4997,3 +4997,34 @@ input.lp-user-input {
 .cmp-item { cursor: pointer; }
 .cmp-item .cmp-date { margin-bottom: 6px; font-size: 13px; font-weight: 700; color: var(--ds-text-sub); }
 .cmp-item .cmp-cell { aspect-ratio: 1 / 1; background: #f1f5f9; }
+
+/* ── 사진 뷰어 좌우 넘기기 (2-3, 2026-09-13) ─────────────────────────
+   목록 썸네일은 그대로 두고 판독은 뷰어에서 한다. 실사용자가 5060 이라 누르기 쉬운 크기로.
+   ★display 를 여기서 주지 않는다 — 주면 UA 의 [hidden] 을 이겨서 1장일 때도 화살표가 뜬다. */
+.viewer-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 56px; height: 56px;
+    border: none;
+    border-radius: var(--ds-radius-pill);
+    background: rgba(0, 0, 0, 0.45);
+    color: white;
+    font-size: 36px;
+    line-height: 1;
+    cursor: pointer;
+    z-index: 1;
+}
+.viewer-prev { left: 12px; }
+.viewer-next { right: 12px; }
+.viewer-count {
+    position: absolute;
+    top: 34px; left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 14px;
+    border-radius: var(--ds-radius-pill);
+    background: rgba(0, 0, 0, 0.45);
+    color: white;
+    font-size: 15px;
+    font-weight: 700;
+}

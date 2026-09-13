@@ -184,8 +184,56 @@ function hideLoading() {
     document.getElementById('loadingOverlay').style.display = 'none';
 }
 
-function openImageViewer(src) { document.getElementById('viewerImage').src = src; document.getElementById('imageViewerModal').style.display = 'flex'; }
+// ── 사진 크게 보기 + 좌우 넘기기 (2-3, 2026-09-13) ─────────────────────────
+// ★목록 썸네일은 그대로 잘라서(cover) 둔다. 목록은 '어느 사진인지 고르는' 자리이고 판독은 여기서 한다.
+//   예전엔 한 장씩만 열려서 하루 사진 다섯 장을 보려면 닫고-누르기를 다섯 번 해야 했다.
+// list·idx 는 **선택**이다 — 인자 하나로 부르던 곳(8개 파일)은 그대로 한 장만 연다.
+// ★'비교에 담기'(compare.js)는 담는 순간의 viewerImage src 를 읽는다 — 넘긴 뒤 담으면 넘긴 사진이 담긴다.
+let _viewerList = [];
+let _viewerIdx = 0;
+function showViewerAt(i) {
+    const n = _viewerList.length;
+    if (!n) return;
+    _viewerIdx = Math.max(0, Math.min(n - 1, i));   // 끝에서 돌지 않는다 — 처음으로 돌아가면 몇 장인지 헷갈린다
+    document.getElementById('viewerImage').src = _viewerList[_viewerIdx];
+    const many = n > 1;
+    const prev = document.getElementById('viewerPrev');
+    const next = document.getElementById('viewerNext');
+    const cnt = document.getElementById('viewerCount');
+    if (prev) prev.hidden = !many || _viewerIdx === 0;
+    if (next) next.hidden = !many || _viewerIdx === n - 1;
+    if (cnt) { cnt.hidden = !many; cnt.textContent = `${_viewerIdx + 1} / ${n}`; }
+}
+function openImageViewer(src, list, idx) {
+    _viewerList = Array.isArray(list) && list.length ? list : [src];
+    // idx 를 받으면 그걸 믿는다 — 같은 주소가 두 번 들어 있으면 indexOf 는 첫 번째를 가리킨다
+    const at = Number.isInteger(idx) && _viewerList[idx] === src ? idx : Math.max(0, _viewerList.indexOf(src));
+    document.getElementById('imageViewerModal').style.display = 'flex';
+    showViewerAt(at);
+}
+function viewerStep(d) { if (_viewerList.length > 1) showViewerAt(_viewerIdx + d); }
 function closeImageViewer() { document.getElementById('imageViewerModal').style.display = 'none'; }
+const viewerOpen = () => { const m = document.getElementById('imageViewerModal'); return !!m && m.style.display === 'flex'; };
+document.addEventListener('keydown', (e) => {
+    if (!viewerOpen()) return;
+    if (e.key === 'ArrowLeft') viewerStep(-1);
+    else if (e.key === 'ArrowRight') viewerStep(1);
+});
+// 휴대폰은 밀어서 넘긴다. 사진 위만이 아니라 뷰어 어디서 밀어도 된다 — 가로 사진은 위아래가
+//   검은 여백이라 거기서 미는 게 자연스럽다. 민 손가락은 click 을 만들지 않으므로 여백의 '닫기'와 안 겹친다.
+// ★확대(핀치)한 상태에서는 넘기지 않는다 — 하자 부위를 크게 보려고 끄는 것이 다음 사진으로 넘어가 버리면 판독을 못 한다.
+let _swipeX = null;
+document.addEventListener('touchstart', (e) => {
+    const inViewer = e.target && e.target.closest && e.target.closest('#imageViewerModal');
+    _swipeX = viewerOpen() && inViewer && e.touches.length === 1 ? e.touches[0].clientX : null;
+}, { passive: true });
+document.addEventListener('touchend', (e) => {
+    if (_swipeX === null) return;
+    const dx = e.changedTouches[0].clientX - _swipeX;
+    _swipeX = null;
+    if (window.visualViewport && window.visualViewport.scale > 1.01) return;
+    if (Math.abs(dx) > 50) viewerStep(dx < 0 ? 1 : -1);
+}, { passive: true });
 
 /**
  * 토스트 알림 표시 (성공/정보 메시지용 — 확인 버튼 불필요한 것)
@@ -281,4 +329,4 @@ async function loadPdfLib() {
     pdfjsLib.GlobalWorkerOptions.workerSrc = `${LIB_CDN}/pdf.js/2.16.105/pdf.worker.min.js`;
 }
 
-export { escHtml, html, nl2br, mdLite, changeTab, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, showSkeleton, uiToast, toggleSidebar, loadScript, loadExcelLib, loadPdfLib };
+export { escHtml, html, nl2br, mdLite, changeTab, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, viewerStep, showSkeleton, uiToast, toggleSidebar, loadScript, loadExcelLib, loadPdfLib };

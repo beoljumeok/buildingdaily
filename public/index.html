@@ -153,6 +153,10 @@
     <div id="imageViewerModal" data-action="closeImageViewer">
         <span class="viewer-close">&times;</span>
         <img id="viewerImage" data-action="stopPropagation">
+        <!-- 좌우 넘기기(2-3) — 같은 묶음 사진이 2장 이상일 때만 보인다(dom.js showViewerAt) -->
+        <button type="button" id="viewerPrev" class="viewer-nav viewer-prev" data-action="viewerPrev" aria-label="이전 사진" hidden>‹</button>
+        <button type="button" id="viewerNext" class="viewer-nav viewer-next" data-action="viewerNext" aria-label="다음 사진" hidden>›</button>
+        <span id="viewerCount" class="viewer-count" data-action="stopPropagation" hidden></span>
         <!-- 전후 비교 진입점(compare.js) — 모든 화면의 사진이 이 뷰어로 모이므로 여기 한 곳에만 둔다 -->
         <button type="button" class="viewer-compare" data-action="addToCompare">비교에 담기</button>
     </div>
