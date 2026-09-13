@@ -4957,3 +4957,43 @@ input.lp-user-input {
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .maint-pick-empty { grid-column: 1 / -1; padding: 40px 10px; text-align: center; color: var(--text-muted); font-size: 14px; }
+
+/* ============================================================
+   전후 비교 (features/compare.js) — 2026-09-11
+   ★목록 썸네일(56×56·90×90, object-fit:cover) 규칙을 가져다 쓰지 말 것. cover 는 세로 사진의
+     위아래를 잘라 누수·균열·파손 같은 핵심 부위가 사라진다. 여기선 전부 contain — 원본 전체.
+   ★좌우/위아래는 기기 폭이 아니라 화면 방향으로 가른다. 폰을 세워 들면 위아래, PC·폰을 눕히면
+     좌우 — 흔한 조합 전부에서 사진이 더 크게 나오는 쪽이다(폰 세로·세로 사진: 228×406 vs 187×333).
+   ★마커(원·화살표)를 붙일 자리: .cmp-cell 이 position:relative 라 안에 <svg> 를 inset:0 으로 겹치면
+     된다. viewBox 를 사진 원본 크기로, preserveAspectRatio="xMidYMid meet" 로 두면 contain 의
+     레터박스와 정확히 겹친다. 좌표는 원본 대비 0~1 비율로 저장할 것(컨테이너 픽셀 ✗ — 화면 크기가
+     바뀌면 어긋난다). 필드·빈 구조는 아직 만들지 않았다.
+   ============================================================ */
+.cmp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (orientation: portrait) { .cmp-grid { grid-template-columns: 1fr; } }
+.cmp-cell { position: relative; margin: 0; min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--ds-radius-input); }
+.cmp-cell img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* 라벨 테두리: 비교 화면의 여백은 검은색이라 어두운 바탕만 두면 모양이 묻히고 글자만 뜬다 */
+.cmp-cell figcaption { position: absolute; top: 10px; left: 10px; padding: 4px 14px; border-radius: var(--ds-radius-pill); background: rgba(15, 23, 42, 0.85); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45); color: #fff; font-size: 16px; font-weight: 700; pointer-events: none; }
+
+/* 뷰어의 진입 버튼 — 사진 아래에 쌓는다. ★절대 위치로 띄우면 겹치지 않게 사진을 180px 줄여야 해서
+   PC 에서 사진이 14% 작아졌다(720→620, 실측). 쌓으면 원래 90% 가 남기던 여백에 들어가 710 으로 거의 그대로다 */
+#imageViewerModal { flex-direction: column; gap: 14px; }
+#imageViewerModal img { max-height: calc(100% - 90px); }
+.viewer-compare { flex-shrink: 0; padding: 12px 24px; border: none; border-radius: var(--ds-radius-pill); background: #fff; color: #0f172a; font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); }
+
+/* 즉석 비교 화면 — z-index 는 uiAlert·uiConfirm(10000)보다 아래. 위로 올리면 삭제 확인창이 이 뒤에 숨는다 */
+#compareModal { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; background: #0b1220; }
+#compareModal[hidden], .cmp-bar [hidden] { display: none; }   /* display:flex 가 UA 의 [hidden] 을 이긴다 */
+#compareModal .cmp-grid { flex: 1; min-height: 0; grid-auto-rows: 1fr; padding: 0 8px 8px; }
+#compareModal .cmp-cell { background: #000; }
+.cmp-bar { display: flex; justify-content: flex-end; gap: 8px; padding: 8px; }
+.cmp-bar button { padding: 10px 18px; border: none; border-radius: var(--ds-radius-card); background: #1e293b; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+.cmp-bar button.cmp-primary { background: #2563eb; }
+.cmp-bar button:disabled { opacity: 0.5; cursor: default; }
+
+/* 월별보고서 '전후 비교' — 한 건이 섹션 폭을 다 쓴다(작은 칸 여러 개 ✗). 누르면 비교 화면으로 크게 */
+#monthlyReportCompareList { display: grid; gap: 20px; padding: 16px 20px; }
+.cmp-item { cursor: pointer; }
+.cmp-item .cmp-date { margin-bottom: 6px; font-size: 13px; font-weight: 700; color: var(--ds-text-sub); }
+.cmp-item .cmp-cell { aspect-ratio: 1 / 1; background: #f1f5f9; }

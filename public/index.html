@@ -153,6 +153,22 @@
     <div id="imageViewerModal" data-action="closeImageViewer">
         <span class="viewer-close">&times;</span>
         <img id="viewerImage" data-action="stopPropagation">
+        <!-- 전후 비교 진입점(compare.js) — 모든 화면의 사진이 이 뷰어로 모이므로 여기 한 곳에만 둔다 -->
+        <button type="button" class="viewer-compare" data-action="addToCompare">비교에 담기</button>
+    </div>
+
+    <!-- 전후 비교 화면(compare.js) — z-index 가 uiConfirm(10000) 아래인 이유는 styles.css 참고 -->
+    <div id="compareModal" hidden>
+        <div class="cmp-bar">
+            <button type="button" data-action="swapCompare">↔ 바꾸기</button>
+            <button type="button" class="cmp-primary" data-action="saveCompare">저장</button>
+            <button type="button" data-action="deleteCompare" hidden>삭제</button>
+            <button type="button" data-action="closeCompare">닫기</button>
+        </div>
+        <div class="cmp-grid">
+            <figure class="cmp-cell"><img id="cmpBefore" alt="작업 전"><figcaption>전</figcaption></figure>
+            <figure class="cmp-cell"><img id="cmpAfter" alt="작업 후"><figcaption>후</figcaption></figure>
+        </div>
     </div>
 
     <!-- 보수 이력: 이미 올린 사진에서 고르기 (업무일지·민원·카톡으로 들어온 사진) -->
@@ -1568,6 +1584,15 @@
                             <span id="monthlyReportMaintCount" style="font-size:12px; color:var(--ds-text-sub); font-weight:600; margin-left:auto;"></span>
                         </div>
                         <div id="monthlyReportMaint"></div>
+                    </div>
+
+                    <!-- 전후 비교(compare.js 로 저장한 것) — 없는 달은 통째로 숨는다 -->
+                    <div id="monthlyReportCompare" hidden style="background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); margin-bottom:14px; overflow:hidden;">
+                        <div style="padding:16px 20px; border-bottom:1px solid var(--ds-divider); display:flex; align-items:center; gap:8px;">
+                            <span style="font-size:15px; font-weight:700; color:var(--ds-text);">전후 비교</span>
+                            <span id="monthlyReportCompareCount" style="font-size:12px; color:var(--ds-text-sub); font-weight:600; margin-left:auto;"></span>
+                        </div>
+                        <div id="monthlyReportCompareList"></div>
                     </div>
 
                     <!-- 이번 달 현장 사진 -->

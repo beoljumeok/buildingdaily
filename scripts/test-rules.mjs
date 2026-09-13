@@ -61,6 +61,18 @@ const CASES = [
     ['recordFailures update· staff', 'update', `apartments/${APT}/recordFailures/f1`, who('staff', APT), false, { reason: 'y' }],
     ['recordFailures delete· staff', 'delete', `apartments/${APT}/recordFailures/f1`, who('staff', APT), false],
 
+    // ── comparisons (전후 비교, compare.js) ──
+    //   ★규칙 파일에 이 이름이 없다 — apartments/{aptId}/{col}/{docId} 와일드카드에 얹혀 있다.
+    //     "규칙을 안 바꿔도 된다"와 "안전하다"는 다른 말이라, 여기서 실제로 평가한다.
+    ['comparisons read   · staff', 'get', `apartments/${APT}/comparisons/c1`, who('staff', APT), true],
+    ['comparisons read   · officer', 'get', `apartments/${APT}/comparisons/c1`, who('officer', APT), true],
+    ['comparisons create · staff', 'create', `apartments/${APT}/comparisons/c1`, who('staff', APT), true, { before: 'https://a', after: 'https://b', date: '2026-09-11' }],
+    ['comparisons create · officer', 'create', `apartments/${APT}/comparisons/c1`, who('officer', APT), false, { before: 'https://a', after: 'https://b', date: '2026-09-11' }],
+    ['comparisons DELETE · staff (비교 빼기)', 'delete', `apartments/${APT}/comparisons/c1`, who('staff', APT), true],
+    ['comparisons read   · 남의 아파트', 'get', `apartments/${APT}/comparisons/c1`, who('staff', OTHER), false],
+    ['comparisons create · 남의 아파트 staff', 'create', `apartments/${APT}/comparisons/c1`, who('staff', OTHER), false, { before: 'https://a', after: 'https://b', date: '2026-09-11' }],
+    ['comparisons read   · 비로그인', 'get', `apartments/${APT}/comparisons/c1`, null, false],
+
     // ── 기존 컬렉션이 그대로인가 (회귀) ──
     ['workLogs read   · officer', 'get', `apartments/${APT}/workLogs/w1`, who('officer', APT), true],
     ['workLogs write  · staff', 'create', `apartments/${APT}/workLogs/w1`, who('staff', APT), true, { date: '2026-08-26' }],

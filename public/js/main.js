@@ -27,6 +27,7 @@ import * as excel from './features/excel.js';
 import * as prt from './features/print.js';
 import * as ai from './features/ai.js';
 import * as monthly from './features/monthlyReport.js';
+import * as cmp from './features/compare.js';   // ★?v= 붙이지 말 것 — monthlyReport 와 한 인스턴스를 공유해야 한다(§5)
 import * as rec from './features/record.js';
 import * as dispute from './features/dispute.js';
 import * as today from './features/today.js';
@@ -156,6 +157,13 @@ registerActions({
         if (src) dom.openImageViewer(src);
     },
     removePhoto: (el) => ph.removePhoto(el.dataset.kind, Number(el.dataset.idx)),
+    // 전후 비교(compare.js) — 진입점은 위 뷰어의 [비교에 담기] 하나
+    addToCompare: () => cmp.addToCompare(),
+    swapCompare: () => cmp.swapCompare(),
+    saveCompare: (el) => cmp.saveCompare(el),
+    closeCompare: () => cmp.closeCompare(),
+    deleteCompare: () => cmp.deleteCompare(),
+    openSavedCompare: (el) => cmp.openSavedCompare(el.dataset.id),
 
     // --- worklog ---
     editLogFromList: (el) => wl.editLogFromList(el.dataset.date),
