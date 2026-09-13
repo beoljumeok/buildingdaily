@@ -579,6 +579,12 @@ body {
    height를 /zoom 하면 확대 후 실높이 = 뷰포트. zoom 배율 바꾸면 여기도 같이 바꿀 것. */
 html[data-fontsize="large"]  .main-content { zoom: 1.13; height: calc(100vh / 1.13); }
 html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.25); }
+/* ★같은 짝 — .main-content 안의 position:fixed + 100vh 요소도 zoom배로 커진다(2-21, 2026-09-14).
+   보수 이력 서랍(index.html `#tabMaint .maint-drawer { height: 100vh }`)이 그랬다: 기본 글자가 '크게'가 된
+   8207a7e(08-26) 부터 서랍이 화면보다 13% 길어져 맨 아래 이전·다음 단계·저장 버튼이 화면 밖 → 저장 불가.
+   위 zoom 배율을 바꾸면 이 두 줄도 같이 바꿀 것. 검사: node scripts/check-maint-drawer-zoom.mjs */
+html[data-fontsize="large"]  #tabMaint .maint-drawer { height: calc(100vh / 1.13); }
+html[data-fontsize="xlarge"] #tabMaint .maint-drawer { height: calc(100vh / 1.25); }
 
 /* ── 메인 컨텐츠 영역 ── */
 .main-content {
