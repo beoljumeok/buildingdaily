@@ -56,7 +56,7 @@ const SCHEMA = 'v0.3';
 const CAP_MS = 8000;
 // ★천장에 걸린 것과 진짜로 실패한 것을 **구별할 수 있게** 표시를 남긴다.
 //   둘을 같이 다루면 "느렸을 뿐인데 실패로 처리"해서 같은 기록이 두 번 생긴다(아래 참고).
-const cap = (promise, what) => withTimeout(promise, CAP_MS, `records: ${what} 응답이 늦어요`)
+const cap = (promise, what, ms = CAP_MS) => withTimeout(promise, ms, `records: ${what} 응답이 늦어요`)
     .catch((e) => { if (String(e && e.message).startsWith('records: ')) e.capped = true; throw e; });
 const sv = () => firebase.firestore.FieldValue.serverTimestamp();
 // 줄 대조용 정규화. 백필·검증 스크립트와 **같은 자**여야 한다 —
@@ -293,6 +293,55 @@ export async function updateRecordText({ date, oldText, newText, legacyRef, kind
         })), 'updateText');
         return docs.length;
     } catch (e) { console.error('record 수정 반영 실패(P0-9 어긋남으로 잡힌다):', e); return 0; }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// 2-20 A · 민원 상태 → records 상태 (2026-09-14)
+// ══════════════════════════════════════════════════════════════════════
+// ★민원 status 를 바꾸는 곳은 전부 이 함수를 거친다(6곳 — scripts/check-complaint-status-sync.mjs 가 지킨다).
+//   예전엔 records 를 아무도 안 고쳐서, '오늘 적기' 민원을 완료해도 records 는 '처리중'으로 남았다(2-20).
+// ★민원 쓰기와 records 쓰기를 **batch 한 번**에 커밋한다. 둘을 따로 기다리면 그 사이에
+//   페이지가 닫힐 때 조용히 어긋난다(2-19 와 같은 창). batch 는 둘 다 되거나 둘 다 안 된다.
+// ★대응 record 조회가 실패·지연되면 민원만 커밋하고 **같은 batch 에** recordFailures 를 싣는다 —
+//   records 때문에 소장의 상태 변경을 막지 않는다(P0-3). 실패 기록도 변경과 함께 커밋돼 따로 새지 않는다.
+// ★커밋 오류는 **던진다.** 호출부가 지금처럼 알리고 화면을 되돌린다 — 여기서 삼키면 저장 안 된
+//   변경이 성공으로 보인다. 천장에 걸린 것도 던진다: 성공 알림은 서버가 확인한 뒤에만 뜬다.
+//   (천장에 걸려도 batch 는 SDK 큐에 남아 연결이 돌아오면 민원·records 가 **함께** 반영된다)
+// ★record 는 status 필드만 update 한다. set 으로 문서를 통째 쓰면 updateRecordText 가 방금 고친
+//   text 를 조회 시점의 옛 값으로 되돌린다.
+// ponytail: 조회 천장 3초 + 커밋 천장 8초 = 11초 — 로딩 '닫기'(armStuckExit 12초) 안에 끝나게 맞췄다.
+//   ceiling: 느린 회선에서 조회가 3초를 넘으면 그 변경은 records 가 못 따라간다(recordFailures stage 'status').
+//   그 기록이 쌓이면 천장을 늘리거나 따라잡기 스크립트를 둘 것.
+const STATUS_LOOKUP_MS = 3000;
+export async function commitComplaintStatus(complaintId, patch) {
+    const legacyRef = `complaints/${complaintId}`;
+    const status = patch.status;
+    let recs = [];
+    let lookupErr = null;
+    try {
+        recs = (await cap(findRecords({ legacyRef }), '상태 동기화 조회', STATUS_LOOKUP_MS))
+            .filter((d) => !d.data().supersededAt && d.data().status !== status);   // 이미 같은 값이면 안 쓴다
+    } catch (e) { lookupErr = e; }
+
+    const batch = db.batch();
+    batch.update(aptCol('complaints').doc(complaintId), patch);
+    recs.forEach((d) => batch.update(d.ref, { status, updatedAt: sv() }));
+    // ★noteFailure 와 같은 모양이다(한 쌍 — 한쪽만 고치면 집계가 어긋난다. 검사 U6b 가 필드를 맞대 본다)
+    if (lookupErr) batch.set(aptCol('recordFailures').doc(), {
+        at: sv(), stage: 'status', count: 1, dates: patch.date ? [patch.date] : [],
+        sample: legacyRef, reason: String(lookupErr.message || lookupErr).slice(0, 300), schema: SCHEMA,
+    });
+    try {
+        await cap(batch.commit(), '민원 상태 저장');
+    } catch (e) {
+        if (!e.capped) throw e;
+        const slow = new Error('저장 응답이 늦어요. 잠시 뒤 목록에서 반영됐는지 확인해 주세요.');
+        slow.capped = true;
+        throw slow;
+    }
+    recs.forEach((d) => logChange(`records/${d.id}`, d.data().status || '', status,
+        { date: d.data().date || '', kind: '민원', op: 'update' }));
+    return { synced: recs.length, lookupFailed: !!lookupErr };
 }
 
 /**

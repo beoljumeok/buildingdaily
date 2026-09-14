@@ -14,6 +14,7 @@ import {
     buildRecord, dualWriteRecords,
     openPendingRecord, markRecordAi, closePendingRecords,
     softDeleteRecords, updateRecordText, discardRecord, unsortedQueries,
+    commitComplaintStatus,
 } from '../api/records.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText, warmGemini } from '../api/gemini.js';
@@ -1039,7 +1040,7 @@ export async function toggleComplaintStatus(el) {
     a.status = next;
     renderThread();                       // 누른 즉시 반영 — 저장은 뒤따라간다
     try {
-        await aptCol('complaints').doc(a.id).update({
+        await commitComplaintStatus(a.id, {     // records 상태도 같은 batch 로 따라간다(2-20)
             status: next,
             updatedAt: svNow(),
             // 완료 시각은 민원 화면·통계가 쓰는 필드다. 되돌리면 같이 지운다
@@ -1119,7 +1120,7 @@ export function resolveTodayComplaint(el) {
     // 제목은 사용자 입력이므로 반드시 escape — uiConfirm은 innerHTML로 넣는다(§3.1). <br>은 정적부라 유지
     uiConfirm(`"${escHtml(title)}"<br>이 민원을 완료 처리할까요?`, async () => {
         try {
-            await aptCol('complaints').doc(id).update({
+            await commitComplaintStatus(id, {     // records 상태도 같은 batch 로 따라간다(2-20)
                 status: '완료',
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
             });

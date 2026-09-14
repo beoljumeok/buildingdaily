@@ -9,6 +9,7 @@ import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorag
 // 모아보기 리렌더는 CustomEvent 로 느슨하게 통지 (worklog.js 에서 리스너 등록).
 import { setSubscription } from '../subscriptions.js';
 import { refreshSiteSummary } from './summary.js';
+import { commitComplaintStatus } from '../api/records.js';
 
 function renderComplaintCard(card) {
     const isLegacy = card._legacy;
@@ -321,7 +322,12 @@ async function saveComplaint() {
             const prev = (state.complaintsData || []).find(x => x.id === state.editingComplaintId);
             if (prev) logChange(`complaints/${state.editingComplaintId}`, prev.content || prev.title || '', content,
                 { date: prev.date || '', kind: '민원', op: 'update' });
-            await aptCol("complaints").doc(state.editingComplaintId).update(obj);
+            // status 가 실제로 바뀔 때만 records 상태도 같은 batch 로 따라간다(2-20).
+            // ★알고 둔 것(후속 과제): 이 폼의 status 는 숨은 입력(#complaintStatus) = 폼을 연 때의 값이라,
+            //   그 사이 다른 화면에서 완료되면 이 저장이 '처리중'으로 되돌린다. 동작은 이번에 안 바꿨다 —
+            //   되돌리더라도 records 가 민원과 같은 값이 되게만 맞춘다.
+            if (prev && prev.status !== status) await commitComplaintStatus(state.editingComplaintId, obj);
+            else await aptCol("complaints").doc(state.editingComplaintId).update(obj);
             uiAlert('민원이 수정되었습니다.');
         } else {
             obj.createdAt = firebase.firestore.FieldValue.serverTimestamp();
@@ -414,7 +420,7 @@ async function updateComplaintStatus(id, newStatus) {
         } else {
             updateData.resolvedAt = firebase.firestore.FieldValue.delete();
         }
-        await aptCol("complaints").doc(id).update(updateData);
+        await commitComplaintStatus(id, updateData);     // records 상태도 같은 batch 로 따라간다(2-20)
         refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
     } catch (e) { uiAlert('오류: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
@@ -441,7 +447,7 @@ async function toggleComplaintSubResolved(id, newStatus, subIdx) {
         if (newStatus === '처리중' && pos !== -1) arr.splice(pos, 1);
         // 부모 status 자동 동기화
         const parentStatus = (arr.length === total) ? '완료' : '처리중';
-        await ref.update({
+        await commitComplaintStatus(id, {     // records 에는 부모 상태만 따라간다(2-20)
             subResolvedIdx: arr,
             status: parentStatus,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()

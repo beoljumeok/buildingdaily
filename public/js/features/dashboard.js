@@ -9,6 +9,7 @@ import { parseAccValue } from './meetings.js';
 import { setSubscription } from '../subscriptions.js';
 import { isVisibleMaint, removeMaintRecord } from './maintAutogen.js';
 import { refreshSiteSummary } from './summary.js';
+import { commitComplaintStatus } from '../api/records.js';
 
 // ============================================
 // 종합 현황판 / 법정 점검 / 보수 이력
@@ -268,7 +269,7 @@ function resolveComplaintFromDash(id) {
     uiConfirm('이 민원을 완료 처리하시겠습니까?', async () => {
         showLoading('처리 중...');
         try {
-            await aptCol('complaints').doc(id).update({
+            await commitComplaintStatus(id, {     // records 상태도 같은 batch 로 따라간다(2-20)
                 status: '완료',
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp()
             });
