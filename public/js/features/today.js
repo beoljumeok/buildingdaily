@@ -39,6 +39,23 @@ const PHOTO_CAP_MS = 45000;
 state.todayComplaints = [];  // 미해결 민원
 state.todaySafety = [];      // 미완료 점검
 state.todayApprovalCount = 0;
+
+// ── 피드 소스별 최초 도착 표식 ────────────────────────────────
+// ★`[]` 와 `0` 만으로는 '아직 안 왔다' 와 '와 봤더니 0건' 이 구별되지 않는다.
+//   2026-09-09 실측: 첫 스냅샷이 10~80초 늦는 회차에 화면이 '오늘은 챙길 일이 없어요' 를 띄웠다
+//   — 미해결 민원 11건이 있는 상태에서. 스피너가 아니라 '답' 으로 보여서 소장은 느리다가 아니라
+//   "데이터가 사라졌다" 로 겪는다. 그래서 소스마다 도착을 따로 적는다.
+//   값: 'ok'(첫 스냅샷 도착) | 'fail'(에러 콜백). 키가 없으면 아직 미도착.
+// ★state 에 두는 이유: 모듈 지역 변수면 바깥에서 못 건드려 동작 검증이 불가능하다
+//   (scripts/check-today-empty.mjs 가 이 값을 세팅해 renderTodayFeed 를 직접 돌린다).
+const FEED_SRC = ['complaints', 'safety', 'events', 'approvals', 'unsorted_byStatus', 'unsorted_byKind'];
+const FEED_SLOW_MS = 12000;  // 이 이상 안 오면 문구만 바꾼다. ★도착으로 치지 않는다(§4.13 '느림'과 '실패'는 다르다)
+state.todayFeedState = {};
+state.todayFeedAt = Date.now();
+let feedSlowTimer = null;
+const feedOk = (k) => { state.todayFeedState[k] = 'ok'; };
+// 에러도 '정해진 상태'다 — 여기서 다시 그리지 않으면 화면이 '불러오는 중' 에 영영 머문다.
+const feedFail = (k, err) => { state.todayFeedState[k] = 'fail'; console.error('오늘화면 오류(' + k + '):', err); renderTodayFeed(); };
 // ── 말로 수정/삭제용 세션 맥락 ──
 // todayRecent: 이번 세션에 저장(또는 후보로 떠오른) 항목의 앵커 스택. 새로고침 시 휘발 —
 //   그 전 것은 "탭에서 직접"으로 안내 (원거리 텍스트 매칭이 오삭제 최대 위험이라 의도적 제한)
@@ -1117,6 +1134,13 @@ export function resolveTodayComplaint(el) {
 
 // ── 알림 피드 ────────────────────────────────────
 export function initTodayListeners() {
+    // ★재구독마다 리셋한다. 로그아웃->재로그인이면 여기로 다시 오는데 표식이 남아 있으면
+    //   첫 렌더가 곧바로 '오늘은 챙길 일이 없어요' 를 주장한다(§4.4 의 재구독 함정과 같은 종류).
+    state.todayFeedState = {};
+    state.todayFeedAt = Date.now();
+    clearTimeout(feedSlowTimer);
+    feedSlowTimer = setTimeout(renderTodayFeed, FEED_SLOW_MS);  // 문구만 바꾸러 한 번 더 그린다
+
     setSubscription('todayComplaints', aptCol('complaints').limit(200).onSnapshot(snap => {
         const items = [];
         snap.forEach(doc => {
@@ -1125,8 +1149,9 @@ export function initTodayListeners() {
         });
         items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
         state.todayComplaints = items;
+        feedOk('complaints');
         renderTodayFeed();
-    }, err => console.error('오늘화면 민원 오류:', err)));
+    }, err => feedFail('complaints', err)));
 
     setSubscription('todaySafety', aptCol('legalCheckups').orderBy('date', 'asc').limit(50).onSnapshot(snap => {
         const items = [];
@@ -1135,8 +1160,9 @@ export function initTodayListeners() {
             if (s.completed !== true) items.push({ name: s.name || '점검', date: s.date || '' });
         });
         state.todaySafety = items;
+        feedOk('safety');
         renderTodayFeed();
-    }, err => console.error('오늘화면 점검 오류:', err)));
+    }, err => feedFail('safety', err)));
 
     // 오늘 잡혀 있는 일정(캘린더) — 법정 점검과 성격이 다르다. 점검은 '법으로 정해진 것',
     // 일정은 '내가 잡아 둔 것'이라 둘 다 봐야 하루가 보인다. 오늘 날짜만 읽는다.
@@ -1144,8 +1170,9 @@ export function initTodayListeners() {
         const items = [];
         snap.forEach(doc => { const t = String(doc.data().text || '').trim(); if (t) items.push({ id: doc.id, text: t }); });
         state.todayEvents = items;
+        feedOk('events');
         renderTodayFeed();
-    }, err => console.error('오늘화면 일정 오류:', err)));
+    }, err => feedFail('events', err)));
 
     // ── P0-6 · 정리 안 된 기록 ────────────────────────────────────────
     // aiStatus 가 pending/failed 이거나 kind 가 null 인 기록. 두 조건을 한 쿼리로 묶을 수
@@ -1166,8 +1193,10 @@ export function initTodayListeners() {
     for (const key of ['byStatus', 'byKind']) {
         setSubscription(`todayUnsorted_${key}`, q[key].onSnapshot(snap => {
             unsortedParts[key] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            // ★두 쿼리를 합쳐야 한 답이 된다 — 하나만 온 건 부분 답이라 '없음' 의 근거가 못 된다
+            feedOk('unsorted_' + key);
             mergeUnsorted();
-        }, err => console.error('오늘화면 미분류 오류:', err)));
+        }, err => feedFail('unsorted_' + key, err)));
     }
 
     setSubscription('todayApprovals', aptCol('approvals').limit(200).onSnapshot(snap => {
@@ -1177,8 +1206,9 @@ export function initTodayListeners() {
             if ((a.status || '대기') === '대기' && a.status !== '임시저장') n++;
         });
         state.todayApprovalCount = n;
+        feedOk('approvals');
         renderTodayFeed();
-    }, err => console.error('오늘화면 결재 오류:', err)));
+    }, err => feedFail('approvals', err)));
 }
 
 export function renderTodayFeed() {
@@ -1330,7 +1360,20 @@ export function renderTodayFeed() {
         </div>`));
     }
 
-    if (!secs.length) secs.push(html`<div class="tdy-r quiet"><span class="tdy-r-t">오늘은 챙길 일이 없어요</span></div>`);
+    if (!secs.length) {
+        // ★'없다' 고 말할 권한은 여섯 소스가 전부 성공적으로 도착한 뒤에만 생긴다.
+        //   실패가 하나라도 있으면 남은 게 다 와도 '없음' 이 아니다 — 못 본 것이지 없는 게 아니다.
+        //   시간(FEED_SLOW_MS)은 문구만 바꾼다. 기다리다 지쳐 '없음' 으로 넘어가면 처음 버그로 되돌아간다.
+        const st = state.todayFeedState || {};
+        const failed = FEED_SRC.filter(k => st[k] === 'fail').length;
+        const arrived = FEED_SRC.filter(k => st[k] === 'ok').length;
+        const slow = Date.now() - (state.todayFeedAt || Date.now()) >= FEED_SLOW_MS;
+        const [t, m] = failed ? ['일부 정보를 불러오지 못했어요', '새로고침하면 다시 불러와요']
+            : arrived === FEED_SRC.length ? ['오늘은 챙길 일이 없어요', '']
+            : slow ? ['연결이 느려요 · 계속 불러오는 중', '']
+            : ['오늘 업무를 불러오는 중…', ''];
+        secs.push(html`<div class="tdy-r quiet"><span class="tdy-r-t">${t}</span>${m ? html`<span class="tdy-r-m">${m}</span>` : ''}</div>`);
+    }
     feed.innerHTML = html`${secs}`;
 
     const cnt = document.getElementById('todayFeedCount');
