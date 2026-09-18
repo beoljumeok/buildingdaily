@@ -960,6 +960,20 @@ export async function autoCommitPending({ waitForSend = true } = {}) {
         uiToast('지난 날짜가 섞여 있어 아직 저장하지 않았어요. 오늘 적기에서 확인해 주세요.', 'info', 5000);
         return;
     }
+    // ★이미 접수된 민원과 같다고 **표시된** 초안이 있으면 자동으로 확정하지 않는다 (2-20 B).
+    //   여기선 **묻지 않는다** — 탭을 옮기거나 창을 닫는 중에 뜨는 확인창은 소장이
+    //   못 본 채 지나간다. 보류하고 알리기만 하고, 판단은 '오늘 적기'에서 저장을 누를 때 받는다.
+    //   사흘-과거 보류와 같은 태도다: 조용히 넘기지도, 묻지도 않는다.
+    // ★여기서는 **새로 조회하지 않는다.** 이 경로는 창을 닫거나 앱을 전환할 때
+    //   초안이 통째로 사라지는 것을 막는 자리라(§4.14), 그 앞에 서버 왕복(천장 8초)을
+    //   끼우면 **유실을 막으려던 장치가 유실의 원인**이 된다. 입력 직후에 도는 조회가
+    //   이미 표시를 붙였으면 여기서 걸리고, 아직 안 끝났으면 그냥 저장된다 —
+    //   중복보다 유실이 나쁘므로 모를 때 기울어야 할 쪽이 그쪽이다(§4.20).
+    if (state.todayDrafts.some((d) => d.dup && d.kind === '민원')) {
+        renderThread();
+        uiToast('같은 내용의 민원이 이미 있어 아직 저장하지 않았어요. 오늘 적기에서 확인해 주세요.', 'info', 5000);
+        return;
+    }
     await doSaveCore();
 }
 
@@ -1052,10 +1066,29 @@ export async function saveTodayDraft() {
     if (state.todayDraftEditIdx != null) commitTodayDraftItem();
     const drafts = state.todayDrafts;
     if (!drafts.length || state.todayBusy) return;
+    // ★표시(dup)는 입력 직후 조용히 붙지만, 그 조회는 화면을 안 늦추려고 비동기로 돈다 —
+    //   적자마자 저장을 누르면 아직 안 끝나 있다. 저장 직전에 한 번 더 기다려야
+    //   '표시는 없는데 중복'인 채 지나가는 자리가 없어진다 (2-20 B).
+    //   이미 본 초안은 다시 조회하지 않고(dup 이 붙은 것은 건너뛴다), 못 보면 아무 말도 안 한다.
+    await markDuplicateComplaints(drafts);
+    renderThread();
     // 어느 한 건이라도 사흘 이상 과거면 확인 (오인식으로 과거 일지가 조용히 바뀌는 사고 방지)
     const oldest = drafts.reduce((a, d) => Math.min(a, diffFromToday(d.date)), 0);
-    if (oldest < -2) uiConfirm('사흘 이상 지난 날짜가 포함되어 있어요. 그대로 저장할까요?', () => doSaveCore());
-    else await doSaveCore();
+    const saveWithDateGate = () => (oldest < -2
+        ? uiConfirm('사흘 이상 지난 날짜가 포함되어 있어요. 그대로 저장할까요?', () => doSaveCore())
+        : doSaveCore());
+    // ★막지 않고 묻는다(§4.20). 같은 문장이라도 실제로 별개의 민원일 수 있다("누수 또 났어요") —
+    //   증빙 시스템에서는 중복보다 유실이 나쁘다. 판단은 소장이 하고 화면은 사실만 말한다.
+    //   확인하면 그대로 새 민원으로 저장하고, 취소하면 저장하지 않는다 — 초안은 그대로 남아
+    //   ✕ 로 빼거나 '일지로 바꾸기'를 할 수 있다.
+    const dup = drafts.filter((d) => d.dup && d.kind === '민원');
+    if (dup.length) {
+        const more = dup.length > 1 ? ` 외 ${dup.length - 1}건` : '';
+        uiConfirm(`같은 내용의 민원이 이미 접수돼 있어요.<br>"${escHtml(lineOf(dup[0]))}"${more}<br>새로 들어온 건이면 그대로 저장할까요?`,
+            saveWithDateGate);
+        return;
+    }
+    await saveWithDateGate();
 }
 
 // ── 말로 수정/삭제 ───────────────────────────────

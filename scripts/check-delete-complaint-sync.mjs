@@ -184,4 +184,146 @@ const m2 = run(sliceFn(mut(WORKLOG, "!r.deletedAt && !r.supersededAt\r\n        
 const m2ids = (await m2(logDoc)).map((x) => x.id);
 assert.ok(m2ids.includes('K5') && m2ids.includes('K6'), 'M2 가 재현되지 않았다 — ①은 닫힌 record 를 거르고 있지 않다');
 
-console.log('check-delete-complaint-sync OK (① 대상찾기 9 · ② 중복표시 8 · 설계 5 · 머테이션 2)');
+
+// ── ③ 저장 직전 확인 · 자동 확정 보류 (2-20 B, 2026-09-18 사용자 결정) ──────────
+// ②가 '표시'라면 ③은 그 표시로 무엇을 하느냐다. 둘은 한 쌍이다 —
+// 표시만 있고 저장이 그대로 나가면 소장은 카드 한 줄을 못 보고 지나간다.
+//
+// 지키는 것 셋:
+//   ③-a 수동 저장은 **막지 않고 묻는다**. 확인하면 저장, 취소하면 저장하지 않는다.
+//   ③-b 저장 직전에 확인 조회를 **기다린다**. 입력 직후 조회는 화면을 안 늦추려고
+//        비동기로 돌기 때문에, 적자마자 저장을 누르면 아직 표시가 안 붙어 있다.
+//   ③-c 자동 확정(탭 이동·창 닫기)은 **묻지 않고 보류**한다. 그리고 그 경로에서는
+//        새로 조회하지 않는다 — 유실을 막는 자리에 서버 왕복을 끼우면 본말이 뒤집힌다.
+function sliceExported(text, name) {
+    const m = text.match(new RegExp(`\\n(?:export )?(?:async )?function ${name}\\([^)]*\\) \\{\\r?\\n[\\s\\S]*?\\r?\\n\\}`));
+    if (!m) throw new Error(`today.js 에서 ${name} 을 못 찾음 — 코드 구조가 바뀌었는지 확인`);
+    return m[0].replace(/^\r?\n(export )?/, '\n');
+}
+const runWith = (fnSrc, name, deps) => {
+    const keys = Object.keys(deps);
+    // eslint-disable-next-line no-new-func
+    return new Function(...keys, `${fnSrc}\nreturn ${name};`)(...keys.map((k) => deps[k]));
+};
+const bDraft = (o) => ({ kind: '민원', summary: '누수 신고', location: '', date: '2026-09-18', ...o });
+const BASE = {
+    commitTodayDraftItem: () => {},
+    markDuplicateComplaints: async () => {},
+    renderThread: () => {},
+    escHtml: (x) => String(x),
+    lineOf,
+    uiToast: () => {},
+};
+
+{
+    const SAVE = sliceExported(TODAY, 'saveTodayDraft');
+    const AUTO = sliceExported(TODAY, 'autoCommitPending');
+
+    // ③-a 확인창이 뜨고, 누른 답대로 간다
+    for (const [답, 저장돼야] of [[true, 1], [false, 0]]) {
+        const state = { todayDrafts: [bDraft({ dup: true })], todayBusy: false, todayDraftEditIdx: null };
+        const asked = [];
+        let saved = 0;
+        await runWith(SAVE, 'saveTodayDraft', {
+            ...BASE, state, diffFromToday: () => 0,
+            uiConfirm: (msg, cb) => { asked.push(msg); if (답) cb(); },
+            doSaveCore: async () => { saved += 1; },
+        })();
+        assert.equal(asked.length, 1, `③-a 중복 초안인데 확인창이 ${asked.length}번 떴다 — 한 번이어야 한다`);
+        assert.ok(/이미 접수/.test(asked[0]), '③-a 확인창이 무엇이 중복인지 말하지 않는다');
+        assert.ok(asked[0].includes('누수 신고'), '③-a 확인창이 어느 민원인지 안 보여 준다 — 소장이 판단할 수 없다');
+        assert.equal(saved, 저장돼야,
+            `③-a ${답 ? '확인' : '취소'}했는데 저장이 ${saved}번 일어났다 (${저장돼야}이어야 한다)`);
+        assert.equal(state.todayDrafts.length, 1, '③-a 초안이 사라졌다 — 취소해도 남아 있어야 다시 손볼 수 있다');
+    }
+
+    // ③-a' 중복이 아니면 묻지 않는다 — 과잉 확인은 그 자체로 사고다(소장이 확인창을 안 읽게 된다)
+    {
+        const state = { todayDrafts: [bDraft()], todayBusy: false, todayDraftEditIdx: null };
+        const asked = []; let saved = 0;
+        await runWith(SAVE, 'saveTodayDraft', {
+            ...BASE, state, diffFromToday: () => 0,
+            uiConfirm: (msg, cb) => { asked.push(msg); cb(); }, doSaveCore: async () => { saved += 1; },
+        })();
+        assert.equal(asked.length, 0, "③-a' 중복이 아닌데 확인창이 떴다");
+        assert.equal(saved, 1, "③-a' 평범한 저장이 안 됐다");
+    }
+
+    // ③-b 저장 직전에 확인 조회를 기다린다 — 표시가 아직 안 붙은 초안도 여기서 잡혀야 한다
+    {
+        const state = { todayDrafts: [bDraft()], todayBusy: false, todayDraftEditIdx: null };
+        const asked = []; let saved = 0;
+        await runWith(SAVE, 'saveTodayDraft', {
+            ...BASE, state, diffFromToday: () => 0,
+            // 실제 조회처럼 **나중에** 표시를 붙인다. 안 기다리면 이 표시를 못 보고 그냥 저장된다.
+            markDuplicateComplaints: async (ds) => {
+                await new Promise((r) => setTimeout(r, 20));
+                ds.forEach((d) => { if (d.kind === '민원') d.dup = true; });
+            },
+            uiConfirm: (msg, cb) => { asked.push(msg); cb(); }, doSaveCore: async () => { saved += 1; },
+        })();
+        assert.equal(asked.length, 1,
+            '③-b 저장 직전 확인 조회를 안 기다린다 — 적자마자 저장하면 표시가 없는 채로 지나간다');
+        assert.equal(saved, 1, '③-b 확인했는데 저장이 안 됐다');
+    }
+
+    // ③-c 자동 확정은 묻지 않고 보류한다 · 그 경로에서 새로 조회하지 않는다
+    {
+        const state = { todayDrafts: [bDraft({ dup: true })], todayBusy: false, todayDraftEditIdx: null };
+        const toasts = []; let saved = 0; let 조회 = 0;
+        await runWith(AUTO, 'autoCommitPending', {
+            ...BASE, state, sendInFlight: null, diffFromToday: () => 0,
+            markDuplicateComplaints: async () => { 조회 += 1; },
+            uiToast: (m) => toasts.push(m),
+            uiConfirm: () => { throw new Error('③-c 자동 확정 경로에서 확인창을 띄웠다'); },
+            doSaveCore: async () => { saved += 1; },
+        })();
+        assert.equal(saved, 0, '③-c 중복 표시가 있는데 자동으로 저장했다');
+        assert.equal(state.todayDrafts.length, 1, '③-c 저장도 안 하고 초안도 버렸다 — 기록이 사라진다');
+        assert.equal(toasts.length, 1,
+            '③-c 조용히 보류했다 — 아무 말이 없으면 소장은 유실로 겪는다(2026-08-26 과 같은 사고)');
+        assert.equal(조회, 0,
+            '③-c 자동 확정 경로에서 서버 조회를 한다 — 창을 닫는 중이면 그 왕복(천장 8초)이 끝나기 전에 '
+            + '페이지가 죽어 초안이 통째로 사라진다. 유실을 막는 장치가 유실의 원인이 되면 안 된다(§4.14)');
+    }
+
+    // ③-c' 표시가 없으면 자동 확정은 그대로 저장한다 (보류가 과잉이면 §4.14 유실 방지가 깨진다)
+    {
+        const state = { todayDrafts: [bDraft()], todayBusy: false, todayDraftEditIdx: null };
+        let saved = 0;
+        await runWith(AUTO, 'autoCommitPending', {
+            ...BASE, state, sendInFlight: null, diffFromToday: () => 0,
+            uiConfirm: () => {}, doSaveCore: async () => { saved += 1; },
+        })();
+        assert.equal(saved, 1, "③-c' 중복도 아닌데 자동 확정이 저장을 안 했다 — 탭을 옮기면 초안이 유실된다");
+    }
+
+    // ③-d 일지 초안은 중복 표시와 무관하다 (민원에만 거는 규칙이라 일지가 볼모가 되면 안 된다)
+    {
+        const state = { todayDrafts: [bDraft({ kind: '일지', dup: true })], todayBusy: false, todayDraftEditIdx: null };
+        let saved = 0; const asked = [];
+        await runWith(SAVE, 'saveTodayDraft', {
+            ...BASE, state, diffFromToday: () => 0,
+            uiConfirm: (m, cb) => { asked.push(m); cb(); }, doSaveCore: async () => { saved += 1; },
+        })();
+        assert.equal(asked.length, 0, '③-d 일지 초안에 민원 중복 확인창이 떴다');
+        assert.equal(saved, 1, '③-d 일지 초안이 저장되지 않았다');
+    }
+
+    // ③-e 사흘-과거 확인창은 그대로 산다 (중복 확인을 얹으면서 덮어 버리기 쉬운 자리)
+    {
+        const state = { todayDrafts: [bDraft({ dup: true })], todayBusy: false, todayDraftEditIdx: null };
+        const asked = []; let saved = 0;
+        await runWith(SAVE, 'saveTodayDraft', {
+            ...BASE, state, diffFromToday: () => -9,
+            uiConfirm: (m, cb) => { asked.push(m); cb(); }, doSaveCore: async () => { saved += 1; },
+        })();
+        assert.equal(asked.length, 2,
+            `③-e 중복 확인과 사흘-과거 확인이 둘 다 떠야 한다 (실제 ${asked.length}번) — 하나를 다른 하나가 삼켰다`);
+        assert.ok(/사흘/.test(asked[1]), '③-e 두 번째 확인창이 사흘-과거 확인이 아니다');
+        assert.equal(saved, 1, '③-e 둘 다 확인했는데 저장이 안 됐다');
+    }
+}
+console.log('  ↳ ③ 저장 전 확인 · 자동 확정 보류 7항목 확인');
+
+console.log('check-delete-complaint-sync OK (① 대상찾기 9 · ② 중복표시 8 · ③ 저장게이트 7 · 설계 5 · 머테이션 2)');
