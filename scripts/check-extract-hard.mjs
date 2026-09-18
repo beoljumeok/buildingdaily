@@ -25,6 +25,7 @@
 //   기대하면 표현이 조금만 달라도 깨져서 검사가 못 쓰게 된다.
 //   ceiling: 케이스가 60개를 넘으면 JSON 으로 빼고 러너만 남길 것.
 import { readFileSync } from 'node:fs';
+import { loadTodayApp } from './lib/today-app.mjs';
 
 const PROVIDER = (process.env.PROVIDER || 'gemini').toLowerCase();
 const isClaude = PROVIDER === 'claude';
@@ -48,7 +49,20 @@ if (!TEMPLATE) { console.error('today.js 프롬프트 블록을 못 찾음'); pr
 //   줄바꿈을 얼마나 기대고 있는지가 드러난다.
 const KEEP_BREAKS = process.env.LINEBREAKS === '1';
 const asUserTypes = (t) => (KEEP_BREAKS ? t : t.split('\n').map((l) => l.trim()).filter(Boolean).join(' '));
-const buildPrompt = (t) => TEMPLATE.replace('${text}', asUserTypes(t));
+// ★${today} 도 today.js 와 같은 자로 채운다 (2026-09-10). 안 채우면 모델에게 리터럴
+//   "기준일은 ${today}." 가 가서, 프로덕션과 **다른 프롬프트**를 재게 된다.
+//   실제로 이걸 빠뜨린 채 재고 "날짜가 1건 나빠졌다"로 오진했다 — 검사기도 신뢰 경계다(§8-4).
+const _t = new Date();
+const _iso = `${_t.getFullYear()}-${String(_t.getMonth() + 1).padStart(2, '0')}-${String(_t.getDate()).padStart(2, '0')}`;
+// PIPELINE=1 — 프롬프트를 모델에 바로 넣지 않고 **앱의 2단 경로(extractItems)** 를 탄다(2026-09-11).
+//   1차가 업무 경계만 찾고 2차가 조각마다 기존 프롬프트를 부른다. 판정은 아래 그대로 쓴다 —
+//   dateOffset 은 모델 값이 아니라 **앱이 저장할 날짜 − 기준일**로 바꿔 넣는다(lib/today-app.mjs).
+// PIPELINE=single — 같은 호출기·같은 10초 상한으로 **예전 경로(한 번에)** 를 잰다. 2단과 공정하게 견주는 기준선.
+const PIPELINE = process.env.PIPELINE === '1' ? 'pipeline' : process.env.PIPELINE === 'single' ? 'single' : '';
+if (PIPELINE && isClaude) { console.error("PIPELINE 모드는 Gemini 로만 잰다(앱 모델)"); process.exit(1); }
+const APP = PIPELINE ? loadTodayApp({ key, model: MODEL, todayIso: _iso }) : null;
+const TODAY = `${_iso} (${'일월화수목금토'[_t.getDay()]}요일)`;
+const buildPrompt = (t) => TEMPLATE.replace('${text}', asUserTypes(t)).replace('${today}', TODAY);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function askGemini(text) {
@@ -305,7 +319,7 @@ for (let i = 0; i < C.length; i++) {
     ran++;
     const bad = [];
     let r;
-    try { r = norm(await ask(c.text)); }
+    try { r = PIPELINE ? await APP[PIPELINE](asUserTypes(c.text)) : norm(await ask(c.text)); }
     catch (e) { console.log(`  FAIL #${i + 1}  호출 실패: ${e.message}`); fail++; continue; }
 
     // ① 날짜 귀속

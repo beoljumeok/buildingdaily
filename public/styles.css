@@ -3873,7 +3873,25 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-ai-line { color: var(--text-main); }
 .tdy6-saved-lbl { display: block; font-size: 14px; font-weight: 700; color: var(--text-main); margin-bottom: 5px; }
 .tdy6-gone { color: var(--text-muted); }
+/* '정리하는 중' 이 멈춰 있으면 느린 회차에 죽은 화면과 구별되지 않는다 (2026-09-10 요청).
+   점만 움직인다 — 진행률은 알 수가 없다(모델 응답은 통짜로 온다). 모르는 것을 아는 척하는
+   진행 막대보다 낫다. 글자(content)가 아니라 폭(width)을 움직이는 이유는 content 애니메이션이
+   브라우저마다 갈리기 때문이다. steps() 는 오래된 기기에서도 돈다.
+   ★말풍선 제거는 renderThread 재렌더가 한다 — animationend 에 매달지 않는다(§4.19).
+   ★문구 끝의 '…' 을 떼고 여기서 점을 그린다. 둘 다 두면 '중……' 이 된다 — 한 쌍이다. */
 .tdy6-thinking { color: var(--text-muted); }
+.tdy6-thinking::after {
+    content: '···';
+    display: inline-block;
+    width: 0;
+    overflow: hidden;
+    vertical-align: bottom;
+    animation: tdyDots 1.2s steps(4) infinite;
+}
+@keyframes tdyDots { to { width: 1.6em; } }
+@media (prefers-reduced-motion: reduce) {
+    .tdy6-thinking::after { animation: none; width: 1.6em; }
+}
 /* 상태 칩은 눌러서 접수↔완료를 바꾼다 — button이지만 칩처럼 보여야 한다 */
 .tdy6-acts { white-space: nowrap; margin-left: 6px; }
 /* 저장 결과 말풍선 — 적은 내용이 주인공, 분류·상태는 아래 회색 한 줄.

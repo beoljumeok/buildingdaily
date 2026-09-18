@@ -1,6 +1,6 @@
 import { state } from '../store.js';
 import { db, auth, storage, aptCol, logChange, getAptName } from '../api/firebase.js';
-import { buildRecord, dualWriteRecords, softDeleteRecords } from '../api/records.js';
+import { buildRecord, dualWriteRecords, softDeleteRecords, commitComplaintDelete } from '../api/records.js';
 import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, withTimeout, dateKo } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -257,12 +257,86 @@ async function syncRecordsAfterEdit(date, before, after) {
     }
 }
 
+// 이 일지 문서의 줄과 **같은 '오늘 적기' 입력**에서 갈라져 나온, 아직 살아 있는 민원.
+// ★날짜로 묶지 않는다(2-20 조사, 2026-09-14). 한 입력이 어제·오늘로 갈리면 날짜 묶음은
+//   이 일지와 무관한 같은 날 민원을 집고, 정작 같은 입력에서 나온 다른 날 민원은 놓친다.
+//   09-10 실데이터가 그랬다 — 한 입력이 09-09 일지 3줄 + 09-09 민원 2건 + 09-10 민원 1건으로 갈렸다.
+// ★잇는 값은 records 의 inputId — 한 입력에서 갈라진 record 가 공유한다(P0-4).
+//   민원 탭·업무 기록 폼으로 들어온 민원은 inputId 가 없어 애초에 안 걸린다(관계없는 민원을 묻지 않는다).
+// ★일지를 **지우기 전에** 부른다. 지운 뒤엔 이 문서 줄의 record 가 닫혀, 예전에 지운 같은 문장의
+//   record 와 구별이 안 된다(같은 문장을 지웠다 다시 적는 일이 실제로 흔하다).
+// 못 찾으면 빈 배열 — 아무 말도 하지 않는다. 틀린 수를 말하는 것보다 낫다.
+async function todayComplaintsLinkedTo(doc) {
+    const strip = (s) => String(s || '').trim().replace(/^[-·•*]\s*/, '');
+    const want = new Set(logLines(doc && doc.content).map(strip));
+    if (!doc || !doc.date || !want.size) return [];
+    try {
+        // ① 이 문서의 줄 중 '오늘 적기'로 들어온 것들의 입력 ID (날짜 한 조건 — 복합 색인 불필요)
+        const s = await withTimeout(aptCol('records').where('date', '==', doc.date).limit(200).get(),
+            LOG_LOAD_CAP_MS, 'records 조회 지연');
+        const inputIds = [...new Set(s.docs.map((d) => d.data())
+            .filter((r) => r.kind === '일지' && r.source === 'today' && r.inputId
+                && !r.deletedAt && !r.supersededAt && want.has(strip(r.text)))
+            .map((r) => r.inputId))];
+        if (!inputIds.length) return [];
+        // ② 그 입력에서 갈라져 나온 민원 record (inputId 는 단일 필드라 색인이 자동으로 있다)
+        const snaps = await withTimeout(
+            Promise.all(inputIds.map((id) => aptCol('records').where('inputId', '==', id).limit(50).get())),
+            LOG_LOAD_CAP_MS, 'records 조회 지연');
+        const found = new Map();
+        snaps.forEach((snap) => snap.docs.map((d) => d.data())
+            .filter((r) => r.kind === '민원' && r.source === 'today' && !r.deletedAt && !r.supersededAt
+                && String(r.legacyRef || '').startsWith('complaints/'))
+            .forEach((r) => {
+                const id = String(r.legacyRef).slice('complaints/'.length);
+                if (!found.has(id)) found.set(id, { id, text: String(r.text || ''), date: r.date || '' });
+            }));
+        return [...found.values()];
+    } catch (e) { console.error('남은 민원 찾기 실패:', e); return []; }
+}
+
+// 일지를 지운 뒤, 같은 입력에서 갈라져 나온 민원을 같이 지울지 묻는다.
+// ★자동으로 지우지 않는다 — 민원은 접수된 뒤 상태·메모·후속 조치가 따로 자라는 문서라
+//   "일지를 지웠으니 민원도"로 묶어 지우면 그쪽이 더 큰 유실이다(§4.20 유실 우선).
+// ★그렇다고 가만히 두지도 않는다 — 안 지우고 다시 적으면 민원만 두 벌이 되고, 반복할수록 늘어난다
+//   (2026-09-10 신고). 그래서 **묻는다.**
+// ★무엇이 지워지는지 문장으로 보여 준다 — 고르는 기준이 날짜가 아니라 '같은 입력'이라 눈으로 확인돼야 한다.
+// ★'아니오'(민원은 두기)를 골라도 중복이 안 나게, 다시 적을 때 today.js 초안 카드가
+//   "이미 접수된 민원"이라고 표시한다 — 저장을 막지는 않는다(§4.20 유실 우선). 한 쌍이다.
+function askDeleteLinkedComplaints(items) {
+    const lines = items.slice(0, 3).map((c) => html`<br>· ${String(c.text).split('\n')[0].slice(0, 40)}`);
+    const more = items.length > 3 ? html`<br>· 외 ${items.length - 3}건` : '';
+    uiConfirm(html`업무일지를 지웠어요.<br>이 일지와 <b>같이 적은 민원 ${items.length}건</b>도 같이 지울까요?${lines}${more}<br><span style="color:var(--text-sub); font-size:13px;">민원은 따로 보관돼서 업무일지만 지우면 그대로 남아요.<br>두시면 민원 목록에서 계속 보입니다.</span>`, async () => {
+        showLoading('민원 지우는 중...');
+        try {
+            let slow = false;
+            for (const it of items) {
+                const c = (state.complaintsData || []).find((x) => x.id === it.id);
+                logChange(`complaints/${it.id}`, (c && (c.content || c.title)) || it.text || '', '',
+                    { date: (c && c.date) || it.date || '', kind: '민원', op: 'delete' });
+                // 민원 삭제와 대응 record 닫기를 batch 한 번에(api/records.js) — 둘을 따로 기다리면
+                // 그 사이 창이 닫힐 때 원본 없는 record 가 남는다.
+                if ((await commitComplaintDelete(it.id, { reason: '업무일지와 함께 삭제' })).slow) slow = true;
+            }
+            uiToast(slow ? `민원 ${items.length}건은 지우는 중이에요. 연결이 느려 확인이 늦어요.` : `민원 ${items.length}건도 지웠어요.`);
+        } catch (e) { uiAlert('민원 삭제 오류: ' + escHtml(e.message)); } finally { hideLoading(); }
+    });
+    // ★uiConfirm 은 호출 때마다 라벨을 '확인'/'취소'로 리셋한다 — 반드시 호출 **뒤에** 덮는다(§4.3).
+    //   '확인/취소'로 두면 무엇이 지워지는지가 안 보인다. 파괴 동작은 버튼에 대상을 적는다.
+    const ok = document.getElementById('modalConfirm');
+    const no = document.getElementById('modalCancel');
+    if (ok) ok.textContent = '민원도 지우기';
+    if (no) no.textContent = '민원은 두기';
+}
+
 function deleteLogEntry(id) {
     uiConfirm(`해당 업무 기록을 완전히 삭제하시겠습니까?`, async () => {
         showLoading('삭제 중...');
         try {
             // 지우기 전 내용을 이력에 남긴다 (목록에 이미 있는 데이터라 추가 읽기 없음)
             const gone = (state.logsData || []).find(l => l.id === id);
+            // [2-17④] 같은 입력의 민원은 **지우기 전에** 찾는다 — todayComplaintsLinkedTo 주석 참고
+            const linked = gone ? await todayComplaintsLinkedTo(gone) : [];
             if (gone) logChange(`workLogs/${id}`, gone.content || '', '', { date: gone.date || '', kind: '일지', op: 'delete' });
             await aptCol("workLogs").doc(id).delete();
             // ★P0-4: 그날 줄에 대응하는 record 도 전부 닫는다(실제 delete 아님).
@@ -273,6 +347,15 @@ function deleteLogEntry(id) {
             }
             checkExistingLog();
             refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
+
+            // ★그날 민원은 이걸로 안 지워진다 — 민원은 workLogs 가 아니라 complaints 에 따로 산다.
+            //   소장 눈에는 '오늘 적기'에서 한 번에 친 한 덩어리라 "다 지웠다"로 믿게 되고,
+            //   마음에 안 들어 다시 적으면 **민원만 두 벌**이 된다. 지웠다 다시 적기를 반복하면
+            //   계속 늘어난다(2026-09-10 실사용 신고 — 세 건 중 1순위로 올라온 것이 이것이다).
+            //   ★말만 하고 지우지는 않는다. 민원은 접수된 뒤 상태·메모가 따로 자라는 문서라
+            //     "일지를 지웠으니 민원도" 로 묶어 지우면 그쪽이 더 큰 유실이다(§4.20 유실 우선).
+            //     이 버그의 실체는 중복이 아니라 **모르는 채로 두는 것**이었다.
+            if (linked.length) askDeleteLinkedComplaints(linked);
         } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); } finally { hideLoading(); }
     });
 }

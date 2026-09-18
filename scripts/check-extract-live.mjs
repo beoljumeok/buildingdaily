@@ -10,6 +10,7 @@
 // 모델은 functions/gemini.js의 기본 핀과 같은 것을 쓴다(클라이언트 기본 = quality 미지정).
 
 import { readFileSync } from 'node:fs';
+import { loadTodayApp } from './lib/today-app.mjs';
 
 // 제공자 전환 — 같은 프롬프트·같은 케이스·같은 판정으로 모델만 갈아끼운다.
 //   PROVIDER=claude 를 주면 Anthropic 으로 간다. 이사 비용을 숫자로 재기 위한 것이다
@@ -46,7 +47,19 @@ const src = readFileSync(SRC, 'utf8');
 const m = src.match(/const prompt = `([\s\S]*?)`;\r?\n/);
 if (!m) { console.error('today.js에서 프롬프트 블록을 못 찾음 — 코드 구조가 바뀌었는지 확인'); process.exit(1); }
 const TEMPLATE = m[1];
-const buildPrompt = (text) => TEMPLATE.replace('${text}', text);
+// ★${today} 도 today.js 와 같은 자로 채운다 (2026-09-10). 안 채우면 모델에게
+//   리터럴 "${today}" 가 가고, 실제 프로덕션이 보내는 것과 다른 프롬프트를 재게 된다.
+const _t = new Date();
+const _iso = `${_t.getFullYear()}-${String(_t.getMonth() + 1).padStart(2, '0')}-${String(_t.getDate()).padStart(2, '0')}`;
+// PIPELINE=1 — 프롬프트를 모델에 바로 넣지 않고 **앱의 2단 경로(extractItems)** 를 탄다(2026-09-11).
+//   1차가 업무 경계만 찾고 2차가 조각마다 기존 프롬프트를 부른다. 판정은 아래 그대로 쓴다 —
+//   dateOffset 은 모델 값이 아니라 **앱이 저장할 날짜 − 기준일**로 바꿔 넣는다(lib/today-app.mjs).
+// PIPELINE=single — 같은 호출기·같은 10초 상한으로 **예전 경로(한 번에)** 를 잰다. 2단과 공정하게 견주는 기준선.
+const PIPELINE = process.env.PIPELINE === '1' ? 'pipeline' : process.env.PIPELINE === 'single' ? 'single' : '';
+if (PIPELINE && isClaude) { console.error("PIPELINE 모드는 Gemini 로만 잰다(앱 모델)"); process.exit(1); }
+const APP = PIPELINE ? loadTodayApp({ key, model: MODEL, todayIso: _iso }) : null;
+const TODAY = `${_iso} (${'일월화수목금토'[_t.getDay()]}요일)`;
+const buildPrompt = (text) => TEMPLATE.replace('${text}', text).replace('${today}', TODAY);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -184,7 +197,7 @@ let fail = 0;
 for (const c of CASES) {
     let verdict;
     try {
-        const r = norm(await ask(c.text));
+        const r = PIPELINE ? await APP[PIPELINE](c.text) : norm(await ask(c.text));
         verdict = c.check(r);
     } catch (e) { verdict = `호출 실패: ${e.message}`; }
     if (verdict === true) console.log(`  OK   ${c.name}`);

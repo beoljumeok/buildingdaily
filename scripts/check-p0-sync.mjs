@@ -154,9 +154,15 @@ console.log('\n══════ P0-4·5·6 검사 ══════\n');
 {
     const fnNode = findFn(ast(TODAY), '_sendTodayMsg');
     const open = fnNode ? callPos(fnNode, 'openPendingRecord') : Infinity;
-    const extract = fnNode ? callPos(fnNode, 'extractDraft') : Infinity;
+    // ★AI 를 부르는 함수 이름을 하나로 박지 않는다. 2단 추출(2026-09-11)이 들어오면서
+    //   _sendTodayMsg 는 extractItems 를 부르고, 그 안에서 extractDraft 를 부른다 —
+    //   요구사항('AI 를 부르기 전에 원본을 저장한다')은 그대로인데 이름만 달라서 빨개졌다.
+    //   둘 중 **먼저 나오는 쪽**을 AI 호출 자리로 본다. 새 경로가 생기면 여기 더할 것.
+    const extract = fnNode
+        ? Math.min(callPos(fnNode, 'extractDraft'), callPos(fnNode, 'extractItems'))
+        : Infinity;
     ok(open < extract && Number.isFinite(open) && Number.isFinite(extract),
-        `③ ★openPendingRecord 가 extractDraft 보다 먼저 온다 (${open} < ${extract})`);
+        `③ ★openPendingRecord 가 AI 호출보다 먼저 온다 (${open} < ${extract})`);
     //   뒤집으면 AI 가 죽거나 브라우저가 닫힐 때 소장이 친 문장이 통째로 사라진다
 }
 

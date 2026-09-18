@@ -116,7 +116,12 @@ console.log('check-today-autocommit OK — 분류가 늦게 끝나도 탭 이동
       + '  재시도가 의미가 있다. 안 그러면 화면이 먼저 포기하고 원문 그대로 강등된다.');
   assert.ok(/MODEL_HIGH\)\)/.test(gsrc) || gsrc.includes('MODEL_HIGH} 교차 시도'),
       'lite 가 실패했을 때 상위 모델로 갈아타는 길이 없다 — 기본 모델이 죽으면 분류가 통째로 포기된다');
-  assert.ok(src.includes('geminiText({ prompt, temperature: 0, json: true }, EXTRACT_TIMEOUT_MS)'),
+  // ★2026-09-11: 2단 추출(extractItems)이 조각마다 **남은 시간만** 넘기려고 extractDraft 가
+  //   timeoutMs 를 받게 됐다. 기본값이 EXTRACT_TIMEOUT_MS 이고 호출이 그 값을 쓰면 상한은 그대로다.
+  //   두 모양 다 받는다 — 문자열 하나만 보면 동작이 같은데도 빨개진다(실제로 그랬다).
+  assert.ok(src.includes('geminiText({ prompt, temperature: 0, json: true }, EXTRACT_TIMEOUT_MS)')
+      || (/async function extractDraft\(text, timeoutMs = EXTRACT_TIMEOUT_MS\)/.test(src)
+          && src.includes('geminiText({ prompt, temperature: 0, json: true }, timeoutMs)')),
       '추출 호출이 그 상한을 안 쓴다 — 상수만 있고 적용이 안 됐다');
 }
 console.log('  ↳ 추출 대기 상한 · busy 해제 보장 확인');

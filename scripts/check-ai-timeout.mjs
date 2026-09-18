@@ -11,6 +11,7 @@
 import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
+import { parse } from 'acorn';
 
 const STALL_PORT = 5601;
 const fail = [];
@@ -77,8 +78,25 @@ const gem = read('public/js/api/gemini.js');
 const dis = read('public/js/features/dispute.js');
 const dat = read('public/js/utils/date.js');
 
-ok(/EXTRACT_TIMEOUT_MS\s*=\s*10000/.test(today) && /geminiText\([^)]*EXTRACT_TIMEOUT_MS/s.test(today),
+// ★호출 모양을 하나로 박지 않는다. 2단 추출(2026-09-11)이 들어오면서 extractDraft 가
+//   timeoutMs 를 받게 됐다 — 기본값이 EXTRACT_TIMEOUT_MS 이고 호출이 그 값을 넘기면
+//   상한은 그대로인데, 문자열 하나만 보면 동작이 같은데도 빨개진다(check-today-autocommit 과 같은 규칙).
+// ★단 찾는 범위를 extractDraft 본문으로 좁힌다. 파일 전체에서 찾으면 **옆집 호출**이 대신 맞아
+//   추출 호출이 상한을 잃어도 초록이다 — 이 검사를 쓸 때 머테이션으로 실제로 그러했다
+//   (splitSpans 의 geminiText 가 대신 맞았다). 검사기도 신뢰 경계다(운영 가이드 §8-4).
+const exNode = parse(today, { ecmaVersion: 2022, sourceType: 'module' }).body
+    .find((n) => n.type === 'FunctionDeclaration' && n.id?.name === 'extractDraft');
+const exSrc = exNode ? today.slice(exNode.start, exNode.end) : '';
+const 상한적용 = /geminiText\([^)]*EXTRACT_TIMEOUT_MS/s.test(exSrc)
+    || (/^async function extractDraft\(text, timeoutMs = EXTRACT_TIMEOUT_MS\)/.test(exSrc)
+        && /geminiText\([^)]*timeoutMs/s.test(exSrc));
+ok(/EXTRACT_TIMEOUT_MS\s*=\s*10000/.test(today) && 상한적용,
     '① 오늘 적기 — 추출에 10초 상한을 실제로 넘긴다');
+
+// 2단 추출이 있으면 1차(경계 나누기)도 그 예산 **안**이어야 한다. 1차가 예산을 다 먹으면
+// 2차가 바닥값만 받아 전체가 10초를 넘는다 — 상한이 있다는 말이 거짓이 된다.
+const split = Number((today.match(/SPLIT_TIMEOUT_MS\s*=\s*(\d+)/) || [])[1] || 0);
+if (split) ok(split < 10000, `① 1차 경계 나누기 상한 ${split}ms 가 추출 예산(10000ms) 안이다`);
 ok(/withTimeout\(\s*user\.getIdToken\(\)/.test(gem),
     '② 공문 AI — 토큰 발급에도 상한이 있다');
 ok(/fetchWithTimeout\(FN_URL[\s\S]{0,400}?CHAT_TIMEOUT_MS/.test(dis) && /CHAT_TIMEOUT_MS\s*=\s*\d+/.test(dis),
