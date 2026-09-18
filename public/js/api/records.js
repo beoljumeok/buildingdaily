@@ -344,6 +344,149 @@ export async function commitComplaintStatus(complaintId, patch) {
     return { synced: recs.length, lookupFailed: !!lookupErr };
 }
 
+// ══════════════════════════════════════════════════════════════════════
+// 민원 문서 ↔ records · 만들기 · 고치기 · 지우기 (2026-09-14)
+// ══════════════════════════════════════════════════════════════════════
+// ★민원 문서를 쓰는 곳은 전부 여기를 거친다 — 만들기·고치기·지우기는 아래 셋, 상태는 위 commitComplaintStatus.
+//   (scripts/check-complaint-records-sync.mjs 가 앱 전체를 훑어 직접 쓰기가 없는지 지킨다)
+//   예전에는 **민원 탭이 records 를 아예 몰랐고**('오늘 적기'로 적은 민원에만 record 가 있었다),
+//   '오늘 적기'는 민원을 먼저 쓰고 record 를 **따로** 기다렸다. 그 사이 창이 닫히면
+//   record 없는 민원 · 원본 없는 record · 옛 문장 record 가 조용히 남는다(2-19 와 같은 창).
+//   모아보기·습관 달력은 records 를 읽으므로, record 가 없는 민원은 그 화면에서 통째로 빠진다.
+//
+// 약속 — commitComplaintStatus 와 같다:
+//   · 민원 쓰기와 record 쓰기를 **batch 한 번**에 커밋한다. 둘 다 되거나 둘 다 안 된다
+//   · record 조회가 실패·지연되면 민원만 커밋하고 같은 batch 에 recordFailures 를 싣는다
+//     (P0-3 — records 사정으로 소장의 저장을 막지 않는다)
+//   · 진짜 커밋 실패는 **던진다** — 저장 안 된 변경이 성공으로 보이면 안 된다
+//
+// ★다른 점 하나 — 천장(8초)에 걸린 커밋은 던지지 않고 `slow: true` 로 돌려준다.
+//   batch 는 SDK 큐에 남아 연결이 돌아오면 민원·record 가 **함께** 반영된다(취소되지 않는다).
+//   여기서 '느림'을 '실패'로 처리하면 폼·초안이 그대로 남아, 다시 저장할 때 **같은 민원이 두 벌**이 된다
+//   (§4.13 · openPendingRecord 가 천장에 걸려도 ID 를 돌려주는 것과 같은 이유).
+//   상태 바꾸기는 다시 눌러도 중복이 안 생기므로 commitComplaintStatus 는 지금처럼 던진다.
+
+// 민원 record 의 text. 백필(scripts/backfill-records.mjs 의 norm)과 **같은 자** — 앞뒤 공백과 첫 글머리만 벗긴다.
+// ★normLine 과 달리 줄바꿈을 접지 않는다: 민원 한 건이 여러 줄인 경우가 실제로 많고,
+//   모아보기가 그 줄로 다시 나눠 보여 준다(splitComplaintContent). 접으면 그 경계가 사라진다.
+const complaintText = (c) => String((c && (c.content || c.title)) || '').trim().replace(/^[-·•*]\s*/, '');
+
+// recordFailures 한 건. ★noteFailure 와 필드가 같아야 한다 — 모양이 갈리면 실패 집계가 조용히 어긋난다.
+const failureDoc = (stage, sample, date, err) => ({
+    at: sv(), stage, count: 1, dates: date ? [date] : [], sample,
+    reason: String((err && err.message) || err).slice(0, 300),
+    schema: SCHEMA,
+});
+
+// 민원 한 건에 매인 살아 있는 record. ★던지지 않는다 — 조회가 실패·지연돼도 민원 쓰기는 진행하고 실패만 남긴다.
+async function lookupComplaintRecords(legacyRef) {
+    try {
+        const docs = await cap(findRecords({ legacyRef }), '민원 record 조회', STATUS_LOOKUP_MS);
+        return { recs: docs.filter((d) => !d.data().supersededAt), lookupErr: null };
+    } catch (e) { return { recs: [], lookupErr: e }; }
+}
+
+// 커밋 천장. ★천장에 걸린 것은 실패가 아니다 — '느림'(true)을 돌려주고, 진짜 실패만 던진다.
+async function commitCapped(wb, what) {
+    try { await cap(wb.commit(), what); return false; }
+    catch (e) { if (e && e.capped) return true; throw e; }
+}
+
+/**
+ * 민원 접수 — 민원 문서 · 원문 · record 를 batch 한 번에 만든다.
+ * @param {object} data 민원 문서에 쓸 필드(호출부가 만든 그대로 쓴다 — 여기서 더하지 않는다)
+ * @param {object} opt  record 쪽 부가 정보. `source` 는 입력 경로('today' | 'worklog')
+ * @returns {Promise<{id:string, synced:number, lookupFailed:boolean, slow:boolean}>} id = 새 민원 문서 ID
+ */
+export async function commitComplaintCreate(data, { source, aiStatus = 'none', rawText = '', inputId = null, legacyCategory = '' }) {
+    // ★ID 를 먼저 받는다(네트워크 없이 만들어진다) — record 의 legacyRef 가 이 문서를 가리켜야 하고,
+    //   add() 가 돌려주는 ID 를 기다렸다 record 를 쓰면 그 사이가 곧 '민원만 저장된 창'이다.
+    const ref = aptCol('complaints').doc();
+    const rid = aptCol('records').doc().id;
+    const { rawText: raw, ...rec } = buildRecord({
+        date: data.date,
+        rawText: rawText || complaintText(data),
+        text: complaintText(data),
+        kind: '민원',
+        aiStatus,
+        source,
+        inputId,
+        loc: data.subjectMain,
+        status: data.status,
+        legacyRef: `complaints/${ref.id}`,
+        legacyCategory,
+    });
+    const wb = db.batch();
+    wb.set(ref, data);
+    // 원문 먼저, 기록 나중 — dualWriteRecords 와 같은 순서(batch 라 함께 반영되지만 읽는 순서를 맞춘다)
+    wb.set(rawCol().doc(rid), { rawText: String(raw ?? ''), date: rec.date, source: rec.source, schema: SCHEMA, createdAt: sv() });
+    wb.set(aptCol('records').doc(rid), { ...rec, rawRef: `recordRaw/${rid}`, createdAt: sv() });
+    const slow = await commitCapped(wb, '민원 등록');
+    return { id: ref.id, synced: 1, lookupFailed: false, slow };
+}
+
+/**
+ * 민원 내용 수정 — 민원 문서와 대응 record(문장·날짜·위치)를 batch 한 번에 고친다.
+ * ★status 는 받지 않는다. 수정 폼의 status 는 숨은 입력(#complaintStatus) = **폼을 연 때의 값**이라,
+ *   그 사이 다른 화면·기기에서 완료된 민원을 '처리중'으로 되돌렸다(2-20 후속). 상태는 commitComplaintStatus 만 바꾼다.
+ */
+export async function commitComplaintUpdate(complaintId, patch) {
+    if ('status' in patch) throw new Error('민원 상태는 commitComplaintStatus 로 바꾼다');
+    const legacyRef = `complaints/${complaintId}`;
+    const { recs, lookupErr } = await lookupComplaintRecords(legacyRef);
+    const want = {};
+    if ('content' in patch || 'title' in patch) want.text = complaintText(patch);
+    if ('date' in patch) want.date = String(patch.date || '');
+    if ('subjectMain' in patch) want.loc = String(patch.subjectMain || '').trim();
+
+    const wb = db.batch();
+    wb.update(aptCol('complaints').doc(complaintId), patch);
+    const changed = [];
+    for (const d of recs) {
+        const cur = d.data();
+        const diff = {};
+        // ★문장은 **정규화한 모양끼리** 견준다 — 글머리·앞뒤 공백만 다른 것을 '바뀐 것'으로 세면
+        //   고치지도 않은 줄의 이력이 수정할 때마다 쌓인다.
+        if ('text' in want && complaintText({ content: cur.text }) !== want.text) diff.text = want.text;
+        if ('date' in want && String(cur.date || '') !== want.date) diff.date = want.date;
+        if ('loc' in want && String(cur.loc || '') !== want.loc) diff.loc = want.loc;
+        if (!Object.keys(diff).length) continue;   // 이미 같으면 안 쓴다(updatedAt 도 안 건드린다)
+        wb.update(d.ref, { ...diff, updatedAt: sv() });
+        changed.push([d, diff]);
+    }
+    if (lookupErr) wb.set(aptCol('recordFailures').doc(), failureDoc('update', legacyRef, patch.date, lookupErr));
+    const slow = await commitCapped(wb, '민원 수정');
+    // 이력은 문장이 바뀐 것만 남긴다 — updateRecordText 와 같은 기준
+    changed.forEach(([d, diff]) => {
+        if (!('text' in diff)) return;
+        logChange(`records/${d.id}`, d.data().text || '', diff.text,
+            { date: diff.date || d.data().date || '', kind: '민원', op: 'update' });
+    });
+    return { id: complaintId, synced: changed.length, lookupFailed: !!lookupErr, slow };
+}
+
+/**
+ * 민원 삭제 — 민원 문서를 지우는 것과 대응 record 를 **소프트 삭제**하는 것을 batch 한 번에.
+ * ★record 는 실제로 지우지 않는다(보안규칙이 막는다 · 증거 시스템에서 '지웠다'는 사실도 기록이다).
+ *   legacy(민원 문서) 쪽 삭제는 예전 그대로다 — 화면 동작을 바꾸지 않는다.
+ */
+export async function commitComplaintDelete(complaintId, { reason = '원본 민원 삭제' } = {}) {
+    const legacyRef = `complaints/${complaintId}`;
+    const { recs, lookupErr } = await lookupComplaintRecords(legacyRef);
+    const wb = db.batch();
+    wb.delete(aptCol('complaints').doc(complaintId));
+    recs.forEach((d) => wb.update(d.ref, {
+        deletedAt: sv(),
+        deletedReason: String(reason || '원본 삭제'),
+        deletedSource: legacyRef,
+    }));
+    if (lookupErr) wb.set(aptCol('recordFailures').doc(), failureDoc('delete', legacyRef, '', lookupErr));
+    const slow = await commitCapped(wb, '민원 삭제');
+    recs.forEach((d) => logChange(`records/${d.id}`, d.data().text || '', '',
+        { date: d.data().date || '', kind: '민원', op: 'delete' }));
+    return { id: complaintId, synced: recs.length, lookupFailed: !!lookupErr, slow };
+}
+
 /**
  * 정리 안 된 기록(P0-6 목록)에서 소장이 "이건 아니다"라고 버린 것.
  * ★지우는 게 아니라 표시만 한다 — 원문(recordRaw)은 그대로 남는다.

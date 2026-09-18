@@ -266,7 +266,7 @@ console.log('\n══════ P0-4·5·6 검사 ══════\n');
         // 이번 판에서 문제없던 함수는 '스스로 천장을 씌우는 함수'로 인정하고 한 번 더 돈다
         const bad = new Set(uncapped.map((u) => u.fn));
         let grew = false;
-        for (const fn of ['noteFailure', 'findRecords', 'openPendingRecord', 'dualWriteRecords']) {
+        for (const fn of ['noteFailure', 'findRecords', 'openPendingRecord', 'dualWriteRecords', 'lookupComplaintRecords', 'commitCapped']) {
             if (!bad.has(fn) && !safeLocal.has(fn)) { safeLocal.add(fn); grew = true; }
         }
         if (!grew) break;

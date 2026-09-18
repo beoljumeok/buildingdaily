@@ -14,7 +14,7 @@ import {
     buildRecord, dualWriteRecords,
     openPendingRecord, markRecordAi, closePendingRecords,
     softDeleteRecords, updateRecordText, discardRecord, unsortedQueries,
-    commitComplaintStatus,
+    commitComplaintStatus, commitComplaintCreate, commitComplaintUpdate, commitComplaintDelete,
 } from '../api/records.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText, warmGemini } from '../api/gemini.js';
@@ -597,30 +597,33 @@ async function addComplaint(d) {
     // 제목은 위치 없이(메타줄과 중복 방지), content·앵커에는 위치 유지(말로 "506호 거 지워" 매칭용).
     // 주체(임차인/건물이용자)·상호는 추측하지 않고 비움 — 원문에 없는 확정 금지.
     const title = (d.summary || content).split('\n')[0].substring(0, 80);
-    const docRef = await aptCol('complaints').add({
+    const data = {
         date: d.date, title, content,
         status: '처리중', memo: '', subjectType: '', subjectMain: String(d.location || '').trim(), subjectSub: '',
         // AI가 뽑은 분류를 같이 남긴다 — 타임라인 검색의 의미 축("주차" 계열이 표기 5갈래로 흩어짐).
         // 새 필드라 기존 민원 화면·엑셀은 모르는 채로 그대로 동작한다.
         category: String(d.category || '').trim().slice(0, 12),
         tags: [], photos: [], createdAt: sv(), updatedAt: sv(),
-    });
-    // ── P0-3 dual-write ── (기존 저장 뒤. throw 하지 않음)
+    };
+    // ★민원 문서와 record 를 **batch 한 번**에 쓴다(api/records.js). 예전엔 민원을 먼저 쓰고
+    //   dual-write 를 따로 기다려, 그 사이 창이 닫히면 record 없는 민원이 남았다 —
+    //   모아보기·습관 달력은 records 를 읽으므로 그 민원이 두 화면에서 통째로 빠진다.
     //   d.rawInput = 소장이 친 원문. 없으면(옛 경로) 정리된 문장으로 대체한다.
-    await dualWriteRecords([buildRecord({
-        date: d.date,
-        rawText: d.rawInput || content, text: content,
-        kind: '민원',
-        aiStatus: 'ok',
+    const made = await commitComplaintCreate(data, {
         source: 'today',
+        aiStatus: 'ok',
+        rawText: d.rawInput || content,
         inputId: d.inputId || null,     // ★P0-4: '원본 즉시 저장' 문서와 같은 사슬
-        loc: String(d.location || '').trim(),
-        status: '처리중',
-        legacyRef: `complaints/${docRef.id}`,
         legacyCategory: String(d.category || '').trim(),
-    })]);
+    });
+    // ★천장에 걸린 것은 실패가 아니다 — 쓰기는 큐에 남아 민원·record 가 함께 반영된다.
+    //   실패로 치면 초안이 그대로 남아, 다시 저장할 때 같은 민원이 두 벌이 된다(§4.13).
+    if (made.slow) uiToast('연결이 느려 저장 확인이 늦어요. 창을 닫지 말고 잠시 기다려 주세요.', 'info', 6000);
     // 문서 ID를 앵커로 남긴다 — "아까 507호 거 지워" 참조해소용
-    return mkAnchor({ kind: '민원', id: docRef.id, line: content, category: d.category, date: d.date, status: '처리중' });
+    // ★inputId 도 같이 들고 다닌다 — '구분 바꾸기'로 옮겨도 같은 입력에서 나왔다는 사슬이 안 끊긴다.
+    //   업무일지를 지울 때 "같은 입력의 민원도 지울까요"를 묻는 근거가 이 값이다(worklog.js).
+    return mkAnchor({ kind: '민원', id: made.id, line: content, category: d.category, date: d.date, status: '처리중', inputId: d.inputId || null });
+
 }
 
 // 같은 날짜의 일지 여러 줄은 그 날짜 문서 하나에 모아서 한 번에 append (날짜당 1문서 유지 → 모아보기 통합)
@@ -765,7 +768,7 @@ async function doSaveCore() {
                 // 폴백 저장 등으로 한 draft가 여러 줄일 수 있음 — 실제 저장 줄 단위로 앵커
                 // (통짜 앵커면 findLogLine이 못 찾아 수정/삭제 버튼이 죽는다)
                 for (const it of items) for (const line of it.line.split('\n').filter(s => s.trim())) {
-                    savedAnchors.push(mkAnchor({ kind: '일지', logDate: date, line, category: it.category, date }));
+                    savedAnchors.push(mkAnchor({ kind: '일지', logDate: date, line, category: it.category, date, inputId: (it.src && it.src.inputId) || null }));
                 }
             }
 
@@ -886,10 +889,13 @@ async function applyEdit(a, newText, confirmFirst) {
         try {
             if (a.kind === '민원') {
                 logChange(`complaints/${a.id}`, a.line, newText, { date: a.date || '', kind: '민원', op: 'update' });
-                await aptCol('complaints').doc(a.id).update({
+                // 민원 문서와 대응 record 를 batch 한 번에 고친다(api/records.js) — 예전엔 record 쪽을
+                // 기다리지 않고 넘어가, 그 사이 창이 닫히면 record 에 옛 문장이 남았다(모아보기가 그걸 읽는다).
+                const up = await commitComplaintUpdate(a.id, {
                     content: newText, title: newText.split('\n')[0].substring(0, 80), updatedAt: svNow(),
                 });
-                updateRecordText({ date: a.date || '', oldText: a.line, newText, legacyRef: `complaints/${a.id}`, kind: '민원' });
+                if (up.slow) uiToast('연결이 느려 확인이 늦어요. 잠시 뒤 목록에서 확인해 주세요.', 'info', 6000);
+
             } else {
                 const { doc, lines, idx } = await findLogLine(a);
                 // 한 문서에 여러 줄이 있으므로 바뀐 그 줄만 남긴다 (문서 통짜보다 이력이 읽기 쉽다)
@@ -920,10 +926,12 @@ async function applyEdit(a, newText, confirmFirst) {
 async function removeStored(a) {
     if (a.kind === '민원') {
         logChange(`complaints/${a.id}`, a.line, '', { date: a.date || '', kind: '민원', op: 'delete' });
-        await aptCol('complaints').doc(a.id).delete();
-        // ★P0-4: 대응 record 도 같이 닫는다. 안 하면 원본 없는 record 가 남는다(고아).
-        //   실제 delete 는 안 한다 — 증거 시스템에서는 '지웠다'는 사실도 기록이어야 한다.
-        softDeleteRecords({ date: a.date || '', text: a.line, legacyRef: `complaints/${a.id}`, reason: '원본 민원 삭제', kind: '민원' });
+        // ★민원 삭제와 대응 record 닫기를 batch 한 번에(api/records.js). 예전엔 record 쪽을
+        //   기다리지 않아, 그 사이 창이 닫히면 원본 없는 record(고아)가 남았다.
+        //   record 는 지우지 않고 닫는다 — 증거 시스템에서는 '지웠다'는 사실도 기록이어야 한다.
+        const del = await commitComplaintDelete(a.id, { reason: '원본 민원 삭제' });
+        if (del.slow) uiToast('연결이 느려 확인이 늦어요. 목록에서 사라졌으면 지워진 거예요.', 'info', 6000);
+
         return;
     }
     const { doc, data, lines, idx } = await findLogLine(a);
@@ -956,11 +964,12 @@ export function switchSavedKind(el) {
             if (to === '민원') {
                 // addComplaint가 앵커를 새로 만들지만 말풍선은 기존 키(a.k)를 들고 있다.
                 // 새 앵커는 id만 취하고 스택에서 뺀다 — 안 빼면 같은 줄이 후보 목록에 두 번 뜬다.
-                const na = await addComplaint({ date, summary: a.line, location: '', category: a.category });
+                // ★inputId 를 같이 넘긴다 — 같은 입력에서 나왔다는 사슬(P0-4)이 구분을 바꿔도 안 끕긴다
+                const na = await addComplaint({ date, summary: a.line, location: '', category: a.category, inputId: a.inputId || null });
                 state.todayRecent = state.todayRecent.filter(x => x !== na);
                 newId = na.id;
             } else {
-                await appendLogLines(date, [{ line: a.line, category: a.category, src: {} }]);
+                await appendLogLines(date, [{ line: a.line, category: a.category, src: { inputId: a.inputId || null } }]);
             }
             // 여기부터는 이미 새 자리에 들어간 뒤다. 걷어내기가 실패해도 기록은 살아 있으므로
             // 되돌리지 않고, 중복이 남았다고 알린다(조용히 두면 같은 건이 두 곳에서 센다).

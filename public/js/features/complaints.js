@@ -9,7 +9,11 @@ import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorag
 // 모아보기 리렌더는 CustomEvent 로 느슨하게 통지 (worklog.js 에서 리스너 등록).
 import { setSubscription } from '../subscriptions.js';
 import { refreshSiteSummary } from './summary.js';
-import { commitComplaintStatus } from '../api/records.js';
+import { commitComplaintStatus, commitComplaintCreate, commitComplaintUpdate, commitComplaintDelete } from '../api/records.js';
+
+// 천장(8초)에 걸렸을 때의 안내. ★'실패'가 아니다 — 쓰기는 큐에 남아 연결되면 민원·record 가 함께 반영된다.
+//   그래서 "다시 저장하세요"라고 하지 않는다(다시 누르면 같은 민원이 두 벌이 된다, §4.13).
+const SLOW_SAVE_MSG = '연결이 느려 저장 확인이 늦어지고 있어요.<br>목록에 보이면 저장된 것이니, 창을 닫지 말고 잠시 기다려 주세요.';
 
 function renderComplaintCard(card) {
     const isLegacy = card._legacy;
@@ -307,7 +311,6 @@ async function saveComplaint() {
             date: date,
             title: title,
             content: content,
-            status: status,
             memo: memo,
             subjectType: subjectType,
             subjectMain: subjectMain.trim(),
@@ -322,17 +325,17 @@ async function saveComplaint() {
             const prev = (state.complaintsData || []).find(x => x.id === state.editingComplaintId);
             if (prev) logChange(`complaints/${state.editingComplaintId}`, prev.content || prev.title || '', content,
                 { date: prev.date || '', kind: '민원', op: 'update' });
-            // status 가 실제로 바뀔 때만 records 상태도 같은 batch 로 따라간다(2-20).
-            // ★알고 둔 것(후속 과제): 이 폼의 status 는 숨은 입력(#complaintStatus) = 폼을 연 때의 값이라,
-            //   그 사이 다른 화면에서 완료되면 이 저장이 '처리중'으로 되돌린다. 동작은 이번에 안 바꿨다 —
-            //   되돌리더라도 records 가 민원과 같은 값이 되게만 맞춘다.
-            if (prev && prev.status !== status) await commitComplaintStatus(state.editingComplaintId, obj);
-            else await aptCol("complaints").doc(state.editingComplaintId).update(obj);
-            uiAlert('민원이 수정되었습니다.');
+            // ★status 를 쓰지 않는다(2026-09-14). 이 폼의 status 는 숨은 입력(#complaintStatus) =
+            //   **폼을 연 때의 값**이라, 그 사이 다른 화면·기기에서 완료된 민원을 '처리중'으로 되돌렸다.
+            //   상태는 목록의 점 · 상태 선택 · 완료 버튼(commitComplaintStatus)만 바꾼다.
+            //   내용·날짜·접수 주체는 대응 record 도 같은 batch 로 따라간다(api/records.js).
+            const up = await commitComplaintUpdate(state.editingComplaintId, obj);
+            uiAlert(up.slow ? SLOW_SAVE_MSG : '민원이 수정되었습니다.');
         } else {
+            obj.status = status;   // 새 민원은 언제나 폼 기본값('처리중')으로 시작한다
             obj.createdAt = firebase.firestore.FieldValue.serverTimestamp();
-            await aptCol("complaints").add(obj);
-            uiAlert('민원이 접수되었습니다.');
+            const made = await commitComplaintCreate(obj, { source: 'worklog', rawText: content });
+            uiAlert(made.slow ? SLOW_SAVE_MSG : '민원이 접수되었습니다.');
         }
         cancelComplaintEdit();
         refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
@@ -401,7 +404,9 @@ function deleteComplaint(id) {
         try {
             const gone = (state.complaintsData || []).find(x => x.id === id);
             if (gone) logChange(`complaints/${id}`, gone.content || gone.title || '', '', { date: gone.date || '', kind: '민원', op: 'delete' });
-            await aptCol("complaints").doc(id).delete();
+            // 민원 삭제와 대응 record 닫기를 batch 한 번에 — 따로 하면 그 사이 창이 닫힐 때 원본 없는 record 가 남는다
+            const del = await commitComplaintDelete(id, { reason: '원본 민원 삭제' });
+            if (del.slow) uiToast('연결이 느려 확인이 늦어요. 목록에서 사라졌으면 지워진 거예요.', 'info', 6000);
             if (state.editingComplaintId === id) cancelComplaintEdit();
             refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
         } catch (e) { uiAlert('오류: ' + escHtml(e.message)); } finally { hideLoading(); }

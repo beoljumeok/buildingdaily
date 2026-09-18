@@ -1,7 +1,7 @@
 /**
  * 2-20 A · 민원 상태 → records 상태 동기화 검사
  *
- * 지키는 것: 민원 status 를 바꾸는 6경로가 전부 commitComplaintStatus(api/records.js)를 거치고,
+ * 지키는 것: 민원 status 를 바꾸는 5경로가 전부 commitComplaintStatus(api/records.js)를 거치고,
  *   그 헬퍼가 민원과 대응 records 의 상태를 **batch 한 번**에 커밋하는지.
  *
  *   node scripts/check-complaint-status-sync.mjs            정상 검사 (전부 PASS 여야 exit 0)
@@ -33,16 +33,14 @@ const APT = 'chk-apt';
 const DAY = '2026-09-14';
 const SLOW = ['U7', 'U10'];   // 천장(3초·8초)을 실제로 기다리는 검사 — 머테이션 때는 겨냥할 때만 돈다
 
-// 상태를 바꾸는 6경로 [파일(public 기준), 함수]
+// 상태를 바꾸는 5경로 [파일(public 기준), 함수]  — 수정 폼은 2026-09-14 부터 status 를 안 쓴다(check-complaint-records-sync.mjs)
 const PATHS = [
     ['js/features/today.js', 'resolveTodayComplaint'],
     ['js/features/today.js', 'toggleComplaintStatus'],
     ['js/features/dashboard.js', 'resolveComplaintFromDash'],
     ['js/features/complaints.js', 'updateComplaintStatus'],
     ['js/features/complaints.js', 'toggleComplaintSubResolved'],
-    ['js/features/complaints.js', 'saveComplaint'],
 ];
-const SAVE_GUARD = 'prev && prev.status !== status';
 
 // ── 머테이션: [이름, 파일(public 기준), [[찾을 것, 바꿀 것], …], 빨개져야 할 검사 id] ──
 const MUTATIONS = [
@@ -72,10 +70,6 @@ const MUTATIONS = [
     ['현황판 완료: 옛 직접 쓰기로 되돌린다', 'js/features/dashboard.js',
         [["            await commitComplaintStatus(id, {     // records 상태도 같은 batch 로 따라간다(2-20)",
           "            await aptCol('complaints').doc(id).update({"]], ['S1', 'S2', 'S3', 'P3']],
-    ['수정 폼: status 가 같아도 동기화한다', 'js/features/complaints.js',
-        [[`if (${SAVE_GUARD}) await commitComplaintStatus`, 'if (true) await commitComplaintStatus']], ['S2', 'P6b']],
-    ['수정 폼: status 가 달라도 동기화 안 한다', 'js/features/complaints.js',
-        [[`if (${SAVE_GUARD}) await commitComplaintStatus`, 'if (false) await commitComplaintStatus']], ['P6a']],
     ['하위 항목: 부모 상태 대신 누른 항목 상태를 쓴다', 'js/features/complaints.js',
         [['            status: parentStatus,', '            status: newStatus,']], ['P5']],
 ];
@@ -167,24 +161,19 @@ function staticChecks() {
     const bad2 = [];
     for (const [f, fn] of PATHS) {
         const w = scanOf(f).writes.filter((x) => x.fn === fn);
-        if (fn !== 'saveComplaint') { if (w.length) bad2.push(`${fn}:${w.map((x) => x.line).join('/')} 직접 쓰기`); continue; }
-        // 수정 폼만 예외: status 가 안 바뀐 경우의 옛 update 한 곳 — 반드시 그 조건의 else 쪽이어야 한다
-        const guarded = w.length === 1 && w[0].guardTest === SAVE_GUARD && w[0].guardCallsHelper;
-        if (!guarded) bad2.push(`saveComplaint: ${JSON.stringify(w.map((x) => ({ line: x.line, guard: x.guardTest })))}`);
+        if (w.length) bad2.push(`${fn}:${w.map((x) => x.line).join('/')} 직접 쓰기`);
     }
-    ok('S2', '6경로에 민원 직접 쓰기가 없다(수정 폼은 "status 그대로"일 때의 else 한 곳만)', !bad2.length, bad2.join(' · '));
+    ok('S2', `상태를 바꾸는 ${PATHS.length}경로에 민원 직접 쓰기가 없다`, !bad2.length, bad2.join(' · '));
 
     // 앱 전체에서 민원 문서를 직접 고치는 곳 — 헬퍼 밖에서 status 를 쓰는 새 경로가 생기면 여기서 빨개진다
+    // ★2026-09-14 부터 예외가 없다. 내용 수정(today.js applyEdit)과 수정 폼(complaints.js saveComplaint)도
+    //   commitComplaintUpdate 를 거친다 — 만들기·지우기까지 포함한 전수 검사는 check-complaint-records-sync.mjs.
     const bad3 = [];
     for (const rel of jsFiles(join(PUB, 'js'))) {
         if (rel === 'js/api/records.js') continue;
-        for (const w of scanOf(rel).writes) {
-            if (w.fn === 'applyEdit' && rel === 'js/features/today.js' && w.statusKey === false) continue;   // 내용 수정(status 없음)
-            if (w.fn === 'saveComplaint' && rel === 'js/features/complaints.js' && w.guardTest === SAVE_GUARD) continue;
-            bad3.push(`${rel}:${w.line} ${w.fn}`);
-        }
+        for (const w of scanOf(rel).writes) bad3.push(`${rel}:${w.line} ${w.fn}`);
     }
-    ok('S3', '앱 전체 — 민원 문서 직접 쓰기는 내용 수정(applyEdit)과 수정 폼 else 뿐', !bad3.length, bad3.join(' · '));
+    ok('S3', '앱 전체 — 민원 문서 직접 쓰기(update·set)가 한 곳도 없다', !bad3.length, bad3.join(' · '));
 
     const noImport = [...new Set(PATHS.map(([f]) => f))].filter((f) => !scanOf(f).imported);
     ok('S4', '세 파일이 api/records.js 에서 헬퍼를 가져온다', !noImport.length, noImport.join(', '));
@@ -337,9 +326,8 @@ async function suite(browser, origin, { slow }) {
         const rec = (id, ref, status, extra = {}) => ({ _id: id, date: DAY, kind: '민원', text: `예시 민원 ${ref}`, source: 'today', legacyRef: `complaints/${ref}`, status, ...extra });
         await installFakeDb(page, {
             [`apartments/${APT}/complaints`]: [
-                ...['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'c10', 'p1', 'p2', 'p3', 'p4', 'p6b'].map((id) => comp(id, '처리중')),
+                ...['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'c10', 'p1', 'p2', 'p3', 'p4'].map((id) => comp(id, '처리중')),
                 comp('p5', '처리중', { content: '- 예시 항목 가\n- 예시 항목 나' }),
-                comp('p6', '완료'),
             ],
             [`apartments/${APT}/records`]: [
                 rec('r1', 'c1', '처리중'),
@@ -559,33 +547,6 @@ async function suite(browser, origin, { slow }) {
         const s3 = [C(db, 'p5').status, R(db, 'rp5').status];
         ok('P5', '하위 항목 — records 에는 부모 상태만(일부 완료=처리중 · 전부=완료 · 하나 해제=처리중)',
             s1.join() === '처리중,[0],처리중,false' && s2.join() === '완료,완료' && s3.join() === '처리중,처리중', `${s1} → ${s2} → ${s3}`);
-
-        const save = (id, loadedStatus, curStatus) => fdb(page, async ([id, loadedStatus, curStatus]) => {
-            const { state } = await import('/js/store.js');
-            state.complaintsData = [{ id, date: '2026-09-14', title: `예시 민원 ${id}`, content: `예시 민원 ${id}`, status: curStatus }];
-            state.editingComplaintId = id;
-            state.currentComplaintPhotos = [];
-            state.selectedComplaintTags = [];
-            document.getElementById('complaintDate').value = '2026-09-14';
-            document.getElementById('complaintContent').value = `예시 민원 ${id}`;
-            document.getElementById('complaintStatus').value = loadedStatus;   // 숨은 입력 = 폼을 연 때의 값
-            document.getElementById('complaintMemo').value = '';
-            await (await import('/js/features/complaints.js')).saveComplaint();
-        }, [id, loadedStatus, curStatus]);
-        c0 = await commitsOf(page);
-        await save('p6', '처리중', '완료');   // 폼을 연 사이 다른 곳에서 완료됨 → 낡은 '처리중'이 저장된다(동작 그대로)
-        await closeModal(page);
-        db = await dump(page);
-        ok('P6a', '수정 폼 — status 가 달라지면(낡은 값 덮어쓰기 포함) records 도 같은 값으로',
-            C(db, 'p6').status === '처리중' && R(db, 'rp6').status === '처리중' && (await commitsOf(page)) - c0 === 1,
-            `민원 ${C(db, 'p6').status} · record ${R(db, 'rp6').status} · 커밋 ${(await commitsOf(page)) - c0}`);
-        c0 = await commitsOf(page);
-        await save('p6b', '처리중', '처리중');
-        await closeModal(page);
-        db = await dump(page);
-        ok('P6b', '수정 폼 — status 가 그대로면 records 를 건드리지 않는다(batch 안 씀)',
-            C(db, 'p6b').status === '처리중' && R(db, 'rp6b').status === '완료' && (await commitsOf(page)) - c0 === 0,
-            `민원 ${C(db, 'p6b').status} · record ${R(db, 'rp6b').status}(일부러 다르게 둔 값) · 커밋 ${(await commitsOf(page)) - c0}`);
 
         ok('E1', '페이지 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
     } catch (e) {
