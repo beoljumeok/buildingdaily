@@ -30,7 +30,7 @@ state.todayDrafts = [];      // [{kind, summary, location, category, date}] — 
 state.todayDraftRaw = '';    // 이 초안들을 만든 원문 (고치기용)
 state.todayPendingRecIds = []; // P0-4: 아직 안 닫힌 '원본 즉시 저장' 문서들
 state.todayUnsorted = [];    // P0-6: 정리 안 된 기록(pending/failed/kind null)
-state.todayInspection = null; // 6a 설비 점검 구조화 — "점검" 서술 시 [{facility,status,note}], 언급 안 된 설비는 미기재(추측 금지)
+state.todayInspection = null; // 6a 설비 점검 구조화 — { 'YYYY-MM-DD': [{facility,status,note}×4] } 날짜별 4칸, 언급 안 된 설비는 미기재(추측 금지)
 state.todayInspectionSaved = null; // 저장된 오늘 설비 상태(세션 메모리) — 표준서식(6b)이 읽음
 state.todayBusy = false;     // 추출 or 저장 중
 state.todayBusyMsg = '';     // 진행 중 말풍선 문구 — 비면 '정리하는 중…'(기본)
@@ -105,12 +105,60 @@ function normalizeInspection(arr) {
         // 정식 명칭이 그대로 오면 그걸 쓰고, 아니면 별칭으로 접는다("소방"→"소방설비", "펌프"→"기계설비")
         const f = STD_FACILITIES.find(s => x.facility.includes(s))
             || (FACILITY_ALIAS.find(([, words]) => words.some(w => x.facility.includes(w))) || [])[0];
-        if (f) byFac[f] = { status: x.status === '이상' ? '이상' : '정상', note: String(x.note || '').trim() };
+        // ★이상 우선(①, 2026-09-22) — 같은 날짜 안에서 한 설비에 이상·정상이 같이 오면 이상을 남긴다.
+        //   예전엔 뒤에 온 값이 덮어 "에러 확인 → 리셋 후 이상 없음"이 정상 하나로 남았다. 날짜는 inspectionByDate 가 먼저 가른다.
+        if (f && !(byFac[f] && byFac[f].status === '이상' && x.status !== '이상')) {
+            byFac[f] = { status: x.status === '이상' ? '이상' : '정상', note: String(x.note || '').trim() };
+        }
     }
     if (!Object.keys(byFac).length) return null;
     return STD_FACILITIES.map(f => byFac[f]
         ? { facility: f, status: byFac[f].status, note: byFac[f].note }
         : { facility: f, status: '미기재', note: '' });
+}
+
+// ★설비 상태를 그 상태를 말한 날짜의 일지로(③, 2026-09-22). 예전엔 저장할 때 무조건 오늘이었다 —
+//   "어제 오전 시설물 점검시 이상없음"이 오늘 표준일지 ①에 찍혔다(실데이터 · 데모 실UI 재현).
+//   설비 항목마다 날짜를 정하고 (날짜, 설비)로 묶은 뒤 날짜마다 normalizeInspection(①)을 따로 돌린다 → { 날짜: 4칸 }.
+//   ★날짜가 다른 같은 설비는 서로 덮지 않는다(B10) — "어제 승강기 정상 / 오늘 승강기 멈춤"은 두 칸이다.
+//   날짜는 추측하지 않는다(entryDate). 못 정한 항목은 예전처럼 오늘.
+// 설비 상태를 '말한' 문장인가 — entryDate 가 쓴다(이상=증상어, 정상=이상 없음류). 한쪽만 늘리지 말 것.
+const SYMPTOM_RE = /점멸|고장|불량|미작동|오작동|작동\s*(안|않|불능|멈)|에러|오류|누수|누전|트립|파손|멈춤|멈춰|멈추|정지|압력\s*(미달|저하|낮)|부족|소음|균열|끊김|이상\s*(발생|증상|징후)/;
+const NORMAL_RE = /이상\s*(없|무)|문제\s*없|특이사항\s*없|(^|[^비])정상/;
+// 한 항목(설비·상태)의 날짜: ①초안 날짜가 하나면 그 날짜 ②그 설비로 분류된 초안 → 없으면 '점검·순찰' 초안 중
+//   그 상태를 말한 초안의 날짜가 하나면 그 날짜 ③말한 초안이 없으면 그 초안들의 날짜가 하나일 때만. 아니면 null.
+//   분류를 '점검·순찰'보다 먼저 보는 이유: "오늘 점검 전부 정상 / 어제 조명 나가서 교체"에서 전기 '이상'은
+//   분류가 같은 어제 초안의 것이고, 전기 '정상'은 '정상'을 말한 오늘 점검 초안의 것이다(실측 hard-4).
+function entryDate(slot, drafts) {
+    const datesOf = (list) => [...new Set(list.map(d => d.date))];
+    if (datesOf(drafts).length === 1) return drafts[0].date;
+    const says = (d) => {
+        const s = String(d.summary || '');
+        return slot.status === '이상' ? SYMPTOM_RE.test(s) : NORMAL_RE.test(s) && !SYMPTOM_RE.test(s);
+    };
+    const pools = [drafts.filter(d => d.category === slot.facility), drafts.filter(d => d.category === '점검·순찰')];
+    for (const p of pools) { const ds = datesOf(p.filter(says)); if (ds.length === 1) return ds[0]; }
+    const pool = pools.find(p => p.length);
+    return pool && datesOf(pool).length === 1 ? pool[0].date : null;
+}
+function inspectionByDate(arr, drafts) {
+    if (!Array.isArray(arr) || !arr.length) return null;
+    const groups = {};
+    for (const x of arr) {
+        const slot = (normalizeInspection([x]) || []).find(s => s.status !== '미기재');   // 설비 이름 접기는 normalizeInspection 한 곳
+        if (!slot) continue;
+        (groups[entryDate(slot, drafts) || getTodayStr()] ||= []).push(x);
+    }
+    const out = {};
+    for (const [d, xs] of Object.entries(groups)) out[d] = normalizeInspection(xs);
+    return Object.keys(out).length ? out : null;
+}
+// 저장할 때 — 오늘은 예전처럼 덮어쓴다(기존 동작). 지난 날짜는 말한 설비만 바꾸고 그날 이미 적힌 다른 설비(옛 6분야 이름 포함)는 둔다 —
+//   덮어쓰면 "어제 기계설비 압력 낮음" 한 줄이 어제 기록된 다른 설비를 '미기재'로 지운다. 읽는 쪽(stdlog·hqJudge·summary)은 이름으로 찾는다.
+function mergeInspection(cur, insp, isToday) {
+    if (isToday || !Array.isArray(cur)) return insp;
+    const said = insp.filter(s => s.status !== '미기재');
+    return [...cur.filter(c => !said.some(s => s.facility === c.facility)), ...said];
 }
 
 // ── 날짜 유틸 ────────────────────────────────────
@@ -195,14 +243,20 @@ function renderThread() {
     }
     if (state.todayInspection) {
         // ① 설비 점검 — 왼쪽 흰 풍선 안에 가로 설비 칩(정상=회색, 이상=빨강, 미기재=옅은 회색)
-        const chips = state.todayInspection.map(f => {
-            const cls = f.status === '이상' ? 'bad' : (f.status === '미기재' ? 'na' : 'ok');
-            const label = f.status === '이상' ? `${f.facility} 이상${f.note ? ' · ' + f.note : ''}` : `${f.facility} ${f.status}`;
-            return html`<span class="tdy6-fchip ${cls}">${label}</span>`;
+        // ★날짜별로 한 줄씩(③). 오늘 하나뿐이면 예전 모양 그대로, 지난 날짜가 끼면 줄마다 날짜를 붙인다.
+        const dates = Object.keys(state.todayInspection).sort();
+        const rows = dates.map(d => {
+            const chips = state.todayInspection[d].map(f => {
+                const cls = f.status === '이상' ? 'bad' : (f.status === '미기재' ? 'na' : 'ok');
+                const label = f.status === '이상' ? `${f.facility} 이상${f.note ? ' · ' + f.note : ''}` : `${f.facility} ${f.status}`;
+                return html`<span class="tdy6-fchip ${cls}">${label}</span>`;
+            });
+            const head = dates.length > 1 || d !== getTodayStr() ? html`<div class="tdy6-insp-foot">${dateLabel(d)}</div>` : '';
+            return html`${head}<div class="tdy6-fchips">${chips}</div>`;
         });
         parts.push(html`<div class="tdy6-ai tdy6-insp">
             <div class="tdy6-insp-hd">시설물 점검으로 정리했어요</div>
-            <div class="tdy6-fchips">${chips}</div>
+            ${rows}
             <div class="tdy6-insp-foot">언급 안 된 설비는 '미기재' — 추측하지 않아요.</div>
         </div>`);
     }
@@ -720,7 +774,8 @@ async function _sendTodayMsg() {
     // add — 이전 미저장 초안 뒤에 이어 붙인다.
     // (교체하면 연속으로 보낸 앞 메시지의 초안이 조용히 사라짐 — 실사용 "마지막 것만 남는" 사고)
     const hadPending = state.todayDrafts.length > 0;
-    state.todayDrafts = [...state.todayDrafts, ...ex.items.map(x => toDraft(x, text, inputRecId))];
+    const newDrafts = ex.items.map(x => toDraft(x, text, inputRecId));
+    state.todayDrafts = [...state.todayDrafts, ...newDrafts];
     // 점검 서술이면 설비 카드. "전부 정상"을 말했는데 LLM이 놓쳤으면 결정적 규칙으로 보완
     // (단, 점검·순찰 항목이 실제로 있을 때만 — "형광등 이상 없음" 같은 단건에 4설비를 채우지 않게)
     let insp = ex.inspection;
@@ -728,12 +783,15 @@ async function _sendTodayMsg() {
     if ((!insp || !insp.length) && hasInspectionItem && allOkFromText(text)) {
         insp = STD_FACILITIES.map(f => ({ facility: f, status: '정상', note: '' }));
     }
-    // 설비 상태도 병합 — 새 메시지가 말한 설비만 갱신, 안 말한 설비는 이전 미저장 상태 유지
-    const newInsp = normalizeInspection(insp);
+    // 설비 상태도 병합 — 새 메시지가 말한 설비만 갱신, 안 말한 설비는 이전 미저장 상태 유지.
+    // ★같은 날짜끼리만 합친다(B10) — 날짜가 다른 같은 설비는 서로 덮지 않는다.
+    const newInsp = inspectionByDate(insp, newDrafts);
     if (newInsp) {
-        const prev = state.todayInspection;
-        state.todayInspection = !prev ? newInsp
-            : prev.map((p, i) => newInsp[i].status !== '미기재' ? newInsp[i] : p);
+        const next = { ...(state.todayInspection || {}) };
+        for (const [d, slots] of Object.entries(newInsp)) {
+            next[d] = !next[d] ? slots : next[d].map((p, i) => (slots[i].status !== '미기재' ? slots[i] : p));
+        }
+        state.todayInspection = next;
     }
     // 고치기용 원문도 이어 붙임 (여러 메시지의 초안이 한 세트가 됐으므로)
     state.todayDraftRaw = hadPending && state.todayDraftRaw ? state.todayDraftRaw + '\n' + text : text;
@@ -860,10 +918,12 @@ async function persistInspection(date, insp) {
         await aptCol('workLogs').add({ date, content: '', workPhotos: [], tags: [], inspection: insp, timestamp: firebase.firestore.FieldValue.serverTimestamp() });
     } else {
         const doc0 = snap.docs[0];
+        const cur = doc0.data().inspection;
+        const next = mergeInspection(cur, insp, date === getTodayStr());   // 지난 날짜는 합친다 — 함수 주석 참고
         // 점검도 표준일지(6b)에 인쇄되는 기록 — 같은 날 두 번째 점검 서술이 이전 결과를 덮기 전에
         // 원본을 이력에 남긴다(일지 본문과 같은 기준). 내용이 같으면 logChange가 알아서 건너뛴다.
-        logChange(`workLogs/${doc0.id}`, JSON.stringify(doc0.data().inspection || ''), JSON.stringify(insp), { date, kind: '점검', op: 'update' });
-        await doc0.ref.update({ inspection: insp });
+        logChange(`workLogs/${doc0.id}`, JSON.stringify(cur || ''), JSON.stringify(next), { date, kind: '점검', op: 'update' });
+        await doc0.ref.update({ inspection: next });
     }
 }
 
@@ -1026,12 +1086,16 @@ async function doSaveCore() {
                 closePendingRecords(state.todayPendingRecIds, '분류됨 — 개별 기록으로 저장');
                 state.todayPendingRecIds = [];
             }
-            // 설비 점검은 세션 메모리 + 오늘 날짜 일지 문서에 영속(S5) — 새로고침·다음날에도 6b가 읽는다.
+            // 설비 점검은 세션 메모리 + 그 날짜 일지 문서에 영속(S5) — 새로고침·다음날에도 6b가 읽는다.
             // 별도 컬렉션 대신 기존 workLogs 문서 필드라 보안규칙 변경 불필요. 실패해도 세션 표시는 유지.
+            // ★날짜별로 그 날짜 일지에 저장한다(③ · 2026-09-22). 표준일지 화면값은 오늘 칸만(어제 것이 오늘 칸에 뜨면 안 된다).
             if (state.todayInspection) {
-                state.todayInspectionSaved = state.todayInspection;
-                persistInspection(getTodayStr(), state.todayInspection)
-                    .catch(e => console.error('설비 점검 영속화 실패(화면 표시는 유지):', e));
+                const today = getTodayStr();
+                if (state.todayInspection[today]) state.todayInspectionSaved = state.todayInspection[today];
+                for (const [date, slots] of Object.entries(state.todayInspection)) {
+                    persistInspection(date, slots)
+                        .catch(e => console.error('설비 점검 영속화 실패(화면 표시는 유지):', e));
+                }
             }
             state.todayInspection = null;
             entryDone('today', savedAnchors.length);   // 첫 타이핑 → 저장 완료까지 실제 걸린 시간
