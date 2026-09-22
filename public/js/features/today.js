@@ -1148,12 +1148,16 @@ async function applyEdit(a, newText, confirmFirst) {
                 if (up.slow) uiToast('연결이 느려 확인이 늦어요. 잠시 뒤 목록에서 확인해 주세요.', 'info', 6000);
 
             } else {
-                const { doc, lines, idx } = await findLogLine(a);
+                const { doc, data, lines, idx } = await findLogLine(a);
                 // 한 문서에 여러 줄이 있으므로 바뀐 그 줄만 남긴다 (문서 통짜보다 이력이 읽기 쉽다)
                 logChange(`workLogs/${doc.id}`, lines[idx], newText, { date: a.logDate || a.date || '', kind: '일지', op: 'update' });
                 const wasLine = lines[idx];
                 lines[idx] = newText;
-                await doc.ref.update({ content: lines.join('\n'), timestamp: svNow() });
+                // ★줄을 고치면 그 줄의 meta(분류·위치·적은 시각)도 새 줄로 옮긴다(2026-09-22).
+                //   meta 는 줄 글자로 짝을 찾으므로(모아보기·오늘 적기), 안 옮기면 고친 줄의 분류·위치가 조용히 떨어진다.
+                const meta = Array.isArray(data.meta)
+                    ? { meta: data.meta.map(m => (m && m.line === wasLine.trim() ? { ...m, line: newText.trim() } : m)) } : {};
+                await doc.ref.update({ content: lines.join('\n'), ...meta, timestamp: svNow() });
                 updateRecordText({ date: a.logDate || a.date || '', oldText: wasLine, newText, kind: '일지' });
             }
             a.line = newText;
@@ -1191,8 +1195,9 @@ async function removeStored(a) {
     lines.splice(idx, 1);
     const rest = lines.join('\n');
     if (rest.trim()) await doc.ref.update({ content: rest, timestamp: svNow() });
-    // 마지막 줄이어도 사진·태그·설비점검이 있으면 문서는 남긴다 (동반 소실 방지 — 점검은 표준일지에 인쇄되는 기록)
-    else if ((data.workPhotos || []).length || (data.tags || []).length || data.inspection) await doc.ref.update({ content: '', timestamp: svNow() });
+    // 마지막 줄이어도 사진·태그·설비점검·수기 지시(④)가 있으면 문서는 남긴다 (동반 소실 방지 — 점검·지시는 표준일지에 인쇄되는 기록)
+    // ★directive 는 2026-09-22 추가 — 수기 ④만 적어 둔 날 마지막 줄을 지우면 ④까지 문서째 사라졌다.
+    else if ((data.workPhotos || []).length || (data.tags || []).length || data.inspection || data.directive) await doc.ref.update({ content: '', timestamp: svNow() });
     else await doc.ref.delete();
 }
 

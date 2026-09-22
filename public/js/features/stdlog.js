@@ -380,6 +380,23 @@ function ddayFrom(target, base) {
 export function printStdLog() {
     const docEl = document.querySelector('.stdlog-doc');
     if (!docEl) return;
+    // ★textarea 는 현재 값이 outerHTML 에 실리지 않는다(초기 내용과 placeholder 만 실린다).
+    //   그대로 쓰면 인쇄본 ④칸에 적은 지시 대신 입력 예시 문구가 찍혔다(2026-09-22 Edge 인쇄 PDF 실측).
+    //   ★인쇄용 사본에서는 같은 모양의 글상자(div)로 바꾼다 — textarea 는 인쇄에서도 rows=3 높이가 고정이라
+    //   긴 지시가 4줄째부터 잘렸다(같은 날 실측). 글상자는 내용만큼 늘고 쪽도 넘길 수 있다(운영 가이드 §4.9).
+    //   화면의 textarea 는 건드리지 않는다.
+    // ponytail: 최소 높이는 .stdlog-input 의 3줄(line-height 1.8)+위아래 여백·테두리(22px)를 그대로 옮겨 적었다 —
+    //   그 CSS 를 바꾸면 여기도 같이 바꿀 것(어긋나도 모양만 달라지고 잘리지는 않는다).
+    const printEl = docEl.cloneNode(true);
+    const shown = docEl.querySelectorAll('textarea');
+    printEl.querySelectorAll('textarea').forEach((t, i) => {
+        const box = document.createElement('div');
+        box.id = t.id;
+        box.className = t.className;
+        box.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;min-height:calc(5.4em + 22px)';
+        box.textContent = shown[i] ? shown[i].value : '';
+        t.replaceWith(box);
+    });
     const w = window.open('', '_blank');
     if (!w) return;
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>관리일지</title>
@@ -390,7 +407,7 @@ export function printStdLog() {
 .stdlog-signonly{display:block !important}
 /* 미기재↔해당없음 전환 버튼도 여기선 그냥 글자 (@media print는 실제 인쇄 때만 걸린다) */
 .stdlog-fac-btn{border:none;padding:0;min-height:0;background:none}</style>
-</head><body>${docEl.outerHTML}</body></html>`);
+</head><body>${printEl.outerHTML}</body></html>`);
     w.document.close();
     // 스타일시트 로드 대기 + 타이머 폴백 (onload가 안 오는 드문 케이스 대비)
     let printed = false;
