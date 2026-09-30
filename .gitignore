@@ -94,3 +94,7 @@ functions/kb/
 __pycache__/
 
 scratch/
+
+# 에이전트 도구가 복사해 넣는 설정 사본 — 원본인 .claude/ 도 추적하지 않는다
+/.agents/
+/.codex/
