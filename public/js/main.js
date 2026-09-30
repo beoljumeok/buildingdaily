@@ -255,6 +255,7 @@ registerActions({
     // 오늘 (간편 화면)
     setTodayTab: (el) => today.setTodayTab(el),
     sendTodayMsg: () => today.sendTodayMsg(),
+    toggleTodayMic: () => today.toggleTodayMic(),
     saveTodayDraft: () => today.saveTodayDraft(),
     fixTodayDraft: () => today.fixTodayDraft(),
     removeTodayDraftItem: (el) => today.removeTodayDraftItem(el),
