@@ -1,10 +1,16 @@
 // '오늘 적기' 추천 입력 칩 자가검증 — node scripts/check-today-chips.mjs
 // 확인하는 것: ① 상황 데이터 없으면 고정 칩만 ② 민원 있으면 그 호수가 들어간다
 //              ③ 사용자 데이터(민원 제목·점검 이름)가 그대로 HTML로 새지 않는다
-// 프레임워크 없음. todayChips.js는 DOM/Firebase를 모듈 로드 시점에 만지지 않아 그대로 import된다.
+// 프레임워크 없음. todayChips.js 자체는 DOM/Firebase를 모듈 로드 시점에 만지지 않는다.
+// ★다만 그것이 import 하는 utils/dom.js 가 로드 시점에 document 에 리스너를 건다(2756880, 사진 뷰어 좌우 키·스와이프).
+//   Node 엔 document 가 없어 import 에서 죽으므로 addEventListener 만 흉내 낸다 — 검사하는 두 함수는 DOM 을 안 쓴다.
+// ponytail: 흉내는 addEventListener 하나뿐. dom.js 최상위에 다른 DOM 호출이 생기면 여기서 다시 크게 죽는다
+//   (조용히 통과하지는 않는다). 그때는 흉내를 늘리지 말고 check-today-empty.mjs 처럼 브라우저에서 돌릴 것.
 import assert from 'node:assert/strict';
-import { state } from '../public/js/store.js';
-import { todayChipTexts, todayChipsHtml } from '../public/js/features/todayChips.js';
+globalThis.document = { addEventListener() {} };
+// 정적 import 는 끌어올려져 위 줄보다 먼저 평가되므로 동적 import 로 불러온다.
+const { state } = await import('../public/js/store.js');
+const { todayChipTexts, todayChipsHtml } = await import('../public/js/features/todayChips.js');
 
 const FIXED = ['오늘 시설물 점검 다 정상이야', '관리원이랑 전기 검침 했어'];   // '업체 방문해서…'는 UX 검토로 제거(무엇을·어디서가 없어 증거값 0)
 const dayStr = (delta) => {
