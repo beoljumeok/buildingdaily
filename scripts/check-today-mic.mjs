@@ -19,6 +19,7 @@ const MUTS = [
     ['공백으로 이어 붙이기', 'today.js', "input.value = base ? base + ' ' + text : text;", 'input.value = text;', ['M4']],
     ['지어낸 긴 글 버리기', 'today.js', ' || text.length > ms / 1000 * 15 + 20', '', ['M9']],
     ['마이크 놓기', 'today.js', 'stream.getTracks().forEach((tr) => tr.stop());', '', ['M3']],
+    ['끝내면 파형 멈추기', 'today.js', '        meterStop();', '', ['M10']],
 ];
 const ONLY = process.env.MUT ? MUTS[Number(process.env.MUT) - 1] || null : null;
 
@@ -131,6 +132,23 @@ async function run(browser, mut) {
         window.__stt = '오늘 오전에는 102동 지하 주차장 형광등 교체 작업을 진행했습니다. 오후에는 304호에서 누수 민원이 들어와서 현장 확인하고 배관 점검했습니다.';
         await today.toggleTodayMic(); await today.toggleTodayMic(); await settle();
         out.M9 = { value: input.value, toast: toast() };
+
+        // M10 진짜 소리(600Hz 사인파)를 마이크로 넣으면 막대가 올라가고 시간이 간다 · 끝내면 막대가 내려간다
+        const ac = new AudioContext();
+        const osc = ac.createOscillator(); osc.frequency.value = 600;
+        const dst = ac.createMediaStreamDestination(); osc.connect(dst); osc.start();
+        const fakeGum = navigator.mediaDevices.getUserMedia;
+        navigator.mediaDevices.getUserMedia = async () => dst.stream;
+        input.value = ''; window.__stt = '테스트';
+        await today.toggleTodayMic();
+        await sleep(1300);
+        const bars = [...document.querySelectorAll('#todayMicBtn .tdy6-mic-bars i')];
+        const scale = (b) => Number((b.style.transform.match(/scaleY\(([\d.]+)\)/) || [0, 0])[1]);
+        out.M10 = { peak: Math.max(...bars.map(scale)), ph: input.placeholder, shown: getComputedStyle(document.querySelector('#todayMicBtn .tdy6-mic-bars')).display };
+        await today.toggleTodayMic(); await settle();
+        out.M10.after = bars.map((b) => b.style.transform).join('|');
+        out.M10.phAfter = input.placeholder; out.M10.value = input.value;
+        osc.stop(); ac.close(); navigator.mediaDevices.getUserMedia = fakeGum;
         return out;
     });
     await app.close();
@@ -138,7 +156,7 @@ async function run(browser, mut) {
     const checks = [
         ['M1 녹음이 되면 버튼이 보이고 안내가 "말해 주세요"', R.M1.shown && R.M1.ph.includes('말해 주세요'), R.M1],
         ['M1 hidden 이면 정말 안 보인다(display 가 [hidden] 을 이기지 않는다)', R.M1.hiddenDisplay === 'none', R.M1],
-        ['M2 누르면 32kbps 로 녹음 시작 · 버튼 켜짐 · "끝내기"를 누르라는 안내', R.M2.state === 'recording' && R.M2.bps === 32000 && R.M2.on && R.M2.pressed === 'true' && R.M2.ph.includes('끝내기'), R.M2],
+        ['M2 누르면 32kbps 로 녹음 시작 · 버튼 켜짐 · "듣고 있어요"', R.M2.state === 'recording' && R.M2.bps === 32000 && R.M2.on && R.M2.pressed === 'true' && R.M2.ph.includes('듣고 있어요'), R.M2],
         ['M3 다시 누르면 녹음을 서버로 보낸다(webm · [무음] 약속 · 온도 0) · 그동안 "받아 적는 중"', R.M3.busy && R.M3.phBusy.startsWith('받아 적는 중') && String(R.M3.mime).startsWith('audio/webm') && R.M3.hasData && R.M3.guard && R.M3.temp === 0, R.M3],
         ['M3 받아쓴 글이 입력칸에 들어가고 버튼이 꺼지며 마이크를 놓는다', R.M3.value === '승강기 점검 했음' && R.M3.off && R.M3.trackStopped === true, R.M3],
         ['M4 두 번째 녹음은 공백으로 이어 붙인다', R.M4.value === '승강기 점검 했음 이상 없음', R.M4],
@@ -147,13 +165,16 @@ async function run(browser, mut) {
         ['M7 마이크가 막히면 안내하고 녹음하지 않는다', R.M7.toast.includes('마이크 사용이 막혀') && R.M7.noRec && R.M7.off, R.M7],
         ['M8 [무음] 이면 입력칸을 건드리지 않고 다시 말하라고 안내', R.M8.value === '그대로' && R.M8.toast.includes('알아듣지 못했어요'), R.M8],
         ['M9 녹음 길이로 말할 수 없는 긴 글(지어낸 것)은 버린다', R.M9.value === '그대로' && R.M9.toast.includes('알아듣지 못했어요'), R.M9],
+        ['M10 진짜 소리를 넣으면 막대가 올라가고 녹음 시간이 간다', R.M10.shown !== 'none' && R.M10.peak > 0.5 && /● 0:0[1-9] 듣고 있어요/.test(R.M10.ph), R.M10],
+        ['M10 끝내면 막대가 내려가고(파형 멈춤) 받아쓴 글이 들어온다', R.M10.after === '||||' && R.M10.value === '테스트' && !/듣고 있어요/.test(R.M10.phAfter), R.M10],
         ['페이지 예외 0', errs.length === 0, errs],
     ];
     return { checks, hit: app.hit() };
 }
 
 async function main() {
-    const browser = await chromium.launch({ channel: 'msedge' });
+    // 자동재생 정책을 풀어 둔다 — 안 풀면 사람 클릭 없이 만든 AudioContext 가 잠겨 파형(M10)을 못 잰다
+    const browser = await chromium.launch({ channel: 'msedge', args: ['--autoplay-policy=no-user-gesture-required'] });
     try {
         if (!MUTATE) {
             const { checks } = await run(browser, ONLY);

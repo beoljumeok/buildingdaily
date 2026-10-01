@@ -1845,7 +1845,50 @@ function micUi(mode) {   // 'off' | 'on' | 'busy' — 버튼 문구는 CSS 가 �
     const b = document.getElementById('todayMicBtn');
     const t = document.getElementById('todayInput');
     if (b) { b.classList.toggle('on', mode === 'on'); b.classList.toggle('busy', mode === 'busy'); b.setAttribute('aria-pressed', String(mode === 'on')); }
-    if (t) t.placeholder = mode === 'on' ? '듣고 있어요. 다 말하면 [끝내기]를 누르세요' : mode === 'busy' ? '받아 적는 중…' : MIC_PH;
+    // ★듣는 중 안내는 짧게 — 휴대폰 입력칸은 한 줄에 16자 안팎이라 길면 접혀 잘린다. '끝내기'는 버튼이 말한다
+    if (t) t.placeholder = mode === 'on' ? '● 0:00 듣고 있어요' : mode === 'busy' ? '받아 적는 중…' : MIC_PH;
+}
+
+// 듣는 중 파형 — 버튼 안 막대 다섯 개가 소리 크기를 따라 움직이고, 안내에 녹음 시간이 간다.
+// ★덤이다: 무엇이 실패해도(AudioContext 없음·잠김) 녹음은 그대로 간다. 그래서 전부 try 안에 있다.
+// ponytail: 막대는 주파수 다섯 칸(약 0.4~1.9kHz, 말소리 대역)의 세기다 — 진짜 파형(시간축)이 아니다. 신호로는 충분.
+// 감도(실측 2026-10-01, Edge 가짜 마이크 + TTS): 말소리 칸 값 중앙 179 · 10~90% 107~233 / 무음 90% 74 이하.
+//   → 90 아래는 바닥, 230 근처가 꼭대기. 예전 값/180 은 말하는 내내 꽉 차서 신호가 안 됐다.
+//   ★실제 폰 마이크는 자동 음량 조절이 있어 다를 수 있다 — 늘 꽉 차거나 안 움직이면 이 두 숫자부터 볼 것.
+const METER_BINS = [2, 3, 5, 7, 10];   // fftSize 256 · 48kHz 기준 한 칸 ≈ 190Hz
+const METER_FLOOR = 90, METER_SPAN = 140;
+let micMeter = null;                   // { ctx, raf }
+function meterStart(ctx, stream) {
+    if (!ctx) return;
+    meterStop();   // 혹시 남은 게 있으면 걷고 시작(겹쳐 돌면 막대가 둘에게 끌려다닌다)
+    try {
+        const an = ctx.createAnalyser();
+        an.fftSize = 256;
+        ctx.createMediaStreamSource(stream).connect(an);
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        const bins = new Uint8Array(an.frequencyBinCount);
+        const bars = document.querySelectorAll('#todayMicBtn .tdy6-mic-bars i');
+        const input = document.getElementById('todayInput');
+        const t0 = Date.now();
+        let shown = -1;
+        const frame = () => {
+            an.getByteFrequencyData(bins);
+            bars.forEach((b, i) => { b.style.transform = `scaleY(${Math.max(0.15, Math.min(1, (bins[METER_BINS[i]] - METER_FLOOR) / METER_SPAN))})`; });
+            const s = Math.floor((Date.now() - t0) / 1000);
+            if (s !== shown && input) { shown = s; input.placeholder = `● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} 듣고 있어요`; }
+            micMeter.raf = requestAnimationFrame(frame);
+        };
+        micMeter = { ctx, raf: requestAnimationFrame(frame) };
+    } catch (e) {
+        ctx.close().catch(() => {});
+    }
+}
+function meterStop() {
+    if (!micMeter) return;
+    cancelAnimationFrame(micMeter.raf);
+    micMeter.ctx.close().catch(() => {});
+    micMeter = null;
+    document.querySelectorAll('#todayMicBtn .tdy6-mic-bars i').forEach((b) => { b.style.transform = ''; });
 }
 
 // sendTodayMsg 가 먼저 부른다. 녹음·받아쓰기 중이면 '적기'를 맡아 두고 true — 지금은 보내지 않는다.
@@ -1859,10 +1902,14 @@ function micTakeSend() {
 export async function toggleTodayMic() {
     if (micBusy) return;
     if (micRec) { micRec.stop(); return; }
+    // 파형용 AudioContext 는 누른 그 순간(await 전)에 만든다 — 사파리는 사용자 동작 밖에서 만든 걸 잠가 둔다
+    let ctx = null;
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* 파형 없이 간다 */ }
     let stream;
     try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
+        if (ctx) ctx.close().catch(() => {});
         uiToast(e && e.name === 'NotFoundError' ? '마이크를 찾지 못했어요. 마이크가 연결돼 있는지 확인해 주세요.'
             : '마이크 사용이 막혀 있어요. 브라우저 설정에서 이 사이트의 마이크를 허용해 주세요.', 'error', 5000);
         return;
@@ -1874,6 +1921,7 @@ export async function toggleTodayMic() {
     const cap = setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, MIC_MAX_MS);
     rec.onstop = () => {
         clearTimeout(cap);
+        meterStop();
         stream.getTracks().forEach((tr) => tr.stop());   // 마이크를 놓는다(휴대폰 녹음 표시가 꺼진다)
         micRec = null;
         transcribe(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }), Date.now() - t0);
@@ -1881,6 +1929,7 @@ export async function toggleTodayMic() {
     micRec = rec;
     rec.start();
     micUi('on');
+    meterStart(ctx, stream);
 }
 
 async function transcribe(blob, ms) {

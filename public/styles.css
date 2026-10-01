@@ -3977,9 +3977,12 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-mic.busy { cursor: progress; opacity: .75; }
 .tdy6-mic.busy .tdy6-mic-off { display: none; }
 .tdy6-mic.busy .tdy6-mic-busy { display: block; }
-.tdy6-mic.on::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); flex-shrink: 0; animation: tdy6-rec 1.2s ease-in-out infinite; }
-@keyframes tdy6-rec { 50% { opacity: .25; } }
-@media (prefers-reduced-motion: reduce) { .tdy6-mic.on::before { animation: none; } }
+/* 듣는 중 = 소리 크기에 따라 움직이는 빨간 막대 다섯 개(today.js meterStart) — '듣고 있다'를 실시간으로 보인다.
+   Gemini 받아쓰기는 다 말한 뒤 한 번에 글자가 오므로(2026-10-01), 말하는 동안의 신호는 이 막대가 맡는다. */
+.tdy6-mic-bars { display: none; align-items: center; gap: 2px; height: 18px; flex-shrink: 0; }
+.tdy6-mic.on .tdy6-mic-bars { display: inline-flex; }
+.tdy6-mic-bars i { display: block; width: 3px; height: 18px; border-radius: 2px; background: var(--danger); transform: scaleY(.15); transition: transform .08s linear; }
+@media (prefers-reduced-motion: reduce) { .tdy6-mic-bars i { transition: none; } }
 /* 적기 — 파란 채움은 이것 하나. 아이콘은 글자에 맞춘 17px — 더 키우면 글자가 아이콘에 딸려 보인다. */
 .tdy6-send { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; margin-left: auto; flex-shrink: 0; background: var(--primary); color: #fff; border: none; border-radius: var(--ds-radius-card); padding: 0 20px; font-size: 16px; font-weight: 800; cursor: pointer; white-space: nowrap; font-family: inherit; }
 .tdy6-send svg { width: 17px; height: 17px; flex-shrink: 0; }
