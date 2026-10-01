@@ -7,8 +7,8 @@
  *    클라이언트 직접 호출 자체를 폐기하고 서버가 Secret Manager 키로 대신 호출한다.
  *  - 덤으로 앱 AI가 disputeChat과 같은 지갑(business plan agent 프로젝트)을 쓰게 된다.
  *
- * 사용처: ai.js(공문 다듬기), meetings.js(회의 안건), today.js(간편기록 추출)
- * 계약: POST { prompt, system?, temperature?, json?, maxOutputTokens?, quality? } → { text }
+ * 사용처: ai.js(공문 다듬기), meetings.js(회의 안건), today.js(간편기록 추출·말로 적기)
+ * 계약: POST { prompt, system?, temperature?, json?, maxOutputTokens?, quality?, image?, audio? } → { text }
  *       quality:'high' → 문체 품질용 상위 모델. 생략하면 lite.
  * 인증: Firebase ID 토큰 + aptId claim (disputeChat과 동일)
  */
@@ -45,6 +45,12 @@ const MAX_OUTPUT_TOKENS = 8192; // Gemini 3계열은 thinking 토큰이 이 예�
 // ★비용은 크기와 무관하다(실측: 480·800·1200px 모두 입력 1,168토큰). 상한은 요금이 아니라
 //   전송·타임아웃 방어용이다.
 const MAX_IMAGE_B64_CHARS = 1_500_000;
+// 말로 적기 녹음 상한(base64 문자 수). 앱은 32kbps 로 녹음하고 1분에서 끊는다 → 1분이 약 32만 자.
+// 2백만이면 그 여섯 배 — 비트레이트 지정을 무시하는 브라우저(사파리 AAC)까지 담고, 원본 파일 밀어 넣기만 막는다.
+const MAX_AUDIO_B64_CHARS = 2_000_000;
+// 브라우저 녹음 형식: 크롬·삼성 인터넷·엣지 = webm(opus) · 사파리 = mp4(aac) · 파이어폭스 = ogg.
+//   webm·mp4 는 Gemini 문서 목록에 없지만 실호출로 받아 적는 것을 확인했다(2026-10-01).
+const AUDIO_MIME = /^audio\/(webm|ogg|mp4|aac|mpeg|mp3|wav|x-wav|flac)$/;
 // LLMjacking/폭주 방어 — 테넌트당 하루 호출 상한. 모든 단지가 GEMINI_KEY 지갑 하나를 공유하므로,
 //   한 계정이 탈취되거나 클라 버그로 폭주해도 하루 이 건수에서 끊긴다. 정상 사용(간편기록 등
 //   <20건/일)엔 여유가 크다. ponytail: uid 아닌 '테넌트' 단위 상한 — 지갑 보호가 목적이라 이 경계가
@@ -86,7 +92,7 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
   //   AI 를 안 부르므로 일일 사용량(DAILY_AI_LIMIT)에도 안 센다.
   if (req.body && req.body.warmup === true) return res.json({ warm: true });
 
-  const { prompt, system, temperature, json, maxOutputTokens, quality, image } = req.body || {};
+  const { prompt, system, temperature, json, maxOutputTokens, quality, image, audio } = req.body || {};
   if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
     return res.status(400).json({ error: "내용이 비어 있습니다." });
   }
@@ -117,6 +123,19 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
       return res.status(413).json({ error: "사진이 너무 큽니다. 다시 찍거나 더 작은 사진을 써 주세요." });
     }
     parts.push({ inline_data: { mime_type: mime, data: image.data } });
+  }
+  // 말로 적기(today.js) — 녹음을 글자로. 선택값이라 안 보내면 지금까지와 같다.
+  // ★브라우저 내장 음성 인식 대신 여기로 온다: 삼성 인터넷은 그 기능 이름만 있고 받아쓰기가 안 됐다(실기기).
+  // ★무음·잡음이면 모델이 업무일지를 지어낸다(실측) — 막는 건 클라이언트의 프롬프트([무음])와 길이 상한이다.
+  if (audio && typeof audio === "object" && typeof audio.data === "string") {
+    const mime = String(audio.mimeType || "").split(";")[0].trim().toLowerCase();
+    if (!AUDIO_MIME.test(mime)) {
+      return res.status(400).json({ error: "녹음 형식을 읽을 수 없습니다. 다시 녹음해 주세요." });
+    }
+    if (audio.data.length > MAX_AUDIO_B64_CHARS) {
+      return res.status(413).json({ error: "녹음이 너무 깁니다. 1분 안으로 나눠서 말해 주세요." });
+    }
+    parts.push({ inline_data: { mime_type: mime, data: audio.data } });
   }
 
   const body = {

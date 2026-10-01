@@ -617,8 +617,8 @@ function toDraft(x, rawInput, inputId) {
 let sendInFlight = null;
 
 export function sendTodayMsg() {
-    // 듣는 중에 '적기'를 누르면 받아쓰기를 먼저 끊는다 — 안 끊으면 늦게 온 결과가 비운 입력창을 다시 채운다
-    stopTodayMic();
+    // 녹음·받아쓰기 중이면 '적기'를 맡아 둔다 — 받아 적은 글까지 넣어서 보낸다(말한 게 빠지지 않게)
+    if (micTakeSend()) return;
     // ★P0-5: 이전 입력이 아직 분류 중이어도 **버리지 않고 줄을 세운다.**
     //   예전엔 _sendTodayMsg 첫 줄의 todayBusy 검사에 걸려 그냥 return 했다 —
     //   버튼이 죽은 것처럼 보이고, 실사용자는 같은 말을 다시 쳐서 중복 저장이 났다.
@@ -1816,67 +1816,108 @@ if (_todayInput) {
     _todayInput.addEventListener('input', autoGrow);
     // 첫 글자를 친 순간이 '기록 시작'. 저장 완료까지의 실시간을 잰다(AI 대기 포함 — 그게 실제 체감이다)
     _todayInput.addEventListener('input', () => entryStart('today'));
-    // 듣는 중에 손으로 치기 시작하면 받아쓰기를 끊는다 — 안 끊으면 다음 결과가 친 글자를 덮는다.
-    //   받아쓰기가 넣는 글은 dispatchEvent 라 isTrusted=false 다(여기 안 걸린다).
-    _todayInput.addEventListener('input', (e) => { if (e.isTrusted && micRec) stopTodayMic(); });
 }
 
 // ── 말로 적기 (마이크 버튼) ─────────────────────────────
-// ponytail: 브라우저 내장 음성 인식(Web Speech API)만 쓴다 — 우리 서버·Gemini 를 거치지 않는다.
-//   소리를 글자로 바꾸는 건 브라우저 회사다(크롬=구글 · 사파리=애플 · 엣지=MS).
-//   되는 곳: 크롬·엣지·사파리. API 가 없는 곳(파이어폭스·카톡 안 브라우저 등)엔 버튼을 안 보인다.
-//   웨일·삼성인터넷은 버튼은 떠도 연결에서 실패할 수 있다 → 'network' 안내로 받는다.
-// ponytail: continuous=false — 한 번 누르면 한 마디. 오래 멈추면 끊기고, 다시 누르면 이어 붙는다.
-//   길게 받으려면 continuous=true 인데 안드로이드 크롬의 결과 중복 버그 우회가 같이 필요하다.
-// ★받아쓴 글은 입력창에만 넣는다. 전송은 여전히 '적기'로 — 잘못 알아들은 걸 고칠 기회를 남긴다.
+// 녹음 → 우리 서버(geminiText · audio)가 글자로 → 입력칸 끝에 이어 붙인다 (2026-10-01).
+// ★브라우저 내장 음성 인식(Web Speech API)을 쓰지 않는다 — 삼성 인터넷은 그 기능 이름은 있는데
+//   실제 받아쓰기가 안 됐다(09-30 실기기 · 갤럭시 기본 브라우저). 녹음(MediaRecorder)은 삼성 인터넷·
+//   크롬·사파리·엣지가 다 되고, 글자로 바꾸는 건 서버라 브라우저마다 결과가 갈리지 않는다.
+// ★무음·잡음을 보내면 모델이 업무일지를 지어낸다(실측: 3초 무음 → "102동 형광등 교체…" 세 문장).
+//   막는 건 둘이다: ①프롬프트가 [무음] 한 단어를 약속받는다(무음·잡음 4/4) ②말할 수 있는 양보다
+//   긴 글은 버린다(1초에 15자 + 20자). ★프롬프트에 맥락('건물 관리소장이…')을 넣지 말 것 —
+//   지어낸 글이 그 맥락대로 더 그럴듯해졌다. 바꿀 땐 무음·잡음 녹음으로 다시 재 볼 것.
+// ★받아쓴 글은 입력칸에만 넣는다(전송은 '적기'). 단, 듣는 중에 '적기'를 누르면 받아 적은 뒤 보낸다.
+// ★녹음은 버리지 않는다 — 서버가 실패하면 같은 녹음으로 다시 할지 묻는다(말한 걸 다시 말하게 하지 않는다).
 // ★이어 붙일 때 줄바꿈이 아니라 공백이다. 줄바꿈은 소장이 나눈 업무 경계라(autoGrow 위 주석),
-//   말하다 끊겨 다시 누른 것을 두 건으로 쪼개면 안 된다.
-const MIC_ERR = {
-    'not-allowed': '마이크 사용이 막혀 있어요. 주소창 왼쪽 자물쇠를 눌러 마이크를 허용해 주세요.',
-    'audio-capture': '마이크를 찾지 못했어요. 마이크가 연결돼 있는지 확인해 주세요.',
-    'no-speech': '말소리가 들리지 않았어요. 버튼을 다시 누르고 말씀해 주세요.',
-    'network': '음성 인식에 연결하지 못했어요. 인터넷을 확인하거나 크롬에서 열어 주세요.',
-    'service-not-allowed': '이 브라우저에서는 말로 적기를 쓸 수 없어요. 크롬(아이폰은 사파리)에서 열어 주세요.',
-    'language-not-supported': '이 기기에서는 한국어 음성 인식을 쓸 수 없어요.',
-};
-const speechApi = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+//   두 번에 나눠 말한 것을 두 건으로 쪼개면 안 된다.
+// ponytail: 말이 끝난 걸 스스로 알아채지 않는다 — 버튼을 다시 눌러 끝내고, 1분이면 저절로 끝난다.
+//   알아채게 하려면 AnalyserNode 로 소리 크기를 재서 1~2초 조용하면 멈추면 된다(시끄러운 현장에선 안 멈추는 게 천장).
+const MIC_MAX_MS = 60000;
+const MIC_PROMPT = '이 음성에서 사람이 한 말을 들리는 그대로 받아 적어 주세요. 받아 적은 글만 쓰세요. 사람 말소리가 없거나 알아들을 수 없으면 [무음] 이라고만 쓰세요. 들리지 않은 내용은 절대 지어내지 마세요.';
 const MIC_PH = '오늘 한 일을 적거나 말해 주세요';   // 마이크가 보일 때의 안내(없으면 index.html 의 '적어 주세요')
-let micRec = null;
+let micRec = null;          // 녹음 중인 MediaRecorder
+let micBusy = false;        // 받아 적는 중
+let micSendAfter = false;   // 듣는 중에 '적기'를 눌렀다 — 받아 적은 뒤 보낸다
+const micOk = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
 
-function micUi(on) {
+function micUi(mode) {   // 'off' | 'on' | 'busy' — 버튼 문구는 CSS 가 바꾼다(.on · .busy)
     const b = document.getElementById('todayMicBtn');
     const t = document.getElementById('todayInput');
-    if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
-    if (t) t.placeholder = on ? '듣고 있어요. 말씀하세요…' : MIC_PH;
+    if (b) { b.classList.toggle('on', mode === 'on'); b.classList.toggle('busy', mode === 'busy'); b.setAttribute('aria-pressed', String(mode === 'on')); }
+    if (t) t.placeholder = mode === 'on' ? '듣고 있어요. 다 말하면 [끝내기]를 누르세요' : mode === 'busy' ? '받아 적는 중…' : MIC_PH;
 }
 
-export function stopTodayMic() {
-    const r = micRec;
-    micRec = null;   // ★abort 보다 먼저 끊는다 — 늦게 오는 결과가 입력창을 다시 쓰지 못하게(onresult 첫 줄)
-    micUi(false);
-    try { r?.abort(); } catch (e) { /* 이미 끝난 세션 */ }
+// sendTodayMsg 가 먼저 부른다. 녹음·받아쓰기 중이면 '적기'를 맡아 두고 true — 지금은 보내지 않는다.
+function micTakeSend() {
+    if (!micRec && !micBusy) return false;
+    micSendAfter = true;
+    if (micRec) micRec.stop();
+    return true;
 }
 
-export function toggleTodayMic() {
-    if (micRec) { stopTodayMic(); return; }
-    const input = document.getElementById('todayInput');
-    const SR = speechApi();
-    if (!SR || !input) return;
-    const base = input.value.trimEnd();
-    const rec = new SR();
-    rec.lang = 'ko-KR';
-    rec.interimResults = true;   // 말하는 동안 글자가 바로 보인다 — '듣고 있다'는 가장 확실한 신호
-    rec.onresult = (e) => {
-        if (micRec !== rec) return;
-        const said = Array.from(e.results, (r) => r[0].transcript).join('').trim();
-        input.value = [base, said].filter(Boolean).join(' ');
-        input.dispatchEvent(new Event('input'));   // 높이 맞춤(autoGrow) + '기록 시작' 계측
+export async function toggleTodayMic() {
+    if (micBusy) return;
+    if (micRec) { micRec.stop(); return; }
+    let stream;
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+        uiToast(e && e.name === 'NotFoundError' ? '마이크를 찾지 못했어요. 마이크가 연결돼 있는지 확인해 주세요.'
+            : '마이크 사용이 막혀 있어요. 브라우저 설정에서 이 사이트의 마이크를 허용해 주세요.', 'error', 5000);
+        return;
+    }
+    const rec = new MediaRecorder(stream, { audioBitsPerSecond: 32000 });   // 말소리엔 충분 — 1분 ≈ 240KB
+    const chunks = [];
+    const t0 = Date.now();
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    const cap = setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, MIC_MAX_MS);
+    rec.onstop = () => {
+        clearTimeout(cap);
+        stream.getTracks().forEach((tr) => tr.stop());   // 마이크를 놓는다(휴대폰 녹음 표시가 꺼진다)
+        micRec = null;
+        transcribe(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }), Date.now() - t0);
     };
-    rec.onerror = (e) => { if (micRec === rec && MIC_ERR[e.error]) uiToast(MIC_ERR[e.error], 'error', 5000); };
-    rec.onend = () => { if (micRec === rec) { micRec = null; micUi(false); } };
     micRec = rec;
-    micUi(true);
-    try { rec.start(); } catch (e) { stopTodayMic(); uiToast('말로 적기를 시작하지 못했어요. 다시 눌러 주세요.', 'error', 5000); }
+    rec.start();
+    micUi('on');
+}
+
+async function transcribe(blob, ms) {
+    if (!blob.size) { micSendAfter = false; micUi('off'); return; }
+    micBusy = true;
+    micUi('busy');
+    let text;
+    try {
+        const data = await new Promise((ok, no) => {
+            const r = new FileReader();
+            r.onload = () => ok(String(r.result).split(',')[1] || '');
+            r.onerror = no;
+            r.readAsDataURL(blob);
+        });
+        text = (await geminiText({ prompt: MIC_PROMPT, temperature: 0, audio: { data, mimeType: blob.type } })).trim();
+    } catch (e) {
+        micBusy = false;
+        micUi('off');
+        const sendAfter = micSendAfter;
+        micSendAfter = false;   // 취소하면 그걸로 끝 — 다음 녹음이 엉뚱하게 보내지지 않게
+        uiConfirm('받아 적지 못했어요. 같은 녹음으로 다시 해 볼까요?', () => { micSendAfter = sendAfter; transcribe(blob, ms); });
+        return;
+    }
+    micBusy = false;
+    micUi('off');
+    // ★말할 수 있는 양보다 긴 글은 지어낸 것이다(무음 3초에 120자가 나왔다).
+    if (!text || text.includes('[무음]') || text.length > ms / 1000 * 15 + 20) {
+        micSendAfter = false;
+        uiToast('말소리를 알아듣지 못했어요. 버튼을 누르고 다시 말해 주세요.', 'error', 5000);
+        return;
+    }
+    const input = document.getElementById('todayInput');
+    if (!input) return;
+    const base = input.value.trimEnd();
+    input.value = base ? base + ' ' + text : text;
+    input.dispatchEvent(new Event('input'));   // 높이 맞춤(autoGrow) + '기록 시작' 계측
+    if (micSendAfter) { micSendAfter = false; sendTodayMsg(); }
 }
 const _micBtn = document.getElementById('todayMicBtn');
-if (_micBtn && speechApi()) { _micBtn.hidden = false; micUi(false); }
+if (_micBtn && micOk()) { _micBtn.hidden = false; micUi('off'); }

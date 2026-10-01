@@ -322,10 +322,10 @@
                                     <span class="tdy6-clip-lbl">사진</span>
                                 </label>
                                 <input type="file" id="todayFiles" accept="image/*,.pdf" multiple style="display:none;">
-                                <!-- 말로 적기 — 음성 인식이 되는 브라우저에서만 보인다(today.js toggleTodayMic). 듣는 중 문구는 CSS 가 바꾼다(.on) -->
+                                <!-- 말로 적기 — 녹음이 되는 브라우저에서만 보인다(today.js toggleTodayMic). 문구는 CSS 가 바꾼다(.on 녹음 중 · .busy 받아 적는 중) -->
                                 <button type="button" class="tdy6-tool tdy6-mic" id="todayMicBtn" data-action="toggleTodayMic" aria-pressed="false" hidden>
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0014 0v-1"/><path d="M12 18v4"/></svg>
-                                    <span class="tdy6-mic-off">말로 적기</span><span class="tdy6-mic-on">듣는 중</span>
+                                    <span class="tdy6-mic-off">말로 적기</span><span class="tdy6-mic-on">끝내기</span><span class="tdy6-mic-busy">받아 적는 중</span>
                                 </button>
                                 <button type="button" class="tdy6-send" id="todaySendBtn" data-action="sendTodayMsg">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>

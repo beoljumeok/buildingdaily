@@ -130,7 +130,7 @@ console.log('\n══════ P0-4·5·6 검사 ══════\n');
         const harness = `
             let sendInFlight = null;
             let seq = 0;
-            const stopTodayMic = () => {};   // 2-24 마이크 — 전송 전에 받아쓰기를 끊는다. 이 검사(순서)와 무관해 비워 둔다
+            const micTakeSend = () => false;   // 2-24 마이크 — 녹음 중이면 '적기'를 맡아 둔다. 이 검사(순서)와 무관해 늘 false
 
             const _sendTodayMsg = async () => {
                 const me = ++seq;

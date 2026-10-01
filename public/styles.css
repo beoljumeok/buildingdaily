@@ -3969,10 +3969,14 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-mic { flex-shrink: 1; min-width: 0; }
 .tdy6-mic[hidden] { display: none; }
 .tdy6-mic span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tdy6-mic-on { display: none; }
+.tdy6-mic-on, .tdy6-mic-busy { display: none; }
 .tdy6-mic.on, .tdy6-mic.on:hover { background: var(--primary-light); border-color: var(--primary); color: var(--primary); }
 .tdy6-mic.on svg, .tdy6-mic.on .tdy6-mic-off { display: none; }
 .tdy6-mic.on .tdy6-mic-on { display: block; }
+/* 받아 적는 중(서버 왕복 2~3초) — 눌러도 아무 일 없다는 걸 모양으로 알린다 */
+.tdy6-mic.busy { cursor: progress; opacity: .75; }
+.tdy6-mic.busy .tdy6-mic-off { display: none; }
+.tdy6-mic.busy .tdy6-mic-busy { display: block; }
 .tdy6-mic.on::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); flex-shrink: 0; animation: tdy6-rec 1.2s ease-in-out infinite; }
 @keyframes tdy6-rec { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .tdy6-mic.on::before { animation: none; } }
