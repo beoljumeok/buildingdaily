@@ -220,13 +220,14 @@
                한 번에 가고, 서랍에 숨어 있던 점검·일정과 문서·결재가 탭으로 올라왔다.
                서랍을 없애도 사이드바는 좌상단 햄버거(≤900px)로 그대로 열린다 —
                분쟁 도우미·글자 크기·나가기가 거기 있다.
-             ★아이콘 없음은 설계 결정이다(5060 사용자 — 글자와 숫자로만 뜻을 전한다).
-               되돌리려면 <span> 앞에 svg 를 다시 넣고 .m-tabbar 의 flex-direction 을 column 으로. -->
+             ★아이콘을 다시 넣었다(2026-10-02 · Claude Design 5a "앱 같은 느낌은 나야지").
+               예전엔 '글자와 숫자로만' 이 설계 결정이었다. 되돌리려면 .m-tab-ic 를 지우고
+               styles.css 의 '하단 탭바 — 아이콘' 블록을 지우면 글자만 남는다. -->
         <nav class="m-tabbar" aria-label="주요 메뉴">
-            <button type="button" class="admin-only" data-action="changeTab" data-tab="tabToday"><span>오늘</span></button>
-            <button type="button" class="admin-only" data-action="changeTab" data-tab="tab2"><span>기록</span></button>
-            <button type="button" class="admin-only" data-action="changeTab" data-tab="tabSafety"><span>일정</span></button>
-            <button type="button" data-action="changeTab" data-tab="tab6"><span>문서</span><span class="hub-badge">0</span></button>
+            <button type="button" class="admin-only" data-action="changeTab" data-tab="tabToday"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z"/></svg></span><span>오늘</span></button>
+            <button type="button" class="admin-only" data-action="changeTab" data-tab="tab2"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></span><span>기록</span></button>
+            <button type="button" class="admin-only" data-action="changeTab" data-tab="tabSafety"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg></span><span>일정</span></button>
+            <button type="button" data-action="changeTab" data-tab="tab6"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2.5H6.5a2 2 0 00-2 2v15a2 2 0 002 2h11a2 2 0 002-2V8z"/><path d="M14 2.5V8h5.5M8.5 13h7M8.5 17h7"/></svg><span class="hub-badge">0</span></span><span>문서</span></button>
         </nav>
 
         <!-- 사이드바 -->
@@ -291,7 +292,9 @@
             </div>
 
             <!-- 오늘 (간편 화면) — 기록·알림. 렌더/저장은 js/features/today.js -->
-            <div id="tabToday" class="tab-pane active admin-only" data-ttab="record">
+            <!-- data-mscreen = 휴대폰(≤640px) 화면 단계: home → write → review → done.
+                 데스크톱은 이 값을 안 본다(CSS 가 .tdm-* 를 통째로 숨긴다). today.js setMScreen 참고 -->
+            <div id="tabToday" class="tab-pane active admin-only" data-ttab="record" data-mscreen="home">
                 <!-- 형제 화면이 없어 이동할 곳은 없지만, 다른 탭과 같은 규격의 '현재 위치' 줄을
                      둔다. 이게 없으면 이 탭만 콘텐츠가 53px 위에서 시작해 탭을 옮길 때마다
                      화면이 위아래로 튄다. 다른 탭의 활성 항목과 같은 모양이다. -->
@@ -300,9 +303,37 @@
                     <button type="button" class="on" data-action="setTodayTab" data-ttab="record">기록하기</button>
                     <button type="button" data-action="setTodayTab" data-ttab="notice">알림<span class="today-seg-dot" id="todayNoticeDot" style="display:none;"></span></button>
                 </div>
+                <!-- 휴대폰 홈 (Claude Design 5a) — 머리줄 + '오늘 한 일' 카드.
+                     건물 이름 옆 ▾ · 종 버튼은 시안에 있지만 넣지 않았다: 전환·알림 기능이 없어 눌러도
+                     무반응인 죽은 UI가 된다(사이드바 L1 과 같은 이유). 메뉴는 사이드바를 연다 —
+                     휴대폰에선 햄버거가 숨겨져 있어 글자 크기·나가기로 가는 길이 이것뿐이다. -->
+                <div class="tdm-head">
+                    <span class="tdm-site" id="tdmSite"></span>
+                    <button type="button" class="tdm-icon" data-action="toggleSidebar" aria-label="전체 메뉴">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
+                    </button>
+                </div>
+                <div class="tdm-card tdm-start">
+                    <div class="tdm-date" id="tdmDate"></div>
+                    <div class="tdm-title">오늘 한 일을 적어 주세요</div>
+                    <div class="tdm-pill">
+                        <button type="button" class="tdm-pill-btn" id="tdmPillText" data-action="openTodayWrite">눌러서 적기</button>
+                        <button type="button" class="tdm-pill-mic" id="tdmPillMic" data-action="openTodayVoice" aria-label="말로 적기" hidden>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0014 0v-1"/><path d="M12 18v4"/></svg>
+                        </button>
+                    </div>
+                </div>
                 <div class="today-grid">
                     <!-- 10a 채팅형: 헤더 + 말풍선 스트림(아래 정렬) + 하단 입력 -->
                     <section class="today-panel today-rec tdy6card">
+                        <!-- 휴대폰 '적기' 화면(5b) 머리줄 — 이 칸(입력칸·사진·말로 적기)을 그대로 쓴다 -->
+                        <div class="tdm-bar tdm-write-hd">
+                            <button type="button" class="tdm-icon" data-action="closeTodayWrite" aria-label="닫기">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                            </button>
+                            <span class="tdm-bar-title">오늘 한 일 적기</span>
+                        </div>
+                        <div class="tdm-write-hint" id="tdmWriteHint"></div>
                         <div class="tdy6-hd">
                             <span class="tdy6-hd-date" id="todayHdDate">오늘</span>
                             <span class="tdy6-hd-count" id="todayHdCount"></span>
@@ -330,7 +361,7 @@
                                 </button>
                                 <button type="button" class="tdy6-send" id="todaySendBtn" data-action="sendTodayMsg">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-                                    적기
+                                    <span class="tdy6-send-d">적기</span><span class="tdy6-send-m">다 적었어요</span>
                                 </button>
                             </div>
                         </div>
@@ -339,7 +370,32 @@
                         <div class="today-panel-hd">오늘 챙길 일 <span class="today-count" id="todayFeedCount"></span><span class="tdy-hd-link" data-action="changeTab" data-tab="tabDash">이달 전체 현황 ›</span></div>
                         <div class="today-feed" id="todayFeed"></div>
                     </section>
+                    <!-- 휴대폰 홈 — 오늘 적은 기록. 줄을 누르면 고치기·구분 바꾸기·완료·지우기(today.js openSavedSheet) -->
+                    <section class="tdm-card tdm-saved">
+                        <div class="tdm-card-hd">오늘 적은 기록 <span class="tdm-n" id="tdmSavedCount"></span></div>
+                        <div id="tdmSavedList"></div>
+                    </section>
                 </div>
+                <!-- 휴대폰 '분류 확인'(5c) · '저장 완료' · 아래에서 올라오는 창 — 내용은 today.js renderMobile 이 그린다 -->
+                <div class="tdm-review">
+                    <div class="tdm-bar">
+                        <button type="button" class="tdm-icon" id="tdmReviewBack" data-action="todayReviewBack" aria-label="뒤로">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                        </button>
+                        <span class="tdm-bar-title">분류 확인</span>
+                    </div>
+                    <div class="tdm-review-body" id="tdmReviewBody"></div>
+                    <div class="tdm-foot" id="tdmReviewFoot"></div>
+                </div>
+                <div class="tdm-done">
+                    <div class="tdm-done-body">
+                        <span class="tdm-done-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+                        <div class="tdm-done-title" id="tdmDoneTitle"></div>
+                        <div class="tdm-done-sub" id="tdmDoneSub"></div>
+                    </div>
+                    <div class="tdm-foot"><button type="button" class="tdm-btn" data-action="todayDoneOk">확인</button></div>
+                </div>
+                <div class="tdm-sheet" id="tdmSheet" hidden></div>
             </div>
 
             <!-- 표준 관리일지 (6b · 읽기전용) -->

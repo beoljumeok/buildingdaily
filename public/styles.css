@@ -3488,36 +3488,36 @@ textarea { resize: vertical; line-height: 1.6; }
        (운영 가이드 §9 — 한 쌍으로 움직여야 하는 CSS). 이제는 아래 세 변수만 고치면
        본문 여백·FAB·맨위로 버튼·'오늘' 높이가 전부 따라온다. */
     :root {
-        --mtab-h: 72px;                     /* 탭바 높이 */
-        --mtab-gap: 14px;                   /* 화면 바닥에서 띄운 거리 */
+        --mtab-h: 64px;                     /* 탭바 높이(홈바 제외) */
+        --mtab-gap: 0px;                    /* 화면 바닥에서 띄운 거리 — 0 = 바닥에 붙인다(시안 5a, 2026-10-02) */
         --mtab-top: 52px;                   /* 상단바 높이 */
         /* 탭바가 실제로 잡아먹는 세로 공간 — 위에 뜨는 것들은 전부 이 값을 기준으로 */
         --mtab-space: calc(var(--mtab-h) + var(--mtab-gap) + env(safe-area-inset-bottom, 0px));
     }
-    /* 떠 있는 탭바 — 화면 바닥에 붙이지 않고 띄운다.
-       홈바(아이폰)는 safe-area 를 gap 에 **더해서** 피한다. padding 으로 넣으면 바가
-       아래로 늘어나 떠 있는 모서리가 화면 밖으로 나간다. */
+    /* 바닥에 붙은 탭바 — 아이콘 위 · 글자 아래 (Claude Design 5a).
+       ★예전엔 14px 띄운 둥근 바였다(되돌리려면 --mtab-gap 14px · 둥근 모서리 · 그림자).
+       홈바(아이폰)는 아래 안쪽 여백으로 피한다 — 바닥에 붙어 있으니 바가 그만큼 늘어나도 된다. */
     .m-tabbar {
         position: fixed;
-        left: var(--mtab-gap); right: var(--mtab-gap);
-        bottom: calc(var(--mtab-gap) + env(safe-area-inset-bottom, 0px));
+        left: 0; right: 0; bottom: 0;
         z-index: 950; /* 사이드바(1000)·햄버거(1100)보다 아래, 콘텐츠보다 위 */
         display: flex;
-        height: var(--mtab-h);
-        padding: 0 8px;
+        height: var(--mtab-space);
+        padding: 0 4px env(safe-area-inset-bottom, 0px);
         background: var(--surface, #fff);
-        border-radius: 24px;
-        box-shadow: 0 6px 24px rgba(20,25,40,0.14);
+        border-top: 1px solid var(--border);
     }
     .m-tabbar button {
         flex: 1;
-        display: flex; align-items: center; justify-content: center; gap: 4px;
-        margin: 10px 0;
-        background: none; border: none; border-radius: 18px; cursor: pointer;
-        font-family: inherit; font-size: 15px; font-weight: 400;
-        color: var(--text-muted);
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+        background: none; border: none; cursor: pointer;
+        font-family: inherit; font-size: 13px; font-weight: 600;
+        color: var(--text-sub);
         -webkit-tap-highlight-color: transparent;
     }
+    /* 하단 탭바 — 아이콘. 지우면 글자만 남는다(index.html 의 .m-tab-ic 도 같이) */
+    .m-tab-ic { position: relative; width: 26px; height: 26px; }
+    .m-tab-ic svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
     /* 활성 하이라이트 — JS 없이 현재 탭 pane 상태로 판정.
        ★하위 탭도 소속 목적지를 켠다. 이 묶음은 main.js 의 SB6_GROUP 과 **같아야** 한다 —
          한쪽만 고치면 사이드바와 탭바가 서로 다른 곳을 켠다. */
@@ -3534,12 +3534,18 @@ textarea { resize: vertical; line-height: 1.6; }
     body:has(#tab7.tab-pane.active)       .m-tabbar [data-tab="tab6"],
     body:has(#tab8.tab-pane.active)       .m-tabbar [data-tab="tab6"],
     body:has(#tabMonthly.tab-pane.active) .m-tabbar [data-tab="tab6"] {
-        background: var(--primary-bg);
-        color: var(--primary-text);
+        /* 시안 5a — 지금 화면은 진한 글자·굵게. 바탕색 알약은 뺐다(토스·카톡의 탭바 문법) */
+        color: var(--text-main);
         font-weight: 800;
     }
-    /* 미결재 수 — 문서 탭에만. approvals.js 가 .hub-badge 를 통째로 갱신하므로 배선이 없다 */
-    .m-tabbar .hub-badge.on { color: var(--danger); font-weight: 800; margin-left: 2px; }
+    /* 미결재 수 — 문서 아이콘 오른쪽 위 빨간 숫자. approvals.js 가 .hub-badge 를 통째로 갱신하므로 배선이 없다 */
+    .m-tabbar .hub-badge.on {
+        position: absolute; top: -4px; left: 17px;
+        display: flex; align-items: center; justify-content: center;
+        min-width: 18px; height: 18px; padding: 0 5px; margin: 0; box-sizing: border-box;
+        border-radius: 9px; background: var(--danger); color: #fff;
+        font-size: 11px; font-weight: 800; line-height: 1;
+    }
 
     /* 탭바에 가리지 않게 본문 들어올림 + 상단바가 화면 최상단에 붙도록 상단 패딩 0.
        떠 있는 바 + 아래 여백 + 숨 쉴 틈 */
@@ -4689,53 +4695,16 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy-more:hover { color: var(--primary-text); text-decoration: underline; }
 
 @media (max-width: 640px) {
-    /* ★탑바가 이미 '오늘'이라 그 아래 '오늘 적기'는 같은 말을 두 번 한다.
-       작은 화면에서 53px는 화면의 7%다 — 바로 아래 세그(기록하기|알림)가 그 자리의 띠를 대신한다.
-       ⚠천장: 다른 탭에는 허브탭이 남아 있어 탭을 옮기면 콘텐츠 시작점이 53px 달라진다.
-       모바일은 하단 탭바로 이동하고 탭마다 스크롤이 따로라 데스크톱만큼 티나지 않는다.
-       거슬리면 이 블록만 지우면 원래대로. */
-    #tabToday > .hub-tabs { display: none; }
-
-    /* 세그먼트 표시 + 패널 전환 */
-    .today-seg {
-        display: flex; gap: 4px;
-        background: var(--ds-chip); border-radius: var(--ds-radius-lg); padding: 4px;
-        margin-bottom: 12px;
-    }
-    .today-seg button {
-        flex: 1; min-height: 46px; border: none; border-radius: var(--ds-radius-card);
-        background: none; font-family: inherit;
-        font-size: 16px; font-weight: 700; color: var(--ds-text-sub); cursor: pointer;
-    }
-    .today-seg button.on { background: var(--ds-surface); color: var(--ds-text); box-shadow: 0 2px 8px rgba(15,23,42,.10); }
-    /* 모바일: 한 패널만 보이되 화면(탑바~탭바)을 채운다 → 기록칸 입력창이 바닥에 붙고 알림은 내부 스크롤.
-       main-content의 하단 패딩 92px(탭바 회피용)가 이 탭에선 패널을 위로 밀어 빈공간을 만들므로 제거하고,
-       패널이 직접 탭바 위까지 채운다.
-       ★높이는 --mtab-* 로 계산한다. 예전엔 117(=탑바 52+탭바 57+여유 8)이 숫자로 박혀 있어,
-         탭바를 키울 때 여기를 같이 안 고치면 바닥이 잘렸다. zoom 두 줄도 함께 움직인다(§4.12). */
-    body:has(#tabToday.tab-pane.active) .main-content { padding-bottom: 0; }
-    #tabToday.active { display: flex; flex-direction: column; height: calc(100dvh - var(--mtab-top) - var(--mtab-space) - 8px); min-height: 360px; }
-    html[data-fontsize="large"]  #tabToday.active { height: calc((100dvh - var(--mtab-top) - var(--mtab-space) - 8px) / 1.13); }
-    html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - var(--mtab-top) - var(--mtab-space) - 8px) / 1.25); }
-    .today-grid { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .today-panel { border-radius: var(--ds-radius-lg); flex: 1; min-height: 0; } /* 보이는 패널이 남는 높이 채움 */
-    .today-panel-hd { display: none; } /* 세그먼트가 제목 역할 */
-    #tabToday[data-ttab="record"] .today-not { display: none; }
-    #tabToday[data-ttab="notice"] .today-rec { display: none; }
-    .today-chat, .today-feed { min-height: 0; } /* flex 안에서 내부 스크롤 허용 */
-    /* 추천 입력 칩: 폭이 아주 좁으면 라벨까지 넣을 자리가 없다. 칩만 남긴다(가로 스크롤은 위 900px 블록) */
+    /* ★휴대폰 '오늘'은 자기 머리줄(건물 이름 · 메뉴)을 쓴다 — 상단바·'오늘 적기' 띠·세그(기록하기|알림)는
+       숨긴다. 화면 단계(홈 → 적기 → 분류 확인 → 완료)는 파일 끝 '휴대폰 오늘' 블록이 맡는다(2026-10-02).
+       ★예전엔 여기서 세그로 두 패널을 갈아 끼우고 #tabToday 높이를 100dvh 에서 계산했다
+         (탑바·탭바·zoom 세 짝). 단계별 전체 화면은 position:fixed 라 그 계산이 없어졌다. */
+    #tabToday > .hub-tabs, #tabToday .today-seg { display: none; }
+    /* 추천 입력 칩: 라벨까지 넣을 자리가 없다. 칩만 남긴다 */
     .tdy6-sug-lbl { display: none; }
-    /* 휴대폰 — 입력칸은 이미 한 줄 통째다. 아래 버튼 줄만 좁힌다.
-       사진은 아이콘만(원래도 아이콘이었다) — 글자 크게(1.13)·360px 에서 '말로 적기'·'적기' 자리를 남긴다. */
-    .tdy6-inbar { padding: 10px 12px 12px; gap: 8px; }
-    .tdy6-tools { gap: 6px; }
-    .tdy6-tool { padding: 0 12px; }
-    .tdy6-clip { width: 44px; padding: 0; }
     .tdy6-clip-lbl { display: none; }
-    .tdy6-send { padding: 0 16px; }
-    /* 기록 하위탭은 입력창이 우하단에 있어 분쟁 FAB와 전송버튼이 겹친다 → 기록 화면에서만 FAB 숨김
-       (알림 하위탭·다른 탭에선 FAB 유지) */
-    body:has(#tabToday.tab-pane.active[data-ttab="record"]) #dspFab { display: none; }
+    /* 분쟁 FAB 는 '오늘'에선 숨긴다 — 홈 카드·적기 버튼과 겹친다(다른 탭에선 그대로) */
+    body:has(#tabToday.tab-pane.active) #dspFab { display: none; }
 }
 
 /* ── 사이드바 '전체 메뉴' 서랍 ─────────────────────────────
@@ -5080,4 +5049,259 @@ input.lp-user-input {
     color: white;
     font-size: 15px;
     font-weight: 700;
+}
+
+/* ============================================
+   휴대폰 '오늘' — 홈 → 적기 → 분류 확인 → 저장 완료 (Claude Design 5a~5c · 2026-10-02)
+   ============================================
+   ★화면 단계는 #tabToday 의 data-mscreen 하나다(today.js setMScreen). 데스크톱은 이 값을 안 보고
+     .tdm-* 를 통째로 숨긴다 — 바로 아래 한 줄이 그 경계다.
+   ★적기·분류 확인·완료는 position:fixed; inset:0 으로 화면을 덮는다. 글자 확대(zoom) 안에서도
+     inset 은 화면에 그대로 맞는다(실측 390×844 · 1.25배 → 390×844). 100vh 처럼 배율로 나눌 짝이 없다(§4.12).
+   ★색은 둘만 — 일지 = 파랑(--primary) · 민원 = 주황. 나머지는 회색 단계와 흰 카드(시안 5a "색 두 가지만").
+   ★크기는 시안의 em(16px 기준)을 px 로 옮겼다. 앱의 가/가/가(zoom)가 그대로 키운다. */
+.tdm-head, .tdm-start, .tdm-saved, .tdm-write-hd, .tdm-write-hint,
+.tdm-review, .tdm-done, .tdm-sheet, .tdy6-send-m { display: none; }
+
+@media (max-width: 640px) {
+    body:has(#tabToday.tab-pane.active) .app-topbar { display: none; }
+    /* 적기·확인·완료는 화면 전체를 쓴다 — 탭바를 숨긴다(시안 5b·5c) */
+    body:has(#tabToday.tab-pane.active:not([data-mscreen="home"])) .m-tabbar { display: none; }
+
+    /* ── 공통 조각 ── */
+    .tdm-head svg, .tdm-start svg, .tdm-bar svg, .tdm-card svg, .tdm-done svg, .tdm-sheet svg {
+        fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .tdm-icon {
+        flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%;
+        background: transparent; color: var(--text-label); cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .tdm-icon svg { width: 26px; height: 26px; }
+    .tdm-icon:disabled { opacity: .35; cursor: default; }
+    .tdm-bar { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 0 8px; flex-shrink: 0; }
+    .tdm-bar-title { font-size: 17px; font-weight: 700; color: var(--text-main); }
+    .tdm-card { background: var(--surface); border-radius: 20px; padding: 18px 20px; margin-bottom: 12px; }
+    .tdm-card-hd { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; font-size: 18px; font-weight: 700; color: var(--text-main); }
+    .tdm-n { color: var(--primary); }
+    .tdm-n.c { color: #C2410C; }
+    .tdm-big { font-size: 22px; font-weight: 700; line-height: 1.35; color: var(--text-main); }
+    .tdm-sub { margin-top: 4px; font-size: 16px; line-height: 1.5; color: var(--text-sub); }
+    .tdm-empty { padding: 8px 0 6px; font-size: 16px; color: var(--text-sub); }
+    .tdm-link { border: 0; background: none; padding: 6px 0; font: inherit; font-size: 16px; font-weight: 700; color: var(--primary); cursor: pointer; }
+
+    /* 한 줄 = 내용 + 보조 한 줄 + ›  (시안 5a "줄 모양은 하나로").
+       ★일지·민원 아이콘 상자는 뺐다(2026-10-02 사용자) — 줄이 묶음 제목과 같은 왼쪽 선에서 시작한다 */
+    .tdm-row {
+        width: 100%; display: flex; align-items: flex-start; gap: 12px;
+        padding: 10px 0; border: 0; background: none; text-align: left;
+        font-family: inherit; color: var(--text-main); cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .tdm-row:active { opacity: .6; }
+    .tdm-row-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .tdm-row-t { font-size: 17px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+    .tdm-row-m { font-size: 15px; line-height: 1.45; color: var(--text-sub); }
+    .tdm-row-q { margin-top: 4px; font-size: 15px; font-weight: 600; line-height: 1.45; color: var(--primary); }
+    .tdm-row-w { margin-top: 4px; font-size: 15px; font-weight: 700; line-height: 1.45; color: var(--danger); }
+    .tdm-past { font-weight: 800; color: var(--text-main); }
+    .tdm-chev { flex: none; padding-top: 3px; color: var(--text-muted); }   /* 첫 줄 글자 높이에 맞춤 */
+    .tdm-chev svg { width: 20px; height: 20px; }
+
+    .tdm-btn {
+        width: 100%; min-height: 56px; padding: 0 20px; border: 0; border-radius: 16px;
+        background: var(--primary); color: #fff; cursor: pointer;
+        font-family: inherit; font-size: 17px; font-weight: 700;
+    }
+    .tdm-btn:active { background: var(--primary-hover); }
+    .tdm-btn:disabled { background: var(--border); color: var(--text-sub); cursor: default; }
+    .tdm-btn.sub { background: var(--chip-neutral); color: var(--text-label); }
+    .tdm-foot:empty { display: none; }   /* 정리하는 중엔 단추가 없다 — 빈 흰 띠를 남기지 않는다 */
+    .tdm-foot { position: relative; flex-shrink: 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--border); }
+
+    /* ── 홈 (5a) ── */
+    #mainDashboard #tabToday.tab-pane.active[data-mscreen="home"] { display: block; height: auto; min-height: 0; padding: 0 0 8px; }
+    #tabToday[data-mscreen="home"] .today-grid { display: block; }
+    #tabToday[data-mscreen="home"] .today-rec { display: none; }
+    #tabToday[data-mscreen="home"] .tdm-start,
+    #tabToday[data-mscreen="home"] .tdm-saved { display: block; }
+    /* 머리줄은 위에 붙어 있다 — 아래로 내려도 메뉴가 늘 닿는다 */
+    #tabToday[data-mscreen="home"] .tdm-head {
+        display: flex; align-items: center; gap: 4px;
+        position: sticky; top: 0; z-index: 5;
+        min-height: 56px; margin: 0 -14px; padding: 0 6px 0 20px;
+        background: #F1F5F9;   /* .main-content 바탕과 같은 값 — 머리줄이 떠 보이지 않게 */
+    }
+    .tdm-site { flex: 1; min-width: 0; font-size: 18px; font-weight: 700; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tdm-date { font-size: 16px; font-weight: 500; color: var(--text-sub); }
+    .tdm-title { margin-top: 3px; font-size: 22px; font-weight: 700; line-height: 1.35; color: var(--text-main); }
+    .tdm-pill { margin-top: 16px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 16px; background: var(--chip-neutral); }
+    .tdm-pill-btn {
+        flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none;
+        text-align: left; font-family: inherit; font-size: 17px; color: var(--text-sub); cursor: pointer;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .tdm-pill-btn.has { color: var(--text-main); }
+    .tdm-pill-mic {
+        flex: none; width: 44px; height: 44px; border: 0; border-radius: 12px;
+        background: var(--primary); color: #fff; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .tdm-pill-mic[hidden] { display: none; }
+    .tdm-pill-mic svg { width: 24px; height: 24px; }
+
+    /* '오늘 챙길 일' — 내용은 그대로(renderTodayFeed), 옷만 카드로 갈아입힌다.
+       섹션 제목 = 아이콘 상자 + 이름 + 건수, 그 아래 줄들은 이름과 같은 세로선에서 시작한다(52px = 상자 40 + 틈 12). */
+    #tabToday[data-mscreen="home"] .today-not { display: block; margin-bottom: 12px; border: 0; border-radius: 20px; background: var(--surface); }
+    #tabToday .today-not .today-panel-hd { display: flex; padding: 18px 20px 6px; border: 0; font-size: 18px; font-weight: 700; color: var(--text-main); }
+    #tabToday .today-not .today-panel-hd .today-count { font-size: 18px; font-weight: 700; }
+    #tabToday .today-not .today-panel-hd .tdy-hd-link { font-size: 15px; }
+    #tabToday .today-feed { min-height: 0; overflow: visible; padding: 2px 20px 12px; }
+    #tabToday .tdy-sec + .tdy-sec { margin-top: 4px; }
+    #tabToday .tdy-sec-hd { gap: 12px; padding: 8px 0; border: 0; font-size: 17px; font-weight: 600; }
+    #tabToday .tdy-sec-hd svg {
+        width: 40px; height: 40px; padding: 9px; box-sizing: border-box;
+        border-radius: 12px; background: var(--chip-neutral); color: var(--text-label);
+    }
+    #tabToday .tdy-sec-n { font-size: 17px; font-weight: 700; }
+    /* 오른쪽 상태 글자('같은 호실 · 2개월간 5건')에 자리를 다 내주면 제목이 '50/2호'처럼 글자 단위로 꺾인다
+       (360px·아주 크게 실측). 제목이 7em 밑으로 줄어들 상황이면 상태 글자가 아랫줄로 내려간다. */
+    #tabToday .tdy-r { flex-wrap: wrap; padding: 6px 0 6px 52px; }
+    #tabToday .tdy-r > .tdy-r-t { flex: 1 1 7em; }   /* 직계만 — .tdy-r-body(세로 flex) 안의 제목에 걸면 높이가 7em 이 된다 */
+    #tabToday .tdy-r + .tdy-r { border-top: 0; }
+    #tabToday .tdy-r:hover { background: transparent; }
+    #tabToday .tdy-r-t { font-size: 16px; font-weight: 600; }
+    #tabToday .tdy-r-done, #tabToday .tdy-r-drop { min-height: 40px; border-radius: 12px; font-size: 14px; }
+    #tabToday .tdy-more { padding: 4px 0 4px 52px; font-size: 14px; }
+    #tabToday .tdy-sec.ref { margin: 8px -10px 0; padding: 2px 10px 6px; border-radius: 16px; }
+
+    /* ── 적기 (5b) — 기존 입력칸·사진·말로 적기를 그대로 쓰고 자리만 바꾼다 ── */
+    #mainDashboard #tabToday.tab-pane.active:not([data-mscreen="home"]) {
+        position: fixed; inset: 0; z-index: 960;
+        display: flex; flex-direction: column;
+        height: auto; min-height: 0; max-width: none; margin: 0; padding: 0;
+        background: var(--chip-neutral);
+    }
+    #tabToday[data-mscreen="write"] .today-grid { display: flex; flex: 1; min-height: 0; }
+    #tabToday[data-mscreen="write"] .today-not,
+    #tabToday[data-mscreen="write"] .tdm-saved,
+    #tabToday[data-mscreen="write"] .tdy6-hd,
+    #tabToday[data-mscreen="write"] #todayThread { display: none; }
+    #tabToday[data-mscreen="write"] .today-rec { flex: 1; min-width: 0; border: 0; border-radius: 0; background: var(--surface); }
+    #tabToday[data-mscreen="write"] .tdm-write-hd { display: flex; }
+    #tabToday[data-mscreen="write"] .tdm-write-hint { display: block; padding: 4px 20px 8px; font-size: 16px; line-height: 1.5; color: var(--text-sub); }
+    /* 입력칸·도구 줄을 이 칸(.today-rec)의 직접 자식처럼 놓아 순서를 다시 짠다: 입력칸 → 칩 → 사진 → 도구 */
+    #tabToday[data-mscreen="write"] .tdy6-inbar { display: contents; }
+    #tabToday[data-mscreen="write"] #todayInput {
+        order: 1; flex: 1 1 0; min-height: 0; max-height: none;
+        margin: 0; padding: 4px 20px 12px; border: 0; border-radius: 0; background: var(--surface);
+        font-size: 19px !important; line-height: 1.7;   /* !important — 위 '입력 16px' 규칙(iOS 확대 방지)을 넘는다. 16 이상이라 확대는 안 생긴다 */
+        box-shadow: none;   /* 전역 textarea:focus 의 3px 파란 테두리 — 화면 끝까지 닿는 칸이라 위아래 줄로만 보였다 */
+    }
+    /* 예시 칩은 입력칸 위 — 자판이 올라와도 보이는 자리다(아래에 두면 자판에 가린다) */
+    #tabToday[data-mscreen="write"] #todaySuggest { order: 0; flex-wrap: wrap; overflow: visible; padding: 0 16px 10px; background: var(--surface); }
+    #tabToday[data-mscreen="write"] .tdy6-sug { white-space: normal; }
+    #tabToday[data-mscreen="write"] #todayPhotoPreview { order: 2; }
+    #tabToday[data-mscreen="write"] .tdy6-tools {
+        order: 4; gap: 8px; flex-shrink: 0; flex-wrap: wrap;   /* 글자가 아주 크면 '다 적었어요'가 아래 줄로(시안 5d) */
+        padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid var(--line-row); background: var(--surface);
+    }
+    #tabToday[data-mscreen="write"] .tdy6-tool { height: 56px; border: 0; border-radius: 16px; font-size: 17px; font-weight: 700; }
+    /* 사진은 머리줄 오른쪽으로 — 아래 줄은 시안대로 '말로 적기 · 다 적었어요' 둘만(셋이면 '말로…'로 잘렸다, 390px·크게) */
+    #tabToday[data-mscreen="write"] .tdy6-clip {
+        position: absolute; top: 6px; right: 8px; width: auto; height: 44px; margin: 0; padding: 0 12px; gap: 6px;
+        border-radius: 12px; background: transparent; color: var(--text-label); font-size: 16px; font-weight: 600;
+    }
+    #tabToday[data-mscreen="write"] .tdy6-clip-lbl { display: inline; }
+    #tabToday[data-mscreen="write"] .tdy6-clip svg { width: 22px; height: 22px; }
+    #tabToday[data-mscreen="write"] .tdy6-mic { flex: 1 1 auto; justify-content: center; padding: 0 14px; background: var(--primary-bg); color: var(--primary); }
+    #tabToday[data-mscreen="write"] .tdy6-mic.on { background: var(--danger-light); color: var(--danger); }
+    #tabToday[data-mscreen="write"] .tdy6-send { flex: 2 1 auto; height: 56px; margin: 0; padding: 0 16px; border-radius: 16px; font-size: 17px; font-weight: 700; }
+    #tabToday[data-mscreen="write"] .tdy6-send svg,
+    #tabToday[data-mscreen="write"] .tdy6-send-d { display: none; }
+    #tabToday[data-mscreen="write"] .tdy6-send-m { display: inline; }
+    /* 아무것도 안 적었으면 '다 적었어요'를 회색으로(시안 5b). 사진만 붙였으면 그대로 파랑 — 사진만 저장도 된다 */
+    #tabToday[data-mscreen="write"] .today-rec:has(#todayInput:placeholder-shown):not(:has(.photo-wrap)) .tdy6-send:not(:disabled) { background: var(--border); color: var(--text-sub); }
+    /* 수정 대기 — 무엇을 고치는지 */
+    .tdm-pend { padding: 12px 14px; border-radius: 14px; background: var(--primary-bg); }
+    .tdm-pend-t { font-size: 16px; font-weight: 700; color: var(--primary); }
+    .tdm-pend-l { margin-top: 4px; font-size: 16px; font-weight: 600; line-height: 1.5; color: var(--text-main); }
+    .tdm-pend-h { margin-top: 4px; font-size: 15px; line-height: 1.5; color: var(--text-sub); }
+
+    /* ── 분류 확인 (5c) ── */
+    #tabToday[data-mscreen="review"] .today-grid,
+    #tabToday[data-mscreen="done"] .today-grid { display: none; }
+    #tabToday[data-mscreen="review"] .tdm-review { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .tdm-review-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 20px; }
+    .tdm-note { font-size: 17px; line-height: 1.55; color: var(--text-main); }
+    .tdm-wait .tdm-skel { display: block; height: 40px; margin-top: 12px; border-radius: 12px; background: var(--chip-neutral); }
+    .tdm-wait .tdm-skel:first-of-type { margin-top: 20px; }
+    .tdm-src { margin-top: 12px; padding: 12px 16px; border-radius: 14px; background: var(--chip-neutral); color: var(--text-label); }
+    .tdm-src summary { display: flex; align-items: center; justify-content: space-between; list-style: none; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .tdm-src summary::-webkit-details-marker { display: none; }
+    .tdm-src summary::after { content: ''; width: 8px; height: 8px; margin: 0 4px 4px 0; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+    .tdm-src[open] summary::after { margin: 4px 4px 0 0; transform: rotate(-135deg); }
+    .tdm-src div { margin-top: 6px; font-size: 16px; line-height: 1.6; white-space: pre-wrap; color: var(--text-main); }
+    .tdm-review .tdy6-fchips { margin-top: 10px; }
+    .tdm-insp-foot { font-size: 14px; }
+    /* '1건을 뺐어요 · 되돌리기' — 저장 단추 바로 위에 4초 */
+    .tdm-undo {
+        position: absolute; left: 16px; right: 16px; bottom: calc(100% + 8px);
+        display: flex; align-items: center; gap: 8px;
+        padding: 6px 6px 6px 18px; border-radius: 16px;
+        background: var(--text-main); color: #fff; font-size: 16px; font-weight: 600;
+    }
+    .tdm-undo span { flex: 1; }
+    .tdm-undo button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: #9EC2FF; font: inherit; font-weight: 700; cursor: pointer; }
+
+    /* ── 저장 완료 ── */
+    #mainDashboard #tabToday.tab-pane.active[data-mscreen="done"] { background: var(--surface); }
+    #tabToday[data-mscreen="done"] .tdm-done { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .tdm-done-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 20px; text-align: center; }
+    .tdm-done-ic { width: 56px; height: 56px; margin-bottom: 12px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; }
+    .tdm-done-ic svg { width: 32px; height: 32px; stroke-width: 2.6; }
+    .tdm-done-title { font-size: 24px; font-weight: 700; color: var(--text-main); }
+    .tdm-done-sub { font-size: 17px; color: var(--text-sub); }
+    .tdm-done .tdm-foot { border-top: 0; }
+
+    /* ── 아래에서 올라오는 창 ── */
+    .tdm-sheet:not([hidden]) { display: flex; align-items: flex-end; position: fixed; inset: 0; z-index: 970; }
+    .tdm-sheet-bg { position: absolute; inset: 0; background: rgba(0, 0, 0, .4); }
+    .tdm-sheet-box {
+        position: relative; width: 100%; max-height: 92%; overflow-y: auto;
+        display: flex; flex-direction: column; gap: 14px;
+        padding: 24px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+        border-radius: 24px 24px 0 0; background: var(--surface); outline: none;
+    }
+    .tdm-sheet-hd { font-size: 20px; font-weight: 700; color: var(--text-main); }
+    .tdm-sheet-line { font-size: 19px; font-weight: 700; line-height: 1.45; color: var(--text-main); overflow-wrap: anywhere; }
+    .tdm-sheet-box .tdm-sub { margin-top: -6px; }
+    .tdm-seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--chip-neutral); }
+    .tdm-seg button {
+        flex: 1; min-height: 46px; border: 0; border-radius: 10px; background: transparent;
+        font-family: inherit; font-size: 17px; font-weight: 700; color: var(--text-sub); cursor: pointer;
+    }
+    .tdm-seg button.on { background: var(--surface); color: var(--text-main); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+    .tdm-field { display: flex; flex-direction: column; gap: 6px; margin: 0; }   /* margin — 전역 label { margin: 20px 0 8px } */
+    .tdm-field > span { font-size: 15px; font-weight: 600; color: var(--text-sub); }
+    /* input.tdm-in — 전역 input[type=text] 규칙(0,1,1)을 이기려면 태그까지 붙여야 한다(§4.18) */
+    .tdm-sheet-box input.tdm-in, .tdm-sheet-box textarea.tdm-in {
+        width: 100%; min-height: 50px; box-sizing: border-box;
+        padding: 12px 16px; border: 0; border-radius: 14px; outline: none;
+        background: var(--chip-neutral); color: var(--text-main);
+        font-family: inherit; font-size: 17px !important; line-height: 1.5; resize: none;
+    }
+    .tdm-sheet-box input.tdm-in:focus, .tdm-sheet-box textarea.tdm-in:focus { box-shadow: inset 0 0 0 2px var(--primary); }
+    .tdm-btns { display: flex; gap: 8px; }
+    .tdm-btns .tdm-btn { flex: 2 1 0; }
+    .tdm-btns .tdm-btn.sub { flex: 1 1 0; }
+    .tdm-acts { display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--chip-neutral); }
+    .tdm-acts button {
+        min-height: 56px; padding: 0 18px; border: 0; background: none; text-align: left;
+        font-family: inherit; font-size: 17px; font-weight: 600; color: var(--text-main); cursor: pointer;
+    }
+    .tdm-acts button + button { border-top: 1px solid var(--surface); }
+    .tdm-acts button.danger { color: var(--danger); }
 }

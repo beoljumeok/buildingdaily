@@ -65,10 +65,18 @@ state.todayPending = null;   // 수정 대기 앵커 — 다음 입력을 교체
 state.todayChoose = null;    // 후보 2건+ 선택 대기 {op, newText}
 state.todayDraftEditIdx = null; // 초안 항목 인라인 편집 중인 인덱스
 
+// 휴대폰 화면 단계(home → write → review → done) — 아래 '휴대폰 화면' 절 참고. 맨 위에 두는 건
+//   renderThread 가 어디서 먼저 불려도 이 값들이 이미 있게 하려고다.
+let mScreen = 'home';
+let mFrom = 0;        // '분류 확인'에 들어온 때의 todayMsgs 길이 — 그 뒤 메시지만 이 화면 몫이다
+let mSheet = null;    // 아래에서 올라오는 창 { type:'draft', idx, kind } | { type:'saved', k }
+let mUndo = null;     // 방금 뺀 초안 { idx, item, timer } — 4초 동안 되돌릴 수 있다
+let mDone = null;     // '저장 완료' 문구 { title, sub }
+
 let anchorSeq = 0;
 const mkAnchor = (o) => { const a = { ...o, k: 'a' + (++anchorSeq) }; state.todayRecent.unshift(a); return a; };
 const findAnchor = (k) => state.todayRecent.find(a => a.k === k);
-const timeLabel = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const timeLabel = (d = new Date()) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 
 // 6a 설비 점검 — 표준 4분야(2026-08-11 소장 인터뷰로 6→4 통합, stdlog.js와 같은 축).
 //   급배수+냉난방 → 기계설비 / 건축·방수 제거. LLM이 준 것만 반영한다(추측 금지).
@@ -181,6 +189,19 @@ function dateLabel(dateStr) {
     const abs = dateKo(dateStr, { weekday: true });
     return rel ? `${rel} · ${abs}` : abs;
 }
+// 설비 점검 칩(정상=회색, 이상=빨강, 미기재=옅은 회색) — 대화 줄과 휴대폰 '분류 확인'이 같이 쓴다
+function inspChips(slots) {
+    return slots.map(f => {
+        const cls = f.status === '이상' ? 'bad' : (f.status === '미기재' ? 'na' : 'ok');
+        const label = f.status === '이상' ? `${f.facility} 이상${f.note ? ' · ' + f.note : ''}` : `${f.facility} ${f.status}`;
+        return html`<span class="tdy6-fchip ${cls}">${label}</span>`;
+    });
+}
+// '10월 2일 금요일' — 오늘 화면 머리(데스크톱)와 휴대폰 홈 카드가 같이 쓴다
+function dayTitle() {
+    const d = new Date(getTodayStr() + 'T00:00:00');
+    return `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
+}
 
 // ── 기록: 챗 렌더 ────────────────────────────────
 function renderThread() {
@@ -246,13 +267,8 @@ function renderThread() {
         // ★날짜별로 한 줄씩(③). 오늘 하나뿐이면 예전 모양 그대로, 지난 날짜가 끼면 줄마다 날짜를 붙인다.
         const dates = Object.keys(state.todayInspection).sort();
         const rows = dates.map(d => {
-            const chips = state.todayInspection[d].map(f => {
-                const cls = f.status === '이상' ? 'bad' : (f.status === '미기재' ? 'na' : 'ok');
-                const label = f.status === '이상' ? `${f.facility} 이상${f.note ? ' · ' + f.note : ''}` : `${f.facility} ${f.status}`;
-                return html`<span class="tdy6-fchip ${cls}">${label}</span>`;
-            });
             const head = dates.length > 1 || d !== getTodayStr() ? html`<div class="tdy6-insp-foot">${dateLabel(d)}</div>` : '';
-            return html`${head}<div class="tdy6-fchips">${chips}</div>`;
+            return html`${head}<div class="tdy6-fchips">${inspChips(state.todayInspection[d])}</div>`;
         });
         parts.push(html`<div class="tdy6-ai tdy6-insp">
             <div class="tdy6-insp-hd">시설물 점검으로 정리했어요</div>
@@ -307,6 +323,8 @@ function renderThread() {
     const cnt = document.getElementById('todayHdCount');
     if (cnt) { const n = state.todayRecent.filter(a => !a.deleted).length; cnt.textContent = n ? `기록 ${n}건` : ''; }
     renderTodayChips(); // 첫 메시지가 들어오는 순간 칩이 사라진다
+    // ★휴대폰 화면도 같은 state 로 그린다. 여기서 던지면 저장 경로의 finally 까지 같이 죽으므로 가둔다.
+    try { renderMobile(); } catch (e) { console.error('휴대폰 화면 그리기 실패:', e); }
 }
 
 // ── 기록: 추출 ───────────────────────────────────
@@ -647,6 +665,7 @@ async function _sendTodayMsg() {
         //   정작 workLogs 에는 정상 저장돼 '업무 기록에는 있는데 오늘 화면엔 없다'가 됐다.
         //   ★PDF 특유의 문제가 아니다 — 사진만 붙여도 같다. PDF 는 변환이 느려 더 오래 멎어 보일 뿐이다.
         //   전체 화면 오버레이 대신 이 화면의 기존 관용구(todayBusy 말풍선)를 쓴다 — 전송 버튼도 같이 잠긴다.
+        mobileSent();
         state.todayBusy = true;
         state.todayBusyMsg = '사진을 올리는 중';
         renderThread();
@@ -686,6 +705,7 @@ async function _sendTodayMsg() {
     if (state.todayPending) {
         const a = state.todayPending;
         state.todayPending = null;
+        mobileSent();
         if (/^(아니|취소|됐어|그만|냅둬|놔둬|말아|안\s*할|하지\s*마|그냥\s*둬)/.test(text)) {
             state.todayMsgs.push({ role: 'ai', content: '수정을 취소했어요.' });
             renderThread();
@@ -704,6 +724,8 @@ async function _sendTodayMsg() {
     // 자동 확정 결과는 방금 친 말 '위'로 — 안 그러면 새 입력 아래에 이전 건 저장 결과가 붙어 순서가 밀린다
     if (state.todayMsgs.at(-1)?.role === 'saved') state.todayMsgs.splice(-1, 0, state.todayMsgs.pop());
 
+    // ★자동 확정 '뒤'에 부른다 — 앞에서 부르면 그 저장 결과를 이번 분류의 저장으로 읽어 '완료'로 넘어간다
+    mobileSent();
     state.todayBusy = true;
     renderThread(); // ★초안은 여기서 안 버림 — 명령이면 기존 초안 유지 (실사용 초안유실 사고 방지)
 
@@ -900,7 +922,7 @@ async function addComplaint(d) {
     // 문서 ID를 앵커로 남긴다 — "아까 507호 거 지워" 참조해소용
     // ★inputId 도 같이 들고 다닌다 — '구분 바꾸기'로 옮겨도 같은 입력에서 나왔다는 사슬이 안 끊긴다.
     //   업무일지를 지울 때 "같은 입력의 민원도 지울까요"를 묻는 근거가 이 값이다(worklog.js).
-    return mkAnchor({ kind: '민원', id: made.id, line: content, category: d.category, date: d.date, status: '처리중', inputId: d.inputId || null });
+    return mkAnchor({ kind: '민원', id: made.id, line: content, category: d.category, date: d.date, status: '처리중', inputId: d.inputId || null, at: timeLabel() });
 
 }
 
@@ -1062,7 +1084,7 @@ async function doSaveCore() {
                 // 폴백 저장 등으로 한 draft가 여러 줄일 수 있음 — 실제 저장 줄 단위로 앵커
                 // (통짜 앵커면 findLogLine이 못 찾아 수정/삭제 버튼이 죽는다)
                 for (const it of items) for (const line of it.line.split('\n').filter(s => s.trim())) {
-                    savedAnchors.push(mkAnchor({ kind: '일지', logDate: date, line, category: it.category, date, inputId: (it.src && it.src.inputId) || null }));
+                    savedAnchors.push(mkAnchor({ kind: '일지', logDate: date, line, category: it.category, date, inputId: (it.src && it.src.inputId) || null, at: timeLabel() }));
                 }
             }
 
@@ -1101,7 +1123,8 @@ async function doSaveCore() {
             }
             state.todayInspection = null;
             entryDone('today', savedAnchors.length);   // 첫 타이핑 → 저장 완료까지 실제 걸린 시간
-            state.todayMsgs.push({ role: 'saved', head: `${msg} 저장했어요.`, keys: savedAnchors.map(a => a.k) });
+            // counts — 휴대폰 '저장 완료' 화면이 읽는다(문구를 다시 파싱하지 않으려고)
+            state.todayMsgs.push({ role: 'saved', head: `${msg} 저장했어요.`, keys: savedAnchors.map(a => a.k), counts: { log: nLog, comp: nComp, photo: nPhoto } });
             uiToast('저장되었습니다.');
             refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신(실패해도 저장은 이미 끝남)
         } catch (e) {
@@ -1762,15 +1785,17 @@ async function restoreTodayThread() {
     const keys = [];
     if (!logSnap.empty) {
         const meta = logSnap.docs[0].data().meta;
-        const byLine = new Map((Array.isArray(meta) ? meta : []).map(m => [m.line, m.cat || '']));
+        const byLine = new Map((Array.isArray(meta) ? meta : []).map(m => [m && m.line, m || {}]));
         for (const line of String(logSnap.docs[0].data().content || '').split('\n').map(s => s.trim()).filter(Boolean)) {
-            keys.push(mkAnchor({ kind: '일지', logDate: date, line, category: byLine.get(line) || '', date }).k);
+            const m = byLine.get(line) || {};
+            keys.push(mkAnchor({ kind: '일지', logDate: date, line, category: m.cat || '', date, at: m.at || '' }).k);
         }
     }
     compSnap.forEach(doc => {
         const c = doc.data();
+        const ts = c.createdAt && typeof c.createdAt.toDate === 'function' ? c.createdAt.toDate() : null;
         keys.push(mkAnchor({ kind: '민원', id: doc.id, line: c.content || c.title || '',
-                             category: c.category || '', date, status: c.status || '처리중' }).k);
+                             category: c.category || '', date, status: c.status || '처리중', at: ts ? timeLabel(ts) : '' }).k);
     });
     if (!keys.length) return;
     state.todayMsgs.push({ role: 'saved', head: '오늘 적어 두신 것이에요.', keys });
@@ -1782,15 +1807,312 @@ export function onTodayTabEnter() {
     // (Gen2 는 유휴 뒤 첫 호출에서 컨테이너를 새로 띄우느라 수십 초가 든다 — 2026-08-26 신고)
     warmGemini();
     const hd = document.getElementById('todayHdDate');
-    if (hd) {
-        const d = new Date(getTodayStr() + 'T00:00:00');
-        hd.textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
-    }
+    if (hd) hd.textContent = dayTitle();
+    // 휴대폰: 다녀오면 '저장 완료'·빈 '분류 확인'에 머물지 않고 홈으로(초안이나 진행 중인 일이 있으면 그대로 둔다)
+    if (mScreen === 'done' || (mScreen === 'review' && !state.todayDrafts.length && !state.todayBusy)) mScreen = 'home';
     renderTodayFeed();
     renderThread();
     restoreTodayThread().catch(e => console.error('오늘 기록 불러오기 실패:', e));
     syncElevatorCheckups();
     refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 — '오늘' 탭 진입할 때마다 최신화
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// 휴대폰 화면(≤640px) — 홈 → 적기 → 분류 확인 → 저장 완료 (Claude Design 5a~5c · 2026-10-02)
+// ══════════════════════════════════════════════════════════════════════
+// ★저장·추출·자동 확정은 하나도 새로 만들지 않는다. 위의 state 와 함수(sendTodayMsg · saveTodayDraft ·
+//   fixTodayDraft · 저장한 줄 고치기·지우기 …)를 그대로 부르고, 화면만 넷으로 나눈다.
+//   데스크톱은 .tdm-* 를 CSS 로 숨기므로 data-mscreen 이 바뀌어도 아무 일이 없다.
+// ★화면은 둘이 정한다: 사람이 옮긴 곳(mScreen)과 상태(renderMobile 맨 위) —
+//   ①수정 대기(todayPending)면 적기 ②분류 확인 중 저장이 끝나면 완료.
+// ★시안에서 뺀 것: 건물 ▾·종(기능 없음) · 하위 분류 칩(실제 분류는 16가지라 칩으로는 화면을 덮는다 —
+//   분류는 줄 아래 회색 글자로만 보여 준다) · 질문 답 칸(답을 본문 끝에 붙이는 건 새 규칙이라 내용 칸을
+//   고치게 둔다 — 데스크톱과 같다).
+const isPhone = () => window.matchMedia('(max-width: 640px)').matches;
+// 일지·민원 줄 앞 아이콘 상자는 뺐다(2026-10-02 사용자) — 구분은 묶음 제목('일지 2')·회색 줄 첫 낱말이 말한다
+const tdmChev = html.raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>');
+
+function setMScreen(s) {
+    mScreen = s;
+    if (s === 'review') mFrom = state.todayMsgs.length;
+    if (s !== 'review') clearUndo();
+    closeTodaySheet();
+    // 홈에서 내려가 있던 스크롤이 전체 화면 단계로 따라오지 않게(데스크톱에선 건드리지 않는다)
+    if (isPhone()) { const mc = document.querySelector('.main-content'); if (mc) mc.scrollTop = 0; }
+    renderMobile();
+}
+// _sendTodayMsg 가 처리를 시작하는 자리(사진만 · 수정 대기 · 새 입력)에서 부른다 —
+// 결과(초안·안내·저장)는 '분류 확인'에 뜬다. 데스크톱은 대화 줄이 그 일을 하므로 그대로 둔다.
+function mobileSent() { if (isPhone()) setMScreen('review'); }
+function clearUndo() { if (mUndo) clearTimeout(mUndo.timer); mUndo = null; }
+
+function renderMobile() {
+    const pane = document.getElementById('tabToday');
+    const body = document.getElementById('tdmReviewBody');
+    if (!pane || !body) return;   // 이 화면이 없는 곳(검사 하네스)에선 아무것도 안 한다
+    if (state.todayPending) mScreen = 'write';
+    else if (mScreen === 'review' && !state.todayBusy && !state.todayDrafts.length) {
+        const saved = state.todayMsgs.slice(mFrom).filter(m => m.role === 'saved').pop();
+        if (saved) {
+            const c = saved.counts || {};
+            const n = (c.log || 0) + (c.comp || 0);
+            mDone = { title: n ? `${n}건 저장했어요` : '저장했어요',
+                      sub: [c.log && `일지 ${c.log}건`, c.comp && `민원 ${c.comp}건`, c.photo && `사진 ${c.photo}장`].filter(Boolean).join(', ') };
+            mScreen = 'done';
+        }
+    }
+    pane.dataset.mscreen = mScreen;
+    // 창이 가리키던 것이 사라졌으면(다른 경로로 저장·삭제) 창도 닫는다
+    if (mSheet && (mSheet.type === 'draft' ? !state.todayDrafts[mSheet.idx] : !findAnchor(mSheet.k) || findAnchor(mSheet.k).deleted)) closeTodaySheet();
+
+    // ── 홈 ──
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('tdmSite', (document.getElementById('sbLogoSub')?.textContent || '').trim());
+    set('tdmDate', dayTitle());
+    const typed = (document.getElementById('todayInput')?.value || '').trim();
+    const pill = document.getElementById('tdmPillText');
+    // 적다 말고 닫았으면 그 글을 보여 준다 — 사라진 줄 알고 다시 치지 않게
+    if (pill) { pill.textContent = typed || '눌러서 적기'; pill.classList.toggle('has', !!typed); }
+    const recs = state.todayRecent.filter(a => !a.deleted);
+    set('tdmSavedCount', recs.length ? String(recs.length) : '');
+    const list = document.getElementById('tdmSavedList');
+    if (list) list.innerHTML = recs.length
+        ? html`${recs.map(a => html`<button type="button" class="tdm-row" data-action="openSavedSheet" data-k="${a.k}">
+            <span class="tdm-row-txt"><span class="tdm-row-t">${a.line}</span><span class="tdm-row-m">${savedMeta(a)}</span></span>
+            <span class="tdm-chev">${tdmChev}</span></button>`)}`
+        : html`<div class="tdm-empty">아직 적은 기록이 없어요</div>`;
+
+    // ── 적기 — 수정 대기면 무엇을 고치는지 위에 붙인다 ──
+    const hint = document.getElementById('tdmWriteHint');
+    if (hint) hint.innerHTML = state.todayPending
+        ? html`<div class="tdm-pend"><div class="tdm-pend-t">이 기록을 고치는 중이에요</div>
+            <div class="tdm-pend-l">${state.todayPending.line}</div>
+            <div class="tdm-pend-h">아래 칸을 고친 뒤 [다 적었어요]를 누르면 바뀌어요.</div>
+            <button type="button" class="tdm-link" data-action="cancelTodayPending">고치지 않기</button></div>`
+        : html`한꺼번에 적으면 일지·민원으로 나눠 드려요`;
+
+    if (mScreen === 'review') renderMReview(body);
+    if (mScreen === 'done') { set('tdmDoneTitle', mDone ? mDone.title : ''); set('tdmDoneSub', mDone ? mDone.sub : ''); }
+    syncBackKey();
+}
+
+// ★휴대폰 '뒤로'(안드로이드 뒤로 단추·뒤로 밀기). 적기·확인·완료·아래 창은 다른 페이지처럼 보여 뒤로를
+//   누르기 쉬운데, 그대로 두면 브라우저가 앱을 떠나 입력칸의 글과 저장 전 초안이 같이 사라진다.
+//   그래서 홈을 벗어나 있는 동안 기록 한 칸을 넣어 두고, 뒤로가 오면 앱 안에서 한 단계만 돌아간다.
+// ponytail: 홈으로 돌아올 때 그 칸을 지우지(history.back) 않는다 — 비동기라 곧이어 넣는 칸을 대신 지우는
+//   경합이 생긴다. 남은 칸은 홈에서 뒤로 한 번이 아무 일 없이 먹는 것으로 끝난다.
+function syncBackKey() {
+    if (!isPhone() || (mScreen === 'home' && !mSheet)) return;
+    if (!(history.state && history.state.tdm)) history.pushState({ tdm: 1 }, '');
+}
+window.addEventListener('popstate', () => {
+    if (!isPhone() || (mScreen === 'home' && !mSheet)) return;
+    if (mSheet) closeTodaySheet();
+    else if (mScreen === 'write') closeTodayWrite();
+    else if (mScreen === 'review') todayReviewBack();   // 처리 중이면 그냥 돌아간다 — 아래에서 칸을 다시 넣는다
+    else todayDoneOk();
+    syncBackKey();
+});
+// 고치기 창을 연 채 앱을 떠나면(카톡으로 넘어가기 등) 쓰던 것부터 초안에 반영한다 — 데스크톱 autoCommitPending 의
+// commitTodayDraftItem 과 같은 자리. ★main.js 의 visibilitychange(자동 확정)보다 **먼저** 돈다:
+//   today.js 가 main.js 보다 먼저 평가되어 이 리스너가 먼저 걸린다. autoCommitPending 안에 넣지 않은 건
+//   그 함수를 잘라 돌리는 검사(check-delete-complaint-sync)가 이 절의 상태를 모르기 때문이다.
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && mSheet && mSheet.type === 'draft') sheetDraftSave();
+});
+
+// 저장한 줄 아래 회색 한 줄 — 오늘이 아닌 날짜로 들어간 것은 날짜부터 말한다(오인식을 잡는 신호)
+function savedMeta(a) {
+    return [a.date && a.date !== getTodayStr() ? dateLabel(a.date) : '', a.kind, a.category,
+        a.kind === '민원' ? (a.status === '완료' ? '완료' : '접수') : '', a.at].filter(Boolean).join(' · ');
+}
+
+function renderMReview(body) {
+    const drafts = state.todayDrafts;
+    const busy = state.todayBusy;
+    const mine = state.todayMsgs.slice(mFrom);
+    const srcOpen = !!body.querySelector('details.tdm-src[open]');   // 다시 그려도 펼쳐 둔 '내가 적은 말'은 그대로
+    const parts = [];
+    if (busy && !drafts.length) {
+        const photo = /사진/.test(state.todayBusyMsg || '');
+        parts.push(html`<div class="tdm-card tdm-wait" role="status">
+            <div class="tdm-big">${photo ? '사진을 올리고 있어요' : '정리하고 있어요'}</div>
+            <div class="tdm-sub">잠시만 기다려 주세요</div>
+            <span class="tdm-skel"></span><span class="tdm-skel" style="width:80%"></span><span class="tdm-skel" style="width:60%"></span></div>`);
+    }
+    // 이번 입력에 대한 안내(고쳤어요 · 찾지 못했어요 · 일부만 저장 …) — 대화 줄의 회색 말풍선 자리
+    for (const m of mine) if (m.role === 'ai') parts.push(html`<div class="tdm-card tdm-note">${m.content}</div>`);
+    const choose = state.todayChoose && mine.find(m => m.role === 'choose' && !m.done);
+    if (choose) {
+        parts.push(html`<div class="tdm-card"><div class="tdm-card-hd">어느 것을 말씀하시는 거예요?</div>
+            ${choose.keys.map(k => findAnchor(k)).filter(a => a && !a.deleted).map(a => html`<button type="button" class="tdm-row" data-action="chooseTodayTarget" data-k="${a.k}">
+                <span class="tdm-row-txt"><span class="tdm-row-t">${a.line}</span><span class="tdm-row-m">${savedMeta(a)}</span></span></button>`)}</div>`);
+    }
+    if (drafts.length) {
+        const n = drafts.length;
+        parts.push(html`<div class="tdm-card">
+            <div class="tdm-big">${n > 1 ? `${n}건으로 나눴어요` : '이렇게 정리했어요'}</div>
+            <div class="tdm-sub">틀린 곳만 눌러서 고쳐 주세요</div>
+            ${state.todayDraftRaw ? html`<details class="tdm-src" ${srcOpen ? html.raw('open') : ''}><summary>내가 적은 말</summary><div>${state.todayDraftRaw}</div></details>` : ''}</div>`);
+        for (const kind of ['일지', '민원']) {
+            const rows = drafts.map((d, i) => [d, i]).filter(([d]) => d.kind === kind);
+            if (!rows.length) continue;
+            parts.push(html`<div class="tdm-card"><div class="tdm-card-hd">${kind} <span class="tdm-n${kind === '민원' ? ' c' : ''}">${rows.length}</span></div>
+                ${rows.map(([d, i]) => {
+                    // 오늘이 아닌 날짜는 진하게 앞에 — '어제'로 잘못 알아들은 것을 여기서 잡는다(dateLabel 주석)
+                    const past = diffFromToday(d.date) !== 0;
+                    const rest = [d.category, d.location].filter(Boolean).join(' · ');
+                    return html`<button type="button" class="tdm-row" data-action="openDraftSheet" data-idx="${i}">
+                        <span class="tdm-row-txt">
+                            <span class="tdm-row-t">${d.summary}</span>
+                            <span class="tdm-row-m">${past ? html`<b class="tdm-past">${dateLabel(d.date)}</b>${rest ? ' · ' : ''}` : ''}${rest}</span>
+                            ${d.ask ? html`<span class="tdm-row-q">${d.ask}</span>` : ''}
+                            ${d.dup && kind === '민원' ? html`<span class="tdm-row-w">같은 내용의 민원이 이미 접수돼 있어요</span>` : ''}
+                        </span>
+                        <span class="tdm-chev">${tdmChev}</span></button>`;
+                })}</div>`);
+        }
+    }
+    if (state.todayInspection) {
+        const dates = Object.keys(state.todayInspection).sort();
+        parts.push(html`<div class="tdm-card"><div class="tdm-card-hd">시설물 점검</div>
+            ${dates.map(d => html`${dates.length > 1 || d !== getTodayStr() ? html`<div class="tdm-sub">${dateLabel(d)}</div>` : ''}<div class="tdy6-fchips">${inspChips(state.todayInspection[d])}</div>`)}
+            <div class="tdm-sub tdm-insp-foot">말하지 않은 설비는 '미기재'로 남겨요</div></div>`);
+    }
+    body.innerHTML = html`${parts}`;
+
+    const back = document.getElementById('tdmReviewBack');
+    if (back) back.disabled = busy;
+    const foot = document.getElementById('tdmReviewFoot');
+    if (!foot) return;
+    const undo = mUndo ? html`<div class="tdm-undo" role="status"><span>1건을 뺐어요</span><button type="button" data-action="undoDraftRemove">되돌리기</button></div>` : '';
+    foot.innerHTML = drafts.length
+        ? html`${undo}<button type="button" class="tdm-btn" data-action="saveTodayDraft" ${busy ? html.raw('disabled') : ''}>${busy ? '저장하는 중…' : `${drafts.length}건 저장하기`}</button>`
+        : busy ? '' : html`<button type="button" class="tdm-btn" data-action="todayDoneOk">확인</button>`;
+}
+
+// ── 화면 옮기기 ──
+export function openTodayWrite() {
+    setMScreen('write');
+    // 누른 그 손길 안에서 포커스해야 휴대폰 자판이 올라온다(사파리는 비동기 포커스를 무시한다)
+    const t = document.getElementById('todayInput');
+    if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+}
+export function openTodayVoice() {
+    setMScreen('write');
+    if (!micRec && !micBusy) toggleTodayMic();   // 누른 손길 안에서 — 마이크 허락·소리 재기가 이걸 요구한다
+}
+export function closeTodayWrite() {
+    if (micRec) micRec.stop();   // 마이크를 놓는다. 받아 적은 글은 입력칸에 남는다
+    if (state.todayPending) cancelTodayPending();
+    setMScreen('home');
+}
+// ← : 다시 적기. 초안이 있으면 '고치기'와 같다 — 원문을 입력칸에 되돌리고 초안은 다시 나눈다.
+export function todayReviewBack() {
+    if (state.todayBusy) return;
+    if (state.todayDrafts.length) fixTodayDraft();
+    setMScreen('write');
+}
+export function todayDoneOk() { setMScreen('home'); }
+
+// ── 아래에서 올라오는 창 ──
+function showSheet(markup) {
+    const sh = document.getElementById('tdmSheet');
+    if (!sh) return;
+    sh.innerHTML = markup;
+    sh.hidden = false;
+    sh.querySelector('.tdm-sheet-box')?.focus();
+    syncBackKey();
+}
+export function closeTodaySheet() {
+    mSheet = null;
+    const sh = document.getElementById('tdmSheet');
+    if (sh && !sh.hidden) { sh.hidden = true; sh.innerHTML = ''; }
+}
+const sheetBg = () => html`<div class="tdm-sheet-bg" data-action="closeTodaySheet"></div>`;
+
+export function openDraftSheet(el) {
+    const i = Number(el.dataset.idx);
+    const d = state.todayDrafts[i];
+    if (!d || state.todayBusy) return;
+    mSheet = { type: 'draft', idx: i, kind: d.kind };
+    showSheet(html`${sheetBg()}<div class="tdm-sheet-box" role="dialog" aria-modal="true" aria-label="기록 고치기" tabindex="-1">
+        <div class="tdm-sheet-hd">기록 고치기</div>
+        <div class="tdm-seg" role="group" aria-label="구분">${['일지', '민원'].map(k => html`<button type="button" class="${k === d.kind ? 'on' : ''}" aria-pressed="${k === d.kind ? 'true' : 'false'}" data-action="sheetDraftKind" data-kind="${k}">${k}</button>`)}</div>
+        <div class="tdm-sub">${dateLabel(d.date)}${d.category ? ' · ' + d.category : ''}</div>
+        ${d.ask ? html`<div class="tdm-row-q">${d.ask}</div>` : ''}
+        <label class="tdm-field"><span>위치</span><input type="text" class="tdm-in" id="tdmSheetLoc" maxlength="40" placeholder="예) 509호" value="${d.location}"></label>
+        <label class="tdm-field"><span>내용</span><textarea class="tdm-in" id="tdmSheetText" rows="3" maxlength="300">${d.summary}</textarea></label>
+        <div class="tdm-btns">
+            ${state.todayDrafts.length > 1 ? html`<button type="button" class="tdm-btn sub" data-action="sheetDraftRemove">빼기</button>` : ''}
+            <button type="button" class="tdm-btn" data-action="sheetDraftSave">확인</button>
+        </div></div>`);
+}
+// 구분 단추는 창을 다시 그리지 않는다 — 다시 그리면 위치·내용 칸에 쓰던 글이 날아간다
+export function sheetDraftKind(el) {
+    if (!mSheet || mSheet.type !== 'draft') return;
+    mSheet.kind = el.dataset.kind === '민원' ? '민원' : '일지';
+    document.querySelectorAll('#tdmSheet .tdm-seg button').forEach(b => {
+        const on = b.dataset.kind === mSheet.kind;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+    });
+}
+export function sheetDraftSave() {
+    const d = mSheet && mSheet.type === 'draft' ? state.todayDrafts[mSheet.idx] : null;
+    if (!d) { closeTodaySheet(); return; }
+    const loc = String(document.getElementById('tdmSheetLoc')?.value || '').trim().slice(0, 40);
+    const sum = String(document.getElementById('tdmSheetText')?.value || '').trim().slice(0, 300);
+    const changed = (sum && sum !== d.summary) || loc !== d.location || mSheet.kind !== d.kind;
+    if (sum && sum !== d.summary) d.ask = '';   // 고쳐 썼으면 확인 질문은 답한 것으로 본다(화면 안내일 뿐 저장 안 됨)
+    if (sum) d.summary = sum;                   // 비우면 원래 내용 유지 — commitTodayDraftItem 과 같은 규칙
+    d.location = loc;
+    d.kind = mSheet.kind;
+    // 바뀌었으면 '이미 접수된 민원' 표시는 낡은 사실이다 — 저장 직전에 다시 확인한다(saveTodayDraft)
+    if (changed) d.dup = false;
+    closeTodaySheet();
+    renderThread();
+}
+// 빼기 — 한 건뿐이면 단추가 없다(데스크톱 ✕ 와 같은 규칙: 다 빼려면 ← 로 돌아가 다시 적는다)
+export function sheetDraftRemove() {
+    const i = mSheet ? mSheet.idx : -1;
+    const item = state.todayDrafts[i];
+    if (!item || state.todayDrafts.length < 2 || state.todayBusy) return;
+    state.todayDrafts.splice(i, 1);
+    state.todayDraftEditIdx = null;
+    clearUndo();
+    mUndo = { idx: i, item, timer: setTimeout(() => { mUndo = null; renderMobile(); }, 4000) };
+    closeTodaySheet();
+    renderThread();
+}
+export function undoDraftRemove() {
+    if (!mUndo || state.todayBusy) return;
+    state.todayDrafts.splice(Math.min(mUndo.idx, state.todayDrafts.length), 0, mUndo.item);
+    clearUndo();
+    renderThread();
+}
+
+// 홈 '오늘 적은 기록' 한 줄 → 할 수 있는 일. 동작은 전부 대화 줄의 단추와 같은 함수다
+export function openSavedSheet(el) {
+    const a = findAnchor(el.dataset.k);
+    if (!a || a.deleted) return;
+    mSheet = { type: 'saved', k: a.k };
+    const act = (op, label, cls = '') => html`<button type="button" class="${cls}" data-action="todaySavedAct" data-op="${op}" data-k="${a.k}">${label}</button>`;
+    showSheet(html`${sheetBg()}<div class="tdm-sheet-box" role="dialog" aria-modal="true" aria-label="적은 기록" tabindex="-1">
+        <div class="tdm-sheet-line">${a.line}</div>
+        <div class="tdm-sub">${savedMeta(a)}</div>
+        <div class="tdm-acts">
+            ${act('edit', '고치기')}
+            ${act('kind', a.kind === '민원' ? '일지로 바꾸기' : '민원으로 바꾸기')}
+            ${a.kind === '민원' ? act('status', a.status === '완료' ? '접수로 되돌리기' : '완료 표시') : ''}
+            ${act('delete', '지우기', 'danger')}
+        </div>
+        <button type="button" class="tdm-btn sub" data-action="closeTodaySheet">닫기</button></div>`);
+}
+export function todaySavedAct(el) {
+    closeTodaySheet();
+    const fn = { edit: editSavedItem, kind: switchSavedKind, status: toggleComplaintStatus, delete: deleteSavedItem }[el.dataset.op];
+    if (fn) fn(el);
 }
 
 // ── 입력창 ──
@@ -1816,6 +2138,8 @@ if (_todayInput) {
     _todayInput.addEventListener('input', autoGrow);
     // 첫 글자를 친 순간이 '기록 시작'. 저장 완료까지의 실시간을 잰다(AI 대기 포함 — 그게 실제 체감이다)
     _todayInput.addEventListener('input', () => entryStart('today'));
+    // 휴대폰 홈 카드는 입력칸의 글을 보여 준다 — 닫은 뒤에 받아쓰기가 끝나 글이 붙는 경우도 여기서 따라온다
+    _todayInput.addEventListener('input', () => { if (mScreen === 'home') renderMobile(); });
 }
 
 // ── 말로 적기 (마이크 버튼) ─────────────────────────────
@@ -1970,3 +2294,5 @@ async function transcribe(blob, ms) {
 }
 const _micBtn = document.getElementById('todayMicBtn');
 if (_micBtn && micOk()) { _micBtn.hidden = false; micUi('off'); }
+const _pillMic = document.getElementById('tdmPillMic');   // 휴대폰 홈 카드의 마이크 — 같은 조건으로만 보인다
+if (_pillMic && micOk()) _pillMic.hidden = false;
