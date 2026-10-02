@@ -4873,7 +4873,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 input.lp-user-input {
     margin-top: 14px;
     border-radius: var(--ds-radius-lg);   /* .lp-pw-input 과 같은 모양 */
-    background: #F8FAFC;                  /* 편집 대상이 아니라는 신호 */
+    background: var(--bg);                /* 편집 대상이 아니라는 신호 */
     color: var(--text-muted);
     font-weight: 600;
     cursor: default;
