@@ -126,7 +126,7 @@ const CALLBACK_CAP_MS = 5000;   // 콜백 POST 자체의 천장(2회 시도 = �
 //     docs/측정_CloudRun_응답후실행_20260827.md 에서 60초까지만 확인됐다. 그 너머는
 //     모르고, 카카오 callbackUrl 수명(보수적으로 1분)을 넘기면 답장도 못 간다.
 //   ★이 값은 예산이 아니라 **백스톱**이다. 실제 제어는 단계별 천장(CALLBACK_CAP_MS ·
-//     PHOTO_DL_CAP_MS)과 '텍스트 먼저 저장하는 순서'가 한다.
+//     PHOTO_DL_CAP_MS · PHOTO_BATCH_CAP_MS)과 '텍스트 먼저 저장하는 순서'가 한다.
 //     여기에 닿았다면 그건 타임아웃 문제가 아니라 설계 문제다.
 //   ★옵션 객체와 `onRequest(` 사이에 주석을 끼우지 말 것 — 검사 정규식이
 //     `onRequest\(\s*\{` 로 잡아서 값을 못 찾고 "검사가 낡았다"로 빨개진다(실제로 걸렸다).
@@ -350,6 +350,9 @@ const PHOTO_SIG = ["credential", "expires", "signature"];   // 서명 URL 임을
 const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 const PHOTO_MAX_COUNT = 10;                 // 플러그인 상한과 같다
 const PHOTO_DL_CAP_MS = 20000;              // 한 장당 다운로드 천장
+// 한 번에 받은 사진 **전체**의 천장(받기+올리기). 예산: 이것 + 콜백 최악 10초(CALLBACK_CAP_MS×2)
+//   + 앞 단계 여유 < timeoutSeconds(60)·callbackUrl 수명(1분). check-photo-save 가 이 산술을 잰다.
+const PHOTO_BATCH_CAP_MS = 35000;
 
 // 사진 URL 인가. ★확장자로 거르지 않는다 — png·jpg 가 섞여 나오고 gif·heic 도 가능하다.
 //   실제 타입은 받을 때 `content-type` 으로 본다.
@@ -486,14 +489,22 @@ async function storePhoto(aptId, buf, kind, log) {
 //   사진은 줄이 아니라 하루 단위(`workPhotos`)이고, 설명은 뒤따르는 글이 평소처럼 한 줄로 남는다.
 //   ★앱에서 사진을 **읽는** 곳은 전부 `workLogs.workPhotos` 다(업무기록·표준일지·월별보고서·엑셀).
 //   ★실패한 장은 답장으로 알린다 — 본문에 '받지 못함' 줄을 남기지 않는다.
+// ★병렬 + 전체 천장 (2026-10-03). 순차였을 땐 장당 20초 × 10장 = 200초라 timeoutSeconds(60)를 넘을 수 있었다.
+//   그런데 workPhotos 는 **끝에서 한 번** 쓰므로, 루프 중간에 인스턴스가 죽으면 이미 올린 장까지 전부 화면에 안 붙고
+//   답장도 안 간다. 그래서 다 같이 받고, 천장에 걸린 장은 '받지 못함'으로 치고 받은 것만 붙인 뒤 답한다.
+//   ponytail: 천장에 걸린 장의 업로드가 뒤늦게 끝나면 Storage 에 고아 파일이 남는다(용량만 차지, 화면엔 안 뜸).
+//     문제가 되면 AbortSignal 을 storePhoto 까지 넘길 것.
 async function savePhotos(db, aptId, day, photos) {
-  const saved = [];
-  for (const u of photos) {
+  const one = async (u) => {
     const got = await fetchPhoto(u, logger);
     const url = got ? await storePhoto(aptId, got.buf, got, logger) : null;
-    if (url) saved.push(url);
     logger.info("kakao_photo_saved", { aptId, ok: !!url, bytes: got ? got.bytes : 0, type: got ? got.type : null, ext: got ? got.ext : null });
-  }
+    return url;
+  };
+  // unref — 다 일찍 끝났을 때 남은 타이머가 프로세스를 붙잡지 않게
+  const late = new Promise((r) => setTimeout(r, PHOTO_BATCH_CAP_MS, null).unref());
+  const saved = (await Promise.all(photos.map((u) => Promise.race([one(u), late])))).filter(Boolean);
+  if (saved.length < photos.length) logger.error("kakao_photo_partial", { aptId, ok: saved.length, total: photos.length });
   const ok = saved.length;
   if (ok) await appendWorkPhotos(db, aptId, day, saved);
   if (!ok) return "사진을 저장하지 못했습니다. 다시 보내주세요.";

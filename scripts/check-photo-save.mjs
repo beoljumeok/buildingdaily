@@ -113,7 +113,7 @@ async function main() {
             file: (name) => ({ async save(buf, o) { stored.push({ name, bytes: buf.length, type: o?.contentType }); } }),
         }),
     });
-    const build = (fetchImpl) => new Function(
+    const build = (fetchImpl, section = photoSection) => new Function(
         'logger', 'FieldValue', 'SCHEMA', 'DAILY_LINE_LIMIT', 'MAX_UTTERANCE',
         'getStorage', 'randomUUID', 'fetch', 'Buffer',
         `const kstDay = () => '2026-09-07';   // 날짜를 고정한다 — 자정 경계에 검사가 흔들리지 않게
@@ -121,7 +121,7 @@ async function main() {
          ${grab('openPendingRecord')}
          ${grab('handleUtterance')}
          ${grab('safeHandle')}
-         ${photoSection}
+         ${section}
          return { handleUtterance, safeHandle, isPhotoUrl, extractPhotoUrls, urlList, fetchPhoto,
                   storePhoto, savePhotos, sniffImage, PHOTO_MAX_BYTES, PHOTO_HOSTS };`
     )({ info() { }, error() { } }, { serverTimestamp: () => 'TS' }, 'v0.3',
@@ -291,9 +291,50 @@ async function main() {
     assert.ok(stored[0].name.endsWith('.jpg'), `★Storage 파일명이 바이트 판정과 다르다: ${stored[0].name}`);
     assert.strictEqual(stored[0].type, 'image/jpeg', `★Storage contentType 이 바이트 판정과 다르다: ${stored[0].type}`);
 
+    // ── ⑬ ★여러 장은 같이 받고, 전체 천장 안에 답한다 (2026-10-03) ──────
+    //   순차였을 땐 장당 20초 × 10장 = 200초로 60초를 넘었다. workPhotos 는 끝에서 한 번 쓰므로
+    //   그때 인스턴스가 죽으면 이미 올린 장까지 전부 화면에 안 붙고 답장도 안 간다.
+    // ⑬-a 예산 산술 — 사진 천장 + 콜백 최악(2회) + 앞 단계 여유가 60초(콜백 URL 수명) 안
+    const capMs = Number(/PHOTO_BATCH_CAP_MS = (\d+)/.exec(src)?.[1]);
+    const cbMs = Number(/CALLBACK_CAP_MS = (\d+)/.exec(src)?.[1]);
+    const toutS = Number(/kakaoSkill = onRequest\(\s*\{[^}]*timeoutSeconds: (\d+)/.exec(src)?.[1]);
+    assert.ok(capMs && cbMs && toutS, '사진 예산 상수를 못 찾았다 — 검사가 낡았다');
+    assert.ok(capMs + cbMs * 2 + 5000 <= Math.min(toutS * 1000, 60000),
+        `★사진 천장 ${capMs} + 콜백 ${cbMs * 2} + 여유 5000 이 60초(timeoutSeconds·콜백 URL 수명)를 넘는다`);
+    // ⑬-b 동시에 받는가 — 한 장씩이면 장당 천장 × 장수가 된다
+    let inFlight = 0, peak = 0;
+    const PAR = build(async () => {
+        inFlight++; peak = Math.max(peak, inFlight);
+        await new Promise((r) => setTimeout(r, 50));
+        inFlight--; return body();
+    });
+    const db5 = makeDb();
+    await db5.collection('kakaoLinks').doc('U6').set({ aptId: 'demo-apt' });
+    await PAR.safeHandle(db5, 'U6', '', [TALK, SECURE, TALK]);
+    assert.ok(peak > 1, `★여러 장을 한 장씩 받는다(동시 ${peak}장) — 장당 천장 × 장수로 60초를 넘는다`);
+    // ⑬-c 한 장이 멎어도 천장에서 끊고, 받은 장은 붙이고, 못 받은 장을 알린다
+    const shortCap = photoSection.replace(/PHOTO_BATCH_CAP_MS = \d+/, 'PHOTO_BATCH_CAP_MS = 300');
+    assert.notStrictEqual(shortCap, photoSection, 'PHOTO_BATCH_CAP_MS 를 못 바꿨다 — 검사가 낡았다');
+    let nth = 0;
+    const HANG = build(async () => (++nth === 1 ? new Promise(() => { }) : body()), shortCap);
+    const db6 = makeDb();
+    await db6.collection('kakaoLinks').doc('U7').set({ aptId: 'demo-apt' });
+    let guard;   // ★unref 하지 않는다 — 멎은 약속은 이벤트 루프를 안 붙잡아서, unref 면 검사가 조용히 exit 0 으로 끝난다
+    const hungSaid = await Promise.race([
+        HANG.safeHandle(db6, 'U7', '', [TALK, SECURE]),
+        new Promise((r) => { guard = setTimeout(r, 3000, 'HUNG'); }),
+    ]);
+    clearTimeout(guard);
+    assert.notStrictEqual(hungSaid, 'HUNG', '★한 장이 멎으면 전체가 멎는다 — 천장이 없어 답장(콜백)이 안 나간다');
+    assert.ok(/사진 1장 받았어요/.test(hungSaid) && /1장은 받지 못했어요/.test(hungSaid),
+        `★멎은 장을 빼고 받은 장만 알려야 한다: ${hungSaid}`);
+    const wl6 = [...db6.docs.entries()].find(([k]) => k.includes('/workLogs/'))?.[1];
+    assert.strictEqual(wl6?.workPhotos?.length, 1, '★멎은 장 때문에 받은 장까지 일지에 안 붙는다');
+
     console.log('check-photo-save OK — 배선 4종 · 직접첨부 감지 · 허용목록 9종 차단 · 서명URL 미저장 ·'
         + ' apt 격리 · 본문·records 무기록 · 첫입력 사진 문서생성 · workPhotos 누적 ·'
-        + ' 실패 알림 · 글=분류 전 기록 · 저장 실패 시 거짓 성공 없음 · 상한 2겹 · 매직바이트 4종+거짓헤더+미상');
+        + ' 실패 알림 · 글=분류 전 기록 · 저장 실패 시 거짓 성공 없음 · 상한 2겹 · 매직바이트 4종+거짓헤더+미상 ·'
+        + ' 여러 장 동시·전체 천장·60초 예산');
 }
 
 main().catch((e) => { console.error(e.message); process.exitCode = 1; });
