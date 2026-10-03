@@ -250,6 +250,48 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
     await postCallback('https://x', 'y', async () => { n++; return { ok: false, status: 500 }; });
     assert.strictEqual(n, 2,
         `★재시도가 1회가 아니다(호출 ${n}회) — URL 이 1분·1회용이라 그 이상은 의미가 없다`);
+
+    // ── ★재시도 '예산'과 함수 상한의 관계 — 2026-10-02 측정으로 확인하고 못 박는다 ──
+    //   실측(멎은 서버 + 진짜 fetch · CALLBACK_CAP_MS 원본값): 합계 10,035ms · 시도당 5,018ms.
+    //   **시도마다 천장을 새로 쓴다** → 최악은 CALLBACK_CAP_MS × 2 다.
+    //   그리고 그 위에 safeHandle 이 **더해진다**(핸들러 꼬리를 원문째 돌려 측정:
+    //   800ms + 400ms = 1,211ms. 겹치지 않는다). 텍스트 경로 최악 ≈ 5초(§4.20 표) + 10초
+    //   = 약 15초 < 60초 → **지금은 문제가 아니다.** 그래서 코드를 안 고쳤다.
+    //   ★그 '문제 아님'이 서 있는 다리는 **timeoutSeconds 가 60이라는 것 하나**다.
+    //     10초로 되돌리면 그 순간 §4.20 이 말하는 최악의 실패 모양이 된다 —
+    //     **저장은 되는데 답장만 안 가고 에러도 안 난다.** 그래서 산술과 동작을 따로 잰다.
+
+    // 가) 산술 — 둘 다 원문에서 읽는다. 한쪽만 바뀌어도 빨개진다
+    const cap = /const CALLBACK_CAP_MS = (\d+)/.exec(src);
+    const tmo = /exports\.kakaoSkill = onRequest\(\s*\{[^}]*timeoutSeconds:\s*(\d+)/.exec(src);
+    assert.ok(cap && tmo, 'CALLBACK_CAP_MS · timeoutSeconds 를 못 찾았다 — 검사가 낡았다');
+    assert.ok(Number(cap[1]) * 2 < Number(tmo[1]) * 1000,
+        `★콜백 재시도 최악(${cap[1]}ms × 2)이 함수 상한(${tmo[1]}s)을 넘는다 — 인스턴스가 먼저 죽어\n`
+        + '  저장은 됐는데 답장만 안 간다. safeHandle 몫(실측 약 5초)이 여기에 더 얹힌다');
+
+    // 나) 동작 — 첫 시도가 성공하면 두 번째를 **부르지 않는다**.
+    //   ★위의 ok:true 검사는 반환값만 본다 — `return true` 를 빼도 통과한다. 호출 횟수를 센다.
+    //     1회용 URL 이라 두 번 보내면 말풍선이 둘이 되거나 두 번째가 그냥 버려진다.
+    let okN = 0;
+    await postCallback('https://x', 'y', async () => { okN++; return { ok: true }; });
+    assert.strictEqual(okN, 1, `★첫 시도가 성공했는데 또 보낸다(${okN}회)`);
+
+    // 다) 동작 — 합계가 **시도당 천장 × 2** 로 끝난다.
+    //   천장 하나를 두 시도가 나눠 쓰면 1배, 신호를 안 걸면 무한 — 둘 다 여기서 갈린다.
+    //   ★천장을 크게 주입해 잰다: 위의 50ms 로는 1배와 2배가 노이즈에 묻힌다.
+    const slow = new Function('logger', 'reply', 'CALLBACK_CAP_MS',
+        `${cutFn('postCallback')}\nreturn postCallback;`)({ error: () => { } }, (t) => ({ t }), 200);
+    const t0 = Date.now();
+    await slow('https://x', 'y', (_u, o) => new Promise((_, rej) => {
+        // ★AbortSignal.timeout 의 타이머는 unref 다 — 루프를 붙잡을 걸 하나 걸어 둔다.
+        //   없으면 abort 가 오기 전에 node 가 그냥 끝나 **출력도 없이 exit 0** 이 된다
+        const keep = setTimeout(() => rej(new Error('안 끊긴다')), 3000);
+        o.signal.addEventListener('abort', () => { clearTimeout(keep); rej(new Error('aborted')); }, { once: true });
+    }));
+    const spent = Date.now() - t0;
+    assert.ok(spent > 200 * 1.5 && spent < 200 * 2 + 400,
+        `★멎은 서버 합계가 시도당 천장(200ms) × 2 를 벗어난다(${spent}ms) — `
+        + '1배면 천장 하나를 나눠 쓰는 것이고, 크게 넘으면 천장이 안 걸린 것이다');
 }
 
 console.log('check-kakao OK — 배선 · 신원확인 선행 · AI 미호출(5초) · 응답형식 · 1회용 코드 · 상한 · 동일 스키마 · 분류 전 기록(앱과 같은 모양·앱이 집음·실패 전달) · 콜백 구조');
