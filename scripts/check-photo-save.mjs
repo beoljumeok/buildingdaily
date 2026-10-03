@@ -3,9 +3,9 @@
 // 왜 필요한가: 사진 경로는 **네 가지를 동시에 만족**해야 한다.
 //   ① 보안 — 카카오 서명 URL(3년짜리)이 Firestore 어디에도 남으면 안 되고,
 //      허용목록 밖 호스트를 대신 불러 주면 안 된다(이 주소는 서명이 없어 body 가 공격자 제어다).
-//   ② 정합성 — workLogs 줄과 records.text 가 같아야 verify-p0 가 짝을 찾는다.
-//      줄이 비면 원본 단위가 안 생겨 고아가 된다.
-//   ③ 묶음 — 사진들과 뒤따르는 글이 같은 inputId 여야 화면에서 하나로 보인다.
+//   ② 본문 — 사진은 `workPhotos` 에만 붙는다. 일지 본문·records 에 '사진 1장' 같은 줄을
+//      쓰지 않는다(앱 flushTodayPhotos 와 같다). 그 줄이 소장 일지에 찍힌다는 지적(2026-10-02).
+//   ③ 호환 — 앱 화면이 읽는 `workPhotos` 에 앱과 같은 모양으로, 남의 사진을 덮지 않고 쌓인다.
 //   ④ 타입 — 파일 종류는 CDN 헤더가 아니라 **바이트**로 정해야 한다.
 //
 // ★'값이 있다'가 아니라 **동작을 잰다**(§8-4). 원문에서 함수를 잘라 가짜 Firestore·가짜 fetch 로
@@ -33,13 +33,13 @@ const photoSection = (() => {
 })();
 
 // ── 가짜 Firestore — 경로별 문서를 그대로 받아 적는다 ──────────────
-function makeDb() {
+function makeDb(failOn = null) {   // failOn: 이 정규식에 맞는 경로에 쓰면 터진다
     const docs = new Map();                       // path → data
     const mk = (path) => ({
         id: path.split('/').pop(),
         collection: (c) => col(`${path}/${c}`),
         async get() { return { exists: docs.has(path), data: () => docs.get(path) }; },
-        async set(d, o) { docs.set(path, o && o.merge ? { ...(docs.get(path) || {}), ...d } : d); },
+        async set(d, o) { if (failOn && failOn.test(path)) throw new Error('boom'); docs.set(path, o && o.merge ? { ...(docs.get(path) || {}), ...d } : d); },
         async update(d) { docs.set(path, { ...(docs.get(path) || {}), ...d }); },
         async delete() { docs.delete(path); },
     });
@@ -89,8 +89,8 @@ const nolog = { info() { }, error() { } };
 
 async function main() {
     // ── 정적 ① 원문 자리 ──────────────────────────────────────────
-    const ar = code.slice(code.indexOf('async function appendRecords'));
-    assert.ok(/rawText: line/.test(ar), 'recordRaw 가 line 이 아닌 것을 원문으로 쓴다 — 검사가 낡았다');
+    const ar = code.slice(code.indexOf('async function openPendingRecord'));
+    assert.ok(/rawText: text/.test(ar), 'recordRaw 가 받은 글이 아닌 것을 원문으로 쓴다 — 검사가 낡았다');
 
     // ── 정적 ② ★배선 — 핸들러가 넘긴 photos 가 handleUtterance 까지 흘러야 한다
     //   CRLF 를 모르는 치환이 조용히 no-op 되어 이 고리가 끊긴 채 배포된 적이 있다(2026-09-07).
@@ -114,21 +114,17 @@ async function main() {
         }),
     });
     const build = (fetchImpl) => new Function(
-        'logger', 'FieldValue', 'SCHEMA', 'RECORDS_CAP_MS', 'DAILY_LINE_LIMIT', 'MAX_UTTERANCE',
+        'logger', 'FieldValue', 'SCHEMA', 'DAILY_LINE_LIMIT', 'MAX_UTTERANCE',
         'getStorage', 'randomUUID', 'fetch', 'Buffer',
         `const kstDay = () => '2026-09-07';   // 날짜를 고정한다 — 자정 경계에 검사가 흔들리지 않게
-         ${grab('appendLine')}
          ${grab('appendWorkPhotos')}
-         ${grab('appendRecords')}
-         ${grab('saveRecordsQuietly')}
+         ${grab('openPendingRecord')}
          ${grab('handleUtterance')}
          ${grab('safeHandle')}
          ${photoSection}
          return { handleUtterance, safeHandle, isPhotoUrl, extractPhotoUrls, urlList, fetchPhoto,
-                  storePhoto, photoInputId, takePendingInputId, savePhotos, sniffImage,
-                  PHOTO_LINE, PHOTO_FAIL_LINE, PHOTO_MAX_BYTES, PENDING_TTL_MS, PHOTO_HOSTS };`
+                  storePhoto, savePhotos, sniffImage, PHOTO_MAX_BYTES, PHOTO_HOSTS };`
     )({ info() { }, error() { } }, { serverTimestamp: () => 'TS' }, 'v0.3',
-        Number(/RECORDS_CAP_MS = (\d+)/.exec(src)[1]),
         Number(/DAILY_LINE_LIMIT = (\d+)/.exec(src)[1]),
         Number(/MAX_UTTERANCE = (\d+)/.exec(src)[1]),
         fakeStorage, () => 'uuid-' + Math.random().toString(36).slice(2, 10), fetchImpl, Buffer);
@@ -166,7 +162,7 @@ async function main() {
 
     const recs = [...db.docs.entries()].filter(([k]) => k.includes('/records/')).map(([k, d]) => ({ k, ...d }));
     const raws = [...db.docs.entries()].filter(([k]) => k.startsWith('recordRaw/')).map(([k, d]) => ({ k, ...d }));
-    const wl = [...db.docs.entries()].filter(([k]) => k.includes('/workLogs/'))[0][1];
+    const wl = ([...db.docs.entries()].filter(([k]) => k.includes('/workLogs/'))[0] || [])[1];
 
     // ③ 서명 URL 이 Firestore 어디에도 없다
     const dump = JSON.stringify([...db.docs.entries()]);
@@ -180,32 +176,13 @@ async function main() {
     stored.forEach((f) => assert.ok(f.name.startsWith('apartments/demo-apt/'),
         `★Storage 경로가 격리를 안 지킨다: ${f.name}`));
 
-    // ⑤ 다운로드 URL 이 records.photos 에 들어간다 (앱이 <img src> 로 그대로 쓴다)
-    recs.forEach((r) => {
-        assert.ok(Array.isArray(r.photos) && r.photos.length === 1, `★records.photos 가 없다: ${r.k}`);
-        assert.ok(/^https:\/\/firebasestorage\.googleapis\.com\/.*[?&]token=/.test(r.photos[0]),
-            `★photos 가 다운로드 URL 이 아니다: ${r.photos[0]}`);
-    });
-
-    // ⑥ workLogs 와 records 가 같은 문자열로 짝지어진다 (verify-p0 가 date|text 로 짝짓는다)
-    const lines = String(wl.content || '').split('\n').map((s) => s.trim()).filter(Boolean);
-    assert.deepStrictEqual(lines, [P.PHOTO_LINE, P.PHOTO_LINE],
-        `★workLogs 줄이 사진 줄과 다르다: ${JSON.stringify(lines)}`);
-    assert.ok(P.PHOTO_LINE.trim(), '★사진 줄이 비어 있다 — verify-p0 가 원본 단위를 못 만든다');
-    assert.deepStrictEqual(recs.map((r) => r.text).sort(), [...lines].sort(),
-        '★records.text 가 workLogs 줄과 다르다 — verify-p0 가 고아로 잡는다');
-    assert.deepStrictEqual(raws.map((r) => r.rawText).sort(), [...lines].sort(),
-        '★recordRaw.rawText 가 줄과 다르다');
-    recs.forEach((r) => {
-        assert.strictEqual(r.kind, '일지', '★kind 가 일지가 아니다 — 모아보기에서 사라진다');
-        assert.strictEqual(r.aiStatus, 'none', '★aiStatus 가 none 이 아니다 — 습관 달력에서 사라진다');
-        assert.ok(!('rawText' in r), '★records 문서에 rawText 를 담는다');
-    });
-
-    // ⑦ 여러 사진이 같은 inputId 로 묶인다
-    const ids = [...new Set(recs.map((r) => r.inputId))];
-    assert.strictEqual(ids.length, 1, `★사진 2장이 서로 다른 묶음이다: ${JSON.stringify(ids)}`);
-    assert.ok(ids[0], '★inputId 가 비었다');
+    // ⑤ ★일지 본문에 사진 줄을 쓰지 않는다 — 그날 첫 입력이 사진이어도 본문은 비어 있다(2026-10-02)
+    assert.ok(wl, '★그날 첫 입력이 사진인데 workLogs 문서가 없다 — workPhotos 가 갈 곳이 없어 사진이 안 뜬다');
+    assert.strictEqual(String(wl.content ?? ''), '',
+        `★사진이 일지 본문에 글자로 들어간다: ${JSON.stringify(wl.content)}`);
+    // ⑥ records·recordRaw 도 안 생긴다 — 줄이 없으니 짝지을 것도 없다(있으면 verify-p0 가 고아로 잡는다)
+    assert.strictEqual(recs.length, 0, `★사진이 records 를 만든다: ${JSON.stringify(recs.map((r) => r.text))}`);
+    assert.strictEqual(raws.length, 0, '★사진이 recordRaw 를 만든다');
 
     // ⑧-a ★기존 화면 호환 — workLogs.workPhotos 에도 **같은 URL** 이 쌓여야 한다.
     //   앱에서 사진을 읽는 곳은 전부 여기다(업무기록·표준일지·월별보고서·엑셀).
@@ -220,9 +197,6 @@ async function main() {
         assert.ok(/^https:\/\/firebasestorage\.googleapis\.com\/.*[?&]token=/.test(u),
             `★workPhotos 가 다운로드 URL 이 아니다: ${u}`);
     });
-    // ★records.photos 와 **같은** URL 이어야 한다(이중 저장이지 따로 올리는 게 아니다).
-    assert.deepStrictEqual([...wp].sort(), recs.flatMap((r) => r.photos || []).sort(),
-        '★workPhotos 와 records.photos 의 URL 이 다르다 — 같은 사진이 둘로 갈라졌다');
 
     // ⑧-b ★이미 있던 사진을 덮지 않는다. 소장이 앱에서 올린 사진 위에
     //   카톡 사진이 덮이면 그게 곳 유실이다 — 한 번에 보낸 것만 재면 덮어도 초록이다(머테이션으로 발견).
@@ -235,45 +209,32 @@ async function main() {
         '★카톡 사진이 앱에서 올린 사진을 덮어버렸다 — 유실이다');
     assert.strictEqual(wpAfter.length, 2, `★덮지는 않았지만 개수가 이상하다: ${wpAfter.length}`);
 
-    // ⑦-b ★따로 온 사진도 5분 안이면 같은 묶음이다 — 한 번에 보낸 것만 재면
-    //      photoInputId 가 늘 새 값을 내도 초록이 된다(머테이션으로 발견).
-    await P.safeHandle(db, 'U1', TALK, [TALK]);
-    const ids2 = [...new Set([...db.docs.entries()]
-        .filter(([k]) => k.includes('/records/')).map(([, d]) => d.inputId))];
-    assert.strictEqual(ids2.length, 1,
-        `★따로 온 사진이 다른 묶음이 된다 — pending 을 재사용하지 않는다: ${JSON.stringify(ids2)}`);
+    // ── ⑦ 뒤따른 글은 '분류 전 기록'이 된다 — 일지 본문엔 아직 안 들어간다(앱 '오늘'이 정리한다 · 2026-10-02) ──
+    const said = await P.safeHandle(db, 'U1', '3층 천장 누수', []);
+    assert.ok(/^적었습니다/.test(said), `글 저장 답장이 이상하다: ${said}`);
+    const wlNow = db.docs.get(wlKey);
+    assert.strictEqual(String(wlNow.content ?? ''), '',
+        `★분류 전 글이 일지 본문에 바로 들어간다 — 앱이 정리하면 같은 내용이 두 벌이 된다: ${JSON.stringify(wlNow.content)}`);
+    assert.strictEqual(wlNow.workPhotos.length, 2, '★글을 적었더니 사진이 사라졌다');
+    const textRecs = [...db.docs.entries()].filter(([k]) => k.includes('/records/')).map(([, d]) => d);
+    assert.deepStrictEqual(textRecs.map((r) => [r.text, r.kind, r.aiStatus, r.source]), [['3층 천장 누수', null, 'pending', 'kakao']],
+        `★글이 분류 전 기록(kind:null · pending · kakao)으로 안 남는다: ${JSON.stringify(textRecs)}`);
 
-    // ── ⑧ 다음 텍스트가 같은 inputId 로 저장된다 ───────────────────
-    await P.safeHandle(db, 'U1', '3층 천장 누수', []);
-    const after = [...db.docs.entries()].filter(([k]) => k.includes('/records/')).map(([, d]) => d);
-    const textRec = after.find((r) => r.text === '3층 천장 누수');
-    assert.ok(textRec, '뒤따른 글이 저장되지 않았다');
-    assert.strictEqual(textRec.inputId, ids[0],
-        '★뒤따른 글이 사진과 다른 묶음이다 — 화면에서 하나로 못 묶는다');
-    assert.ok(!db.docs.has('kakaoPending/U1'), '★묶은 뒤에도 pending 이 남는다 — 다음 글까지 붙는다');
+    // ⑦-b ★저장이 실패하면 "적었습니다"라고 하지 않는다 — 이제 이게 유일한 저장이라 삼키면 거짓말이 된다
+    const dbF = makeDb(/\/records\//);
+    await dbF.collection('kakaoLinks').doc('U5').set({ aptId: 'demo-apt' });
+    const failSaid = await P.safeHandle(dbF, 'U5', '3층 천장 누수', []);
+    assert.ok(!/적었습니다/.test(failSaid) && /저장하지 못했/.test(failSaid),
+        `★기록 저장이 터졌는데 답장이 성공이다: ${failSaid}`);
 
-    // ── ⑨ 5분 만료 후에는 새 묶음 ─────────────────────────────────
-    await P.safeHandle(db, 'U1', TALK, [TALK]);
-    const old = db.docs.get('kakaoPending/U1').inputId;
-    db.docs.set('kakaoPending/U1', { inputId: old, expiresAt: Date.now() - 1 });   // 만료시킨다
-    await P.safeHandle(db, 'U1', '만료 뒤 글', []);
-    const late = [...db.docs.values()].find((d) => d.text === '만료 뒤 글');
-    assert.ok(late && !late.inputId,
-        `★만료된 pending 에 글이 붙었다 — 5분 지난 새 기록이 옛 사진 묶음에 들어간다 (${late && late.inputId})`);
-    assert.strictEqual(P.PENDING_TTL_MS, 5 * 60 * 1000, `★pending 창이 5분이 아니다: ${P.PENDING_TTL_MS}`);
-
-    // ── ⑩ 다운로드 실패 시 '사진 1장 (받지 못함)' 이 남는다 ────────
+    // ── ⑩ 다운로드 실패 — 본문에 아무것도 안 남기고 답장으로 알린다 ────────
     const F = build(async () => body(0, '', 404));
     const db2 = makeDb();
     await db2.collection('kakaoLinks').doc('U2').set({ aptId: 'demo-apt' });
     const msg = await F.safeHandle(db2, 'U2', TALK, [TALK]);
-    const wl2 = [...db2.docs.entries()].filter(([k]) => k.includes('/workLogs/'))[0];
-    assert.ok(wl2, '★다운로드 실패인데 workLogs 문서가 아예 없다 — 줄이 통째로 유실됐다');
-    assert.deepStrictEqual(String(wl2[1].content).split('\n'), [F.PHOTO_FAIL_LINE],
-        `★실패 줄이 다르다: ${JSON.stringify(String(wl2[1].content))}`);
-    const failRec = [...db2.docs.entries()].filter(([k]) => k.includes('/records/'))[0][1];
-    assert.strictEqual(failRec.text, F.PHOTO_FAIL_LINE, '실패 줄이 records 와 다르다');
-    assert.ok(!failRec.photos, '★실패했는데 photos 가 붙었다');
+    const wl2 = [...db2.docs.entries()].filter(([k]) => k.includes('/workLogs/'));
+    assert.strictEqual(wl2.length, 0, `★실패했는데 workLogs 가 생겼다: ${JSON.stringify(wl2)}`);
+    assert.strictEqual([...db2.docs.keys()].filter((k) => k.includes('/records/')).length, 0, '★실패했는데 records 가 생겼다');
     assert.ok(/저장하지 못했습니다/.test(msg), `★실패를 사용자에게 안 알린다: ${msg}`);
 
     // ── ⑪ 크기 상한이 두 겹인가 (헤더만 믿으면 상한이 아니다) ──────
@@ -315,14 +276,12 @@ async function main() {
     // ★알 수 없는 형식은 이미지로 가정하지 않는다 — 실패 경로로 강등한다
     assert.strictEqual(await P.fetchPhoto(TALK, nolog, async () => bodyOf('junk', 2000, 'image/png')), null,
         '★이미지가 아닌 파일을 이미지로 받아들인다 — 헤더만 믿은 것이다');
-    // 그때도 '받지 못함' 줄은 남는다(유실 없음)
+    // 그때 사용자에게 실패를 알린다(본문엔 안 남긴다)
     const J = build(async () => bodyOf('junk', 2000, 'image/png'));
     const db3 = makeDb();
     await db3.collection('kakaoLinks').doc('U3').set({ aptId: 'demo-apt' });
-    await J.safeHandle(db3, 'U3', TALK, [TALK]);
-    assert.strictEqual(
-        String([...db3.docs.entries()].filter(([k]) => k.includes('/workLogs/'))[0][1].content).trim(),
-        J.PHOTO_FAIL_LINE, '★알 수 없는 형식일 때 받지 못함 줄이 안 남는다');
+    assert.ok(/저장하지 못했습니다/.test(await J.safeHandle(db3, 'U3', TALK, [TALK])),
+        '★알 수 없는 형식일 때 실패를 안 알린다');
     // ★Storage 파일명·contentType 이 판정 결과를 따르는가
     stored.length = 0;
     const S2 = build(async () => bodyOf('jpg', 2000, 'image/png'));
@@ -333,8 +292,8 @@ async function main() {
     assert.strictEqual(stored[0].type, 'image/jpeg', `★Storage contentType 이 바이트 판정과 다르다: ${stored[0].type}`);
 
     console.log('check-photo-save OK — 배선 4종 · 직접첨부 감지 · 허용목록 9종 차단 · 서명URL 미저장 ·'
-        + ' apt 격리 · photos=다운로드URL · workLogs↔records 짝 · 묶음(한번에/따로/글) · 만료 ·'
-        + ' 실패 강등 · 상한 2겹 · 매직바이트 4종+거짓헤더+미상');
+        + ' apt 격리 · 본문·records 무기록 · 첫입력 사진 문서생성 · workPhotos 누적 ·'
+        + ' 실패 알림 · 글=분류 전 기록 · 저장 실패 시 거짓 성공 없음 · 상한 2겹 · 매직바이트 4종+거짓헤더+미상');
 }
 
 main().catch((e) => { console.error(e.message); process.exitCode = 1; });

@@ -88,7 +88,8 @@ const exNode = parse(today, { ecmaVersion: 2022, sourceType: 'module' }).body
     .find((n) => n.type === 'FunctionDeclaration' && n.id?.name === 'extractDraft');
 const exSrc = exNode ? today.slice(exNode.start, exNode.end) : '';
 const 상한적용 = /geminiText\([^)]*EXTRACT_TIMEOUT_MS/s.test(exSrc)
-    || (/^async function extractDraft\(text, timeoutMs = EXTRACT_TIMEOUT_MS\)/.test(exSrc)
+    // [,)] — 뒤에 기준일(base)이 붙어도 timeoutMs 기본값이 상한이라는 사실은 같다(2026-10-02 카톡 정리)
+    || (/^async function extractDraft\(text, timeoutMs = EXTRACT_TIMEOUT_MS[,)]/.test(exSrc)
         && /geminiText\([^)]*timeoutMs/s.test(exSrc));
 ok(/EXTRACT_TIMEOUT_MS\s*=\s*10000/.test(today) && 상한적용,
     '① 오늘 적기 — 추출에 10초 상한을 실제로 넘긴다');

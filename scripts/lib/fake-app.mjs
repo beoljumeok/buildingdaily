@@ -68,16 +68,21 @@ export async function openFakeApp(browser, mut = null) {
             where: (f, op, v) => query(name, [...filters, [f, op, v]]),
             orderBy: () => query(name, filters), limit: () => query(name, filters), startAt: () => query(name, filters), endAt: () => query(name, filters),
             get: async () => snapOf(name, rowsOf(name).filter((r) => filters.every((q) => match(r, q)))),
-            onSnapshot: (cb) => { try { cb(snapOf(name, rowsOf(name))); } catch (e) { /* 화면 구독은 검사 대상이 아니다 */ } return () => {}; },
+            // ★구독도 where 를 거른다 — '정리 안 된 기록'처럼 구독 결과가 동작을 정하는 곳이 있다(카톡 정리 2026-10-02).
+            //   한 번만 부른다(실서버는 바뀔 때마다 다시 부른다) — 다시 부르려면 검사가 구독을 새로 건다.
+            onSnapshot: (cb) => { try { cb(snapOf(name, rowsOf(name).filter((r) => filters.every((q) => match(r, q))))); } catch (e) { /* 화면 구독은 검사 대상이 아니다 */ } return () => {}; },
         });
         let seq = 0;
         const colRef = (name) => ({
             ...query(name, []),
             add: async (obj) => { const r = { _id: `${name}-${++seq}`, ...obj }; rowsOf(name).push(r); return { id: r._id }; },
-            doc: (id) => ({ id: id || `${name}-${++seq}`,
+            // ★update 를 실제로 반영한다 — 상태 전이(aiStatus)·닫기(supersededAt)가 update 라서, 비워 두면 그 결함이 영영 초록이다
+            doc: (id0) => { const id = id0 || `${name}-${++seq}`; return { id,
                 get: async () => { const r = rowsOf(name).find((x) => x._id === id); return { exists: !!r, data: () => r || {}, get: (k) => r?.[k] }; },
-                set: async (obj) => { rowsOf(name).push({ _id: id, ...obj }); }, update: async () => {}, delete: async () => {},
-                collection: (n) => colRef(`${name}/${id}/${n}`) }),
+                set: async (obj) => { rowsOf(name).push({ _id: id, ...obj }); },
+                update: async (u) => { const r = rowsOf(name).find((x) => x._id === id); if (r) Object.assign(r, u); },
+                delete: async () => {},
+                collection: (n) => colRef(`${name}/${id}/${n}`) }; },
         });
         fb.db.collection = (top) => (top === 'apartments'
             ? { doc: () => ({ collection: colRef, get: async () => ({ exists: true, data: () => ({ name: '예시현장' }) }) }) }

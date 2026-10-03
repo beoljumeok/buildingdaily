@@ -335,14 +335,17 @@ function renderThread() {
 // timeoutMs — 조각별 2차 호출(extractItems)이 남은 시간만 넘긴다. 기본은 예전 그대로.
 // ★아래 프롬프트는 2026-09-11 부터 **동결**이다(사용자 지시 · 지문 03fcdccf58bd5ac7).
 //   문체 문제는 규칙을 더해서가 아니라 입력 단위를 바꿔서 푼다 — extractItems 참고.
-async function extractDraft(text, timeoutMs = EXTRACT_TIMEOUT_MS) {
+async function extractDraft(text, timeoutMs = EXTRACT_TIMEOUT_MS, base) {
     // ★모델에게 오늘이 며칠인지 알려 준다 (2026-09-10 실사용 신고).
     //   기준일이 없으면 상대 날짜를 셀 수가 없다. 9/9 에 적은 "10일부로 해지"가
     //   2026-07-10 으로 저장됐는데, 그 7월은 프롬프트 안의 예시("7월 10일"→"2026-07-10")에서
     //   그대로 베낀 것이다. 예시를 지우는 것만으로는 부족하다 —
     //   기준일이 없으면 모델은 또 다른 무언가를 베껴 채운다.
-    const _t = new Date(getTodayStr() + 'T00:00:00');
-    const today = `${getTodayStr()} (${'일월화수목금토'[_t.getDay()]}요일)`;
+    // base — 카톡으로 받아 둔 기록은 **보낸 날**이 기준일이다(classifyKakaoInbox). 없으면 오늘.
+    //   ★기본값을 괄호 안에 쓰지 않는다 — 검사 하네스(scripts/lib/today-app.mjs)가 `\([^)]*\)` 로 자른다.
+    const day = base || getTodayStr();
+    const _t = new Date(day + 'T00:00:00');
+    const today = `${day} (${'일월화수목금토'[_t.getDay()]}요일)`;
     const prompt = `당신은 건물 관리소장의 업무일지 비서다. 기준일은 ${today}. 아래 입력을 분석해 JSON만 출력하라.
 입력은 넷 중 하나다:
 1) 새 업무·민원 서술 → {"op":"add","items":[항목,...]}
@@ -513,9 +516,9 @@ function lastDateWord(s) {
 // ponytail: 호출이 조각 수 + 2 번이다(1차 · 예전 경로 · 조각별). lite 라 비용은 무시할 만하고,
 //   지연은 조각을 **동시에** 불러 한 번 분량으로 막는다. 조각이 수십 개가 되면 요율 한도에 걸릴 수 있다 —
 //   그땐 동시 호출 수에 상한을 둘 것.
-async function extractItems(text) {
+async function extractItems(text, base) {
     const t0 = Date.now();
-    const whole = extractDraft(text);
+    const whole = extractDraft(text, undefined, base);
     whole.catch(() => {});   // 안 쓰게 되더라도 '처리 안 된 거부' 경고를 내지 않게
     let spans = null;
     try { spans = verifySpans(text, await splitSpans(text, SPLIT_TIMEOUT_MS)); }
@@ -525,7 +528,7 @@ async function extractItems(text) {
     let parts;
     try {
         const left = Math.max(3000, EXTRACT_TIMEOUT_MS - (Date.now() - t0));
-        parts = await Promise.all(spans.map((s) => extractDraft(s, left)));
+        parts = await Promise.all(spans.map((s) => extractDraft(s, left, base)));
     } catch (e) {
         console.warn('조각별 정리 실패 — 한 번에 처리:', String(e).slice(0, 100));
         return whole;
@@ -594,8 +597,10 @@ function inputOffset(rawInput) {
     return n === 1 ? off : null;
 }
 
-function toDraft(x, rawInput, inputId) {
-    let date = getTodayStr();
+// base — 기준일(카톡 기록은 보낸 날). 없으면 오늘. 상대 날짜·지어낸 날짜 판정이 전부 이 날 기준이다.
+function toDraft(x, rawInput, inputId, base) {
+    const day = base || getTodayStr();
+    let date = day;
     // ★절대 날짜(dateISO)는 **근거가 있을 때만** 받는다 (2026-09-10 실사용 신고).
     //   9/9 에 적은 "10일부로 취소요청함"이 2026-07-10 로 저장됐다 — 원문 어디에도 7월이 없다.
     //   근거는 둘 중 하나뿐이다: ①원문이 그 달을 말했다("9월 3일") ②사흘 이내라
@@ -605,7 +610,7 @@ function toDraft(x, rawInput, inputId) {
     //   ★프롬프트에 기준일을 넣은 것과 **한 쌍**이다. 프롬프트는 확률이라 또 샐 수 있고,
     //     여기가 마지막 자다. 한쪽만 두지 말 것.
     const iso = /^\d{4}-\d{2}-\d{2}$/.test(String(x.dateISO || '')) ? x.dateISO : '';
-    const diff = iso ? diffFromToday(iso) : 1;
+    const diff = iso ? diffFromToday(iso) - diffFromToday(day) : 1;   // 기준일로부터 며칠
     const raw = String(rawInput || '');
     const said = !!iso && (new RegExp(`(^|\\D)0?${Number(iso.slice(5, 7))}\\s*월`).test(raw) || raw.includes(iso));
     const forced = inputOffset(raw);
@@ -795,10 +800,16 @@ async function _sendTodayMsg() {
         return;
     }
 
+    addDrafts(ex, text, inputRecId);
+}
+
+// 추출 결과(op:add)를 초안에 쌓는다 — 오늘 적기(_sendTodayMsg)와 카톡 정리(classifyKakaoInbox)가 **같이** 쓴다.
+//   ★두 입력 경로가 갈리면 한쪽만 고쳐진다. base = 기준일(카톡은 보낸 날, 없으면 오늘).
+function addDrafts(ex, text, inputRecId, base) {
     // add — 이전 미저장 초안 뒤에 이어 붙인다.
     // (교체하면 연속으로 보낸 앞 메시지의 초안이 조용히 사라짐 — 실사용 "마지막 것만 남는" 사고)
     const hadPending = state.todayDrafts.length > 0;
-    const newDrafts = ex.items.map(x => toDraft(x, text, inputRecId));
+    const newDrafts = ex.items.map(x => toDraft(x, text, inputRecId, base));
     state.todayDrafts = [...state.todayDrafts, ...newDrafts];
     // 점검 서술이면 설비 카드. "전부 정상"을 말했는데 LLM이 놓쳤으면 결정적 규칙으로 보완
     // (단, 점검·순찰 항목이 실제로 있을 때만 — "형광등 이상 없음" 같은 단건에 4설비를 채우지 않게)
@@ -824,6 +835,76 @@ async function _sendTodayMsg() {
     // 초안을 먼저 그리고 나서 조용히 확인한다 — 이 조회 때문에 화면이 늦으면 안 된다.
     // 걸린 항목에만 한 줄이 뒤늦게 붙는다(저장 버튼은 그대로 열려 있다).
     markDuplicateComplaints(state.todayDrafts).then(renderThread).catch(() => {});
+}
+
+// ── 카톡으로 받아 둔 기록 정리 (2-5 · 2026-10-02 사용자 결정: '분류는 웹에서') ──────────
+// 카톡(functions/kakao.js)은 받아 적기만 한다 — 오늘 적기의 '원본 즉시 저장'과 같은 모양
+//   (kind:null · aiStatus:'pending' · source:'kakao')으로 남긴다. 분류는 여기서 한다.
+// ★서버에서 분류하지 않는 이유: 프롬프트(동결)·확인 화면·저장 경로를 오늘 적기와 **하나로** 쓰려고.
+//   서버에 사본을 두면 한쪽만 고쳐진다(§4.14 브리틀함). 저장도 그대로다 — 초안이 되면 autoCommitPending·
+//   doSaveCore 가 평소처럼 저장하고, 원래 기록은 todayPendingRecIds 로 '분류됨' 닫힌다.
+// ★'오늘'에 들어올 때 한 번만 돈다(kakaoWanted). 구독이 올 때마다 돌리면, '오늘'을 띄워 둔 채 자리를 비운
+//   PC 가 카톡 기록을 저장 안 된 초안으로 집어 가 휴대폰에선 안 보이게 된다.
+// ★기준일은 오늘이 아니라 **보낸 날**(r.date) — 저녁에 "어제"라고 보낸 걸 다음 날 정리하면 하루가 밀린다.
+// ★"저장해줘"·"아까 그거 지워" 같은 명령은 실행하지 않는다. 카톡에선 무엇을 가리키는지 이 화면이 모른다 —
+//   'failed' 로 남겨 '정리 안 된 기록'에서 소장이 고르게 한다(지우는 쪽으로 기울지 않는다).
+// ponytail: 두 기기에서 같은 순간(분류 1~2초 안)에 '오늘'을 열면 같은 기록을 둘 다 정리해 두 벌이 될 수 있다.
+//   유실보다 중복이 낫다(§4.20). 실제로 겪으면 records 에 claimedAt 트랜잭션을 걸 것.
+// ponytail: 한 건씩 차례로 돈다(건당 1~3초). 며칠 밀려 수십 건이면 그만큼 '정리하는 중'이 길어진다 —
+//   그때는 동시 호출 수에 상한을 두고 병렬로.
+let kakaoWanted = false;
+function classifyKakaoInbox() {
+    if (!kakaoWanted || state.todayFeedState.unsorted_byStatus !== 'ok') return;   // 첫 스냅샷 전엔 '없다'를 모른다
+    // 첫 스냅샷이 오기 전에 다른 탭으로 옮겼으면 하지 않는다 — 보지 않는 화면에 초안을 쌓지 않는다(다시 들어오면 한다)
+    if (!document.getElementById('tabToday')?.classList.contains('active')) return;
+    const open = new Set(state.todayPendingRecIds);
+    const todo = (state.todayUnsorted || [])
+        .filter(r => r.source === 'kakao' && r.aiStatus === 'pending' && !open.has(r.id))
+        .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));   // 보낸 순서대로
+    kakaoWanted = false;
+    if (!todo.length) return;
+    // 오늘 적기와 같은 줄에 선다 — 앞 입력이 분류 중이면 기다리고, autoCommitPending 도 이걸 기다린다
+    const prev = sendInFlight;
+    const p = (async () => {
+        if (prev) { try { await prev; } catch (e) { /* 앞 건이 실패해도 내 차례는 온다 */ } }
+        await runKakaoInbox(todo);
+    })();
+    sendInFlight = p;
+    p.catch(e => console.error('카톡 기록 정리 실패:', e)).finally(() => { if (sendInFlight === p) sendInFlight = null; });
+}
+
+async function runKakaoInbox(todo) {
+    if (state.todayBusy) { kakaoWanted = true; return; }   // 저장 중 — 저장이 끝나 구독이 다시 오면 그때 한다
+    if (isPhone() && mScreen === 'home') setMScreen('review');   // 적는 중(write)이면 끌어가지 않는다
+    state.todayBusy = true;
+    let n = 0;
+    try {
+        for (const [i, r] of todo.entries()) {
+            state.todayBusyMsg = `카톡으로 보내신 기록을 정리하는 중 (${i + 1}/${todo.length})`;
+            renderThread();
+            let ex = null, err = '';
+            try { ex = await extractItems(r.text, r.date); }
+            catch (e) { err = String(e && e.message ? e.message : e); console.warn('카톡 기록 추출 폴백:', err.slice(0, 120)); }
+            if (ex && ex.op !== 'add') {
+                markRecordAi(r.id, 'failed', `명령(${ex.op})으로 읽힘 — 카톡 기록은 실행하지 않는다`);
+                continue;
+            }
+            markRecordAi(r.id, ex ? 'ok' : 'failed', err);
+            // 추출 실패 → 원문 그대로 한 건(오늘 적기와 같은 무중단 강등). 날짜는 보낸 날.
+            if (!ex) ex = { op: 'add', items: [{ kind: '일지', summary: r.text, location: '', category: '', dateOffset: 0, dateISO: null }] };
+            state.todayPendingRecIds.push(r.id);
+            addDrafts(ex, r.text, r.id, r.date);
+            n++;
+        }
+    } finally {
+        state.todayBusy = false;
+        state.todayBusyMsg = '';
+    }
+    if (n) state.todayMsgs.push({ role: 'ai', content: `카톡으로 보내신 ${n}건을 정리했어요. 확인하고 저장해 주세요.` });
+    // 전부 명령이라 초안이 없으면 빈 '분류 확인'에 세워 두지 않는다 — 남은 건 홈의 '정리 안 된 기록'에 있다
+    else if (isPhone() && mScreen === 'review' && !state.todayDrafts.length) setMScreen('home');
+    renderThread();
+    renderTodayFeed();
 }
 
 // 대상 1건 확정 후 명령 실행 분기 (음성 1건 매칭·후보 선택 공용)
@@ -1544,6 +1625,7 @@ export function initTodayListeners() {
         }
         state.todayUnsorted = [...seen.values()].sort((a, b) => String(b.date).localeCompare(String(a.date)));
         renderTodayFeed();
+        classifyKakaoInbox();   // '오늘'에 들어와 첫 스냅샷을 기다리던 중이면 지금 정리한다
     };
     for (const key of ['byStatus', 'byKind']) {
         setSubscription(`todayUnsorted_${key}`, q[key].onSnapshot(snap => {
@@ -1608,10 +1690,16 @@ export function renderTodayFeed() {
     //   AI 가 실패했거나 분류가 안 끝난 원문이다. 여기 안 띄우면 어느 목록에도 안 걸려
     //   소장은 "적었는데 없다"로 겪는다 — 오늘 적기의 무중단 강등이 지켜 낸 원문을
     //   화면이 다시 흘려 보내는 셈이다. 그래서 일정·민원보다 위다.
-    if ((state.todayUnsorted || []).length) {
-        const rows = state.todayUnsorted.slice(0, 3).map(r => {
+    // ★지금 초안으로 열려 있는 입력(todayPendingRecIds)은 뺀다 — 같은 화면에 '저장'과 '일지로'가 같이 있으면
+    //   둘 다 눌러 두 벌이 된다. 카톡 기록은 '오늘'을 열자마자 초안이 되므로(classifyKakaoInbox) 특히 그렇다.
+    const openIds = new Set(state.todayPendingRecIds);
+    const unsorted = (state.todayUnsorted || []).filter(r => !openIds.has(r.id));
+    if (unsorted.length) {
+        const rows = unsorted.slice(0, 3).map(r => {
             count++;
-            const why = r.aiStatus === 'failed' ? '정리 실패' : r.aiStatus === 'pending' ? '정리 중단' : '분류 안 됨';
+            const why = r.aiStatus === 'failed' ? '정리 실패'
+                : r.aiStatus !== 'pending' ? '분류 안 됨'
+                : r.source === 'kakao' ? '카톡 · 정리 전' : '정리 중단';
             return html`<div class="tdy-r tdy-r-act">
                 <span class="tdy-r-body">
                     <span class="tdy-r-t">${r.text}</span>
@@ -1622,7 +1710,7 @@ export function renderTodayFeed() {
             </div>`;
         });
         // tdy-sec-raw = 원문 줄이라 두 줄 자르기를 푼다(styles.css)
-        secs.push(sec('일지', '정리 안 된 기록', state.todayUnsorted.length, rows, '', false, 'tdy-sec-raw'));
+        secs.push(sec('일지', '정리 안 된 기록', unsorted.length, rows, '', false, 'tdy-sec-raw'));
     }
 
     // 0) 오늘 잡힌 일정 — 오늘 하루가 어떻게 생겼는지가 맨 위에 와야 한다
@@ -1815,6 +1903,8 @@ export function onTodayTabEnter() {
     restoreTodayThread().catch(e => console.error('오늘 기록 불러오기 실패:', e));
     syncElevatorCheckups();
     refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 — '오늘' 탭 진입할 때마다 최신화
+    kakaoWanted = true;      // 카톡으로 받아 둔 기록 — 들어올 때마다 한 번(classifyKakaoInbox 주석)
+    classifyKakaoInbox();
 }
 
 // ══════════════════════════════════════════════════════════════════════

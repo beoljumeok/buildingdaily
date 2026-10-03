@@ -86,8 +86,9 @@ function pwField(id, label, ac = 'new-password') {
 }
 
 // ── 카톡 연결 ────────────────────────────────────────────────
-// 앱에서 6자리를 받아 카톡 채널에 그 숫자만 보내면 이어진다. 이후 카톡에 적는 한 줄이
-// 그날 업무일지로 들어간다(스킬 서버 = functions/kakao.js).
+// 앱에서 6자리를 받아 카톡 채널에 그 숫자만 보내면 이어진다. 이후 카톡에 적는 것은
+// '분류 전 기록'으로 받아 두고, '오늘'을 열 때 일지·민원으로 정리된다(스킬 서버 = functions/kakao.js ·
+// 정리 = today.js classifyKakaoInbox · 2026-10-02).
 // ★코드는 10분·1회용이다 — "지금 내 폰에서 한 번 잇는" 용도라 살아 있을 이유가 없다.
 const KAKAO_LINK_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/issueKakaoLinkCode';
 
@@ -117,7 +118,7 @@ async function openKakaoLink() {
                     background:var(--primary-bg); border-radius: var(--ds-radius-card); padding:14px 0; margin-bottom:12px;">${data.code}</div>
         <div style="font-size:13px; color:var(--text-sub); line-height:1.7; text-align:left;">
             ${data.expiresInMin}분 안에 보내 주세요. 한 번만 쓸 수 있습니다.<br>
-            연결하면 카톡에 적은 한 줄이 그날 업무일지에 들어갑니다.
+            연결하면 카톡에 적은 것을 받아 두었다가, 이 앱 '오늘'을 열 때 일지·민원으로 나눠 드려요.
         </div>`;
     const cancelBtn = document.getElementById('modalCancel');
     const confirmBtn = document.getElementById('modalConfirm');

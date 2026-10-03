@@ -120,7 +120,8 @@ console.log('check-today-autocommit OK — 분류가 늦게 끝나도 탭 이동
   //   timeoutMs 를 받게 됐다. 기본값이 EXTRACT_TIMEOUT_MS 이고 호출이 그 값을 쓰면 상한은 그대로다.
   //   두 모양 다 받는다 — 문자열 하나만 보면 동작이 같은데도 빨개진다(실제로 그랬다).
   assert.ok(src.includes('geminiText({ prompt, temperature: 0, json: true }, EXTRACT_TIMEOUT_MS)')
-      || (/async function extractDraft\(text, timeoutMs = EXTRACT_TIMEOUT_MS\)/.test(src)
+      // [,)] — 뒤에 기준일(base)이 붙어도 timeoutMs 기본값이 상한이라는 사실은 같다(2026-10-02 카톡 정리)
+      || (/async function extractDraft\(text, timeoutMs = EXTRACT_TIMEOUT_MS[,)]/.test(src)
           && src.includes('geminiText({ prompt, temperature: 0, json: true }, timeoutMs)')),
       '추출 호출이 그 상한을 안 쓴다 — 상수만 있고 적용이 안 됐다');
 }
