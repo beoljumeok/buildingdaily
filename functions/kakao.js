@@ -26,11 +26,33 @@ const logger = require("firebase-functions/logger");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
 const { getStorage } = require("firebase-admin/storage");
-const { randomUUID } = require("node:crypto");
+const { randomUUID, randomInt, timingSafeEqual } = require("node:crypto");
 
 // 연결코드: 숫자 6자리 · 10분 · 1회용. 초대코드(7일·5회)보다 훨씬 짧다 —
 // 이건 "지금 내 폰에서 한 번 잇는다"라서 살아 있을 이유가 없다.
 const LINK_CODE_TTL_MS = 10 * 60 * 1000;
+// 연결코드 무차별 대입 방어 (2026-10-03). 6자리(1백만)라 짧다 — 10분·1회용 TTL 과 이 상한이
+// 한 세트로 안전을 만든다(초대코드 §4.16 과 같은 결). 같은 botUserKey 의 **실패**만 센다.
+// ★botUserKey 로 세는 이유: 공격은 '공격자의 botUserKey 를 피해자 현장에 잇는' 것이라 공격자
+//   키 하나에 시도가 몰린다. 성공은 세지 않아 정상 사용자는 영향이 없다.
+// ponytail: kakaoUsage(하루 상한)와 같은 패턴 — botUserKey+기간 카운터 문서 하나.
+//   ★천장: botUserKey 를 바꿔 가며 치면 우회된다(직접 POST 라 값은 공격자 통제). 그때의 실질
+//   방어는 10분 TTL·1회용·crypto 난수다. 서명 검증이 필요해지면 아래 KAKAO_SKILL_SECRET 을 쓸 것.
+const LINK_FAIL_PER_HOUR = 5;
+
+// 카카오 요청 인증 (선택적 비밀 헤더) — ★기본은 완전히 무력하다(동작 변화 0).
+//   카카오는 요청에 서명을 안 해 이 주소는 누구나 POST 할 수 있다(위 §신원확인 주석).
+//   오픈빌더 '스킬 설정'에서 고정 헤더를 실을 수 있으면, 그 값을 KAKAO_SKILL_SECRET 환경변수로
+//   넣는 순간부터 그 헤더가 맞지 않는 요청을 막는다. 값이 비어 있으면(기본) 지금처럼 전부 통과한다.
+//   ★이렇게 두는 이유(callbackUrl 과 같은 결): 코드만 올려도 아무것도 안 깨지고, 되돌리기는
+//   환경변수를 비우는 것으로 끝난다. ★켜기 전에 **오픈빌더가 실제로 고정 헤더를 보낼 수 있는지**를
+//   콘솔에서 확인할 것 — 못 보내면 설정하는 순간 전부 401 이 되어 카톡 기록이 통째로 막힌다.
+const KAKAO_SKILL_SECRET = process.env.KAKAO_SKILL_SECRET || "";
+function skillSecretOk(req) {
+  const got = String(req.headers["x-kakao-skill-secret"] || "");
+  if (!got || got.length !== KAKAO_SKILL_SECRET.length) return false;   // 길이 자체는 비밀이 아니다
+  try { return timingSafeEqual(Buffer.from(got), Buffer.from(KAKAO_SKILL_SECRET)); } catch { return false; }
+}
 const SCHEMA = "v0.3";          // ★public/js/api/records.js 의 SCHEMA 와 같은 값이어야 한다
 const MAX_UTTERANCE = 500;      // 한 줄 기록용. 넘으면 잘라 저장하고 알린다
 const DAILY_LINE_LIMIT = 100;   // 한 사람이 하루에 남길 수 있는 줄 수(폭주·오작동 방어)
@@ -63,7 +85,9 @@ exports.issueKakaoLinkCode = onRequest(
     }
 
     const db = getFirestore();
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+    // ★Math.random 금지 — V8 의 PRNG 는 몇 개 관측하면 역산돼 다음 코드가 예측된다.
+    //   보안 토큰은 crypto 난수로. 범위·자릿수(6자, 선행 0 없음)는 기존과 동일하게 유지한다.
+    const code = String(randomInt(100000, 1000000));
     await db.collection("kakaoLinkCodes").doc(code).set({
       uid, aptId,
       expiresAt: Date.now() + LINK_CODE_TTL_MS,
@@ -135,6 +159,12 @@ exports.kakaoSkill = onRequest(
   async (req, res) => {
     // 카카오는 항상 POST 한다. 그 밖의 메서드는 조용히 물린다(주소 탐색에 정보를 주지 않는다).
     if (req.method !== "POST") return res.status(405).json(reply("잘못된 요청입니다."));
+
+    // 선택적 비밀 헤더 — KAKAO_SKILL_SECRET 이 설정돼 있을 때만 검사한다(기본은 통과, 위 주석).
+    if (KAKAO_SKILL_SECRET && !skillSecretOk(req)) {
+      logger.warn("kakao_skill_unauthorized");
+      return res.status(401).json({ error: "unauthorized" });
+    }
 
     const body = req.body || {};
     const utterance = String(body.userRequest?.utterance ?? "").trim();
@@ -259,6 +289,22 @@ async function postCallback(url, text, doFetch = fetch, log = logger) {
 
 // 연결코드 검증 → botUserKey ↔ 현장 매핑 생성
 async function linkAccount(db, code, botUserKey) {
+  // ── 무차별 대입 상한 (같은 botUserKey · 시간당 실패 5회) ──
+  //   카카오는 서명을 안 해 이 주소는 누구나 POST 할 수 있다. 상한이 없으면 1백만 코드 공간을
+  //   훑어 소장이 코드를 받은 10분 사이에 공격자 키를 그 현장에 이을 수 있다.
+  //   장애로 연결을 막지 않는다(fail-open, §4.11) — 카운터가 죽어도 정상 연결은 되게 한다.
+  const hour = new Date().toISOString().slice(0, 13).replace(/[-T:]/g, "");   // yyyymmddhh
+  const failRef = db.collection("kakaoLinkFails").doc(`${botUserKey}__${hour}`);
+  try {
+    const fs = await failRef.get();
+    if ((fs.exists ? fs.get("n") || 0 : 0) >= LINK_FAIL_PER_HOUR) {
+      logger.warn("kakao_link_ratelimited", { hour });
+      return "연결 시도가 많습니다. 잠시 뒤 앱에서 새 숫자를 받아 다시 보내 주세요.";
+    }
+  } catch (e) {
+    logger.error("kakao_link_rate_read (fail-open)", { err: String(e) });
+  }
+
   const ref = db.collection("kakaoLinkCodes").doc(code);
   const linked = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -273,6 +319,12 @@ async function linkAccount(db, code, botUserKey) {
     return d;
   });
   if (!linked) {
+    // 실패 1회 적립 — 상한에 쓰인다. 카운터 장애면 그냥 넘어간다(fail-open)
+    try {
+      await failRef.set({ n: FieldValue.increment(1), at: FieldValue.serverTimestamp() }, { merge: true });
+    } catch (e) {
+      logger.error("kakao_link_rate_bump (fail-open)", { err: String(e) });
+    }
     // 형식·만료·사용됨을 구분해 말하지 않는다 — 코드 대입을 돕지 않는다
     return "연결하지 못했어요. 앱에서 6자리 숫자를 새로 받아 다시 보내 주세요.";
   }

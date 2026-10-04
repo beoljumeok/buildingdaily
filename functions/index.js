@@ -316,7 +316,8 @@ exports.provisionApartment = onRequest(
     // 2) Custom Claims merge — 항상 set (멱등, 같은 값이어도 OK)
     const existingClaims = (await auth.getUser(user.uid)).customClaims ?? {};
     // 신규 계정은 최초 로그인 때 비밀번호를 반드시 바꾸게 한다(claims가 진실원본)
-    const newClaims = { ...existingClaims, aptId, role, mustChangePw: true };
+    //   ★withPwBase — 지금의 비밀번호 시각을 기준점으로 같이 적는다. 해제는 그보다 뒤에 바꿨을 때만(invite.js 2-28)
+    const newClaims = await require("./invite").withPwBase(user.uid, { ...existingClaims, aptId, role });
     await auth.setCustomUserClaims(user.uid, newClaims);
     steps.claims = { status: "set", claims: newClaims };
 
@@ -738,7 +739,10 @@ exports.setMustChangePw = onRequest({ secrets: [adminSecret] }, async (req, res)
     //   본사·개발자 계정은 aptId가 없어 보안규칙상 자기 users 문서를 읽지 못한다
     //   (users 규칙이 token.aptId is string을 요구) → 문서에만 두면 그 계정들엔 강제가 안 걸린다.
     const cur = (await getAuth().getUser(user.uid)).customClaims ?? {};
-    await getAuth().setCustomUserClaims(user.uid, { ...cur, mustChangePw: flag });
+    // ★세울 때는 기준점(pwBase)을 같이 적고, 풀 때는 지운다(invite.js 2-28 — 남은 기준점은 오판의 씨앗)
+    const { pwBase, ...rest } = cur;   // eslint-disable-line no-unused-vars
+    await getAuth().setCustomUserClaims(user.uid,
+      flag ? await require("./invite").withPwBase(user.uid, cur) : { ...rest, mustChangePw: false });
     await getFirestore().collection("users").doc(user.uid)
       .set({ mustChangePw: flag }, { merge: true });
     logger.info("set_must_change_pw", { email, uid: user.uid, flag });

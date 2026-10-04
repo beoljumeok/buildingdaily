@@ -17,11 +17,12 @@ const APT = 'sample-site-1';
 const OTHER = 'other-apt';
 const source = readFileSync(FILE, 'utf8');
 
-// 역할별 토큰
-const who = (role, aptId) => ({
+// 역할별 토큰. extra 로 선택 claim(mustChangePw 등)을 얹는다.
+const who = (role, aptId, extra = {}) => ({
     sub: 'u1', aud: 'buildingdaily-app', iss: 'https://securetoken.google.com/buildingdaily-app',
     user_id: 'u1', aptId, role, exp: 4102444800, iat: 1700000000, auth_time: 1700000000,
     firebase: { sign_in_provider: 'password', identities: {} },
+    ...extra,
 });
 
 const D = 'projects/buildingdaily-app/databases/(default)/documents';
@@ -80,6 +81,28 @@ const CASES = [
     ['workLogs read   · 남의 아파트', 'get', `apartments/${APT}/workLogs/w1`, who('staff', OTHER), false],
     ['★아파트 문서 자체 read (auth.js:442)', 'get', `apartments/${APT}`, who('staff', APT), true],
     ['history  update · staff (append-only)', 'update', `apartments/${APT}/history/h1`, who('staff', APT), false, { after: 'x' }],
+
+    // ── mustChangePw 차단 (2026-10-03, firestore.rules.new) ──
+    //   임시 비밀번호를 아는 사람이 SDK 로 직접 데이터에 닿는 것을 막는다. isAptMember 에 건 한 줄이
+    //   읽기·쓰기·recordRaw 를 모두 닫는지 본다. ★claim 이 없거나 false 면 평소대로 통과해야 한다(회귀).
+    ['records read   · mustChangePw:true ★거부', 'get', `apartments/${APT}/records/r1`, who('staff', APT, { mustChangePw: true }), false],
+    ['workLogs write · mustChangePw:true ★거부', 'create', `apartments/${APT}/workLogs/w1`, who('staff', APT, { mustChangePw: true }), false, { date: '2026-08-26' }],
+    ['아파트 문서 read· mustChangePw:true ★거부', 'get', `apartments/${APT}`, who('staff', APT, { mustChangePw: true }), false],
+    ['recordRaw read · mustChangePw:true ★거부', 'get', `recordRaw/${APT}/items/r1`, who('staff', APT, { mustChangePw: true }), false],
+    // ★approvals·users 는 규칙이 resource.data(기존 문서)와 diff 를 본다 — 기존 문서(7번째 칸)를 안 주면
+    //   평가 오류로 **무조건 거부**돼, mustChangePw 와 무관하게 초록이 된다(10-04 감사: 운영 규칙에서도 통과했다).
+    //   그래서 기존 문서를 주고, 같은 요청의 false 짝을 '허용'으로 둬서 이 케이스가 실제로 가르는지 본다.
+    ['approvals upd  · officer mustChangePw:true ★거부', 'update', `apartments/${APT}/approvals/a1`, who('officer', APT, { mustChangePw: true }), false,
+        { status: '대기', vpStatus: '승인', presStatus: '대기' }, { status: '대기', vpStatus: '대기', presStatus: '대기' }],
+    ['approvals upd  · officer mustChangePw:false 통과(회귀)', 'update', `apartments/${APT}/approvals/a1`, who('officer', APT, { mustChangePw: false }), true,
+        { status: '대기', vpStatus: '승인', presStatus: '대기' }, { status: '대기', vpStatus: '대기', presStatus: '대기' }],
+    ['records read   · mustChangePw:false 통과(회귀)', 'get', `apartments/${APT}/records/r1`, who('staff', APT, { mustChangePw: false }), true],
+    ['workLogs write · mustChangePw:false 통과(회귀)', 'create', `apartments/${APT}/workLogs/w1`, who('staff', APT, { mustChangePw: false }), true, { date: '2026-08-26' }],
+    // ★강제 변경 화면은 플래그가 풀리기 **전에** 이름을 users/{uid} 에 쓴다(auth.saveUserName). 막히면 그 화면이 깨진다.
+    ['users name 저장 · mustChangePw:true 통과(강제변경)', 'update', 'users/u1', who('staff', APT, { mustChangePw: true }), true,
+        { role: 'staff', aptId: APT, name: '홍길동' }, { role: 'staff', aptId: APT, name: '' }],
+    ['users role 변경 · mustChangePw:true 거부(본인)', 'update', 'users/u1', who('staff', APT, { mustChangePw: true }), false,
+        { role: 'officer', aptId: APT, name: '' }, { role: 'staff', aptId: APT, name: '' }],
 ];
 
 const res = await fetch(`https://firebaserules.googleapis.com/v1/projects/buildingdaily-app:test`, {
@@ -91,9 +114,14 @@ const res = await fetch(`https://firebaserules.googleapis.com/v1/projects/buildi
     },
     body: JSON.stringify({
         source: { files: [{ name: 'firestore.rules', content: source }] },
-        testSuite: { testCases: CASES.map(([, m, p, a, want, d]) => ({
+        testSuite: { testCases: CASES.map(([, m, p, a, want, d, existing]) => ({
             expectation: want ? 'ALLOW' : 'DENY',
             request: req(m, p, a, d).request,
+            // 7번째 칸 = 요청 전의 기존 문서(규칙의 resource). update 규칙이 diff 를 볼 때 필요하다
+            ...(existing ? { resource: { data: existing } } : {}),
+            // ★approvals 의 isPresident() 는 users 문서를 exists()/get() 한다. 테스트 API 는 목 없이는
+            //   'Function not found: exists' 로 평가 실패 → 거부가 된다(10-04 실측). exists=false = 부회장으로 본다.
+            ...(existing ? { functionMocks: [{ function: 'exists', args: [{ anyValue: {} }], result: { value: false } }] } : {}),
         })) },
     }),
     signal: AbortSignal.timeout(60000),

@@ -126,13 +126,13 @@ const resetClaims = (() => {
     const i = reset.indexOf('setCustomUserClaims(');
     assert.ok(i >= 0, 'resetUserPassword가 claims를 세팅하지 않는다');
     const rest = reset.slice(i);
-    const end = rest.indexOf('});');
+    const end = rest.indexOf(';');               // 그 호출문 하나까지 — 뒤의 users 사본 update 를 안 끌어온다
     return end < 0 ? rest : rest.slice(0, end);
 })();
-assert.ok(/mustChangePw: true/.test(resetClaims),
-    '★재설정 후 claims에 mustChangePw를 안 건다 — 관리자가 아는 비밀번호가 그대로 남는다(§B5 무효화)');
-assert.ok(/\.\.\.\(user\.customClaims \?\? \{\}\)/.test(resetClaims),
-    '★기존 claims를 펼치지 않는다 — setCustomUserClaims는 전체 교체라 aptId·role이 날아간다');
+// 2026-10-04(2-28): 플래그는 invite.js withPwBase 가 세운다 — mustChangePw:true + 기존 claims 펼침 + 기준점(pwBase).
+//   그 동작 자체는 check-clear-pw ⑥이 원문 모듈을 실제로 돌려 잰다. 여기서는 기존 claims 를 넘기는지 본다.
+assert.ok(/withPwBase\(user\.uid, user\.customClaims \?\? \{\}\)/.test(resetClaims),
+    '★재설정 후 claims를 withPwBase(기존 claims)로 안 세운다 — mustChangePw·기준점이 빠지거나 aptId·role이 날아간다(§B5·§3.5·2-28)');
 assert.ok(/revokeRefreshTokens\(/.test(reset),
     '★세션을 무효화하지 않는다 — 비밀번호만 바꾸면 다른 기기의 세션은 살아 있다(§4.15)');
 

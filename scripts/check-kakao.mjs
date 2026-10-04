@@ -294,7 +294,86 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
         + '1배면 천장 하나를 나눠 쓰는 것이고, 크게 넘으면 천장이 안 걸린 것이다');
 }
 
-console.log('check-kakao OK — 배선 · 신원확인 선행 · AI 미호출(5초) · 응답형식 · 1회용 코드 · 상한 · 동일 스키마 · 분류 전 기록(앱과 같은 모양·앱이 집음·실패 전달) · 콜백 구조');
+// ── ⑪ 연결코드 무차별 대입 방어 (2026-10-03) ────────────────────
+//   카카오는 서명을 안 해 이 주소는 누구나 POST 한다. 상한이 없으면 1백만 코드 공간을 훑어
+//   소장이 코드를 받은 10분 사이에 공격자 키를 그 현장에 이을 수 있다.
+//   ★문자열 일치로 끝내지 않고 linkAccount 를 **원문에서 잘라 실제로 돌린다**(§8-4).
+{
+    // 코드 생성 — Math.random 금지(관측으로 역산·예측). crypto 난수여야 한다.
+    assert.ok(/randomInt\(100000, 1000000\)/.test(src),
+        '연결코드를 crypto.randomInt 로 만들지 않는다 — Math.random 은 예측된다');
+    const codeNoComment = src.replace(/^[ \t]*\/\/.*$/gm, '');
+    assert.ok(!/Math\.random\(/.test(codeNoComment),
+        'kakao.js 에 Math.random 이 남아 있다 — 보안 토큰은 crypto 난수로');
+
+    const failCapM = /const LINK_FAIL_PER_HOUR = (\d+)/.exec(src);
+    assert.ok(failCapM, 'LINK_FAIL_PER_HOUR 상수를 못 찾았다 — 검사가 낡았다');
+    const LINK_FAIL = Number(failCapM[1]);
+
+    const i = src.indexOf('async function linkAccount(');
+    const j = src.indexOf('async function appendWorkPhotos');
+    assert.ok(i >= 0 && j > i, 'linkAccount 본문을 못 잘랐다 — 검사가 낡았다');
+    const linkSrc = src.slice(i, j);
+
+    const FieldValue = { serverTimestamp: () => 'TS', increment: (n) => ({ __inc: n }) };
+    const runLink = new Function('db', 'code', 'botUserKey', 'FieldValue', 'logger', 'LINK_FAIL_PER_HOUR',
+        `${linkSrc}\nreturn linkAccount(db, code, botUserKey);`);
+    const silentLog = { info() {}, warn() {}, error() {} };
+
+    // 쓰기·읽기를 그대로 받아 적는 가짜 Firestore (증가·merge 반영)
+    const applyMerge = (t, d) => { for (const [k, v] of Object.entries(d)) t[k] = (v && typeof v === 'object' && '__inc' in v) ? (t[k] || 0) + v.__inc : v; };
+    function linkDb(seed = {}) {
+        const stores = { kakaoLinkCodes: { ...(seed.codes || {}) }, kakaoLinkFails: {}, kakaoLinks: {} };
+        const makeDoc = (name, id) => ({
+            async get() { const d = stores[name][id]; return { exists: !!d, data: () => d, get: (k) => (d ? d[k] : undefined) }; },
+            async set(d) { stores[name][id] = stores[name][id] || {}; applyMerge(stores[name][id], d); },
+            async update(d) { stores[name][id] = stores[name][id] || {}; applyMerge(stores[name][id], d); },
+        });
+        return {
+            _stores: stores,
+            collection: (name) => ({ doc: (id) => makeDoc(name, id) }),
+            async runTransaction(fn) {
+                return fn({ get: (r) => r.get(), set: (r, d) => r.set(d), update: (r, d) => r.update(d) });
+            },
+        };
+    }
+    const call = (db, code, bot) => runLink(db, code, bot, FieldValue, silentLog, LINK_FAIL);
+
+    // 1) 정상 코드 → 연결 성공
+    const valid = () => ({ uid: 'u', aptId: 'apt', used: false, expiresAt: Date.now() + 600000 });
+    const db1 = linkDb({ codes: { '123456': valid() } });
+    const r1 = await call(db1, '123456', 'botA');
+    assert.ok(/연결됐어요/.test(r1), `정상 코드가 연결되지 않는다: ${r1}`);
+    assert.ok(db1._stores.kakaoLinks.botA && db1._stores.kakaoLinks.botA.aptId === 'apt', '연결 매핑이 안 생겼다');
+    assert.strictEqual(db1._stores.kakaoLinkCodes['123456'].used, true, '코드를 used 처리하지 않았다(재사용 가능)');
+
+    // 2) 잘못된 코드 → 실패 + 실패 적립
+    const db2 = linkDb();
+    const r2 = await call(db2, '000000', 'botB');
+    assert.ok(/연결하지 못했어요/.test(r2), `잘못된 코드에 다른 응답: ${r2}`);
+    const failKey = Object.keys(db2._stores.kakaoLinkFails).find(k => k.startsWith('botB__'));
+    assert.ok(failKey && db2._stores.kakaoLinkFails[failKey].n === 1, '실패를 1회 적립하지 않았다');
+
+    // 3) 잘못된 코드 반복 → 상한에서 차단 (올바른 코드가 와도 거부)
+    for (let n = 2; n <= LINK_FAIL; n++) await call(db2, '000000', 'botB');       // 누적 LINK_FAIL 회
+    const blocked = await call(db2, '000000', 'botB');                            // LINK_FAIL+1 번째
+    assert.ok(/연결 시도가 많습니다/.test(blocked), `상한 초과인데 안 막힌다: ${blocked}`);
+    // 4) 상한 뒤에는 **유효한 코드도** 거부되고, 연결이 생기지 않는다
+    db2._stores.kakaoLinkCodes['654321'] = valid();
+    const stillBlocked = await call(db2, '654321', 'botB');
+    assert.ok(/연결 시도가 많습니다/.test(stillBlocked), `상한 뒤 유효 코드가 통과했다: ${stillBlocked}`);
+    assert.ok(!db2._stores.kakaoLinks.botB, '상한에 걸린 키가 연결됐다 — 대입 방어가 뚫렸다');
+    assert.strictEqual(db2._stores.kakaoLinkCodes['654321'].used, false, '차단됐는데 코드가 소비됐다');
+
+    // 5) 다른 botUserKey 는 자기 버킷이라 정상 동작
+    const r5 = await call(db2, '654321', 'botC');
+    assert.ok(/연결됐어요/.test(r5), `다른 사용자가 영향받는다(공유 버킷): ${r5}`);
+    assert.ok(db2._stores.kakaoLinks.botC, '다른 사용자의 연결이 안 생겼다');
+
+    console.log(`  ⑪ 연결코드 대입 방어 OK — crypto 난수 · 실패 ${LINK_FAIL}회 상한 · 상한 뒤 유효코드도 거부 · 키별 격리`);
+}
+
+console.log('check-kakao OK — 배선 · 신원확인 선행 · AI 미호출(5초) · 응답형식 · 1회용 코드 · 상한 · 동일 스키마 · 분류 전 기록(앱과 같은 모양·앱이 집음·실패 전달) · 콜백 구조 · 연결코드 대입 방어');
 
 // ── (선택) 실호출 ─────────────────────────────────────────────
 if (process.env.KAKAO_LIVE === '1') {

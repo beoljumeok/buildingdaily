@@ -26,6 +26,7 @@ const logger = require("firebase-functions/logger");
 const { defineSecret } = require("firebase-functions/params");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
+const { applicationDefault } = require("firebase-admin/app");
 const crypto = require("crypto");
 
 const adminSecret = defineSecret("ADMIN_SECRET");
@@ -63,8 +64,26 @@ const CODE_MAX_USES = 5;      // 폰·PC·예비 — 기기 등록용이라 이 
 // resolveSite 무차별 대입 방어. 공개 함수라 상한이 없으면 코드 공간을 훑을 수 있고,
 // 그보다 먼저 maxInstances(10)를 소진시켜 진짜 소장의 로그인을 막는다(사고에 가깝다).
 // ponytail: IP+분 단위 카운터 문서 하나. geminiText의 일일 상한과 같은 패턴이다.
-//   ★천장: 여러 IP를 쓰면 우회된다. 그 경우의 실질 방어는 만료(7일)와 사용횟수(5회)다.
 const ATTEMPTS_PER_MIN = 10;
+// 전역 실패 상한 (IP 무관 · 분 단위). ★X-Forwarded-For 를 매 요청 바꿔 per-IP 를 우회해도
+//   여기서 막힌다. 성공은 안 세고 **실패(없는 코드)만** 센다 — 정상 사용자(유효 코드)는
+//   영향이 없다. resolveSite 는 '기기 첫 등록' 때만 부르는 저빈도 함수라 30/분이면 정상 폭주와
+//   겹칠 일이 사실상 없다(로그인 화면의 잦은 호출은 listDemoSites 쪽이다).
+//   ★천장: 실제 열거 방어의 본체는 코드 자릿수·만료(7일)·사용 5회다(1회성 아님). 이 상한은 '회전 우회'를
+//   늦추는 보조선이다 — 수백 현장이 되면 코드 자릿수를 늘리는 것이 다음 단계다(위 발급 주석).
+const GLOBAL_MISS_PER_MIN = 30;
+
+// 신뢰 가능한 접속 IP. ★X-Forwarded-For 의 **첫 값**을 쓰지 않는다 — 앞쪽은 클라이언트가
+//   위조할 수 있어 헤더만 바꾸면 per-IP 상한이 무력해진다. Cloud Run/CF2 는 GFE 가 관측한
+//   실제 접속 IP 를 XFF **끝에** 덧붙이므로, 마지막 항목이 위조에 견딘다(앞에 가짜를 끼워도
+//   바뀌지 않는다). 헤더가 없으면 소켓 IP(req.ip)로 떨어진다.
+//   ★운영 미실측(10-04): 위 '끝에 덧붙인다'는 문서 기준이고 이 함수 주소에서 재 본 적은 없다.
+//   ★천장: 신뢰 프록시 토폴로지가 다르면 마지막 값이 공유 IP 일 수 있다. 그 경우의 방어는
+//   위 GLOBAL_MISS_PER_MIN(IP 무관)이다 — 그래서 둘을 함께 둔다.
+function clientIp(req) {
+  const xff = String(req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return xff.length ? xff[xff.length - 1] : String(req.ip || "unknown");
+}
 
 function cors(req, res) {
   const origin = req.headers.origin;
@@ -72,6 +91,17 @@ function cors(req, res) {
     res.set("Access-Control-Allow-Origin", origin);
     res.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
     res.set("Access-Control-Allow-Methods", "POST");
+  }
+}
+
+// 전역 실패 1회 적립 — 상한에 쓰인다. 장애면 그냥 넘어간다(fail-open, §4.11).
+//   ponytail: per-IP 와 같은 inviteAttempts 컬렉션을 재사용한다(새 컬렉션·규칙 변경 없음).
+async function bumpGlobalMiss(db, bucket) {
+  try {
+    await db.collection("inviteAttempts").doc(`__global__${bucket}`)
+      .set({ n: FieldValue.increment(1), at: FieldValue.serverTimestamp(), global: true }, { merge: true });
+  } catch (e) {
+    logger.error("invite global-miss bump (fail-open)", e);
   }
 }
 
@@ -106,9 +136,9 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
 
     // ── 시도 횟수 제한 (IP·분 단위) ──
     // 카운터 장애로 로그인을 막지 않는다 — 실패하면 통과시키고 로그만 남긴다(무중단 원칙 §4.11).
-    const ip = String(req.headers["x-forwarded-for"] || req.ip || "unknown").split(",")[0].trim();
+    const ip = clientIp(req);                                                    // ★마지막 XFF (위조 견딤)
+    const bucket = new Date().toISOString().slice(0, 16).replace(/[:T-]/g, "");  // yyyymmddhhmm
     try {
-      const bucket = new Date().toISOString().slice(0, 16).replace(/[:T-]/g, "");  // yyyymmddhhmm
       const ref = db.collection("inviteAttempts").doc(`${ip}__${bucket}`);
       const over = await db.runTransaction(async (tx) => {
         const snap = await tx.get(ref);
@@ -125,9 +155,25 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
       logger.error("invite rate-limit 오류 (fail-open)", e);
     }
 
+    // ── 전역 실패 상한 (IP 무관) — XFF 를 바꿔 per-IP 를 우회해도 여기서 막는다 ──
+    // 실패(없는 코드)만 **적립**하지만, 검사는 코드 조회 **전에** 모두에게 건다 — 그래서 상한에 닿은 그 1분 동안은
+    // 유효 코드를 가진 정상 사용자도 429 를 받는다(10-04 감사로 정정 — 여기 "공격 중에도 통과"라고 적혀 있었다).
+    // 조회 뒤로 옮기면 유효 코드만 200 이 나와 상한이 열거를 못 늦춘다 — 이 가용성 손실은 의도된 대가다.
+    // ★천장: 읽고-나중에-적립이라 동시에 몰린 요청은 같은 n 을 보고 함께 통과한다(버스트만큼 새는 상한).
+    try {
+      const gsnap = await db.collection("inviteAttempts").doc(`__global__${bucket}`).get();
+      if ((gsnap.exists ? gsnap.get("n") || 0 : 0) >= GLOBAL_MISS_PER_MIN) {
+        logger.warn("invite_global_ratelimited", { ip });
+        return res.status(429).json({ error: "시도가 많습니다. 1분 뒤 다시 해 주세요." });
+      }
+    } catch (e) {
+      logger.error("invite global rate-limit 오류 (fail-open)", e);
+    }
+
     const codeSnap = await db.collection("inviteCodes").doc(code).get();
     if (!codeSnap.exists) {
       logger.warn("invite_miss", { code, ip });
+      await bumpGlobalMiss(db, bucket);     // ★없는 코드(=열거 시도)만 전역 상한에 적립
       return res.status(404).json({ error: NOT_FOUND });
     }
     // 코드는 세 가지를 가리킬 수 있다 — 현장 / 회사 본사 / 개발자.
@@ -292,10 +338,12 @@ exports.issueInviteCode = onRequest({ secrets: [adminSecret], invoker: "public" 
     await Promise.all(sameApt.docs
       .filter((d) => !CODE_RE.test(d.id) && d.get("revoked") !== true)
       .map((d) => d.ref.set({ revoked: true, revokedReason: "format-change" }, { merge: true })));
-    // 충돌하면 다시 뽑는다. 32^6 ≈ 10억이라 실제로 부딪힐 일은 거의 없다.
+    // 충돌하면 다시 뽑는다. 1백만 조합이라 살아 있는 코드가 적을 땐 부딪힐 일이 거의 없다.
+    // ★Math.random 금지 — 보안 토큰은 crypto 난수로(V8 PRNG 는 관측으로 역산·예측된다).
+    //   범위(0~999999, 선행 0 포함)와 자릿수는 기존과 동일하게 유지한다.
     let code = "";
     for (let i = 0; i < 8; i++) {
-      code = String(Math.floor(Math.random() * 1000000)).padStart(6, "0");
+      code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
       if (!(await db.collection("inviteCodes").doc(code).get()).exists) break;
       code = "";
     }
@@ -370,15 +418,66 @@ exports.listDemoSites = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, asyn
   }
 });
 
+// ── '실제로 비밀번호를 바꿨는가'의 서버 근거 (2026-10-04 · 2-28) ───────────────
+// ★'최근 로그인'은 '비밀번호 변경'의 증거가 아니다. 예전 clearMustChangePw 는 auth_time 5분만 봐서,
+//   임시 비번으로 막 로그인한 사람이 비번을 안 바꾸고 플래그를 지울 수 있었다(운영 배포본에서 200 재현).
+// 일회용 계정 실측(10-04)으로 고른 값 = Identity Toolkit `accounts:lookup` 의 **passwordUpdatedAt(ms)**:
+//   - 비밀번호가 설정될 때만 움직인다(관리자 발급·재발급·사용자 변경). revoke·claims 변경엔 안 움직인다
+//   - ms 라 같은 초 안의 발급→변경도 가른다(실측 1.1초 간격 두 값이 달랐다)
+//   ✗ tokensValidAfterTime/validSince — 초 단위이고 revoke·관리자 재발급에도 똑같이 오른다
+//   ✗ lastLoginAt — 두 번째 로그인부터 안 움직였다(실측) → 기준으로 쓰면 '재발급 뒤 로그인'을 변경으로 오판
+//   ✗ Admin SDK UserRecord 엔 이 값이 없다 → REST 로 직접 읽는다
+// 다만 관리자 발급에도 움직이므로 **플래그를 세우는 순간의 값(pwBase)** 을 claims 에 같이 적고, 해제는 그보다 뒤에
+//   비밀번호가 다시 설정됐을 때만 한다. ★플래그를 세우는 모든 경로가 withPwBase 를 거쳐야 한다(한 쌍):
+//   provisionApartment · setMustChangePw(index.js) · provisionBulk · resetUserPassword(bulk.js) · set-password.mjs
+//   ponytail: Firebase 콘솔에서 사람이 직접 비번을 바꾸면 pwBase 가 안 따라간다 — 그때는 setMustChangePw 를 다시 부를 것.
+async function passwordUpdatedAt(uid) {
+  const { access_token: tok } = await applicationDefault().getAccessToken();
+  const project = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT;
+  // signal 은 본문 읽기까지 덮는다 — 헤더만 오고 멎어도 10초에 끊긴다(§4.13)
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${project}/accounts:lookup`, {
+    method: "POST", signal: AbortSignal.timeout(10000),
+    headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ localId: [uid] }),
+  });
+  const j = await r.json();
+  const v = Number(j.users?.[0]?.passwordUpdatedAt);
+  if (!r.ok || !Number.isFinite(v)) throw new Error(`accounts:lookup ${r.status}`);
+  return v;
+}
+
+// 플래그를 세우는 claims — 기존 claims 를 펼친다(전체 교체 §3.5). 기준점을 못 읽으면 pwBase 를 **지운** 채 세운다:
+//   남은 옛 pwBase 와 비교하면 그 뒤의 어떤 변경도 '바꿨다'가 되므로, 차라리 아래 옛 계정 판정으로 떨어뜨린다.
+async function withPwBase(uid, claims) {
+  const { pwBase, ...rest } = claims || {};   // eslint-disable-line no-unused-vars
+  try {
+    return { ...rest, mustChangePw: true, pwBase: await passwordUpdatedAt(uid) };
+  } catch (e) {
+    logger.error("pw_base_lookup_failed (옛 계정 판정으로)", { uid, err: String(e) });
+    return { ...rest, mustChangePw: true };
+  }
+}
+
+// 해제 판정 — 입력은 전부 서버 값(lookup · claims · 검증된 토큰). 클라이언트가 보낸 값은 쓰지 않는다.
+//   pwBase 있음: ms 대 ms 엄격 비교 — 같은 값이면(비번 안 바꿈·revoke 만 함) 거부.
+//   pwBase 없음(이 수정 전에 플래그가 선 계정): 이 토큰이 인증된 초 이후에 비밀번호가 설정됐는가.
+//     updatePassword 가 돌려주는 토큰의 auth_time 은 변경 시각(초 내림)이라 정상 변경은 항상 통과한다(실측).
+//     ponytail: 초 단위라 '임시 비번 발급과 같은 초의 로그인'은 못 가른다 — 그런 계정은 발급이 배포 전이라 그 창은 이미 지났다.
+function pwChangedAfterFlag({ pwUpdatedAt, pwBase, authTime }) {
+  if (!Number.isFinite(pwUpdatedAt)) return false;
+  if (Number.isFinite(pwBase)) return pwUpdatedAt > pwBase;
+  return Number.isFinite(authTime) && pwUpdatedAt >= authTime * 1000;
+}
+exports.withPwBase = withPwBase;   // index.js·bulk.js 가 플래그를 세울 때 쓴다(함수로 배포되지 않는다 — index.js 가 고른 이름만 나간다)
+
 /**
  * 최초 로그인 비밀번호 변경 — 플래그 해제 (사용자 본인)
  *
  * 왜 서버가 하나: users/{uid}는 보안규칙상 클라이언트 쓰기가 막혀 있다(write: if false).
  *   플래그를 클라이언트가 지울 수 있으면 강제가 강제가 아니게 된다.
  *
- * 호출 조건: 본인 ID 토큰 + **실제로 비밀번호를 바꾼 직후**여야 한다.
- *   토큰의 auth_time이 방금(5분 이내)이어야 통과한다 — updatePassword 후 재인증되므로
- *   정상 흐름은 항상 만족하고, 옛 토큰으로 플래그만 지우는 우회는 막힌다.
+ * 호출 조건: 본인 ID 토큰 + **실제로 비밀번호를 바꾼 뒤**여야 한다(위 pwChangedAfterFlag).
+ *   토큰의 auth_time 5분 조건은 그대로 둔다 — 그것만으로는 증거가 아니지만, 오래된 세션을 거르는 몫은 한다.
  */
 exports.clearMustChangePw = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
@@ -399,7 +498,19 @@ exports.clearMustChangePw = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, 
 
     // claims가 진실원본 — 여기를 안 지우면 다음 로그인에서 또 막힌다
     const cur = (await getAuth().getUser(decoded.uid)).customClaims ?? {};
-    await getAuth().setCustomUserClaims(decoded.uid, { ...cur, mustChangePw: false });
+    // ★실제 변경 확인 — 못 읽으면 막는다(fail-closed). 여기서 열어 주면 이 함수가 없는 것과 같다
+    let pwUpdatedAt;
+    try { pwUpdatedAt = await passwordUpdatedAt(decoded.uid); } catch (e) {
+      logger.error("clearMustChangePw_lookup_failed", { uid: decoded.uid, err: String(e) });
+      return res.status(503).json({ error: "잠시 뒤 다시 시도해 주세요." });
+    }
+    if (!pwChangedAfterFlag({ pwUpdatedAt, pwBase: cur.pwBase, authTime: decoded.auth_time })) {
+      logger.warn("clearMustChangePw_unchanged", { uid: decoded.uid, hasBase: Number.isFinite(cur.pwBase) });
+      return res.status(403).json({ error: "새 비밀번호로 바꾼 뒤에 다시 시도해 주세요." });
+    }
+    // pwBase 는 지운다 — 남겨 두면 나중에 기준점 없이 플래그만 다시 선 경우 옛 기준점과 비교돼 '바꿨다'가 된다
+    const { pwBase, ...rest } = cur;   // eslint-disable-line no-unused-vars
+    await getAuth().setCustomUserClaims(decoded.uid, { ...rest, mustChangePw: false });
     await getFirestore().collection("users").doc(decoded.uid)
       .set({ mustChangePw: false, pwChangedAt: FieldValue.serverTimestamp() }, { merge: true });
     logger.info("must_change_pw_cleared", { uid: decoded.uid });

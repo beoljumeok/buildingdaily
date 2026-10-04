@@ -141,4 +141,47 @@ assert.ok(!/soleSite/.test(lm),
     "현장이 하나뿐일 때 '현장 변경'을 숨기는 분기가 되살아났다 — 코드 입력칸에 도달할 수 없게 된다");
 assert.ok(/data-action="loginBackSites"/.test(lm), "'현장 변경'(목록으로 돌아가기)이 없다");
 
-console.log('check-login-invite OK — 하드코딩 제거 · 코드 해석 배선 · 주소창 정리 · 기본 선택 · 역할 분리 · org/dev 코드 · 데모 상시노출');
+// ⑬ 시도제한 우회(XFF) 방어 + 전역 상한 + crypto 코드 (2026-10-03)
+//   예전엔 X-Forwarded-For 의 **첫 값**을 IP 로 썼다 — 앞쪽은 클라이언트가 위조할 수 있어
+//   헤더만 바꾸면 per-IP 상한이 무력해졌다. 마지막 값(GFE 가 덧붙인 실제 접속 IP)으로 바꾸고,
+//   토폴로지가 달라 공유 IP 가 되는 경우를 대비해 IP 무관 전역 실패 상한을 함께 둔다.
+
+// 가) clientIp 를 **원문에서 잘라 실제로 돌린다**(§8-4) — 마지막 XFF 를 쓰는가
+{
+    const ci = fn.indexOf('function clientIp(req)');
+    assert.ok(ci >= 0, 'clientIp 를 못 찾았다 — 검사가 낡았다');
+    const end = fn.indexOf('\n}', ci);
+    const clientIp = new Function('req', `${fn.slice(ci, end + 2)}\nreturn clientIp(req);`);
+    const ipOf = (xff, ip) => clientIp({ headers: xff === null ? {} : { 'x-forwarded-for': xff }, ip });
+    assert.strictEqual(ipOf('1.1.1.1, 2.2.2.2, 3.3.3.3'), '3.3.3.3',
+        '★마지막 XFF(실제 접속 IP)를 안 쓴다 — 첫 값은 위조 가능하다');
+    // 공격자가 앞에 가짜를 끼워도 버킷이 바뀌지 않아야 한다(= 상한 우회 불가)
+    assert.strictEqual(ipOf('9.9.9.9, 3.3.3.3'), ipOf('8.8.8.8, 3.3.3.3'),
+        '★앞에 끼운 가짜 IP 가 버킷을 바꾼다 — XFF 를 돌려 상한을 우회할 수 있다');
+    assert.strictEqual(ipOf(null, '5.5.5.5'), '5.5.5.5', 'XFF 없을 때 소켓 IP(req.ip)로 안 떨어진다');
+    assert.strictEqual(ipOf(null, undefined), 'unknown', 'IP 를 하나도 못 구할 때 unknown 으로 안 떨어진다');
+    assert.ok(!/x-forwarded-for"\]\s*\|\|\s*req\.ip[\s\S]{0,40}\[0\]/.test(fn),
+        '★X-Forwarded-For 의 첫 값([0])을 아직 IP 로 쓴다');
+}
+
+// 나) 전역 실패 상한 — IP 무관. XFF 를 매번 바꿔도 여기서 막힌다
+assert.ok(/const GLOBAL_MISS_PER_MIN = \d+/.test(fn), '전역 실패 상한 상수가 없다');
+assert.ok(/__global__\$\{bucket\}/.test(fn), '전역 카운터 문서를 읽지 않는다');
+{
+    const rs = fn.slice(fn.indexOf('exports.resolveSite'), fn.indexOf('exports.issueInviteCode'));
+    // 전역 상한 초과 시 429, 없는 코드일 때 전역 실패를 적립
+    assert.ok(/GLOBAL_MISS_PER_MIN\)\s*\{[\s\S]{0,120}status\(429\)/.test(rs),
+        'resolveSite 가 전역 상한 초과를 429 로 막지 않는다');
+    assert.ok(/invite_miss[\s\S]{0,120}bumpGlobalMiss\(db, bucket\)/.test(rs),
+        '없는 코드(=열거 시도)를 전역 상한에 적립하지 않는다');
+    assert.ok(/clientIp\(req\)/.test(rs), 'resolveSite 가 clientIp 로 IP 를 구하지 않는다');
+}
+assert.ok(/FieldValue\.increment\(1\)/.test(fn), 'bumpGlobalMiss 가 원자적 증가를 쓰지 않는다');
+
+// 다) 코드 생성 — Math.random 금지(관측으로 역산·예측). crypto 난수여야 한다
+assert.ok(/crypto\.randomInt\(0, 1000000\)/.test(fn),
+    '초대코드를 crypto.randomInt 로 만들지 않는다 — Math.random 은 예측된다');
+assert.ok(!/Math\.random\(/.test(fn.replace(/^[ \t]*\/\/.*$/gm, '')),
+    'invite.js 에 Math.random 이 남아 있다 — 보안 토큰은 crypto 난수로');
+
+console.log('check-login-invite OK — 하드코딩 제거 · 코드 해석 배선 · 주소창 정리 · 기본 선택 · 역할 분리 · org/dev 코드 · 데모 상시노출 · XFF 우회 방어 · 전역 상한 · crypto 코드');

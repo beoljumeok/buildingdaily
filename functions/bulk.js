@@ -56,6 +56,7 @@ const logger = require("firebase-functions/logger");
 const crypto = require("crypto");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { withPwBase } = require("./invite");
 
 const adminSecret = defineSecret("ADMIN_SECRET");
 
@@ -149,12 +150,13 @@ async function provisionUser(auth, db, aptId, u) {
 
   // claims는 **전체 교체**다(merge 아님) — 기존 것을 읽어 펼친 뒤 덮어쓴다(운영 가이드 §3.5)
   const existingClaims = user.customClaims ?? {};
-  await auth.setCustomUserClaims(user.uid, {
+  // 최초 로그인 때 반드시 바꾸게 한다 — claims가 진실원본(§B5).
+  //   ★withPwBase 가 mustChangePw:true 와 기준점(pwBase = 지금 비밀번호 시각)을 같이 적는다(invite.js 2-28)
+  await auth.setCustomUserClaims(user.uid, await withPwBase(user.uid, {
     ...existingClaims,
     aptId,
     role: u.role,
-    mustChangePw: true,   // 최초 로그인 때 반드시 바꾸게 한다 — claims가 진실원본(§B5)
-  });
+  }));
 
   const userRef = db.collection("users").doc(user.uid);
   if (!(await userRef.get()).exists) {
@@ -261,11 +263,9 @@ exports.resetUserPassword = onRequest(
       const tempPassword = genPassword();
       await auth.updateUser(user.uid, { password: tempPassword });
 
-      // claims가 진실원본이다(§B5). 전체 교체이므로 기존 것을 펼친 뒤 덮어쓴다
-      await auth.setCustomUserClaims(user.uid, {
-        ...(user.customClaims ?? {}),
-        mustChangePw: true,
-      });
+      // claims가 진실원본이다(§B5). 전체 교체이므로 기존 것을 펼친 뒤 덮어쓴다.
+      //   ★비밀번호를 바꾼 **뒤에** 기준점을 읽어야 한다 — 앞에서 읽으면 이 임시 비번이 '바꾼 것'으로 판정된다(2-28)
+      await auth.setCustomUserClaims(user.uid, await withPwBase(user.uid, user.customClaims ?? {}));
 
       // ★다른 기기에 열려 있던 세션을 끊는다. 이게 없으면 비밀번호를 바꿔도 그 기기는
       //   계속 쓸 수 있다(§4.15). 유출 상황에서는 이쪽이 본체다.

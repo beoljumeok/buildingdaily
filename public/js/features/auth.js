@@ -133,7 +133,7 @@ function openPwChange() {
         <div style="font-size:19px; font-weight:800; margin-bottom:16px;">비밀번호 변경</div>
         <div style="font-weight:500; text-align:left;">
             ${pwField('pwCur', '지금 비밀번호', 'current-password')}
-            ${pwField('pwNew', '새 비밀번호 (6자 이상)')}
+            ${pwField('pwNew', '새 비밀번호 (8자 이상)')}
             ${pwField('pwNew2', '새 비밀번호 다시 입력')}
             <p id="pwErr" style="display:none; color:#EF4444; font-size:14px; font-weight:700; margin:2px 0 0;"></p>
         </div>`;
@@ -194,7 +194,7 @@ function openForcedPwChange() {
                     시간이 조금 지나서, 지금 쓰고 계신 비밀번호를 한 번만 더 확인할게요.
                 </div>
                 ${pwField('pwCur', '지금 쓰고 계신 비밀번호 (방금 로그인에 쓰신 것)', 'current-password')}` : ''}
-            ${pwField('pwNew', '새 비밀번호 (6자 이상)')}
+            ${pwField('pwNew', '새 비밀번호 (8자 이상)')}
             ${pwField('pwNew2', '새 비밀번호 다시 입력')}
             <!-- 이름 — 공문 기안자란에 들어간다. 여기서 한 번 받아 두면 소장이 공문마다 안 쳐도 된다.
                  선택값이다: 비워도 진행된다(안 받는다고 계정을 못 쓰게 만들 이유가 없다). -->
@@ -231,7 +231,7 @@ function openForcedPwChange() {
 // 입력 검증 — 통과하면 '', 아니면 사용자에게 보여줄 문구
 function validatePwChange(cur, np, np2, forced) {
     if (!forced && !cur) return '지금 쓰는 비밀번호를 입력해 주세요.';
-    if (np.length < 6) return '새 비밀번호는 6자 이상으로 정해 주세요.';
+    if (np.length < 8) return '새 비밀번호는 8자 이상으로 정해 주세요.';
     if (np !== np2) return '새 비밀번호가 서로 다릅니다. 다시 입력해 주세요.';
     if (cur && np === cur) return '지금 쓰는 비밀번호와 다르게 정해 주세요.';
     return '';
@@ -325,7 +325,7 @@ async function doPwChange(forced) {
         const messages = {
             'auth/wrong-password': '지금 비밀번호가 맞지 않습니다.',
             'auth/invalid-credential': '지금 비밀번호가 맞지 않습니다.',
-            'auth/weak-password': '너무 간단한 비밀번호입니다. 6자 이상으로 정해 주세요.',
+            'auth/weak-password': '너무 간단한 비밀번호입니다. 8자 이상으로 정해 주세요.',
             'auth/too-many-requests': '시도가 많아 잠시 막혔습니다. 몇 분 뒤 다시 해 주세요.',
             'auth/network-request-failed': '인터넷 연결을 확인해 주세요.',
             'auth/requires-recent-login': '로그인한 지 오래됐습니다. 나갔다가 다시 로그인해 주세요.',
