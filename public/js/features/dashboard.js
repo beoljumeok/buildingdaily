@@ -119,7 +119,8 @@ function initDashboardListeners() {
         snap.forEach(doc => {
             const d = doc.data();
             const checkDate = new Date(d.date);
-            const diff = Math.ceil((checkDate - today) / (1000*60*60*24));
+            // 'YYYY-MM-DD' 는 UTC 자정으로 읽힌다 → KST 오늘 자정과 9시간 어긋나 ceil 이면 하루 더해졌다(10-05 '오늘'은 D-3 · 여기는 D-4). round 로 맞춘다
+            const diff = Math.round((checkDate - today) / (1000*60*60*24));
             const isCompleted = d.completed === true;
             if (!isCompleted && diff >= 0 && diff < closest) {
                 closest = diff;

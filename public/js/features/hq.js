@@ -8,7 +8,7 @@ import { state } from '../store.js';
 import { html, nl2br } from '../utils/dom.js';
 import { dateKo } from '../utils/date.js';
 import { fetchHqSites, fetchHqSiteData } from '../api/hq.js';
-import { DEMO_ORG, demoSites, demoSiteData } from './hq-demo.js';
+import { DEMO_ORG, demoSites, demoSiteData, todayISO as demoToday } from './hq-demo.js';
 import { classifySummary } from './hqJudge.js';
 
 state.hqOrg = null;        // {id, name}
@@ -52,7 +52,7 @@ export async function onHqEnter() {
     if (state.hqDemo) {
         state.hqOrg = DEMO_ORG;
         state.hqSites = demoSites();
-        state.hqToday = new Date().toISOString().slice(0, 10);
+        state.hqToday = demoToday();   // KST — 데모 데이터와 같은 '오늘'로 판정해야 배지가 안 틀어진다
         state.hqCurrent = null;
         renderHq();
         return;
