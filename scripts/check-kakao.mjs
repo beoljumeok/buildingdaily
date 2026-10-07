@@ -373,7 +373,60 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
     console.log(`  ⑪ 연결코드 대입 방어 OK — crypto 난수 · 실패 ${LINK_FAIL}회 상한 · 상한 뒤 유효코드도 거부 · 키별 격리`);
 }
 
-console.log('check-kakao OK — 배선 · 신원확인 선행 · AI 미호출(5초) · 응답형식 · 1회용 코드 · 상한 · 동일 스키마 · 분류 전 기록(앱과 같은 모양·앱이 집음·실패 전달) · 콜백 구조 · 연결코드 대입 방어');
+// ── ⑫ 연결코드 발급은 소장(staff)만 (2026-10-07 · 2-28) ─────────────
+//   연결되면 kakaoSkill 이 admin SDK 로 그 현장 records·workLogs 에 쓴다 — 보안규칙을 안 거친다.
+//   규칙상 쓰기는 staff 뿐인데 발급이 aptId 만 보면 관리단(officer)·viewer 가 카톡으로 일지에 쓴다.
+//   ★문자열이 아니라 발급 핸들러를 **원문에서 잘라 실제로 돌린다**(§8-4) — 범위는 그 함수 본문(§8-12).
+{
+    const s = src.indexOf('exports.issueKakaoLinkCode = onRequest(');
+    const h = src.indexOf('async (req, res) =>', s);
+    const e = src.slice(h).search(/\r?\n\);/);
+    assert.ok(s >= 0 && h > s && e > 0, 'issueKakaoLinkCode 핸들러를 못 잘랐다 — 검사가 낡았다');
+    const mkHandler = new Function('getAuth', 'getFirestore', 'FieldValue', 'logger', 'randomInt', 'LINK_CODE_TTL_MS',
+        `return (${src.slice(h, h + e)});`);
+
+    const TOKENS = {
+        staff:   { uid: 'u-staff', aptId: 'apt', role: 'staff' },
+        officer: { uid: 'u-off',   aptId: 'apt', role: 'officer' },
+        viewer:  { uid: 'u-view',  aptId: 'apt', role: 'viewer' },
+        hq:      { uid: 'u-hq',    aptId: 'apt', role: 'hq' },
+        norole:  { uid: 'u-none',  aptId: 'apt' },
+    };
+    const issue = async (token) => {
+        const writes = [];
+        const getAuth = () => ({ async verifyIdToken(t) { if (!TOKENS[t]) throw new Error('bad'); return TOKENS[t]; } });
+        const getFirestore = () => ({ collection: (c) => ({ doc: (id) => ({ async set(d) { writes.push({ c, id, d }); } }) }) });
+        const handler = mkHandler(getAuth, getFirestore, { serverTimestamp: () => 'TS' },
+            { info() {}, warn() {}, error() {} }, (a) => a, 600000);
+        const out = { status: 200 };
+        const res = { status(n) { out.status = n; return res; }, json(b) { out.body = b; return res; }, send() { return res; } };
+        await handler({ method: 'POST', headers: { authorization: 'Bearer ' + token } }, res);
+        return { ...out, writes };
+    };
+
+    const ok = await issue('staff');
+    assert.strictEqual(ok.status, 200, `소장 발급이 막혔다: ${JSON.stringify(ok.body)}`);
+    assert.ok(ok.body?.code && ok.writes.length === 1 && ok.writes[0].c === 'kakaoLinkCodes'
+        && ok.writes[0].d.uid === 'u-staff' && ok.writes[0].d.aptId === 'apt', '소장 발급이 코드 문서를 안 만든다');
+
+    for (const who of ['officer', 'viewer', 'hq', 'norole']) {
+        const r = await issue(who);
+        assert.strictEqual(r.status, 403, `★${who} 계정에 연결코드를 발급했다(${r.status}) — 규칙상 못 쓰는 계정이 카톡으로 일지에 쓴다`);
+        assert.ok(/관리소장/.test(r.body?.error || ''), `${who} 거부 문구가 고정 한국어 문구가 아니다: ${JSON.stringify(r.body)}`);
+        assert.strictEqual(r.writes.length, 0, `★${who} 를 거부했는데 코드 문서를 썼다`);
+    }
+    const bad = await issue('garbage');
+    assert.ok(bad.status === 401 && bad.writes.length === 0, `잘못된 토큰이 401 이 아니다: ${bad.status}`);
+
+    // 앱 버튼 숨김 — 겉모습일 뿐(진짜 막는 건 위 서버). auth.js 가 manager 가 아니면 .admin-only 를 숨긴다.
+    const indexHtml = read('public/index.html');
+    assert.ok(/<button[^>]*class="[^"]*\badmin-only\b[^"]*"[^>]*data-action="openKakaoLink"/.test(indexHtml),
+        "'카톡 연결' 버튼에 admin-only 가 없다 — 관리단 화면에도 버튼이 보인다");
+
+    console.log('  ⑫ 발급 권한 OK — staff 200 · officer/viewer/hq/role없음 403(문서 미기록) · 잘못된 토큰 401 · 버튼 admin-only');
+}
+
+console.log('check-kakao OK — 배선 · 신원확인 선행 · AI 미호출(5초) · 응답형식 · 1회용 코드 · 상한 · 동일 스키마 · 분류 전 기록(앱과 같은 모양·앱이 집음·실패 전달) · 콜백 구조 · 연결코드 대입 방어 · 발급은 소장만');
 
 // ── (선택) 실호출 ─────────────────────────────────────────────
 if (process.env.KAKAO_LIVE === '1') {

@@ -78,6 +78,12 @@ exports.issueKakaoLinkCode = onRequest(
       const idToken = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
       const decoded = await getAuth().verifyIdToken(idToken, true);
       if (!decoded.aptId) return res.status(403).json({ error: "현장 정보가 없는 계정입니다." });
+      // ★소장(staff)만 (2026-10-07 · 2-28). 연결되면 kakaoSkill 이 admin SDK 로 이 현장에 쓴다 —
+      //   보안규칙을 거치지 않는다. 규칙의 isStaff 와 같은 claim 을 봐서, 규칙상 쓸 수 없는
+      //   관리단(officer)·viewer 가 카톡으로 일지에 쓰는 길을 막는다. 앱 버튼 숨김은 겉모습일 뿐이다.
+      if (decoded.role !== "staff") {
+        return res.status(403).json({ error: "카톡 연결은 관리소장 계정에서만 할 수 있어요." });
+      }
       uid = decoded.uid;
       aptId = decoded.aptId;
     } catch (e) {
