@@ -1,7 +1,6 @@
 // ============================================
 // 본사(HQ) 화면 — 오늘의 브리핑 + 현장 상세(읽기 전용)
-//   디자인: claude.ai/design "건물데일리 본사 대시보드" 시안을 그대로 구현.
-//   Toss 스타일 팔레트 + Pretendard. 소장 화면과 완전 분리(#hqScreen 스코프).
+//   Black/blue operations view, isolated from the site manager UI (#hqScreen).
 //   데이터는 전부 functions/hq.js 경유. Firestore·aptCol 직접 접근 없음.
 // ============================================
 import { state } from '../store.js';
@@ -41,7 +40,7 @@ function lastLabel(days) {
 }
 // 배지(정상/주의/위험) — 판정 로직은 hqJudge.js의 순수 함수(classifySummary)로 뺐다.
 // site 자체가 summary 필드를 이미 펼쳐서 갖고 있으므로 그대로 넘긴다(hasSummary=false면 null 취급).
-const BADGE_COLOR = { 정상: '#10B981', 주의: '#F59E0B', 위험: '#EF4444' };
+const BADGE_CLASS = { 정상: 'normal', 주의: 'warning', 위험: 'danger' };
 function judgeSite(s, today) {
     return classifySummary(s.hasSummary === false ? null : s, today);
 }
@@ -135,9 +134,8 @@ export function setHqTab(el) {
 function hqHeader() {
     return html`<div class="hq-head">
         <div class="hq-head-l">
-            <span class="hq-logo"></span>
             <span class="hq-brandname">건물데일리</span>
-            <span class="hq-badge">본사</span>
+            <span class="hq-badge">본사 관제</span>
         </div>
         <div class="hq-head-r">
             <span class="hq-date">${fmtHeaderDate(state.hqToday)}</span>
@@ -200,8 +198,8 @@ export function renderHq() {
                         <button type="button" class="hq-back" data-action="closeHqSite">‹ 현장 목록</button>
                     </div>
                     <div class="hq-tabs">
-                        <button type="button" class="hq-tab ${isLog ? 'on' : ''}" data-action="setHqTab" data-hqtab="log">업무일지 ${logCount}</button>
-                        <button type="button" class="hq-tab ${!isLog ? 'on' : ''}" data-action="setHqTab" data-hqtab="complaint">민원 ${c.complaints.length}</button>
+                        <button type="button" class="hq-tab ${isLog ? 'on' : ''}" aria-pressed="${isLog ? 'true' : 'false'}" data-action="setHqTab" data-hqtab="log">업무일지 ${logCount}</button>
+                        <button type="button" class="hq-tab ${!isLog ? 'on' : ''}" aria-pressed="${isLog ? 'false' : 'true'}" data-action="setHqTab" data-hqtab="complaint">민원 ${c.complaints.length}</button>
                     </div>
                     <div class="hq-dt-body">${body}</div>
                 </div>
@@ -230,14 +228,17 @@ export function renderHq() {
     if (nNewComp) sumParts.push(`새 민원 ${nNewComp}건`);
     const summary = sumParts.length ? '오늘 ' + sumParts.join(' · ') : '아직 오늘 올라온 기록이 없어요.';
 
-    // 위험·주의만 상단에 — 60개를 다 보는 화면이 아니라 오늘 볼 5개만 보는 화면.
+    // Keep the priority section short; the full inventory remains reachable below.
     // 위험 먼저, 그 다음 주의, 같은 등급이면 이름순.
     const judged = sites.map(s => ({ ...s, judge: judgeSite(s, today) }));
     const LEVEL_ORDER = { 위험: 0, 주의: 1, 정상: 2 };
-    const attention = judged
+    const ordered = [...judged]
+        .sort((a, b) => LEVEL_ORDER[a.judge.level] - LEVEL_ORDER[b.judge.level] || a.name.localeCompare(b.name, 'ko'));
+    const attention = ordered
         .filter(s => s.judge.level !== '정상')
-        .sort((a, b) => LEVEL_ORDER[a.judge.level] - LEVEL_ORDER[b.judge.level] || a.name.localeCompare(b.name, 'ko'))
         .slice(0, 5);
+    const nDanger = judged.filter(s => s.judge.level === '위험').length;
+    const nWarning = judged.filter(s => s.judge.level === '주의').length;
 
     // 오늘 있었던 일 — 오늘 기록/민원이 있는 현장
     const feedAll = sites
@@ -259,33 +260,55 @@ export function renderHq() {
     // 유형(상가/오피스텔/…)은 '구분'일 때만 값이 있다. 보이는 카드가 전부 같은 유형이면
     // 다섯 줄에 같은 글자가 반복될 뿐이라 감춘다(2026-08-22).
     const showType = new Set(attention.map(s => s.type).filter(Boolean)).size > 1;
-    const attnCards = attention.map(s => html`<div class="hq-card" data-action="openHqSite" data-apt-id="${s.aptId}">
-        <div class="hq-card-top">
+    const attnCards = attention.map(s => html`<button type="button" class="hq-card" data-action="openHqSite" data-apt-id="${s.aptId}">
+        <span class="hq-card-top">
             <span class="hq-card-title">
                 <span class="hq-card-name">${s.name}</span>
-                <span class="hq-badge-lvl" style="background:${BADGE_COLOR[s.judge.level]}22; color:${BADGE_COLOR[s.judge.level]};">${s.judge.level}</span>
+                <span class="hq-badge-lvl ${BADGE_CLASS[s.judge.level]}">${s.judge.level}</span>
             </span>
-            <span class="hq-arr">›</span>
-        </div>
-        ${showType && s.type ? html`<div class="hq-card-type">${s.type}</div>` : ''}
-        <div class="hq-card-note">${s.judge.reasons.join(' · ')}</div>
-    </div>`);
+            <span class="hq-arr" aria-hidden="true">›</span>
+        </span>
+        ${showType && s.type ? html`<span class="hq-card-type">${s.type}</span>` : ''}
+        <span class="hq-card-note">${s.judge.reasons.join(' · ')}</span>
+    </button>`);
 
-    const feedRows = feed.map(s => html`<div class="hq-row" data-action="openHqSite" data-apt-id="${s.aptId}">
+    const feedRows = feed.map(s => html`<button type="button" class="hq-row" data-action="openHqSite" data-apt-id="${s.aptId}">
         <span class="hq-row-when">오늘</span>
         <span class="hq-row-name">${s.name}</span>
         <span class="hq-row-sum">${s.summary}</span>
-        <span class="hq-arr">›</span>
-    </div>`);
+        <span class="hq-arr" aria-hidden="true">›</span>
+    </button>`);
+
+    const siteRows = ordered.map(s => html`<tr>
+        <td><button type="button" class="hq-site-link" data-action="openHqSite" data-apt-id="${s.aptId}">${s.name}<span aria-hidden="true">›</span></button>
+            ${s.type ? html`<span class="hq-site-type">${s.type}</span>` : ''}
+            <span class="hq-site-mobile">미해결 ${s.hasSummary === false ? '집계 없음' : (s.openComplaints || 0) + '건'}</span></td>
+        <td><span class="hq-badge-lvl ${BADGE_CLASS[s.judge.level]}">${s.judge.level}</span></td>
+        <td class="hq-site-reason">${s.judge.reasons.join(' · ')}</td>
+        <td class="hq-table-number">${s.hasSummary === false ? '—' : (s.openComplaints || 0) + '건'}</td>
+        <td class="hq-table-last">${lastLabel(daysSince(s.lastLogDate, today))}</td>
+    </tr>`);
 
     root.innerHTML = html`${hqHeader()}
         <div class="hq-body">
-            <div class="hq-summary">${summary}</div>
-            <div class="hq-sec-t">한 번 살펴보시면 좋은 현장</div>
+            <div class="hq-overview-head"><h1 class="hq-title">현장 현황</h1><div class="hq-summary">${summary}</div></div>
+            <dl class="hq-metrics">
+                <div><dt>전체 현장</dt><dd>${sites.length}<span>곳</span></dd></div>
+                <div><dt>오늘 기록</dt><dd>${nActive}<span>곳</span></dd></div>
+                <div class="hq-metric-danger"><dt>위험</dt><dd>${nDanger}<span>곳</span></dd></div>
+                <div class="hq-metric-warning"><dt>주의</dt><dd>${nWarning}<span>곳</span></dd></div>
+            </dl>
+            <h2 class="hq-sec-t">우선 확인할 현장 <span>${attention.length}곳</span></h2>
             ${attention.length ? html`<div class="hq-grid">${attnCards}</div>`
                 : html`<div class="hq-empty">오늘은 모든 현장이 정상이에요.</div>`}
+            <h2 class="hq-sec-t">전체 현장 <span>${sites.length}곳</span></h2>
+            <div class="hq-table-wrap"><table class="hq-site-table">
+                <caption>전체 현장 상태 및 마지막 기록</caption>
+                <thead><tr><th scope="col">현장명</th><th scope="col">상태</th><th scope="col">확인 사항</th><th scope="col">미해결 민원</th><th scope="col">최근 기록</th></tr></thead>
+                <tbody>${siteRows}</tbody>
+            </table></div>
             ${feed.length ? html`
-                <div class="hq-sec-t">현장에서 오늘 있었던 일</div>
+                <h2 class="hq-sec-t">오늘 올라온 기록 <span>${feedAll.length}곳</span></h2>
                 <div class="hq-feed">
                     ${feedRows}
                     ${feedMore > 0 ? html`<div class="hq-feed-more">그 외 ${feedMore}개 현장도 오늘 기록을 남겼어요</div>` : ''}
