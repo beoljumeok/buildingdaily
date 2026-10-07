@@ -213,6 +213,8 @@ registerActions({
     editRejectedApproval: (el) => appr.editRejectedApproval(el.dataset.id),
     deleteApproval: (el) => appr.deleteApproval(el.dataset.id),
     printApproval: () => appr.printApproval(),
+    viewApprovalRevisions: (el) => appr.viewApprovalRevisions(el.dataset.id),
+    showApprovalRevision: (el) => appr.showApprovalRevision(Number(el.dataset.i) || 0),
     loadDraftDoc: (el) => appr.loadDraftDoc(el.dataset.id),
 
     // --- meetings (approvals.js 에서도 호출) ---

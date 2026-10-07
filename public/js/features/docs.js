@@ -7,6 +7,7 @@ import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum,
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos, readQuoteFromPhoto } from './photos.js';
 import { clearLocalStorageDraft } from './drafts.js';
+import { snapshotApproval, logApprovalChange, editedMark } from '../api/approvalRevisions.js';
 
 // ============================================
 // 기안서 항목 관리
@@ -569,7 +570,7 @@ async function updateApprovedDoc() {
 
     const title = document.getElementById('docTitle').value || "제목 없음";
 
-    uiConfirm('승인된 문서를 업데이트하시겠습니까?<br><span style="color:var(--text-sub); font-size:13px;">결재 상태(최종 승인)는 유지됩니다.</span>', async () => {
+    uiConfirm('승인된 문서를 업데이트하시겠습니까?<br><span style="color:var(--text-sub); font-size:13px;">결재 상태(최종 승인)는 유지되고, 고치기 전 내용은 \'이전 판\'으로 남습니다.</span>', async () => {
         showLoading('사진 업로드 중...');
         try {
             // 신규 Base64 → URL (Firestore 1MB 한도 초과 방지) — 첨부·본문 사진 각자
@@ -592,11 +593,14 @@ async function updateApprovedDoc() {
             };
 
             showLoading('업데이트 중...');
-            await aptCol("approvals").doc(window.editingApprovedDocId).update(checkedDocument({
-                title: title,
-                html: finalHtml,
-                rawData: rawData
-            }));
+            // 2-30: 고치기 전 모습을 '이전 판'으로 먼저 남긴다 — 못 남기면 덮어쓰지 않는다(throw → 아래 catch)
+            //   크기 검사(checkedDocument)가 판 남기기보다 먼저다 — 너무 큰 문서면 판만 쌓이고 수정은 실패한다.
+            const id = window.editingApprovedDocId;
+            const next = checkedDocument({ title: title, html: finalHtml, rawData: rawData });
+            const snap = await snapshotApproval(id, 'edit-approved');
+            if (!snap) throw new Error('수정할 문서를 찾지 못했습니다. 결재함에서 다시 열어 주세요.');
+            await aptCol("approvals").doc(id).update({ ...next, ...editedMark(snap.revId) });
+            logApprovalChange(id, snap.before, { title, rawData }, 'edit-approved', snap.revId);
 
             restoreDocumentBlocks(rawData.docBodyBlocks);
             uiAlert('문서가 성공적으로 업데이트되었습니다.');

@@ -6,6 +6,7 @@ import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWith
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { snapshotApproval, logApprovalChange, editedMark } from '../api/approvalRevisions.js';
 
 // ============================================
 // 지출품의서
@@ -203,7 +204,7 @@ async function updateApprovedExp() {
     const expNote = document.getElementById('expNote').value;
     const previewHtml = document.getElementById('expPreviewArea').innerHTML;
 
-    uiConfirm('승인된 지출품의서를 업데이트하시겠습니까?<br><span style="color:var(--text-sub); font-size:13px;">결재 상태(최종 승인)는 유지됩니다.</span>', async () => {
+    uiConfirm('승인된 지출품의서를 업데이트하시겠습니까?<br><span style="color:var(--text-sub); font-size:13px;">결재 상태(최종 승인)는 유지되고, 고치기 전 내용은 \'이전 판\'으로 남습니다.</span>', async () => {
         showLoading('사진 업로드 중...');
         try {
             const expPhotoUrls = await uploadPhotosToStorage(state.currentExpPhotos, 'approvals/expense');
@@ -215,12 +216,15 @@ async function updateApprovedExp() {
             }
 
             showLoading('업데이트 중...');
-            await aptCol("approvals").doc(window.editingApprovedDocId).update(checkedDocument({
-                title: `[지출품의] ${expTitle}`,
-                date: expDate,
-                html: finalHtml,
-                rawData: { expDate, expTitle, expNote, expAmount: readExpAmount(), expPhotos: expPhotoUrls }
-            }));
+            // 2-30: 고치기 전 모습을 '이전 판'으로 먼저 남긴다 — 못 남기면 덮어쓰지 않는다(throw → 아래 catch)
+            //   크기 검사(checkedDocument)가 판 남기기보다 먼저다 — 너무 큰 문서면 판만 쌓이고 수정은 실패한다(docs.js 와 같은 순서).
+            const id = window.editingApprovedDocId;
+            const rawData = { expDate, expTitle, expNote, expAmount: readExpAmount(), expPhotos: expPhotoUrls };
+            const next = checkedDocument({ title: `[지출품의] ${expTitle}`, date: expDate, html: finalHtml, rawData });
+            const snap = await snapshotApproval(id, 'edit-approved');
+            if (!snap) throw new Error('수정할 문서를 찾지 못했습니다. 결재함에서 다시 열어 주세요.');
+            await aptCol("approvals").doc(id).update({ ...next, ...editedMark(snap.revId) });
+            logApprovalChange(id, snap.before, { title: next.title, rawData }, 'edit-approved', snap.revId);
 
             uiAlert('지출품의서가 성공적으로 업데이트되었습니다.');
 
@@ -276,7 +280,10 @@ async function doSubmitExpDoc(status) {
         // 승인됐던 지출품의서를 수정하여 재상신하는 경우: 원본을 in-place 업데이트 (중복 생성 방지)
         // 단, '임시저장' 클릭으로는 승인본을 덮어쓰지 않음 (결재 상태 손실 방지)
         if (window.editingApprovedDocId && status !== '임시저장') {
-            await aptCol("approvals").doc(window.editingApprovedDocId).update(checkedDocument({
+            // 2-30: 승인됐던 판을 덮어쓰고 결재를 다시 받는 길 — 덮이기 전 판을 남긴다(못 남기면 멈춘다)
+            //   크기 검사가 판 남기기보다 먼저다(위 승인본 업데이트와 같은 순서).
+            const id = window.editingApprovedDocId;
+            const next = checkedDocument({
                 type: 'expense',
                 title: `[지출품의] ${expTitle}`,
                 date: expDate,
@@ -292,7 +299,15 @@ async function doSubmitExpDoc(status) {
                     expAmount: readExpAmount(),
                     expPhotos: expPhotoUrls
                 }
-            }));
+            });
+            const snap = await snapshotApproval(id, 'resubmit');
+            if (!snap) throw new Error('다시 올릴 원래 문서를 찾지 못했습니다. 결재함에서 다시 열어 주세요.');
+            await aptCol("approvals").doc(id).update({
+                ...next,
+                lastRevisionId: snap.revId,
+                editCount: firebase.firestore.FieldValue.increment(1)
+            });
+            logApprovalChange(id, snap.before, { title: next.title, rawData: next.rawData }, 'resubmit', snap.revId);
             window.editingApprovedDocId = null;
         } else {
             await aptCol("approvals").add(checkedDocument({

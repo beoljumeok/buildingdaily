@@ -5260,3 +5260,14 @@ input.lp-user-input {
         background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27white%27%3E%3Crect x=%273%27 y=%273%27 width=%277%27 height=%277%27 rx=%271.5%27/%3E%3Crect x=%2714%27 y=%273%27 width=%277%27 height=%277%27 rx=%271.5%27/%3E%3Crect x=%273%27 y=%2714%27 width=%277%27 height=%277%27 rx=%271.5%27/%3E%3Crect x=%2714%27 y=%2714%27 width=%277%27 height=%277%27 rx=%271.5%27/%3E%3C/svg%3E") center / 20px no-repeat;
     }
 }
+
+/* ── 2-30 · 결재 문서 '승인 후 수정됨 · 이전 판 보기' 안내 줄 ──
+   상태는 글자로 말한다(2026-08-22 합의) — 색 배지 없이 옅은 바탕 한 줄. 옛 판을 볼 때만 주황 바탕으로 '지금 판이 아님'을 알린다. */
+#approvalRevNote:empty { display: none; }
+.appr-rev-note { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--chip-neutral); border-radius: var(--ds-radius-input); padding: 9px 12px; margin-bottom: 10px;
+    font-size: 13px; font-weight: 700; color: var(--text-label); }
+.appr-rev-note.is-old { background: #FFF4E0; color: #7A4A00; }
+.appr-rev-note .appr-rev-btns { display: flex; gap: 6px; }
+.appr-rev-note button { border: 1px solid var(--border); background: var(--surface); border-radius: var(--ds-radius-input);
+    padding: 5px 10px; font-size: 13px; font-weight: 700; color: var(--text-main); cursor: pointer; font-family: inherit; }

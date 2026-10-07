@@ -11,6 +11,7 @@ import { setSubscription } from '../subscriptions.js';
 import { syncMaintFromApprovals } from './maintAutogen.js';
 import { refreshSiteSummary } from './summary.js';
 import { approvalStatus } from './approvalStatus.js';
+import { snapshotApproval, logApprovalChange, listRevisions } from '../api/approvalRevisions.js';
 
 // ============================================
 // 결재 관련
@@ -127,7 +128,7 @@ function loadApprovals() {
                     <div style="${html.raw(ROW)}" class="appr-row" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}">
                         <div style="min-width:0;">
                             <div style="${html.raw(TTL)}">${data.title}</div>
-                            <div style="${html.raw(META)}">${kindLabel} · ${dateKo(data.date)}</div>
+                            <div style="${html.raw(META)}">${kindLabel} · ${dateKo(data.date)}${data.editedAfterApproval ? ' · 승인 후 수정됨' : ''}</div>
                         </div>
                         <span style="${html.raw(myTurn ? MINE : STAT)}">${statusText}</span>
                     </div>`;
@@ -254,6 +255,7 @@ function viewApproval(id, type = 'approval') {
             // 기존 저장된 지출품의서 제목의 💰 이모지 제거 (화면 표시용)
             const cleanedHtml = (doc.html || '').replace(/💰\s*지출품의서/g, '지출품의서');
             setSanitizedHtml('approvalDocContent', cleanedHtml);
+            renderRevisionNote(doc);
             const docStatus = doc.status || '대기';
             const vpStatus = doc.vpStatus || '대기';
             const presStatus = doc.presStatus || '대기';
@@ -317,11 +319,75 @@ function viewApproval(id, type = 'approval') {
     }
 }
 
+// ── 2-30 · 이전 판 ─────────────────────────────────────────────
+// 승인 뒤 고친 문서(editedAfterApproval) · 덮어쓴 판이 있는 문서(lastRevisionId)에 안내 줄을 붙인다.
+// ★안내 줄은 문서 영역(#approvalDocContent) **바깥** 바로 위에 둔다 — 안에 넣으면 printApproval 이
+//   그 innerHTML 을 그대로 인쇄해서 안내 글·버튼이 종이에 찍힌다.
+// 판 목록은 누를 때 읽는다(결재함 구독에 얹으면 모든 사용자가 매번 읽는다).
+function revNoteEl() {
+    return document.getElementById('approvalRevNote');   // index.html — 문서 영역(#approvalDocScaler) 바로 위
+}
+const fmtAt = (ts, withYear) => {
+    const d = ts && typeof ts.toDate === 'function' ? ts.toDate() : null;
+    if (!d) return '';
+    const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return withYear ? `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} ${hm}` : `${d.getMonth() + 1}.${String(d.getDate()).padStart(2, '0')} ${hm}`;
+};
+function renderRevisionNote(doc) {
+    const el = revNoteEl();
+    if (!el) return;
+    if (!(doc.editedAfterApproval || doc.lastRevisionId)) { el.innerHTML = ''; el.className = ''; return; }
+    const when = fmtAt(doc.lastEditedAt, false);
+    const label = doc.editedAfterApproval ? '승인 후 수정됨' : '다시 올린 문서';
+    el.className = 'appr-rev-note';
+    el.innerHTML = html`<span>${label}${when ? ' · ' + when : ''}${doc.editCount > 1 ? ` · ${doc.editCount}번 고침` : ''}</span>
+        <button type="button" data-action="viewApprovalRevisions" data-id="${doc.id}">이전 판 보기</button>`;
+}
+
+async function viewApprovalRevisions(id) {
+    showLoading('이전 판 불러오는 중...');
+    try {
+        const revs = await listRevisions(id);
+        if (!revs.length) { uiToast('남아 있는 이전 판이 없어요.'); return; }
+        state.approvalRevs = { id, revs };
+        showApprovalRevision(0);
+    } catch (e) {
+        console.error('이전 판 조회 실패:', e);
+        uiAlert('이전 판을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    } finally { hideLoading(); }
+}
+
+const REV_REASON = { 'edit-approved': '승인본 수정 전', 'resubmit': '다시 올리기 전', 'delete': '삭제 전', 'redraft-rejected': '반려 후 다시 쓰기 전' };
+function showApprovalRevision(i) {
+    const st = state.approvalRevs;
+    const area = document.getElementById('approvalDocContent');
+    const el = revNoteEl();
+    if (!st || !area || !el || !st.revs[i]) return;
+    const r = st.revs[i];
+    const when = fmtAt(r.savedAt, true);
+    setSanitizedHtml('approvalDocContent', r.html);
+    // 옛 판을 보는 동안엔 승인·수정·삭제 버튼을 감춘다 — 옛 판을 보며 지금 문서를 처리하는 일이 없게.
+    //   '지금 판으로'(viewApproval)가 버튼을 다시 그린다.
+    const act = document.getElementById('approvalActionArea');
+    if (act) act.innerHTML = '';
+    el.className = 'appr-rev-note is-old';
+    el.innerHTML = html`<span>이전 판 ${i + 1}/${st.revs.length} · ${REV_REASON[r.reason] || '바뀌기 전'}${when ? ' · ' + when + ' 보관' : ''} · 결재 ${r.presStatus === '승인' && r.vpStatus === '승인' ? '최종 승인 상태였음' : (r.status || '-')}</span>
+        <span class="appr-rev-btns">
+            ${i + 1 < st.revs.length ? html`<button type="button" data-action="showApprovalRevision" data-i="${i + 1}">더 이전 판</button>` : ''}
+            <button type="button" data-action="viewApproval" data-id="${st.id}">지금 판으로</button>
+        </span>`;
+}
+
 function deleteApproval(id) {
-    uiConfirm('해당 문서를 삭제하시겠습니까?', async () => {
+    const cur = (state.approvalsData || []).find(a => a.id === id);
+    const keep = cur && cur.status !== '임시저장';   // 올린 적 있는 문서만 판으로 남긴다(임시저장은 아직 결재 문서가 아니다)
+    uiConfirm('해당 문서를 삭제하시겠습니까?' + (keep ? '<br><span style="color:var(--text-sub); font-size:13px;">지우기 전 내용은 \'이전 판\'으로 남습니다.</span>' : ''), async () => {
         showLoading('삭제 중...');
         try {
+            // 2-30: 올린 문서를 지울 때도 지우기 전 판을 먼저 남긴다 — 못 남기면 안 지운다(throw → catch)
+            const snap = keep ? await snapshotApproval(id, 'delete') : null;
             await aptCol("approvals").doc(id).delete();
+            if (snap) logApprovalChange(id, snap.before, null, 'delete', snap.revId);
             document.getElementById('approvalViewArea').style.display = 'none';
         } catch (err) { uiAlert('오류 발생: ' + escHtml(err.message)); } finally { hideLoading(); }
     });
@@ -381,7 +447,7 @@ function editRejectedApproval(id) {
     
     if(isApproved) {
         // 최종 승인된 문서: 재결재 없이 수정만
-        uiConfirm('승인된 문서를 수정하시겠습니까?<br><span style="color:var(--text-sub); font-size:13px;">결재 상태는 유지되며, 내용만 수정됩니다.</span>', async () => {
+        uiConfirm('승인된 문서를 수정하시겠습니까?<br><span style="color:var(--text-sub); font-size:13px;">결재 상태는 유지되며, 내용만 수정됩니다. 고치기 전 내용은 \'이전 판\'으로 남습니다.</span>', async () => {
             showLoading('데이터 불러오는 중...');
             try {
                 // 수정할 문서 ID 저장
@@ -398,7 +464,10 @@ function editRejectedApproval(id) {
         uiConfirm('문서를 수정하시겠습니까?<br><span style="color:var(--danger); font-size:13px;">기존 문서는 삭제되며, 작성 폼으로 데이터를 불러옵니다.</span>', async () => {
             showLoading('데이터 불러오는 중...');
             try {
+                // 2-30: 반려된 문서는 관리단의 결정이 담긴 기록이다 — 지우기 전 판을 남긴다(임시저장은 남기지 않는다)
+                const snap = doc.status === '반려' ? await snapshotApproval(id, 'redraft-rejected') : null;
                 await aptCol("approvals").doc(id).delete();
+                if (snap) logApprovalChange(id, snap.before, null, 'redraft-rejected', snap.revId);
 
                 restoreApprovalForm(doc);
 
@@ -506,4 +575,4 @@ function fitApprovalDocPreview() {
 // setSanitizedHtml 는 검사(scripts/check-stored-html.mjs)가 부른다 —
 // 저장 HTML 정화는 눈으로 확인하기 어려운 자리라 자동 점검이 붙어 있다.
 export { setSanitizedHtml };
-export { loadApprovals, setApprovalTab, setApprovalTypeFilter, viewApproval, deleteApproval, printApproval, loadDraftDoc, editRejectedApproval, updateApprovalStatus };
+export { loadApprovals, setApprovalTab, setApprovalTypeFilter, viewApproval, deleteApproval, printApproval, loadDraftDoc, editRejectedApproval, updateApprovalStatus, viewApprovalRevisions, showApprovalRevision };
