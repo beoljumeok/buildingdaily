@@ -38,11 +38,13 @@ async function main() {
         await page.keyboard.press('Shift+Enter');
         await page.keyboard.type('끝');
 
-        const value = await input.inputValue();
+        let value = await input.inputValue();
         assert.equal(value, '순찰 돌았음\n형광등 교체함\n끝',
             `① Enter/Shift+Enter 가 줄바꿈이 아니다: ${JSON.stringify(value)}`);
         assert.equal(await msgs(), before, '② Enter 로 전송됐다 — 전송은 버튼으로만이어야 한다');
-        // 줄이 늘면 칸도 늘어야 소장이 자기가 나눈 줄을 본다(autoGrow 가 input 이벤트로 돈다)
+        // PC는 처음부터 여러 줄이 보인다. 그 높이를 넘는 긴 입력에서 실제로 늘어나는지 잰다.
+        value += '\n' + Array.from({ length: 6 }, (_, i) => `추가 업무 ${i + 1}`).join('\n');
+        await input.fill(value);
         const h2 = await input.evaluate((el) => el.getBoundingClientRect().height);
         assert.ok(h2 > h1, `③ 줄을 나눴는데 입력칸이 안 늘었다(${h1} → ${h2})`);
 

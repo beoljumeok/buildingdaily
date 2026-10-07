@@ -3940,12 +3940,9 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     .tdy6-sugs { flex-wrap: nowrap; overflow-x: auto; }
     .tdy6-sug { flex: 0 0 auto; white-space: nowrap; }
 }
-/* 하단 입력 — 자동 5줄까지 (연속 입력 대응)
-   ★'업무 기록' 화면(.record-journal-footer)과 같은 배치·같은 버튼 문법 (2026-09-30):
-     위 입력칸 / 아래 [사진][말로 적기] … [적기]. 보조는 흰 바탕 회색 테두리, 파란 채움은 '적기' 하나.
-     ChatGPT식 알약 입력창을 두 번 들였다가 물렸다 — 이 앱의 각진 모서리(12px, 디자인 검토 20번
-     "14도 장난감 같다")와 따로 놀았다. 새 모양을 들이기 전에 앱 안의 같은 자리부터 볼 것. */
+/* 기본 입력·도구. PC는 아래 미디어 규칙에서 긴 작성용으로 묶고, 휴대폰은 기존 전체화면 폼을 쓴다. */
 .tdy6-inbar { display: flex; flex-direction: column; gap: 10px; padding: 12px 20px 14px; background: #fff; border-top: 1px solid var(--border); flex-shrink: 0; }
+.tdy6-compose { display: contents; }
 .tdy6-inbar textarea { width: 100%; background: var(--bg); border: 1.5px solid var(--line-input); border-radius: var(--ds-radius-lg); padding: 13px 16px; font-size: 16px; font-family: inherit; line-height: 1.5; resize: none; outline: none; color: var(--text-main); min-height: 52px; max-height: 132px; }
 .tdy6-inbar textarea::placeholder { color: var(--text-muted); }
 .tdy6-inbar textarea:focus { border-color: var(--primary); background: #fff; }
@@ -3962,6 +3959,9 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 }
 .tdy6-tool:hover { border-color: var(--primary); color: var(--primary); }
 .tdy6-tool svg { width: 18px; height: 18px; flex-shrink: 0; }
+.tdy6-clip { position: relative; }
+.tdy6-clip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.tdy6-clip:focus-within, .tdy6-tool:focus-visible, .tdy6-send:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 /* ★[hidden] 을 명시적으로 살린다 — display 를 주면 UA 의 [hidden] 을 이겨서, 음성 인식이 안 되는
      브라우저(파이어폭스·카톡 안 브라우저)에 눌러도 안 되는 버튼이 뜬다.
    듣는 중 = 선택된 칸과 같은 연파랑(민원 주체 '임차인' 선택 모양) + 녹음 표시 빨간 점 하나.
@@ -3989,6 +3989,42 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-photos:not(:empty) { padding: 10px 20px 0; background: #fff; }
 .tdy6-send:hover { background: var(--primary-hover); }
 .tdy6-send:disabled { background: #B7C6DA; cursor: default; }
+
+/* PC: long entries share one composer with quiet tools; phones keep their full-screen form. */
+@media (min-width: 641px) {
+    #tabToday.active { min-height: 0; }
+    .tdy6-stream, .tdy6-sugs { background: #F2F4F6; }
+    .tdy6-sugs { flex-wrap: nowrap; overflow-x: auto; }
+    .tdy6-sug { flex: 0 0 auto; white-space: nowrap; }
+    .today-rec:has(#todayInput:not(:placeholder-shown)) #todaySuggest,
+    #todayPhotoPreview:empty { display: none; }
+    .tdy6-me { background: #E8F3FF; color: var(--text-main); overflow-wrap: anywhere; }
+    .tdy6-me-t { color: var(--text-label); }
+    .tdy6-inbar { padding: 12px 20px 16px; min-height: 0; flex-shrink: 1; }
+    .tdy6-compose {
+        display: flex; flex-direction: column; gap: 4px; min-width: 0;
+        padding: 12px; border: 1px solid var(--line-input); border-radius: 8px;
+        flex: 1; min-height: 0;
+    }
+    .tdy6-compose:has(textarea:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .tdy6-inbar textarea {
+        height: clamp(76px, 18dvh, 124px); min-height: 64px; max-height: clamp(124px, 30dvh, 240px);
+        flex-shrink: 1;
+        padding: 4px 8px 12px; border: 0; border-radius: 0; background: #fff;
+        font-size: 17px; line-height: 1.6;
+    }
+    .tdy6-inbar textarea:focus { box-shadow: none; }
+    .tdy6-tool {
+        height: 48px; padding: 0 10px; border: 0; border-radius: 6px;
+        background: transparent; font-size: 16px; color: var(--text-label);
+    }
+    .tdy6-tool:hover { background: var(--bg); color: var(--text-main); }
+    .tdy6-tool svg { width: 20px; height: 20px; }
+    .tdy6-tools { flex-shrink: 0; }
+    .tdy6-clip-lbl { display: inline; }
+    .tdy6-send { width: 112px; height: 48px; padding: 0 16px; border-radius: 6px; font-weight: 700; }
+    .tdy6-send svg { display: none; }
+}
 
 /* 사이드바 4목적지 셸 — 클로드 디자인 TURN3(오늘적기[active=잉크]/기록찾기/점검·일정/문서·결재[빨강배지]) */
 /* 로고는 '건' 글자 대신 4칸 그리드 아이콘.

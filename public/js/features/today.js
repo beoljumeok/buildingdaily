@@ -2221,7 +2221,8 @@ function autoGrow() {
     //   좁은 폭에서 문구가 접히면 빈 칸이 5줄로 부풀었다(2026-09-30 실측)
     if (!t.value) { t.style.height = ''; return; }
     t.style.height = 'auto';
-    t.style.height = Math.min(t.scrollHeight, 132) + 'px';
+    const maxHeight = parseFloat(getComputedStyle(t).maxHeight) || 132;
+    t.style.height = Math.min(t.scrollHeight, maxHeight) + 'px';
 }
 const _todayInput = document.getElementById('todayInput');
 if (_todayInput) {
