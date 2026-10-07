@@ -5300,3 +5300,6 @@ input.lp-user-input {
 .notice-hist-empty { font-size: 13px; color: var(--text-muted); padding: 12px 0; }
 #noticePreviewArea { background: #fff; }
 @media (max-width: 640px) { .notice-segs, .notice-row3 { grid-template-columns: 1fr; } }
+
+/* 2-30 · 오늘 적기 저장 줄 — '✓ 저장됨'은 메타 줄 끝에 회색으로(상태는 글자로 말한다 · 색 없음) */
+.tdy6-saved-ok { margin-left: 8px; color: var(--text-muted); font-weight: 600; white-space: nowrap; }

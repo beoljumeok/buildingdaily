@@ -217,6 +217,15 @@ function examplesOff() {
     return true;
 }
 
+// 2-30 — 저장 줄 메타에 덧붙이는 사실들. ★문장을 앞세우지 않는다(2026-08-22: 적은 내용이 주인공).
+//   오늘이 아닌 날짜로 들어간 줄 · 카톡에서 온 줄 · 자동 정리가 안 돼 쓰신 그대로 들어간 줄.
+function savedExtra(a) {
+    const d = a.logDate || a.date || '';
+    return (d && d !== getTodayStr() ? ' · ' + dateLabel(d) : '')
+        + (a.origin === 'kakao' ? ' · 카톡' : '')
+        + (a.fallback ? ' · 쓰신 그대로(자동 정리 안 됨)' : '');
+}
+
 // ── 기록: 챗 렌더 ────────────────────────────────
 function renderThread() {
     const thread = document.getElementById('todayThread');
@@ -250,7 +259,7 @@ function renderThread() {
                         <button type="button" class="tdy6-saved-x" data-action="deleteSavedItem" data-k="${a.k}"
                                 aria-label="이 기록 지우기" title="지우기">×</button>
                     </div>
-                    <div class="tdy6-saved-meta">${a.kind}${a.category ? ' · ' + a.category : ''}${a.kind === '민원' ? (a.status === '완료' ? ' · 완료' : ' · 접수') : ''}</div>
+                    <div class="tdy6-saved-meta">${a.kind}${a.category ? ' · ' + a.category : ''}${a.kind === '민원' ? (a.status === '완료' ? ' · 완료' : ' · 접수') : ''}${savedExtra(a)}<span class="tdy6-saved-ok">✓ 저장됨</span></div>
                     ${mi === lastSavedIdx ? html`<div class="tdy6-acts">
                         <button type="button" data-action="editSavedItem" data-k="${a.k}">고치기</button>
                         <button type="button" data-action="switchSavedKind" data-k="${a.k}">${a.kind === '민원' ? '일지로 바꾸기' : '민원으로 바꾸기'}</button>
@@ -311,6 +320,7 @@ function renderThread() {
             </table>
             ${d.dup && d.kind === '민원' ? html`<div class="tdy-ask">같은 내용의 민원이 이미 접수돼 있어요 — 새로 들어온 건이 아니면 저장하지 마세요.</div>` : ''}
             ${d.ask ? html`<div class="tdy-ask">${d.ask} 다르면 연필 버튼으로 고쳐 주세요.</div>` : ''}
+            ${d.fallback ? html`<div class="tdy-ask">자동 정리가 안 돼서 쓰신 그대로예요${d.origin === 'kakao' ? '(카톡)' : ''}. 필요하면 연필 버튼으로 고쳐 주세요.</div>` : ''}
         </div>`);
         // 여러 건이면 몇 건인지 알려 준다 — AI가 한 문장을 쪼갠 것이므로 사용자가 검토하고 저장
         const head = n > 1 ? `${n}건으로 나눴어요` : (state.todayDrafts[0].kind === '민원' ? '민원 접수 초안을 만들었어요' : '일지 초안을 만들었어요');
@@ -648,6 +658,10 @@ function toDraft(x, rawInput, inputId, base) {
         // ★P0-4: 이 초안이 어느 입력에서 갈라져 나왔는지. 저장될 record 에 그대로 들어가
         //   '원본 즉시 저장' 문서와 한 사슬이 된다(같은 inputId).
         inputId: inputId || null,
+        // 2-30 화면 전용 표시 — 어디서 왔는지(카톡) · 자동 정리가 실패해 원문 그대로인지.
+        //   저장 문서에는 안 들어간다(addComplaint·appendLogLines 는 필드를 골라 쓴다). 저장 기록 줄의 회색 메타로만 보인다.
+        origin: x.origin === 'kakao' ? 'kakao' : '',
+        fallback: x.fallback === true,
     };
 }
 
@@ -778,7 +792,7 @@ async function _sendTodayMsg() {
             console.warn('간편기록 추출 폴백:', String(e).slice(0, 120));
             // ★상태 전이를 남긴다. 'failed' 로 남은 채 저장까지 못 가면 P0-6 목록에 뜬다.
             markRecordAi(inputRecId, 'failed', String(e && e.message ? e.message : e));
-            ex = { op: 'add', ref: '', newText: '', items: [{ kind: '일지', summary: text, location: '', category: '', dateOffset: 0, dateISO: null }] };
+            ex = { op: 'add', ref: '', newText: '', items: [{ kind: '일지', summary: text, location: '', category: '', dateOffset: 0, dateISO: null, fallback: true }] };
         }
     } finally {
         // 느린 사례를 나중에 추적하려면 실제 숫자가 있어야 한다("체감 1분"으로는 원인을 못 좁힌다)
@@ -909,7 +923,8 @@ async function runKakaoInbox(todo) {
             }
             markRecordAi(r.id, ex ? 'ok' : 'failed', err);
             // 추출 실패 → 원문 그대로 한 건(오늘 적기와 같은 무중단 강등). 날짜는 보낸 날.
-            if (!ex) ex = { op: 'add', items: [{ kind: '일지', summary: r.text, location: '', category: '', dateOffset: 0, dateISO: null }] };
+            if (!ex) ex = { op: 'add', items: [{ kind: '일지', summary: r.text, location: '', category: '', dateOffset: 0, dateISO: null, fallback: true }] };
+            ex.items.forEach((it) => { it.origin = 'kakao'; });   // 2-30 — 저장 줄에 '카톡' 표시(화면 전용)
             state.todayPendingRecIds.push(r.id);
             addDrafts(ex, r.text, r.id, r.date);
             n++;
@@ -1021,7 +1036,8 @@ async function addComplaint(d) {
     // 문서 ID를 앵커로 남긴다 — "아까 507호 거 지워" 참조해소용
     // ★inputId 도 같이 들고 다닌다 — '구분 바꾸기'로 옮겨도 같은 입력에서 나왔다는 사슬이 안 끊긴다.
     //   업무일지를 지울 때 "같은 입력의 민원도 지울까요"를 묻는 근거가 이 값이다(worklog.js).
-    return mkAnchor({ kind: '민원', id: made.id, line: content, category: d.category, date: d.date, status: '처리중', inputId: d.inputId || null, at: timeLabel() });
+    return mkAnchor({ kind: '민원', id: made.id, line: content, category: d.category, date: d.date, status: '처리중', inputId: d.inputId || null, at: timeLabel(),
+        origin: d.origin || '', fallback: !!d.fallback });
 
 }
 
@@ -1183,7 +1199,8 @@ async function doSaveCore() {
                 // 폴백 저장 등으로 한 draft가 여러 줄일 수 있음 — 실제 저장 줄 단위로 앵커
                 // (통짜 앵커면 findLogLine이 못 찾아 수정/삭제 버튼이 죽는다)
                 for (const it of items) for (const line of it.line.split('\n').filter(s => s.trim())) {
-                    savedAnchors.push(mkAnchor({ kind: '일지', logDate: date, line, category: it.category, date, inputId: (it.src && it.src.inputId) || null, at: timeLabel() }));
+                    savedAnchors.push(mkAnchor({ kind: '일지', logDate: date, line, category: it.category, date, inputId: (it.src && it.src.inputId) || null, at: timeLabel(),
+                        origin: (it.src && it.src.origin) || '', fallback: !!(it.src && it.src.fallback) }));
                 }
             }
 
@@ -1776,7 +1793,8 @@ export function renderTodayFeed() {
     // 3) 결재 대기
     if (state.todayApprovalCount > 0) {
         count++;
-        secs.push(sec('결재', '결재 대기', 0, html`<div class="tdy-r" data-action="changeTab" data-tab="tab6">
+        // 2-30: 소장은 결재하는 쪽이 아니라 올린 쪽이다 — '관리단이 아직 결재 안 한 문서'라고 말한다
+        secs.push(sec('결재', '관리단 결재 기다리는 문서', 0, html`<div class="tdy-r" data-action="changeTab" data-tab="tab6">
             <span class="tdy-r-t">문서 ${state.todayApprovalCount}건</span>
             <span class="tdy-r-m">전자결재함</span>${GO}
         </div>`));
