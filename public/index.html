@@ -1255,6 +1255,10 @@
                         <div><div class="df-label">품의 일자</div><input type="date" id="expDate"></div>
                         <div><div class="df-label">제목</div><input type="text" id="expTitle" placeholder="예: 3월 지출품의서"></div>
                     </div>
+                    <!-- 2-30: 금액은 글자로도 남긴다 — 첨부만 있으면 본사가 목록에서 금액을 못 본다(선택 입력) -->
+                    <div class="df-grid2">
+                        <div><div class="df-label">금액 <span class="df-hint">· 선택 사항 · 합계</span></div><input type="text" id="expAmount" inputmode="numeric" autocomplete="off" placeholder="예: 1,980,000"></div>
+                    </div>
 
                     <div><div class="df-label">비고 <span class="df-hint">· 선택 사항</span></div><textarea id="expNote" rows="2" placeholder="한 줄이면 충분합니다"></textarea></div>
 

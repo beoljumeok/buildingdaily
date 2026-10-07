@@ -95,6 +95,18 @@ function removeExpPhoto(idx) {
     removePhoto('exp', idx);
 }
 
+// 2-30: 금액 칸 — 선택 입력. 화면 값은 '1,980,000원'처럼 접미어가 붙어 있어 숫자만 뽑는다(§4.6).
+//   비었으면 null — 0 과 '안 적음'을 구별한다(0원 품의는 없지만, 안 적은 걸 0원으로 보이면 안 된다).
+function readExpAmount() {
+    const el = document.getElementById('expAmount');
+    const digits = (el ? el.value : '').replace(/[^\d]/g, '');
+    return digits ? Number(digits) : null;
+}
+function fillExpAmount(n) {
+    const el = document.getElementById('expAmount');
+    if (el) el.value = (typeof n === 'number' && n > 0) ? formatNumber(n) + '원' : '';
+}
+
 // silent=true: 라이브 프리뷰용 — 빈 필드여도 알림 없이 자리표시 문구로 렌더 (13b)
 // silent 생략(저장 경로): 기존과 동일하게 검증 + 알림. 자리표시 문구는 검증 통과 시 나올 수 없음
 function previewExpDoc(silent) {
@@ -109,6 +121,7 @@ function previewExpDoc(silent) {
     }
 
     const formattedDate = expDate.replace(/-/g, '.');
+    const expAmount = readExpAmount();
 
     // display:block + margin — 인쇄 시 페이지 분할이 되도록(§4.9). flex 안에 두면 안 넘어간다.
     const photoImgs = state.currentExpPhotos.map(src =>
@@ -116,6 +129,9 @@ function previewExpDoc(silent) {
         html`<img src="${src}" style="display:block; width:100%; height:auto; margin:0 auto 15px; border:1px solid #ddd; border-radius: var(--ds-radius-input);">`
     );
 
+    // 2-30: 금액은 품의일자와 같은 줄(4칸)에 둔다 — 줄을 하나 더하면 인쇄 머리표가 길어져
+    //   서명이 2쪽으로 밀린다(첨부 max-height 195mm 가 경계값 · 실측 2026-10-07: 줄 추가 시 2쪽).
+    //   금액이 없으면 날짜 칸이 colspan=3 으로 예전 모양 그대로다.
     const docHtml = html`
         <style>
             /* ★§4.9 — 인쇄될 문서에 display:flex 금지(페이지 분할이 안 돼 다음 장으로 못 넘어간다).
@@ -141,15 +157,18 @@ function previewExpDoc(silent) {
             <table style="width:100%; border-collapse:collapse; margin-bottom:20px;">
                 <tr>
                     <td style="border:1px solid #ddd; padding:12px; background:#f5f5f5; width:100px; font-weight:bold;">품의일자</td>
-                    <td style="border:1px solid #ddd; padding:12px;">${formattedDate}</td>
+                    ${expAmount ? html`<td style="border:1px solid #ddd; padding:12px; white-space:nowrap;">${formattedDate}</td>
+                    <td style="border:1px solid #ddd; padding:12px; background:#f5f5f5; width:56px; font-weight:bold;">금액</td>
+                    <td style="border:1px solid #ddd; padding:12px; font-weight:bold;">일금${numToKorean(expAmount)}원정(￦${formatNumber(expAmount)})</td>`
+                    : html`<td colspan="3" style="border:1px solid #ddd; padding:12px;">${formattedDate}</td>`}
                 </tr>
                 <tr>
                     <td style="border:1px solid #ddd; padding:12px; background:#f5f5f5; font-weight:bold;">제목</td>
-                    <td style="border:1px solid #ddd; padding:12px; ${expTitle ? '' : 'color:#999;'}">${expTitle || '(제목을 적으면 여기 나타납니다)'}</td>
+                    <td colspan="3" style="border:1px solid #ddd; padding:12px; ${expTitle ? '' : 'color:#999;'}">${expTitle || '(제목을 적으면 여기 나타납니다)'}</td>
                 </tr>
                 ${expNote ? html`<tr>
                     <td style="border:1px solid #ddd; padding:12px; background:#f5f5f5; font-weight:bold;">비고</td>
-                    <td style="border:1px solid #ddd; padding:12px;">${nl2br(expNote)}</td>
+                    <td colspan="3" style="border:1px solid #ddd; padding:12px;">${nl2br(expNote)}</td>
                 </tr>` : ''}
             </table>
             <p class="exp-doc-attach-label" style="font-weight:bold; margin-bottom:15px;">첨부 파일</p>
@@ -200,7 +219,7 @@ async function updateApprovedExp() {
                 title: `[지출품의] ${expTitle}`,
                 date: expDate,
                 html: finalHtml,
-                rawData: { expDate, expTitle, expNote, expPhotos: expPhotoUrls }
+                rawData: { expDate, expTitle, expNote, expAmount: readExpAmount(), expPhotos: expPhotoUrls }
             }));
 
             uiAlert('지출품의서가 성공적으로 업데이트되었습니다.');
@@ -210,6 +229,7 @@ async function updateApprovedExp() {
             document.getElementById('expDate').value = '';
             document.getElementById('expTitle').value = '';
             document.getElementById('expNote').value = '';
+            fillExpAmount(null);
             state.currentExpPhotos = [];
             renderExpPhotos();
             document.getElementById('expPreviewArea').style.display = 'none';
@@ -269,6 +289,7 @@ async function doSubmitExpDoc(status) {
                     expDate,
                     expTitle,
                     expNote,
+                    expAmount: readExpAmount(),
                     expPhotos: expPhotoUrls
                 }
             }));
@@ -287,6 +308,7 @@ async function doSubmitExpDoc(status) {
                     expDate,
                     expTitle,
                     expNote,
+                    expAmount: readExpAmount(),
                     expPhotos: expPhotoUrls
                 }
             }));
@@ -296,6 +318,7 @@ async function doSubmitExpDoc(status) {
         document.getElementById('expDate').value = '';
         document.getElementById('expTitle').value = '';
         document.getElementById('expNote').value = '';
+        fillExpAmount(null);
         state.currentExpPhotos = [];
         renderExpPhotos();
         document.getElementById('expPreviewArea').style.display = 'none';
@@ -320,6 +343,7 @@ function resetExpForm() {
         document.getElementById('expDate').value = '';
         document.getElementById('expTitle').value = '';
         document.getElementById('expNote').value = '';
+        fillExpAmount(null);
         state.currentExpPhotos = [];
         renderExpPhotos();
         // 편집 상태 해제 — 안 비우면 다음 저장이 직전 승인 문서를 덮어씀 (§4.10)
@@ -339,6 +363,7 @@ function restoreExpenseFromRawData(rawData) {
     document.getElementById('expDate').value  = rawData.expDate  || '';
     document.getElementById('expTitle').value = rawData.expTitle || '';
     document.getElementById('expNote').value  = rawData.expNote  || '';
+    fillExpAmount(rawData.expAmount);   // 금액 칸 생기기 전 문서는 undefined → 빈칸
     state.currentExpPhotos = rawData.expPhotos || [];
     renderExpPhotos();
     changeTab('tab8');

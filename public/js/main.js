@@ -488,6 +488,16 @@ function bindStaticEvents() {
         const el = event.currentTarget;
         if (el.value && !el.value.endsWith('원')) el.value += '원';
     });
+    // 2-30: 지출품의서 금액 — maintAmt 와 같은 focus/blur 접미어 패턴(§4.6)
+    bind('expAmount', 'focus', (event) => {
+        const el = event.currentTarget;
+        if (el.value.endsWith('원')) el.value = el.value.slice(0, -1);
+    });
+    bind('expAmount', 'input', (event) => meet.formatAccInput(event.currentTarget));
+    bind('expAmount', 'blur', (event) => {
+        const el = event.currentTarget;
+        if (el.value && !el.value.endsWith('원')) el.value += '원';
+    });
     bind('maintFiles', 'change', (event) => dash.handleMaintFiles(event.currentTarget));
     bind('maintBeforePhotos', 'change', (event) => dash.handleMaintPhotoFiles(event.currentTarget, 'before'));
     bind('maintAfterPhotos', 'change', (event) => dash.handleMaintPhotoFiles(event.currentTarget, 'after'));
