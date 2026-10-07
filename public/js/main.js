@@ -326,7 +326,7 @@ registerAction('changeTab', (el) => {
         : document.querySelector(`.sb6-item[data-tab="${tabId}"], .nav-item[data-tab="${tabId}"]`);
     // 허브 안 탭(페이지 안 탭)은 소속 4목적지를 켠다 — 모아보기·보수이력=기록 찾기, 표준일지=오늘 적기
     const SB6_GROUP = { tab3: 'tab2', tabMaint: 'tab2', tabStdLog: 'tabToday', tab1: 'tabSafety',
-        tab4: 'tab6', tab8: 'tab6', tab5: 'tab6', tab7: 'tab6', tabMonthly: 'tab6' };
+        tab4: 'tab6', tab8: 'tab6', tab5: 'tab6', tab7: 'tab6', tabMonthly: 'tab6', tabNotice: 'tab6' };
     if (!navItem && SB6_GROUP[tabId]) navItem = document.querySelector(`.sb6-item[data-tab="${SB6_GROUP[tabId]}"]`);
     dom.changeTab(tabId, navItem);
     usage.tabEnter(tabId);   // 화면별 체류 시간 — 어느 기능이 실제로 쓰이는지

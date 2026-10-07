@@ -605,7 +605,7 @@ async function enterApp(user) {
             document.getElementById('draftSection').style.display = 'none';
             document.querySelectorAll('.admin-only').forEach(t => t.style.display = 'none');
             // 관리단은 서랍 안이 전부 admin-only(=숨김)라 서랍 자체를 감춘다.
-            // 접근 경로: 결재함(사이드바) + 그 안 탭바의 '회의록 조회'
+            // 접근 경로: 결재함(사이드바) + 그 안 탭바의 '회의록'(2-30 전엔 '회의록 조회')
             const fold = document.getElementById('navFold');
             if (fold) fold.style.display = 'none';
             changeTab('tab6', document.getElementById('navApproval'));
