@@ -8,6 +8,7 @@ import { state } from '../store.js';
 import { aptCol, auth } from '../api/firebase.js';
 import { html, uiConfirm, uiAlert, uiToast } from '../utils/dom.js';
 import { getTodayStr, fetchWithTimeout, withTimeout } from '../utils/date.js';
+import { autoDirectives } from './stdlogDirective.js';
 
 // 4분야 — 각각 소관 법률이 다르면서(모델 v3 §4-1 '법률 축'), 동시에 건축물관리법 정기점검
 // (국토부 고시 제2020-361호)의 '기능 유지'·'화재안전'에 통째로 포섭된다(§7-5-2).
@@ -196,8 +197,20 @@ export async function onStdLogTabEnter(dateStr) {
         html`<div class="stdlog-tr c3 stdlog-th"><div class="c-day">접수일</div><div class="c-unit">호실</div><div class="c-txt">내용</div><div class="c-stat">처리 상태</div></div>` +
         (compRows.length ? html`${compRows}` : html`<div class="stdlog-tr c3"><div class="c-txt done">접수된 민원 없음</div></div>`);
 
-    // ④ 지시·전달 — 서식에서 유일하게 소장이 직접 쓰는 칸.
-    //   업체와의 통화는 ②(금일 업무)로 간다. 통화는 채널이지 분류가 아니라서, 여기는 '위에서 내려온 것'만.
+    // ④ 지시·전달 — 두 부분이다: 위 = ②의 줄 중 '위에서 내려온 것'을 자동으로 가리킨 목록(stdlogDirective.js),
+    //   아래 = 소장이 직접 쓰는 칸. ★둘은 섞지 않는다 — 자동 목록을 textarea 에 넣으면 blur 저장 때
+    //   수기 directive 로 흘러 들어가 저장된다(그 뒤로는 ②를 고쳐도 ④에 옛 글자가 남는다).
+    //   자동 목록은 저장하지 않고 열 때마다 ②에서 다시 가린다 — 지난 일지에도 그대로 걸린다(2026-10-06).
+    const autoEl = document.getElementById('stdlogDirectiveAuto');
+    if (autoEl) {
+        const auto = autoDirectives(logDoc && logDoc.content);
+        // 출처 문구는 ⑤처럼 — 인쇄 제출본에도 찍히므로 화면 조작 안내는 넣지 않는다
+        autoEl.innerHTML = auto.length
+            ? html`${auto.map(t => html`<div>· ${t}</div>`)}<div class="stdlog-dim">②의 업무 기록에서 자동 연결</div>`
+            : '';
+        autoEl.style.display = auto.length ? '' : 'none';
+    }
+    // 수기 칸 — 업체와의 통화는 ②(금일 업무)로 간다. 통화는 채널이지 분류가 아니라서, 여기는 '위에서 내려온 것'만.
     //   관공서(소방서 예방점검 통보·구청 시정명령)도 '위에서 내려온 것'이라 여기 들어간다.
     //   과거 일지는 잠근다 — 지나간 날의 지시를 나중에 고칠 수 있으면 증빙으로서 값이 떨어진다.
     const dv = document.getElementById('stdlogDirective');
