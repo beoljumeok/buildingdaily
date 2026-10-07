@@ -50,6 +50,17 @@ ok(/마크다운 기호는 쓰지 말고/.test(sys),
 ok(!/quality:\s*'high'/.test(meetCode),
     "quality:'high' 를 쓰지 않는다 — 되살리면 마크다운 오염 22/24 로 복귀");
 
+console.log('\n[공고문 다듬기 · notice.js] (2-30)');
+// 공고문은 승강기·게시판에 그대로 붙는다 — 지어낸 날짜·별표가 그대로 인쇄된다
+const notice = readFileSync('public/js/features/notice.js', 'utf8');
+const np = (notice.match(/export function noticePrompt\(what, asks\) \{\r?\n\s*return `([\s\S]*?)`;\r?\n/) || [])[1] || '';
+ok(!!np, 'noticePrompt 블록을 찾을 수 있다');
+ok(/원본에 있는 금액·수량은 결과에도 반드시 남길 것/.test(np), '사실 보존 절이 있다');
+ok(/원본에 없는 날짜·금액·수치를 새로 지어내지 말 것/.test(np), '★지어내기 금지 절이 있다 — 보존 절과 한 쌍(공고문은 날짜가 전부다)');
+ok(!/금액·수량·날짜/.test(np), "보존 목록에 '날짜'를 넣지 않았다");
+ok(/마크다운 기호는 쓰지 말 것/.test(np), '마크다운 금지 절이 있다 — 인쇄물에 별표가 글자로 찍힌다');
+ok(!/quality:\s*'high'/.test(codeOnly(notice)), "quality:'high' 를 쓰지 않는다");
+
 console.log('\n[한 쌍으로 움직이는 값]');
 // formatIndent 가 마크다운을 렌더하게 바뀌면 위 '마크다운 금지' 절은 필요 없어진다.
 // 그 전에는 반드시 짝이 맞아야 한다 — 한쪽만 바뀌면 조용히 어긋난다.

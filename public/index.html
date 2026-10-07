@@ -1638,8 +1638,77 @@
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab8">지출품의</div>
                     <div class="hub-tab" data-action="changeTab" data-tab="tab7">회의록</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tabMonthly">월별 보고서</div>
+                    <button type="button" data-action="resetNoticeForm" title="작성 내용 초기화" class="df-textbtn" style="margin-left:auto; align-self:center;">초기화</button>
                 </div>
-                <div id="noticeRoot"></div>
+                <!-- 2-30: 뼈대 3개(일정형·당부형·소집형) × 모양 2가지(공문형·안내문형). 종류는 문구만 채운다(날짜는 사람이) -->
+                <div class="doc-2pane">
+                    <div class="doc-form notice-form">
+                        <div>
+                            <div class="df-label">어떤 공고인가요? <span class="df-hint">· 고르면 제목·문구가 채워져요(날짜는 그대로)</span></div>
+                            <div class="notice-chips">
+                            <button type="button" class="notice-chip" data-action="pickNoticePreset" data-k="water">단수</button>
+                            <button type="button" class="notice-chip" data-action="pickNoticePreset" data-k="power">정전</button>
+                            <button type="button" class="notice-chip" data-action="pickNoticePreset" data-k="elevator">승강기 점검</button>
+                            <button type="button" class="notice-chip" data-action="pickNoticePreset" data-k="pest">소독·방역</button>
+                            <button type="button" class="notice-chip" data-action="pickNoticePreset" data-k="fire">소방 점검</button>
+                            <button type="button" class="notice-chip" data-action="pickNoticePreset" data-k="works">공사·소음</button>
+                            <button type="button" class="notice-chip" data-action="pickNoticePreset" data-k="parking">주차장</button>
+                            <button type="button" class="notice-chip" data-action="pickNoticePreset" data-k="freeze">동파 주의</button>
+                            <button type="button" class="notice-chip" data-action="pickNoticePreset" data-k="recycle">분리수거</button>
+                            <button type="button" class="notice-chip" data-action="pickNoticePreset" data-k="smoking">금연</button>
+                            <button type="button" class="notice-chip" data-action="pickNoticePreset" data-k="assembly">관리단 집회</button>
+                            <button type="button" class="notice-chip" data-action="pickNoticePreset" data-k="free">직접 쓰기</button>
+                            </div>
+                        </div>
+                        <div class="notice-segs">
+                            <div><div class="df-label">뼈대</div>
+                                <div class="notice-seg"><button type="button" data-action="setNoticeSk" data-sk="event">일정형</button><button type="button" data-action="setNoticeSk" data-sk="ask">당부형</button><button type="button" data-action="setNoticeSk" data-sk="meeting">소집형</button></div></div>
+                            <div><div class="df-label">모양</div>
+                                <div class="notice-seg"><button type="button" data-action="setNoticeStyle" data-style="a">공문형</button><button type="button" data-action="setNoticeStyle" data-style="b">안내문형</button></div></div>
+                        </div>
+                        <div><div class="df-label">제목</div><input type="text" id="noticeTitle" placeholder="예: 단수 안내"></div>
+                        <div class="notice-row3" data-sk-only="event meeting">
+                            <div><div class="df-label">날짜 <span class="df-hint">· 직접 고르기</span></div><input type="date" id="noticeDate"></div>
+                            <div><div class="df-label" id="noticeStartLabel">시작</div><input type="time" id="noticeStart"></div>
+                            <div data-sk-only="event"><div class="df-label">끝</div><input type="time" id="noticeEnd"></div>
+                        </div>
+                        <div data-sk-only="event"><div class="df-label">대상 <span class="df-hint">· 선택 사항</span></div><input type="text" id="noticeTarget" placeholder="예: 건물 전체"></div>
+                        <div data-sk-only="meeting"><div class="df-label">장소</div><input type="text" id="noticePlace" placeholder="예: 3층 회의실"></div>
+                        <div><div class="df-label" id="noticeWhatLabel">무슨 일인가요</div><textarea id="noticeWhat" rows="2" placeholder="예: 저수조 청소로 아래 시간 동안 물이 나오지 않습니다."></textarea></div>
+                        <div data-sk-only="meeting"><div class="df-label">안건 <span class="df-hint">· 한 줄에 하나</span></div><textarea id="noticeAgenda" rows="3" placeholder="예: 2027년도 관리비 예산 승인의 건"></textarea></div>
+                        <div>
+                            <div class="df-label" id="noticeAsksLabel">당부(한 줄에 하나)</div><textarea id="noticeAsks" rows="3" placeholder="예: 필요한 물은 미리 받아 두세요"></textarea>
+                            <div style="text-align:right;"><button type="button" class="df-textbtn" data-action="aiRefineNotice">AI로 다듬기</button></div>
+                        </div>
+                        <div class="df-grid2">
+                            <div><div class="df-label">문의처 <span class="df-hint">· 선택 사항</span></div><input type="text" id="noticeContact" placeholder="예: 관리사무소 내선 100"></div>
+                            <div><div class="df-label">게시일</div><input type="date" id="noticePostDate"></div>
+                        </div>
+                        <div id="noticeDeadline" class="notice-dl" style="display:none;"></div>
+                        <div>
+                            <div class="df-label">누구 이름으로 붙이나요?</div>
+                            <div class="notice-radio">
+                                <label><input type="radio" name="noticeSigner" value="관리사무소장" data-action="setNoticeSigner"> 관리사무소장</label>
+                                <label><input type="radio" name="noticeSigner" value="관리단 회장" data-action="setNoticeSigner"> 관리단 회장</label>
+                            </div>
+                            <div class="notice-hint" id="noticeSignerHint"></div>
+                        </div>
+                        <div>
+                            <button type="button" class="df-textbtn notice-hist-btn" data-action="openNoticeHistory">지난 공고 불러오기 ›</button>
+                            <div id="noticeHistory" class="notice-hist" style="display:none;"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="df-cap">미리보기 — 쓰는 대로 실시간 · A4 한 장</div>
+                        <div class="card hwp-preview" style="margin-top:0;">
+                            <div id="noticePreviewScaler" style="overflow:hidden;"><div id="noticePreviewArea"></div></div>
+                        </div>
+                        <div class="doc-actions">
+                            <button id="noticePrintBtn" class="btn btn-accent" style="width:100%; height:48px; font-size:15px; font-weight:700;" data-action="printNotice">인쇄 / PDF 저장</button>
+                            <button id="noticeSubmitBtn" class="btn btn-accent" style="display:none; width:100%; height:48px; font-size:15px; font-weight:700;" data-action="submitNotice">관리단 결재 올리기</button>
+                        </div>
+                    </div>
+                </div><!-- /doc-2pane -->
             </div>
 
             <div id="tabMonthly" class="tab-pane admin-only">

@@ -7,6 +7,7 @@ import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsRe
 import { base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { restoreExpenseFromRawData } from './expenses.js';
 import { restoreDocFromRawData } from './docs.js';
+import { restoreNoticeFromRawData } from './notice.js';
 import { setSubscription } from '../subscriptions.js';
 import { syncMaintFromApprovals } from './maintAutogen.js';
 import { refreshSiteSummary } from './summary.js';
@@ -107,8 +108,9 @@ function loadApprovals() {
             const data = doc.data(); data.id = doc.id; state.approvalsData.push(data);
 
             const isExpense = !!(data.rawData && data.rawData.expTitle) || data.type === 'expense';
-            const kind = isExpense ? 'expense' : 'official';
-            const kindLabel = isExpense ? '지출' : '기안';
+            const isNotice = data.type === 'notice' || !!(data.rawData && data.rawData.type === 'notice');   // 2-30 관리단 회장 명의 공고
+            const kind = isExpense ? 'expense' : 'official';   // 걸러보기(기안/지출)에서는 공고를 기안 쪽에 둔다
+            const kindLabel = isExpense ? '지출' : isNotice ? '공고' : '기안';
 
             if (data.status === '임시저장') {
                 if (state.currentUserRole === 'manager') {
@@ -433,6 +435,8 @@ function loadDraftDoc(id) {
 function restoreApprovalForm(doc) {
     if (doc.rawData.type === 'doc') {
         restoreDocFromRawData(doc.rawData);
+    } else if (doc.rawData.type === 'notice') {
+        restoreNoticeFromRawData(doc.rawData);
     } else if (doc.type === 'expense' || doc.rawData.expTitle) {
         restoreExpenseFromRawData(doc.rawData);
     }
@@ -444,7 +448,17 @@ function editRejectedApproval(id) {
 
     // 최종 승인된 문서인지 확인
     const isApproved = doc.vpStatus === '승인' && doc.presStatus === '승인';
-    
+
+    // 2-30: 공고문은 승인본을 제자리에서 고치는 길이 없다 — 내용을 불러와 고쳐서 다시 올린다(원래 문서는 그대로 둔다).
+    //   editingApprovedDocId 를 세우지 않는다(§4.10 — 세우면 다른 작성 폼이 그 승인 문서를 덮어쓸 수 있다).
+    if (isApproved && doc.rawData.type === 'notice') {
+        uiConfirm('승인된 공고문입니다. 내용을 불러와 고쳐서 다시 올릴까요?<br><span style="color:var(--text-sub); font-size:13px;">승인된 원래 문서는 그대로 남습니다.</span>', () => {
+            restoreApprovalForm(doc);
+            document.getElementById('approvalViewArea').style.display = 'none';
+        });
+        return;
+    }
+
     if(isApproved) {
         // 최종 승인된 문서: 재결재 없이 수정만
         uiConfirm('승인된 문서를 수정하시겠습니까?<br><span style="color:var(--text-sub); font-size:13px;">결재 상태는 유지되며, 내용만 수정됩니다. 고치기 전 내용은 \'이전 판\'으로 남습니다.</span>', async () => {

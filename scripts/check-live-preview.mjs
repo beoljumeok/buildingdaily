@@ -36,12 +36,12 @@ assert.ok(/changeTab\('tab4'[\s\S]{0,200}generateHWPDoc\(\)/.test(docs), 'restor
 assert.ok(/changeTab\('tab8'[\s\S]{0,200}previewExpDoc\(true\)/.test(exp), 'restoreExpenseFromRawData 렌더 누락');
 assert.ok(/changeTab\('tab5'[\s\S]{0,200}generateMeetDoc\(\)/.test(meet), 'editMeeting 렌더 누락');
 
-// ⑤ 2단 배치: 세 탭 모두 doc-2pane 랩 + 스케일러 쌍 존재, main.js가 셋 다 초기화
-assert.equal((idx.match(/class="doc-2pane"/g) || []).length, 3, 'doc-2pane 랩 3개 아님');
-for (const id of ['docPreviewScaler', 'expPreviewScaler', 'meetPreviewScaler']) {
+// ⑤ 2단 배치: 네 탭(기안·지출품의·회의록·공고문 — 공고문은 2-30) 모두 doc-2pane 랩 + 스케일러 쌍 존재, main.js가 넷 다 초기화
+assert.equal((idx.match(/class="doc-2pane"/g) || []).length, 4, 'doc-2pane 랩 4개 아님');
+for (const id of ['docPreviewScaler', 'expPreviewScaler', 'meetPreviewScaler', 'noticePreviewScaler']) {
     assert.ok(idx.includes(`id="${id}"`), `index.html ${id} 누락`);
 }
-for (const pair of [["'docPreviewArea', 'docPreviewScaler'"], ["'expPreviewArea', 'expPreviewScaler'"], ["'meetPreviewArea', 'meetPreviewScaler'"]]) {
+for (const pair of [["'docPreviewArea', 'docPreviewScaler'"], ["'expPreviewArea', 'expPreviewScaler'"], ["'meetPreviewArea', 'meetPreviewScaler'"], ["'noticePreviewArea', 'noticePreviewScaler'"]]) {
     assert.ok(main.includes(`initPreviewScaler(${pair})`) || main.includes(`initPreviewScaler(${pair}, `), `main.js initPreviewScaler(${pair}) 누락`);
 }
 

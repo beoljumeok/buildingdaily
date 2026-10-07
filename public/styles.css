@@ -5272,3 +5272,31 @@ input.lp-user-input {
 .appr-rev-note .appr-rev-btns { display: flex; gap: 6px; }
 .appr-rev-note button { border: 1px solid var(--border); background: var(--surface); border-radius: var(--ds-radius-input);
     padding: 5px 10px; font-size: 13px; font-weight: 700; color: var(--text-main); cursor: pointer; font-family: inherit; }
+
+/* ── 2-30 · 공고문 작성 (인쇄물 서식은 notice.js 의 NOTICE_CSS — 인쇄 창에 같이 실린다) ── */
+.notice-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.notice-chip { border: 1px solid var(--border); background: var(--surface); border-radius: var(--ds-radius-input); padding: 7px 12px;
+    font-family: inherit; font-size: 14px; font-weight: 600; color: var(--text-label); cursor: pointer; }
+.notice-chip.on { border-color: var(--primary); background: var(--primary-bg); color: var(--primary); font-weight: 700; }
+.notice-segs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.notice-seg { display: flex; border: 1px solid var(--border); border-radius: var(--ds-radius-input); overflow: hidden; }
+.notice-seg button { flex: 1; border: 0; background: var(--surface); padding: 8px 4px; font-family: inherit; font-size: 13px; font-weight: 700; color: var(--text-muted); cursor: pointer; }
+.notice-seg button + button { border-left: 1px solid var(--border); }
+.notice-seg button.on { background: var(--text-main); color: #fff; }
+.notice-row3 { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; }
+.notice-radio { display: flex; gap: 18px; font-size: 15px; font-weight: 600; color: var(--text-main); }
+.notice-radio label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.notice-hint { font-size: 13px; color: var(--text-muted); margin-top: 6px; line-height: 1.5; }
+.notice-dl { font-size: 13px; font-weight: 700; border-radius: var(--ds-radius-input); padding: 9px 12px; background: var(--chip-neutral); color: var(--text-label); line-height: 1.5; }
+.notice-dl.ok { background: #E8F6EE; color: #0B7A43; }
+.notice-dl.warn { background: #FFF4E0; color: #7A4A00; }
+.notice-hist-btn { color: var(--primary); font-size: 13px; }
+.notice-hist { border: 1px solid var(--border); border-radius: var(--ds-radius-card); padding: 4px 12px; margin-top: 6px; background: var(--surface); }
+.notice-hist-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line-row); }
+.notice-hist-row:last-child { border-bottom: 0; }
+.notice-hist-row .t { font-size: 14px; font-weight: 700; color: var(--text-main); min-width: 0; }
+.notice-hist-row .t small { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); margin-top: 2px; }
+.notice-hist-row .btn { height: 32px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+.notice-hist-empty { font-size: 13px; color: var(--text-muted); padding: 12px 0; }
+#noticePreviewArea { background: #fff; }
+@media (max-width: 640px) { .notice-segs, .notice-row3 { grid-template-columns: 1fr; } }

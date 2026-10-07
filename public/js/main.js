@@ -35,6 +35,7 @@ import * as stdlog from './features/stdlog.js';
 import * as hq from './features/hq.js';
 import * as workflow from './features/workflow.js';
 import { blockEdit, initDocumentBlocks } from './features/documentBlocks.js';
+import * as notice from './features/notice.js';
 
 // 이벤트 위임 라우터 (HTML data-action → feature 핸들러로 라우팅)
 import { registerAction, registerActions, initDispatcher } from './dispatch.js';
@@ -306,6 +307,17 @@ registerActions({
     hqMore: () => hq.hqMore(),
     openHqRecord: (el) => hq.openHqRecord(el),
     closeHqRecord: () => hq.closeHqRecord(),
+    // 2-30 공고문
+    pickNoticePreset: (el) => notice.pickNoticePreset(el),
+    setNoticeSk: (el) => notice.setNoticeSk(el),
+    setNoticeStyle: (el) => notice.setNoticeStyle(el),
+    setNoticeSigner: (el) => notice.setNoticeSigner(el),
+    printNotice: () => notice.printNotice(),
+    submitNotice: () => notice.submitNotice(),
+    openNoticeHistory: () => notice.openNoticeHistory(),
+    useNotice: (el) => notice.useNotice(el),
+    aiRefineNotice: () => notice.aiRefineNotice(),
+    resetNoticeForm: () => notice.resetNoticeForm(),
     // 분쟁 도우미
     toggleDisputeChat: () => dispute.toggleDisputeChat(),
     sendDisputeMsg: () => dispute.sendDisputeMsg(),
@@ -418,6 +430,7 @@ const LIVE_PREVIEW = {
         } else meet.generateMeetDoc();
     },
     tab8: () => exp.previewExpDoc(true),
+    tabNotice: () => notice.onNoticeTabEnter(),   // 2-30 — 게시일 기본값(오늘) + 미리보기
 };
 Object.entries(LIVE_PREVIEW).forEach(([tabId, render]) => {
     const pane = document.getElementById(tabId);
@@ -463,6 +476,7 @@ function initPreviewScaler(contentId, scalerId, afterFit) {
 }
 initPreviewScaler('docPreviewArea', 'docPreviewScaler', prt.markPageBreaks);   // 기안만 쪽 경계(A4)를 긋는다
 initPreviewScaler('expPreviewArea', 'expPreviewScaler');
+initPreviewScaler('noticePreviewArea', 'noticePreviewScaler');   // 2-30 공고문
 initPreviewScaler('meetPreviewArea', 'meetPreviewScaler');
 
 function bindStaticEvents() {
