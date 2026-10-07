@@ -76,7 +76,7 @@ function updateHyphenOverlay() {
     if (!ta || !ov) return;
     const lineCount = (ta.value || '').split('\n').length || 1;
     let s = '';
-    for (let i = 0; i < lineCount; i++) s += (i ? '\n' : '') + '—';
+    for (let i = 0; i < lineCount; i++) s += (i ? '\n' : '') + '-';   // 개조식 '-' (긴 대시 '—' 는 2026-10-03 걷음)
     ov.textContent = s;
     ov.scrollTop = ta.scrollTop;
 }

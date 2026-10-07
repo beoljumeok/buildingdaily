@@ -2317,7 +2317,6 @@ textarea { resize: vertical; line-height: 1.6; }
     align-items: center;
     gap: 7px;
 }
-#tabDash .dash-today-head svg { color: var(--ds-text-sub); }
 #tabDash .dash-today-row {
     display: flex;
     gap: 14px;
@@ -2922,7 +2921,6 @@ textarea { resize: vertical; line-height: 1.6; }
 }
 .record-date-nav:hover { border-color: var(--ds-accent); color: var(--ds-accent); }
 .record-date-main { flex: 1; display: flex; align-items: center; gap: 10px; }
-.record-date-icon { color: var(--ds-accent); flex-shrink: 0; }
 .record-date-title { font-size: 20px; font-weight: 700; color: var(--ds-text); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .record-date-weekday { font-size: 14px; font-weight: 500; color: var(--ds-text-sub); }
 .record-date-sub { font-size: 13px; color: var(--ds-text-muted); margin-top: 2px; }
@@ -2962,8 +2960,6 @@ textarea { resize: vertical; line-height: 1.6; }
     gap: 8px;
     flex-shrink: 0;
 }
-.record-card-head-icon { color: var(--ds-accent); flex-shrink: 0; }
-.record-complaint .record-card-head-icon { color: var(--ds-text); }
 .record-card-head-title { font-size: 16px; font-weight: 700; color: var(--ds-text); }
 .record-card-head-meta { font-size: 12px; color: var(--ds-text-muted); margin-left: auto; }
 
@@ -3203,7 +3199,6 @@ textarea { resize: vertical; line-height: 1.6; }
     gap: 6px;
     transition: all .12s;
 }
-.record-subj-btn svg { color: var(--ds-text-muted); }
 .record-subj-btn.active {
     border-color: var(--ds-accent);
     background: var(--ds-accent-soft);
@@ -3405,7 +3400,6 @@ textarea { resize: vertical; line-height: 1.6; }
     #tab2 .record-today-btn { height: 30px; padding: 0 10px; font-size: 12px; display: flex; align-items: center; }
     /* "업무일지 0건 · 민원 0건" 요약은 모바일에서 불필요 */
     #tab2 .record-date-sub { display: none; }
-    #tab2 .record-date-icon { display: none; }
     #tab2 .record-date-title { font-size: 15px; flex-wrap: nowrap; }
     #tab2 #recordDateLabel, #tab2 .record-date-weekday { white-space: nowrap; }
     #tab2 .record-today-btn { white-space: nowrap; padding: 9px 10px; }
@@ -4000,8 +3994,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* 로고는 '건' 글자 대신 4칸 그리드 아이콘.
    ★높이를 상단바(.app-topbar 52px)와 똑같이 맞춘다 — 안 맞추면 로고와 페이지 제목이
    10px 어긋나 눈에 걸린다. 상단바 높이를 바꾸면 여기도 같이 바꿀 것. */
-.sb6-brand { display: flex; align-items: center; gap: 10px; padding: 0 6px; height: 52px; box-sizing: border-box; }
-.sb6-logo { width: 36px; height: 36px; border-radius: var(--ds-radius-card); background: linear-gradient(135deg,var(--primary),#1D4ED8); color: #fff; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.sb6-brand { display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 52px; box-sizing: border-box; }
 .sb6-brandname { font-size: 18px; font-weight: 800; color: #191F28; }
 .sb6-site { border: 1px solid var(--border); border-radius: var(--ds-radius-card); padding: 10px 12px; margin: 0 2px 16px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #191F28; }
 .sb6-site .sb6-caret { margin-left: auto; font-size: 13px; color: var(--text-muted); }

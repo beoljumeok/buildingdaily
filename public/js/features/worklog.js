@@ -452,13 +452,13 @@ function toggleJournalRecent() {
     renderJournalRecent();
 }
 
-// 업무일지 본문 줄 앞에 "— " 붙이기 (입력 화면 하이픈 오버레이와 표시 일치).
+// 업무일지 본문 줄 앞에 "- " 붙이기 (입력 화면 하이픈 오버레이와 표시 일치 — record.js 와 한 쌍).
 // 빈 줄은 유지, 이미 글머리 기호(- — – • ·)로 시작하면 중복 방지로 그대로 둠.
 function addLogHyphen(line) {
     const t = line.trim();
     if (t === '') return line;
     if (/^[-—–•·]/.test(t)) return line;
-    return '— ' + line;
+    return '- ' + line;
 }
 
 function renderLogsFiltered() {
