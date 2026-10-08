@@ -13,7 +13,7 @@ let renderPending = false;
 let view = 'overview', query = '', status = 'all', period = 'all', sort = 'priority', recordSort = 'newest', layout = 'table', page = 1;
 const PAGE_SIZE = 10;
 const LEVELS = { 위험: 0, 주의: 1, 정상: 2 };
-const LABELS = { overview: '현장 현황', complaint: '민원', log: '업무일지', approval: '결재 현황' };
+const LABELS = { overview: '종합 현황', complaint: '민원', log: '업무일지', approval: '결재 현황' };
 const KEYS = { log: 'logs', complaint: 'complaints', approval: 'approvals' };
 // Lucide geometry (ISC), static markup, without a runtime/CDN dependency.
 const ICONS = {
@@ -85,6 +85,7 @@ export async function onHqEnter() {
     cache = new Map();
     Object.assign(state, { hqOrg: null, hqSites: [], hqToday: '', hqCurrent: null, hqBusy: true, hqError: '' });
     view = 'overview'; query = ''; status = 'all'; period = 'all'; sort = 'priority'; recordSort = 'newest'; layout = 'table'; page = 1;
+    menuSort = { ...MENU_SORT }; siteFilter = 'all';
     renderHq();
     try {
         const data = state.hqDemo ? { org: DEMO_ORG, sites: demoSites(), today: demoToday() } : await fetchHqSites();
@@ -106,6 +107,7 @@ export async function openHqSite(el) {
     if (view === 'overview') view = 'log';
     state.hqTab = view;
     query = ''; status = 'all'; period = 'all'; page = 1;
+    if (el.dataset.status === 'pending') status = 'pending';
     state.hqCurrent = { aptId: site.aptId, loading: true }; renderHq();
     try {
         const data = el.dataset.reload ? null : cache.get(site.aptId);
@@ -128,7 +130,7 @@ export function setHqTab(el) { hqNavigate(el); }
 export function hqNavigate(el) {
     const next = el.dataset.hqtab;
     if (!Object.hasOwn(LABELS, next)) return;
-    view = next; state.hqTab = next; query = ''; status = 'all'; period = 'all'; page = 1;
+    view = next; state.hqTab = next; query = ''; status = 'all'; period = 'all'; page = 1; siteFilter = 'all';
     if (next === 'overview') { if (!state.hqBusy) ++request; state.hqCurrent = null; }
     renderHq();
 }
@@ -159,6 +161,7 @@ export function hqControl(el) {
     if (field === 'layout') layout = value === 'list' ? 'list' : 'table';
     if (field === 'page') page += Number(value);
     if (field === 'status') { status = value; page = 1; }
+    if (field === 'siteFilter') { siteFilter = value; page = 1; }
     renderHq();
 }
 
@@ -206,6 +209,75 @@ function siteTable() {
     });
     return html`${controls}${layout === 'list' ? html`${rows}` : html`<div class="hqm-table-wrap"><table class="hqm-site-table"><caption>현장별 업무일지, 민원, 결재 집계</caption>
         <thead><tr><th scope="col">현장</th><th scope="col">오늘 일지</th><th scope="col" class="hqm-number">미해결 민원</th><th scope="col" class="hqm-number">대기 결재</th><th scope="col">확인 사항 · 집계 기준</th></tr></thead><tbody>${rows}</tbody></table></div>`}${pagination}`;
+}
+// 2026-10-08 — 메뉴별 현장 표. 종합 현황(overview)은 그대로 두고, 민원·업무일지·결재 현황은 그 일에 맞는
+//   칸·정렬·거르기·누른 뒤 갈 곳을 따로 갖는다(예전엔 셋 다 같은 비교표에 제목만 달랐다 — 사용자 지적).
+// ★오늘 갱신되지 않은 집계의 0 은 '없음'이 아니다(집계가 안 돌았을 수 있다) → '확인 필요'로 두고,
+//   정렬도 '있음'과 '확실한 0' 사이에 둔다. 숫자가 있으면(오래돼도) 그 숫자는 보여 준다 — 기준일과 함께.
+const basis = s => s.hasSummary === false ? '집계 없음' : fresh(s) ? '오늘 집계' : s.summaryUpdatedAt ? `${shortDate(kstDate(s.summaryUpdatedAt))} 집계` : '집계 시각 미확인';
+// rank: 0 = 있음(숫자 > 0) · 1 = 모름(집계 없음 / 오늘 집계 아닌 0) · 2 = 확실한 0
+function figure(s, key, unit = '건') {
+    if (s.hasSummary === false) return { text: '집계 없음', rank: 1, n: 0 };
+    const n = s[key] || 0;
+    if (n === 0 && !fresh(s)) return { text: '확인 필요', rank: 1, n: 0 };
+    return { text: `${n}${unit}`, rank: n > 0 ? 0 : 2, n };
+}
+const byFigures = (...keys) => (a, b) => {
+    for (const key of keys) {
+        const x = figure(a, key), y = figure(b, key);
+        if (x.rank !== y.rank) return x.rank - y.rank;
+        if (x.n !== y.n) return y.n - x.n;
+    }
+    return 0;
+};
+const LOG_RANK = { 미작성: 0, '확인 필요': 1, '집계 없음': 2, 작성됨: 3 };
+const SITE_MENUS = {
+    complaint: {
+        cols: ['미해결 민원', '장기 미해결', '오늘 접수'],
+        cells: s => [figure(s, 'openComplaints').text, figure(s, 'staleComplaints').text, figure(s, 'todayComplaints').text],
+        sorts: { stale: ['장기 미해결 많은 순', byFigures('staleComplaints', 'openComplaints')], open: ['미해결 많은 순', byFigures('openComplaints', 'staleComplaints')] },
+        filters: { stale: ['장기 미해결 있음', s => figure(s, 'staleComplaints').rank === 0], open: ['미해결 있음', s => figure(s, 'openComplaints').rank === 0],
+            unknown: ['확인 필요', s => figure(s, 'openComplaints').rank === 1] },
+        go: { hqtab: 'complaint', status: 'pending' },
+    },
+    log: {
+        cols: ['오늘 일지', '최근 기록'],
+        cells: s => [logLabel(s), s.hasSummary === false ? '집계 없음' : s.lastLogDate ? shortDate(s.lastLogDate) : '기록 없음'],
+        sorts: { missing: ['미작성 먼저', (a, b) => LOG_RANK[logLabel(a)] - LOG_RANK[logLabel(b)] || (a.lastLogDate || '').localeCompare(b.lastLogDate || '')],
+            oldest: ['최근 기록 오래된 순', (a, b) => (a.lastLogDate || '').localeCompare(b.lastLogDate || '')] },
+        filters: { missing: ['미작성', s => logLabel(s) === '미작성'], unknown: ['확인 필요', s => ['확인 필요', '집계 없음'].includes(logLabel(s))], written: ['작성됨', s => logLabel(s) === '작성됨'] },
+        go: { hqtab: 'log', status: '' },
+    },
+    approval: {
+        cols: ['대기 결재', '최장 대기'],
+        cells: s => { const p = figure(s, 'approvalPending'); return [p.text, p.rank === 2 ? '-' : figure(s, 'approvalMaxWaitDays', '일').text]; },
+        sorts: { wait: ['오래 기다린 순', byFigures('approvalMaxWaitDays', 'approvalPending')], pending: ['대기 많은 순', byFigures('approvalPending', 'approvalMaxWaitDays')] },
+        filters: { pending: ['대기 있음', s => figure(s, 'approvalPending').rank === 0], unknown: ['확인 필요', s => figure(s, 'approvalPending').rank === 1] },
+        go: { hqtab: 'approval', status: 'pending' },
+    },
+};
+const MENU_SORT = { complaint: 'stale', log: 'missing', approval: 'wait' };
+let menuSort = { ...MENU_SORT }, siteFilter = 'all';
+function menuSites() {
+    const m = SITE_MENUS[view], term = query.trim().toLowerCase();
+    const order = m.sorts[menuSort[view]]?.[1];
+    return state.hqSites.filter(s => `${s.name} ${s.type}`.toLowerCase().includes(term) && (siteFilter === 'all' || !m.filters[siteFilter] || m.filters[siteFilter][1](s)))
+        .sort((a, b) => (order ? order(a, b) : 0) || a.name.localeCompare(b.name, 'ko'));
+}
+function menuTable() {
+    const m = SITE_MENUS[view];
+    const sites = menuSites(), pagination = pager(sites.length), shown = sites.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const go = s => html`data-action="openHqSite" data-apt-id="${s.aptId}" data-hqtab="${m.go.hqtab}" data-status="${m.go.status}"`;
+    const head = html`<div class="hqm-section-head"><h2>현장별 ${LABELS[view]} <span>${sites.length}곳</span></h2><div class="hqm-tools">
+        <select data-hq-field="sort" aria-label="현장 정렬">${options([...Object.entries(m.sorts).map(([k, [label]]) => [k, label]), ['name', '현장명순']], menuSort[view])}</select></div></div>
+        <div class="hqm-filters"><div class="hqm-status-tabs">${[['all', '전체'], ...Object.entries(m.filters).map(([k, [label]]) => [k, label])].map(([value, label]) =>
+            html`<button type="button" data-action="hqControl" data-field="siteFilter" data-value="${value}" aria-pressed="${siteFilter === value}">${label}</button>`)}</div></div>`;
+    if (!shown.length) return html`${head}${empty(state.hqSites.length ? '조건에 맞는 현장이 없습니다.' : '연결된 현장이 없습니다.')}`;
+    const rows = shown.map(s => html`<tr><td><button type="button" class="hqm-link" ${html.raw(go(s))}>${s.name}</button><small>${s.type}</small></td>
+        ${m.cells(s).map(text => html`<td class="hqm-number"><button type="button" class="hqm-link" ${html.raw(go(s))}>${text}</button></td>`)}<td class="hqm-remarks">${basis(s)}</td></tr>`);
+    return html`${head}<div class="hqm-table-wrap"><table class="hqm-site-table hqm-menu-table"><caption>현장별 ${LABELS[view]} 집계</caption>
+        <thead><tr><th scope="col">현장</th>${m.cols.map(c => html`<th scope="col" class="hqm-number">${c}</th>`)}<th scope="col">집계 기준</th></tr></thead><tbody>${rows}</tbody></table></div>${pagination}
+        <p class="hqm-muted">오늘 갱신되지 않은 집계의 0건은 '확인 필요'로 표시합니다. 현장을 누르면 그 현장의 ${LABELS[view]} 목록으로 갑니다.</p>`;
 }
 function overview() {
     const sites = filteredSites(), unknown = sites.filter(s => s.hasSummary === false).length;
@@ -255,7 +327,7 @@ export function renderHq() {
         <label class="hqm-search">${icon('search')}<input id="hqmSearch" data-hq-field="query" value="${query}" placeholder="${scoped ? '불러온 기록 검색' : '현장 검색'}" aria-label="${scoped ? '불러온 기록 검색' : '현장 검색'}" type="search"></label></div></header>
         <main class="hqm-content"><div class="hqm-page-head"><div><h1 tabindex="-1">${scoped ? currentSite()?.name || '' : LABELS[view]}</h1><p>${scoped ? currentSite()?.type || '현장 기록' : shortDate(state.hqToday)} · ${scoped ? '일지 · 민원 · 관리단 결재' : '현장별 최근 집계'}</p></div><div class="hqm-tools">
         ${scoped ? html`<button type="button" class="hqm-quiet" data-action="closeHqSite">${icon('left')}현장 목록</button>` : ''}<button type="button" class="hqm-icon-btn" title="새로고침" aria-label="새로고침" data-action="${scoped ? 'openHqSite' : 'onHqEnter'}" data-apt-id="${c?.aptId || ''}" data-reload="1" ${html.raw(state.hqBusy || c?.loading ? 'disabled' : '')}>${icon('refresh')}</button></div></div>
-        ${state.hqBusy ? empty('현장 목록을 불러오는 중입니다.') : state.hqError ? html`${empty(state.hqError)}<button type="button" class="hqm-quiet" data-action="onHqEnter">다시 불러오기</button>` : scoped ? records() : view === 'overview' ? overview() : siteTable()}
+        ${state.hqBusy ? empty('현장 목록을 불러오는 중입니다.') : state.hqError ? html`${empty(state.hqError)}<button type="button" class="hqm-quiet" data-action="onHqEnter">다시 불러오기</button>` : scoped ? records() : view === 'overview' ? overview() : menuTable()}
         <p class="hqm-footnote">${scoped ? '정렬·기간·검색은 불러온 기록에 적용됩니다. 일지·민원 사진 원본은 현장에 요청해 주세요(결재 첨부는 상세에서 열립니다).' : '현장의 마지막 갱신 기준 · 현장당 미해결 민원 최대 220건, 최근 결재 100건 집계'}</p></main></div></div><dialog id="hqmDrawer" class="hqm-drawer" aria-labelledby="hqmDrawerTitle"></dialog>`;
     if (!root.dataset.hqBound) {
         root.dataset.hqBound = '1';
@@ -266,7 +338,7 @@ export function renderHq() {
             const field = e.target.dataset.hqField;
             if (field === 'site') { if (e.target.value) openHqSite({ dataset: { aptId: e.target.value } }); else closeHqSite(); return; }
             if (field === 'period') period = e.target.value;
-            else if (field === 'sort') { if (state.hqCurrent) recordSort = e.target.value; else sort = e.target.value; }
+            else if (field === 'sort') { if (state.hqCurrent) recordSort = e.target.value; else if (view === 'overview') sort = e.target.value; else menuSort[view] = e.target.value; }
             else return;
             page = 1; renderHq();
         });
