@@ -254,6 +254,10 @@ export function demoSites() {
             aptId: `demo-${bi}`,
             name: b.name,
             type: b.type || '상가',
+            hasSummary: true,
+            summaryUpdatedAt: new Date(Date.now()).toISOString(),
+            approvalPending: bi === 0 || bi === 3 ? 1 : 0,
+            approvalMaxWaitDays: bi === 0 || bi === 3 ? 4 : 0,
             openComplaints: b.complaints.filter(c => c.status !== '완료').length,
             // 실서버 summary 와 같은 기준(hqJudge STALE_COMPLAINT_DAYS) — 없으면 데모에선 '위험'이 무기록으로만 났다
             staleComplaints: b.complaints.filter(c => c.status !== '완료' && -c.dayOffset >= STALE_COMPLAINT_DAYS).length,
@@ -278,15 +282,23 @@ export function demoSiteData(aptId) {
             items: g.items,
             photoLabel: photoFor(bi + gi + 1),
         }));
-    const complaints = b.complaints
-        .slice().sort((a, z) => z.dayOffset - a.dayOffset)
-        .map((c, ci) => ({
-            date: fmt(isoFromOffset(c.dayOffset)),
-            content: c.content,
-            isDone: c.status === '완료',
-            photoLabel: photoFor(bi + ci),
-        }));
-    return { logGroups, complaints };
+    // Keep logGroups for the original demo date checks; HQ consumes the API-shaped records.
+    const logs = b.logGroups.slice().sort((a, z) => z.dayOffset - a.dayOffset).map((g, i) => ({
+        id: `log-${bi}-${i}`, date: dates.get(g.dayOffset), content: g.items.join('\n'),
+        photoCount: photoFor(bi + i + 1) ? 1 : 0, inspection: [],
+    }));
+    const complaintRecords = b.complaints.slice().sort((a, z) => z.dayOffset - a.dayOffset).map((c, i) => ({
+        id: `complaint-${bi}-${i}`, date: isoFromOffset(c.dayOffset), title: c.content.split('\n')[0],
+        content: c.content, status: c.status, memo: '', photoCount: photoFor(bi + i) ? 1 : 0,
+    }));
+    const pending = bi === 0 || bi === 3;
+    const approvals = [{ id: `approval-${bi}`, date: isoFromOffset(-4), title: '공용부 조명 교체 업체 선정',
+        kind: 'official', status: pending ? '대기' : '승인', vpStatus: '승인', presStatus: pending ? '대기' : '승인',
+        hasBody: true, body: { title: '공용부 조명 교체 업체 선정', purpose: '노후 등기구를 교체하고자 아래와 같이 업체 선정을 품의합니다.',
+            drafter: '관리소장', number: '시연-2026-10', draftDate: isoFromOffset(-4), photoCount: 2,
+            items: [{ label: '대상', value: '지하 주차장 LED 등기구 12개' }],
+            table: [{ name: '시연 전기업체', amount: '1,320,000원', note: 'VAT 포함', highlight: true }] } }];
+    return { logGroups, logs, complaints: complaintRecords, approvals, paging: {} };
 }
 
 export const DEMO_ORG = { id: 'demo-hq', name: '위탁관리 본사' };

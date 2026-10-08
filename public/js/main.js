@@ -289,6 +289,12 @@ registerActions({
     openHqSite: (el) => hq.openHqSite(el),
     closeHqSite: () => hq.closeHqSite(),
     setHqTab: (el) => hq.setHqTab(el),
+    onHqEnter: () => hq.onHqEnter(),
+    hqNavigate: (el) => hq.hqNavigate(el),
+    hqControl: (el) => hq.hqControl(el),
+    hqMore: () => hq.hqMore(),
+    openHqRecord: (el) => hq.openHqRecord(el),
+    closeHqRecord: () => hq.closeHqRecord(),
     // 분쟁 도우미
     toggleDisputeChat: () => dispute.toggleDisputeChat(),
     sendDisputeMsg: () => dispute.sendDisputeMsg(),

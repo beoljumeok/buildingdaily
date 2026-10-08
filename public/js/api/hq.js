@@ -27,7 +27,7 @@ async function callHq(fnName, payload) {
         //   fetch 가 풀리는 시점은 '헤더까지'라 본문을 기다리는 구간엔 상한이 없었다
         //   (utils/date.js 의 fetchWithTimeout 이 앓던 것과 같은 버그 — 본사 관제뷰가
         //    시연 도중 무한 로딩될 수 있었다). 타이머는 본문까지 읽은 뒤에 끈다.
-        const data = await res.json().catch(() => ({}));
+        const data = await res.json();
         clearTimeout(timer);
         // 서버가 한국어 고정 문구만 내려준다 — 그대로 노출해도 안전
         if (!res.ok) throw new Error(data.error || '불러오지 못했습니다.');
@@ -35,10 +35,11 @@ async function callHq(fnName, payload) {
     } catch (e) {
         clearTimeout(timer);
         if (e.name === 'AbortError') throw new Error('응답이 너무 늦습니다. 잠시 후 다시 시도해 주세요.');
+        if (e.name === 'SyntaxError') throw new Error('불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
         if (e instanceof Error && e.message) throw e;   // 위에서 던진 서버 문구는 그대로
         throw new Error('연결에 실패했습니다.');
     }
 }
 
 export const fetchHqSites = () => callHq('hqSites');
-export const fetchHqSiteData = (aptId) => callHq('hqSiteData', { aptId });
+export const fetchHqSiteData = (aptId, options = {}) => callHq('hqSiteData', { aptId, ...options });

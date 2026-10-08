@@ -16,16 +16,14 @@
  *
  * 3) 읽기 전용. 쓰기 경로를 여기에 추가하지 말 것.
  *
- * 4) 노출 컬렉션은 workLogs / complaints 둘뿐.
- *    approvals·docs·meetings 는 저장된 HTML을 렌더해야 해서 본사 세션에 새 XSS
- *    신뢰경계를 만든다. 일지·민원은 순수 텍스트라 클라이언트의 html`` 이스케이프로 끝난다.
- *    여기에 컬렉션을 더하려면 그 데이터가 HTML이 아닌지부터 확인할 것.
+ * 4) approvals는 allowlist로 고른 순수 텍스트/구조 필드만 반환한다.
+ *    저장된 HTML·사진 URL·임시저장은 반환하지 않는다. 본사는 승인·반려하지 않는다.
  */
 
 const { onRequest } = require("firebase-functions/https");
 const logger = require("firebase-functions/logger");
 const { getAuth } = require("firebase-admin/auth");
-const { getFirestore } = require("firebase-admin/firestore");
+const { getFirestore, FieldPath } = require("firebase-admin/firestore");
 
 const ALLOWED_ORIGINS = new Set([
   "https://buildingdaily-app.web.app",
@@ -41,6 +39,32 @@ const AUTH_MSG = "로그인이 만료되었습니다. 다시 로그인해 주세
 const ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 const MAX_LOGS = 60;      // 현장당 최근 일지 문서 수 (날짜당 1문서라 약 2개월치)
 const MAX_COMPLAINTS = 80;
+const MAX_APPROVALS = 50;
+const text = value => typeof value === "string" ? value : "";
+const list = value => Array.isArray(value) ? value : [];
+const isoTimestamp = value => value && typeof value.toDate === "function" ? value.toDate().toISOString() : null;
+
+function approvalDto(d) {
+  const a = d.data();
+  const r = a.rawData || {};
+  const expense = a.type === "expense" || !!r.expTitle;
+  return {
+    id: d.id, date: text(a.date), title: text(a.title),
+    kind: expense ? "expense" : "official", status: text(a.status),
+    vpStatus: text(a.vpStatus) || "대기", presStatus: text(a.presStatus) || "대기",
+    submittedAt: isoTimestamp(a.timestamp),
+    hasBody: expense ? !!(r.expTitle || r.expNote) : !!(r.docTitle || r.docPurpose || list(r.docItems).length || list(r.docTableRows).length),
+    body: expense ? {
+      title: text(r.expTitle), note: text(r.expNote), photoCount: list(r.expPhotos).length,
+    } : {
+      title: text(r.docTitle), purpose: text(r.docPurpose), drafter: text(r.docDrafter),
+      number: text(r.docNo), draftDate: text(r.docDraftDate), executeDate: text(r.docExecuteDate),
+      retention: text(r.docRetention), attachment: text(r.docAttach), photoCount: list(r.docPhotos).length,
+      items: list(r.docItems).map(i => ({ label: text(i?.label), value: text(i?.value), vatSeparate: i?.vatSeparate === true })),
+      table: list(r.docTableRows).map(i => ({ name: text(i?.name), amount: text(i?.amt), note: text(i?.note), highlight: i?.highlight === true })),
+    },
+  };
+}
 
 function cors(req, res) {
   const origin = req.headers.origin;
@@ -101,7 +125,7 @@ function kstToday() {
 //   다시 계산해 쓴다(public/js/features/summary.js) — 여기는 그걸 그대로 읽어 내려줄 뿐, 집계 로직이 없다.
 // ponytail: summary 문서가 아직 없는 현장(계정만 만들고 한 번도 저장 안 한 경우)은 null로 내려간다.
 //   클라이언트(hqJudge.js classifySummary)가 그 경우를 "주의 — 아직 집계된 기록이 없어요"로 처리한다.
-exports.hqSites = onRequest({ timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
+exports.hqSites = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.status(204).send("");
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
@@ -143,6 +167,7 @@ exports.hqSites = onRequest({ timeoutSeconds: 60, memory: "256MiB" }, async (req
         approvalMaxWaitDays: s ? (s.approvalMaxWaitDays || 0) : 0,
         facilityBadDays: s ? (s.facilityBadDays || 0) : 0,
         hasSummary: !!s,
+        summaryUpdatedAt: s ? isoTimestamp(s.updatedAt) : null,
       };
     }));
     sites.sort((a, b) => a.name.localeCompare(b.name, "ko"));
@@ -159,7 +184,7 @@ exports.hqSites = onRequest({ timeoutSeconds: 60, memory: "256MiB" }, async (req
 });
 
 // ── 2) 현장 상세 — 일지 + 민원 (읽기 전용) ──────────────
-exports.hqSiteData = onRequest({ timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
+exports.hqSiteData = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.status(204).send("");
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
@@ -169,6 +194,12 @@ exports.hqSiteData = onRequest({ timeoutSeconds: 60, memory: "256MiB" }, async (
 
   const aptId = String((req.body || {}).aptId || "");
   if (!ID_RE.test(aptId)) return res.status(400).json({ error: "현장 정보가 올바르지 않습니다." });
+  const kind = (req.body || {}).kind;
+  const cursor = (req.body || {}).cursor;
+  if ((kind !== undefined && !["logs", "complaints", "approvals"].includes(kind)) ||
+      (cursor !== undefined && (typeof cursor !== "string" || !/^[^/]{1,1500}$/.test(cursor) || !kind))) {
+    return res.status(400).json({ error: "조회 범위가 올바르지 않습니다." });
+  }
 
   try {
     const db = getFirestore();
@@ -179,28 +210,37 @@ exports.hqSiteData = onRequest({ timeoutSeconds: 60, memory: "256MiB" }, async (
     }
 
     const apt = db.collection("apartments").doc(aptId);
-    const [logSnap, compSnap] = await Promise.all([
-      apt.collection("workLogs").orderBy("date", "desc").limit(MAX_LOGS).get(),
-      apt.collection("complaints").orderBy("date", "desc").limit(MAX_COMPLAINTS).get(),
-    ]);
-
-    // 사진은 내리지 않는다 — Storage 다운로드 URL은 토큰 내장이라 한 번 나가면 영구 유효.
-    // 장수만 알려주고, 실물이 필요하면 소장에게 요청하는 흐름으로 둔다(v1 범위).
-    const logs = logSnap.docs.map(d => ({
-      date: d.get("date") || "",
-      content: d.get("content") || "",
-      photoCount: (d.get("workPhotos") || []).length,
-    }));
-    const complaints = compSnap.docs.map(d => ({
-      date: d.get("date") || "",
-      title: d.get("title") || "",
-      content: d.get("content") || "",
-      status: d.get("status") || "",
-      photoCount: (d.get("photos") || []).length,
-    }));
-
-    logger.info("hq_site_data", { uid: me.uid, orgId: me.orgId, aptId, logs: logs.length, complaints: complaints.length });
-    res.json({ aptId, logs, complaints });
+    const specs = {
+      logs: ["workLogs", "date", "desc", MAX_LOGS, d => ({
+        id: d.id, date: text(d.get("date")), content: text(d.get("content")), photoCount: list(d.get("workPhotos")).length,
+        inspection: list(d.get("inspection")).map(i => ({ facility: text(i?.facility), status: text(i?.status), note: text(i?.note) })),
+      })],
+      // 문서 ID 순으로 읽어 date가 없는 옛 민원도 누락하지 않는다. 화면 정렬은 불러온 범위에만 적용.
+      complaints: ["complaints", FieldPath.documentId(), "asc", MAX_COMPLAINTS, d => ({
+        id: d.id, date: text(d.get("date")), title: text(d.get("title")), content: text(d.get("content")),
+        status: text(d.get("status")), memo: text(d.get("memo")), photoCount: list(d.get("photos")).length,
+      })],
+      approvals: ["approvals", "timestamp", "desc", MAX_APPROVALS, approvalDto],
+    };
+    const result = { aptId, paging: {} };
+    for (const key of kind ? [kind] : Object.keys(specs)) {
+      const [collection, field, direction, limit, dto] = specs[key];
+      let query = apt.collection(collection).orderBy(field, direction);
+      // Stored HTML and unrelated fields are not needed even inside this read-only process.
+      query = query.select(...(key === "approvals" ? ["title", "date", "status", "vpStatus", "presStatus", "timestamp", "type", "rawData"] :
+        key === "logs" ? ["date", "content", "workPhotos", "inspection"] : ["date", "title", "content", "status", "memo", "photos"]));
+      if (cursor) {
+        const boundary = await apt.collection(collection).doc(cursor).get();
+        if (!boundary.exists) return res.status(409).json({ error: "조회 기준이 변경됐습니다. 새로고침해 주세요." });
+        query = query.startAfter(boundary);
+      }
+      const snap = await query.limit(limit + 1).get();
+      const docs = snap.docs.slice(0, limit);
+      result[key] = docs.filter(d => key !== "approvals" || d.get("status") !== "임시저장").map(dto);
+      result.paging[key] = { hasMore: snap.size > limit, cursor: docs.length ? docs[docs.length - 1].id : null };
+    }
+    logger.info("hq_site_data", { uid: me.uid, orgId: me.orgId, aptId, kind: kind || "all" });
+    res.json(result);
   } catch (e) {
     logger.error("hq_siteData 오류", e);
     res.status(500).json({ error: "현장 기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." });

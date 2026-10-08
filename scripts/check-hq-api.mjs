@@ -1,0 +1,119 @@
+// node scripts/check-hq-api.mjs -- real HTTP handlers, in-memory Firestore/Auth boundary.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+const ts = day => ({ toDate: () => new Date(`2026-10-${String(day).padStart(2, '0')}T01:00:00Z`) });
+const records = {
+    'orgs/org-a': { name: 'Company A' },
+    'orgs/org-a/buildings/site-a': { name: 'Site A' },
+    'orgs/org-b/buildings/site-b': { name: 'Site B' },
+    'apartments/site-a': {}, 'apartments/site-b': {},
+    'apartments/site-a/summary/main': { openComplaints: 2, updatedAt: ts(7) },
+    'apartments/site-a/workLogs/l1': { date: '2026-10-07', content: 'Line one\nLine two', workPhotos: ['PRIVATE_URL'], inspection: [{ facility: '승강기', status: '정상', note: '' }] },
+    'apartments/site-a/complaints/c1': { content: 'No date, still visible', status: '처리중', memo: '업체 확인 중', photos: ['PRIVATE_URL'] },
+    'apartments/site-a/complaints/c2': { date: '2026-10-07', title: '누수', content: '301호 누수', status: '완료' },
+};
+for (let i = 0; i < 53; i++) records[`apartments/site-a/approvals/a${String(i).padStart(2, '0')}`] = {
+    date: '2026-10-07', timestamp: ts(7), title: 'Document ' + i, status: i === 52 ? '임시저장' : '대기',
+    vpStatus: '승인', presStatus: '대기', html: '<script>PRIVATE_HTML</script>',
+    rawData: i === 51 ? { expTitle: '지출', expNote: '비용은 첨부 참조', expPhotos: ['PRIVATE_URL'] } : {
+        type: 'doc', docTitle: '공문', docPurpose: '<img src=x onerror=alert(1)>', docPhotos: ['PRIVATE_URL'],
+        docItems: [{ label: '금액', value: '1,320,000원', vatSeparate: true }],
+        docTableRows: [{ name: '업체', amt: '', note: '추후 확정', highlight: true }], hidden: 'PRIVATE_SECRET',
+    },
+};
+const calls = [];
+const snapshot = (path, fields) => {
+    const data = fields ? Object.fromEntries(fields.filter(key => Object.hasOwn(records[path] || {}, key)).map(key => [key, records[path][key]])) : records[path] || {};
+    return { id: path.split('/').at(-1), exists: Object.hasOwn(records, path), get: key => data[key], data: () => data };
+};
+function ref(path, settings = {}) {
+    return {
+        collection: name => ref(path + '/' + name), doc: id => ref(path + '/' + id, { document: true }),
+        orderBy: (field, direction = 'asc') => ref(path, { ...settings, field, direction }),
+        limit: limit => ref(path, { ...settings, limit }),
+        startAfter: boundary => ref(path, { ...settings, after: boundary.id }),
+        select: (...fields) => { assert.ok(!fields.includes('html')); return ref(path, { ...settings, fields }); },
+        async get() {
+            calls.push(path);
+            if (settings.document) return snapshot(path);
+            const prefix = path + '/';
+            let docs = Object.keys(records).filter(key => key.startsWith(prefix) && !key.slice(prefix.length).includes('/')).map(key => snapshot(key));
+            if (settings.field && settings.field !== '__name__') docs = docs.filter(d => d.get(settings.field) !== undefined);
+            const value = d => settings.field === '__name__' || !settings.field ? d.id : d.get(settings.field)?.toDate?.().getTime() ?? d.get(settings.field);
+            docs.sort((a, b) => (settings.direction === 'desc' ? -1 : 1) * (value(a) < value(b) ? -1 : value(a) > value(b) ? 1 : a.id.localeCompare(b.id)));
+            if (settings.after) docs = docs.slice(docs.findIndex(d => d.id === settings.after) + 1);
+            docs = docs.slice(0, settings.limit || docs.length);
+            return { docs: docs.map(d => snapshot(prefix + d.id, settings.fields)), size: docs.length };
+        },
+    };
+}
+const exports = {};
+const ctx = { exports, console, require: name => {
+    if (name === 'firebase-functions/https') return { onRequest: (opts, handler) => { assert.equal(opts.invoker, 'public'); return handler; } };
+    if (name === 'firebase-functions/logger') return { info() {}, warn() {}, error() {} };
+    if (name === 'firebase-admin/firestore') return { getFirestore: () => ({ collection: name => ref(name) }), FieldPath: { documentId: () => '__name__' } };
+    if (name === 'firebase-admin/auth') return { getAuth: () => ({ verifyIdToken: async (token, revoked) => {
+        assert.equal(revoked, true);
+        if (token === 'expired') throw new Error('expired');
+        return { uid: token, role: token, orgId: token === 'hq' || token === 'staff' ? 'org-a' : undefined };
+    } }) };
+    throw new Error('Unexpected import: ' + name);
+} };
+let source = readFileSync(new URL('../functions/hq.js', import.meta.url), 'utf8');
+if (process.argv.includes('--mutation-idor')) source = source.replace('if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId)))', 'if (false)');
+runInNewContext(source, ctx);
+async function call(fn, token, body = {}, method = 'POST') {
+    const res = { code: 200, body: null, set() {}, status(code) { this.code = code; return this; }, json(data) { this.body = data; return this; }, send(data) { this.body = data; return this; } };
+    calls.length = 0;
+    await exports[fn]({ method, headers: token ? { authorization: 'Bearer ' + token } : {}, body }, res);
+    return res;
+}
+for (const token of [null, 'expired', 'staff', 'officer', 'not-hq']) {
+    const res = await call('hqSiteData', token, { aptId: 'site-a' });
+    assert.ok([401, 403].includes(res.code)); assert.equal(calls.length, 0, 'denied auth never queries data');
+}
+let res = await call('hqSiteData', 'hq', { aptId: 'site-b' });
+assert.equal(res.code, 403); assert.ok(!calls.some(path => path.startsWith('apartments/')), 'cross-org site blocked before content reads');
+for (const body of [{ aptId: '../site' }, { aptId: 'site-a', kind: 'users' }, { aptId: 'site-a', cursor: 'a1' }, { aptId: 'site-a', kind: 'logs', cursor: '../x' }]) {
+    assert.equal((await call('hqSiteData', 'hq', body)).code, 400);
+}
+res = await call('hqSites', 'hq');
+assert.equal(res.code, 200); assert.equal(res.body.sites.length, 1); assert.equal(res.body.sites[0].aptId, 'site-a');
+assert.equal(res.body.sites[0].summaryUpdatedAt, '2026-10-07T01:00:00.000Z');
+assert.ok(!calls.some(path => /workLogs|complaints|approvals/.test(path)), 'overview reads summaries, not every record');
+res = await call('hqSiteData', 'hq', { aptId: 'site-a' });
+assert.equal(res.code, 200); assert.equal(res.body.logs[0].content, 'Line one\nLine two');
+assert.equal(res.body.complaints.length, 2); assert.ok(res.body.complaints.some(c => c.date === '' && c.memo));
+assert.equal(res.body.approvals.length, 49); assert.equal(res.body.paging.approvals.hasMore, true);
+assert.ok(!res.body.approvals.some(a => a.status === '임시저장'));
+const serialized = JSON.stringify(res.body);
+for (const secret of ['PRIVATE_URL', 'PRIVATE_HTML', 'PRIVATE_SECRET', '"html":', '"rawData":']) assert.ok(!serialized.includes(secret), 'DTO excludes ' + secret);
+const expense = res.body.approvals.find(a => a.kind === 'expense');
+assert.equal(expense.body.note, '비용은 첨부 참조'); assert.ok(!Object.hasOwn(expense.body, 'amount'), 'unknown amount is not zero');
+const official = res.body.approvals.find(a => a.kind === 'official');
+assert.equal(official.body.items[0].value, '1,320,000원'); assert.equal(official.body.items[0].vatSeparate, true);
+res = await call('hqSiteData', 'hq', { aptId: 'site-a', kind: 'approvals', cursor: res.body.paging.approvals.cursor });
+assert.equal(res.body.approvals.length, 3); assert.equal(res.body.paging.approvals.hasMore, false);
+assert.ok(!Object.hasOwn(res.body, 'logs')); assert.ok(!calls.some(p => /workLogs|complaints/.test(p)), 'more reads only selected kind');
+assert.equal((await call('hqSiteData', 'hq', { aptId: 'site-a', kind: 'logs', cursor: 'gone' })).code, 409);
+assert.equal((await call('hqSiteData', 'dev', { aptId: 'site-b' })).code, 200, 'dev existing read-only scope stays intact');
+assert.equal((await call('hqSiteData', null, {}, 'GET')).code, 405);
+for (let i = 0; i < 125; i++) records[`apartments/site-a/workLogs/page-${i}`] = { date: '2026-10-07', content: 'Same date ' + i };
+for (let i = 0; i < 163; i++) records[`apartments/site-a/complaints/page-${i}`] = { title: 'No date ' + i, status: '처리중' };
+for (const [kind, collection] of [['logs', 'workLogs'], ['complaints', 'complaints'], ['approvals', 'approvals']]) {
+    const expected = Object.keys(records).filter(path => path.startsWith(`apartments/site-a/${collection}/`) && records[path].status !== '임시저장');
+    let cursor, seen = [];
+    for (let n = 0; n < 10; n++) {
+        const result = await call('hqSiteData', 'hq', { aptId: 'site-a', kind, ...(cursor ? { cursor } : {}) });
+        assert.equal(result.code, 200);
+        seen.push(...result.body[kind].map(d => d.id));
+        if (!result.body.paging[kind].hasMore) break;
+        assert.notEqual(result.body.paging[kind].cursor, cursor, 'cursor advances');
+        cursor = result.body.paging[kind].cursor;
+    }
+    assert.equal(new Set(seen).size, seen.length, kind + ' pages contain no duplicates');
+    assert.deepEqual(seen.sort(), expected.map(path => path.split('/').at(-1)).sort(), kind + ' pages do not lose records');
+}
+console.log('check-hq-api OK: auth/revocation, org isolation, summaries, DTO privacy, drafts, missing date, pagination');

@@ -1,317 +1,280 @@
-// ============================================
-// 본사(HQ) 화면 — 오늘의 브리핑 + 현장 상세(읽기 전용)
-//   Black/blue operations view, isolated from the site manager UI (#hqScreen).
-//   데이터는 전부 functions/hq.js 경유. Firestore·aptCol 직접 접근 없음.
-// ============================================
+// HQ reads only through its authenticated API; site-manager screens are untouched.
 import { state } from '../store.js';
-import { html, nl2br } from '../utils/dom.js';
-import { dateKo } from '../utils/date.js';
+import { html } from '../utils/dom.js';
 import { fetchHqSites, fetchHqSiteData } from '../api/hq.js';
 import { DEMO_ORG, demoSites, demoSiteData, todayISO as demoToday } from './hq-demo.js';
 import { classifySummary } from './hqJudge.js';
+import { approvalStatus } from './approvalStatus.js';
 
-state.hqOrg = null;        // {id, name}
-state.hqSites = [];        // [{aptId, name, type, openComplaints, lastLogDate, todayLogLines, todayComplaints}]
-state.hqToday = '';        // 서버가 준 KST 오늘 (클라 시계에 의존하지 않음)
-state.hqCurrent = null;    // 열어본 현장 {aptId, name, type, lastLabel, logGroups, complaints}
-state.hqTab = 'log';       // 'log' | 'complaint'
-state.hqBusy = false;
-state.hqDemo = false;      // 데모 계정이면 auth.js가 true로 — 프론트 내장 데이터 사용
+Object.assign(state, { hqOrg: null, hqSites: [], hqToday: '', hqCurrent: null, hqTab: 'log', hqBusy: false, hqDemo: false });
+let request = 0;
+let cache = new Map();
+let renderPending = false;
+let view = 'overview', query = '', status = 'all', period = 'all', sort = 'priority', recordSort = 'newest', layout = 'table', page = 1;
+const PAGE_SIZE = 10;
+const LEVELS = { 위험: 0, 주의: 1, 정상: 2 };
+const LABELS = { overview: '현장 현황', complaint: '민원', log: '업무일지', approval: '결재 현황' };
+const KEYS = { log: 'logs', complaint: 'complaints', approval: 'approvals' };
+// Lucide geometry (ISC), static markup, without a runtime/CDN dependency.
+const ICONS = {
+    overview: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+    complaint: '<path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z"/>',
+    log: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M8 13h8M8 17h8"/>',
+    approval: '<path d="m9 12 2 2 4-4M12 3a3 3 0 0 1 3 3h4v16H5V6h4a3 3 0 0 1 3-3Z"/>',
+    search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>',
+    close: '<path d="m18 6-12 12M6 6l12 12"/>', menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    refresh: '<path d="M3 11a9 9 0 0 1 15.5-6.5L21 7M21 3v4h-4M21 13a9 9 0 0 1-15.5 6.5L3 17M3 21v-4h4"/>',
+    table: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+};
+const icon = name => html`<svg class="hqm-icon" viewBox="0 0 24 24" aria-hidden="true">${html.raw(ICONS[name] || '')}</svg>`;
+const shortDate = value => value ? String(value).replaceAll('-', '.') : '날짜 미기재';
+const kstDate = value => value ? new Date(new Date(value).getTime() + 9 * 3600000).toISOString().slice(0, 10) : '';
+const count = (s, key) => s.hasSummary === false ? '집계 없음' : `${s[key] || 0}건`;
+const currentSite = () => state.hqSites.find(s => s.aptId === state.hqCurrent?.aptId);
+const fresh = s => !!s.summaryUpdatedAt && kstDate(s.summaryUpdatedAt) === state.hqToday;
+const writtenToday = s => s.lastLogDate === state.hqToday || (fresh(s) && s.todayLogLines > 0);
+const judge = s => classifySummary(s.hasSummary === false ? null : s, state.hqToday);
+const logLabel = s => s.hasSummary === false ? '집계 없음' : writtenToday(s) ? '작성됨' : fresh(s) ? '미작성' : '확인 필요';
+const empty = msg => html`<div class="hqm-empty" role="status">${msg}</div>`;
+const options = (items, selected) => items.map(([value, label]) => html`<option value="${value}" ${html.raw(value === selected ? 'selected' : '')}>${label}</option>`);
 
-// ── 날짜/라벨 유틸 ────────────────────────────────
-const WD = '일월화수목금토';
-function fmtHeaderDate(iso) {
-    if (!iso) return '';
-    const [y, m, d] = iso.split('-').map(Number);
-    return `${y}년 ${m}월 ${d}일 ${WD[new Date(y, m - 1, d).getDay()]}요일`;
-}
-function fmtShort(iso) {
-    if (!iso) return '';
-    const [, m, d] = iso.split('-').map(Number);
-    return `${m}월 ${d}일`;
-}
-function daysSince(dateStr, today) {
-    if (!dateStr) return 9999;
-    return Math.round((new Date(today) - new Date(dateStr)) / 86400000);
-}
-function lastLabel(days) {
-    if (days >= 9999) return '기록 없음';
-    return days === 0 ? '오늘' : days === 1 ? '어제' : `${days}일 전`;
-}
-// 배지(정상/주의/위험) — 판정 로직은 hqJudge.js의 순수 함수(classifySummary)로 뺐다.
-// site 자체가 summary 필드를 이미 펼쳐서 갖고 있으므로 그대로 넘긴다(hasSummary=false면 null 취급).
-const BADGE_CLASS = { 정상: 'normal', 주의: 'warning', 위험: 'danger' };
-function judgeSite(s, today) {
-    return classifySummary(s.hasSummary === false ? null : s, today);
-}
-
-// ── 데이터 로드 ────────────────────────────────
 export async function onHqEnter() {
-    // 데모 모드(본사 데모 계정) — 프론트 내장 데이터, 백엔드 호출 없음(오프라인에서도 시연 가능)
-    if (state.hqDemo) {
-        state.hqOrg = DEMO_ORG;
-        state.hqSites = demoSites();
-        state.hqToday = demoToday();   // KST — 데모 데이터와 같은 '오늘'로 판정해야 배지가 안 틀어진다
-        state.hqCurrent = null;
-        renderHq();
-        return;
-    }
-    if (state.hqBusy) return;
-    state.hqBusy = true;
+    const ticket = ++request;
+    cache = new Map();
+    Object.assign(state, { hqOrg: null, hqSites: [], hqToday: '', hqCurrent: null, hqBusy: true, hqError: '' });
+    view = 'overview'; query = ''; status = 'all'; period = 'all'; sort = 'priority'; recordSort = 'newest'; layout = 'table'; page = 1;
     renderHq();
     try {
-        const data = await fetchHqSites();
-        state.hqOrg = data.org;
-        state.hqSites = data.sites || [];
-        state.hqToday = data.today || new Date().toISOString().slice(0, 10);
+        const data = state.hqDemo ? { org: DEMO_ORG, sites: demoSites(), today: demoToday() } : await fetchHqSites();
+        if (ticket !== request) return;
+        state.hqOrg = data.org; state.hqSites = data.sites || []; state.hqToday = data.today;
     } catch (e) {
-        console.error('본사 현장 목록 오류:', e);
-        renderHqError(e.message);
-        state.hqBusy = false;
-        return;
+        if (ticket !== request) return;
+        state.hqError = e.message || '현장 목록을 불러오지 못했습니다.';
     }
-    state.hqBusy = false;
-    renderHq();
+    if (ticket !== request) return;
+    state.hqBusy = false; renderHq();
 }
 
 export async function openHqSite(el) {
-    const aptId = el.dataset.aptId;
-    const site = state.hqSites.find(s => s.aptId === aptId);
-    if (!aptId || state.hqBusy) return;
-
-    // 데모 모드 — 내장 데이터에서 바로 상세 구성(이미 렌더용 형태)
-    if (state.hqDemo) {
-        const d = demoSiteData(aptId);
-        const days = site ? daysSince(site.lastLogDate, state.hqToday) : 9999;
-        state.hqTab = 'log';
-        state.hqCurrent = { aptId, name: site ? site.name : aptId, type: site ? site.type : '',
-            lastLabel: lastLabel(days), logGroups: d.logGroups, complaints: d.complaints };
-        renderHq();
-        return;
-    }
-
-    state.hqBusy = true;
-    state.hqTab = 'log';
-    // 상세 로딩 중에도 헤더/이름은 먼저 보이게 placeholder 세팅
-    state.hqCurrent = { aptId, name: site ? site.name : aptId, type: site ? site.type : '', lastLabel: '', logGroups: [], complaints: [], loading: true };
-    renderHq();
+    const site = state.hqSites.find(s => s.aptId === el.dataset.aptId);
+    if (!site) return;
+    const ticket = ++request;
+    if (Object.hasOwn(KEYS, el.dataset.hqtab)) view = el.dataset.hqtab;
+    if (view === 'overview') view = 'log';
+    state.hqTab = view;
+    query = ''; status = 'all'; period = 'all'; page = 1;
+    state.hqCurrent = { aptId: site.aptId, loading: true }; renderHq();
     try {
-        const data = await fetchHqSiteData(aptId);
-        // 일지: 문서 1개 = 하루치. content의 각 줄이 개별 기록. (시안의 날짜별 그룹 구조와 일치)
-        const logGroups = (data.logs || []).map(l => ({
-            date: fmtShort(l.date),
-            items: (l.content || '').split('\n').map(s => s.trim()).filter(Boolean),
-            photoLabel: l.photoCount ? `사진 ${l.photoCount}장` : '',
-        })).filter(g => g.items.length);
-        const complaints = (data.complaints || []).map(c => ({
-            date: fmtShort(c.date),
-            content: c.content || c.title || '',
-            isDone: c.status === '완료',
-            photoLabel: c.photoCount ? `사진 ${c.photoCount}장` : '',
-        }));
-        const days = site ? daysSince(site.lastLogDate, state.hqToday) : 9999;
-        state.hqCurrent = { aptId, name: site ? site.name : aptId, type: site ? site.type : '', lastLabel: lastLabel(days), logGroups, complaints };
+        const data = el.dataset.reload ? null : cache.get(site.aptId);
+        const next = data || (state.hqDemo ? demoSiteData(site.aptId) : await fetchHqSiteData(site.aptId));
+        if (ticket !== request) return;
+        const loaded = { ...next, aptId: site.aptId, loadingMore: false, moreError: '', loadedAt: data?.loadedAt || new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) };
+        cache.set(site.aptId, loaded); state.hqCurrent = loaded;
     } catch (e) {
-        console.error('본사 현장 열람 오류:', e);
-        renderHqError(e.message);
-        state.hqBusy = false;
-        return;
+        if (ticket !== request) return;
+        state.hqCurrent = { aptId: site.aptId, error: e.message || '현장 기록을 불러오지 못했습니다.' };
     }
-    state.hqBusy = false;
     renderHq();
 }
 
 export function closeHqSite() {
-    state.hqCurrent = null;
+    if (!state.hqBusy) ++request;
+    state.hqCurrent = null; query = ''; status = 'all'; page = 1; renderHq();
+}
+export function setHqTab(el) { hqNavigate(el); }
+export function hqNavigate(el) {
+    const next = el.dataset.hqtab;
+    if (!Object.hasOwn(LABELS, next)) return;
+    view = next; state.hqTab = next; query = ''; status = 'all'; period = 'all'; page = 1;
+    if (next === 'overview') { if (!state.hqBusy) ++request; state.hqCurrent = null; }
     renderHq();
 }
-export function setHqTab(el) {
-    state.hqTab = el.dataset.hqtab === 'complaint' ? 'complaint' : 'log';
+export async function hqMore() {
+    const c = state.hqCurrent, key = KEYS[view];
+    if (!c || c.loadingMore || !c.paging?.[key]?.hasMore) return;
+    const ticket = request;
+    c.loadingMore = true; c.moreError = ''; renderHq();
+    try {
+        const data = await fetchHqSiteData(c.aptId, { kind: key, cursor: c.paging[key].cursor });
+        if (ticket !== request || c !== state.hqCurrent) return;
+        const merged = new Map((c[key] || []).map(r => [r.id, r]));
+        for (const r of data[key] || []) merged.set(r.id, r);
+        c[key] = [...merged.values()]; c.paging[key] = data.paging[key];
+    } catch (e) { if (ticket === request) c.moreError = e.message || '추가 기록을 불러오지 못했습니다.'; }
+    if (ticket !== request) return;
+    c.loadingMore = false; renderHq();
+}
+export function hqControl(el) {
+    const { field, value } = el.dataset;
+    if (field === 'menu') {
+        const shell = document.querySelector('#hqView .hqm-shell');
+        const open = shell?.classList.toggle('menu-open');
+        if (shell) shell.querySelector('.hqm-workarea').inert = !!open;
+        shell?.querySelector(open ? '.hqm-mobile-close button' : '.hqm-menu')?.focus();
+        return;
+    }
+    if (field === 'layout') layout = value === 'list' ? 'list' : 'table';
+    if (field === 'page') page += Number(value);
+    if (field === 'status') { status = value; page = 1; }
     renderHq();
 }
 
-// ── 렌더 ────────────────────────────────
-function hqHeader() {
-    return html`<div class="hq-head">
-        <div class="hq-head-l">
-            <span class="hq-brandname">건물데일리</span>
-            <span class="hq-badge">본사 관제</span>
-        </div>
-        <div class="hq-head-r">
-            <span class="hq-date">${fmtHeaderDate(state.hqToday)}</span>
-            <span class="hq-org">${state.hqOrg ? state.hqOrg.name : '위탁관리 본사'}</span>
-            <button type="button" class="hq-logout" data-action="doLogout">로그아웃</button>
-        </div>
-    </div>`;
+function filteredSites() {
+    const term = query.trim().toLowerCase();
+    return state.hqSites.filter(s => `${s.name} ${s.type}`.toLowerCase().includes(term)).sort((a, b) =>
+        (sort === 'name' ? 0 : sort === 'complaints' ? (b.openComplaints || 0) - (a.openComplaints || 0) : LEVELS[judge(a).level] - LEVELS[judge(b).level]) || a.name.localeCompare(b.name, 'ko'));
 }
-
-function renderHqError(msg) {
-    const root = document.getElementById('hqView');
-    if (root) root.innerHTML = html`${hqHeader()}<div class="hq-body"><div class="hq-empty">${msg || '불러오지 못했습니다.'}</div></div>`;
+function recordStatus(r) { return view === 'approval' ? approvalStatus(r, 'manager').statusText : r.status || '상태 미기재'; }
+function filteredRecords() {
+    const term = query.trim().toLowerCase();
+    return (state.hqCurrent?.[KEYS[view]] || []).filter(r => {
+        const age = r.date ? Math.round((new Date(state.hqToday) - new Date(r.date)) / 86400000) : null;
+        const textMatch = `${r.title || ''} ${r.content || ''} ${r.memo || ''} ${JSON.stringify(r.body || {})}`.toLowerCase().includes(term);
+        const periodMatch = period === 'all' || (age !== null && age >= 0 && age < Number(period));
+        const statusMatch = status === 'all' || (view === 'complaint' ? status === 'done' ? r.status === '완료' : r.status !== '완료' :
+            status === 'done' ? recordStatus(r) === '최종 승인' : status === 'returned' ? recordStatus(r) === '반려' : !approvalStatus(r, 'manager').done);
+        return textMatch && periodMatch && statusMatch;
+    }).sort((a, b) => (recordSort === 'oldest' ? 1 : -1) * (a.date || '').localeCompare(b.date || '') || (a.id || '').localeCompare(b.id || ''));
 }
-
+function pager(total) {
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    page = Math.max(1, Math.min(page, pages));
+    return html`<div class="hqm-pagination"><span>${total ? (page - 1) * PAGE_SIZE + 1 : 0}–${Math.min(page * PAGE_SIZE, total)} / ${total}${state.hqCurrent ? '건' : '곳'}</span>
+        <div><button type="button" class="hqm-icon-btn" title="이전 페이지" aria-label="이전 페이지" data-action="hqControl" data-field="page" data-value="-1" ${html.raw(page === 1 ? 'disabled' : '')}>${icon('left')}</button>
+        <span>${page} / ${pages}</span><button type="button" class="hqm-icon-btn" title="다음 페이지" aria-label="다음 페이지" data-action="hqControl" data-field="page" data-value="1" ${html.raw(page === pages ? 'disabled' : '')}>${icon('right')}</button></div></div>`;
+}
+function siteButton(s, label, tab = '') {
+    return html`<button type="button" class="hqm-link" data-action="openHqSite" data-apt-id="${s.aptId}" data-hqtab="${tab}">${label}</button>`;
+}
+function siteTable() {
+    const sites = filteredSites(), pagination = pager(sites.length), shown = sites.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const controls = html`<div class="hqm-section-head"><h2>${view === 'overview' ? '현장 비교' : '현장별 ' + LABELS[view]} <span>${sites.length}곳</span></h2><div class="hqm-tools">
+        <select data-hq-field="sort" aria-label="현장 정렬">${options([['priority', '확인 사항순'], ['name', '현장명순'], ['complaints', '미해결 민원순']], sort)}</select>
+        ${['table', 'list'].map(mode => html`<button type="button" class="hqm-icon-btn" aria-pressed="${layout === mode}" title="${mode === 'table' ? '현장 비교표' : '현장 상세목록'}" aria-label="${mode === 'table' ? '현장 비교표' : '현장 상세목록'}" data-action="hqControl" data-field="layout" data-value="${mode}">${icon(mode)}</button>`)}</div></div>`;
+    if (!shown.length) return html`${controls}${empty(state.hqSites.length ? '검색한 현장이 없습니다.' : '연결된 현장이 없습니다.')}`;
+    const rows = shown.map(s => {
+        const j = judge(s), updated = s.summaryUpdatedAt ? shortDate(kstDate(s.summaryUpdatedAt)) + ' 집계' : '집계 시각 미확인';
+        const remarks = s.hasSummary === false ? '집계 없음' : j.level === '정상' ? '특이사항 없음' : j.reasons.join(' · ');
+        if (layout === 'list') return html`<section class="hqm-site-block"><div class="hqm-section-head"><h3>${siteButton(s, s.name)}</h3><span class="hqm-muted">${s.type} · ${updated}</span></div>
+            <div class="hqm-site-columns"><div><span>오늘 일지</span>${siteButton(s, logLabel(s), 'log')}<small>최근 ${shortDate(s.lastLogDate)}</small></div>
+            <div><span>미해결 민원</span>${siteButton(s, count(s, 'openComplaints'), 'complaint')}</div><div><span>대기 결재</span>${siteButton(s, count(s, 'approvalPending'), 'approval')}</div></div><p class="hqm-muted">${remarks}</p></section>`;
+        return html`<tr><td>${siteButton(s, s.name)}<small>${s.type}</small></td><td>${siteButton(s, logLabel(s), 'log')}<small>${s.lastLogDate ? '최근 ' + shortDate(s.lastLogDate) : '기록 없음'}</small></td>
+            <td class="hqm-number">${siteButton(s, count(s, 'openComplaints'), 'complaint')}</td><td class="hqm-number">${siteButton(s, count(s, 'approvalPending'), 'approval')}</td><td class="hqm-remarks">${remarks}<small>${updated}</small></td></tr>`;
+    });
+    return html`${controls}${layout === 'list' ? html`${rows}` : html`<div class="hqm-table-wrap"><table class="hqm-site-table"><caption>현장별 업무일지, 민원, 결재 집계</caption>
+        <thead><tr><th scope="col">현장</th><th scope="col">오늘 일지</th><th scope="col" class="hqm-number">미해결 민원</th><th scope="col" class="hqm-number">대기 결재</th><th scope="col">확인 사항 · 집계 기준</th></tr></thead><tbody>${rows}</tbody></table></div>`}${pagination}`;
+}
+function overview() {
+    const sites = filteredSites(), unknown = sites.filter(s => s.hasSummary === false).length;
+    const unconfirmed = sites.filter(s => !fresh(s) && !writtenToday(s)).length;
+    const missing = sites.filter(s => fresh(s) && !writtenToday(s)).length;
+    const metrics = [['관리 현장', sites.length, '곳', ''], ['미해결 민원', sites.reduce((n, s) => n + (s.openComplaints || 0), 0), '건', '최근 집계 기준'],
+        ['오늘 일지 미작성', missing, '곳', unconfirmed ? `${unconfirmed}곳 확인 필요` : ''], ['대기 결재', sites.reduce((n, s) => n + (s.approvalPending || 0), 0), '건', '최근 집계 기준']];
+    const attention = sites.filter(s => judge(s).level !== '정상')
+        .sort((a, b) => LEVELS[judge(a).level] - LEVELS[judge(b).level] || a.name.localeCompare(b.name, 'ko')).slice(0, 5);
+    return html`<div class="hqm-metrics">${metrics.map(([label, value, unit, hint]) => html`<div><span>${label}</span><strong>${value}<small>${unit}</small></strong><small>${hint}</small></div>`)}</div>
+        ${unknown ? html`<p class="hqm-notice">${unknown}곳은 집계가 없어 합계에서 제외했습니다.</p>` : ''}${siteTable()}
+        <section class="hqm-priority"><div class="hqm-section-head"><h2>우선 확인할 현장</h2><span class="hqm-muted">최대 5곳 · 최근 집계 기준</span></div>
+        ${attention.length ? attention.map(s => html`<button type="button" class="hqm-priority-row" data-action="openHqSite" data-apt-id="${s.aptId}"><strong>${s.name}</strong><span>${judge(s).reasons.join(' · ')}</span>${icon('right')}</button>`) : empty('우선 확인할 현장이 없습니다.')}</section>`;
+}
+function records() {
+    const c = state.hqCurrent;
+    if (c.loading) return empty('현장 기록을 불러오는 중입니다.');
+    if (c.error) return html`${empty(c.error)}<button type="button" class="hqm-quiet" data-action="openHqSite" data-apt-id="${c.aptId}" data-reload="1">다시 불러오기</button>`;
+    if (view === 'approval' && !Array.isArray(c.approvals)) return empty('결재 조회가 아직 연결되지 않았습니다.');
+    const key = KEYS[view], rows = filteredRecords(), pagination = pager(rows.length), shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const filters = view === 'log' ? [] : view === 'complaint' ? [['all', '전체'], ['pending', '미해결'], ['done', '완료']] : [['all', '전체'], ['pending', '결재 대기'], ['done', '최종 승인'], ['returned', '반려']];
+    return html`<div class="hqm-record-tabs">${Object.keys(KEYS).map(tab => html`<button type="button" data-action="setHqTab" data-hqtab="${tab}" aria-pressed="${view === tab}">${LABELS[tab]}</button>`)}</div>
+        <div class="hqm-filters"><div class="hqm-status-tabs">${filters.map(([value, label]) => html`<button type="button" data-action="hqControl" data-field="status" data-value="${value}" aria-pressed="${status === value}">${label}</button>`)}</div><div class="hqm-tools">
+        <select aria-label="기록 기간" data-hq-field="period">${options([['all', '전체 기간'], ['1', '오늘'], ['7', '최근 7일'], ['30', '최근 30일']], period)}</select>
+        <select aria-label="기록 정렬" data-hq-field="sort">${options([['newest', '최근 날짜순'], ['oldest', '오래된 날짜순']], recordSort)}</select></div></div>
+        <p class="hqm-range">${c.loadedAt || ''} 조회 · 불러온 ${LABELS[view]} ${(c[key] || []).length}건 중 ${rows.length}건${c.paging?.[key]?.hasMore ? ' · 이전/추가 기록 있음' : ''}</p>
+        ${shown.length ? html`<div class="hqm-table-wrap"><table class="hqm-record-table"><caption>${currentSite()?.name} ${LABELS[view]} 목록</caption><thead><tr><th scope="col">날짜</th><th scope="col">내용</th><th scope="col">${view === 'log' ? '기록' : '상태'}</th></tr></thead><tbody>
+            ${shown.map(r => html`<tr><td>${shortDate(r.date)}</td><td><button type="button" class="hqm-record-link" data-action="openHqRecord" data-id="${r.id}">${view === 'log' ? '업무일지' : r.title || r.content?.split('\n')[0] || '제목 미기재'}${icon('right')}</button>
+            <span class="hqm-preview">${view === 'log' ? r.content : view === 'complaint' ? r.content : r.kind === 'expense' ? '지출품의서' : '공문'}</span></td><td>${view === 'log' ? `${(r.content || '').split('\n').filter(s => s.trim()).length}줄` : recordStatus(r)}${r.photoCount ? html`<small>사진 ${r.photoCount}장</small>` : ''}</td></tr>`)}</tbody></table></div>` : empty('불러온 범위에서 조건에 맞는 기록이 없습니다.')}
+        ${pagination}${c.paging?.[key]?.hasMore ? html`<div class="hqm-more"><button type="button" class="hqm-quiet" data-action="hqMore" ${html.raw(c.loadingMore ? 'disabled' : '')}>${c.loadingMore ? '불러오는 중...' : '추가 기록 불러오기'}</button></div>` : ''}
+        ${c.moreError ? html`<p class="hqm-notice" role="alert">${c.moreError}</p>` : ''}`;
+}
 export function renderHq() {
     const root = document.getElementById('hqView');
     if (!root) return;
-
-    // ── 현장 상세 ──
-    if (state.hqCurrent) {
-        const c = state.hqCurrent;
-        const isLog = state.hqTab === 'log';
-        const logCount = c.logGroups.reduce((n, g) => n + g.items.length, 0);
-        const meta = [c.type, '관리소장님', `마지막 기록 ${c.lastLabel || '-'}`].filter(Boolean).join(' · ');
-
-        let body;
-        if (c.loading) {
-            body = html`<div class="hq-empty">불러오는 중…</div>`;
-        } else if (isLog) {
-            body = c.logGroups.length ? html`${c.logGroups.map(g => html`
-                <div class="hq-grp">
-                    <span class="hq-grp-date">${dateKo(g.date)}</span>
-                    <span class="hq-grp-cnt">${g.items.length}건${g.photoLabel ? ' · ' + g.photoLabel : ''}</span>
-                    <span class="hq-grp-line"></span>
-                </div>
-                ${g.items.map(t => html`<div class="hq-logitem"><span class="hq-dot"></span><span class="hq-logtext">${t}</span></div>`)}
-            `)}` : html`<div class="hq-empty">기록된 업무일지가 없습니다.</div>`;
-        } else {
-            body = c.complaints.length ? html`${c.complaints.map(m => html`
-                <div class="hq-comp">
-                    <div class="hq-comp-date">${dateKo(m.date)}</div>
-                    <div class="hq-comp-main">
-                        <div class="hq-comp-text">${nl2br(m.content)}</div>
-                        <div class="hq-comp-foot">
-                            <span class="hq-chip ${m.isDone ? 'done' : 'open'}">${m.isDone ? '완료' : '처리중'}</span>
-                            ${m.photoLabel ? html`<span class="hq-comp-photo">${m.photoLabel}</span>` : ''}
-                        </div>
-                    </div>
-                </div>`)}` : html`<div class="hq-empty">접수된 민원이 없습니다.</div>`;
-        }
-
-        root.innerHTML = html`${hqHeader()}
-            <div class="hq-body">
-                <div class="hq-detail">
-                    <div class="hq-dt-top">
-                        <div>
-                            <div class="hq-dt-name">${c.name}</div>
-                            <div class="hq-dt-meta">${meta}</div>
-                        </div>
-                        <button type="button" class="hq-back" data-action="closeHqSite">‹ 현장 목록</button>
-                    </div>
-                    <div class="hq-tabs">
-                        <button type="button" class="hq-tab ${isLog ? 'on' : ''}" aria-pressed="${isLog ? 'true' : 'false'}" data-action="setHqTab" data-hqtab="log">업무일지 ${logCount}</button>
-                        <button type="button" class="hq-tab ${!isLog ? 'on' : ''}" aria-pressed="${isLog ? 'false' : 'true'}" data-action="setHqTab" data-hqtab="complaint">민원 ${c.complaints.length}</button>
-                    </div>
-                    <div class="hq-dt-body">${body}</div>
-                </div>
-            </div>`;
-        return;
+    if (root.querySelector?.('#hqmDrawer')?.open) { renderPending = true; return; }
+    renderPending = false;
+    const active = document.activeElement, selection = active?.id === 'hqmSearch' ? [active.selectionStart, active.selectionEnd] : null;
+    const focusData = active?.dataset && root.contains?.(active) ? { ...active.dataset } : null;
+    const c = state.hqCurrent, scoped = !!c && view !== 'overview';
+    root.innerHTML = html`<div class="hqm-shell"><button type="button" class="hqm-menu-scrim" aria-label="메뉴 배경 닫기" data-action="hqControl" data-field="menu"></button><aside class="hqm-sidebar"><div class="hqm-mobile-close"><button type="button" class="hqm-icon-btn" title="메뉴 닫기" aria-label="메뉴 닫기" data-action="hqControl" data-field="menu">${icon('close')}</button></div>
+        <div class="hqm-brand">건물데일리</div><div class="hqm-company"><strong>${state.hqOrg?.name || '본사'}</strong><span>${state.hqDemo ? '데모 데이터 · ' : ''}관리 현장 ${state.hqSites.length}곳</span></div>
+        <nav aria-label="본사 메뉴">${Object.entries(LABELS).map(([tab, label]) => html`<button type="button" data-action="hqNavigate" data-hqtab="${tab}" aria-current="${view === tab ? 'page' : 'false'}">${icon(tab)}${label}</button>`)}</nav>
+        <div class="hqm-sidebar-foot"><span>본사 · 읽기 전용</span><button type="button" data-action="doLogout">로그아웃</button></div></aside>
+        <div class="hqm-workarea"><header class="hqm-topbar"><div class="hqm-crumb"><button type="button" class="hqm-icon-btn hqm-menu" title="메뉴 열기" aria-label="메뉴 열기" data-action="hqControl" data-field="menu">${icon('menu')}</button>본사 <span>/</span> ${LABELS[view]}</div>
+        <div class="hqm-scope"><select data-hq-field="site" aria-label="조회할 현장"><option value="">전체 현장</option>${state.hqSites.map(s => html`<option value="${s.aptId}" ${html.raw(scoped && c.aptId === s.aptId ? 'selected' : '')}>${s.name}</option>`)}</select>
+        <label class="hqm-search">${icon('search')}<input id="hqmSearch" data-hq-field="query" value="${query}" placeholder="${scoped ? '불러온 기록 검색' : '현장 검색'}" aria-label="${scoped ? '불러온 기록 검색' : '현장 검색'}" type="search"></label></div></header>
+        <main class="hqm-content"><div class="hqm-page-head"><div><h1 tabindex="-1">${scoped ? currentSite()?.name || '' : LABELS[view]}</h1><p>${scoped ? currentSite()?.type || '현장 기록' : shortDate(state.hqToday)} · ${scoped ? '일지 · 민원 · 관리단 결재' : '현장별 최근 집계'}</p></div><div class="hqm-tools">
+        ${scoped ? html`<button type="button" class="hqm-quiet" data-action="closeHqSite">${icon('left')}현장 목록</button>` : ''}<button type="button" class="hqm-icon-btn" title="새로고침" aria-label="새로고침" data-action="${scoped ? 'openHqSite' : 'onHqEnter'}" data-apt-id="${c?.aptId || ''}" data-reload="1" ${html.raw(state.hqBusy || c?.loading ? 'disabled' : '')}>${icon('refresh')}</button></div></div>
+        ${state.hqBusy ? empty('현장 목록을 불러오는 중입니다.') : state.hqError ? html`${empty(state.hqError)}<button type="button" class="hqm-quiet" data-action="onHqEnter">다시 불러오기</button>` : scoped ? records() : view === 'overview' ? overview() : siteTable()}
+        <p class="hqm-footnote">${scoped ? '정렬·기간·검색은 불러온 기록에 적용됩니다. 첨부 원본은 현장에 요청해 주세요.' : '현장의 마지막 갱신 기준 · 현장당 미해결 민원 최대 220건, 최근 결재 100건 집계'}</p></main></div></div><dialog id="hqmDrawer" class="hqm-drawer" aria-labelledby="hqmDrawerTitle"></dialog>`;
+    if (!root.dataset.hqBound) {
+        root.dataset.hqBound = '1';
+        const updateSearch = e => { query = e.target.value; page = 1; renderHq(); };
+        root.addEventListener('input', e => { if (e.target.dataset.hqField === 'query' && !e.isComposing) updateSearch(e); });
+        root.addEventListener('compositionend', e => { if (e.target.dataset.hqField === 'query') updateSearch(e); });
+        root.addEventListener('change', e => {
+            const field = e.target.dataset.hqField;
+            if (field === 'site') { if (e.target.value) openHqSite({ dataset: { aptId: e.target.value } }); else closeHqSite(); return; }
+            if (field === 'period') period = e.target.value;
+            else if (field === 'sort') { if (state.hqCurrent) recordSort = e.target.value; else sort = e.target.value; }
+            else return;
+            page = 1; renderHq();
+        });
+        if (typeof window !== 'undefined') window.matchMedia('(max-width:760px)').addEventListener('change', e => {
+            if (!e.matches) {
+                const shell = root.querySelector('.hqm-shell');
+                shell?.classList.remove('menu-open');
+                if (shell) shell.querySelector('.hqm-workarea').inert = false;
+            }
+        });
+        root.addEventListener('keydown', e => {
+            const shell = root.querySelector('.hqm-shell');
+            if (!shell?.classList.contains('menu-open')) return;
+            if (e.key === 'Escape') { shell.classList.remove('menu-open'); shell.querySelector('.hqm-workarea').inert = false; shell.querySelector('.hqm-menu')?.focus(); }
+            if (e.key === 'Tab') {
+                const buttons = [...shell.querySelectorAll('.hqm-sidebar button')];
+                const target = e.shiftKey && document.activeElement === buttons[0] ? buttons.at(-1) :
+                    !e.shiftKey && document.activeElement === buttons.at(-1) ? buttons[0] : null;
+                if (target) { e.preventDefault(); target.focus(); }
+            }
+        });
     }
-
-    // ── 오늘의 브리핑 (목록) ──
-    if (state.hqBusy && !state.hqSites.length) {
-        root.innerHTML = html`${hqHeader()}<div class="hq-body"><div class="hq-empty">불러오는 중…</div></div>`;
-        return;
+    if (selection) { const input = document.getElementById('hqmSearch'); input.focus(); input.setSelectionRange(...selection); }
+    else if (focusData) {
+        const match = Object.keys(focusData).length ? [...root.querySelectorAll('[data-action], [data-hq-field]')]
+            .find(el => Object.entries(focusData).every(([key, value]) => el.dataset[key] === value)) : null;
+        (match && !match.disabled && match.getClientRects().length ? match : root.querySelector('.hqm-content h1'))?.focus({ preventScroll: true });
     }
-    if (!state.hqSites.length) {
-        root.innerHTML = html`${hqHeader()}<div class="hq-body"><div class="hq-empty">연결된 현장이 없습니다.<br>본사 관리자에게 현장 등록을 요청해 주세요.</div></div>`;
-        return;
-    }
-
-    const today = state.hqToday;
-    const sites = state.hqSites;
-
-    const nActive = sites.filter(s => s.todayLogLines > 0).length;
-    const nNewComp = sites.reduce((a, s) => a + (s.todayComplaints || 0), 0);
-    // 있는 것만 말한다 — 예전엔 일지가 0이어도 "0개 현장에서 업무일지가 올라왔고"가 나왔다.
-    const sumParts = [];
-    if (nActive)  sumParts.push(`${nActive}개 현장에서 기록`);
-    if (nNewComp) sumParts.push(`새 민원 ${nNewComp}건`);
-    const summary = sumParts.length ? '오늘 ' + sumParts.join(' · ') : '아직 오늘 올라온 기록이 없어요.';
-
-    // Keep the priority section short; the full inventory remains reachable below.
-    // 위험 먼저, 그 다음 주의, 같은 등급이면 이름순.
-    const judged = sites.map(s => ({ ...s, judge: judgeSite(s, today) }));
-    const LEVEL_ORDER = { 위험: 0, 주의: 1, 정상: 2 };
-    const ordered = [...judged]
-        .sort((a, b) => LEVEL_ORDER[a.judge.level] - LEVEL_ORDER[b.judge.level] || a.name.localeCompare(b.name, 'ko'));
-    const attention = ordered
-        .filter(s => s.judge.level !== '정상')
-        .slice(0, 5);
-    const nDanger = judged.filter(s => s.judge.level === '위험').length;
-    const nWarning = judged.filter(s => s.judge.level === '주의').length;
-
-    // 오늘 있었던 일 — 오늘 기록/민원이 있는 현장
-    const feedAll = sites
-        .filter(s => s.todayLogLines > 0 || s.todayComplaints > 0)
-        .map(s => ({ ...s, summary: [
-            s.todayLogLines ? `업무일지 ${s.todayLogLines}건` : '',
-            // 건수만으로는 "오늘 뭐 있었나"를 알 수 없어 현장을 다 눌러 봐야 했다 — 제목을 붙인다.
-            // ★제목뿐이다(본문 금지). 두 건 넘으면 첫 건 + "외 N건".
-            s.todayComplaints
-                ? (s.todayComplaintTitles && s.todayComplaintTitles.length
-                    ? `새 민원 — ${s.todayComplaintTitles[0]}` +
-                      (s.todayComplaints > 1 ? ` 외 ${s.todayComplaints - 1}건` : '')
-                    : `새 민원 ${s.todayComplaints}건`)
-                : '',
-        ].filter(Boolean).join(' · ') }));
-    const feed = feedAll.slice(0, 12);
-    const feedMore = feedAll.length - 12;
-
-    // 유형(상가/오피스텔/…)은 '구분'일 때만 값이 있다. 보이는 카드가 전부 같은 유형이면
-    // 다섯 줄에 같은 글자가 반복될 뿐이라 감춘다(2026-08-22).
-    const showType = new Set(attention.map(s => s.type).filter(Boolean)).size > 1;
-    const attnCards = attention.map(s => html`<button type="button" class="hq-card" data-action="openHqSite" data-apt-id="${s.aptId}">
-        <span class="hq-card-top">
-            <span class="hq-card-title">
-                <span class="hq-card-name">${s.name}</span>
-                <span class="hq-badge-lvl ${BADGE_CLASS[s.judge.level]}">${s.judge.level}</span>
-            </span>
-            <span class="hq-arr" aria-hidden="true">›</span>
-        </span>
-        ${showType && s.type ? html`<span class="hq-card-type">${s.type}</span>` : ''}
-        <span class="hq-card-note">${s.judge.reasons.join(' · ')}</span>
-    </button>`);
-
-    const feedRows = feed.map(s => html`<button type="button" class="hq-row" data-action="openHqSite" data-apt-id="${s.aptId}">
-        <span class="hq-row-when">오늘</span>
-        <span class="hq-row-name">${s.name}</span>
-        <span class="hq-row-sum">${s.summary}</span>
-        <span class="hq-arr" aria-hidden="true">›</span>
-    </button>`);
-
-    const siteRows = ordered.map(s => html`<tr>
-        <td><button type="button" class="hq-site-link" data-action="openHqSite" data-apt-id="${s.aptId}">${s.name}<span aria-hidden="true">›</span></button>
-            ${s.type ? html`<span class="hq-site-type">${s.type}</span>` : ''}
-            <span class="hq-site-mobile">미해결 ${s.hasSummary === false ? '집계 없음' : (s.openComplaints || 0) + '건'}</span></td>
-        <td><span class="hq-badge-lvl ${BADGE_CLASS[s.judge.level]}">${s.judge.level}</span></td>
-        <td class="hq-site-reason">${s.judge.reasons.join(' · ')}</td>
-        <td class="hq-table-number">${s.hasSummary === false ? '—' : (s.openComplaints || 0) + '건'}</td>
-        <td class="hq-table-last">${lastLabel(daysSince(s.lastLogDate, today))}</td>
-    </tr>`);
-
-    root.innerHTML = html`${hqHeader()}
-        <div class="hq-body">
-            <div class="hq-overview-head"><h1 class="hq-title">현장 현황</h1><div class="hq-summary">${summary}</div></div>
-            <dl class="hq-metrics">
-                <div><dt>전체 현장</dt><dd>${sites.length}<span>곳</span></dd></div>
-                <div><dt>오늘 기록</dt><dd>${nActive}<span>곳</span></dd></div>
-                <div class="hq-metric-danger"><dt>위험</dt><dd>${nDanger}<span>곳</span></dd></div>
-                <div class="hq-metric-warning"><dt>주의</dt><dd>${nWarning}<span>곳</span></dd></div>
-            </dl>
-            <h2 class="hq-sec-t">우선 확인할 현장 <span>${attention.length}곳</span></h2>
-            ${attention.length ? html`<div class="hq-grid">${attnCards}</div>`
-                : html`<div class="hq-empty">오늘은 모든 현장이 정상이에요.</div>`}
-            <h2 class="hq-sec-t">전체 현장 <span>${sites.length}곳</span></h2>
-            <div class="hq-table-wrap"><table class="hq-site-table">
-                <caption>전체 현장 상태 및 마지막 기록</caption>
-                <thead><tr><th scope="col">현장명</th><th scope="col">상태</th><th scope="col">확인 사항</th><th scope="col">미해결 민원</th><th scope="col">최근 기록</th></tr></thead>
-                <tbody>${siteRows}</tbody>
-            </table></div>
-            ${feed.length ? html`
-                <h2 class="hq-sec-t">오늘 올라온 기록 <span>${feedAll.length}곳</span></h2>
-                <div class="hq-feed">
-                    ${feedRows}
-                    ${feedMore > 0 ? html`<div class="hq-feed-more">그 외 ${feedMore}개 현장도 오늘 기록을 남겼어요</div>` : ''}
-                </div>` : ''}
-        </div>`;
 }
+function approvalBody(r) {
+    if (!r.hasBody) return empty('구버전 문서라 본문 텍스트가 없습니다. 원본은 현장에 확인해 주세요.');
+    const b = r.body || {}, fields = r.kind === 'expense' ? [['작성일', r.date]] : [['기안자', b.drafter], ['문서번호', b.number], ['기안일', b.draftDate], ['시행일', b.executeDate], ['보존기간', b.retention], ['첨부', b.attachment]];
+    return html`<article class="hqm-document"><h3>${r.kind === 'expense' ? '지출품의서' : '공문'}</h3><h4>${b.title || r.title}</h4><dl>${fields.filter(([, value]) => value).map(([label, value]) => html`<dt>${label}</dt><dd>${value}</dd>`)}</dl>
+        <div class="hqm-raw">${b.note || b.purpose || ''}</div>${b.items?.length ? html`<dl>${b.items.map(i => html`<dt>${i.label}</dt><dd>${i.value}${i.vatSeparate ? ' (VAT 별도)' : ''}</dd>`)}</dl>` : ''}
+        ${b.table?.length ? html`<div class="hqm-table-wrap"><table><caption>비교 견적</caption><thead><tr><th>업체</th><th>금액</th><th>비고</th></tr></thead><tbody>${b.table.map(i => html`<tr><td>${i.name}${i.highlight ? ' (선택)' : ''}</td><td>${i.amount || '미기재'}</td><td>${i.note}</td></tr>`)}</tbody></table></div>` : ''}
+        ${r.kind === 'expense' ? html`<p class="hqm-muted">금액은 별도 구조화되어 있지 않습니다. 첨부 원본에서 확인해 주세요.</p>` : ''}<p class="hqm-muted">첨부 사진 ${b.photoCount || 0}장 · 저장된 본문 텍스트</p></article>`;
+}
+export function openHqRecord(el) {
+    const r = filteredRecords().find(item => item.id === el.dataset.id);
+    if (!r) return;
+    const dialog = document.getElementById('hqmDrawer'), opener = el;
+    const detail = view === 'approval' ? html`<section><h3>현재 결재 상태</h3><dl><dt>부회장</dt><dd>${r.vpStatus}</dd><dt>회장</dt><dd>${r.presStatus}</dd></dl><p class="hqm-muted">결재자별 처리 시각은 기록되지 않습니다.</p></section>${approvalBody(r)}` : html`
+        <section><h3>${view === 'log' ? '일지 원문' : '접수 내용'}</h3><div class="hqm-raw">${r.content || '본문 미기재'}</div></section>
+        ${r.inspection?.length ? html`<section><h3>시설물 점검</h3><dl>${r.inspection.map(i => html`<dt>${i.facility}</dt><dd>${i.status}${i.note ? ' · ' + i.note : ''}</dd>`)}</dl></section>` : ''}
+        ${r.memo ? html`<section><h3>처리 메모</h3><div class="hqm-raw">${r.memo}</div></section>` : ''}${r.photoCount ? html`<p class="hqm-muted">첨부 사진 ${r.photoCount}장 · 원본은 현장에 요청해 주세요.</p>` : ''}`;
+    dialog.innerHTML = html`<div class="hqm-drawer-shell"><header><div><span>${currentSite()?.name} · ${LABELS[view]}</span><h2 id="hqmDrawerTitle">${view === 'log' ? shortDate(r.date) + ' 업무일지' : r.title || '민원 내용'}</h2></div><button type="button" class="hqm-icon-btn" aria-label="상세 닫기" title="상세 닫기" data-action="closeHqRecord">${icon('close')}</button></header>
+        <div class="hqm-drawer-body"><dl><dt>${view === 'complaint' ? '접수일' : '작성일'}</dt><dd>${shortDate(r.date)}</dd>${view !== 'log' ? html`<dt>상태</dt><dd>${recordStatus(r)}</dd>` : ''}${r.submittedAt ? html`<dt>최근 상신</dt><dd>${shortDate(kstDate(r.submittedAt))}</dd>` : ''}</dl>${detail}</div><footer>본사 열람 전용</footer></div>`;
+    dialog.addEventListener('close', () => { if (opener.isConnected) opener.focus(); if (renderPending) renderHq(); }, { once: true });
+    dialog.showModal();
+}
+export function closeHqRecord() { document.getElementById('hqmDrawer')?.close(); }
