@@ -23,6 +23,9 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
+    // GET 말고는 손대지 않는다 — 함수 호출(POST)은 Cache 에 못 넣어 'put … POST is unsupported' 가 콘솔에 떴다(2026-10-08).
+    //   응답을 캐시에 남기지도 않는다(본사 첨부 바이트 등). 브라우저가 그대로 보낸다.
+    if (event.request.method !== 'GET') return;
     // config.js, API 호출, Firebase는 항상 네트워크에서 가져옴 (캐시 금지)
     if (event.request.url.includes('config.js') ||
         event.request.url.includes('googleapis.com') ||
