@@ -36,6 +36,9 @@ try {
             viewport: { width: innerWidth, height: innerHeight },
         };
     });
+    // ★입력칸에 전역 `transition: all 0.2s` 가 걸려 있어 높이가 0.2초 동안 움직인다 — 그 사이에 재면 중간값을 읽는다
+    //   (2026-10-08: 같은 코드가 재는 순간에 따라 201px/266px 로 갈려 통과·실패가 갈렸다). 높이가 멎을 때까지 기다린 뒤 잰다.
+    const settle = () => page.waitForFunction(() => new Promise((r) => { const t = document.getElementById("todayInput"); const h = t.getBoundingClientRect().height; setTimeout(() => r(t.getBoundingClientRect().height === h), 80); }), null, { timeout: 3000 });
     const checkBounds = (r, label) => {
         assert.ok(r.send.bottom <= r.viewport.height + 1, `${label}: send clipped below viewport`);
         assert.ok(r.send.bottom <= r.panelBottom + 1, `${label}: send clipped by panel`);
@@ -55,6 +58,7 @@ try {
         await page.setViewportSize({ width, height });
         await page.locator(`.sb-fs-btn[data-size="${font}"]`).evaluate((el) => el.click());
         await input.fill('');
+        await settle();
         const initial = await measure();
         checkBounds(initial, `${width}/${font}/empty`);
         assert.equal(initial.border, '0px', 'photo tool should have no border');
@@ -62,6 +66,7 @@ try {
         if (height === 900) assert.ok(initial.inputHeight >= 120, 'empty desktop input needs several visible lines');
 
         await input.fill(text);
+        await settle();
         const long = await measure();
         checkBounds(long, `${width}/${font}/long`);
         assert.ok(long.input.height > initial.input.height, 'long input did not grow');
@@ -105,6 +110,7 @@ try {
     });
     assert.equal(await page.locator('.tdy6-me').first().innerText(), text + '\n' + await page.locator('.tdy6-me-t').first().innerText(), 'message must preserve long text');
     assert.equal(await input.inputValue(), '', 'send must clear composer');
+    await settle();
     assert.ok((await measure()).inputHeight >= 120, 'cleared composer must return to spacious default');
     await page.evaluate(async () => {
         const { state } = await import('/js/store.js');

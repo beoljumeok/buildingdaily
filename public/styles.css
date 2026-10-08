@@ -5239,3 +5239,24 @@ input.lp-user-input {
     .tdm-acts button + button { border-top: 1px solid var(--surface); }
     .tdm-acts button.danger { color: var(--danger); }
 }
+
+/* 2-30 · 오늘 적기 PC 대화 (2026-10-07 사용자) — 왼쪽 말풍선에 앱 아이콘 · 저장 말풍선 폭 · × 는 글 옆 제 칸 · 예시는 맨 위 인사 말풍선 */
+.tdy6-saved { padding-right: 10px; min-width: min(340px, 100%); }
+.tdy6-saved-top { display: flex; align-items: flex-start; gap: 8px; }
+.tdy6-saved-top .tdy6-saved-line { flex: 1; min-width: 0; }
+.tdy6-saved-x { position: static; flex-shrink: 0; margin: -3px 0 0; }
+/* 대화가 비었을 때는 인사 말풍선이 맨 위 — 아래 정렬(:first-child margin-top:auto)을 이 하나만 푼다 */
+.tdy6-stream > .tdy6-intro { margin-top: 0; }
+.tdy6-intro-ex:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.tdy6-intro-ex .tdy6-sug-lbl { flex-basis: 100%; }
+.tdy6-intro .tdy6-sug { flex: 0 1 auto; white-space: normal; }
+@media (min-width: 641px) {
+    #todaySuggest { display: none !important; }   /* PC 는 예시를 인사 말풍선 안으로 옮겼다. 휴대폰 적기 화면은 이 줄을 그대로 쓴다 */
+    /* 아이콘은 연달아 오는 왼쪽 말풍선 묶음의 첫 칸에만 — 줄마다 붙으면 아이콘이 기록보다 많아진다 */
+    .tdy6-stream > .tdy6-ai { position: relative; margin-left: 46px; max-width: calc(90% - 46px); }
+    .tdy6-stream > .tdy6-ai:first-child::before,
+    .tdy6-stream > :not(.tdy6-ai) + .tdy6-ai::before {
+        content: ""; position: absolute; left: -46px; top: 0; width: 36px; height: 36px; border-radius: 10px;
+        background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27white%27%3E%3Crect x=%273%27 y=%273%27 width=%277%27 height=%277%27 rx=%271.5%27/%3E%3Crect x=%2714%27 y=%273%27 width=%277%27 height=%277%27 rx=%271.5%27/%3E%3Crect x=%273%27 y=%2714%27 width=%277%27 height=%277%27 rx=%271.5%27/%3E%3Crect x=%2714%27 y=%2714%27 width=%277%27 height=%277%27 rx=%271.5%27/%3E%3C/svg%3E") center / 20px no-repeat;
+    }
+}

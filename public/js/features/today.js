@@ -5,7 +5,7 @@
 //   저장 스키마는 기존 화면과 동일 (workLogs 날짜당 1문서 + 줄 append / complaints add)
 // ============================================
 import { state } from '../store.js';
-import { aptCol, logChange, auth } from '../api/firebase.js';
+import { aptCol, logChange, auth, APT_ID } from '../api/firebase.js';
 import { entryStart, entryDone } from '../usage.js';
 import { html, escHtml, uiConfirm, uiToast } from '../utils/dom.js';
 import { lineOf } from '../utils/text.js';
@@ -203,6 +203,18 @@ function dayTitle() {
     return `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
 }
 
+// 2-30 — 몇 번 써 본 사람에겐 예시 칩을 안 띄운다(2026-10-07 사용자). 기준 = 일지 3일치.
+//   logsData 는 모아보기의 월 범위 구독이라 월초엔 비어 있다 → 한 번 넘으면 현장·계정별로 기억한다.
+// ponytail: 기억은 이 기기 localStorage 뿐. 새 기기에선 그 달 일지가 3일치 보이는 순간 다시 꺼진다.
+const EX_OFF_DAYS = 3;
+function examplesOff() {
+    const key = `bd_tdy_ex_off_${APT_ID}_${(auth.currentUser || {}).uid || ''}`;
+    try { if (localStorage.getItem(key)) return true; } catch { /* 저장소 막힘 — 아래 기준만 쓴다 */ }
+    if ((state.logsData || []).filter(l => String(l.content || '').trim()).length < EX_OFF_DAYS) return false;
+    try { localStorage.setItem(key, '1'); } catch { /* 다음에 다시 센다 */ }
+    return true;
+}
+
 // ── 기록: 챗 렌더 ────────────────────────────────
 function renderThread() {
     const thread = document.getElementById('todayThread');
@@ -229,10 +241,13 @@ function renderThread() {
                 // 적은 내용이 주인공이다. "민원으로 접수했어요" 같은 시스템 문장을 앞세우면
                 // 소장이 '기록하는 사람'이 아니라 'AI 분류를 검토하는 사람'이 된다(2026-08-22).
                 // 분류·상태는 아래 한 줄 회색 메타로 내리고 색은 쓰지 않는다.
+                // × 는 글과 같은 줄의 제 칸에 둔다 — 겹쳐 띄우면 긴 글 끝을 덮는다(2026-10-07 사용자)
                 return html`<div class="tdy6-ai tdy6-saved">
-                    <button type="button" class="tdy6-saved-x" data-action="deleteSavedItem" data-k="${a.k}"
-                            aria-label="이 기록 지우기" title="지우기">×</button>
-                    <div class="tdy6-saved-line">${a.line}</div>
+                    <div class="tdy6-saved-top">
+                        <div class="tdy6-saved-line">${a.line}</div>
+                        <button type="button" class="tdy6-saved-x" data-action="deleteSavedItem" data-k="${a.k}"
+                                aria-label="이 기록 지우기" title="지우기">×</button>
+                    </div>
                     <div class="tdy6-saved-meta">${a.kind}${a.category ? ' · ' + a.category : ''}${a.kind === '민원' ? (a.status === '완료' ? ' · 완료' : ' · 접수') : ''}</div>
                     ${mi === lastSavedIdx ? html`<div class="tdy6-acts">
                         <button type="button" data-action="editSavedItem" data-k="${a.k}">고치기</button>
@@ -309,10 +324,11 @@ function renderThread() {
     if (state.todayBusy) parts.push(html`<div class="tdy6-ai tdy6-thinking">${state.todayBusyMsg || '적어 주신 내용을 정리하는 중'}</div>`);
     // 아직 아무것도 안 적은 화면은 '빈 화면'이 아니라 '적으라는 화면'이어야 한다(2026-08-22).
     // ★2026-08-06에 실사용자 요청으로 뺐던 자리다 — 그때 문제는 '몇 줄짜리 설명문'이었으므로
-    //   한 줄만 둔다. 예시는 아래 추천 칩(todayChips)이 이미 맡고 있어 겹쳐 쓰지 않는다.
-    //   되돌리려면 이 삼항의 뒷항을 다시 ''로.
+    //   한 줄만 둔다. 되돌리려면 이 삼항의 뒷항을 다시 ''로.
+    // 2-30(2026-10-07 사용자): 맨 위 인사 말풍선으로 — 입력칸 위에 칩 줄이 갑자기 튀어나온 느낌이라
+    //   예시 칩도 이 말풍선 안으로 옮겼다(#todayIntroEx 는 renderTodayChips 가 채운다 · PC 만).
     thread.innerHTML = parts.length ? html`${parts}`
-        : html`<div class="tdy6-empty">오늘 있었던 일을 편하게 적어 주세요.</div>`;
+        : html`<div class="tdy6-ai tdy6-intro">오늘 있었던 일을 편하게 적어 주세요.<div class="tdy6-intro-ex" id="todayIntroEx"></div></div>`;
 
     const btn = document.getElementById('todaySendBtn');
     if (btn) btn.disabled = state.todayBusy;
@@ -322,7 +338,7 @@ function renderThread() {
     // 오늘 N건 = 저장된 앵커 수
     const cnt = document.getElementById('todayHdCount');
     if (cnt) { const n = state.todayRecent.filter(a => !a.deleted).length; cnt.textContent = n ? `기록 ${n}건` : ''; }
-    renderTodayChips(); // 첫 메시지가 들어오는 순간 칩이 사라진다
+    renderTodayChips(examplesOff()); // 첫 메시지가 들어오는 순간 칩이 사라진다
     // ★휴대폰 화면도 같은 state 로 그린다. 여기서 던지면 저장 경로의 finally 까지 같이 죽으므로 가둔다.
     try { renderMobile(); } catch (e) { console.error('휴대폰 화면 그리기 실패:', e); }
 }
@@ -1823,7 +1839,7 @@ export function renderTodayFeed() {
     if (cnt) cnt.textContent = count > 0 ? `${count}건` : '';
     const dot = document.getElementById('todayNoticeDot');
     if (dot) dot.style.display = count > 0 ? '' : 'none';
-    renderTodayChips(); // 민원·점검 구독이 늦게 도착해도 칩이 상황을 반영하도록
+    renderTodayChips(examplesOff()); // 민원·점검·일지 구독이 늦게 도착해도 칩이 상황을 반영하도록
 }
 
 // ── 탭/진입 ──────────────────────────────────────
