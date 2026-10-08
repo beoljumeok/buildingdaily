@@ -1,0 +1,215 @@
+// 본사 관제 결재 열람 — 서버(functions/hq.js) 검사 · 2-30 (2026-10-07) · 10-08 Codex 마스터뷰 DTO 로 이식
+//   (kind = expense | official | notice · 본문은 body · 결재는 projection(select) 으로 읽고 limit+1 로 다음 쪽을 본다)
+//
+//   node scripts/check-hq-approvals.mjs            정상 검사 (전부 PASS 여야 exit 0)
+//   node scripts/check-hq-approvals.mjs --mutate   지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+//
+// ★문자열 일치로 끝내지 않는다(§8-4). functions/hq.js **원문 모듈을 통째로** 가짜 Auth·Firestore·Storage 위에서
+//   불러 핸들러를 실제로 돌린다. 가짜는 이 함수가 기대는 조건을 흉내 낸다 — orderBy('timestamp') 는 그 필드가 없는
+//   문서를 빼고(실서버 동작), 소속은 orgs/{orgId}/buildings/{aptId} 문서 존재로만 판정한다.
+// 지키는 것:
+//   S1 결재 목록: html 은 한 글자도 안 나간다 · 저장 주소(firebasestorage)도 안 나간다 · 임시저장은 뺀다 · 금액은 숫자
+//      · ★승인 후 수정 표시는 projection 에 들어 있어야 읽힌다(가짜도 projection 을 실제로 한다 — §8-4)
+//   S2 IDOR: 소속 아닌 현장은 hqSiteData·hqFile 모두 403 · 본사(hq)·개발자(dev) 말고는 403
+//   S3 첨부: 소속 현장·올린 문서·이 현장 폴더 안 파일만 바이트로 준다(주소 아님)
+//   S4 ★대리 열람 방지: 남의 현장 폴더·다른 버킷·외부 주소를 문서에 적어 넣어도 안 열린다(다운로드 시도도 안 한다)
+//   S5 형식: 이미지·PDF 말고(예: text/html)는 415 · 임시저장 문서의 첨부는 404 · 번호가 엉뚱하면 400
+import { readFileSync } from 'node:fs';
+
+const SRC = readFileSync(new URL('../functions/hq.js', import.meta.url), 'utf8');
+const MUTATE = process.argv.includes('--mutate');
+const EOL = SRC.includes('\r\n') ? '\r\n' : '\n';
+const BUCKET = 'awesome-test.firebasestorage.app';
+const dl = (path) => `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/${encodeURIComponent(path)}?alt=media&token=t`;
+
+// [이름, 고친 뒤 글자, 되돌린 글자, 빨개져야 할 검사 머리들]
+const MUTS = [
+    ['원자료(rawData)를 통째로 내려보냄', '    id: d.id, date: text(a.date), title: text(a.title),', '    rawData: r, id: d.id, date: text(a.date), title: text(a.title),', ['S1']],
+    ['임시저장도 내려보냄', 'docs.filter(d => key !== "approvals" || d.get("status") !== "임시저장")', 'docs.filter(() => true)', ['S1']],
+    ['수정 표시 칸을 projection 에서 뺌', ', "editedAfterApproval", "lastEditedAt", "editCount"]', ']', ['S1']],
+    ['공고문을 공문으로', 'const notice = !expense && (a.type === "notice" || r.type === "notice");', 'const notice = false;', ['S1']],
+    ['첨부 경로의 현장 폴더 확인 빠짐', '  if (!path.startsWith(`apartments/${aptId}/`) || path.split("/").includes("..")) return null;', '', ['S4']],
+    ['첨부 버킷 확인 빠짐', '  if (bucket !== bucketName) return null;', '', ['S4']],
+    ['hqFile 소속 확인 빠짐', '    if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId))) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqFile" });',
+        '    if (false) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqFile" });', ['S2']],
+    ['형식 확인 빠짐', '    if (!/^image\\//.test(type) && type !== "application/pdf") return res.status(415)', '    if (false) return res.status(415)', ['S5']],
+];
+
+// ── 가짜 의존성 ─────────────────────────────────────────
+function world() {
+    const ts = (ms) => ({ toMillis: () => ms, toDate: () => new Date(ms) });
+    const appr = {
+        'ap-exp': { type: 'expense', title: '[지출품의] 배수펌프 교체', date: '2026-10-06', status: '대기', vpStatus: '승인', presStatus: '대기', timestamp: ts(1_790_000_000_000),
+            html: '<div class="exp-doc"><img src="' + dl('apartments/apt-a/approvals/expense/1.jpg') + '"><script>x</script></div>',
+            rawData: { expDate: '2026-10-06', expTitle: '배수펌프 교체', expNote: '견적 2곳 비교', expAmount: 1980000,
+                expPhotos: [dl('apartments/apt-a/approvals/expense/1.jpg'), dl('apartments/apt-a/approvals/expense/2.pdf'), dl('apartments/apt-a/approvals/expense/3.html')] } },
+        'ap-doc': { title: '소방시설 작동점검 실시 안내', date: '2026-10-02', status: '승인', vpStatus: '승인', presStatus: '승인', timestamp: ts(1_789_000_000_000), editedAfterApproval: true, lastEditedAt: ts(1_790_100_000_000), editCount: 1,
+            html: '<h2>기안용지</h2><p>본문</p>',
+            rawData: { type: 'doc', docNo: '한빛 26-010', docDrafter: '관리소장', docPurpose: '작동점검을 실시하고자 합니다.', docItems: [{ label: '일시', value: '10월 15일' }],
+                docTableRows: [{ name: '가 업체', amt: '3,200,000', note: '' }], docAttach: '점검 일정표 1부', docPhotos: [] } },
+        'ap-draft': { type: 'expense', title: '[지출품의] 쓰던 것', date: '2026-10-07', status: '임시저장', vpStatus: '대기', presStatus: '대기', timestamp: ts(1_790_200_000_000),
+            html: '<p>DRAFT</p>', rawData: { expTitle: '쓰던 것', expPhotos: [dl('apartments/apt-a/approvals/expense/9.jpg')] } },
+        'ap-notice': { type: 'notice', title: '[공고] 관리단 정기집회 소집 공고', date: '2026-10-07', status: '대기', vpStatus: '대기', presStatus: '대기', timestamp: ts(1_790_150_000_000),
+            html: '<style>.bdn{}</style><div class="bdn">공고 본문</div>',
+            rawData: { type: 'notice', sk: 'meeting', title: '관리단 정기집회 소집 공고', date: '2026-10-29', start: '19:00', end: '', place: '3층 회의실',
+                what: '관리규약에 따라 소집합니다.', asks: ['위임장 제출'], agenda: ['예산 승인의 건', '관리위원 선출의 건'], signer: '관리단 회장', postDate: '2026-10-13' } },
+        'ap-old': { title: '타임스탬프 없는 옛 문서', status: '승인', vpStatus: '승인', presStatus: '승인', html: '<p>old</p>' },   // orderBy 가 빼야 한다
+        'ap-foreign': { type: 'expense', title: '[지출품의] 남의 파일', date: '2026-10-05', status: '대기', vpStatus: '대기', presStatus: '대기', timestamp: ts(1_789_500_000_000), html: '',
+            rawData: { expTitle: '남의 파일', expPhotos: [dl('apartments/apt-b/approvals/expense/secret.jpg'),
+                `https://firebasestorage.googleapis.com/v0/b/other-bucket/o/${encodeURIComponent('apartments/apt-a/x.jpg')}?alt=media`,
+                'https://evil.example/apartments/apt-a/x.jpg', dl('apartments/apt-a/../apt-b/secret.jpg')] } },
+    };
+    const files = {
+        'apartments/apt-a/approvals/expense/1.jpg': { type: 'image/jpeg', bytes: Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]) },
+        'apartments/apt-a/approvals/expense/2.pdf': { type: 'application/pdf', bytes: Buffer.from('%PDF-1.4') },
+        'apartments/apt-a/approvals/expense/3.html': { type: 'text/html', bytes: Buffer.from('<script>alert(1)</script>') },
+        'apartments/apt-b/approvals/expense/secret.jpg': { type: 'image/jpeg', bytes: Buffer.from('SECRET') },
+        'apartments/apt-a/approvals/expense/9.jpg': { type: 'image/jpeg', bytes: Buffer.from('DRAFT') },
+    };
+    const downloads = [];
+    const owned = { 'org-1': ['apt-a'] };
+    const snapOf = (id, d) => ({ id, exists: !!d, data: () => d, get: (k) => (d ? d[k] : undefined) });
+    // ★projection — select 로 고른 칸만 남긴다(실서버). 안 하면 select 에서 빠진 칸을 읽는 결함이 초록으로 숨는다
+    const pick = (d, fields) => (fields ? Object.fromEntries(fields.filter((k) => k in d).map((k) => [k, d[k]])) : d);
+    const listOf = (rows, fields) => ({ docs: rows.map(([id, d]) => snapOf(id, pick(d, fields))), size: rows.length });
+    const coll = (path) => {
+        const parts = path.split('/');
+        const q = { orderField: null, n: Infinity, fields: null, after: null,
+            orderBy(f) { this.orderField = f; return this; }, limit(n) { this.n = n; return this; },
+            select(...f) { if (f.includes('html')) throw new Error('html 을 select 함'); this.fields = f; return this; },
+            startAfter(b) { this.after = b.id; return this; },
+            async get() {
+                let rows = [];
+                if (parts[0] === 'apartments' && parts[1] === 'apt-a' && parts[2] === 'approvals') rows = Object.entries(appr);
+                if (this.orderField) rows = rows.filter(([, d]) => d[this.orderField] !== undefined);   // ★실서버: 정렬 필드가 없는 문서는 빠진다
+                if (this.orderField === 'timestamp') rows.sort((a, b) => b[1].timestamp.toMillis() - a[1].timestamp.toMillis());
+                if (this.after) rows = rows.slice(rows.findIndex(([id]) => id === this.after) + 1);
+                return listOf(rows.slice(0, this.n), this.fields);
+            },
+            doc(id) {
+                return { collection: (n) => coll(`${path}/${id}/${n}`),
+                    async get() {
+                        if (parts[0] === 'orgs' && parts[2] === 'buildings') return snapOf(id, (owned[parts[1]] || []).includes(id) ? { name: id } : null);
+                        if (parts[0] === 'apartments' && parts[2] === 'approvals') return snapOf(id, parts[1] === 'apt-a' ? appr[id] : null);
+                        if (parts[0] === 'orgs') return snapOf(id, { name: '본사' });
+                        return snapOf(id, null);
+                    } };
+            } };
+        return q;
+    };
+    const db = { collection: (n) => coll(n) };
+    const tokens = { hq: { uid: 'u-hq', role: 'hq', orgId: 'org-1' }, dev: { uid: 'u-dev', role: 'dev' }, staff: { uid: 'u-st', role: 'staff', aptId: 'apt-a', orgId: 'org-1' } };
+    const fakes = {
+        'firebase-functions/https': { onRequest: (_o, h) => h },
+        'firebase-functions/logger': { info() {}, warn() {}, error() {} },
+        'firebase-admin/auth': { getAuth: () => ({ async verifyIdToken(t) { if (!tokens[t]) throw new Error('bad'); return tokens[t]; } }) },
+        'firebase-admin/firestore': { getFirestore: () => db, FieldPath: { documentId: () => '__name__' } },
+        'firebase-admin/storage': { getStorage: () => ({ bucket: () => ({ name: BUCKET, file: (p) => ({
+            async getMetadata() { const f = files[p]; if (!f) throw new Error('No such object'); return [{ contentType: f.type, size: String(f.bytes.length) }]; },
+            async download() { downloads.push(p); const f = files[p]; if (!f) throw new Error('No such object'); return [f.bytes]; },
+        }) }) }) },
+    };
+    return { fakes, downloads };
+}
+
+function load(src, fakes) {
+    const mod = { exports: {} };
+    new Function('require', 'exports', 'module', src)((n) => { if (!(n in fakes)) throw new Error(`가짜 없음: ${n}`); return fakes[n]; }, mod.exports, mod);
+    return mod.exports;
+}
+async function call(handler, token, body) {
+    const res = { code: 200, body: null, headers: {}, sent: null,
+        set(k, v) { this.headers[k.toLowerCase()] = v; return this; }, status(c) { this.code = c; return this; },
+        json(b) { this.body = b; return this; }, send(b) { this.sent = b; return this; } };
+    await handler({ method: 'POST', headers: { authorization: token ? 'Bearer ' + token : '' }, body }, res);
+    return res;
+}
+
+async function run(src) {
+    const { fakes, downloads } = world();
+    const m = load(src, fakes);
+    const checks = [];
+    const ok = (name, cond, detail) => checks.push([name, !!cond, detail]);
+
+    // S1
+    const r = await call(m.hqSiteData, 'hq', { aptId: 'apt-a' });
+    const list = (r.body && r.body.approvals) || [];
+    const json = JSON.stringify(r.body || {});
+    ok('S1 결재 목록이 온다', r.code === 200 && list.length > 0, r.code);
+    ok("S1 ★html 은 한 글자도 안 나간다(키도 값도)", !/"html"/.test(json) && !/<script|exp-doc|기안용지/.test(json), json.slice(0, 200));
+    ok('S1 ★저장 주소(firebasestorage)가 안 나간다', !/firebasestorage/.test(json), (json.match(/firebasestorage[^"]{0,40}/) || [''])[0]);
+    ok('S1 임시저장은 뺀다', !list.some((a) => a.id === 'ap-draft'), list.map((a) => a.id));
+    ok('S1 정렬 필드 없는 옛 문서는 빠진다(실서버 동작과 같다)', !list.some((a) => a.id === 'ap-old'), list.map((a) => a.id));
+    const e = list.find((a) => a.id === 'ap-exp') || {};
+    const d = list.find((a) => a.id === 'ap-doc') || {};
+    ok('S1 지출품의: 금액 숫자 · 비고 · 첨부 수', e.kind === 'expense' && e.body && e.body.amount === 1980000 && e.body.note === '견적 2곳 비교' && e.fileCount === 3, e);
+    const nt = list.find((a) => a.id === 'ap-notice') || {};
+    ok('S1 공고문: kind notice · 일시·장소·안건·명의(html·style 없이)', nt.kind === 'notice' && nt.body && nt.body.date === '2026-10-29' && nt.body.place === '3층 회의실'
+        && nt.body.agenda.length === 2 && nt.body.signer === '관리단 회장' && !/bdn|<style/.test(JSON.stringify(nt)), nt);
+    ok('S1 기안: 목적·항목·비교견적·승인 후 수정 표시', d.kind === 'official' && d.body && d.body.purpose.includes('작동점검') && d.body.items[0].value === '10월 15일'
+        && d.body.table[0].amount === '3,200,000' && d.editedAfterApproval === true && d.lastEditedAt === new Date(1_790_100_000_000).toISOString() && d.editCount === 1, d);
+    ok('S1 수정 안 한 문서엔 표시가 없다', list.filter((a) => a.id !== 'ap-doc').every((a) => a.editedAfterApproval === false && a.lastEditedAt === null), list.map((a) => [a.id, a.editedAfterApproval]));
+
+    // S2
+    const ra = await call(m.hqSiteData, 'hq', { aptId: 'apt-b' });
+    const fa = await call(m.hqFile, 'hq', { aptId: 'apt-b', approvalId: 'ap-exp', idx: 0 });
+    const st = await call(m.hqFile, 'staff', { aptId: 'apt-a', approvalId: 'ap-exp', idx: 0 });
+    const no = await call(m.hqFile, '', { aptId: 'apt-a', approvalId: 'ap-exp', idx: 0 });
+    const dv = await call(m.hqFile, 'dev', { aptId: 'apt-a', approvalId: 'ap-exp', idx: 0 });
+    ok('S2 소속 아닌 현장 — 목록 403', ra.code === 403, ra.code);
+    ok('S2 ★소속 아닌 현장 — 첨부 403', fa.code === 403, fa.code);
+    ok('S2 소장 계정(role staff)은 본사 함수를 못 쓴다 403 · 토큰 없으면 401', st.code === 403 && no.code === 401, [st.code, no.code]);
+    ok('S2 개발자(dev)는 읽기 허용', dv.code === 200, dv.code);
+
+    // S3
+    downloads.length = 0;
+    const f0 = await call(m.hqFile, 'hq', { aptId: 'apt-a', approvalId: 'ap-exp', idx: 0 });
+    const f1 = await call(m.hqFile, 'hq', { aptId: 'apt-a', approvalId: 'ap-exp', idx: 1 });
+    ok('S3 이미지 첨부는 바이트로(주소 아님) · 형식 그대로 · 캐시 금지', f0.code === 200 && Buffer.isBuffer(f0.sent) && f0.sent[0] === 0xff && f0.headers['content-type'] === 'image/jpeg' && /no-store/.test(f0.headers['cache-control'] || ''), { code: f0.code, h: f0.headers });
+    ok('S3 PDF 첨부도 연다', f1.code === 200 && f1.headers['content-type'] === 'application/pdf', f1.code);
+    ok('S3 연 파일은 그 현장 폴더의 것', downloads.join() === 'apartments/apt-a/approvals/expense/1.jpg,apartments/apt-a/approvals/expense/2.pdf', downloads);
+
+    // S4
+    downloads.length = 0;
+    const g = [];
+    for (let i = 0; i < 4; i++) g.push((await call(m.hqFile, 'hq', { aptId: 'apt-a', approvalId: 'ap-foreign', idx: i })).code);
+    ok('S4 ★남의 현장 폴더 주소 → 404', g[0] === 404, g);
+    ok('S4 ★다른 버킷 → 404 · 외부 주소 → 404 · .. 경로 → 404', g[1] === 404 && g[2] === 404 && g[3] === 404, g);
+    ok('S4 ★막힌 경로는 다운로드 시도도 안 한다', downloads.length === 0, downloads);
+
+    // S5
+    const h = await call(m.hqFile, 'hq', { aptId: 'apt-a', approvalId: 'ap-exp', idx: 2 });
+    const dr = await call(m.hqFile, 'hq', { aptId: 'apt-a', approvalId: 'ap-draft', idx: 0 });
+    const bad = await call(m.hqFile, 'hq', { aptId: 'apt-a', approvalId: 'ap-exp', idx: -1 });
+    const miss = await call(m.hqFile, 'hq', { aptId: 'apt-a', approvalId: 'ap-exp', idx: 7 });
+    ok('S5 이미지·PDF 말고(text/html)는 415', h.code === 415, h.code);
+    ok('S5 임시저장 문서의 첨부는 404', dr.code === 404, dr.code);
+    ok('S5 번호가 엉뚱하면 400 · 없는 번호면 404', bad.code === 400 && miss.code === 404, [bad.code, miss.code]);
+    return checks;
+}
+
+async function main() {
+    if (!MUTATE) {
+        const checks = await run(SRC);
+        let bad = 0;
+        for (const [name, ok, detail] of checks) {
+            if (!ok) bad++;
+            console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '\n      ' + JSON.stringify(detail).slice(0, 400)}`);
+        }
+        console.log(`\n  ${bad ? '★' + bad + '건 실패' : '전부 통과'} (${checks.length}항목)`);
+        process.exitCode = bad ? 1 : 0;
+        return;
+    }
+    let missed = 0;
+    for (const [name, from, to, heads] of MUTS) {
+        const hit = SRC.includes(from);
+        const checks = hit ? await run(SRC.replace(from, to)) : [];
+        const red = checks.filter(([n, ok]) => heads.some((p) => n.startsWith(p + ' ')) && !ok).map(([n]) => n);
+        const ok = hit && red.length > 0;
+        if (!ok) missed++;
+        console.log(`${ok ? '잡힘' : '★놓침'}  머테이션 ${name}${hit ? '' : ' — 되돌릴 글자를 못 찾음'}  →  빨개진 검사: ${red.join(' / ') || '없음'}`);
+    }
+    console.log(`\n  ${missed ? '★' + missed + '개 머테이션을 놓침' : '머테이션 전부 잡힘'} (${MUTS.length}개)`);
+    process.exitCode = missed ? 1 : 0;
+}
+main().catch((e) => { console.error(e); process.exitCode = 1; });

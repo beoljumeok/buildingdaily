@@ -1,7 +1,7 @@
 // HQ reads only through its authenticated API; site-manager screens are untouched.
 import { state } from '../store.js';
 import { html } from '../utils/dom.js';
-import { fetchHqSites, fetchHqSiteData } from '../api/hq.js';
+import { fetchHqSites, fetchHqSiteData, fetchHqFile } from '../api/hq.js';
 import { DEMO_ORG, demoSites, demoSiteData, todayISO as demoToday } from './hq-demo.js';
 import { classifySummary } from './hqJudge.js';
 import { approvalStatus } from './approvalStatus.js';
@@ -39,6 +39,46 @@ const judge = s => classifySummary(s.hasSummary === false ? null : s, state.hqTo
 const logLabel = s => s.hasSummary === false ? '집계 없음' : writtenToday(s) ? '작성됨' : fresh(s) ? '미작성' : '확인 필요';
 const empty = msg => html`<div class="hqm-empty" role="status">${msg}</div>`;
 const options = (items, selected) => items.map(([value, label]) => html`<option value="${value}" ${html.raw(value === selected ? 'selected' : '')}>${label}</option>`);
+// 2-30 — 결재 종류·금액·승인 후 수정·첨부. 첨부는 주소가 아니라 바이트(hqFile)로 받아 상세창 안에서만 그린다.
+const KIND_LABEL = { expense: '지출품의서', notice: '공고문', official: '공문' };
+const won = n => typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('ko-KR') + '원' : '';
+const approvalPreview = r => [KIND_LABEL[r.kind] || '공문', won(r.body?.amount), r.editedAfterApproval ? '승인 후 수정됨' : ''].filter(Boolean).join(' · ');
+const editedNote = r => r.editedAfterApproval ? html`<p class="hqm-edited">승인 후 수정됨${r.lastEditedAt ? ' · ' + shortDate(kstDate(r.lastEditedAt)) : ''}${r.editCount > 1 ? ` · ${r.editCount}번` : ''} — 승인은 그대로이고, 고치기 전 내용은 현장 결재함에 남아 있습니다.</p>` : '';
+let drawerTicket = 0, drawerFiles = [];
+// 상세창을 닫거나 다른 문서를 열면 받은 첨부(blob:)를 모두 푼다 — 안 풀면 본사가 문서를 오갈수록 메모리에 쌓인다
+function closeDrawerFiles() {
+    drawerTicket++;
+    drawerFiles.forEach(url => URL.revokeObjectURL(url));
+    drawerFiles = [];
+}
+function attachSection(r) {
+    if (!r.fileCount) return '';
+    return html`<section class="hqm-files-sec"><h3>첨부 ${r.fileCount}건</h3>${state.hqDemo ? html`<p class="hqm-muted">예시 화면이라 첨부를 열지 않습니다.</p>`
+        : html`<div class="hqm-files">${Array.from({ length: r.fileCount }, (_, i) => html`<div class="hqm-file" id="hqmFile${i}"><p class="hqm-muted">첨부 ${i + 1} 불러오는 중…</p></div>`)}</div>`}
+        <p class="hqm-muted">첨부는 본사 화면 안에서만 열립니다(주소를 따로 내보내지 않습니다).</p></section>`;
+}
+// 한 장씩 받는다. ★받는 사이 창을 닫았거나 다른 문서를 열었으면 받은 것을 주소로 만들지 않고 버린다.
+async function loadDrawerFiles(aptId, r) {
+    if (!aptId || !r.fileCount || state.hqDemo) return;
+    const ticket = drawerTicket;
+    for (let i = 0; i < r.fileCount; i++) {
+        let cell;
+        try {
+            const blob = await fetchHqFile(aptId, r.id, i);
+            if (ticket !== drawerTicket) return;
+            const url = URL.createObjectURL(blob);
+            drawerFiles.push(url);
+            cell = blob.type === 'application/pdf'
+                ? html`<a class="hqm-file-pdf" href="${url}" target="_blank" rel="noopener">PDF 첨부 ${i + 1} 새 창에서 열기</a>`
+                : html`<img src="${url}" alt="결재 첨부 ${i + 1}">`;
+        } catch (e) {
+            if (ticket !== drawerTicket) return;
+            cell = html`<p class="hqm-muted">첨부 ${i + 1}을(를) 열지 못했습니다. ${e.message || ''}</p>`;
+        }
+        const slot = document.getElementById('hqmFile' + i);
+        if (slot) slot.innerHTML = cell;
+    }
+}
 
 export async function onHqEnter() {
     const ticket = ++request;
@@ -194,7 +234,7 @@ function records() {
         <p class="hqm-range">${c.loadedAt || ''} 조회 · 불러온 ${LABELS[view]} ${(c[key] || []).length}건 중 ${rows.length}건${c.paging?.[key]?.hasMore ? ' · 이전/추가 기록 있음' : ''}</p>
         ${shown.length ? html`<div class="hqm-table-wrap"><table class="hqm-record-table"><caption>${currentSite()?.name} ${LABELS[view]} 목록</caption><thead><tr><th scope="col">날짜</th><th scope="col">내용</th><th scope="col">${view === 'log' ? '기록' : '상태'}</th></tr></thead><tbody>
             ${shown.map(r => html`<tr><td>${shortDate(r.date)}</td><td><button type="button" class="hqm-record-link" data-action="openHqRecord" data-id="${r.id}">${view === 'log' ? '업무일지' : r.title || r.content?.split('\n')[0] || '제목 미기재'}${icon('right')}</button>
-            <span class="hqm-preview">${view === 'log' ? r.content : view === 'complaint' ? r.content : r.kind === 'expense' ? '지출품의서' : '공문'}</span></td><td>${view === 'log' ? `${(r.content || '').split('\n').filter(s => s.trim()).length}줄` : recordStatus(r)}${r.photoCount ? html`<small>사진 ${r.photoCount}장</small>` : ''}</td></tr>`)}</tbody></table></div>` : empty('불러온 범위에서 조건에 맞는 기록이 없습니다.')}
+            <span class="hqm-preview">${view === 'approval' ? approvalPreview(r) : r.content}</span></td><td>${view === 'log' ? `${(r.content || '').split('\n').filter(s => s.trim()).length}줄` : recordStatus(r)}${r.photoCount ? html`<small>사진 ${r.photoCount}장</small>` : ''}${r.fileCount ? html`<small>첨부 ${r.fileCount}건</small>` : ''}</td></tr>`)}</tbody></table></div>` : empty('불러온 범위에서 조건에 맞는 기록이 없습니다.')}
         ${pagination}${c.paging?.[key]?.hasMore ? html`<div class="hqm-more"><button type="button" class="hqm-quiet" data-action="hqMore" ${html.raw(c.loadingMore ? 'disabled' : '')}>${c.loadingMore ? '불러오는 중...' : '추가 기록 불러오기'}</button></div>` : ''}
         ${c.moreError ? html`<p class="hqm-notice" role="alert">${c.moreError}</p>` : ''}`;
 }
@@ -216,7 +256,7 @@ export function renderHq() {
         <main class="hqm-content"><div class="hqm-page-head"><div><h1 tabindex="-1">${scoped ? currentSite()?.name || '' : LABELS[view]}</h1><p>${scoped ? currentSite()?.type || '현장 기록' : shortDate(state.hqToday)} · ${scoped ? '일지 · 민원 · 관리단 결재' : '현장별 최근 집계'}</p></div><div class="hqm-tools">
         ${scoped ? html`<button type="button" class="hqm-quiet" data-action="closeHqSite">${icon('left')}현장 목록</button>` : ''}<button type="button" class="hqm-icon-btn" title="새로고침" aria-label="새로고침" data-action="${scoped ? 'openHqSite' : 'onHqEnter'}" data-apt-id="${c?.aptId || ''}" data-reload="1" ${html.raw(state.hqBusy || c?.loading ? 'disabled' : '')}>${icon('refresh')}</button></div></div>
         ${state.hqBusy ? empty('현장 목록을 불러오는 중입니다.') : state.hqError ? html`${empty(state.hqError)}<button type="button" class="hqm-quiet" data-action="onHqEnter">다시 불러오기</button>` : scoped ? records() : view === 'overview' ? overview() : siteTable()}
-        <p class="hqm-footnote">${scoped ? '정렬·기간·검색은 불러온 기록에 적용됩니다. 첨부 원본은 현장에 요청해 주세요.' : '현장의 마지막 갱신 기준 · 현장당 미해결 민원 최대 220건, 최근 결재 100건 집계'}</p></main></div></div><dialog id="hqmDrawer" class="hqm-drawer" aria-labelledby="hqmDrawerTitle"></dialog>`;
+        <p class="hqm-footnote">${scoped ? '정렬·기간·검색은 불러온 기록에 적용됩니다. 일지·민원 사진 원본은 현장에 요청해 주세요(결재 첨부는 상세에서 열립니다).' : '현장의 마지막 갱신 기준 · 현장당 미해결 민원 최대 220건, 최근 결재 100건 집계'}</p></main></div></div><dialog id="hqmDrawer" class="hqm-drawer" aria-labelledby="hqmDrawerTitle"></dialog>`;
     if (!root.dataset.hqBound) {
         root.dataset.hqBound = '1';
         const updateSearch = e => { query = e.target.value; page = 1; renderHq(); };
@@ -258,23 +298,35 @@ export function renderHq() {
 }
 function approvalBody(r) {
     if (!r.hasBody) return empty('구버전 문서라 본문 텍스트가 없습니다. 원본은 현장에 확인해 주세요.');
-    const b = r.body || {}, fields = r.kind === 'expense' ? [['작성일', r.date]] : [['기안자', b.drafter], ['문서번호', b.number], ['기안일', b.draftDate], ['시행일', b.executeDate], ['보존기간', b.retention], ['첨부', b.attachment]];
-    return html`<article class="hqm-document"><h3>${r.kind === 'expense' ? '지출품의서' : '공문'}</h3><h4>${b.title || r.title}</h4><dl>${fields.filter(([, value]) => value).map(([label, value]) => html`<dt>${label}</dt><dd>${value}</dd>`)}</dl>
+    const b = r.body || {};
+    const list = fields => html`<dl>${fields.filter(([, value]) => value).map(([label, value]) => html`<dt>${label}</dt><dd>${value}</dd>`)}</dl>`;
+    if (r.kind === 'notice') {
+        const when = [b.date ? shortDate(b.date) : '', [b.start, b.end].filter(Boolean).join(' ~ ')].filter(Boolean).join(' ');
+        return html`<article class="hqm-document"><h3>공고문</h3><h4>${b.title || r.title}</h4>${list([['게시일', b.postDate ? shortDate(b.postDate) : ''], ['일시', when], ['장소', b.place], ['대상', b.target], ['명의', b.signer], ['문의', b.contact]])}
+            <div class="hqm-raw">${b.what || ''}</div>${b.agenda?.length ? html`<h5>안건</h5><ol>${b.agenda.map(x => html`<li>${x}</li>`)}</ol>` : ''}${b.asks?.length ? html`<h5>당부</h5><ul>${b.asks.map(x => html`<li>${x}</li>`)}</ul>` : ''}
+            <p class="hqm-muted">저장된 본문 텍스트</p></article>`;
+    }
+    const expense = r.kind === 'expense';
+    const fields = expense ? [['품의일자', shortDate(b.expDate || r.date)], ['금액', won(b.amount) || '적지 않음']] : [['기안자', b.drafter], ['문서번호', b.number], ['기안일', b.draftDate], ['시행일', b.executeDate], ['보존기간', b.retention], ['첨부', b.attachment]];
+    return html`<article class="hqm-document"><h3>${expense ? '지출품의서' : '공문'}</h3><h4>${b.title || r.title}</h4>${list(fields)}
         <div class="hqm-raw">${b.note || b.purpose || ''}</div>${b.items?.length ? html`<dl>${b.items.map(i => html`<dt>${i.label}</dt><dd>${i.value}${i.vatSeparate ? ' (VAT 별도)' : ''}</dd>`)}</dl>` : ''}
         ${b.table?.length ? html`<div class="hqm-table-wrap"><table><caption>비교 견적</caption><thead><tr><th>업체</th><th>금액</th><th>비고</th></tr></thead><tbody>${b.table.map(i => html`<tr><td>${i.name}${i.highlight ? ' (선택)' : ''}</td><td>${i.amount || '미기재'}</td><td>${i.note}</td></tr>`)}</tbody></table></div>` : ''}
-        ${r.kind === 'expense' ? html`<p class="hqm-muted">금액은 별도 구조화되어 있지 않습니다. 첨부 원본에서 확인해 주세요.</p>` : ''}<p class="hqm-muted">첨부 사진 ${b.photoCount || 0}장 · 저장된 본문 텍스트</p></article>`;
+        ${expense && !won(b.amount) ? html`<p class="hqm-muted">금액 칸이 비어 있습니다(예전 문서이거나 적지 않음). 첨부 원본에서 확인해 주세요.</p>` : ''}<p class="hqm-muted">저장된 본문 텍스트</p></article>`;
 }
 export function openHqRecord(el) {
     const r = filteredRecords().find(item => item.id === el.dataset.id);
     if (!r) return;
     const dialog = document.getElementById('hqmDrawer'), opener = el;
-    const detail = view === 'approval' ? html`<section><h3>현재 결재 상태</h3><dl><dt>부회장</dt><dd>${r.vpStatus}</dd><dt>회장</dt><dd>${r.presStatus}</dd></dl><p class="hqm-muted">결재자별 처리 시각은 기록되지 않습니다.</p></section>${approvalBody(r)}` : html`
+    closeDrawerFiles();
+    const detail = view === 'approval' ? html`<section><h3>현재 결재 상태</h3><dl><dt>부회장</dt><dd>${r.vpStatus}</dd><dt>회장</dt><dd>${r.presStatus}</dd></dl><p class="hqm-muted">결재자별 처리 시각은 기록되지 않습니다.</p>${editedNote(r)}</section>${approvalBody(r)}${attachSection(r)}` : html`
         <section><h3>${view === 'log' ? '일지 원문' : '접수 내용'}</h3><div class="hqm-raw">${r.content || '본문 미기재'}</div></section>
         ${r.inspection?.length ? html`<section><h3>시설물 점검</h3><dl>${r.inspection.map(i => html`<dt>${i.facility}</dt><dd>${i.status}${i.note ? ' · ' + i.note : ''}</dd>`)}</dl></section>` : ''}
         ${r.memo ? html`<section><h3>처리 메모</h3><div class="hqm-raw">${r.memo}</div></section>` : ''}${r.photoCount ? html`<p class="hqm-muted">첨부 사진 ${r.photoCount}장 · 원본은 현장에 요청해 주세요.</p>` : ''}`;
     dialog.innerHTML = html`<div class="hqm-drawer-shell"><header><div><span>${currentSite()?.name} · ${LABELS[view]}</span><h2 id="hqmDrawerTitle">${view === 'log' ? shortDate(r.date) + ' 업무일지' : r.title || '민원 내용'}</h2></div><button type="button" class="hqm-icon-btn" aria-label="상세 닫기" title="상세 닫기" data-action="closeHqRecord">${icon('close')}</button></header>
         <div class="hqm-drawer-body"><dl><dt>${view === 'complaint' ? '접수일' : '작성일'}</dt><dd>${shortDate(r.date)}</dd>${view !== 'log' ? html`<dt>상태</dt><dd>${recordStatus(r)}</dd>` : ''}${r.submittedAt ? html`<dt>최근 상신</dt><dd>${shortDate(kstDate(r.submittedAt))}</dd>` : ''}</dl>${detail}</div><footer>본사 열람 전용</footer></div>`;
-    dialog.addEventListener('close', () => { if (opener.isConnected) opener.focus(); if (renderPending) renderHq(); }, { once: true });
+    dialog.addEventListener('close', () => { closeDrawerFiles(); if (opener.isConnected) opener.focus(); if (renderPending) renderHq(); }, { once: true });
     dialog.showModal();
+    if (view === 'approval') loadDrawerFiles(state.hqCurrent?.aptId, r);
 }
-export function closeHqRecord() { document.getElementById('hqmDrawer')?.close(); }
+// 닫기 버튼은 첨부를 **바로** 푼다 — dialog 의 close 이벤트는 한 박자 늦게 와서, 그 사이 도착한 첨부가 주소로 만들어질 수 있다(Escape 는 close 이벤트가 받는다)
+export function closeHqRecord() { closeDrawerFiles(); document.getElementById('hqmDrawer')?.close(); }

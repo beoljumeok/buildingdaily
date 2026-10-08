@@ -17,7 +17,11 @@ const records = {
 for (let i = 0; i < 53; i++) records[`apartments/site-a/approvals/a${String(i).padStart(2, '0')}`] = {
     date: '2026-10-07', timestamp: ts(7), title: 'Document ' + i, status: i === 52 ? '임시저장' : '대기',
     vpStatus: '승인', presStatus: '대기', html: '<script>PRIVATE_HTML</script>',
-    rawData: i === 51 ? { expTitle: '지출', expNote: '비용은 첨부 참조', expPhotos: ['PRIVATE_URL'] } : {
+    ...(i === 49 ? { editedAfterApproval: true, lastEditedAt: ts(8), editCount: 2 } : {}),
+    rawData: i === 51 ? { expTitle: '지출', expNote: '비용은 첨부 참조', expPhotos: ['PRIVATE_URL'] }
+        : i === 50 ? { type: 'notice', title: '정기집회 소집', date: '2026-10-29', start: '19:00', place: '3층 회의실', what: '소집합니다',
+            agenda: ['예산 승인의 건'], asks: ['위임장 제출'], signer: '관리단 회장', html: '<style>PRIVATE_HTML</style>' }
+        : i === 49 ? { expTitle: '배수펌프', expNote: '견적 비교', expAmount: 1980000, expPhotos: ['PRIVATE_URL', 'PRIVATE_URL'] } : {
         type: 'doc', docTitle: '공문', docPurpose: '<img src=x onerror=alert(1)>', docPhotos: ['PRIVATE_URL'],
         docItems: [{ label: '금액', value: '1,320,000원', vatSeparate: true }],
         docTableRows: [{ name: '업체', amt: '', note: '추후 확정', highlight: true }], hidden: 'PRIVATE_SECRET',
@@ -53,6 +57,8 @@ const exports = {};
 const ctx = { exports, console, require: name => {
     if (name === 'firebase-functions/https') return { onRequest: (opts, handler) => { assert.equal(opts.invoker, 'public'); return handler; } };
     if (name === 'firebase-functions/logger') return { info() {}, warn() {}, error() {} };
+    // hqFile(2-30)의 첨부 판정은 check-hq-approvals 가 본다 — 여기서 부르면 실패로 드러나게 던진다
+    if (name === 'firebase-admin/storage') return { getStorage: () => { throw new Error('storage is not used by hqSites/hqSiteData'); } };
     if (name === 'firebase-admin/firestore') return { getFirestore: () => ({ collection: name => ref(name) }), FieldPath: { documentId: () => '__name__' } };
     if (name === 'firebase-admin/auth') return { getAuth: () => ({ verifyIdToken: async (token, revoked) => {
         assert.equal(revoked, true);
@@ -94,6 +100,15 @@ const expense = res.body.approvals.find(a => a.kind === 'expense');
 assert.equal(expense.body.note, '비용은 첨부 참조'); assert.ok(!Object.hasOwn(expense.body, 'amount'), 'unknown amount is not zero');
 const official = res.body.approvals.find(a => a.kind === 'official');
 assert.equal(official.body.items[0].value, '1,320,000원'); assert.equal(official.body.items[0].vatSeparate, true);
+// 2-30 — 공고문 · 금액 · 승인 후 수정 · 첨부 수. ★수정 표시 칸은 select(projection) 에 들어 있어야 읽힌다 — 이 가짜는 projection 을 실제로 한다
+const notice = res.body.approvals.find(a => a.kind === 'notice');
+assert.equal(notice.id, 'a50'); assert.equal(notice.body.place, '3층 회의실'); assert.deepEqual(notice.body.agenda, ['예산 승인의 건']);
+assert.equal(notice.body.signer, '관리단 회장'); assert.equal(notice.fileCount, 0); assert.ok(!JSON.stringify(notice).includes('style'));
+const paid = res.body.approvals.find(a => a.id === 'a49');
+assert.equal(paid.kind, 'expense'); assert.equal(paid.body.amount, 1980000); assert.equal(paid.fileCount, 2);
+assert.equal(paid.editedAfterApproval, true); assert.equal(paid.editCount, 2); assert.equal(paid.lastEditedAt, '2026-10-08T01:00:00.000Z');
+assert.ok(res.body.approvals.filter(a => a.id !== 'a49').every(a => a.editedAfterApproval === false && a.lastEditedAt === null), 'only edited documents carry the mark');
+assert.equal(official.fileCount, 1, 'fileCount uses the same list as hqFile indexes');
 res = await call('hqSiteData', 'hq', { aptId: 'site-a', kind: 'approvals', cursor: res.body.paging.approvals.cursor });
 assert.equal(res.body.approvals.length, 3); assert.equal(res.body.paging.approvals.hasMore, false);
 assert.ok(!Object.hasOwn(res.body, 'logs')); assert.ok(!calls.some(p => /workLogs|complaints/.test(p)), 'more reads only selected kind');
@@ -116,4 +131,4 @@ for (const [kind, collection] of [['logs', 'workLogs'], ['complaints', 'complain
     assert.equal(new Set(seen).size, seen.length, kind + ' pages contain no duplicates');
     assert.deepEqual(seen.sort(), expected.map(path => path.split('/').at(-1)).sort(), kind + ' pages do not lose records');
 }
-console.log('check-hq-api OK: auth/revocation, org isolation, summaries, DTO privacy, drafts, missing date, pagination');
+console.log('check-hq-api OK: auth/revocation, org isolation, summaries, DTO privacy, drafts, missing date, pagination, notice/amount/edited (2-30)');

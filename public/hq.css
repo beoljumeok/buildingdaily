@@ -144,3 +144,12 @@
     #hqScreen dialog.hqm-drawer { width: 100%; border-left: 0; }
     .hqm-drawer header, .hqm-drawer-body { padding: 20px; }
 }
+
+/* 2-30 — 결재 첨부(바이트로 받아 화면 안에서만) · 승인 후 수정 표시 · 공고문 안건/당부 */
+#hqScreen .hqm-edited { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--hq-line); border-radius: 6px; background: var(--hq-surface); font-size: 14px; }
+#hqScreen .hqm-files-sec { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--hq-line); }
+#hqScreen .hqm-files { display: grid; gap: 12px; margin: 12px 0; }
+#hqScreen .hqm-file img { display: block; max-width: 100%; height: auto; border: 1px solid var(--hq-line); border-radius: 6px; }
+#hqScreen .hqm-file-pdf { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--hq-line); border-radius: 6px; color: var(--hq-blue); text-decoration: none; }
+#hqScreen .hqm-document h5 { margin: 16px 0 6px; font-size: 15px; font-weight: 650; }
+#hqScreen .hqm-document :is(ol, ul) { margin: 0; padding-left: 22px; line-height: 1.8; }

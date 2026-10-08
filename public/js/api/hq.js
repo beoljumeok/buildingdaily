@@ -1,6 +1,6 @@
 // 본사(HQ) 뷰 API — functions/hq.js 호출 헬퍼
 // 본사 계정은 Firestore SDK를 쓰지 않는다(aptId claim이 없어 규칙상 아무것도 못 읽음).
-// 모든 데이터는 이 두 함수로만 들어온다.
+// 모든 데이터는 이 함수들(hqSites · hqSiteData · hqFile)로만 들어온다.
 import { auth } from './firebase.js';
 import { withTimeout } from '../utils/date.js';
 
@@ -8,7 +8,8 @@ const BASE = 'https://us-central1-buildingdaily-app.cloudfunctions.net';
 // 서버 timeoutSeconds(60) + 여유 3 — 서버보다 짧으면 응답을 버리고 과금만 된다(§4.13와 동일 원칙)
 const TIMEOUT_MS = 63000;
 
-async function callHq(fnName, payload) {
+// blob=true: 성공이면 본문을 Blob 으로 돌려준다(결재 첨부 · 2-30). 실패 응답은 JSON 오류 문구라 아래와 같이 읽는다.
+async function callHq(fnName, payload, { blob = false } = {}) {
     const user = auth.currentUser;
     if (!user) throw new Error('로그인이 필요합니다.');
     // 토큰이 만료됐으면 여기서 네트워크를 탄다 — 상한이 없으면 fetch 근처도 못 가고 멎는다
@@ -27,6 +28,11 @@ async function callHq(fnName, payload) {
         //   fetch 가 풀리는 시점은 '헤더까지'라 본문을 기다리는 구간엔 상한이 없었다
         //   (utils/date.js 의 fetchWithTimeout 이 앓던 것과 같은 버그 — 본사 관제뷰가
         //    시연 도중 무한 로딩될 수 있었다). 타이머는 본문까지 읽은 뒤에 끈다.
+        if (blob && res.ok) {
+            const b = await res.blob();   // ★본문까지 읽은 뒤에 타이머를 끈다(아래와 같은 이유)
+            clearTimeout(timer);
+            return b;
+        }
         const data = await res.json();
         clearTimeout(timer);
         // 서버가 한국어 고정 문구만 내려준다 — 그대로 노출해도 안전
@@ -43,3 +49,5 @@ async function callHq(fnName, payload) {
 
 export const fetchHqSites = () => callHq('hqSites');
 export const fetchHqSiteData = (aptId, options = {}) => callHq('hqSiteData', { aptId, ...options });
+// 결재 첨부 한 장 — Blob. 화면은 URL.createObjectURL 로 그리고 상세창을 닫을 때 revoke 한다.
+export const fetchHqFile = (aptId, approvalId, idx) => callHq('hqFile', { aptId, approvalId, idx }, { blob: true });

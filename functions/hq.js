@@ -18,12 +18,17 @@
  *
  * 4) approvals는 allowlist로 고른 순수 텍스트/구조 필드만 반환한다.
  *    저장된 HTML·사진 URL·임시저장은 반환하지 않는다. 본사는 승인·반려하지 않는다.
+ *    종류 = 지출품의(expense) · 공문(official) · 공고문(notice, 2-30 — 관리단 회장 명의라 결재로 온다).
+ *
+ * 5) 첨부(사진·PDF)는 주소를 내려보내지 않는다 — 저장된 다운로드 URL 은 토큰 내장이라 한 번 나가면
+ *    영구 유효하다. hqFile 이 소속을 확인한 뒤 **바이트로** 돌려준다(본사 화면 안에서만 열린다 · 2-30).
  */
 
 const { onRequest } = require("firebase-functions/https");
 const logger = require("firebase-functions/logger");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldPath } = require("firebase-admin/firestore");
+const { getStorage } = require("firebase-admin/storage");
 
 const ALLOWED_ORIGINS = new Set([
   "https://buildingdaily-app.web.app",
@@ -40,22 +45,44 @@ const ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 const MAX_LOGS = 60;      // 현장당 최근 일지 문서 수 (날짜당 1문서라 약 2개월치)
 const MAX_COMPLAINTS = 80;
 const MAX_APPROVALS = 50;
+const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const text = value => typeof value === "string" ? value : "";
 const list = value => Array.isArray(value) ? value : [];
 const isoTimestamp = value => value && typeof value.toDate === "function" ? value.toDate().toISOString() : null;
+
+// 첨부 목록 — hqFile 의 번호(idx)는 이 배열의 순서다. 목록 DTO 의 fileCount 와 같은 자를 쓴다.
+function attachList(a) {
+  const r = a.rawData || {};
+  return list(r.expPhotos || r.docPhotos);
+}
 
 function approvalDto(d) {
   const a = d.data();
   const r = a.rawData || {};
   const expense = a.type === "expense" || !!r.expTitle;
+  const notice = !expense && (a.type === "notice" || r.type === "notice");
   return {
     id: d.id, date: text(a.date), title: text(a.title),
-    kind: expense ? "expense" : "official", status: text(a.status),
+    kind: expense ? "expense" : notice ? "notice" : "official", status: text(a.status),
     vpStatus: text(a.vpStatus) || "대기", presStatus: text(a.presStatus) || "대기",
     submittedAt: isoTimestamp(a.timestamp),
-    hasBody: expense ? !!(r.expTitle || r.expNote) : !!(r.docTitle || r.docPurpose || list(r.docItems).length || list(r.docTableRows).length),
+    // 2-30 — 승인 뒤 소장이 고친 문서(승인은 유지 · 이전 판은 approvalRevisions). 처리 이력이 아니라 '고쳐졌다'는 사실만.
+    editedAfterApproval: a.editedAfterApproval === true,
+    lastEditedAt: isoTimestamp(a.lastEditedAt),
+    editCount: Number.isInteger(a.editCount) ? a.editCount : 0,
+    fileCount: attachList(a).length,
+    hasBody: expense ? !!(r.expTitle || r.expNote || typeof r.expAmount === "number")
+      : notice ? !!(r.what || r.date || list(r.agenda).length || list(r.asks).length)
+      : !!(r.docTitle || r.docPurpose || list(r.docItems).length || list(r.docTableRows).length),
     body: expense ? {
-      title: text(r.expTitle), note: text(r.expNote), photoCount: list(r.expPhotos).length,
+      title: text(r.expTitle), note: text(r.expNote), photoCount: list(r.expPhotos).length, expDate: text(r.expDate),
+      // 금액은 2-30 의 숫자 칸(expAmount)이 있을 때만 — 없으면 키를 안 둔다(모르는 금액을 0원으로 만들지 않는다)
+      ...(typeof r.expAmount === "number" && Number.isFinite(r.expAmount) ? { amount: r.expAmount } : {}),
+    } : notice ? {
+      title: text(r.title), skeleton: text(r.sk), date: text(r.date), start: text(r.start), end: text(r.end),
+      target: text(r.target), place: text(r.place), what: text(r.what),
+      agenda: list(r.agenda).slice(0, 20).map(text), asks: list(r.asks).slice(0, 20).map(text),
+      signer: text(r.signer), postDate: text(r.postDate), contact: text(r.contact),
     } : {
       title: text(r.docTitle), purpose: text(r.docPurpose), drafter: text(r.docDrafter),
       number: text(r.docNo), draftDate: text(r.docDraftDate), executeDate: text(r.docExecuteDate),
@@ -227,7 +254,7 @@ exports.hqSiteData = onRequest({ invoker: "public", timeoutSeconds: 60, memory: 
       const [collection, field, direction, limit, dto] = specs[key];
       let query = apt.collection(collection).orderBy(field, direction);
       // Stored HTML and unrelated fields are not needed even inside this read-only process.
-      query = query.select(...(key === "approvals" ? ["title", "date", "status", "vpStatus", "presStatus", "timestamp", "type", "rawData"] :
+      query = query.select(...(key === "approvals" ? ["title", "date", "status", "vpStatus", "presStatus", "timestamp", "type", "rawData", "editedAfterApproval", "lastEditedAt", "editCount"] :
         key === "logs" ? ["date", "content", "workPhotos", "inspection"] : ["date", "title", "content", "status", "memo", "photos"]));
       if (cursor) {
         const boundary = await apt.collection(collection).doc(cursor).get();
@@ -244,5 +271,75 @@ exports.hqSiteData = onRequest({ invoker: "public", timeoutSeconds: 60, memory: 
   } catch (e) {
     logger.error("hq_siteData 오류", e);
     res.status(500).json({ error: "현장 기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." });
+  }
+});
+
+// 저장된 다운로드 URL → 버킷 안 경로. ★이 현장 폴더(apartments/{aptId}/) 밖이면 null —
+//   소장이 남의 현장 파일 주소를 자기 문서에 적어 넣어도 본사 함수가 대신 열어 주지 않는다(대리 열람 방지).
+function storagePathOf(url, bucketName, aptId) {
+  let u;
+  try { u = new URL(String(url)); } catch { return null; }
+  if (u.protocol !== "https:" || u.hostname !== "firebasestorage.googleapis.com") return null;
+  const m = u.pathname.match(/^\/v0\/b\/([^/]+)\/o\/([^/]+)$/);
+  if (!m) return null;
+  let bucket, path;
+  try { bucket = decodeURIComponent(m[1]); path = decodeURIComponent(m[2]); } catch { return null; }
+  if (bucket !== bucketName) return null;
+  if (!path.startsWith(`apartments/${aptId}/`) || path.split("/").includes("..")) return null;
+  return path;
+}
+
+// ── 3) 결재 첨부 한 장 (읽기 전용) — 2-30 ──────────────
+// 주소 대신 바이트를 돌려준다(원칙 5). 같은 관문(verifyHq + 소속 확인)을 매번 지난다.
+// ★invoker 를 직접 적는다(운영 가이드 §3.6 — 새 함수는 전역 상속을 믿지 않는다).
+exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
+  cors(req, res);
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+
+  const me = await verifyHq(req, res);
+  if (!me) return;
+
+  const body = req.body || {};
+  const aptId = String(body.aptId || "");
+  const approvalId = String(body.approvalId || "");
+  const idx = Number(body.idx);
+  if (!ID_RE.test(aptId) || !ID_RE.test(approvalId) || !Number.isInteger(idx) || idx < 0 || idx > 49) {
+    return res.status(400).json({ error: "요청이 올바르지 않습니다." });
+  }
+  const NOT_FOUND = "첨부를 찾을 수 없습니다.";
+
+  try {
+    const db = getFirestore();
+    if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId))) {
+      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqFile" });
+      return res.status(403).json({ error: "열람 권한이 없는 현장입니다." });
+    }
+    const snap = await db.collection("apartments").doc(aptId).collection("approvals").doc(approvalId).get();
+    if (!snap.exists || snap.get("status") === "임시저장") return res.status(404).json({ error: NOT_FOUND });
+    const url = attachList(snap.data())[idx];
+    if (!url) return res.status(404).json({ error: NOT_FOUND });
+
+    const bucket = getStorage().bucket();
+    const path = storagePathOf(url, bucket.name, aptId);
+    if (!path) {
+      logger.warn("hq_file_foreign", { uid: me.uid, aptId, approvalId, idx });
+      return res.status(404).json({ error: NOT_FOUND });
+    }
+    const file = bucket.file(path);
+    const [meta] = await file.getMetadata();
+    const type = String(meta.contentType || "");
+    if (!/^image\//.test(type) && type !== "application/pdf") return res.status(415).json({ error: "열 수 없는 형식입니다." });
+    if (Number(meta.size) > MAX_FILE_BYTES) return res.status(413).json({ error: "파일이 너무 큽니다." });
+    const [buf] = await file.download();
+
+    logger.info("hq_file", { uid: me.uid, orgId: me.orgId, aptId, approvalId, idx, bytes: buf.length });
+    res.set("Content-Type", type);
+    res.set("Cache-Control", "private, no-store");
+    res.set("X-Content-Type-Options", "nosniff");
+    return res.status(200).send(buf);
+  } catch (e) {
+    logger.error("hq_file 오류", e);
+    return res.status(500).json({ error: "첨부를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." });
   }
 });

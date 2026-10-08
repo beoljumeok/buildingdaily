@@ -298,6 +298,15 @@ export function demoSiteData(aptId) {
             drafter: '관리소장', number: '시연-2026-10', draftDate: isoFromOffset(-4), photoCount: 2,
             items: [{ label: '대상', value: '지하 주차장 LED 등기구 12개' }],
             table: [{ name: '시연 전기업체', amount: '1,320,000원', note: 'VAT 포함', highlight: true }] } }];
+    // 2-30 — 지출품의 금액·승인 후 수정·첨부 / 공고문(관리단 회장 명의). 첫 현장에만 둔다(대기 결재 수는 요약과 같게 — 둘 다 승인).
+    if (bi === 0) approvals.push(
+        { id: 'approval-0-exp', date: isoFromOffset(-6), title: '[지출품의] 옥상 배수구 정비', kind: 'expense', status: '승인', vpStatus: '승인', presStatus: '승인',
+            editedAfterApproval: true, lastEditedAt: new Date(Date.now() - 2 * 86400000).toISOString(), editCount: 1, fileCount: 2,
+            hasBody: true, body: { title: '옥상 배수구 정비', note: '견적 2곳을 비교해 낮은 쪽으로 진행합니다.', expDate: isoFromOffset(-6), amount: 1980000, photoCount: 2 } },
+        { id: 'approval-0-notice', date: isoFromOffset(-1), title: '[공고] 관리단 정기집회 소집 공고', kind: 'notice', status: '승인', vpStatus: '승인', presStatus: '승인',
+            fileCount: 0, hasBody: true, body: { title: '관리단 정기집회 소집 공고', skeleton: 'meeting', date: isoFromOffset(21), start: '19:00', end: '', place: '3층 회의실',
+                what: '관리규약에 따라 정기집회를 소집합니다.', agenda: ['2027년도 관리비 예산 승인의 건', '관리위원 선출의 건'], asks: ['참석이 어려우면 위임장을 관리사무소에 내 주세요'],
+                signer: '관리단 회장', postDate: isoFromOffset(-1), target: '', contact: '' } });
     return { logGroups, logs, complaints: complaintRecords, approvals, paging: {} };
 }
 
