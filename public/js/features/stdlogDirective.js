@@ -34,6 +34,12 @@ const NOUN = /지시(?!\s*(?:함|했|하였|해\s?줌|드림|드렸))|당부|하
 const HONOR = new RegExp(`(?:${STEM}라\\s*(?:고|구|는)?\\s*|(?:지시|요청|요구|당부|통보|전달)\\s*)(?:하심|하셨|하셔|하시|말씀)`);
 // 받았다는 동사 — 출처 조사가 '께'여도("회장님께 지시받은") 받은 것이다
 const RECEIVED = /(?:지시|요청|요구|전달|통보|지적|공문|연락)\s*(?:을|를)?\s*받|받은\s*(?:지시|요청|요구)/;
+// 윗선이 먼저 연락해 온 것 + 그 연락에 요청·지시가 있다 (2026-10-08 실사용 신고).
+//   "회장님이 전화해서 안테나 알아보라고 해서…" 를 AI 가 "회장 전화 수신, … 검토 요청 전달" 로 다듬어
+//   명령꼴이 사라졌다. 원문 쪽 판별은 맞았고, 다듬은 줄만 놓쳤다(프롬프트는 09-11 동결이라 여기서 받는다).
+//   ★'회장님께 전화해서'(소장이 건 것)는 안 걸리게 조사를 좁혔다. '요청함'처럼 소장이 한 행위로 끝나면 뺀다.
+const INCOMING = new RegExp(`(?:${AUTH})(?:\\s*님)?\\s*(?:(?:께서|에서|이|가|으로부터|에게서|한테서)\\s*(?:전화|연락|문자)\\s*(?:해|하|주|와|오|옴|왔|수신|받)|(?:\\s*(?:전화|연락|문자)\\s*(?:수신|받|옴|왔|와서|오셔서|주셔서|하셔서)))`);
+const ASKED = /(?:지시|요청|요구|당부)(?!\s*(?:함|했|하였|드림|드렸|해\s?줌))/;
 
 /** 한 줄이 ④(위에서 내려온 지시·전달)에 해당하나 */
 export function isDirectiveLine(line) {
@@ -41,6 +47,7 @@ export function isDirectiveLine(line) {
     if (!s) return false;
     const phrases = [...s.matchAll(AUTH_PHRASE)];
     if (!phrases.length) return false;
+    if (INCOMING.test(s) && ASKED.test(s)) return true;
     if (!IMP.test(s) && !NOUN.test(s)) return false;
     if (HONOR.test(s) || RECEIVED.test(s)) return true;
     // 윗선이 한 번이라도 받는 쪽이 아닌 자리(주어·'과'·조사 없음)에 나와야 한다
