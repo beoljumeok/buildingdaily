@@ -161,9 +161,22 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) try {
     const tc = { ...T3(), merges: [[0, 0, 2, 2]] }; assert.deepEqual(plain(view.expandRange(tc, 1, 1, 1, 2)), { r0: 0, c0: 0, r1: 1, c1: 2 });
     const td = T3(); view.pasteGrid(td, 2, 2, { rows: [['p', 'q'], ['r', 's']], merges: [[0, 0, 1, 2]], fmt: { '1-1': { a: 'center' } } });
     assert.equal(td.rows.length, 4); assert.equal(td.rows[0].length, 4); assert.deepEqual(plain(td.merges), [[2, 2, 1, 2]]); assert.equal(td.rows[3][3], 's'); assert.equal(td.fmt['3-3'].a, 'center');
-    const mergedHtml = String(view.renderTableHtml({ rows: [['합계', '', '704,000'], ['<b>', 'x', '1']], merges: [[0, 0, 1, 2]], fmt: { '0-0': { a: 'center', b: true } } }));
-    assert.ok(mergedHtml.includes('colspan="2"') && mergedHtml.includes('text-align:center') && mergedHtml.includes('font-weight:bold') && mergedHtml.includes('text-align:right') && mergedHtml.includes('&lt;b&gt;'));
-    assert.equal((mergedHtml.match(/<td/g) || []).length, 5, '합쳐져 가려진 칸은 그리지 않는다');
+    // 10-09: 열 폭 — 지운 열의 폭은 왼쪽 열이 받고(나머지는 제자리), 넣은 열은 평균 폭, 합은 늘 100
+    const tw = { ...T3(), widths: [50, 30, 20] };
+    view.deleteLines(tw, 'c', 1, 1); assert.deepEqual(plain(tw.widths), [80, 20]);
+    view.deleteLines(tw, 'c', 0, 1); assert.deepEqual(plain(tw.widths), [100]);
+    view.insertLines(tw, 'c', 1); assert.deepEqual(plain(tw.widths), [50, 50]);
+    assert.deepEqual(plain(view.cleanWidths([1, 1], 3)), [33.3, 33.3, 33.3], '개수가 안 맞으면 고르게');
+    assert.ok(view.cleanWidths([999, 1], 2)[1] >= 1.9, '너무 좁은 열은 최소 폭까지');
+    // 글(TSV)로 들어온 숫자 칸은 들어올 때 한 번만 오른쪽으로 정해 저장한다
+    assert.deepEqual(plain(view.tsvTable('품목\t금액\n전등\t1,200').fmt), { '1-1': { a: 'right' } });
+    const mergedHtml = String(view.renderTableHtml({ rows: [['합계', '', '704,000'], ['<b>', 'x', '1']], merges: [[0, 0, 1, 2]], fmt: { '0-0': { a: 'center', b: true } }, widths: [50, 30, 20] }));
+    assert.ok(mergedHtml.includes('colspan="2"') && mergedHtml.includes('text-align:center') && mergedHtml.includes('font-weight:bold') && mergedHtml.includes('&lt;b&gt;'));
+    // 10-09: 정렬은 저장된 값만 — '숫자처럼 보이면 오른쪽'을 그릴 때마다 판단하면 글자를 고치거나 굵게만 해도 칸이 튄다
+    assert.ok(!mergedHtml.includes('text-align:right'), '정렬을 안 정한 숫자 칸이 저절로 오른쪽으로 가면 안 된다');
+    // 10-09: 열 폭 고정 — table-layout:fixed + 맨 위 폭 줄(결재함 sanitize 가 COL 을 벗기므로 td 로)
+    assert.ok(mergedHtml.includes('table-layout:fixed') && /<tr><td style="width:50%;[^"]*"><\/td><td style="width:30%;/.test(mergedHtml), '폭 줄이 없다');
+    assert.equal((mergedHtml.match(/<td/g) || []).length, 3 + 5, '폭 줄 3칸 + 합쳐져 가려진 칸은 그리지 않은 5칸');
     assert.equal(String(view.renderTableHtml({ rows: [['a']], merges: [[0, 0, 9, 9]] })).includes('rowspan'), false, '표 밖으로 나간 합치기는 버린다');
     pass('표 칸 합치기·나누기 · 행·열 넣고 빼기와 합친 칸 이동 · 엑셀 범위 칸 채우기 · 합친 칸 인쇄 모양');
     view.state.docBodyBlocks = [{type:'table',rows:[['가'.repeat(120001)]]}, {type:'image', src:'data:image/jpeg;base64,CC=='}]; uploads.length = 0;
@@ -193,6 +206,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) try {
     assert.equal(hqView.attachList({ rawData: hqRaw }).length, 2);
     assert.deepEqual(hqImgs.map(b => b.fileIdx), [2, 3]); assert.ok(hqImgs.every(b => !('src' in b)) && hqImgs[0].caption === '설명');
     assert.deepEqual(hqImgs.map(b => hqAll[b.fileIdx]), ['https://b/1', 'https://b/2']);
+    // 10-09: 본사 화면도 열 폭·60열까지 그대로 받는다(서버가 30열에서 자르면 표 오른쪽이 사라진다)
+    const wide = { docBodyBlocks: [{ type: 'table', rows: [Array.from({ length: 45 }, (_, i) => 'c' + i)], widths: Array(45).fill(1) }] };
+    const hqTable = JSON.parse(JSON.stringify(hqView.bodyBlocks(wide)))[0];
+    assert.equal(hqTable.rows[0].length, 45); assert.equal(hqTable.widths.length, 45);
     pass('본사 열람 — 본문 사진은 첨부 건수 제외 · 주소 미노출 · hqFile 번호 일치');
     for (const name of ['main.js', 'api/hq.js', 'utils/dom.js', 'features/approvals.js', 'features/documentBlocks.js', 'features/workflow.js', 'features/calendar.js', 'features/docs.js', 'features/expenses.js', 'features/today.js', 'features/hq.js', 'features/auth.js', 'features/dashboard.js']) {
         const parsed = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: read('public/js/' + name), encoding: 'utf8' });

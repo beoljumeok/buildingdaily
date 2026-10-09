@@ -21,7 +21,7 @@ const REPEAT = 5;                      // 탭 전환은 흔들려서 여러 번 
 
 const TABS = {
     tabToday: '오늘 적기', tab2: '업무 기록', tab3: '기록 모아보기', tabMaint: '보수 이력',
-    tabSafety: '법정 점검', tab1: '캘린더', tab6: '결재함', tab4: '공문 작성', tab8: '지출 결재',
+    tabSafety: '법정 점검', tab1: '캘린더', tab6: '결재함', tab4: '기안 작성', tab8: '지출 결재',
     tab5: '회의록 작성', tab7: '회의록 조회', tabMonthly: '월별 보고서', tabDash: '현황판',
     tabStdLog: '표준 관리일지', tabLegal: '분쟁 도우미',
 };

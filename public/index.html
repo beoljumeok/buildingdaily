@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>건물데일리 – 집합건물 관리소장 업무일지·민원·전자결재</title>
-    <meta name="description" content="집합건물·꼬마빌딩 관리소장을 위한 업무 도구. 말하듯 적으면 업무일지와 민원이 자동으로 정리되고, 공문 기안·전자결재·회의록까지 한 화면에서 처리합니다.">
+    <meta name="description" content="집합건물·꼬마빌딩 관리소장을 위한 업무 도구. 말하듯 적으면 업무일지와 민원이 자동으로 정리되고, 기안·전자결재·회의록까지 한 화면에서 처리합니다.">
 
     <!-- 앱이 buildingdaily-app.web.app 으로도 열려서, 검색엔진에 대표 주소를 못박는다 -->
     <link rel="canonical" href="https://buildingdaily.co.kr/">
@@ -14,7 +14,7 @@
     <meta property="og:site_name" content="건물데일리">
     <meta property="og:locale" content="ko_KR">
     <meta property="og:title" content="건물데일리 – 관리사무소의 모든 업무를 한 화면에">
-    <meta property="og:description" content="업무일지·민원·공문 기안·전자결재. 집합건물 관리소장을 위한 업무 도구.">
+    <meta property="og:description" content="업무일지·민원·기안·전자결재. 집합건물 관리소장을 위한 업무 도구.">
     <meta property="og:url" content="https://buildingdaily.co.kr/">
     <meta property="og:image" content="https://buildingdaily.co.kr/og.png">
     <meta property="og:image:width" content="1200">
@@ -109,7 +109,7 @@
                     <div class="brand-badges">
                         <div class="brand-badge"><div class="brand-badge-dot"></div>실시간 민원</div>
                         <div class="brand-badge"><div class="brand-badge-dot"></div>전자결재</div>
-                        <div class="brand-badge"><div class="brand-badge-dot"></div>AI 공문</div>
+                        <div class="brand-badge"><div class="brand-badge-dot"></div>AI 기안</div>
                         <div class="brand-badge"><div class="brand-badge-dot"></div>시설관리</div>
                     </div>
                 </div>
@@ -1088,11 +1088,11 @@
                 </div>
             </div>
 
-            <!-- Tab 4: 공문 기안 -->
+            <!-- Tab 4: 기안 -->
             <div id="tab4" class="tab-pane admin-only">
                 <div class="hub-tabs docs-hub">
                     <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함 <span class="hub-badge"></span></div>
-                    <div class="hub-tab on">공문 작성</div>
+                    <div class="hub-tab on">기안 작성</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab8">지출 결재</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab5">회의록</div>
                     <div class="hub-tab" data-action="changeTab" data-tab="tab7">회의록 조회</div>
@@ -1134,21 +1134,20 @@
                              제목줄 오른쪽 끝에 파란 버튼으로 있으면 무엇을 다듬는지 연결이 끊긴다 —
                              입력칸 바로 아래에 조용한 글자 링크로 둔다. 'AI 단일 문장'은 무슨 말인지
                              알 수 없어 뺐다. -->
-                        <div class="df-sec-hd">공문 내용</div>
-                        <textarea id="docPurpose" rows="4" placeholder="작업 내용을 평소 말로 적으면 공문 문장으로 바뀝니다"></textarea>
+                        <div class="df-sec-hd">기안 내용</div>
+                        <textarea id="docPurpose" rows="4" placeholder="작업 내용을 평소 말로 적으면 기안 문장으로 바뀝니다"></textarea>
                         <button type="button" class="df-ai" data-action="aiRefineDoc" data-target="docPurpose">AI로 다듬기</button>
                     </div>
 
-                    <!-- 본문 표·사진(2026-10-09) — 공문 내용 다음, '-아래-' 항목 앞에 들어간다. 편집은 documentBlocks.js.
+                    <!-- 본문 표·사진(2026-10-09) — 기안용지에서는 '-아래-' 항목(과 품목표) 다음에 들어간다(사용자 지시 10-09). 편집은 documentBlocks.js.
                          붙여넣기 칸·파일 입력은 여기(정적)에 둔다 — main.js 의 끌어다 놓기 연결이 부팅 때 한 번만 돈다. -->
                     <div class="df-sec">
-                        <div class="df-sec-hd">본문 표·사진 <span class="df-hint">· 공문 내용 다음, '아래' 항목 앞에 들어갑니다</span></div>
+                        <div class="df-sec-hd">본문 표·사진 <span class="df-hint">· '아래' 항목 다음에 들어갑니다</span></div>
                         <div id="docBodyDrop" class="df-dropzone wf-paste-zone" tabindex="0" role="region" aria-label="표·사진 붙여넣기 칸" data-block-paste data-dropzone-for="docBodyImageInput">
                             <p class="wf-paste-lead"><span class="wf-mouse">엑셀 표나 사진을 복사한 뒤, 여기를 누르고 <b>Ctrl+V</b></span><span class="wf-touch">표나 사진을 복사한 뒤 <b>붙여넣기</b>를 누르세요</span></p>
                             <div class="df-dropzone-row">
                                 <button type="button" class="wf-paste-button" data-action="blockEdit" data-op="paste">붙여넣기</button>
                                 <label for="docBodyImageInput" class="wl-photo-add" style="margin:0;">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
                                     사진 추가
                                 </label>
                                 <button type="button" class="wl-photo-add" data-action="blockEdit" data-op="table">표 추가</button>
@@ -1240,7 +1239,7 @@
             <div id="tab8" class="tab-pane admin-only">
                 <div class="hub-tabs docs-hub">
                     <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함 <span class="hub-badge"></span></div>
-                    <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">공문 작성</div>
+                    <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">기안 작성</div>
                     <div class="hub-tab on">지출 결재</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab5">회의록</div>
                     <div class="hub-tab" data-action="changeTab" data-tab="tab7">회의록 조회</div>
@@ -1269,7 +1268,6 @@
                             <div class="df-dropzone-row">
                                 <button type="button" class="wf-paste-button" data-action="pasteExpImage">붙여넣기</button>
                                 <label for="expPhotoInput" class="wl-photo-add" style="margin:0;">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
                                     파일에서 고르기
                                 </label>
                             </div>
@@ -1311,7 +1309,7 @@
             <div id="tab5" class="tab-pane admin-only">
                 <div class="hub-tabs docs-hub">
                     <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함 <span class="hub-badge"></span></div>
-                    <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">공문 작성</div>
+                    <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">기안 작성</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab8">지출 결재</div>
                     <div class="hub-tab on">회의록</div>
                     <div class="hub-tab" data-action="changeTab" data-tab="tab7">회의록 조회</div>
@@ -1464,7 +1462,7 @@
             <div id="tab6" class="tab-pane">
                 <div class="hub-tabs docs-hub">
                     <div class="hub-tab on">결재함 <span class="hub-badge" id="hubApprovalBadge"></span></div>
-                    <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">공문 작성</div>
+                    <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">기안 작성</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab8">지출 결재</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab5">회의록</div>
                     <div class="hub-tab" data-action="changeTab" data-tab="tab7">회의록 조회</div>
@@ -1513,7 +1511,7 @@
                             </div>
                             <div class="appr-type-filter">
                                 <button type="button" class="appr-type-chip active" data-action="setApprovalTypeFilter" data-type="all">전체</button>
-                                <button type="button" class="appr-type-chip" data-action="setApprovalTypeFilter" data-type="official">공문</button>
+                                <button type="button" class="appr-type-chip" data-action="setApprovalTypeFilter" data-type="official">기안</button>
                                 <button type="button" class="appr-type-chip" data-action="setApprovalTypeFilter" data-type="expense">지출</button>
                             </div>
                             <div class="record-complaint-tabs" style="padding:0 0 14px;">
@@ -1556,7 +1554,7 @@
             <div id="tab7" class="tab-pane">
                 <div class="hub-tabs docs-hub">
                     <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함 <span class="hub-badge"></span></div>
-                    <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">공문 작성</div>
+                    <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">기안 작성</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab8">지출 결재</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab5">회의록</div>
                     <div class="hub-tab on">회의록 조회</div>
@@ -1626,7 +1624,7 @@
             <div id="tabMonthly" class="tab-pane admin-only">
                 <div class="hub-tabs docs-hub">
                     <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함 <span class="hub-badge"></span></div>
-                    <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">공문 작성</div>
+                    <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">기안 작성</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab8">지출 결재</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab5">회의록</div>
                     <div class="hub-tab" data-action="changeTab" data-tab="tab7">회의록 조회</div>

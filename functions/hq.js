@@ -60,15 +60,16 @@ function attachList(a) {
 //   hqFile 번호만 첨부 뒤에 잇는다(fileIdx). 주소는 내보내지 않는다 — 바이트는 hqFile 로만.
 //   ★bodyImages 와 bodyBlocks 의 사진 순서가 같아야 번호가 맞는다 — 둘 다 같은 걸러내기를 쓴다.
 const isBodyImage = b => b?.type === "image" && typeof b.src === "string";
-// 표의 합친 칸·정렬·굵게 — 모양만 넘긴다(화면이 documentBlocks.js 의 같은 검사를 한 번 더 거친다)
-const tableShape = b => ({ merges: list(b.merges).slice(0, 2000).filter(m => Array.isArray(m) && m.length === 4 && m.every(Number.isInteger)),
+// 표의 합친 칸·정렬·굵게·열 폭 — 모양만 넘긴다(화면이 documentBlocks.js 의 같은 검사를 한 번 더 거친다)
+//   ★열 수 60 은 documentBlocks.js LIMIT_COLS 와 한 쌍 — 여기만 작으면 본사 화면에서 표 오른쪽이 잘린다.
+const tableShape = b => ({ widths: list(b.widths).slice(0, 60).map(Number).filter(Number.isFinite), merges: list(b.merges).slice(0, 2000).filter(m => Array.isArray(m) && m.length === 4 && m.every(Number.isInteger)),
   fmt: Object.fromEntries(Object.entries(b.fmt && typeof b.fmt === "object" ? b.fmt : {}).slice(0, 5000).map(([k, v]) => [String(k).slice(0, 9), { ...(["left", "center", "right"].includes(v?.a) ? { a: v.a } : {}), ...(v?.b === true ? { b: true } : {}) }])) });
 const bodyImages = r => list(r.docBodyBlocks).slice(0, 30).filter(isBodyImage).map(b => b.src);
 function bodyBlocks(r) {
   const at = attachList({ rawData: r }).length;
   let k = 0;
   return list(r.docBodyBlocks).slice(0, 30).flatMap(b => b?.type === "text" ? [{ type: "text", text: text(b.text).slice(0, 20000) }]
-    : b?.type === "table" ? [{ type: "table", rows: list(b.rows).slice(0, 150).map(row => list(row).slice(0, 30).map(c => text(c).slice(0, 4000))), ...tableShape(b) }]
+    : b?.type === "table" ? [{ type: "table", rows: list(b.rows).slice(0, 150).map(row => list(row).slice(0, 60).map(c => text(c).slice(0, 4000))), ...tableShape(b) }]
     : isBodyImage(b) ? [{ type: "image", caption: text(b.caption).slice(0, 500), fileIdx: at + k++ }] : []);
 }
 

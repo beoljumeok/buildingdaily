@@ -232,8 +232,9 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
 function plainBlocks(value) {
     return (Array.isArray(value) ? value : []).slice(0, 30).flatMap(b => {
         if (b?.type === 'text') return [{ type: 'text', text: String(b.text || '').slice(0, 20000) }];
-        if (b?.type === 'table' && Array.isArray(b.rows)) return [{ type: 'table', rows: b.rows.slice(0, 150).filter(Array.isArray).map(r => r.slice(0, 30).map(c => String(c || '').slice(0, 4000))),
-            // 합친 칸·정렬·굵게 — 모양만(화면이 같은 검사를 다시 거친다)
+        if (b?.type === 'table' && Array.isArray(b.rows)) return [{ type: 'table', rows: b.rows.slice(0, 150).filter(Array.isArray).map(r => r.slice(0, 60).map(c => String(c || '').slice(0, 4000))),
+            // 합친 칸·정렬·굵게·열 폭 — 모양만(화면이 같은 검사를 다시 거친다). 60열은 documentBlocks.js LIMIT_COLS 와 한 쌍
+            widths: (Array.isArray(b.widths) ? b.widths : []).slice(0, 60).map(Number).filter(Number.isFinite),
             merges: (Array.isArray(b.merges) ? b.merges : []).slice(0, 2000).filter(m => Array.isArray(m) && m.length === 4 && m.every(Number.isInteger)),
             fmt: Object.fromEntries(Object.entries(b.fmt && typeof b.fmt === 'object' ? b.fmt : {}).slice(0, 5000).map(([k, v]) => [String(k).slice(0, 9), { ...(['left', 'center', 'right'].includes(v?.a) ? { a: v.a } : {}), ...(v?.b === true ? { b: true } : {}) }])) }];
         // 본문 사진은 주소를 내보내지 않는다(이 경로는 순수 텍스트만) — 자리와 설명만

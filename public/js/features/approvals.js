@@ -107,7 +107,7 @@ function loadApprovals() {
 
             const isExpense = !!(data.rawData && data.rawData.expTitle) || data.type === 'expense';
             const kind = isExpense ? 'expense' : 'official';
-            const kindLabel = isExpense ? '지출' : '공문';
+            const kindLabel = isExpense ? '지출' : '기안';
 
             if (data.status === '임시저장') {
                 if (state.currentUserRole === 'manager') {

@@ -90,8 +90,16 @@
 @media (pointer:coarse) { .dbe-pick { display:inline-flex; align-items:center; } }   /* 손가락은 Shift 가 없다 — 켜고 칸을 차례로 누르면 범위 */
 /* 표 — 문서에 찍히는 모양 그대로 칸에 바로 적는다 */
 .dbe-table-scroll { max-width:100%; overflow-x:auto; }
-.dbe-table { width:100%; border-collapse:collapse; background:#fff; }
-.dbe-table td { height:40px; min-width:56px; padding:7px 9px; border:1px solid #6B7280; font-size:16px; line-height:1.55; color:var(--text-main); vertical-align:middle; white-space:pre-wrap; overflow-wrap:anywhere; outline:none; cursor:text; }
+/* 열 폭은 저장된 값(colgroup)으로 고정 — 글자를 굵게 해도 칸이 안 움직인다. 위 20px 은 폭 눈금 자리 */
+.dbe-grid { position:relative; padding-top:20px; }
+.dbe-ruler { position:absolute; inset:0; pointer-events:none; }
+.dbe-grip { position:absolute; top:0; bottom:0; width:0; touch-action:none; outline:none; }
+.dbe-grip::before { content:''; position:absolute; top:1px; left:-9px; width:18px; height:17px; pointer-events:auto; cursor:col-resize; border-radius:4px; background:linear-gradient(#94A3B8,#94A3B8) center/4px 13px no-repeat; }
+.dbe-grip::after { content:''; position:absolute; top:20px; bottom:0; left:-1px; width:2px; background:var(--primary); opacity:0; pointer-events:none; }
+.dbe-grip:focus-visible::before { box-shadow:0 0 0 2px var(--primary); }
+.dbe-grip:hover::after,.dbe-grip:focus-visible::after,.dbe-grip.on::after { opacity:1; }
+.dbe-table { width:100%; table-layout:fixed; border-collapse:collapse; background:#fff; }
+.dbe-table td { height:40px; padding:7px 9px; border:1px solid #6B7280; font-size:16px; line-height:1.55; color:var(--text-main); vertical-align:middle; white-space:pre-wrap; overflow-wrap:anywhere; outline:none; cursor:text; }
 .dbe-table td:focus { box-shadow:inset 0 0 0 2px var(--primary); }
 .dbe-table td.sel { background:#DBEAFE; }
 .dbe-table.dragging,.dbe-table.dragging td { user-select:none; cursor:cell; }
@@ -158,3 +166,9 @@ button.viewer-close { border:0; background:none; padding:0 10px; font:inherit; f
 #todayFeed .wf-msg .wf-meta { display:block; font-size:14px; line-height:1.5; font-weight:400; }
 #todayFeed .tdy-r-done,#todayFeed .tdy-r-drop { min-height:36px; margin:0; font-size:13px; font-weight:500; padding:0 12px; }
 #todayFeed .tdy-sec > button[data-action=workflowAction]:not(.wf-msg) { font-size:14px; padding:8px 0 0; }
+/* 기안 미리보기 = A4 한 장(2026-10-09). 여백 10mm 는 print.js printDoc 의 @page margin 과 한 쌍 — 글줄이 인쇄와 같은 폭(190mm)에서 꺾여야
+   쪽 경계(print.js markPageBreaks)가 맞는다. 종이(area)에 거는 스타일이라 innerHTML(상신·인쇄되는 문서)에는 안 들어간다. */
+#docPreviewArea { padding:10mm; box-sizing:border-box; background:#fff; box-shadow:inset 0 0 0 1px #E5E7EB; }
+.doc-page-break { position:absolute; left:0; right:0; height:0; border-top:2px dashed #3B82F6; pointer-events:none; z-index:1; }
+/* 쪽 번호는 종이 오른쪽 여백(10mm + 본문 안쪽 30px)에 들어갈 만큼만 — 길게 쓰면 표 끝 칸(금액)을 가린다(10-09 캡처) */
+.doc-page-break span { position:absolute; right:2px; top:-9px; padding:0 4px; border-radius:4px; background:#2563EB; color:#fff; font-size:11px; font-weight:700; line-height:17px; white-space:nowrap; }

@@ -198,7 +198,7 @@ function openForcedPwChange() {
             ${pwField('pwNew2', '새 비밀번호 다시 입력')}
             <!-- 이름 — 공문 기안자란에 들어간다. 여기서 한 번 받아 두면 소장이 공문마다 안 쳐도 된다.
                  선택값이다: 비워도 진행된다(안 받는다고 계정을 못 쓰게 만들 이유가 없다). -->
-            <input type="text" id="pwName" placeholder="이름 (공문 기안자란에 들어갑니다 · 선택)"
+            <input type="text" id="pwName" placeholder="이름 (기안자란에 들어갑니다 · 선택)"
                    autocomplete="name" maxlength="40"
                    style="width:100%; box-sizing:border-box; height:46px; padding:0 14px; margin-top:2px;
                           border:1.5px solid var(--line-input); border-radius: var(--ds-radius-input);

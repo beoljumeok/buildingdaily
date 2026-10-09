@@ -433,7 +433,7 @@ Object.entries(LIVE_PREVIEW).forEach(([tabId, render]) => {
 // innerHTML은 원본 그대로 → 상신·printDoc(인쇄/PDF)에 영향 없음.
 // ponytail: 페이지 폭 794px(A4 96dpi 근사) 가정. 서식이 크게 바뀌면 이 값만 조정.
 const PREVIEW_PAGE_W = 794;
-function initPreviewScaler(contentId, scalerId) {
+function initPreviewScaler(contentId, scalerId, afterFit) {
     const doc = document.getElementById(contentId);
     const scaler = document.getElementById(scalerId);
     if (!doc || !scaler) return;
@@ -446,6 +446,8 @@ function initPreviewScaler(contentId, scalerId) {
         const scale = Math.min(1, avail / PREVIEW_PAGE_W);
         doc.style.transform = 'scale(' + scale + ')';
         scaler.style.height = (doc.offsetHeight * scale) + 'px';
+        // 쪽 경계(기안)는 종이를 늘릴 수 있다 — 다 그은 뒤 높이를 다시 맞춘다(비동기: 인쇄 문서를 따로 그려서 잰다)
+        afterFit?.(doc, scaler, scale)?.then(() => { scaler.style.height = (doc.offsetHeight * scale) + 'px'; }, e => console.error('쪽 경계', e));
     };
     new MutationObserver(() => {
         fit();
@@ -457,7 +459,7 @@ function initPreviewScaler(contentId, scalerId) {
     // 태운다 — 그래서 이 resize 리스너만으로 충분하다. (2026-08-20 확인)
     window.addEventListener('resize', fit);
 }
-initPreviewScaler('docPreviewArea', 'docPreviewScaler');
+initPreviewScaler('docPreviewArea', 'docPreviewScaler', prt.markPageBreaks);   // 기안만 쪽 경계(A4)를 긋는다
 initPreviewScaler('expPreviewArea', 'expPreviewScaler');
 initPreviewScaler('meetPreviewArea', 'meetPreviewScaler');
 

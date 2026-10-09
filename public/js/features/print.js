@@ -9,10 +9,8 @@ import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorag
 // ============================================
 // 인쇄
 // ============================================
-function printDoc(areaId) {
-    const content = document.getElementById(areaId).innerHTML;
-    const printWindow = window.open('', '_blank');
-    printWindow.document.write(`
+// 인쇄 창 문서 — printDoc 과 미리보기 쪽 재기(markPageBreaks)가 같은 문서를 쓴다(한쪽만 고치면 쪽 경계가 어긋난다)
+const printHtml = content => `
         <!DOCTYPE html>
         <html>
         <head>
@@ -29,11 +27,91 @@ function printDoc(areaId) {
         </head>
         <body>${content}</body>
         </html>
-    `);
+    `;
+function printDoc(areaId) {
+    const content = document.getElementById(areaId).innerHTML;
+    const printWindow = window.open('', '_blank');
+    printWindow.document.write(printHtml(content));
     printWindow.document.close();
     printWindow.onload = function() {
         printWindow.print();
     };
+}
+
+// 미리보기에 쪽 경계를 긋는다(기안 — 2026-10-09 사용자 요청 "A4를 넘으면 구분선이든 2페이지든").
+//   ★printDoc 의 @page(A4, 여백 10mm)와 한 쌍이다. 한 쪽 = 190mm × 277mm.
+//   쪽 나누기를 흉내 내지 않고 크롬에게 시킨다: 인쇄 창과 같은 문서를 화면 밖 iframe 의 다단(칸 하나 = 190×277mm)에 붙이면
+//   인쇄와 같은 조각내기 엔진이 칸을 나눈다 — 각 글줄·표 줄·사진이 몇 번째 칸에 떨어졌는지가 곧 몇 쪽인지다.
+//   (10-09: 규칙을 흉내 냈더니 쪽마다 한 줄씩 틀렸다 — 앱의 글자 크게(zoom) 때문에 행 높이가 소수점만큼 다르고,
+//    46mm 맺음 자리가 쪽 끝에 걸리면 크롬이 마지막 줄을 넘기기도 하고 안 넘기기도 했다. 표 3~90줄 PDF 와 대조해 맞춘 방식이 이것)
+//   선은 종이(area) 밖 scaler 에 그린다 — area 의 innerHTML 은 그대로 상신·인쇄되므로 거기 넣으면 문서에 찍힌다.
+// ponytail: 미리보기를 다시 그릴 때마다(입력 멈춘 뒤 600ms) 문서 전체를 iframe 에 한 번 더 그린다. 사진이 많아 느려지면
+//   area.innerHTML 이 같을 때 iframe 결과(units)를 재사용하면 된다(미리보기 좌표는 사진이 늦게 뜨면 바뀌므로 그쪽은 매번 잰다).
+const MM = 96 / 25.4, PAGE_W = 190 * MM, PAGE_H = 277 * MM, PAPER_PAD = 10 * MM;
+let probe = null, probeSeq = 0;
+// 쪽을 가르는 단위 — 글줄(글자 마디의 줄 상자)·표 줄·사진. 인쇄용 문서와 미리보기 종이에서 같은 순서로 나온다.
+//   맺음(첨부서류·발신명의)은 종이 바닥에 붙은 absolute 라 '어느 쪽에 있나'에만 쓰고 선 위치에는 안 쓴다.
+function atoms(root) {
+    const d = root.ownerDocument, view = d.defaultView, range = d.createRange(), out = [];
+    const walker = d.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    for (let n; (n = walker.nextNode());) {
+        let rects;
+        if (n.nodeType === 3) { if (!n.data.trim()) continue; range.selectNodeContents(n); rects = range.getClientRects(); }
+        else if (n.tagName === 'TR' || n.tagName === 'IMG') rects = n.getClientRects();
+        else continue;
+        let abs = false;
+        for (let e = n.parentElement; e && e !== root; e = e.parentElement) if (view.getComputedStyle(e).position === 'absolute') { abs = true; break; }
+        out.push({ rects: [...rects], abs });
+    }
+    return out;
+}
+export async function markPageBreaks(area, scaler, scale) {
+    const seq = ++probeSeq;
+    // 다 잰 뒤에 한 번에 바꾼다 — 먼저 지우면 입력할 때마다 선과 종이 높이가 깜빡인다
+    const paint = ys => {
+        scaler.querySelectorAll('.doc-page-break').forEach(el => el.remove());
+        area.style.minHeight = ys.length ? (ys[ys.length - 1] + PAGE_H + PAPER_PAD) + 'px' : '';   // 마지막 쪽도 한 장 높이까지 — '2쪽이 생겼다'가 보이게
+        scaler.style.position = 'relative';
+        ys.forEach((y, n) => {
+            const line = document.createElement('div'), label = document.createElement('span');
+            line.className = 'doc-page-break';
+            line.style.top = (y * scale) + 'px';
+            label.textContent = `${n + 2}쪽`;   // 선 아래가 몇 쪽인지
+            line.appendChild(label); scaler.appendChild(line);
+        });
+    };
+    if (!area.querySelector('table')) return paint([]);   // 아직 안내문만 있을 때
+    if (!probe) {
+        probe = document.createElement('iframe');
+        probe.setAttribute('sandbox', 'allow-same-origin');   // 그리기만 — 스크립트는 못 돈다
+        probe.setAttribute('aria-hidden', 'true'); probe.tabIndex = -1;
+        probe.style.cssText = 'position:fixed; left:-10000px; top:0; width:190mm; height:277mm; border:0; visibility:hidden;';
+        document.body.appendChild(probe);
+    }
+    // 화면에서는 인쇄 창의 body 여백 0 이 안 걸린다 — 같은 조건이 되게 덧붙인다. 다단 안에서는 '쪽 나눔'이 '칸 나눔'이다.
+    const content = area.innerHTML.replaceAll('page-break-before: always', 'break-before: column');
+    await new Promise(resolve => {
+        probe.onload = resolve;
+        probe.srcdoc = printHtml(`<div id="pages" style="width:190mm; height:277mm; column-width:190mm; column-gap:0; column-fill:auto;">${content}</div>`).replace('</head>', '<style>body{margin:0}</style></head>');
+    });
+    if (seq !== probeSeq || !area.isConnected) return;   // 그 사이 다시 그려졌으면 새 호출이 긋는다
+    const pages = probe.contentDocument?.getElementById('pages');
+    if (!pages) return;
+    const left0 = pages.getBoundingClientRect().left, pageOf = r => Math.max(0, Math.floor((r.left - left0 + 1) / PAGE_W));
+    const p = atoms(pages), a = atoms(area);
+    const units = p.flatMap((t, i) => t.rects.map((r, j) => ({ i, j, abs: t.abs, page: pageOf(r) })));
+    const last = units.reduce((m, u) => Math.max(m, u.page), 0);
+    // 인쇄 쪽 → 미리보기 위치: 같은 번째 단위의 미리보기 좌표(화면 좌표 ÷ 축소 × 글자 크게)
+    const ar = area.getBoundingClientRect(), k = ar.width / area.offsetWidth || scale;
+    const yOf = (u, edge) => { const rs = a[u.i]?.rects || [], r = rs[Math.min(u.j, rs.length - 1)]; return r ? (r[edge] - ar.top) / k : null; };
+    const ys = [];
+    for (let pg = 1; pg <= last; pg++) {
+        // 새 쪽 첫 단위의 위 — 없으면(맺음 자리만 넘어간 쪽) 앞 쪽 마지막 단위의 아래
+        const first = units.find(u => u.page === pg && !u.abs), prev = units.filter(u => u.page === pg - 1 && !u.abs).pop();
+        const y = first ? yOf(first, 'top') : prev ? yOf(prev, 'bottom') : null;
+        if (y != null) ys.push(y);
+    }
+    paint(ys);
 }
 
 export { printDoc };

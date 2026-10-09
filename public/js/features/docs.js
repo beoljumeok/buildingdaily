@@ -463,13 +463,13 @@ function generateHWPDoc() {
                    ★맺음 위치를 다시 옮기면 이 숫자도 반드시 같이 옮길 것(§9 — 한 쌍으로 움직이는 값). -->
             <div style="padding: 20px 30px 46mm 30px; line-height: 1.8; font-size: 15px;">
                 <div>${purpose}</div>
-                ${renderDocumentBlocks()}
                 <div style="margin-top: 26px;">
                     <div style="text-align:center; font-weight:bold; font-size: 15px; margin-bottom: 20px;">- 아 &nbsp;&nbsp;&nbsp;&nbsp; 래 -</div>
                     <div style="padding-left: 15px; text-align: left; line-height: 1.8; font-size: 15px; margin-bottom: 10px;">
                         ${bodyInfoHtml}
                     </div>
                     ${tableHtml ? `<div style="border-top: 1px solid #000; border-bottom: 1px solid #000; margin-top: 15px; margin-bottom: 0;">${tableHtml}</div>` : ''}
+                    ${renderDocumentBlocks()}
                 </div>
             </div>
             <!-- 맺음(첨부서류 + 발신명의) — 종이 아래쪽에 붙는다.
@@ -520,7 +520,7 @@ function submitDoc(action, areaId, titleId) {
     
     const title = document.getElementById(titleId).value || "제목 없음";
     const date = getTodayStr();
-    const msg = action === '임시저장' ? '작성 중인 공문을 임시저장하시겠습니까?' : '관리단 결재함으로 올리시겠습니까?';
+    const msg = action === '임시저장' ? '작성 중인 기안을 임시저장하시겠습니까?' : '관리단 결재함으로 올리시겠습니까?';
 
     uiConfirm(msg, async () => {
         showLoading('사진 업로드 중...');
@@ -616,7 +616,7 @@ async function updateApprovedDoc() {
 
 // 작성 폼 전체 초기화 (사용자 명시 클릭 시에만)
 function resetDocForm() {
-    uiConfirm('작성 중인 공문을 지울까요?<br><span style="color:var(--text-sub); font-size:13px;">결재함의 임시 저장 문서는 그대로 남습니다.</span>', () => {
+    uiConfirm('작성 중인 기안을 지울까요?<br><span style="color:var(--text-sub); font-size:13px;">결재함의 임시 저장 문서는 그대로 남습니다.</span>', () => {
         // 기본 입력 필드
         const todayStr = getTodayStr();
         document.getElementById('docDraftDate').value   = todayStr;

@@ -42,7 +42,7 @@ for (const id of ['docPreviewScaler', 'expPreviewScaler', 'meetPreviewScaler']) 
     assert.ok(idx.includes(`id="${id}"`), `index.html ${id} 누락`);
 }
 for (const pair of [["'docPreviewArea', 'docPreviewScaler'"], ["'expPreviewArea', 'expPreviewScaler'"], ["'meetPreviewArea', 'meetPreviewScaler'"]]) {
-    assert.ok(main.includes(`initPreviewScaler(${pair})`), `main.js initPreviewScaler(${pair}) 누락`);
+    assert.ok(main.includes(`initPreviewScaler(${pair})`) || main.includes(`initPreviewScaler(${pair}, `), `main.js initPreviewScaler(${pair}) 누락`);
 }
 
 // ⑥ 죽은 버튼을 가리키는 안내문이 남아 있지 않다

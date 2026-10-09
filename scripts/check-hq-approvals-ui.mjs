@@ -112,7 +112,7 @@ const TESTS = {
         return [
             ['U1 결재 4건이 목록에 있다', r.length === 4, r.map((x) => x.id)],
             ["U1 지출품의서 · 금액 '1,980,000원' · 첨부 3건", by('ap-exp').preview === '지출품의서 · 1,980,000원' && by('ap-exp').side.includes('첨부 3건'), by('ap-exp')],
-            ["U1 공문 · '승인 후 수정됨'", by('ap-doc').preview === '공문 · 승인 후 수정됨', by('ap-doc')],
+            ["U1 기안 · '승인 후 수정됨'", by('ap-doc').preview === '기안 · 승인 후 수정됨', by('ap-doc')],
             ['U1 공고문은 종류가 공고문', by('ap-notice').preview === '공고문', by('ap-notice')],
             ['U1 상태 글자: 회장 결재 대기 / 최종 승인 / 반려', by('ap-exp').side.startsWith('회장 결재 대기') && by('ap-doc').side.startsWith('최종 승인') && by('ap-rej').side.includes('반려'), r.map((x) => x.side)],
             ['U1 반려만 걸러보기', rej.join() === 'ap-rej', rej],

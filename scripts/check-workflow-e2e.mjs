@@ -198,6 +198,30 @@ async function main() {
             await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
             await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 }); await page.mouse.up();
         };
+        // 10-09: 실제 Excel 16 '방안지' 기안 양식(좁은 열 40개를 합쳐 칸을 만든 서식)의 클립보드 원문. 예전엔 30열 제한에 막혀 아무것도 안 들어갔다.
+        await check('B 엑셀 40열 방안지 양식 → 빈 열을 접어 8×8 표 · 합친 칸 10 · 가운데 정렬 · 칸 안 줄바꿈·연속 공백 유지', async () => {
+            await pasteInto(page, '#docBodyDrop', { html: readFileSync(join(FIX, 'excel-form40.html'), 'utf8') });
+            await page.waitForSelector(cell(0, 0));
+            const [t] = await blocksNow();
+            assert.equal(t.rows.length, 8); assert.equal(t.rows[0].length, 8); assert.equal(t.merges.length, 10);
+            assert.equal(t.rows[0][2], '결\n\n재'); assert.equal(t.rows[5][0], '참     조'); assert.equal(t.fmt['0-0']?.a, 'center');
+        });
+        // 10-09 사용자 지적: '굵게'를 누르면 정렬·표 위치가 마음대로 바뀐다 — 열 폭을 브라우저에 맡겨(table-layout:auto) 굵은 글자만큼 열이 다시 계산됐다
+        await check('B 굵게를 눌러도 칸 위치·폭·화면 스크롤이 그대로(열 폭 고정)', async () => {
+            const measure = () => page.evaluate(() => ({ cells: [...document.querySelectorAll('#docBodyEditor td[data-i="0"]')].map(td => { const r = td.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; }), scroll: document.querySelector('.main-content').scrollTop }));
+            // 재현됐던 표(엑셀 4열 · 글자가 칸을 채운다)로 잰다 — 넓은 칸에 짧은 글자만 있으면 고정을 빼도 안 흔들려 검사가 헛돈다(머테이션으로 확인)
+            await page.click('#docBodyEditor button[data-op="remove"][data-i="0"]');
+            await pasteInto(page, '#docBodyDrop', excel);
+            await page.waitForSelector(cell(0, 0));
+            await page.locator(cell(2, 3)).scrollIntoViewIfNeeded();
+            await dragCells(cell(1, 0), cell(2, 3));
+            const before = await measure();
+            await page.click('#docBodyEditor button[data-op="bold"][data-i="0"]');
+            assert.ok((await blocksNow())[0].fmt['2-1']?.b, '굵게가 안 걸렸다');
+            assert.deepEqual(await measure(), before);
+            await page.click('#docBodyEditor button[data-op="remove"][data-i="0"]');
+            assert.equal((await blocksNow()).length, 0);
+        });
         await check('B 엑셀 일반 복사(표+그림 동시) 붙여넣기 → 그림이 아니라 바로 고칠 수 있는 표', async () => {
             await pasteInto(page, '#docBodyDrop', excel);
             await page.waitForSelector(cell(0, 0));
@@ -262,10 +286,11 @@ async function main() {
             const types = (await blocksNow()).map(b => b.type + ':' + (b.size || ''));
             assert.deepEqual(types, ['text:', 'table:', 'image:medium']);
         });
-        await check('B 오른쪽 미리보기 — 표(합친 칸 포함)·사진·설명이 본문 안(아래 항목 앞)에 바로 반영', async () => {
+        // 10-09 사용자 지시: 표·사진은 무조건 기안 내용 아래 — '- 아 래 -' 항목 다음에 들어간다(예전엔 그 앞이었다)
+        await check('B 오른쪽 미리보기 — 표(합친 칸 포함)·사진·설명이 \'아래\' 항목 다음에 바로 반영', async () => {
             await page.waitForTimeout(900);
             const info = await page.evaluate(() => { const a = document.getElementById('docPreviewArea'), h = a.innerHTML;
-                return { table: h.includes('소방 수신반 점검'), merged: !!a.querySelector('td[colspan="3"]'), img: !!a.querySelector('img[src^="data:image"]'), cap: h.includes('교체 대상 배수펌프'), order: h.indexOf('소방 수신반 점검') < h.indexOf('- 아') }; });
+                return { table: h.includes('소방 수신반 점검'), merged: !!a.querySelector('td[colspan="3"]'), img: !!a.querySelector('img[src^="data:image"]'), cap: h.includes('교체 대상 배수펌프'), order: h.indexOf('- 아') > 0 && h.indexOf('- 아') < h.indexOf('소방 수신반 점검') }; });
             assert.deepEqual(info, { table: true, merged: true, img: true, cap: true, order: true });
         });
         await frame(page, '#tab4 .df-sec:has(#docBodyDrop)');

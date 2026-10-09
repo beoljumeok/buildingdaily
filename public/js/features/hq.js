@@ -41,9 +41,9 @@ const logLabel = s => s.hasSummary === false ? '집계 없음' : writtenToday(s)
 const empty = msg => html`<div class="hqm-empty" role="status">${msg}</div>`;
 const options = (items, selected) => items.map(([value, label]) => html`<option value="${value}" ${html.raw(value === selected ? 'selected' : '')}>${label}</option>`);
 // 2-30 — 결재 종류·금액·승인 후 수정·첨부. 첨부는 주소가 아니라 바이트(hqFile)로 받아 상세창 안에서만 그린다.
-const KIND_LABEL = { expense: '지출품의서', notice: '공고문', official: '공문' };
+const KIND_LABEL = { expense: '지출품의서', notice: '공고문', official: '기안' };
 const won = n => typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('ko-KR') + '원' : '';
-const approvalPreview = r => [KIND_LABEL[r.kind] || '공문', won(r.body?.amount), r.editedAfterApproval ? '승인 후 수정됨' : ''].filter(Boolean).join(' · ');
+const approvalPreview = r => [KIND_LABEL[r.kind] || '기안', won(r.body?.amount), r.editedAfterApproval ? '승인 후 수정됨' : ''].filter(Boolean).join(' · ');
 const editedNote = r => r.editedAfterApproval ? html`<p class="hqm-edited">승인 후 수정됨${r.lastEditedAt ? ' · ' + shortDate(kstDate(r.lastEditedAt)) : ''}${r.editCount > 1 ? ` · ${r.editCount}번` : ''} — 승인은 그대로이고, 고치기 전 내용은 현장 결재함에 남아 있습니다.</p>` : '';
 let drawerTicket = 0, drawerFiles = [];
 // 상세창을 닫거나 다른 문서를 열면 받은 첨부(blob:)를 모두 푼다 — 안 풀면 본사가 문서를 오갈수록 메모리에 쌓인다
@@ -383,7 +383,7 @@ function approvalBody(r) {
     }
     const expense = r.kind === 'expense';
     const fields = expense ? [['품의일자', shortDate(b.expDate || r.date)], ['금액', won(b.amount) || '적지 않음']] : [['기안자', b.drafter], ['문서번호', b.number], ['기안일', b.draftDate], ['시행일', b.executeDate], ['보존기간', b.retention], ['첨부', b.attachment]];
-    return html`<article class="hqm-document"><h3>${expense ? '지출품의서' : '공문'}</h3><h4>${b.title || r.title}</h4>${list(fields)}
+    return html`<article class="hqm-document"><h3>${expense ? '지출품의서' : '기안'}</h3><h4>${b.title || r.title}</h4>${list(fields)}
         <div class="hqm-raw">${b.note || b.purpose || ''}</div>${(b.blocks || []).map(block => block.type === 'text' ? html`<p class="hqm-raw">${block.text}</p>` : block.type === 'image' ? html`<div class="hqm-file" id="hqmFile${block.fileIdx}"><p class="hqm-muted">본문 사진 불러오는 중…</p></div>${block.caption ? html`<p class="hqm-muted">${block.caption}</p>` : ''}` : html`<div class="hqm-table-wrap">${renderTableHtml(block)}</div>`)}${b.items?.length ? html`<dl>${b.items.map(i => html`<dt>${i.label}</dt><dd>${i.value}${i.vatSeparate ? ' (VAT 별도)' : ''}</dd>`)}</dl>` : ''}
         ${b.table?.length ? html`<div class="hqm-table-wrap"><table><caption>비교 견적</caption><thead><tr><th>업체</th><th>금액</th><th>비고</th></tr></thead><tbody>${b.table.map(i => html`<tr><td>${i.name}${i.highlight ? ' (선택)' : ''}</td><td>${i.amount || '미기재'}</td><td>${i.note}</td></tr>`)}</tbody></table></div>` : ''}
         ${expense && !won(b.amount) ? html`<p class="hqm-muted">금액 칸이 비어 있습니다(예전 문서이거나 적지 않음). 첨부 원본에서 확인해 주세요.</p>` : ''}<p class="hqm-muted">저장된 본문 텍스트</p></article>`;
