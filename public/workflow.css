@@ -65,6 +65,9 @@
 #expPhotoPreview .photo-wrap { width:168px; height:116px; background:#fff; }
 #expPhotoPreview .photo-wrap img { width:100%; height:100%; object-fit:contain; }
 
+/* ── 공문 내용 카드 — 카드 안 간격(12px)에 df-ai 의 위 여백(6px)이 더해지지 않게 예전 간격 그대로 ── */
+.df-sec-purpose .df-ai { margin-top:-6px; }
+
 /* ── 공문 본문 표·사진 — documentBlocks.js ── */
 .dbe { display:flex; flex-direction:column; gap:14px; }
 .dbe:empty { display:none; }

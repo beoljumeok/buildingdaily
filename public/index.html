@@ -1128,12 +1128,13 @@
                         <input type="text" id="docTitle" placeholder="예: 1층 주차장 배관 누수 공사의 건">
                     </div>
 
-                    <div>
+                    <!-- 10-09: '문서 제목'과 같은 흰 카드·제목 크기로(사용자 요청) — 카드 밖 맨 입력칸이라 혼자 떠 보였다 -->
+                    <div class="df-sec df-sec-purpose">
                         <!-- AI는 이 화면의 주인공이 아니라 작성 부담을 더는 보조다(2026-08-22).
                              제목줄 오른쪽 끝에 파란 버튼으로 있으면 무엇을 다듬는지 연결이 끊긴다 —
                              입력칸 바로 아래에 조용한 글자 링크로 둔다. 'AI 단일 문장'은 무슨 말인지
                              알 수 없어 뺐다. -->
-                        <div class="df-label">공문 내용</div>
+                        <div class="df-sec-hd">공문 내용</div>
                         <textarea id="docPurpose" rows="4" placeholder="작업 내용을 평소 말로 적으면 공문 문장으로 바뀝니다"></textarea>
                         <button type="button" class="df-ai" data-action="aiRefineDoc" data-target="docPurpose">AI로 다듬기</button>
                     </div>
