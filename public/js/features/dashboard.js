@@ -138,6 +138,7 @@ function initDashboardListeners() {
             else if (diff <= 7)   ddayCls = 'soon';
 
             // 완료만 버튼, 수정·삭제는 글자 — 이 화면에서 실제로 누르는 건 '완료' 하나다
+            const evidenceBtn = html`<button type="button" class="insp-txt" data-action="workflowAction" data-op="evidence" data-id="${doc.id}">증빙${(d.evidence || []).length ? ' ' + d.evidence.length : ''}</button>`;
             const completeBtn = isCompleted
                 ? html`<button type="button" class="insp-done-btn" data-action="reopenSafetyCheck" data-id="${doc.id}">재개</button>`
                 : html`<button type="button" class="insp-done-btn" data-action="completeSafetyCheck" data-id="${doc.id}">완료</button>`;
@@ -149,7 +150,7 @@ function initDashboardListeners() {
                 <span class="insp-date">${dateKo(d.date)}</span>
                 <span class="insp-dday ${ddayCls}">${ddayText}</span>
                 <span class="insp-acts">
-                    ${completeBtn}
+                    ${completeBtn}${evidenceBtn}
                     <button type="button" class="insp-txt" data-action="editSafetyCheck" data-id="${doc.id}">수정</button>
                     <button type="button" class="insp-txt del" data-action="deleteSafetyCheck" data-id="${doc.id}">삭제</button>
                 </span>

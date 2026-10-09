@@ -1,4 +1,5 @@
 import { state } from '../store.js';
+import { checkedDocument, clipboardImageFiles, readClipboard, imageFileToJpeg } from './documentBlocks.js';
 import { db, auth, storage, aptCol, getAptName } from '../api/firebase.js';
 import { escHtml, html, nl2br, uiAlert, uiConfirm, uiToast, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, loadPdfLib } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
@@ -11,51 +12,73 @@ import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorag
 // ============================================
 state.currentExpPhotos = [];
 
-async function addExpPhotos(input) {
-    if (!input.files || input.files.length === 0) return;
-    showLoading('파일 처리 중...');
-    
-    for (let file of Array.from(input.files)) {
-        if (file.type === 'application/pdf') {
-            // PDF를 이미지로 변환
-            await loadPdfLib();          // 쓰는 순간 받는다 (workerSrc 설정 포함)
-            const arrayBuffer = await file.arrayBuffer();
-            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-            for (let i = 1; i <= pdf.numPages; i++) {
-                const page = await pdf.getPage(i);
-                const scale = 2;
-                const viewport = page.getViewport({ scale });
-                const canvas = document.createElement('canvas');
-                canvas.width = viewport.width;
-                canvas.height = viewport.height;
-                await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-                state.currentExpPhotos.push(compressImage(canvas, 200));
-            }
-        } else if (file.type.startsWith('image/')) {
-            await new Promise((resolve) => {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const img = new Image();
-                    img.onload = function() {
-                        const canvas = document.createElement('canvas');
-                        const MAX_WIDTH = 1200;
-                        let width = img.width, height = img.height;
-                        if (width > MAX_WIDTH) { height = Math.round((height * MAX_WIDTH) / width); width = MAX_WIDTH; }
-                        canvas.width = width; canvas.height = height;
-                        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-                        state.currentExpPhotos.push(compressImage(canvas, 200));
-                        resolve();
-                    };
-                    img.src = e.target.result;
-                };
-                reader.readAsDataURL(file);
-            });
-        }
+function pasteHint(message) {
+    const hint = document.getElementById('expPasteHint');
+    if (hint) hint.textContent = message;
+}
+
+// 10-09 실측(Excel 16 + Edge): 엑셀 일반 복사(Ctrl+C)는 그림(PNG)을 같이 준다 → 그대로 붙는다.
+//   ★'그림으로 복사'의 기본 형식(그림·EMF)은 브라우저가 아무것도 받지 못한다. 안내를 Ctrl+C 로 하는 이유.
+const NO_IMAGE = "복사된 그림을 받지 못했습니다. 엑셀에서 범위를 선택해 Ctrl+C로 복사한 뒤 다시 붙여넣어 주세요. ('그림으로 복사'는 쓰지 않아도 됩니다.)";
+
+export async function pasteExpImage() {
+    try {
+        const { files } = await readClipboard();
+        if (!files.length) throw new Error(NO_IMAGE);
+        await addExpPhotos({files, value: ''});
+    } catch (error) {
+        pasteHint(error.name === 'NotAllowedError' ? '이 칸을 누른 뒤 Ctrl+V로 붙여넣어 주세요.' : error.message);
+        document.getElementById('expDropZone')?.focus();
     }
-    
-    input.value = '';
-    hideLoading();
-    renderExpPhotos();
+}
+
+export function initExpenseClipboard() {
+    document.getElementById('tab8')?.addEventListener('paste', event => {
+        // ★글자 칸(제목·비고)에서는 손대지 않는다 — 엑셀 칸을 복사해 제목에 붙이면 클립보드에 그림도 같이 있어서,
+        //   가로채면 글자 대신 그림이 첨부된다(10-09 실측: 일반 복사에 PNG 포함).
+        const zone = event.target.closest('#expDropZone');
+        if (!zone && event.target.closest('input, textarea, select, [contenteditable]')) return;
+        const files = clipboardImageFiles(event.clipboardData?.items);
+        if (files.length) {
+            event.preventDefault();
+            void addExpPhotos({files, value: ''});
+        } else if (zone) {
+            event.preventDefault();
+            pasteHint(NO_IMAGE);
+        }
+    });
+}
+
+async function addExpPhotos(input) {
+    if (!input.files?.length) return;
+    showLoading('이미지 처리 중...');
+    const before = state.currentExpPhotos.length;
+    try {
+        for (const file of Array.from(input.files)) {
+            if (file.size > 20 * 1024 * 1024) throw new Error('파일은 한 장당 20MB 이하로 넣어 주세요.');
+            if (file.type === 'application/pdf') {
+                await loadPdfLib();
+                const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    const page = await pdf.getPage(i), viewport = page.getViewport({scale:2});
+                    const canvas = document.createElement('canvas');
+                    canvas.width = viewport.width; canvas.height = viewport.height;
+                    await page.render({canvasContext:canvas.getContext('2d'), viewport}).promise;
+                    state.currentExpPhotos.push(compressImage(canvas, 200));
+                }
+            } else if (file.type.startsWith('image/')) {
+                // 흰 바탕을 깔고 JPEG 로 — 투명 PNG 가 검게 찍히지 않게(documentBlocks.js 공용)
+                state.currentExpPhotos.push(await imageFileToJpeg(file));
+            } else throw new Error('그림(PNG·JPG) 또는 PDF만 첨부할 수 있습니다.');
+        }
+        pasteHint(`그림 ${state.currentExpPhotos.length - before}장을 넣었습니다. 오른쪽 미리보기에서 확인하세요.`);
+    } catch (error) {
+        pasteHint(error.message);
+        uiAlert(error.message);
+    } finally {
+        input.value = '';
+        hideLoading(); renderExpPhotos(); previewExpDoc(true);
+    }
 }
 
 // ★타일을 직접 그리지 않고 photos.js 의 공통 경로에 위임한다 (2026-08-28).
@@ -82,14 +105,15 @@ function previewExpDoc(silent) {
     if (!silent) {
         if(!expDate) { uiAlert('품의 일자를 입력해주세요.'); return false; }
         if(!expTitle) { uiAlert('제목을 입력해주세요.'); return false; }
-        if(state.currentExpPhotos.length === 0) { uiAlert('지출품의서 파일을 첨부해주세요.'); return false; }
+        if(state.currentExpPhotos.length === 0) { uiAlert('품의서 이미지를 붙여넣거나 파일을 첨부해주세요.'); return false; }
     }
 
     const formattedDate = expDate.replace(/-/g, '.');
 
     // display:block + margin — 인쇄 시 페이지 분할이 되도록(§4.9). flex 안에 두면 안 넘어간다.
     const photoImgs = state.currentExpPhotos.map(src =>
-        html`<img src="${src}" style="display:block; max-width:100%; margin:0 auto 15px; border:1px solid #ddd; border-radius: var(--ds-radius-input);">`
+        // 폭은 문서 폭에 맞춘다(2026-10-09) — 엑셀 범위 그림(가로 500px 안팎)이 원래 크기로 작게 찍혀 금액이 안 읽혔다
+        html`<img src="${src}" style="display:block; width:100%; height:auto; margin:0 auto 15px; border:1px solid #ddd; border-radius: var(--ds-radius-input);">`
     );
 
     const docHtml = html`
@@ -107,7 +131,7 @@ function previewExpDoc(silent) {
                 .exp-doc table { margin-bottom: 4mm !important; }
                 .exp-doc table td { padding: 7px 10px !important; }
                 .exp-doc-attach-label { margin: 0 0 3mm !important; }
-                .exp-doc-attach img { max-height: 195mm; width: auto; max-width: 100%;
+                .exp-doc-attach img { max-height: 195mm; width: 100%; height: auto; object-fit: contain;
                     margin: 0 auto !important; break-inside: avoid; page-break-inside: avoid; }
                 .exp-doc-sign { margin-top: 8mm !important; }
             }
@@ -172,12 +196,12 @@ async function updateApprovedExp() {
             }
 
             showLoading('업데이트 중...');
-            await aptCol("approvals").doc(window.editingApprovedDocId).update({
+            await aptCol("approvals").doc(window.editingApprovedDocId).update(checkedDocument({
                 title: `[지출품의] ${expTitle}`,
                 date: expDate,
                 html: finalHtml,
                 rawData: { expDate, expTitle, expNote, expPhotos: expPhotoUrls }
-            });
+            }));
 
             uiAlert('지출품의서가 성공적으로 업데이트되었습니다.');
 
@@ -232,7 +256,7 @@ async function doSubmitExpDoc(status) {
         // 승인됐던 지출품의서를 수정하여 재상신하는 경우: 원본을 in-place 업데이트 (중복 생성 방지)
         // 단, '임시저장' 클릭으로는 승인본을 덮어쓰지 않음 (결재 상태 손실 방지)
         if (window.editingApprovedDocId && status !== '임시저장') {
-            await aptCol("approvals").doc(window.editingApprovedDocId).update({
+            await aptCol("approvals").doc(window.editingApprovedDocId).update(checkedDocument({
                 type: 'expense',
                 title: `[지출품의] ${expTitle}`,
                 date: expDate,
@@ -247,10 +271,10 @@ async function doSubmitExpDoc(status) {
                     expNote,
                     expPhotos: expPhotoUrls
                 }
-            });
+            }));
             window.editingApprovedDocId = null;
         } else {
-            await aptCol("approvals").add({
+            await aptCol("approvals").add(checkedDocument({
                 type: 'expense',
                 title: `[지출품의] ${expTitle}`,
                 date: expDate,
@@ -265,7 +289,7 @@ async function doSubmitExpDoc(status) {
                     expNote,
                     expPhotos: expPhotoUrls
                 }
-            });
+            }));
         }
         
         // 폼 초기화

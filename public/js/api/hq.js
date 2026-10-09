@@ -9,7 +9,7 @@ const BASE = 'https://us-central1-buildingdaily-app.cloudfunctions.net';
 const TIMEOUT_MS = 63000;
 
 // blob=true: 성공이면 본문을 Blob 으로 돌려준다(결재 첨부 · 2-30). 실패 응답은 JSON 오류 문구라 아래와 같이 읽는다.
-async function callHq(fnName, payload, { blob = false } = {}) {
+export async function callHq(fnName, payload, { blob = false } = {}) {
     const user = auth.currentUser;
     if (!user) throw new Error('로그인이 필요합니다.');
     // 토큰이 만료됐으면 여기서 네트워크를 탄다 — 상한이 없으면 fetch 근처도 못 가고 멎는다

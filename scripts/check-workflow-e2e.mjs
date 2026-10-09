@@ -1,0 +1,486 @@
+// 건물데일리 10-09 통합 — 실제 앱 화면을 가짜 Firebase(메모리)로 띄워 끝까지 눌러 본다. 운영 Firebase 에 연결하지 않는다.
+//   node scripts/check-workflow-e2e.mjs [캡처폴더]      (기본 scratch/workflow-e2e/)
+// 재는 것
+//   A 부팅은 진짜 경로(onAuthStateChanged → auth.js enterApp)로. 본사 없는 현장은 hqMessages 호출 0 · 본사 상자 0
+//   B 공문 본문: 엑셀 붙여넣기(실제 Excel 16 클립보드 표본) → 표 · 칸 고치기 · 고른 행 아래 추가 · 사진 · 설명 · 미리보기
+//   C 임시저장 → 저장본(본문 사진은 docBody 폴더 · docPhotos 0 · HTML 에 data: 없음)
+//   D 결재함 열람(정제기 통과 후 표·사진) → 이어서 작성(다시 열기)
+//   E 상신 → 승인 → 승인 문서 수정 → 사진은 다시 안 올라감
+//   F 인쇄 — printApproval 이 새 창에 쓰는 문서 그대로 Edge 인쇄 엔진 PDF(A4)
+//   G 지출: 엑셀 붙여넣기 → 그림 첨부 · 제목칸 붙여넣기는 가로채지 않음
+//   H 달력: 달 넘긴 뒤 안내문 날짜 = 저장 날짜
+//   I 설비 프로필: 공단 동기화 현장 승강기 입력 없음 · 기한 변경 시 옛 일정 정리 · 완료 일정 보존
+//   J 휴대폰 폭: '기록한 날' 달력 표시 · 입력칸 16px
+//   K 본사 소속 현장(hqInboxAt): hqMessages 호출 · 본사 상자 · 기한 날짜 dateKo
+// ★날짜는 실행일 기준 상대값(정오 고정 · §8-11). 표시 데이터는 전부 예시 — 실사용 현장 내용 없음.
+import { createServer } from 'node:http';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { resolve, relative, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { handlers, fixtureData, fixtureTokens } from './check-building-workflow.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright-core');
+const ROOT = fileURLToPath(new URL('../public/', import.meta.url));
+const FIX = fileURLToPath(new URL('./fixtures/', import.meta.url));
+const OUT = resolve(process.argv[2] || fileURLToPath(new URL('../scratch/workflow-e2e/', import.meta.url)));
+const PORT = 5621;
+const _noon = new Date(); _noon.setHours(12, 0, 0, 0);
+const day = n => new Date(_noon.getTime() + n * 864e5).toLocaleDateString('sv-SE');
+
+// ── 가짜 Firebase compat (메모리 저장소 · where/orderBy/limit/onSnapshot/batch/transaction · Storage · Auth) ──
+const FAKE = String.raw`(() => {
+  const store = new Map(), watchers = new Set(); let seq = 0;
+  const uid = () => 'e2e' + (++seq).toString(36);
+  const ts = ms => ({ seconds: Math.floor(ms / 1000), nanoseconds: 0, toDate: () => new Date(ms), toMillis: () => ms });
+  const S = '__fv';
+  const FieldValue = { serverTimestamp: () => ({ [S]: 'ts' }), delete: () => ({ [S]: 'del' }), increment: n => ({ [S]: 'inc', n }), arrayUnion: (...v) => ({ [S]: 'union', v }) };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const apply = (prev, data, merge) => { const out = merge ? { ...(prev || {}) } : {};
+    for (const [k, v] of Object.entries(data)) { const t = v && v[S];
+      if (t === 'del') delete out[k]; else if (t === 'ts') out[k] = ts(Date.now()); else if (t === 'inc') out[k] = (Number(out[k]) || 0) + v.n;
+      else if (t === 'union') out[k] = [...(out[k] || []), ...v.v.filter(x => !(out[k] || []).some(y => same(x, y)))]; else out[k] = v; }
+    return out; };
+  const notify = () => queueMicrotask(() => watchers.forEach(w => w()));
+  const write = (path, data, merge) => { store.set(path, apply(store.get(path), data, merge)); notify(); };
+  const val = v => v && typeof v.toMillis === 'function' ? v.toMillis() : v;
+  const cmp = (a, b) => { a = val(a); b = val(b); return a < b ? -1 : a > b ? 1 : 0; };
+  const OPS = { '==': (a, b) => cmp(a, b) === 0, '!=': (a, b) => a !== undefined && cmp(a, b) !== 0, '<': (a, b) => cmp(a, b) < 0, '<=': (a, b) => cmp(a, b) <= 0,
+    '>': (a, b) => cmp(a, b) > 0, '>=': (a, b) => cmp(a, b) >= 0, 'in': (a, b) => b.some(x => cmp(a, x) === 0), 'array-contains': (a, b) => Array.isArray(a) && a.includes(b) };
+  const snapOf = path => { const d = store.get(path); return { id: path.split('/').pop(), exists: d !== undefined, data: () => d && { ...d }, get: k => d?.[k], ref: docRef(path) }; };
+  function query(path, q = { where: [], order: [], limit: 0 }) {
+    const run = () => { let docs = [...store.keys()].filter(k => k.startsWith(path + '/') && !k.slice(path.length + 1).includes('/')).map(snapOf);
+      for (const [f, op, v] of q.where) docs = docs.filter(d => d.data()[f] !== undefined && OPS[op](d.data()[f], v));   // Firestore 처럼 필드 없는 문서는 걸러진다
+      for (const [f] of q.order) docs = docs.filter(d => d.data()[f] !== undefined);
+      docs.sort((a, b) => { for (const [f, dir] of q.order) { const c = cmp(a.data()[f], b.data()[f]) * (dir === 'desc' ? -1 : 1); if (c) return c; } return 0; });
+      if (q.limit) docs = docs.slice(0, q.limit);
+      return { docs, empty: !docs.length, size: docs.length, forEach: fn => docs.forEach(fn) }; };
+    const next = patch => query(path, { ...q, ...patch });
+    return { path, where: (f, op, v) => next({ where: [...q.where, [f, op, v]] }), orderBy: (f, dir = 'asc') => next({ order: [...q.order, [f, dir]] }),
+      limit: n => next({ limit: n }), startAfter: () => next({}), startAt: () => next({}), endAt: () => next({}), endBefore: () => next({}),
+      get: async () => run(),
+      onSnapshot: (cb, err) => { const w = () => { try { cb(run()); } catch (e) { console.error('snapshot', path, e.message); } }; watchers.add(w); queueMicrotask(w); return () => watchers.delete(w); },
+      doc: id => docRef(path + '/' + (id || uid())), add: async data => { const id = uid(); write(path + '/' + id, data); return docRef(path + '/' + id); } };
+  }
+  function docRef(path) { return { id: path.split('/').pop(), path,
+    get: async () => snapOf(path), set: async (d, o) => write(path, d, !!o?.merge),
+    update: async d => { if (!store.has(path)) throw new Error('NOT_FOUND: ' + path); write(path, d, true); },
+    delete: async () => { store.delete(path); notify(); }, collection: n => query(path + '/' + n),
+    onSnapshot: cb => { const w = () => cb(snapOf(path)); watchers.add(w); queueMicrotask(w); return () => watchers.delete(w); } }; }
+  const db = { settings() {}, collection: n => query(n),
+    batch: () => { const ops = []; return { set: (r, d, o) => ops.push(() => write(r.path, d, !!o?.merge)), update: (r, d) => ops.push(() => write(r.path, d, true)),
+      delete: r => ops.push(() => store.delete(r.path)), commit: async () => { ops.forEach(f => f()); notify(); } }; },
+    runTransaction: async fn => fn({ get: r => r.get(), set: (r, d, o) => write(r.path, d, !!o?.merge), update: (r, d) => write(r.path, d, true), delete: r => store.delete(r.path) }) };
+  const firestore = () => db; firestore.FieldValue = FieldValue; firestore.Timestamp = { now: () => ts(Date.now()), fromDate: d => ts(+d), fromMillis: ts };
+  const b64 = blob => new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(blob); });
+  const ref = path => ({ fullPath: path, child: n => ref(path ? path + '/' + n : n),
+    put: async blob => { await window.__e2ePut(path, await b64(blob), blob.type || 'image/jpeg'); return { ref: ref(path) }; },
+    getDownloadURL: async () => 'https://storage.fake.test/' + encodeURIComponent(path) + '?alt=media&token=e2e', delete: async () => {} });
+  const listeners = [], authObj = { currentUser: null, setPersistence: async () => {}, signOut: async () => {},
+    onAuthStateChanged: fn => { listeners.push(fn); queueMicrotask(() => fn(authObj.currentUser)); return () => {}; },
+    signInWithEmailAndPassword: async () => { throw new Error('e2e'); } };
+  const auth = () => authObj; auth.Auth = { Persistence: { LOCAL: 'local', SESSION: 'session' } }; auth.EmailAuthProvider = { credential: () => ({}) };
+  window.firebase = { initializeApp() {}, firestore, auth, storage: () => ({ ref: p => ref(p || '') }),
+    __store: store, __write: write, __ts: ts,
+    __signIn: user => { authObj.currentUser = user; listeners.forEach(fn => fn(user)); } };
+})();`;
+
+const files = new Map();      // Storage 경로 → { buf, type }
+const calls = [];             // Cloud Functions 호출 이름
+const errors = [];
+let failed = 0;
+const results = [];
+const check = async (label, body) => {
+    try { await body(); results.push('PASS ' + label); console.log('PASS', label); }
+    catch (e) { failed++; results.push('FAIL ' + label + ' — ' + e.message.split('\n')[0]); console.log('FAIL', label, '—', e.message.split('\n').slice(0, 12).join('\n')); }
+};
+
+const server = createServer(async (req, res) => {
+    try {
+        const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+        if (path === '/__fake/firebase.js') return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(FAKE);
+        const file = resolve(ROOT, '.' + (path === '/' ? '/index.html' : path));
+        if (relative(ROOT, file).startsWith('..')) return res.writeHead(403).end();
+        let body = await readFile(file);
+        if (path === '/' || path === '/index.html') body = Buffer.from(String(body)
+            .replace(/<script src="https:\/\/www\.gstatic\.com\/firebasejs[^>]+><\/script>/g, '')
+            .replace('<script src="config.js"></script>', '<script src="/__fake/firebase.js"></script><script src="config.js"></script>'));
+        const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2' };
+        res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }).end(body);
+    } catch { res.writeHead(404).end(); }
+}).listen(PORT, '127.0.0.1');
+
+async function hqHandler(route) {
+    const req = route.request(), name = new URL(req.url()).pathname.slice(1);
+    calls.push(name);
+    if (name !== 'hqMessages') return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'e2e' }) });
+    const out = { code: 200, headers: {}, set(k, v) { this.headers[k] = v; return this; }, status(c) { this.code = c; return this; }, json(b) { this.body = JSON.stringify(b); this.headers['Content-Type'] = 'application/json'; return this; }, send(b) { this.body = b; return this; } };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
+    await handlers.hqMessages({ method: 'POST', headers: { authorization: req.headers().authorization, origin: 'http://localhost:5599' }, body: JSON.parse(req.postData() || '{}') }, out);
+    return route.fulfill({ status: out.code, headers: { ...out.headers, 'Access-Control-Allow-Origin': '*' }, body: out.body });
+}
+
+async function openApp(browser, { width = 1440, height = 1000, apartment = {} } = {}) {
+    // ★서비스워커를 막는다 — sw.js 가 가로챈 요청은 page.route 에 안 잡혀 가짜 Storage 사진이 실제 네트워크로 나간다
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: 'ko-KR', timezoneId: 'Asia/Seoul', serviceWorkers: 'block' });
+    const page = await context.newPage();
+    page.on('pageerror', e => errors.push(`[${width}] ${e.message}`));
+    await page.exposeFunction('__e2ePut', (path, b64, type) => { files.set(path, { buf: Buffer.from(b64, 'base64'), type }); });
+    await context.route('https://storage.fake.test/**', route => {   // 컨텍스트 단위 — 인쇄용 새 창도 같은 가짜 Storage 를 본다
+        const path = decodeURIComponent(new URL(route.request().url()).pathname.slice(1)), f = files.get(path);
+        return f ? route.fulfill({ status: 200, contentType: f.type, body: f.buf }) : route.fulfill({ status: 404 });
+    });
+    await context.route('https://us-central1-buildingdaily-app.cloudfunctions.net/**', hqHandler);
+    await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'load' });
+    await page.evaluate(({ apartment, d }) => {
+        const w = window.firebase.__write, ts = window.firebase.__ts;
+        w('users/e2e-staff', { role: 'staff', title: '관리소장', email: 'staff@example.test' });
+        w('apartments/sample-site', { name: '한빛프라자', ...apartment });
+        w('apartments/sample-site/events/e1', { date: d.p2, text: '관리단 정기회의' });
+        w('apartments/sample-site/legalCheckups/k1', { name: '소방시설 작동점검', date: d.p20 });
+        w('apartments/sample-site/complaints/c1', { date: d.m1, subjectMain: '301호', title: '천장 누수 신고', content: '상층 배관 확인 예정', status: '진행중', timestamp: ts(Date.now()) });
+        window.firebase.__signIn({ uid: 'e2e-staff', email: 'staff@example.test', getIdToken: async () => 'e2e-staff',
+            getIdTokenResult: async () => ({ token: 'e2e-staff', claims: { aptId: 'sample-site', role: 'staff' } }) });
+    }, { apartment, d: { p2: day(2), p20: day(20), m1: day(-1) } });
+    await page.waitForFunction(() => getComputedStyle(document.getElementById('mainDashboard')).display !== 'none', null, { timeout: 15000 });
+    // 자동 로그인 배너(auth.js · 몇 초 뒤 사라짐)가 캡처를 가리지 않게 걷힐 때까지 기다린다
+    await page.waitForFunction(() => !document.querySelector('.auto-login-banner'), null, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    return { page, context };
+}
+
+const modalOk = async page => { await page.waitForSelector('#uiModal', { state: 'visible', timeout: 10000 }); await page.click('#modalConfirm'); await page.waitForTimeout(250); };
+const go = (page, tab) => page.evaluate(t => document.querySelector(`[data-action="changeTab"][data-tab="${t}"]`).click(), tab);
+const stored = (page, prefix) => page.evaluate(p => [...window.firebase.__store].filter(([k]) => k.startsWith(p)).map(([k, v]) => [k, JSON.parse(JSON.stringify(v))]), prefix);
+const shot = async (page, name) => { await page.mouse.move(1, 1); await page.screenshot({ path: join(OUT, name) }); };   // 마우스 올림 표시가 캡처에 남지 않게
+// 고정 머리글(약 60px)에 가리지 않게 — 화면은 .main-content 안에서 스크롤된다
+const frame = (page, sel) => page.evaluate(s => { document.querySelector(s).scrollIntoView({ block: 'start' }); document.querySelector('.main-content')?.scrollBy(0, -76); }, sel);
+
+async function pasteInto(page, selector, { html = '', text = '', png = null }) {
+    await page.evaluate(async ({ selector, html, text, png }) => {
+        const dt = new DataTransfer();
+        if (html) dt.setData('text/html', html);
+        if (text) dt.setData('text/plain', text);
+        if (png) dt.items.add(new File([Uint8Array.from(atob(png), c => c.charCodeAt(0))], 'image.png', { type: 'image/png' }));
+        const el = document.querySelector(selector); el.focus();
+        el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, { selector, html, text, png });
+}
+
+async function main() {
+    await mkdir(OUT, { recursive: true });
+    const excel = { html: readFileSync(join(FIX, 'excel-copy.html'), 'utf8'), png: readFileSync(join(FIX, 'excel-copy.png')).toString('base64') };
+    excel.text = '품목\t규격\t수량\t금액\r\n복도 LED 등기구\t20W\t12\t360,000\r\n지하 펌프 배관 보수\t배관 연결\t1\t280,000\r\n부가세\t\t\t64,000\r\n합계\t\t\t704,000\r\n';
+    const browser = await chromium.launch({ channel: 'msedge', headless: true });
+    try {
+        // ── A 부팅 · 본사 없는 현장 ──
+        const { page } = await openApp(browser);
+        await check('A 진짜 로그인 경로로 부팅 · 본사 없는 현장은 hqMessages 0회 · 본사 상자 없음', async () => {
+            await page.waitForTimeout(600);
+            assert.equal(calls.filter(c => c === 'hqMessages').length, 0, `호출 ${calls.join(',')}`);
+            assert.ok(!(await page.textContent('#todayFeed')).includes('본사'));
+        });
+        await shot(page, '01-웹-오늘챙길일.png');
+
+        // ── B 공문 본문 편집(실제 기안 문장으로) ──
+        await go(page, 'tab4');
+        await page.fill('#docTitle', '지하 주차장 배수펌프 교체 공사 시행 안내');
+        await page.fill('#docDrafter', '관리소장 김OO');
+        await page.fill('#docPurpose', '1. 관련: 관리단 정기회의 의결(2026. 9. 25.)\n2. 지하 2층 주차장 배수펌프 2호기가 노후로 인한 고장이 반복되어, 아래와 같이 교체 공사를 시행하고자 합니다.\n3. 공사 기간 중 지하 2층 일부 구역의 주차가 제한되오니 입주민 여러분의 양해와 협조를 부탁드립니다.');
+        const cell = (r, c, i = 0) => `#docBodyEditor td[data-i="${i}"][data-r="${r}"][data-c="${c}"]`;
+        const blocksNow = () => page.evaluate(async () => JSON.parse(JSON.stringify((await import('/js/store.js')).state.docBodyBlocks)));
+        const dragCells = async (from, to) => {   // 한글처럼 칸을 누른 채 끌어 범위 고르기(진짜 마우스)
+            const a = await page.locator(from).boundingBox(), b = await page.locator(to).boundingBox();
+            await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
+            await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 }); await page.mouse.up();
+        };
+        await check('B 엑셀 일반 복사(표+그림 동시) 붙여넣기 → 그림이 아니라 바로 고칠 수 있는 표', async () => {
+            await pasteInto(page, '#docBodyDrop', excel);
+            await page.waitForSelector(cell(0, 0));
+            const blocks = await blocksNow();
+            assert.equal(blocks.length, 1); assert.equal(blocks[0].type, 'table');
+            assert.deepEqual(blocks[0].rows[1], ['복도 LED 등기구', '20W', '12', '360,000']);
+            assert.equal(await page.getAttribute(cell(0, 0), 'contenteditable').then(v => v === 'plaintext-only' || v === 'true'), true);
+        });
+        await check('B 칸에 바로 적기 · 고른 칸 아래 행 추가 · 열 추가/삭제', async () => {
+            await page.click(cell(2, 0));
+            await page.click('#docBodyEditor button[data-op="row"][data-i="0"]');
+            await page.keyboard.type('소방 수신반 점검');
+            const focused = await page.evaluate(() => [document.activeElement.dataset.r, document.activeElement.dataset.c]);
+            assert.deepEqual(focused, ['3', '0'], '추가한 행으로 커서가 가야 한다');
+            await page.click('#docBodyEditor button[data-op="col"][data-i="0"]');
+            await page.click('#docBodyEditor button[data-op="delcol"][data-i="0"]');
+            const rows = (await blocksNow())[0].rows;
+            assert.equal(rows.length, 6); assert.equal(rows[3][0], '소방 수신반 점검'); assert.equal(rows[0].length, 4); assert.equal(rows[4][0], '부가세');
+        });
+        await check('B 끌어서 여러 칸 고르기 → 셀 합치기 · 셀 나누기 · 가운데 · 굵게', async () => {
+            await dragCells(cell(5, 0), cell(5, 2));
+            assert.equal(await page.locator('#docBodyEditor td.sel').count(), 3, '끌어서 고른 칸이 표시돼야 한다');
+            await page.click('#docBodyEditor button[data-op="merge"][data-i="0"]');
+            let t = (await blocksNow())[0];
+            assert.deepEqual(t.merges, [[5, 0, 1, 3]]); assert.equal(t.rows[5][0], '합계');
+            assert.equal(await page.getAttribute(cell(5, 0), 'colspan'), '3');
+            await page.click('#docBodyEditor button[data-op="split"][data-i="0"]');
+            assert.deepEqual((await blocksNow())[0].merges, []);
+            await dragCells(cell(5, 0), cell(5, 2));
+            await page.click('#docBodyEditor button[data-op="merge"][data-i="0"]');
+            await page.click('#docBodyEditor button[data-op="center"][data-i="0"]');
+            await page.click('#docBodyEditor button[data-op="bold"][data-i="0"]');
+            // 머리줄은 엑셀에서 이미 굵게였다(.xl 클래스) — 가운데만 누른다. 굵게를 누르면 한글처럼 풀린다(토글)
+            await dragCells(cell(0, 0), cell(0, 3));
+            await page.click('#docBodyEditor button[data-op="center"][data-i="0"]');
+            t = (await blocksNow())[0];
+            assert.deepEqual(t.merges, [[5, 0, 1, 3]]);
+            assert.deepEqual(t.fmt['5-0'], { a: 'center', b: true }); assert.deepEqual(t.fmt['0-3'], { a: 'center', b: true });
+        });
+        await check('B 칸 안에 엑셀 범위 붙이기 → 그 칸부터 채움 · 엑셀의 합친 칸·가운데·굵게 유지', async () => {
+            await page.click('#docBodyDrop button[data-op="table"]');
+            await page.click(cell(0, 0, 1));
+            await pasteInto(page, cell(0, 0, 1), { html: '<style>.xl1{text-align:center;font-weight:700}</style><table><tr><td colspan="2" class="xl1">구분</td><td>비고</td></tr><tr><td>가</td><td>나</td><td>다</td></tr></table>', text: '구분\t\t비고\r\n가\t나\t다\r\n' });
+            const t = (await blocksNow())[1];
+            assert.deepEqual(t.merges, [[0, 0, 1, 2]]); assert.deepEqual(t.fmt['0-0'], { a: 'center', b: true }); assert.deepEqual(t.rows[1], ['가', '나', '다']);
+            await page.click('#docBodyEditor button[data-op="remove"][data-i="1"]');
+            assert.equal((await blocksNow()).length, 1);
+        });
+        await check('B 사진 넣기(파일) · 기본 크기 = 본문 폭 · 설명 · 글 · 순서 바꾸기', async () => {
+            const photo = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 960; c.height = 540; const g = c.getContext('2d');
+                g.fillStyle = '#d9dee5'; g.fillRect(0, 0, 960, 540); g.fillStyle = '#9aa5b4'; g.fillRect(80, 300, 800, 160); g.fillStyle = '#5b6573'; g.fillRect(380, 150, 200, 150);
+                g.fillStyle = '#ffffff'; g.font = 'bold 44px sans-serif'; g.fillText('지하 2층 배수펌프 2호기 (예시)', 150, 110); return c.toDataURL('image/png').split(',')[1]; });
+            await page.setInputFiles('#docBodyImageInput', { name: '배수펌프.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') });
+            await page.waitForSelector('#docBodyEditor .dbe-img-box img');
+            assert.equal((await blocksNow())[1].size, 'large');
+            await page.fill('#docBodyEditor [data-field="caption"]', '교체 대상 배수펌프 2호기(지하 2층)');
+            await page.click('#docBodyEditor button[data-op="size"][data-size="medium"]');
+            await page.click('#docBodyDrop button[data-op="text"]');
+            await page.fill('#docBodyEditor [data-field="text"]', '공사 내역과 금액은 아래 표와 같습니다.');
+            await page.click('#docBodyEditor button[data-op="up"][data-i="2"]');
+            await page.click('#docBodyEditor button[data-op="up"][data-i="1"]');
+            const types = (await blocksNow()).map(b => b.type + ':' + (b.size || ''));
+            assert.deepEqual(types, ['text:', 'table:', 'image:medium']);
+        });
+        await check('B 오른쪽 미리보기 — 표(합친 칸 포함)·사진·설명이 본문 안(아래 항목 앞)에 바로 반영', async () => {
+            await page.waitForTimeout(900);
+            const info = await page.evaluate(() => { const a = document.getElementById('docPreviewArea'), h = a.innerHTML;
+                return { table: h.includes('소방 수신반 점검'), merged: !!a.querySelector('td[colspan="3"]'), img: !!a.querySelector('img[src^="data:image"]'), cap: h.includes('교체 대상 배수펌프'), order: h.indexOf('소방 수신반 점검') < h.indexOf('- 아') }; });
+            assert.deepEqual(info, { table: true, merged: true, img: true, cap: true, order: true });
+        });
+        await frame(page, '#tab4 .df-sec:has(#docBodyDrop)');
+        await shot(page, '02-웹-기안-본문-표사진-작성.png');
+        await frame(page, '#docBodyEditor .dbe-block:nth-of-type(2)');
+        await shot(page, '02b-웹-기안-본문-표편집.png');
+        await frame(page, '#docBodyEditor .dbe-block:nth-of-type(3)');
+        await shot(page, '02c-웹-기안-본문-사진블록.png');
+
+        // ── C 임시저장 ──
+        let draftId;
+        await check('C 임시저장 → 본문 사진은 docBody 폴더 · 첨부(docPhotos) 0 · HTML 에 Base64 없음', async () => {
+            await page.click('#tab4 button[data-action="submitDoc"][data-status="임시저장"]');
+            await modalOk(page); await modalOk(page);
+            const docs = await stored(page, 'apartments/sample-site/approvals/');
+            assert.equal(docs.length, 1); [draftId] = docs[0][0].split('/').slice(-1);
+            const d = docs[0][1];
+            assert.equal(d.status, '임시저장');
+            assert.equal((d.rawData.docPhotos || []).length, 0, '본문 사진이 첨부로 들어갔다');
+            const img = d.rawData.docBodyBlocks.find(b => b.type === 'image');
+            assert.ok(img.src.startsWith('https://storage.fake.test/') && decodeURIComponent(img.src).includes('/approvals/docBody/'));
+            assert.ok(!d.html.includes('data:image') && d.html.includes(img.src) && d.html.includes('소방 수신반 점검'));
+            assert.ok(!/<figure/i.test(d.html), 'FIGURE 를 쓰면 정제기가 벗긴다');
+        });
+        const uploadedAfterDraft = files.size;
+
+        // ── D 결재함 열람 · 다시 열기 ──
+        await page.click('[data-action="resetDocForm"]'); await modalOk(page); await modalOk(page);   // 확인 → '초기화되었습니다'
+        await check('D 초기화하면 본문 블록도 비워진다', async () => {
+            assert.equal(await page.evaluate(async () => (await import('/js/store.js')).state.docBodyBlocks.length), 0);
+        });
+        await go(page, 'tab6');
+        await page.evaluate(async id => (await import('/js/features/approvals.js')).viewApproval(id), draftId);
+        await page.waitForFunction(() => { const i = document.querySelector('#approvalDocContent img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 });
+        await check('D 결재함 열람(정제 후) — 표·사진·설명 유지, 사진 누르면 뷰어', async () => {
+            const info = await page.evaluate(() => { const c = document.getElementById('approvalDocContent'), img = c.querySelector('img');
+                return { table: c.innerHTML.includes('소방 수신반 점검'), cap: c.innerHTML.includes('교체 대상 배수펌프'), merged: !!c.querySelector('td[colspan="3"]'), loaded: img.complete && img.naturalWidth > 0, action: img.dataset.action }; });
+            assert.deepEqual(info, { table: true, cap: true, merged: true, loaded: true, action: 'openImageViewer' });
+            await page.click('#approvalDocContent img');
+            assert.equal(await page.evaluate(() => document.getElementById('imageViewerModal').style.display), 'flex');
+            await page.keyboard.press('Escape');
+        });
+        await page.evaluate(() => document.getElementById('approvalDocContent').scrollIntoView({ block: 'start' }));
+        await shot(page, '03-웹-결재함-열람.png');
+        await check('D 이어서 작성 — 작성칸·미리보기에 표·사진 복원', async () => {
+            // 임시저장본 '이어서 작성' = 확인 → (옛 임시저장본 삭제) → 불러왔다는 알림
+            await page.click('#approvalActionArea [data-action="editRejectedApproval"]'); await modalOk(page); await modalOk(page);
+            await page.waitForTimeout(900);
+            const info = await page.evaluate(async () => { const st = (await import('/js/store.js')).state;
+                return { blocks: st.docBodyBlocks.map(b => b.type), img: st.docBodyBlocks[2]?.src.startsWith('https://'), cap: st.docBodyBlocks[2]?.caption,
+                    merges: st.docBodyBlocks[1]?.merges, editorImg: !!document.querySelector('#docBodyEditor .dbe-img-box img'), preview: document.getElementById('docPreviewArea').innerHTML.includes('소방 수신반 점검') }; });
+            assert.deepEqual(info, { blocks: ['text', 'table', 'image'], img: true, cap: '교체 대상 배수펌프 2호기(지하 2층)', merges: [[5, 0, 1, 3]], editorImg: true, preview: true });
+        });
+        await frame(page, '#tab4 .df-sec:has(#docBodyDrop)');
+        await shot(page, '04-웹-기안-저장후-다시연화면.png');
+
+        // ── E 상신 → 승인 → 승인 문서 수정 ──
+        let docId;
+        await check('E 상신 → 승인 → 승인 문서 수정: 표 고침 반영 · 사진 재업로드 없음', async () => {
+            await page.click('#tab4 button[data-action="submitDoc"][data-status="대기"]');
+            await modalOk(page); await modalOk(page);
+            const docs = await stored(page, 'apartments/sample-site/approvals/');
+            const sent = docs.find(([, v]) => v.status === '대기'); assert.ok(sent, '상신본 없음'); docId = sent[0].split('/').pop();
+            assert.equal(files.size, uploadedAfterDraft, '이미 올린 본문 사진을 다시 올렸다');
+            await page.evaluate(id => window.firebase.__write(`apartments/sample-site/approvals/${id}`, { vpStatus: '승인', presStatus: '승인', status: '완료' }, true), docId);
+            await go(page, 'tab6'); await page.waitForTimeout(300);
+            await page.evaluate(async id => (await import('/js/features/approvals.js')).viewApproval(id), docId);
+            await page.click('#approvalActionArea [data-action="editRejectedApproval"]'); await modalOk(page); await modalOk(page);
+            await page.fill('#docBodyEditor [data-dbe="cell"][data-r="1"][data-c="3"]', '350,000');
+            await page.click('#updateApprovedDocBtn button'); await modalOk(page); await modalOk(page);
+            const d = (await stored(page, `apartments/sample-site/approvals/${docId}`))[0][1];
+            assert.equal(d.rawData.docBodyBlocks[1].rows[1][3], '350,000');
+            assert.ok(d.html.includes('350,000') && d.vpStatus === '승인' && d.presStatus === '승인');
+            assert.equal(files.size, uploadedAfterDraft);
+        });
+
+        // ── F 인쇄(PDF) ──
+        await check('F 인쇄 — printApproval 문서 그대로 A4 PDF · 표·사진 포함', async () => {
+            await go(page, 'tab6'); await page.waitForTimeout(300);
+            await page.evaluate(async id => (await import('/js/features/approvals.js')).viewApproval(id), docId);
+            await page.evaluate(() => { window.__printed = ''; window.open = () => ({ document: { write: h => { window.__printed += h; }, close() {} }, print() {}, set onload(f) {} }); });
+            await page.click('#approvalActionArea [data-action="printApproval"]');
+            const printed = await page.evaluate(() => window.__printed);
+            assert.ok(printed.includes('@page') && printed.includes('350,000') && printed.includes('https://storage.fake.test/'));
+            const pp = await page.context().newPage();
+            await pp.setContent(printed, { waitUntil: 'networkidle' });
+            const pdf = await pp.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true });
+            await writeFile(join(OUT, '05-인쇄-기안.pdf'), pdf);
+            const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+            assert.ok(pages >= 1);
+            const img = await pp.evaluate(() => { const i = document.querySelector('img[src^="https://storage.fake.test/"]'); return i && i.complete && i.naturalWidth > 0; });
+            assert.ok(img, '인쇄 문서에서 본문 사진이 안 열렸다');
+            await pp.close();
+            const r = spawnSync('python', ['-c', 'import fitz,sys; d=fitz.open(sys.argv[1]); d[0].get_pixmap(dpi=110).save(sys.argv[2]); print(d.page_count)', join(OUT, '05-인쇄-기안.pdf'), join(OUT, '05-인쇄-기안-1쪽.png')], { encoding: 'utf8' });
+            if (r.status !== 0) throw new Error('PDF→PNG 변환 실패: ' + r.stderr);
+            results.push(`INFO 인쇄 PDF ${r.stdout.trim()}쪽`);
+        });
+
+        // ── G 지출: 엑셀 붙여넣기 ──
+        await go(page, 'tab8');
+        await page.fill('#expTitle', '10월 시설 보수 지출품의');
+        await check('G 지출 — 제목칸에 붙여넣기는 가로채지 않음(클립보드에 그림이 같이 있어도)', async () => {
+            const before = await page.evaluate(async () => (await import('/js/store.js')).state.currentExpPhotos.length);
+            const prevented = await page.evaluate(({ png }) => { const dt = new DataTransfer(); dt.setData('text/plain', '복도 LED 등기구');
+                dt.items.add(new File([Uint8Array.from(atob(png), c => c.charCodeAt(0))], 'x.png', { type: 'image/png' }));
+                const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }); document.getElementById('expTitle').dispatchEvent(ev); return ev.defaultPrevented; }, excel);
+            await page.waitForTimeout(300);
+            assert.equal(prevented, false);
+            assert.equal(await page.evaluate(async () => (await import('/js/store.js')).state.currentExpPhotos.length), before);
+        });
+        await check('G 지출 — 엑셀 범위(Ctrl+C) 붙여넣기 칸에 Ctrl+V → 그림 1장 · 미리보기 반영', async () => {
+            await pasteInto(page, '#expDropZone', excel);
+            await page.waitForFunction(async () => (await import('/js/store.js')).state.currentExpPhotos.length === 1);
+            await page.waitForTimeout(700);
+            assert.ok(await page.evaluate(() => !!document.querySelector('#expPreviewArea img, #tab8 .doc-2pane > div:last-child img')));
+            assert.match(await page.textContent('#expPasteHint'), /1장/);
+        });
+        await page.evaluate(() => document.getElementById('expDropZone').scrollIntoView({ block: 'center' }));
+        await shot(page, '06-웹-지출-엑셀붙여넣기.png');
+
+        // ── H 달력 ──
+        await check('H 달력 — 날짜 고른 뒤 다음 달·이전 달로 넘겨도 안내문 날짜 = 저장 날짜', async () => {
+            await go(page, 'tab1');
+            await page.evaluate(async d => (await import('/js/features/calendar.js?v=4')).selectDate(d), day(5));
+            await page.click('#tab1 [data-action="moveMonth"][data-delta="1"]');
+            await page.click('#tab1 [data-action="moveMonth"][data-delta="-1"]');
+            const shown = await page.getAttribute('#eventInput', 'placeholder');
+            await page.fill('#eventInput', '승강기 점검 입회');
+            await page.click('#tab1 [data-action="addEvent"]'); await page.waitForTimeout(300);
+            const ev = (await stored(page, 'apartments/sample-site/events/')).map(([, v]) => v).find(v => v.text === '승강기 점검 입회');
+            const ko = await page.evaluate(async d => (await import('/js/utils/date.js')).dateKo(d), ev.date);
+            assert.ok(shown.startsWith(ko), `안내문 '${shown}' · 저장 ${ev.date}`);
+        });
+
+        // ── I 설비 프로필 ──
+        await page.evaluate(() => window.firebase.__write('apartments/sample-site', { elevators: [{ no: '9000001', label: '1호기' }, { no: '9000002', label: '2호기' }] }, true));
+        await go(page, 'tabSafety');
+        await page.waitForSelector('#inspectionProfile details');
+        await page.evaluate(() => document.querySelector('#inspectionProfile details').open = true);
+        await check('I 공단 동기화 현장 — 승강기 칸은 입력 없이 안내만', async () => {
+            const t = await page.textContent('#inspectionProfile');
+            assert.ok(t.includes('자동으로 들어옵니다(2대)'));
+            assert.equal(await page.locator('#inspectionProfile [data-equipment="elevator"]').count(), 0);
+        });
+        const saveProfile = async (date, months) => {
+            await page.selectOption('#inspectionProfile [data-equipment="fire"]', 'yes');
+            await page.fill('#inspectionProfile [data-equipment="fireDate"]', date);
+            await page.selectOption('#inspectionProfile [data-equipment="fireMonths"]', String(months));
+            await page.fill('#wfInspectionSource', '소방 점검기관 안내 문자(예시)');
+            await page.click('#inspectionProfile [data-op="saveProfile"]'); await modalOk(page);
+            await page.evaluate(() => document.querySelector('#inspectionProfile details').open = true);
+        };
+        await check('I 기한 저장 → 1년 일정 · 승강기 프로필 일정 0 · 지난 기한은 오늘 이후 회차부터', async () => {
+            await saveProfile(day(-40), 6);
+            const ids = (await stored(page, 'apartments/sample-site/legalCheckups/profile-')).map(([k, v]) => [k.split('/').pop(), v.date]);
+            assert.ok(ids.length >= 2 && ids.every(([, d]) => d >= day(0)), JSON.stringify(ids));
+            assert.ok(!ids.some(([id]) => id.includes('elevator')));
+        });
+        await check('I 기한을 바꾸면 옛 미완료 자동 일정은 정리 · 완료 처리한 회차는 보존', async () => {
+            const first = (await stored(page, 'apartments/sample-site/legalCheckups/profile-fire-')).map(([k]) => k);
+            await page.evaluate(k => window.firebase.__write(k, { completed: true, checkedDate: '2026-01-01' }, true), first[0]);
+            await saveProfile(day(30), 12);
+            const now = (await stored(page, 'apartments/sample-site/legalCheckups/profile-fire-')).map(([k]) => k);
+            assert.ok(now.includes(first[0]), '완료한 회차가 지워졌다');
+            assert.ok(first.slice(1).every(k => !now.includes(k)), '옛 미완료 일정이 남았다');
+            assert.ok(now.some(k => k.endsWith(day(30))));
+            assert.ok((await stored(page, 'apartments/sample-site/legalCheckups/k1')).length === 1, '손으로 등록한 일정이 지워졌다');
+        });
+        await page.evaluate(() => document.getElementById('inspectionProfile').scrollIntoView({ block: 'start' }));
+        await shot(page, '07-웹-설비정보-점검일정.png');
+        await page.context().close();
+
+        // ── J 휴대폰 폭 ──
+        const mobile = await openApp(browser, { width: 390, height: 844 });
+        await check('J 휴대폰 — 점검·일정에 기록한 날 달력이 그려짐(숨김 아님)', async () => {
+            await go(mobile.page, 'tabSafety'); await mobile.page.waitForTimeout(800);
+            const info = await mobile.page.evaluate(() => { const h = document.getElementById('habitCal'); return { shown: getComputedStyle(h).display !== 'none', filled: h.children.length > 0 }; });
+            assert.deepEqual(info, { shown: true, filled: true });
+        });
+        await check('J 휴대폰 — 공문 본문 편집 입력칸 글자 16px 이상', async () => {
+            await go(mobile.page, 'tab4');
+            await mobile.page.click('#docBodyDrop button[data-op="table"]');
+            await mobile.page.click('#docBodyDrop button[data-op="text"]');
+            const sizes = await mobile.page.evaluate(() => [...document.querySelectorAll('#docBodyEditor textarea, #docBodyEditor input, #docBodyEditor td[contenteditable]')].map(e => parseFloat(getComputedStyle(e).fontSize)));
+            assert.ok(sizes.length >= 3 && sizes.every(s => s >= 16), JSON.stringify(sizes));
+        });
+        await frame(mobile.page, '#tab4 .df-sec:has(#docBodyDrop)');
+        await mobile.page.screenshot({ path: join(OUT, '08-모바일-기안-본문편집.png') });
+        await mobile.context.close();
+
+        // ── K 본사 소속 현장 ──
+        fixtureTokens['e2e-staff'] = { uid: 'e2e-staff', role: 'staff', aptId: 'sample-site' };
+        fixtureTokens['e2e-hq'] = { uid: 'e2e-hq', role: 'hq', orgId: 'org-a' };
+        fixtureData.set('orgs/org-a/buildings/sample-site', { name: '한빛프라자' });
+        const out = { set() { return this; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+        await handlers.hqMessages({ method: 'POST', headers: { authorization: 'Bearer e2e-hq', origin: 'http://localhost:5599' }, body: { action: 'create', requestId: 'e2e-msg', kind: 'task', title: '10월 시설 점검 결과 제출', body: '점검 결과와 증빙을 회신해 주세요.', due: day(3), aptIds: ['sample-site'], files: [] } }, out);
+        assert.equal(out.code ?? 200, 200);
+        calls.length = 0;
+        const linked = await openApp(browser, { apartment: { hqInboxAt: { seconds: 1 } } });
+        await check('K 본사 소속 현장 — hqMessages 호출 · 오늘 챙길 일에 본사 업무지시 · 기한은 dateKo', async () => {
+            await linked.page.waitForFunction(() => document.getElementById('todayFeed').textContent.includes('10월 시설 점검 결과 제출'), null, { timeout: 8000 });
+            assert.ok(calls.includes('hqMessages'));
+            const ko = await linked.page.evaluate(async d => (await import('/js/utils/date.js')).dateKo(d), day(3));
+            const t = await linked.page.textContent('#todayFeed');
+            assert.ok(t.includes('기한 ' + ko) && !t.includes(day(3)), t.slice(0, 200));
+        });
+        await linked.page.screenshot({ path: join(OUT, '09-웹-오늘챙길일-본사업무지시.png') });
+        await linked.context.close();
+    } finally {
+        await browser.close(); server.close();
+    }
+    const serious = errors.filter(e => !/favicon|Failed to load resource|net::ERR/i.test(e));
+    if (serious.length) { failed++; results.push('FAIL 화면 스크립트 오류: ' + serious.join(' | ')); console.log('FAIL 화면 스크립트 오류', serious); }
+    await writeFile(join(OUT, 'result.txt'), results.join('\n') + '\n');
+    console.log(failed ? `FAIL ${failed}건` : `OK 화면 검사 통과 — 캡처 ${OUT}`);
+    process.exitCode = failed ? 1 : 0;
+}
+main();

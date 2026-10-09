@@ -488,6 +488,7 @@ async function enterApp(user) {
             hideLoading();
             // 데모 조직이면 프론트 내장 8곳 데이터 사용(백엔드 미호출) — 시연 안정성·규모감
             state.hqDemo = tokenResult.claims.orgId === 'demo-hq';
+            state.currentUserRole = tokenResult.claims.role;
             await enterHqMode();
             return;
         }

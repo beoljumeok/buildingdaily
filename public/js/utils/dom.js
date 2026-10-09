@@ -204,20 +204,29 @@ function showViewerAt(i) {
     if (next) next.hidden = !many || _viewerIdx === n - 1;
     if (cnt) { cnt.hidden = !many; cnt.textContent = `${_viewerIdx + 1} / ${n}`; }
 }
+let _viewerReturnFocus = null;
 function openImageViewer(src, list, idx) {
+    _viewerReturnFocus = document.activeElement;
     _viewerList = Array.isArray(list) && list.length ? list : [src];
     // idx 를 받으면 그걸 믿는다 — 같은 주소가 두 번 들어 있으면 indexOf 는 첫 번째를 가리킨다
     const at = Number.isInteger(idx) && _viewerList[idx] === src ? idx : Math.max(0, _viewerList.indexOf(src));
     document.getElementById('imageViewerModal').style.display = 'flex';
     showViewerAt(at);
+    document.querySelector('.viewer-close')?.focus();
 }
 function viewerStep(d) { if (_viewerList.length > 1) showViewerAt(_viewerIdx + d); }
-function closeImageViewer() { document.getElementById('imageViewerModal').style.display = 'none'; }
+function closeImageViewer() { document.getElementById('imageViewerModal').style.display = 'none'; _viewerReturnFocus?.focus?.(); }
 const viewerOpen = () => { const m = document.getElementById('imageViewerModal'); return !!m && m.style.display === 'flex'; };
 document.addEventListener('keydown', (e) => {
     if (!viewerOpen()) return;
-    if (e.key === 'ArrowLeft') viewerStep(-1);
-    else if (e.key === 'ArrowRight') viewerStep(1);
+    if (e.key === 'Escape') { e.preventDefault(); closeImageViewer(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); viewerStep(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); viewerStep(1); }
+    else if (e.key === 'Tab') {
+        const controls = [...document.querySelectorAll('#imageViewerModal button')].filter(b => !b.hidden && !b.disabled);
+        const at = controls.indexOf(document.activeElement);
+        e.preventDefault(); controls[(at + (e.shiftKey ? -1 : 1) + controls.length) % controls.length]?.focus();
+    }
 });
 // 휴대폰은 밀어서 넘긴다. 사진 위만이 아니라 뷰어 어디서 밀어도 된다 — 가로 사진은 위아래가
 //   검은 여백이라 거기서 미는 게 자연스럽다. 민 손가락은 click 을 만들지 않으므로 여백의 '닫기'와 안 겹친다.

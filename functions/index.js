@@ -684,6 +684,7 @@ exports.disputeChat = require("./dispute").disputeChat;
 // 앱 AI 공통 프록시 (공문 다듬기·회의 안건·간편기록 추출) — 클라이언트 키 노출 제거
 exports.geminiText = require("./gemini").geminiText;
 // 본사(HQ) 읽기 전용 뷰 — 규칙 변경 없이 함수가 유일 관문 (functions/hq.js)
+exports.hqMessages = require("./messages").hqMessages;
 exports.hqSites = require("./hq").hqSites;
 exports.hqSiteData = require("./hq").hqSiteData;
 exports.hqFile = require("./hq").hqFile;   // 2-30 결재 첨부 — 주소 대신 바이트(본사 화면 안에서만)

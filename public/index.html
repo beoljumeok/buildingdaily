@@ -64,6 +64,7 @@
     <script src="config.js"></script>
     <link rel="stylesheet" href="styles.css?v=46">
     <link rel="stylesheet" href="hq.css?v=1">
+    <link rel="stylesheet" href="workflow.css">
     <!-- 글자 크기 즉시 적용 — 첫 페인트 전 (깜빡임 방지) -->
     <script>
         (function () {
@@ -151,9 +152,9 @@
     </div>
 
     <!-- 이미지 뷰어 -->
-    <div id="imageViewerModal" data-action="closeImageViewer">
-        <span class="viewer-close">&times;</span>
-        <img id="viewerImage" data-action="stopPropagation">
+    <div id="imageViewerModal" role="dialog" aria-label="사진 보기" aria-modal="true" tabindex="-1" data-action="closeImageViewer">
+        <button type="button" class="viewer-close" data-action="closeImageViewer" aria-label="사진 보기 닫기">&times;</button>
+        <img id="viewerImage" alt="확대 사진" data-action="stopPropagation">
         <!-- 좌우 넘기기(2-3) — 같은 묶음 사진이 2장 이상일 때만 보인다(dom.js showViewerAt) -->
         <button type="button" id="viewerPrev" class="viewer-nav viewer-prev" data-action="viewerPrev" aria-label="이전 사진" hidden>‹</button>
         <button type="button" id="viewerNext" class="viewer-nav viewer-next" data-action="viewerNext" aria-label="다음 사진" hidden>›</button>
@@ -555,6 +556,7 @@
                      데스크톱엔 바로 위 '캘린더' 허브탭에 일정 캘린더가 따로 있어 둘이 겹친다.
                      내용은 features/habit.js 가 채운다. -->
                 <div id="habitCal" class="hc"></div>
+                <div id="inspectionProfile"></div>
 
                 <!-- 등록과 목록을 하나의 흐름으로 둔다 — 바깥 큰 카드를 걷었다(2026-08-22).
                      장식용 파란 점(.dash-card-dot)도 뺐다.
@@ -1136,6 +1138,26 @@
                         <button type="button" class="df-ai" data-action="aiRefineDoc" data-target="docPurpose">AI로 다듬기</button>
                     </div>
 
+                    <!-- 본문 표·사진(2026-10-09) — 공문 내용 다음, '-아래-' 항목 앞에 들어간다. 편집은 documentBlocks.js.
+                         붙여넣기 칸·파일 입력은 여기(정적)에 둔다 — main.js 의 끌어다 놓기 연결이 부팅 때 한 번만 돈다. -->
+                    <div class="df-sec">
+                        <div class="df-sec-hd">본문 표·사진 <span class="df-hint">· 공문 내용 다음, '아래' 항목 앞에 들어갑니다</span></div>
+                        <div id="docBodyDrop" class="df-dropzone wf-paste-zone" tabindex="0" role="region" aria-label="표·사진 붙여넣기 칸" data-block-paste data-dropzone-for="docBodyImageInput">
+                            <p class="wf-paste-lead"><span class="wf-mouse">엑셀 표나 사진을 복사한 뒤, 여기를 누르고 <b>Ctrl+V</b></span><span class="wf-touch">표나 사진을 복사한 뒤 <b>붙여넣기</b>를 누르세요</span></p>
+                            <div class="df-dropzone-row">
+                                <button type="button" class="wf-paste-button" data-action="blockEdit" data-op="paste">붙여넣기</button>
+                                <label for="docBodyImageInput" class="wl-photo-add" style="margin:0;">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                    사진 추가
+                                </label>
+                                <button type="button" class="wl-photo-add" data-action="blockEdit" data-op="table">표 추가</button>
+                                <button type="button" class="wl-photo-add" data-action="blockEdit" data-op="text">글 추가</button>
+                            </div>
+                        </div>
+                        <input type="file" id="docBodyImageInput" accept="image/png,image/jpeg,image/webp" multiple style="display:none;" data-block-image>
+                        <div id="docBodyEditor" class="dbe"></div>
+                    </div>
+
                     <div class="df-sec">
                         <div class="df-sec-hd">항목 · 비교견적 · 첨부</div>
                         <div>
@@ -1237,17 +1259,21 @@
                     <div><div class="df-label">비고 <span class="df-hint">· 선택 사항</span></div><textarea id="expNote" rows="2" placeholder="한 줄이면 충분합니다"></textarea></div>
 
                     <div>
-                        <div class="df-label">지출품의서 첨부 <span class="df-hint">· 이미지 또는 PDF · 엑셀 스크린샷 가능</span></div>
-                        <div id="expDropZone" class="df-dropzone" data-dropzone-for="expPhotoInput">
+                        <div class="df-label">품의서 이미지 <span class="df-hint">· 엑셀 범위를 붙여넣거나 그림·PDF 파일을 고르세요</span></div>
+                        <!-- 10-09 실측(Excel 16 + Edge): 엑셀 일반 복사(Ctrl+C)는 그림(PNG)을 같이 준다 → 그대로 붙는다.
+                             ★'그림으로 복사'의 기본 형식(그림·EMF)은 브라우저가 받지 못한다 — 그래서 안내는 Ctrl+C 다.
+                             모양은 공문 '본문 표·사진' 붙여넣기 칸과 같은 부품(wf-paste-zone)이다 — 한쪽만 바꾸지 말 것. -->
+                        <div id="expDropZone" class="df-dropzone wf-paste-zone" tabindex="0" role="region" aria-label="지출품의서 그림 붙여넣기 칸" data-dropzone-for="expPhotoInput">
+                            <p class="wf-paste-lead"><span class="wf-mouse">엑셀에서 범위를 복사(Ctrl+C)한 뒤, 여기를 누르고 <b>Ctrl+V</b></span><span class="wf-touch">복사한 그림은 <b>붙여넣기</b>, 사진·PDF는 파일에서 고르기</span></p>
                             <div class="df-dropzone-row">
-                                <span class="df-dropzone-lead">끌어다 놓거나</span>
+                                <button type="button" class="wf-paste-button" data-action="pasteExpImage">붙여넣기</button>
                                 <label for="expPhotoInput" class="wl-photo-add" style="margin:0;">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                                    파일 추가
+                                    파일에서 고르기
                                 </label>
-                                <span id="expPhotoSize" class="df-dropzone-size"></span>
                             </div>
-                            <div class="df-dropzone-cap">첨부가 이 문서의 본문입니다</div>
+                            <p id="expPasteHint" class="wf-paste-hint" role="status"></p>
+                            <span id="expPhotoSize" class="df-dropzone-size"></span>
                         </div>
                         <input type="file" id="expPhotoInput" accept="image/*,application/pdf" multiple style="display:none;">
                         <div id="expPhotoPreview" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:8px;"></div>

@@ -1,0 +1,510 @@
+// ============================================
+// 공문 본문 블록 — 표·사진·글을 '본문 안'에 둔다 (2026-10-09)
+//   저장: rawData.docBodyBlocks = [{type:'text',text} | {type:'table',rows,merges,fmt} | {type:'image',src,caption,size}]
+//     표: rows = 칸 글자(직사각형) · merges = [[행,열,행수,열수]] 합친 칸 · fmt = {'행-열': {a:'center'|'right'|'left', b:true}}
+//   ★본문 사진은 docPhotos(첨부)에 넣지 않는다 — 넣으면 본사 화면 '첨부 N건'에 이중 집계되고
+//     기안용지 하단 붙임 사진에도 한 번 더 찍힌다.
+//   ★미리보기·결재함·인쇄 HTML 은 sanitizeStoredHtml 이 이미 허용하는 DIV·IMG·TABLE(+rowspan·colspan)만으로 그린다.
+//     printApproval 은 앱 CSS 없이 새 창에 innerHTML 만 옮기므로 스타일은 전부 인라인이다.
+//   표 편집은 한글처럼 — 칸에 바로 적고, 끌어서 여러 칸을 골라 합치기·나누기·정렬한다.
+// ============================================
+import { state } from '../store.js';
+import { html, uiAlert } from '../utils/dom.js';
+import { compressImage, uploadPhotosToStorage } from './photos.js';
+
+const LIMIT_BLOCKS = 30, LIMIT_ROWS = 150, LIMIT_COLS = 30, LIMIT_TEXT = 120000;
+const SIZES = { small: ['작게', 50], medium: ['보통', 75], large: ['본문 폭', 100] };   // 본문 폭 대비 %
+const LABEL = { text: '글', table: '표', image: '사진' };
+const NUMERIC = /^[-+]?[\d,]+(\.\d+)?\s*(원|%)?$/;   // 정렬을 따로 안 정한 숫자 칸은 엑셀처럼 오른쪽
+const key = (r, c) => r + '-' + c;
+const blocks = () => state.docBodyBlocks ||= [];
+const imageOK = src => typeof src === 'string' && (/^data:image\/(png|jpeg|webp);base64,/.test(src) || /^https:\/\//.test(src));
+// 칸은 글자만 받는다(plaintext-only). 지원하지 않는 브라우저는 true 로 두고 붙여넣기를 직접 글자로 넣는다.
+const CE = (() => { try { const d = document.createElement('div'); d.contentEditable = 'plaintext-only'; return d.contentEditable === 'plaintext-only' ? 'plaintext-only' : 'true'; } catch { return 'true'; } })();
+const grow = el => { if (!el.offsetParent) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; };
+let sel = null, anchor = null, drag = false, pick = false, restoring = false;   // 표 칸 고르기(한 번에 한 표)
+
+// ── 표 자료 ──
+// ponytail: 엑셀 서식은 정렬·굵게·합친 칸만 가져온다(글꼴·색·테두리 두께는 버린다). 150행×30열까지 — 넘으면 원본을 첨부로.
+export function parseTsv(text) {
+    if (typeof text !== 'string' || text.length > LIMIT_TEXT) throw new Error('표가 너무 큽니다. 150행·30열 이내로 나눠 주세요.');
+    const rows = [], row = []; let cell = '', quoted = false;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (c === '"' && (quoted || cell === '')) {
+            if (quoted && text[i + 1] === '"') { cell += '"'; i++; } else quoted = !quoted;
+        } else if (!quoted && (c === '\t' || c === '\n' || c === '\r')) {
+            row.push(cell); cell = '';
+            if (c !== '\t') { rows.push(row.splice(0)); if (c === '\r' && text[i + 1] === '\n') i++; }
+        } else cell += c;
+    }
+    if (quoted) throw new Error('표의 따옴표가 닫히지 않았습니다. 엑셀에서 다시 복사해 주세요.');
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return validateRows(rows);
+}
+
+function validateRows(rows) {
+    if (!Array.isArray(rows) || !rows.length || rows.length > LIMIT_ROWS || rows.some(r => !Array.isArray(r) || r.length > LIMIT_COLS)) throw new Error('표는 150행·30열까지 넣을 수 있습니다.');
+    const width = Math.max(...rows.map(r => r.length));
+    if (!width || rows.flat().reduce((n, c) => n + String(c ?? '').length, 0) > LIMIT_TEXT) throw new Error('표가 너무 큽니다.');
+    return rows.map(r => Array.from({ length: width }, (_, i) => String(r[i] ?? '')));
+}
+
+// 겹치거나 표 밖으로 나간 합치기는 버린다(먼저 온 것이 이긴다)
+function cleanMerges(list, R, C) {
+    const taken = new Set(), out = [];
+    for (const m of Array.isArray(list) ? list.slice(0, 2000) : []) {
+        if (!Array.isArray(m) || m.length !== 4 || !m.every(Number.isInteger)) continue;
+        const [r, c, rs, cs] = m;
+        if (r < 0 || c < 0 || rs < 1 || cs < 1 || rs * cs < 2 || r + rs > R || c + cs > C) continue;
+        const cells = [];
+        for (let i = r; i < r + rs; i++) for (let j = c; j < c + cs; j++) cells.push(key(i, j));
+        if (cells.some(k => taken.has(k))) continue;
+        cells.forEach(k => taken.add(k)); out.push([r, c, rs, cs]);
+    }
+    return out;
+}
+function cleanFmt(fmt, R, C) {
+    const out = {};
+    for (const [k, v] of Object.entries(fmt && typeof fmt === 'object' ? fmt : {}).slice(0, 5000)) {
+        const [r, c] = k.split('-').map(Number);
+        if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || c < 0 || r >= R || c >= C || !v) continue;
+        const f = {};
+        if (['left', 'center', 'right'].includes(v.a)) f.a = v.a;
+        if (v.b === true) f.b = true;
+        if (f.a || f.b) out[key(r, c)] = f;
+    }
+    return out;
+}
+function cleanTable(t) {
+    const rows = validateRows(t.rows);
+    return { type: 'table', rows, merges: cleanMerges(t.merges, rows.length, rows[0].length), fmt: cleanFmt(t.fmt, rows.length, rows[0].length) };
+}
+
+// 붙여넣은 HTML(엑셀·한글·웹)에서 첫 표의 값·합친 칸·정렬·굵게만 꺼낸다.
+//   스타일 시트는 글자로만 읽는다(DOMParser 문서는 그리지도 실행하지도 않는다) — 엑셀은 정렬·굵게를 .xl65 같은 클래스에 둔다.
+export function tableFromHtml(raw) {
+    if (!raw || !/<table/i.test(raw)) return null;
+    if (raw.length > 1000000) throw new Error('표가 너무 큽니다.');
+    const table = new DOMParser().parseFromString(raw, 'text/html').querySelector('table');
+    if (!table) return null;
+    const css = {};
+    for (const m of raw.matchAll(/\.([\w-]+)\s*\{([^}]*)\}/g)) css[m[1]] = m[2];
+    const rows = [], merges = [], fmt = {};
+    [...table.rows].forEach((tr, ri) => {
+        const row = rows[ri] ||= []; let ci = 0;
+        for (const cell of tr.cells) {
+            while (row[ci] !== undefined) ci++;
+            const rs = Math.max(1, cell.rowSpan), cs = Math.max(1, cell.colSpan);
+            if (ri + rs > LIMIT_ROWS || ci + cs > LIMIT_COLS) throw new Error('표는 150행·30열까지 넣을 수 있습니다.');
+            for (let r = ri; r < ri + rs; r++) for (let j = ci; j < ci + cs; j++) (rows[r] ||= [])[j] = r === ri && j === ci ? cell.textContent.trim() : '';
+            if (rs * cs > 1) merges.push([ri, ci, rs, cs]);
+            let s = cell.getAttribute('style') || '';
+            for (const cls of cell.classList) s += ';' + (css[cls] || '');
+            const a = (cell.getAttribute('align') || (s.match(/text-align:\s*(left|center|right)/i) || [])[1] || '').toLowerCase();
+            const b = /font-weight:\s*(700|800|900|bold)/i.test(s) || !!cell.querySelector('b,strong');
+            if (a || b) fmt[key(ri, ci)] = { ...(a ? { a } : {}), ...(b ? { b: true } : {}) };
+            ci += cs;
+        }
+    });
+    return cleanTable({ rows, merges, fmt });
+}
+
+export function normalizeBlocks(value) {
+    if (!Array.isArray(value)) return [];
+    return value.slice(0, LIMIT_BLOCKS).flatMap(b => {
+        if (b?.type === 'text' && typeof b.text === 'string') return [{ type: 'text', text: b.text.slice(0, 20000) }];
+        if (b?.type === 'image' && imageOK(b.src)) return [{ type: 'image', src: b.src, caption: String(b.caption || '').slice(0, 500), size: SIZES[b.size] ? b.size : 'large' }];
+        if (b?.type === 'table') { try { return [cleanTable(b)]; } catch { return []; } }
+        return [];
+    });
+}
+
+// 저장 직전: 검사 → 본문 사진만 따로 업로드 → 주소로 바꾼 블록.
+//   검사가 업로드보다 먼저다(넘치는 표 때문에 사진만 올라가고 저장은 실패하는 일을 막는다).
+//   실패하면 throw — 폼과 state 는 그대로 남는다.
+export async function saveDocumentBlocks() {
+    const list = blocks();
+    if (list.length > LIMIT_BLOCKS) throw new Error('본문 블록은 30개까지 넣을 수 있습니다.');
+    for (const b of list) {
+        if (b.type === 'table') validateRows(b.rows);
+        if ((b.text || '').length > 20000 || (b.caption || '').length > 500) throw new Error('본문 글은 20,000자, 사진 설명은 500자까지 입력할 수 있습니다.');
+    }
+    const pending = [...new Set(list.filter(b => b.type === 'image' && b.src.startsWith('data:')).map(b => b.src))];
+    // ★폴더를 첨부(approvals/doc)와 가른다 — uploadPhotosToStorage 는 '시각_순번' 으로 이름을 지어 같은 폴더면 겹칠 수 있다.
+    const urls = await uploadPhotosToStorage(pending, 'approvals/docBody');
+    const uploaded = new Map(pending.map((src, i) => [src, urls[i]]));
+    if (pending.some(src => !uploaded.get(src))) throw new Error('본문 사진을 올리지 못했습니다. 다시 시도해 주세요.');
+    return { blocks: normalizeBlocks(list).map(b => uploaded.has(b.src) ? { ...b, src: uploaded.get(b.src) } : b), uploaded };
+}
+
+// ponytail: Firestore 1MB보다 여유 있게 전체 HTML·원본을 함께 잰다. 넘쳐도 폼은 지우지 않는다.
+export function checkedDocument(data) {
+    if (new TextEncoder().encode(JSON.stringify(data)).length > 900000) throw new Error('문서가 너무 큽니다. 표를 나누거나 원본 파일을 첨부해 주세요.');
+    return data;
+}
+
+export function restoreDocumentBlocks(value) {
+    state.docBodyBlocks = normalizeBlocks(value);
+    sel = anchor = null;
+    renderEditor();
+}
+
+// 그릴 칸 — 합쳐져 가려진 칸은 빠지고, 합친 칸은 rowspan/colspan 을 갖는다
+export function tableCells(t) {
+    const cover = new Map();
+    for (const m of t.merges || []) for (let i = m[0]; i < m[0] + m[2]; i++) for (let j = m[1]; j < m[1] + m[3]; j++) cover.set(key(i, j), m);
+    return t.rows.map((row, r) => row.flatMap((text, c) => {
+        const m = cover.get(key(r, c));
+        if (m && (m[0] !== r || m[1] !== c)) return [];
+        return [{ r, c, rs: m ? m[2] : 1, cs: m ? m[3] : 1, text, f: (t.fmt || {})[key(r, c)] || {} }];
+    }));
+}
+const alignOf = cell => cell.f.a || (NUMERIC.test(cell.text.trim()) ? 'right' : '');
+const span = cell => html.raw(`${cell.rs > 1 ? `rowspan="${cell.rs}"` : ''} ${cell.cs > 1 ? `colspan="${cell.cs}"` : ''}`);
+
+// 기안용지·결재함·인쇄·본사 열람 공용(★편집 칸보다 먼저 둔다 — 검사의 XSS 머테이션이 첫 번째 칸 출력을 바꾼다)
+export function renderTableHtml(table) {
+    let t;
+    try { t = cleanTable(table); } catch { return ''; }   // 본사 화면처럼 바깥에서 받은 표도 같은 검사를 거친다
+    return html`<table style="width:100%; border-collapse:collapse; margin:14px 0; font-size:14px; line-height:1.5;"><tbody>${tableCells(t).map(row => html`<tr style="break-inside:avoid; page-break-inside:avoid;">${row.map(cell => html`<td ${span(cell)} style="border:1px solid #444; padding:5px 7px; vertical-align:middle; white-space:pre-wrap; overflow-wrap:anywhere;${alignOf(cell) ? ' text-align:' + alignOf(cell) + ';' : ''}${cell.f.b ? ' font-weight:bold;' : ''}">${cell.text}</td>`)}</tr>`)}</tbody></table>`;
+}
+
+// 문단은 '공문 내용'(docs.js generateHWPDoc 의 purpose)과 같은 줄 서식 — 둘이 어긋나면 본문 들여쓰기가 들쭉날쭉해진다(한 쌍)
+export function renderDocumentBlocks() {
+    const list = blocks();
+    if (!list.length) return '';
+    return html`<div>${list.map(b => b.type === 'text'
+        ? html`<div style="margin:10px 0;">${b.text.split('\n').filter(line => line.trim()).map(line => html`<div style="text-indent:15px; margin-bottom:6px;">${line}</div>`)}</div>`
+        : b.type === 'image' && imageOK(b.src)
+        ? html`<div style="margin:14px 0; text-align:center; break-inside:avoid; page-break-inside:avoid;"><img src="${b.src}" alt="${b.caption || '본문 사진'}" data-action="openImageViewer" style="display:inline-block; width:${SIZES[b.size]?.[1] || 100}%; max-width:100%; max-height:150mm; object-fit:contain;">${b.caption ? html`<div style="margin-top:6px; font-size:13px;">${b.caption}</div>` : ''}</div>`
+        : b.type === 'table' ? renderTableHtml(b) : '')}</div>`;
+}
+
+// ── 표 고치기: 행·열 넣고 빼기 · 합치기 · 나누기 · 정렬 ──
+// 한 축에서 at 앞에 n개 넣기(n>0) 또는 at 부터 -n개 지우기(n<0) 했을 때 [시작, 길이] — 다 지워지면 null.
+//   합친 칸 '안'에 넣으면 합친 칸이 늘어난다(한글과 같다).
+export function shiftAxis(start, len, at, n) {
+    const end = start + len;
+    if (n > 0) return at <= start ? [start + n, len] : at < end ? [start, len + n] : [start, len];
+    const d = -n, delEnd = at + d;
+    const left = Math.max(0, Math.min(end, at) - start) + Math.max(0, end - Math.max(start, delEnd));
+    if (!left) return null;
+    return [start < at ? start : start >= delEnd ? start - d : at, left];
+}
+function remap(t, axis, at, n) {
+    const p = axis === 'r' ? 0 : 1;
+    t.merges = t.merges.flatMap(m => {
+        const s = shiftAxis(m[p], m[p + 2], at, n); if (!s) return [];
+        const nm = [...m]; nm[p] = s[0]; nm[p + 2] = s[1];
+        return nm[2] * nm[3] > 1 ? [nm] : [];
+    });
+    t.fmt = Object.fromEntries(Object.entries(t.fmt).flatMap(([k, v]) => {
+        const rc = k.split('-').map(Number), s = shiftAxis(rc[p], 1, at, n);
+        if (!s) return [];
+        rc[p] = s[0]; return [[key(rc[0], rc[1]), v]];
+    }));
+}
+export function insertLines(t, axis, at, n = 1) {
+    if (axis === 'r') t.rows.splice(at, 0, ...Array.from({ length: n }, () => Array(t.rows[0].length).fill('')));
+    else t.rows.forEach(row => row.splice(at, 0, ...Array(n).fill('')));
+    remap(t, axis, at, n);
+}
+export function deleteLines(t, axis, at, n) {
+    const p = axis === 'r' ? 0 : 1;
+    // 지워지는 줄에 왼쪽 위가 있던 합친 칸이 살아남으면, 그 글자를 새 왼쪽 위로 옮긴다
+    const moved = t.merges.filter(m => m[p] >= at && m[p] < at + n && shiftAxis(m[p], m[p + 2], at, -n))
+        .map(m => ({ r: p === 0 ? at : m[0], c: p === 1 ? at : m[1], text: t.rows[m[0]][m[1]], f: t.fmt[key(m[0], m[1])] }));
+    if (axis === 'r') t.rows.splice(at, n); else t.rows.forEach(row => row.splice(at, n));
+    remap(t, axis, at, -n);
+    for (const x of moved) { if (!t.rows[x.r][x.c]) t.rows[x.r][x.c] = x.text; if (x.f) t.fmt[key(x.r, x.c)] = x.f; }
+}
+// 고른 범위를 합친 칸이 걸치지 않게 넓힌다
+export function expandRange(t, r0, c0, r1, c1) {
+    for (let changed = true; changed;) {
+        changed = false;
+        for (const [r, c, rs, cs] of t.merges) {
+            if (r > r1 || r + rs - 1 < r0 || c > c1 || c + cs - 1 < c0) continue;
+            const n = [Math.min(r0, r), Math.min(c0, c), Math.max(r1, r + rs - 1), Math.max(c1, c + cs - 1)];
+            if (n[0] !== r0 || n[1] !== c0 || n[2] !== r1 || n[3] !== c1) { [r0, c0, r1, c1] = n; changed = true; }
+        }
+    }
+    return { r0, c0, r1, c1 };
+}
+const inside = (m, s) => m[0] >= s.r0 && m[1] >= s.c0 && m[0] + m[2] - 1 <= s.r1 && m[1] + m[3] - 1 <= s.c1;
+// 합치기 — 글자는 읽는 순서대로 줄을 바꿔 왼쪽 위 칸에 모은다(한글과 같다)
+export function mergeRange(t, s) {
+    if (s.r0 === s.r1 && s.c0 === s.c1) throw new Error('합칠 칸을 두 칸 이상 고르세요. 칸을 누른 채 끌면 여러 칸이 골라집니다.');
+    const texts = [];
+    for (let r = s.r0; r <= s.r1; r++) for (let c = s.c0; c <= s.c1; c++) {
+        if (t.rows[r][c].trim()) texts.push(t.rows[r][c]);
+        t.rows[r][c] = '';
+        if (r !== s.r0 || c !== s.c0) delete t.fmt[key(r, c)];
+    }
+    t.rows[s.r0][s.c0] = texts.join('\n');
+    t.merges = t.merges.filter(m => !inside(m, s));
+    t.merges.push([s.r0, s.c0, s.r1 - s.r0 + 1, s.c1 - s.c0 + 1]);
+}
+export function splitRange(t, s) {
+    const before = t.merges.length;
+    t.merges = t.merges.filter(m => !inside(m, s));
+    if (t.merges.length === before) throw new Error('합친 칸을 골라야 나눌 수 있습니다. 칸을 더 만들려면 행 추가·열 추가를 쓰세요.');
+}
+function formatRange(t, s, op) {
+    const cells = tableCells(t).flat().filter(c => c.r >= s.r0 && c.r <= s.r1 && c.c >= s.c0 && c.c <= s.c1);
+    const allBold = cells.every(c => c.f.b);
+    for (const c of cells) {
+        const f = { ...(t.fmt[key(c.r, c.c)] || {}) };
+        if (op === 'bold') { if (allBold) delete f.b; else f.b = true; } else f.a = op;
+        if (f.a || f.b) t.fmt[key(c.r, c.c)] = f; else delete t.fmt[key(c.r, c.c)];
+    }
+}
+// 칸 안에 엑셀 범위를 붙이면 그 칸부터 채운다(모자라면 행·열을 늘린다)
+export function pasteGrid(t, r, c, g) {
+    const needR = r + g.rows.length, needC = c + g.rows[0].length;
+    if (needR > LIMIT_ROWS || needC > LIMIT_COLS) throw new Error('표는 150행·30열까지 넣을 수 있습니다.');
+    if (needR > t.rows.length) insertLines(t, 'r', t.rows.length, needR - t.rows.length);
+    if (needC > t.rows[0].length) insertLines(t, 'c', t.rows[0].length, needC - t.rows[0].length);
+    const area = { r0: r, c0: c, r1: needR - 1, c1: needC - 1 };
+    t.merges = t.merges.filter(m => m[0] > area.r1 || m[0] + m[2] - 1 < area.r0 || m[1] > area.c1 || m[1] + m[3] - 1 < area.c0);
+    g.rows.forEach((row, i) => row.forEach((v, j) => { t.rows[r + i][c + j] = v; delete t.fmt[key(r + i, c + j)]; }));
+    g.merges.forEach(([mr, mc, rs, cs]) => t.merges.push([mr + r, mc + c, rs, cs]));
+    Object.entries(g.fmt).forEach(([k, v]) => { const [a, b] = k.split('-').map(Number); t.fmt[key(a + r, b + c)] = v; });
+    t.merges = cleanMerges(t.merges, t.rows.length, t.rows[0].length);
+}
+
+// ── 편집 화면 ──
+const cellEl = (i, r, c) => document.querySelector(`#docBodyEditor td[data-i="${i}"][data-r="${r}"][data-c="${c}"]`);
+const posOf = td => ({ i: Number(td.dataset.i), r: Number(td.dataset.r), c: Number(td.dataset.c) });
+function setSel(a, b) {
+    const t = blocks()[a.i];
+    if (!t || t.type !== 'table') { sel = null; return; }
+    sel = { i: a.i, ...expandRange(t, Math.min(a.r, b.r), Math.min(a.c, b.c), Math.max(a.r, b.r), Math.max(a.c, b.c)) };
+    paintSel();
+}
+function paintSel() {
+    document.querySelectorAll('#docBodyEditor td.sel').forEach(td => td.classList.remove('sel'));
+    if (!sel || (sel.r0 === sel.r1 && sel.c0 === sel.c1)) return;
+    document.querySelectorAll(`#docBodyEditor td[data-i="${sel.i}"]`).forEach(td => {
+        const { r, c } = posOf(td);
+        if (r >= sel.r0 && r <= sel.r1 && c >= sel.c0 && c <= sel.c1) td.classList.add('sel');
+    });
+}
+function caretTo(i, r, c) {
+    const td = cellEl(i, r, c); if (!td) return;
+    restoring = true; td.focus(); restoring = false;
+    const range = document.createRange(); range.selectNodeContents(td); range.collapse(false);
+    const s = window.getSelection(); s.removeAllRanges(); s.addRange(range);
+}
+
+function tableEditor(t, i) {
+    return html`<div class="dbe-ttools">
+            <span class="dbe-tgroup"><button type="button" data-action="blockEdit" data-op="row" data-i="${i}">행 추가</button><button type="button" data-action="blockEdit" data-op="delrow" data-i="${i}">행 삭제</button><button type="button" data-action="blockEdit" data-op="col" data-i="${i}">열 추가</button><button type="button" data-action="blockEdit" data-op="delcol" data-i="${i}">열 삭제</button></span>
+            <span class="dbe-tgroup"><button type="button" data-action="blockEdit" data-op="merge" data-i="${i}">셀 합치기</button><button type="button" data-action="blockEdit" data-op="split" data-i="${i}">셀 나누기</button></span>
+            <span class="dbe-tgroup"><button type="button" data-action="blockEdit" data-op="left" data-i="${i}">왼쪽</button><button type="button" data-action="blockEdit" data-op="center" data-i="${i}">가운데</button><button type="button" data-action="blockEdit" data-op="right" data-i="${i}">오른쪽</button><button type="button" data-action="blockEdit" data-op="bold" data-i="${i}" class="dbe-bold">굵게</button></span>
+            <button type="button" class="dbe-pick" data-action="blockEdit" data-op="pick" data-i="${i}" aria-pressed="${pick ? 'true' : 'false'}">여러 칸 고르기</button>
+        </div>
+        <div class="dbe-table-scroll"><table class="dbe-table" data-i="${i}"><tbody>${tableCells(t).map(row => html`<tr>${row.map(cell => html`<td contenteditable="${CE}" data-dbe="cell" data-i="${i}" data-r="${cell.r}" data-c="${cell.c}" ${span(cell)} style="${[alignOf(cell) && 'text-align:' + alignOf(cell), cell.f.b && 'font-weight:700'].filter(Boolean).join(';')}" aria-label="표 ${i + 1}의 ${cell.r + 1}행 ${cell.c + 1}열">${cell.text}</td>`)}</tr>`)}</tbody></table></div>
+        <p class="dbe-hint">칸을 누른 채 끌면 여러 칸이 골라집니다. 엑셀 범위는 칸을 누르고 Ctrl+V 하면 그 칸부터 채워집니다.</p>`;
+}
+
+function blockBody(b, i) {
+    if (b.type === 'table') return tableEditor(b, i);
+    if (b.type === 'image') return html`<div class="dbe-img-box"><img src="${b.src}" alt="본문 사진 ${i + 1}" style="width:${SIZES[b.size][1]}%"></div>
+        <div class="dbe-img-fields"><input type="text" data-dbe="field" data-field="caption" data-i="${i}" value="${b.caption}" maxlength="500" placeholder="사진 설명 (적지 않아도 됩니다)" aria-label="사진 ${i + 1} 설명">
+        <span class="dbe-seg" role="group" aria-label="사진 크기">${Object.entries(SIZES).map(([v, [label]]) => html`<button type="button" data-action="blockEdit" data-op="size" data-size="${v}" data-i="${i}" aria-pressed="${b.size === v ? 'true' : 'false'}">${label}</button>`)}</span></div>`;
+    return html`<textarea class="dbe-text" rows="3" data-dbe="field" data-field="text" data-i="${i}" aria-label="본문 글 ${i + 1}" placeholder="본문에 이어서 적을 내용">${b.text}</textarea>`;
+}
+
+function renderEditor() {
+    const root = document.getElementById('docBodyEditor');
+    if (!root) return;
+    const list = blocks();
+    root.innerHTML = html`${list.map((b, i) => html`<section class="dbe-block"><div class="dbe-head"><span class="dbe-tag">${LABEL[b.type]} ${i + 1}</span><span class="dbe-acts"><button type="button" data-action="blockEdit" data-op="up" data-i="${i}" ${html.raw(i === 0 ? 'disabled' : '')}>위로</button><button type="button" data-action="blockEdit" data-op="down" data-i="${i}" ${html.raw(i === list.length - 1 ? 'disabled' : '')}>아래로</button><button type="button" class="dbe-del" data-action="blockEdit" data-op="remove" data-i="${i}">삭제</button></span></div>${blockBody(b, i)}</section>`)}`;
+    paintSel();
+}
+
+// 비동기로 끝난 변경(사진 변환·클립보드 읽기)은 이벤트가 안 남는다 — 미리보기(main.js LIVE_PREVIEW)를 직접 깨운다.
+function changed() {
+    document.getElementById('docBodyEditor')?.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+// 투명 PNG(화면 캡처·도면 등)를 JPEG 로 바꾸면 투명한 곳이 검게 된다 — 흰 바탕을 먼저 깐다. 지출품의서도 이 함수를 쓴다.
+//   (엑셀 일반 복사로 들어오는 PNG 는 투명도 없는 RGB 였다 — 10-09 실측. 그 밖의 그림을 위한 것.)
+export async function imageFileToJpeg(file, maxWidth = 1200) {
+    if (file.size > 20 * 1024 * 1024) throw new Error('사진은 한 장당 20MB 이하로 넣어 주세요.');
+    const url = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reader.onabort = () => reject(new Error('사진을 읽지 못했습니다. 다시 넣어 주세요.'));
+        reader.readAsDataURL(file);
+    });
+    const img = await new Promise((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = () => reject(new Error('읽을 수 없는 사진입니다. PNG·JPG로 다시 넣어 주세요.'));
+        im.src = url;
+    });
+    if (!img.width || !img.height || img.width * img.height > 40000000) throw new Error('사진이 너무 큽니다. 범위를 나눠 복사해 주세요.');
+    const scale = Math.min(1, maxWidth / img.width), canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return compressImage(canvas, 200);
+}
+
+// 클립보드의 실제 이미지 파일만 받는다. HTML 안의 외부 이미지 주소는 읽지 않는다.
+export function clipboardImageFiles(items) {
+    return Array.from(items || []).filter(item => item.kind === 'file' && /^image\/(png|jpeg|webp|bmp|gif)$/.test(item.type)).map(item => item.getAsFile()).filter(Boolean);
+}
+
+// '붙여넣기' 버튼 경로 — 브라우저가 한 번 허락을 묻는다. 엑셀 일반 복사(Ctrl+C)는 표(HTML)와 그림(PNG)을 같이 준다(10-09 Edge 실측).
+export async function readClipboard() {
+    if (!navigator.clipboard?.read) throw new Error('이 브라우저에서는 버튼으로 붙여넣을 수 없습니다. 붙여넣기 칸을 누르고 Ctrl+V를 눌러 주세요.');
+    const out = { files: [], html: '', text: '' };
+    for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find(t => /^image\/(png|jpeg|webp|bmp|gif)$/.test(t));
+        if (type) out.files.push(new File([await item.getType(type)], '붙여넣은 그림.' + type.split('/')[1], { type }));
+        if (!out.html && item.types.includes('text/html')) out.html = await (await item.getType('text/html')).text();
+        if (!out.text && item.types.includes('text/plain')) out.text = await (await item.getType('text/plain')).text();
+    }
+    return out;
+}
+
+async function addImages(files) {
+    if (blocks().length + files.length > LIMIT_BLOCKS) throw new Error('본문 블록은 30개까지 넣을 수 있습니다.');
+    for (const file of files) blocks().push({ type: 'image', src: await imageFileToJpeg(file), caption: '', size: 'large' });
+}
+
+// 붙여넣기 판정 — 엑셀 표는 '표'로(고칠 수 있고 인쇄가 선명하다). 그림만 있으면 사진, 글만 있으면 글.
+//   ★엑셀 일반 복사는 그림(PNG)도 같이 주므로 표를 먼저 본다. 그림으로 넣고 싶으면 '사진 파일'.
+export async function addFromClipboard({ files, html: raw, text }) {
+    if (blocks().length >= LIMIT_BLOCKS) throw new Error('본문 블록은 30개까지 넣을 수 있습니다.');
+    const table = tableFromHtml(raw);
+    if (table) blocks().push(table);
+    else if (files.length) await addImages(files);
+    else if (text.includes('\t')) blocks().push(cleanTable({ rows: parseTsv(text) }));
+    else if (text.trim()) blocks().push({ type: 'text', text: text.slice(0, 20000) });
+    else throw new Error('복사된 표나 사진이 없습니다. 엑셀에서 범위를 선택해 Ctrl+C로 복사한 뒤 다시 붙여넣어 주세요.');
+    renderEditor(); changed();
+}
+
+export async function blockEdit(el) {
+    const op = el.dataset.op, list = blocks(), i = Number(el.dataset.i), b = list[i];
+    try {
+        if (op === 'image') { document.getElementById('docBodyImageInput')?.click(); return; }
+        if (op === 'paste') { await addFromClipboard(await readClipboard()); return; }
+        if (op === 'pick') { pick = !pick; el.setAttribute('aria-pressed', String(pick)); return; }
+        if ((op === 'table' || op === 'text') && list.length >= LIMIT_BLOCKS) throw new Error('본문 블록은 30개까지 넣을 수 있습니다.');
+        if (op === 'table') list.push({ type: 'table', rows: [['', '', ''], ['', '', ''], ['', '', '']], merges: [], fmt: {} });
+        else if (op === 'text') list.push({ type: 'text', text: '' });
+        else if (op === 'remove' && b) { list.splice(i, 1); sel = anchor = null; }
+        else if (op === 'up' && i > 0) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; sel = anchor = null; }
+        else if (op === 'down' && i < list.length - 1) { [list[i + 1], list[i]] = [list[i], list[i + 1]]; sel = anchor = null; }
+        else if (op === 'size' && b?.type === 'image') b.size = SIZES[el.dataset.size] ? el.dataset.size : 'large';
+        else if (b?.type === 'table') {
+            const R = b.rows.length, C = b.rows[0].length;
+            const s = sel?.i === i ? sel : null;
+            if (op === 'row' && R < LIMIT_ROWS) { const at = (s ? s.r1 : R - 1) + 1; insertLines(b, 'r', at); anchor = { i, r: at, c: s ? s.c0 : 0 }; setSel(anchor, anchor); }
+            if (op === 'col' && C < LIMIT_COLS) { const at = (s ? s.c1 : C - 1) + 1; insertLines(b, 'c', at); anchor = { i, r: s ? s.r0 : 0, c: at }; setSel(anchor, anchor); }
+            if (op === 'delrow' || op === 'delcol') {
+                const row = op === 'delrow', at = s ? (row ? s.r0 : s.c0) : (row ? R : C) - 1, n = s ? (row ? s.r1 - s.r0 : s.c1 - s.c0) + 1 : 1;
+                if (n >= (row ? R : C)) throw new Error(row ? '표에는 한 줄 이상 있어야 합니다. 표를 지우려면 표 오른쪽 위의 삭제를 누르세요.' : '표에는 한 칸 이상 있어야 합니다. 표를 지우려면 표 오른쪽 위의 삭제를 누르세요.');
+                deleteLines(b, row ? 'r' : 'c', at, n);
+                const p = { i, r: Math.min(row ? at : (s ? s.r0 : 0), b.rows.length - 1), c: Math.min(row ? (s ? s.c0 : 0) : at, b.rows[0].length - 1) };
+                anchor = p; setSel(p, p);
+            }
+            if (['merge', 'split', 'left', 'center', 'right', 'bold'].includes(op)) {
+                if (!s) throw new Error('먼저 표의 칸을 누르거나, 칸을 누른 채 끌어서 여러 칸을 고르세요.');
+                if (op === 'merge') mergeRange(b, s); else if (op === 'split') splitRange(b, s); else formatRange(b, s, op);
+            }
+        }
+        renderEditor();
+        // 표 도구를 누른 뒤에는 고른 칸으로 커서를 돌려놓는다(계속 적을 수 있게). 사진·글 도구는 건드리지 않는다.
+        if (b?.type === 'table' && sel?.i === i && cellEl(i, sel.r0, sel.c0)) { caretTo(i, sel.r0, sel.c0); paintSel(); }
+        changed();
+    } catch (error) {
+        // 클립보드 허락을 거절한 경우 — 단축키 길을 알려 준다
+        uiAlert(error.name === 'NotAllowedError' ? '붙여넣기 칸을 누른 뒤 Ctrl+V를 눌러 주세요.' : error.message);
+    }
+}
+
+export function initDocumentBlocks() {
+    renderEditor();
+    const inEditor = e => e.target?.closest?.('#docBodyEditor');
+    const cellOf = e => e.target?.closest?.('#docBodyEditor td[data-dbe="cell"]');
+    // 칸 고르기 — 누르면 한 칸, 누른 채 끌거나 Shift+클릭이면 범위(한글의 블록 지정과 같다)
+    document.addEventListener('pointerdown', e => {
+        const td = cellOf(e); if (!td) return;
+        const p = posOf(td);
+        if ((e.shiftKey || pick) && anchor?.i === p.i) { e.preventDefault(); setSel(anchor, p); return; }
+        anchor = p; setSel(p, p); drag = true;
+    });
+    document.addEventListener('pointermove', e => {
+        if (!drag || !(e.buttons & 1) || !anchor) return;
+        const td = document.elementFromPoint(e.clientX, e.clientY)?.closest?.(`#docBodyEditor td[data-i="${anchor.i}"]`);
+        if (!td) return;
+        const p = posOf(td);
+        if (p.r === anchor.r && p.c === anchor.c) return;
+        setSel(anchor, p);
+        window.getSelection()?.removeAllRanges();
+        td.closest('table')?.classList.add('dragging');
+    });
+    document.addEventListener('pointerup', () => { drag = false; document.querySelectorAll('#docBodyEditor table.dragging').forEach(t => t.classList.remove('dragging')); });
+    document.addEventListener('focusin', e => {
+        const td = cellOf(e);
+        if (!td || restoring || drag) return;
+        const p = posOf(td);
+        if (!sel || sel.i !== p.i || p.r < sel.r0 || p.r > sel.r1 || p.c < sel.c0 || p.c > sel.c1) { anchor = p; setSel(p, p); }
+    });
+    document.addEventListener('keydown', e => {
+        const td = cellOf(e); if (!td || e.key !== 'Tab') return;
+        // Tab 은 다음 칸으로(마지막 칸에서는 한 줄을 더한다 — 한글과 같다), Shift+Tab 은 앞 칸으로
+        e.preventDefault();
+        const all = [...td.closest('table').querySelectorAll('td')], at = all.indexOf(td), p = posOf(td);
+        const next = all[at + (e.shiftKey ? -1 : 1)];
+        if (next) { const q = posOf(next); anchor = q; setSel(q, q); caretTo(q.i, q.r, q.c); return; }
+        if (e.shiftKey) return;
+        const t = blocks()[p.i]; if (t.rows.length >= LIMIT_ROWS) return;
+        insertLines(t, 'r', t.rows.length); anchor = { i: p.i, r: t.rows.length - 1, c: 0 }; setSel(anchor, anchor);
+        renderEditor(); caretTo(p.i, anchor.r, 0); changed();
+    });
+    document.addEventListener('input', e => {
+        if (!inEditor(e)) return;
+        const d = e.target.dataset, b = blocks()[Number(d.i)];
+        if (!b || !d.dbe) return;
+        if (d.dbe === 'cell') { b.rows[Number(d.r)][Number(d.c)] = e.target.innerText.replace(/\n$/, ''); return; }
+        if (e.target.tagName === 'TEXTAREA') grow(e.target);
+        b[d.field] = e.target.value;
+    });
+    document.addEventListener('paste', e => {
+        const td = cellOf(e);
+        if (td) {
+            // 칸 안: 여러 칸짜리(엑셀 범위)면 그 칸부터 채우고, 아니면 글자만 넣는다(서식·그림은 들이지 않는다)
+            e.preventDefault();
+            const data = e.clipboardData, raw = data.getData('text/html'), text = data.getData('text/plain');
+            try {
+                const g = tableFromHtml(raw) || (/[\t\n]/.test(text.replace(/\r?\n$/, '')) ? cleanTable({ rows: parseTsv(text) }) : null);
+                if (g && (g.rows.length > 1 || g.rows[0].length > 1)) {
+                    const p = posOf(td), t = blocks()[p.i];
+                    pasteGrid(t, p.r, p.c, g); anchor = p;
+                    setSel(p, { i: p.i, r: p.r + g.rows.length - 1, c: p.c + g.rows[0].length - 1 });
+                    renderEditor(); caretTo(p.i, p.r, p.c); paintSel(); changed();
+                } else document.execCommand('insertText', false, g ? g.rows[0][0] : text);
+            } catch (error) { uiAlert(error.message); }
+            return;
+        }
+        if (!e.target?.closest?.('[data-block-paste]')) return;
+        e.preventDefault();
+        const data = e.clipboardData;
+        addFromClipboard({ files: clipboardImageFiles(data.items), html: data.getData('text/html'), text: data.getData('text/plain') })
+            .catch(error => uiAlert(error.message));
+    });
+    document.addEventListener('change', async e => {
+        if (!e.target?.matches?.('[data-block-image]')) return;
+        try { await addImages(Array.from(e.target.files || []).filter(f => f.type.startsWith('image/'))); renderEditor(); changed(); }
+        catch (error) { uiAlert(error.message); }
+        finally { e.target.value = ''; }
+    });
+}

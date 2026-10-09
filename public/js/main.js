@@ -33,6 +33,8 @@ import * as dispute from './features/dispute.js';
 import * as today from './features/today.js';
 import * as stdlog from './features/stdlog.js';
 import * as hq from './features/hq.js';
+import * as workflow from './features/workflow.js';
+import { blockEdit, initDocumentBlocks } from './features/documentBlocks.js';
 
 // 이벤트 위임 라우터 (HTML data-action → feature 핸들러로 라우팅)
 import { registerAction, registerActions, initDispatcher } from './dispatch.js';
@@ -41,6 +43,9 @@ import * as habit from './features/habit.js';
 
 // Initialize state values that depend on imported functions.
 state.selectedDate = date.getTodayStr();
+initDocumentBlocks();
+exp.initExpenseClipboard();
+workflow.initWorkflow();
 
 // ============================================
 // data-action 핸들러 등록
@@ -66,6 +71,9 @@ function applyFontSize(size) {
 applyFontSize(localStorage.getItem('danjion_font_size') || 'large');
 
 registerActions({
+    blockEdit,
+    pasteExpImage: () => exp.pasteExpImage(),
+    workflowAction: el => workflow.workflowAction(el),
     // 11b 모아보기 탭 분리 — 렌더는 그대로, 표시만 전환(업무 기록=아카이브 / 민원=상태 추적)
     setMoaMode: (el) => {
         const mode = el.dataset.mode === 'comp' ? 'comp' : 'work';
@@ -160,8 +168,9 @@ registerActions({
         //   사진 한 장짜리 카드에서 목록 전체로 올라가 **옆 카드 사진까지 6장이 한 줄로 섞였다**(check-viewer-nav ④ 실측).
         const srcOf = (i) => i.dataset.src || i.getAttribute('src') || '';
         const groupIn = (p) => (p ? [...p.querySelectorAll('img[data-action="openImageViewer"]')].filter(srcOf) : []);
-        let imgs = groupIn(el.parentElement);
-        if (imgs.length === 1) imgs = groupIn(el.parentElement && el.parentElement.parentElement);
+        const explicitGroup = el.closest('[data-viewer-group]');
+        let imgs = groupIn(explicitGroup || el.parentElement);
+        if (!explicitGroup && imgs.length === 1) imgs = groupIn(el.parentElement && el.parentElement.parentElement);
         const many = imgs.length > 1;
         dom.openImageViewer(src, many ? imgs.map(srcOf) : undefined, many ? imgs.indexOf(el) : undefined);
     },
@@ -332,6 +341,7 @@ registerAction('changeTab', (el) => {
     // 점검·일정 진입 시 습관 달력(모바일 전용) — 모듈이 화면 폭을 보고 스스로 건너뛴다
     if (tabId === 'tabSafety') {
         habit.onPlanTabEnter();
+        workflow.loadInspectionProfile();   // 설비 정보로 점검 일정 만들기(접힌 서랍)
     }
     // 표준 관리일지(6b) 진입 시 그날 데이터로 채움
     if (tabId === 'tabStdLog') {
@@ -396,7 +406,7 @@ const formEmpty = (ids, listSel) => ids.every(id => !(document.getElementById(id
     && (!listSel || ![...document.querySelectorAll(listSel)].some(i => i.value.trim()));
 const LIVE_PREVIEW = {
     tab4: () => {
-        if (formEmpty(['docTitle', 'docPurpose', 'docAttach'], '#docItemList input[type="text"]')) {
+        if (!(state.docBodyBlocks || []).length && formEmpty(['docTitle', 'docPurpose', 'docAttach'], '#docItemList input[type="text"]')) {
             document.getElementById('docPreviewArea').innerHTML = skeletonHtml('공  문', '문서번호·기안일·기안자는 적는 대로 채워집니다');
         } else docs.generateHWPDoc();
     },

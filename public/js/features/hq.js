@@ -5,6 +5,7 @@ import { fetchHqSites, fetchHqSiteData, fetchHqFile } from '../api/hq.js';
 import { DEMO_ORG, demoSites, demoSiteData, todayISO as demoToday } from './hq-demo.js';
 import { classifySummary } from './hqJudge.js';
 import { approvalStatus } from './approvalStatus.js';
+import { renderTableHtml } from './documentBlocks.js';
 
 Object.assign(state, { hqOrg: null, hqSites: [], hqToday: '', hqCurrent: null, hqTab: 'log', hqBusy: false, hqDemo: false });
 let request = 0;
@@ -59,9 +60,11 @@ function attachSection(r) {
 }
 // 한 장씩 받는다. ★받는 사이 창을 닫았거나 다른 문서를 열었으면 받은 것을 주소로 만들지 않고 버린다.
 async function loadDrawerFiles(aptId, r) {
-    if (!aptId || !r.fileCount || state.hqDemo) return;
+    // 본문 사진(공문 본문 블록)은 첨부 뒤 번호(fileIdx)로 같은 길을 탄다 — 첨부 건수(fileCount)에는 안 들어간다
+    const total = r.fileCount + (r.body?.blocks || []).filter(b => b.type === 'image').length;
+    if (!aptId || !total || state.hqDemo) return;
     const ticket = drawerTicket;
-    for (let i = 0; i < r.fileCount; i++) {
+    for (let i = 0; i < total; i++) {
         let cell;
         try {
             const blob = await fetchHqFile(aptId, r.id, i);
@@ -320,8 +323,8 @@ export function renderHq() {
     const c = state.hqCurrent, scoped = !!c && view !== 'overview';
     root.innerHTML = html`<div class="hqm-shell"><button type="button" class="hqm-menu-scrim" aria-label="메뉴 배경 닫기" data-action="hqControl" data-field="menu"></button><aside class="hqm-sidebar"><div class="hqm-mobile-close"><button type="button" class="hqm-icon-btn" title="메뉴 닫기" aria-label="메뉴 닫기" data-action="hqControl" data-field="menu">${icon('close')}</button></div>
         <div class="hqm-brand">건물데일리</div><div class="hqm-company"><strong>${state.hqOrg?.name || '본사'}</strong><span>${state.hqDemo ? '데모 데이터 · ' : ''}관리 현장 ${state.hqSites.length}곳</span></div>
-        <nav aria-label="본사 메뉴">${Object.entries(LABELS).map(([tab, label]) => html`<button type="button" data-action="hqNavigate" data-hqtab="${tab}" aria-current="${view === tab ? 'page' : 'false'}">${icon(tab)}${label}</button>`)}</nav>
-        <div class="hqm-sidebar-foot"><span>본사 · 읽기 전용</span><button type="button" data-action="doLogout">로그아웃</button></div></aside>
+        <nav aria-label="본사 메뉴">${state.currentUserRole === 'hq' && !state.hqDemo ? html`<button type="button" data-action="workflowAction" data-op="messages">공지·업무지시</button>` : ''}${Object.entries(LABELS).map(([tab, label]) => html`<button type="button" data-action="hqNavigate" data-hqtab="${tab}" aria-current="${view === tab ? 'page' : 'false'}">${icon(tab)}${label}</button>`)}</nav>
+        <div class="hqm-sidebar-foot"><span>현장 자료 · 읽기 전용</span><button type="button" data-action="doLogout">로그아웃</button></div></aside>
         <div class="hqm-workarea"><header class="hqm-topbar"><div class="hqm-crumb"><button type="button" class="hqm-icon-btn hqm-menu" title="메뉴 열기" aria-label="메뉴 열기" data-action="hqControl" data-field="menu">${icon('menu')}</button>본사 <span>/</span> ${LABELS[view]}</div>
         <div class="hqm-scope"><select data-hq-field="site" aria-label="조회할 현장"><option value="">전체 현장</option>${state.hqSites.map(s => html`<option value="${s.aptId}" ${html.raw(scoped && c.aptId === s.aptId ? 'selected' : '')}>${s.name}</option>`)}</select>
         <label class="hqm-search">${icon('search')}<input id="hqmSearch" data-hq-field="query" value="${query}" placeholder="${scoped ? '불러온 기록 검색' : '현장 검색'}" aria-label="${scoped ? '불러온 기록 검색' : '현장 검색'}" type="search"></label></div></header>
@@ -381,7 +384,7 @@ function approvalBody(r) {
     const expense = r.kind === 'expense';
     const fields = expense ? [['품의일자', shortDate(b.expDate || r.date)], ['금액', won(b.amount) || '적지 않음']] : [['기안자', b.drafter], ['문서번호', b.number], ['기안일', b.draftDate], ['시행일', b.executeDate], ['보존기간', b.retention], ['첨부', b.attachment]];
     return html`<article class="hqm-document"><h3>${expense ? '지출품의서' : '공문'}</h3><h4>${b.title || r.title}</h4>${list(fields)}
-        <div class="hqm-raw">${b.note || b.purpose || ''}</div>${b.items?.length ? html`<dl>${b.items.map(i => html`<dt>${i.label}</dt><dd>${i.value}${i.vatSeparate ? ' (VAT 별도)' : ''}</dd>`)}</dl>` : ''}
+        <div class="hqm-raw">${b.note || b.purpose || ''}</div>${(b.blocks || []).map(block => block.type === 'text' ? html`<p class="hqm-raw">${block.text}</p>` : block.type === 'image' ? html`<div class="hqm-file" id="hqmFile${block.fileIdx}"><p class="hqm-muted">본문 사진 불러오는 중…</p></div>${block.caption ? html`<p class="hqm-muted">${block.caption}</p>` : ''}` : html`<div class="hqm-table-wrap">${renderTableHtml(block)}</div>`)}${b.items?.length ? html`<dl>${b.items.map(i => html`<dt>${i.label}</dt><dd>${i.value}${i.vatSeparate ? ' (VAT 별도)' : ''}</dd>`)}</dl>` : ''}
         ${b.table?.length ? html`<div class="hqm-table-wrap"><table><caption>비교 견적</caption><thead><tr><th>업체</th><th>금액</th><th>비고</th></tr></thead><tbody>${b.table.map(i => html`<tr><td>${i.name}${i.highlight ? ' (선택)' : ''}</td><td>${i.amount || '미기재'}</td><td>${i.note}</td></tr>`)}</tbody></table></div>` : ''}
         ${expense && !won(b.amount) ? html`<p class="hqm-muted">금액 칸이 비어 있습니다(예전 문서이거나 적지 않음). 첨부 원본에서 확인해 주세요.</p>` : ''}<p class="hqm-muted">저장된 본문 텍스트</p></article>`;
 }

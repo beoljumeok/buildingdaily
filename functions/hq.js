@@ -56,6 +56,22 @@ function attachList(a) {
   return list(r.expPhotos || r.docPhotos);
 }
 
+// 공문 본문 블록(2026-10-09) — 본문 사진은 '첨부'가 아니다. fileCount 에 넣지 않고(이중 집계 방지),
+//   hqFile 번호만 첨부 뒤에 잇는다(fileIdx). 주소는 내보내지 않는다 — 바이트는 hqFile 로만.
+//   ★bodyImages 와 bodyBlocks 의 사진 순서가 같아야 번호가 맞는다 — 둘 다 같은 걸러내기를 쓴다.
+const isBodyImage = b => b?.type === "image" && typeof b.src === "string";
+// 표의 합친 칸·정렬·굵게 — 모양만 넘긴다(화면이 documentBlocks.js 의 같은 검사를 한 번 더 거친다)
+const tableShape = b => ({ merges: list(b.merges).slice(0, 2000).filter(m => Array.isArray(m) && m.length === 4 && m.every(Number.isInteger)),
+  fmt: Object.fromEntries(Object.entries(b.fmt && typeof b.fmt === "object" ? b.fmt : {}).slice(0, 5000).map(([k, v]) => [String(k).slice(0, 9), { ...(["left", "center", "right"].includes(v?.a) ? { a: v.a } : {}), ...(v?.b === true ? { b: true } : {}) }])) });
+const bodyImages = r => list(r.docBodyBlocks).slice(0, 30).filter(isBodyImage).map(b => b.src);
+function bodyBlocks(r) {
+  const at = attachList({ rawData: r }).length;
+  let k = 0;
+  return list(r.docBodyBlocks).slice(0, 30).flatMap(b => b?.type === "text" ? [{ type: "text", text: text(b.text).slice(0, 20000) }]
+    : b?.type === "table" ? [{ type: "table", rows: list(b.rows).slice(0, 150).map(row => list(row).slice(0, 30).map(c => text(c).slice(0, 4000))), ...tableShape(b) }]
+    : isBodyImage(b) ? [{ type: "image", caption: text(b.caption).slice(0, 500), fileIdx: at + k++ }] : []);
+}
+
 function approvalDto(d) {
   const a = d.data();
   const r = a.rawData || {};
@@ -73,7 +89,7 @@ function approvalDto(d) {
     fileCount: attachList(a).length,
     hasBody: expense ? !!(r.expTitle || r.expNote || typeof r.expAmount === "number")
       : notice ? !!(r.what || r.date || list(r.agenda).length || list(r.asks).length)
-      : !!(r.docTitle || r.docPurpose || list(r.docItems).length || list(r.docTableRows).length),
+      : !!(r.docTitle || r.docPurpose || list(r.docBodyBlocks).length || list(r.docItems).length || list(r.docTableRows).length),
     body: expense ? {
       title: text(r.expTitle), note: text(r.expNote), photoCount: list(r.expPhotos).length, expDate: text(r.expDate),
       // 금액은 2-30 의 숫자 칸(expAmount)이 있을 때만 — 없으면 키를 안 둔다(모르는 금액을 0원으로 만들지 않는다)
@@ -84,6 +100,7 @@ function approvalDto(d) {
       agenda: list(r.agenda).slice(0, 20).map(text), asks: list(r.asks).slice(0, 20).map(text),
       signer: text(r.signer), postDate: text(r.postDate), contact: text(r.contact),
     } : {
+      blocks: bodyBlocks(r),
       title: text(r.docTitle), purpose: text(r.docPurpose), drafter: text(r.docDrafter),
       number: text(r.docNo), draftDate: text(r.docDraftDate), executeDate: text(r.docExecuteDate),
       retention: text(r.docRetention), attachment: text(r.docAttach), photoCount: list(r.docPhotos).length,
@@ -304,7 +321,8 @@ exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256
   const aptId = String(body.aptId || "");
   const approvalId = String(body.approvalId || "");
   const idx = Number(body.idx);
-  if (!ID_RE.test(aptId) || !ID_RE.test(approvalId) || !Number.isInteger(idx) || idx < 0 || idx > 49) {
+  // 첨부 + 본문 사진(최대 30) — 번호 상한을 그만큼 넓혔다
+  if (!ID_RE.test(aptId) || !ID_RE.test(approvalId) || !Number.isInteger(idx) || idx < 0 || idx > 99) {
     return res.status(400).json({ error: "요청이 올바르지 않습니다." });
   }
   const NOT_FOUND = "첨부를 찾을 수 없습니다.";
@@ -317,7 +335,7 @@ exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256
     }
     const snap = await db.collection("apartments").doc(aptId).collection("approvals").doc(approvalId).get();
     if (!snap.exists || snap.get("status") === "임시저장") return res.status(404).json({ error: NOT_FOUND });
-    const url = attachList(snap.data())[idx];
+    const url = [...attachList(snap.data()), ...bodyImages(snap.data().rawData || {})][idx];
     if (!url) return res.status(404).json({ error: NOT_FOUND });
 
     const bucket = getStorage().bucket();

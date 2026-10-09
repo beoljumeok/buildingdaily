@@ -109,12 +109,23 @@ function renderCalendar() {
                 evParts.push(html`<span class="cal-event" data-action="openEventModal" data-id="${ev.id}" title="${ev.text}">${ev.text}</span>`);
             });
         }
-        cells.push(html`<div class="cal-cell ${isToday?'today':''} ${isSelected}" data-action="selectDate" data-date="${dateKey}">
+        const checks = (state.calendarSafety || []).filter(s => s.date === dateKey);
+        for (const s of checks) evParts.push(html`<span class="cal-event" data-action="workflowAction" data-op="evidence" data-id="${s.id}" title="${s.name}">점검 · ${s.name}</span>`);
+        cells.push(html`<div role="button" tabindex="0" aria-label="${dateKey} 일정 선택" data-has-events="${(state.eventsData[dateKey]?.length || checks.length) ? 1 : 0}" class="cal-cell ${isToday?'today':''} ${isSelected}" data-action="selectDate" data-date="${dateKey}">
             <span style="font-weight:800; font-size:16px; color:${dateColor}">${i}</span>${evParts}
         </div>`);
     }
     grid.innerHTML = html`${cells}`;
+    renderSelectedDay();
     renderWeeklySchedule();
+}
+
+function renderSelectedDay() {
+    let area = document.getElementById('calendarAgenda');
+    if (!area) { area = document.createElement('div'); area.id = 'calendarAgenda'; area.className = 'wf-cal-agenda'; document.getElementById('calGrid').after(area); }
+    const date = state.selectedDate || getTodayStr();
+    const events = state.eventsData[date] || [], checks = (state.calendarSafety || []).filter(s => s.date === date);
+    area.innerHTML = html`<h3>${dateKo(date)} 일정</h3>${events.map(e => html`<button type="button" data-action="openEventModal" data-id="${e.id}">${e.text}</button>`)}${checks.map(s => html`<button type="button" data-action="workflowAction" data-op="evidence" data-id="${s.id}">법정 점검 · ${s.name}${s.completed ? ' · 완료' : ''}</button>`)}${!events.length && !checks.length ? html`<p class="wf-meta">등록된 일정이 없습니다.</p>` : ''}`;
 }
 
 // 일정 수정/삭제 모달
@@ -208,7 +219,16 @@ function renderWeeklySchedule() {
         : html`<p style="color:var(--text-sub); text-align:center; padding:10px 0;">예정된 일정이 없습니다.</p>`;
 }
 
-function moveMonth(v) { state.currentViewMonth.setMonth(state.currentViewMonth.getMonth() + v); renderCalendar(); }
+function moveMonth(v) {
+    // 월말(31일)에 다음 달로 이동하면 월이 건너뛰므로 먼저 1일로 고정한다.
+    state.currentViewMonth.setDate(1);
+    state.currentViewMonth.setMonth(state.currentViewMonth.getMonth() + v);
+    // ★선택일은 selectDate 로만 바꾼다 — 입력칸 안내문('○월 ○일 일정 추가')과 addEvent 저장 날짜가
+    //   같은 값(state.selectedDate)을 보게 하려는 것. 여기서 state 만 바꾸면 안내문은 옛 날짜인데
+    //   저장은 1일로 간다(10-09 검토 실측). 이번 달이면 오늘, 아니면 1일.
+    const today = getTodayStr(), first = formatDt(state.currentViewMonth);
+    selectDate(today.slice(0, 7) === first.slice(0, 7) ? today : first);
+}
 function selectDate(d) { state.selectedDate = d; document.getElementById('eventInput').placeholder = `${dateKo(d)} 일정 추가`; renderCalendar(); }
 
 async function addEvent() {

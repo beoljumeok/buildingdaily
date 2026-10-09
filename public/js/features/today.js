@@ -5,6 +5,7 @@
 //   저장 스키마는 기존 화면과 동일 (workLogs 날짜당 1문서 + 줄 append / complaints add)
 // ============================================
 import { state } from '../store.js';
+import { loadHqInbox, renderInboxNotice, pendingInbox } from './workflow.js';
 import { aptCol, logChange, auth, APT_ID } from '../api/firebase.js';
 import { entryStart, entryDone } from '../usage.js';
 import { html, escHtml, uiConfirm, uiToast } from '../utils/dom.js';
@@ -17,6 +18,7 @@ import {
     commitComplaintStatus, commitComplaintCreate, commitComplaintUpdate, commitComplaintDelete,
 } from '../api/records.js';
 import { setSubscription } from '../subscriptions.js';
+import { renderCalendar } from './calendar.js?v=4';
 import { geminiText, warmGemini } from '../api/gemini.js';
 import { uploadPhotosToStorage, renderPhotos } from './photos.js';
 import { renderTodayChips } from './todayChips.js';
@@ -1607,13 +1609,18 @@ export function initTodayListeners() {
 
     setSubscription('todaySafety', aptCol('legalCheckups').orderBy('date', 'asc').limit(50).onSnapshot(snap => {
         const items = [];
+        state.calendarSafety = [];
         snap.forEach(doc => {
             const s = doc.data();
-            if (s.completed !== true) items.push({ name: s.name || '점검', date: s.date || '' });
+            const item = { id: doc.id, name: s.name || '점검', date: s.date || '', completed: s.completed === true };
+            state.calendarSafety.push(item);
+            if (s.completed !== true) items.push(item);
         });
         state.todaySafety = items;
         feedOk('safety');
         renderTodayFeed();
+        // 달력의 '점검 · ○○' 표시 — 달력이 실패해도 오늘 화면은 이미 그렸다(순서가 그 보장이다)
+        try { renderCalendar(); } catch (e) { console.error('calendar safety render', e); }
     }, err => feedFail('safety', err)));
 
     // 오늘 잡혀 있는 일정(캘린더) — 법정 점검과 성격이 다르다. 점검은 '법으로 정해진 것',
@@ -1671,29 +1678,23 @@ export function renderTodayFeed() {
     // 섹션 → 목록 → 상태. 예전엔 흰 패널 안에 흰 카드가 최대 10장이었다(카드 안의 카드).
     // 무엇이 급한지는 상자 테두리가 아니라 점 색과 오른쪽 상태 글자가 말한다. (디자인 검토 19·25번)
     const secs = [];
-    let count = 0;
+    const groups = { overdue: [], today: [], upcoming: [], reference: [] };
+    let count = Math.min(3, pendingInbox().length);
+    const inboxNotice = renderInboxNotice();
+    // 처리할 본사 알림이 있으면 '오늘 처리·확인할 일', 없으면 지난 알림으로 가는 길만 '참고할 기록'에.
+    //   본사가 없는 현장은 renderInboxNotice 가 빈 값이라 아무것도 안 붙는다.
+    if (inboxNotice) { secs.push(inboxNotice); groups[pendingInbox().length ? 'today' : 'reference'].push(inboxNotice); }
     // 날짜 표기는 앱 전체가 공용 dateKo 하나를 쓴다(2026-08-22 합의) — 예전엔 여기만 '8/19'로
     //   줄였는데, 화면마다 8/19 · 8.19 · 2026-08-19 로 갈려 같은 날짜가 세 얼굴이었다.
     //   좁은 칸에서 두 글자 손해를 보더라도 읽고 바로 아는 쪽을 택한다.
     const md = dateKo;
-    // ★섹션 아이콘 — 훑을 때 무슨 묶음인지 글자를 읽기 전에 알아채라고 둔다.
-    //   이모지가 아니라 선 SVG다(앱의 다른 아이콘과 같은 결. 이모지는 OS마다 다르게 그려진다).
-    const ICON = {
-        민원: '<path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>',
-        점검: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>',
-        결재: '<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>',
-        반복: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/>',
-        일지: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
-        일정: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    };
     // ref=참고 묶음(지금 할 일이 아님) — 배경 톤을 달리해 '할 일'과 성격을 가른다
-    const sec = (key, label, n, rows, more, ref, extra) => html`<div class="tdy-sec${ref ? ' ref' : ''}${extra ? ' ' + extra : ''}">
+    const sec = (key, label, n, rows, more, ref, extra, group) => { const markup = html`<div class="tdy-sec${ref ? ' ref' : ''}${extra ? ' ' + extra : ''}">
             <div class="tdy-sec-hd">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${html.raw(ICON[key] || '')}</svg>
-                ${label}${n ? html`<span class="tdy-sec-n">${n}</span>` : ''}
+                <span>${label}</span>${n ? html`<span class="tdy-sec-n">${n}건</span>` : ''}
             </div>
             ${rows}${more || ''}
-        </div>`;
+        </div>`; groups[group || (ref ? 'reference' : 'today')].push(markup); return markup; };
     const GO = html.raw('<span class="tdy-r-go">›</span>');
     // ★잘라낸 나머지는 반드시 길을 남긴다. 섹션 제목의 건수와 보이는 줄 수가 어긋나면
     //   "4건이라더니 2줄뿐"인 화면이 된다 — 소장은 나머지가 어디 갔는지 알 수 없다.
@@ -1760,28 +1761,17 @@ export function renderTodayFeed() {
         secs.push(sec('민원', '진행 중 민원', state.todayComplaints.length, rows, more));
     }
 
-    // 2) 법정 점검 — 다가오는 것 2건 + 기한 지난 것
+    // 2) 법정 점검 — 기한 지남/오늘/예정을 각각 표시하고 전체 목록으로 연결한다.
     const overdue = state.todaySafety.filter(s => diffFromToday(s.date) < 0);
-    const upcomingAll = state.todaySafety.filter(s => diffFromToday(s.date) >= 0);
-    const upcoming = upcomingAll.slice(0, 1);
-    const safetyRows = [];
-    for (const s of overdue.slice(0, 2)) {
-        count++;
-        safetyRows.push(html`<div class="tdy-r" data-action="changeTab" data-tab="tabSafety">
-            <span class="tdy-r-t">${s.name}</span>
-            <span class="tdy-r-m urgent">기한 지남 · ${md(s.date)}</span>${GO}
-        </div>`);
+    const todayChecks = state.todaySafety.filter(s => diffFromToday(s.date) === 0);
+    const upcomingAll = state.todaySafety.filter(s => diffFromToday(s.date) > 0);
+    for (const [group, items] of [['overdue', overdue], ['today', todayChecks], ['upcoming', upcomingAll]]) {
+        const safetyRows = items.slice(0, 2).map(s => {
+            const diff = diffFromToday(s.date); if (diff <= 30) count++;
+            return html`<div class="tdy-r" data-action="workflowAction" data-op="evidence" data-id="${s.id}"><span class="tdy-r-body"><span class="tdy-r-t">${s.name}</span><span class="tdy-r-sub">기한 ${md(s.date)}</span></span><span class="tdy-r-m ${diff <= 7 ? 'urgent' : ''}">${diff < 0 ? '기한 지남' : diff === 0 ? '오늘 마감' : 'D-' + diff}</span>${GO}</div>`;
+        });
+        if (safetyRows.length) secs.push(sec('점검', '법정 점검', items.length, safetyRows, moreLink(items.length, safetyRows.length, 'tabSafety'), false, '', group));
     }
-    for (const s of upcoming) {
-        const diff = diffFromToday(s.date);
-        if (diff <= 30) count++;
-        safetyRows.push(html`<div class="tdy-r" data-action="changeTab" data-tab="tabSafety">
-            <span class="tdy-r-t">${s.name}</span>
-            <span class="tdy-r-m ${diff <= 7 ? 'urgent' : ''}">D-${diff} · ${md(s.date)}</span>${GO}
-        </div>`);
-    }
-    if (safetyRows.length) secs.push(sec('점검', '법정 점검', safetyRows.length, safetyRows,
-        moreLink(overdue.length + upcomingAll.length, safetyRows.length, 'tabSafety')));
 
     // 3) 결재 대기
     if (state.todayApprovalCount > 0) {
@@ -1833,7 +1823,11 @@ export function renderTodayFeed() {
             : ['오늘 업무를 불러오는 중…', ''];
         secs.push(html`<div class="tdy-r quiet"><span class="tdy-r-t">${t}</span>${m ? html`<span class="tdy-r-m">${m}</span>` : ''}</div>`);
     }
-    feed.innerHTML = html`${secs}`;
+    const groupLabels = { overdue: '기한이 지난 일', today: '오늘 처리·확인할 일', upcoming: '예정된 일', reference: '참고할 기록' };
+    const grouped = Object.entries(groups).filter(([, rows]) => rows.length);
+    feed.innerHTML = grouped.length ? html`${grouped.map(([group, rows]) => html`<section class="wf-feed-group wf-${group}"><h3>${groupLabels[group]}</h3>${rows}</section>`)}` : html`${secs}`;
+    const failedSources = FEED_SRC.filter(k => state.todayFeedState?.[k] === 'fail');
+    if (grouped.length && failedSources.length) feed.insertAdjacentHTML('beforeend', html`<p class="wf-error">일부 업무를 불러오지 못했어요. 표시된 목록은 확인된 범위입니다.</p>`);
 
     const cnt = document.getElementById('todayFeedCount');
     if (cnt) cnt.textContent = count > 0 ? `${count}건` : '';
@@ -1907,6 +1901,7 @@ async function restoreTodayThread() {
 }
 
 export function onTodayTabEnter() {
+    loadHqInbox(renderTodayFeed);
     // AI 함수 예열 — 소장이 글을 다 칠 때쯤엔 컨테이너가 살아 있게. 기다리지 않는다.
     // (Gen2 는 유휴 뒤 첫 호출에서 컨테이너를 새로 띄우느라 수십 초가 든다 — 2026-08-26 신고)
     warmGemini();

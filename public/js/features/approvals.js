@@ -73,7 +73,12 @@ function sanitizeStoredHtml(html) {
 }
 
 function setSanitizedHtml(elementId, html) {
-    document.getElementById(elementId).innerHTML = sanitizeStoredHtml(html);
+    const root = document.getElementById(elementId);
+    root.innerHTML = sanitizeStoredHtml(html);
+    // 저장된 data-action 은 정제에서 지워진다(허용 목록 그대로). 정제 '뒤에' 사진에만 공통 뷰어를 건다 —
+    //   viewerGroup 이 문서 안 사진(본문·붙임)을 한 묶음으로 넘기게 한다(main.js openImageViewer).
+    root.dataset.viewerGroup = elementId;
+    root.querySelectorAll('img').forEach(img => { img.dataset.action = 'openImageViewer'; });
 }
 
 function loadApprovals() {

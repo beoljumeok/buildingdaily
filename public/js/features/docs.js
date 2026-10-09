@@ -1,4 +1,5 @@
 import { state } from '../store.js';
+import { saveDocumentBlocks, checkedDocument, restoreDocumentBlocks, renderDocumentBlocks } from './documentBlocks.js';
 import { db, auth, storage, aptCol, getAptName } from '../api/firebase.js';
 import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
@@ -155,6 +156,7 @@ function restoreDocFromRawData(rawData) {
     document.getElementById('docPurpose').value     = rawData.docPurpose     || '';
     document.getElementById('docRetention').value   = rawData.docRetention   || '5년';
     document.getElementById('docAttach').value      = rawData.docAttach      || '';
+    restoreDocumentBlocks(rawData.docBodyBlocks);
     restoreDocItems(rawData.docItems);
     restoreDocTable(rawData.docTableRows);
 
@@ -461,6 +463,7 @@ function generateHWPDoc() {
                    ★맺음 위치를 다시 옮기면 이 숫자도 반드시 같이 옮길 것(§9 — 한 쌍으로 움직이는 값). -->
             <div style="padding: 20px 30px 46mm 30px; line-height: 1.8; font-size: 15px;">
                 <div>${purpose}</div>
+                ${renderDocumentBlocks()}
                 <div style="margin-top: 26px;">
                     <div style="text-align:center; font-weight:bold; font-size: 15px; margin-bottom: 20px;">- 아 &nbsp;&nbsp;&nbsp;&nbsp; 래 -</div>
                     <div style="padding-left: 15px; text-align: left; line-height: 1.8; font-size: 15px; margin-bottom: 10px;">
@@ -497,6 +500,18 @@ function generateHWPDoc() {
     }
 }
 
+// 첨부 사진(docPhotos)과 본문 사진(docBodyBlocks)을 따로 올린다 — 한 배열에 섞으면 본사 '첨부 N건'에 이중 집계된다.
+//   본문 검사가 업로드보다 먼저다(saveDocumentBlocks). 실패하면 throw — 폼은 그대로 남는다.
+async function uploadDocImages(docHtml) {
+    const body = await saveDocumentBlocks();
+    const photos = state.currentDocPhotos;
+    const docPhotoUrls = await uploadPhotosToStorage(photos, 'approvals/doc');
+    let finalHtml = docHtml;
+    photos.forEach((src, i) => { if (src.startsWith('data:') && docPhotoUrls[i]) finalHtml = finalHtml.replaceAll(src, docPhotoUrls[i]); });
+    for (const [src, url] of body.uploaded) finalHtml = finalHtml.replaceAll(src, url);
+    return { docPhotoUrls, docBodyBlocks: body.blocks, finalHtml };
+}
+
 function submitDoc(action, areaId, titleId) {
     // 저장 직전 최신 입력·사진으로 문서 본문을 다시 생성 (미리보기 후 사진을 추가해도 누락 방지)
     if (areaId === 'docPreviewArea') generateHWPDoc();
@@ -510,9 +525,9 @@ function submitDoc(action, areaId, titleId) {
     uiConfirm(msg, async () => {
         showLoading('사진 업로드 중...');
         try {
-            // 사진을 Storage에 업로드
-            const docPhotoUrls = await uploadPhotosToStorage(state.currentDocPhotos, 'approvals/doc');
-            
+            // 첨부 사진·본문 사진을 각자 Storage 에 올리고 HTML 안의 Base64 를 주소로 바꾼다
+            const { docPhotoUrls, docBodyBlocks, finalHtml } = await uploadDocImages(docHtml);
+
             let rawData = {
                 type: 'doc',
                 docDraftDate: document.getElementById('docDraftDate').value, docDrafter: document.getElementById('docDrafter').value,
@@ -520,23 +535,17 @@ function submitDoc(action, areaId, titleId) {
                 docTitle: document.getElementById('docTitle').value, docPurpose: document.getElementById('docPurpose').value,
                 docRetention: document.getElementById('docRetention').value,
                 docItems: getDocItemsData(), docTableRows: getDocTableData(),
-                docAttach: document.getElementById('docAttach').value, docPhotos: docPhotoUrls
+                docAttach: document.getElementById('docAttach').value, docPhotos: docPhotoUrls,
+                docBodyBlocks
             };
-            
-            // HTML에서도 Base64를 URL로 교체
-            let finalHtml = docHtml;
-            for (let i = 0; i < state.currentDocPhotos.length; i++) {
-                if (state.currentDocPhotos[i].startsWith('data:') && docPhotoUrls[i]) {
-                    finalHtml = finalHtml.replaceAll(state.currentDocPhotos[i], docPhotoUrls[i]);
-                }
-            }
 
             showLoading('저장 중...');
-            await aptCol("approvals").add({ 
+            await aptCol("approvals").add(checkedDocument({
                 title: title, html: finalHtml, date: date, status: action,
                 vpStatus: '대기', presStatus: '대기', rawData: rawData,
                 timestamp: firebase.firestore.FieldValue.serverTimestamp() 
-            });
+            }));
+            restoreDocumentBlocks(rawData.docBodyBlocks);
             uiAlert(action === '임시저장' ? '임시저장 되었습니다.' : '결재권자에게 정상적으로 올렸습니다.');
             state.currentDocPhotos = [];
             renderPhotos('doc');
@@ -563,16 +572,8 @@ async function updateApprovedDoc() {
     uiConfirm('승인된 문서를 업데이트하시겠습니까?<br><span style="color:var(--text-sub); font-size:13px;">결재 상태(최종 승인)는 유지됩니다.</span>', async () => {
         showLoading('사진 업로드 중...');
         try {
-            // 사진을 Storage에 업로드 (신규 Base64 → URL)
-            const docPhotoUrls = await uploadPhotosToStorage(state.currentDocPhotos, 'approvals/doc');
-
-            // HTML 안의 Base64를 업로드된 URL로 치환 (Firestore 1MB 한도 초과 방지)
-            let finalHtml = docHtml;
-            for (let i = 0; i < state.currentDocPhotos.length; i++) {
-                if (state.currentDocPhotos[i].startsWith('data:') && docPhotoUrls[i]) {
-                    finalHtml = finalHtml.replaceAll(state.currentDocPhotos[i], docPhotoUrls[i]);
-                }
-            }
+            // 신규 Base64 → URL (Firestore 1MB 한도 초과 방지) — 첨부·본문 사진 각자
+            const { docPhotoUrls, docBodyBlocks, finalHtml } = await uploadDocImages(docHtml);
 
             const rawData = {
                 type: 'doc',
@@ -586,16 +587,18 @@ async function updateApprovedDoc() {
                 docItems: getDocItemsData(),
                 docTableRows: getDocTableData(),
                 docAttach: document.getElementById('docAttach').value,
-                docPhotos: docPhotoUrls
+                docPhotos: docPhotoUrls,
+                docBodyBlocks
             };
 
             showLoading('업데이트 중...');
-            await aptCol("approvals").doc(window.editingApprovedDocId).update({
+            await aptCol("approvals").doc(window.editingApprovedDocId).update(checkedDocument({
                 title: title,
                 html: finalHtml,
                 rawData: rawData
-            });
+            }));
 
+            restoreDocumentBlocks(rawData.docBodyBlocks);
             uiAlert('문서가 성공적으로 업데이트되었습니다.');
 
             // 초기화
@@ -626,6 +629,7 @@ function resetDocForm() {
         docNoLocked = false;
         document.getElementById('docTitle').value       = '';
         document.getElementById('docPurpose').value     = '';
+        restoreDocumentBlocks([]);
         document.getElementById('docRetention').value   = '5년';
         document.getElementById('docAttach').value      = '';
 
