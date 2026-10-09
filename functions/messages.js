@@ -40,7 +40,9 @@ function decodeFiles(values) {
     if (!Array.isArray(values) || values.length > 5) throw fail(400, '첨부는 5개까지 가능합니다.');
     let total = 0;
     return values.map(f => {
-        const name = str(f?.name, 160, true).replace(/[\\/\r\n\x00-\x1f]/g, '_');
+        // 경로 구분자·제어 문자(줄바꿈 등)는 '_' 로 — 다운로드 헤더에 섞이지 않게.
+        //   ★정규식으로 쓰지 않는다: functions 배포 전 lint(no-control-regex)가 배포를 막는다(10-09 실제로 막힘).
+        const name = [...str(f?.name, 160, true)].map(ch => ch === '/' || ch === '\\' || ch.charCodeAt(0) < 32 ? '_' : ch).join('');
         if (typeof f.data !== 'string' || f.data.length > 8000000 || !/^[A-Za-z0-9+/]*={0,2}$/.test(f.data)) throw fail(400, '첨부 형식이 올바르지 않습니다.');
         const bytes = Buffer.from(f.data, 'base64'); total += bytes.length;
         if (!bytes.length || total > 6 * 1024 * 1024) throw fail(400, '첨부 전체 크기는 6MB까지 가능합니다.');
