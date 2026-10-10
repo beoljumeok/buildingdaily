@@ -103,6 +103,9 @@
 .dbe-table td:focus { box-shadow:inset 0 0 0 2px var(--primary); }
 .dbe-table td.sel { background:#DBEAFE; }
 .dbe-table.dragging,.dbe-table.dragging td { user-select:none; cursor:cell; }
+/* 고른 줄·열 바로 옆 삭제 단추(documentBlocks.js selButton) — 고른 칸 오른쪽 끝 안쪽, 세로 가운데 */
+.dbe-selbtn { position:absolute; z-index:2; transform:translate(-100%, -50%); height:34px; padding:0 12px; border:1px solid #FCA5A5; border-radius:8px; background:#fff; color:#DC2626; font-family:inherit; font-size:14px; font-weight:700; white-space:nowrap; cursor:pointer; box-shadow:0 2px 8px rgba(15,23,42,.15); }
+@media (hover:hover) { .dbe-selbtn:hover { background:#FEF2F2; } }
 /* 사진 — 고른 크기 그대로(본문 폭 대비) 보인다 */
 .dbe-img-box { padding:12px; border-radius:8px; background:var(--bg); text-align:center; }
 .dbe-img-box img { display:inline-block; max-width:100%; max-height:420px; object-fit:contain; background:#fff; }

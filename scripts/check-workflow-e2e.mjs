@@ -210,7 +210,7 @@ async function main() {
         await check('B 굵게를 눌러도 칸 위치·폭·화면 스크롤이 그대로(열 폭 고정)', async () => {
             const measure = () => page.evaluate(() => ({ cells: [...document.querySelectorAll('#docBodyEditor td[data-i="0"]')].map(td => { const r = td.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; }), scroll: document.querySelector('.main-content').scrollTop }));
             // 재현됐던 표(엑셀 4열 · 글자가 칸을 채운다)로 잰다 — 넓은 칸에 짧은 글자만 있으면 고정을 빼도 안 흔들려 검사가 헛돈다(머테이션으로 확인)
-            await page.click('#docBodyEditor button[data-op="remove"][data-i="0"]');
+            await page.click('#docBodyEditor button[data-op="remove"][data-i="0"]'); await page.click('#modalConfirm');
             await pasteInto(page, '#docBodyDrop', excel);
             await page.waitForSelector(cell(0, 0));
             await page.locator(cell(2, 3)).scrollIntoViewIfNeeded();
@@ -219,7 +219,37 @@ async function main() {
             await page.click('#docBodyEditor button[data-op="bold"][data-i="0"]');
             assert.ok((await blocksNow())[0].fmt['2-1']?.b, '굵게가 안 걸렸다');
             assert.deepEqual(await measure(), before);
+        });
+        // 10-10 사용자 지적: 줄을 고르고 오른쪽 위 '삭제'를 '고른 줄 삭제'로 알고 누르면 표가 통째로 사라졌다
+        await check('B 표 삭제는 이름이 「표 삭제」 · 누르면 한 번 묻고 「행 삭제」를 알려 준다 · 취소하면 그대로', async () => {
+            assert.equal((await page.textContent('#docBodyEditor button[data-op="remove"][data-i="0"]')).trim(), '표 삭제');
             await page.click('#docBodyEditor button[data-op="remove"][data-i="0"]');
+            const modal = await page.evaluate(() => ({ open: getComputedStyle(document.getElementById('uiModal')).display !== 'none', text: document.getElementById('uiModal').innerText, ok: document.getElementById('modalConfirm').textContent }));
+            assert.ok(modal.open && modal.text.includes('행 삭제') && modal.ok === '표 삭제', JSON.stringify(modal));
+            await page.click('#modalCancel');
+            assert.equal((await blocksNow()).length, 1, '취소했는데 표가 지워졌다');
+            await page.click('#docBodyEditor button[data-op="remove"][data-i="0"]'); await page.click('#modalConfirm');
+            assert.equal((await blocksNow()).length, 0);
+        });
+        // 10-10 사용자 요청: 줄을 고르면 그 줄 바로 옆에 삭제 단추 — 고르고 → 바로 옆을 누르는 손버릇
+        await check('B 고른 줄·열 바로 옆 삭제 단추 — 「이 줄 삭제」는 그 줄만 · 열이면 「이 열 삭제」 · 한 칸이면 안 뜸', async () => {
+            await page.click('#docBodyDrop button[data-op="table"]');
+            await page.locator(cell(0, 0)).scrollIntoViewIfNeeded();
+            await page.click(cell(1, 1)); await page.keyboard.type('남길 줄');
+            const btn = '#docBodyEditor .dbe-selbtn';
+            assert.equal(await page.locator(btn).count(), 0, '한 칸만 골랐는데 단추가 떴다');
+            await dragCells(cell(0, 0), cell(0, 2));
+            assert.equal((await page.textContent(btn)).trim(), '이 줄 삭제');
+            const [b, r] = await Promise.all([page.locator(btn).boundingBox(), page.locator(cell(0, 2)).boundingBox()]);
+            assert.ok(b.y + b.height / 2 > r.y && b.y + b.height / 2 < r.y + r.height && b.x + b.width <= r.x + r.width, '단추가 고른 줄 오른쪽 끝이 아니다');
+            await page.click(btn);
+            const t = (await blocksNow())[0];
+            assert.equal(t.rows.length, 2); assert.equal(t.rows[0][1], '남길 줄');
+            await dragCells(cell(0, 2), cell(1, 2));
+            assert.equal((await page.textContent(btn)).trim(), '이 열 삭제');
+            await page.click(btn);
+            assert.equal((await blocksNow())[0].rows[0].length, 2);
+            await page.click('#docBodyEditor button[data-op="remove"][data-i="0"]'); await page.click('#modalConfirm');
             assert.equal((await blocksNow()).length, 0);
         });
         await check('B 엑셀 일반 복사(표+그림 동시) 붙여넣기 → 그림이 아니라 바로 고칠 수 있는 표', async () => {
@@ -267,7 +297,7 @@ async function main() {
             await pasteInto(page, cell(0, 0, 1), { html: '<style>.xl1{text-align:center;font-weight:700}</style><table><tr><td colspan="2" class="xl1">구분</td><td>비고</td></tr><tr><td>가</td><td>나</td><td>다</td></tr></table>', text: '구분\t\t비고\r\n가\t나\t다\r\n' });
             const t = (await blocksNow())[1];
             assert.deepEqual(t.merges, [[0, 0, 1, 2]]); assert.deepEqual(t.fmt['0-0'], { a: 'center', b: true }); assert.deepEqual(t.rows[1], ['가', '나', '다']);
-            await page.click('#docBodyEditor button[data-op="remove"][data-i="1"]');
+            await page.click('#docBodyEditor button[data-op="remove"][data-i="1"]'); await page.click('#modalConfirm');
             assert.equal((await blocksNow()).length, 1);
         });
         await check('B 사진 넣기(파일) · 기본 크기 = 본문 폭 · 설명 · 글 · 순서 바꾸기', async () => {

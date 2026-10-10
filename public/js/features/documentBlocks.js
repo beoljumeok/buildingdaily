@@ -9,7 +9,7 @@
 //   표 편집은 한글처럼 — 칸에 바로 적고, 끌어서 여러 칸을 골라 합치기·나누기·정렬한다.
 // ============================================
 import { state } from '../store.js';
-import { html, uiAlert } from '../utils/dom.js';
+import { html, uiAlert, uiConfirm } from '../utils/dom.js';
 import { compressImage, uploadPhotosToStorage } from './photos.js';
 
 const LIMIT_BLOCKS = 30, LIMIT_ROWS = 150, LIMIT_COLS = 60, LIMIT_TEXT = 120000;
@@ -331,11 +331,33 @@ function setSel(a, b) {
 }
 function paintSel() {
     document.querySelectorAll('#docBodyEditor td.sel').forEach(td => td.classList.remove('sel'));
+    document.querySelectorAll('#docBodyEditor .dbe-selbtn').forEach(b => b.remove());
     if (!sel || (sel.r0 === sel.r1 && sel.c0 === sel.c1)) return;
     document.querySelectorAll(`#docBodyEditor td[data-i="${sel.i}"]`).forEach(td => {
         const { r, c } = posOf(td);
         if (r >= sel.r0 && r <= sel.r1 && c >= sel.c0 && c <= sel.c1) td.classList.add('sel');
     });
+    selButton();
+}
+// 고른 칸 바로 옆에 '이 줄 삭제'·'이 열 삭제' — 고르고 → 바로 옆을 누르는 손버릇에 맞춘다(10-10 사용자 요청).
+//   줄을 고르고 오른쪽 위 '표 삭제'를 '고른 줄 삭제'로 알고 누르던 실수 때문이다. 줄·열이 통째로 골라졌을 때만 뜬다(표 전체면 '표 삭제').
+//   위치는 offsetTop/Left(배치 px)로 잰다 — 화면 좌표는 글자 크게(zoom)가 곱해져 있다.
+function selButton() {
+    const t = blocks()[sel.i], cells = [...document.querySelectorAll(`#docBodyEditor td.sel[data-i="${sel.i}"]`)];
+    if (t?.type !== 'table' || !cells.length) return;
+    const rows = sel.c0 === 0 && sel.c1 === t.rows[0].length - 1, cols = sel.r0 === 0 && sel.r1 === t.rows.length - 1;
+    if (!rows && !cols) return;
+    const n = rows ? sel.r1 - sel.r0 + 1 : sel.c1 - sel.c0 + 1;
+    const [op, label] = rows && cols ? ['remove', '표 삭제'] : rows ? ['delrow', n > 1 ? `${n}줄 삭제` : '이 줄 삭제'] : ['delcol', n > 1 ? `${n}열 삭제` : '이 열 삭제'];
+    const table = cells[0].closest('table');
+    const top = Math.min(...cells.map(td => td.offsetTop)), bottom = Math.max(...cells.map(td => td.offsetTop + td.offsetHeight));
+    const right = Math.max(...cells.map(td => td.offsetLeft + td.offsetWidth));
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'dbe-selbtn'; btn.textContent = label;
+    Object.assign(btn.dataset, { action: 'blockEdit', op, i: String(sel.i) });
+    btn.style.top = table.offsetTop + (top + bottom) / 2 + 'px';
+    btn.style.left = table.offsetLeft + right - 8 + 'px';
+    table.closest('.dbe-grid')?.appendChild(btn);
 }
 // ★preventScroll — 도구를 누르면 표를 다시 그리고 커서를 돌려놓는데, 그때 화면이 칸 쪽으로 튀면 '표 위치가 바뀐다'로 보인다.
 function caretTo(i, r, c) {
@@ -386,7 +408,7 @@ function renderEditor() {
     const root = document.getElementById('docBodyEditor');
     if (!root) return;
     const list = blocks();
-    root.innerHTML = html`${list.map((b, i) => html`<section class="dbe-block"><div class="dbe-head"><span class="dbe-tag">${LABEL[b.type]} ${i + 1}</span><span class="dbe-acts"><button type="button" data-action="blockEdit" data-op="up" data-i="${i}" ${html.raw(i === 0 ? 'disabled' : '')}>위로</button><button type="button" data-action="blockEdit" data-op="down" data-i="${i}" ${html.raw(i === list.length - 1 ? 'disabled' : '')}>아래로</button><button type="button" class="dbe-del" data-action="blockEdit" data-op="remove" data-i="${i}">삭제</button></span></div>${blockBody(b, i)}</section>`)}`;
+    root.innerHTML = html`${list.map((b, i) => html`<section class="dbe-block"><div class="dbe-head"><span class="dbe-tag">${LABEL[b.type]} ${i + 1}</span><span class="dbe-acts"><button type="button" data-action="blockEdit" data-op="up" data-i="${i}" ${html.raw(i === 0 ? 'disabled' : '')}>위로</button><button type="button" data-action="blockEdit" data-op="down" data-i="${i}" ${html.raw(i === list.length - 1 ? 'disabled' : '')}>아래로</button><button type="button" class="dbe-del" data-action="blockEdit" data-op="remove" data-i="${i}">${LABEL[b.type]} 삭제</button></span></div>${blockBody(b, i)}</section>`)}`;
     paintSel();
 }
 
@@ -467,6 +489,16 @@ export async function blockEdit(el) {
         if ((op === 'table' || op === 'text') && list.length >= LIMIT_BLOCKS) throw new Error('본문 블록은 30개까지 넣을 수 있습니다.');
         if (op === 'table') list.push(cleanTable({ rows: [['', '', ''], ['', '', ''], ['', '', '']] }));
         else if (op === 'text') list.push({ type: 'text', text: '' });
+        else if (op === 'remove' && b?.type === 'table') {
+            // 표는 통째로 지우기 전에 한 번 묻는다 — 줄을 고르고 오른쪽 위 삭제를 '고른 줄 삭제'로 알고 누르는 일이 잦았다(10-10 사용자 지적).
+            //   잘못 누른 그 자리에서 '행 삭제'를 알려 준다. 사진·글은 헷갈릴 일이 없어 묻지 않는다.
+            uiConfirm(`표 ${i + 1} 전체를 지울까요?<br><span style="color:var(--text-sub); font-size:14px;">줄 하나만 지우려면 표 위의 <b>행 삭제</b>를 누르세요.</span>`, () => {
+                const at = list.indexOf(b);
+                if (at >= 0) { list.splice(at, 1); sel = anchor = null; renderEditor(); changed(); }
+            });
+            document.getElementById('modalConfirm').textContent = '표 삭제';   // uiConfirm 이 '확인'으로 되돌려 놓으므로 부른 뒤에(§4.3)
+            return;
+        }
         else if (op === 'remove' && b) { list.splice(i, 1); sel = anchor = null; }
         else if (op === 'up' && i > 0) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; sel = anchor = null; }
         else if (op === 'down' && i < list.length - 1) { [list[i + 1], list[i]] = [list[i], list[i + 1]]; sel = anchor = null; }
