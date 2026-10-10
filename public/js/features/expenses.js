@@ -159,7 +159,7 @@ function previewExpDoc(silent) {
                 <tr>
                     <td style="border:1px solid #ddd; padding:12px; background:#f5f5f5; width:100px; font-weight:bold;">품의일자</td>
                     ${expAmount ? html`<td style="border:1px solid #ddd; padding:12px; white-space:nowrap;">${formattedDate}</td>
-                    <td style="border:1px solid #ddd; padding:12px; background:#f5f5f5; width:56px; font-weight:bold;">금액</td>
+                    <td style="border:1px solid #ddd; padding:12px; background:#f5f5f5; width:56px; font-weight:bold; white-space:nowrap;">금액</td>
                     <td style="border:1px solid #ddd; padding:12px; font-weight:bold;">일금${numToKorean(expAmount)}원정(￦${formatNumber(expAmount)})</td>`
                     : html`<td colspan="3" style="border:1px solid #ddd; padding:12px;">${formattedDate}</td>`}
                 </tr>
