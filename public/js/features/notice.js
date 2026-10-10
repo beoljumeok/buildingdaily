@@ -12,11 +12,13 @@
 // ★관리단 회장 명의는 결재를 거친다(시안 ① 결정) — 결재함에 type:'notice' 로 올라가고, 승인 뒤 결재함에서 인쇄한다.
 // ============================================
 import { state } from '../store.js';
-import { aptCol, auth, getAptName } from '../api/firebase.js';
+import { aptCol, auth, getAptName, APT_ID } from '../api/firebase.js';
 import { html, escHtml, uiAlert, uiConfirm, uiToast, showLoading, hideLoading, changeTab } from '../utils/dom.js';
-import { getTodayStr } from '../utils/date.js';
+import { getTodayStr, withTimeout } from '../utils/date.js';
 import { printDoc } from './print.js';
 import { geminiText } from '../api/gemini.js';
+import { renderDocumentBlocks, restoreDocumentBlocks, saveDocumentBlocks, checkedDocument, imageFileToJpeg } from './documentBlocks.js';
+import { uploadPhotosToStorage } from './photos.js';
 
 // ── 뼈대와 종류 ─────────────────────────────────────
 // sk: 'event'(일정형 — 언제 무슨 일) · 'ask'(당부형 — 날짜 없이 당부만) · 'meeting'(소집형 — 관리단 집회)
@@ -59,7 +61,7 @@ export const NOTICE_PRESETS = {
 //   ★현장 규약이 다르면 이 경고는 '확인하세요'일 뿐 막지 않는다(사람이 판단한다).
 export const MEETING_NOTICE_DAYS = 7;
 
-state.notice = { sk: 'event', style: 'b', preset: '', signer: '관리사무소장', lastSavedKey: '' };
+state.notice = { sk: 'event', style: 'a', preset: '', signer: '관리사무소장', lastSavedKey: '' };
 
 // ── 폼 ↔ 값 ─────────────────────────────────────────
 const $ = (id) => document.getElementById(id);
@@ -73,7 +75,7 @@ export function readNotice() {
         title: val('noticeTitle'), date: val('noticeDate'), start: val('noticeStart'), end: val('noticeEnd'),
         target: val('noticeTarget'), place: val('noticePlace'), what: val('noticeWhat'),
         asks: lines('noticeAsks'), agenda: lines('noticeAgenda'), contact: val('noticeContact'),
-        postDate: val('noticePostDate') || getTodayStr(),
+        postDate: val('noticePostDate') || getTodayStr(), postEnd: val('noticePostEnd'), no: val('noticeNo'),
     };
 }
 
@@ -82,7 +84,7 @@ function fillFields(f, { keepDates }) {
     set('noticeTitle', f.title); set('noticeTarget', f.target); set('noticePlace', f.place);
     set('noticeWhat', f.what); set('noticeAsks', (f.asks || []).join('\n')); set('noticeAgenda', (f.agenda || []).join('\n'));
     set('noticeContact', f.contact);
-    if (!keepDates) { set('noticeDate', ''); set('noticeStart', ''); set('noticeEnd', ''); }
+    if (!keepDates) { set('noticeDate', ''); set('noticeStart', ''); set('noticeEnd', ''); set('noticePostEnd', ''); set('noticeNo', ''); }
 }
 
 // ── 날짜·시각 글자 ──────────────────────────────────
@@ -102,7 +104,6 @@ export function korTime(hm) {
 }
 const longDate = (iso) => { const p = dparts(iso); return p ? `${p.y}년 ${p.mo}월 ${p.d}일(${p.w})` : ''; };
 const dotDate = (iso) => { const p = dparts(iso); return p ? `${p.y}. ${String(p.mo).padStart(2, '0')}. ${String(p.d).padStart(2, '0')}.` : ''; };
-const timeRange = (s, e) => [s, e].filter(Boolean).join(' ~ ');
 const korRange = (s, e) => [korTime(s), korTime(e)].filter(Boolean).join(' ~ ');
 // 게시일 → 집회일 며칠 전인가(달력 일수). 둘 다 있어야 잰다.
 export function daysBefore(postIso, eventIso) {
@@ -120,22 +121,35 @@ const NOTICE_CSS = `
   font-family: 'Malgun Gothic', '맑은 고딕', 'Pretendard Variable', sans-serif; word-break: keep-all; }
 .bdn * { box-sizing: border-box; }
 .bdn .ph { color: #9AA2AF; }
-.bdn-a .bdn-frame { border: 2px solid #111; min-height: 262mm; padding: 13mm 13mm 10mm; }
-.bdn-a .bdn-head { text-align: center; font-size: 36pt; font-weight: 800; letter-spacing: .5em; padding-left: .5em; }
-.bdn-a .bdn-title { text-align: center; font-size: 19pt; font-weight: 700; margin-top: 4mm; padding-bottom: 5mm; border-bottom: 4px double #111; }
-.bdn-a .bdn-lead { font-size: 12.5pt; line-height: 1.8; margin: 6mm 0 0; }
-.bdn-a table.bdn-tbl { width: 100%; border-collapse: collapse; margin-top: 6mm; font-size: 12.5pt; }
-.bdn-a .bdn-tbl th { width: 28mm; background: #F1F1F1; border: 1.5px solid #111; padding: 3.5mm 0; font-weight: 700; letter-spacing: .4em; padding-left: .4em; }
-.bdn-a .bdn-tbl td { border: 1.5px solid #111; padding: 3.5mm 5mm; line-height: 1.55; }
-.bdn-a .bdn-tbl td b { font-size: 14pt; font-weight: 800; }
-.bdn-a .bdn-tbl .bdn-ag + .bdn-ag { margin-top: 1mm; }
-.bdn-a .bdn-asks { margin: 5mm 0 0; font-size: 12pt; line-height: 1.9; }
-.bdn-a .bdn-asks.num { font-size: 13pt; line-height: 2; }
-.bdn-a .bdn-contact { margin-top: 5mm; font-size: 12pt; }
-.bdn-a .bdn-thanks { text-align: center; font-size: 13.5pt; font-weight: 600; margin-top: 10mm; }
-.bdn-a .bdn-date { text-align: center; font-size: 13.5pt; margin-top: 6mm; letter-spacing: .08em; }
-.bdn-a .bdn-sign { text-align: center; font-size: 18pt; font-weight: 800; margin-top: 6mm; letter-spacing: .06em; }
-.bdn-sign .in { font-size: 12pt; font-weight: 400; color: #555; margin-left: 3mm; letter-spacing: 0; }
+.bdn-a { font-size: 14.5pt; }
+.bdn-a table.bdn-meta { width: 100%; border-collapse: collapse; margin-bottom: 3mm; font-size: 10.5pt; }
+.bdn-a .bdn-meta td { padding: 1.2mm 2mm; text-align: center; }
+.bdn-a .bdn-meta td.box { width: 50mm; border: 1px solid #111; }
+.bdn-a .bdn-meta td.k { background: #F1F1F1; letter-spacing: .3em; }
+.bdn-a .bdn-frame { position: relative; border: 2px solid #111; min-height: 258mm; }
+.bdn-a table.bdn-hd { width: 100%; border-collapse: collapse; border-bottom: 2px solid #111; }
+.bdn-a .bdn-hd td.logo { width: 36mm; border-right: 1px solid #111; text-align: center; padding: 2mm; }
+.bdn-a .bdn-hd td.logo img { max-width: 32mm; max-height: 18mm; }
+.bdn-a .bdn-title { text-align: center; font-size: 28pt; font-weight: 800; letter-spacing: .04em; padding: 7mm 5mm; line-height: 1.3; }
+.bdn-a .bdn-body { padding: 8mm 10mm 46mm; line-height: 1.75; }
+.bdn-a .bdn-lead { margin: 0; text-indent: 3mm; }
+.bdn-a .bdn-arae { text-align: center; font-weight: 700; margin: 6mm 0 3mm; }
+.bdn-a .bdn-item { margin: 1mm 0; padding-left: 26mm; text-indent: -26mm; }
+.bdn-a .bdn-item .k { display: inline-block; width: 26mm; text-indent: 0; }
+.bdn-a .bdn-sub { margin-top: 5mm; font-weight: 700; }
+.bdn-a .bdn-ask { margin: 1mm 0 1mm 5mm; padding-left: 6mm; text-indent: -6mm; }
+.bdn-a .bdn-ask.big { font-size: 15pt; font-weight: 600; margin: 3mm 0 3mm 3mm; }
+.bdn-a .bdn-notes { margin-top: 4mm; }
+/* 소집형은 안건·덧붙이는 말까지 한 장에 — 조금 촘촘하게(꽉 채우면 302mm 로 넘쳤다 · 10-10 실측) */
+.bdn-a.mtg { font-size: 13pt; }
+.bdn-a.mtg .bdn-body { line-height: 1.55; padding-top: 6mm; }
+.bdn-a.mtg .bdn-title { padding: 5mm; }
+.bdn-a .bdn-thanks { text-align: center; font-weight: 600; margin-top: 8mm; }
+.bdn-a .bdn-foot { position: absolute; left: 10mm; right: 10mm; bottom: 10mm; text-align: center; }
+.bdn-a .bdn-date { font-size: 14pt; letter-spacing: .06em; }
+.bdn-a .bdn-sign { font-size: 18pt; font-weight: 800; margin-top: 5mm; letter-spacing: .04em; }
+.bdn-a .bdn-sign img { height: 9mm; max-width: 30mm; vertical-align: middle; margin-right: 2mm; }
+.bdn-sign .in { font-size: 12pt; font-weight: 400; color: #555; margin-left: 2mm; letter-spacing: 0; }
 .bdn-b { border: 1px solid #DDD; min-height: 262mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .bdn-b .bdn-band { background: #17305E; color: #fff; padding: 12mm 14mm 10mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .bdn-b .bdn-kicker { font-size: 12.5pt; font-weight: 600; }
@@ -159,6 +173,7 @@ const NOTICE_CSS = `
 .bdn-b .bdn-foot { margin: 14mm 14mm 10mm; border-top: 2px solid #111; padding-top: 6mm; }
 .bdn-b .bdn-foot .thx { font-size: 15pt; font-weight: 700; }
 .bdn-b .bdn-foot .from { font-size: 12pt; color: #333; margin-top: 3mm; }
+.bdn-b .bdn-foot img { height: 6mm; max-width: 24mm; vertical-align: middle; margin-right: 1.5mm; }
 .bdn-b.mtg .bdn-band { padding: 9mm 14mm 7mm; }
 .bdn-b.mtg .bdn-when { margin-top: 7mm; padding: 4.5mm 7mm; }
 .bdn-b.mtg .bdn-when .d { font-size: 24pt; }
@@ -177,39 +192,54 @@ const NOTICE_CSS = `
 const or = (v, ph) => (v ? v : html`<span class="ph">${ph}</span>`);
 const bigClass = (t) => ((t || '').length > 12 ? 's' : (t || '').length > 7 ? 'm' : '');
 
-export function buildNoticeHtml(f, aptName) {
+// 표준형(f.style 'a') — 현장 공고문 4건(2026-10-10 사용자 제공 HWP)을 렌더해 뽑은 공통 뼈대:
+//   위 좌우에 공고번호·게시기간 칸 → 테두리 상자 안 제목 칸(로고가 있으면 왼쪽 칸) → 본문(알림말 · '- 아 래 -' · □ 항목 ·
+//   표·사진 · 협조사항) → 맨 아래 가운데 날짜와 'OO 관리사무소장(직인생략)'. 기안용지(docs.js)와 같은 '테두리 + 바닥 맺음' 문법.
+//   ★맺음은 상자 바닥에 absolute 로 앉고 본문 padding-bottom 이 그 자리를 비워 둔다(기안과 같은 한 쌍 — 46mm).
+const dotShort = (iso) => { const p = dparts(iso); return p ? `${p.y}.${String(p.mo).padStart(2, '0')}.${String(p.d).padStart(2, '0')}` : ''; };
+const KEY = (s) => html`<span class="k">□ ${s}</span>: `;
+export function buildNoticeHtml(f, aptName, extras = {}) {
     const site = aptName || '';
     const signer = f.signer || '관리사무소장';
-    const signLine = html`${site} ${signer}<span class="in">(인)</span>`;
+    const logo = extras.logoUrl ? html`<img src="${extras.logoUrl}" alt="로고">` : '';
+    const signLine = html`${logo}${site} ${signer}<span class="in">(직인생략)</span>`;
     const isMeeting = f.sk === 'meeting', isAsk = f.sk === 'ask';
     const when = isMeeting
-        ? [longDate(f.date), f.start].filter(Boolean).join(' ')
-        : [longDate(f.date), timeRange(f.start, f.end)].filter(Boolean).join(' ');
+        ? [longDate(f.date), korTime(f.start)].filter(Boolean).join(' ')
+        : [longDate(f.date), korRange(f.start, f.end)].filter(Boolean).join(' ');
     let body;
-    if (f.style === 'a') {
-        const head = isMeeting ? '소집공고' : isAsk ? '안내' : '공고';
-        const lead = isMeeting ? f.what : (f.what ? html`항상 건물 관리에 협조해 주시는 입주자 여러분께 감사드립니다.<br>${f.what}` : '');
-        const rows = isAsk ? '' : html`
-            <table class="bdn-tbl">
-                <tr><th>일시</th><td>${when ? html`<b>${when}</b>` : or('', '날짜를 고르면 여기 나타납니다')}</td></tr>
-                ${isMeeting ? html`<tr><th>장소</th><td>${or(f.place, '장소')}</td></tr>`
-                    : (f.target ? html`<tr><th>대상</th><td>${f.target}</td></tr>` : '')}
-                ${isMeeting ? html`<tr><th>안건</th><td>${f.agenda.length ? f.agenda.map((a, i) => html`<div class="bdn-ag">${i + 1}. ${a}</div>`) : or('', '안건을 한 줄에 하나씩')}</td></tr>` : ''}
-            </table>`;
-        const asks = f.asks.length
-            ? (isAsk ? html`<div class="bdn-asks num">${f.asks.map((a, i) => html`<div>${i + 1}. ${a}</div>`)}</div>`
-                     : html`<div class="bdn-asks">${f.asks.map((a) => html`<div>※ ${a}</div>`)}</div>`)
-            : '';
-        body = html`<div class="bdn bdn-a"><div class="bdn-frame">
-            <div class="bdn-head">${head}</div>
-            <div class="bdn-title">${or(f.title, '제목을 적으면 여기 나타납니다')}</div>
-            ${lead ? html`<p class="bdn-lead">${lead}</p>` : ''}
-            ${rows}${asks}
-            ${f.contact ? html`<div class="bdn-contact">문의: ${f.contact}</div>` : ''}
-            <div class="bdn-thanks">${isAsk ? '함께 지켜 주셔서 감사합니다.' : isMeeting ? '구분소유자 여러분의 많은 참석을 바랍니다.' : '입주자 여러분의 양해와 협조를 부탁드립니다.'}</div>
-            <div class="bdn-date">${dotDate(f.postDate)}</div>
-            <div class="bdn-sign">${signLine}</div>
-        </div></div>`;
+    if (f.style !== 'b') {
+        const items = isAsk ? '' : html`
+            <div class="bdn-arae">- 아 &nbsp;&nbsp;&nbsp; 래 -</div>
+            <div class="bdn-item">${KEY('일 시')}${when || or('', '날짜를 고르면 여기 나타납니다')}</div>
+            ${isMeeting ? html`<div class="bdn-item">${KEY('장 소')}${or(f.place, '장소')}</div>`
+                : (f.target ? html`<div class="bdn-item">${KEY('대 상')}${f.target}</div>` : '')}
+            ${isMeeting ? html`<div class="bdn-sub">□ 안 건</div>${f.agenda.length ? f.agenda.map((a, i) => html`<div class="bdn-ask">${i + 1}. ${a}</div>`) : html`<div class="bdn-ask">${or('', '안건을 한 줄에 하나씩')}</div>`}` : ''}`;
+        // 당부형은 당부가 본문이다 — 크게. 일정형은 '협조사항', 소집형은 덧붙이는 말(※)
+        const asks = !f.asks.length ? ''
+            : isAsk ? html`${f.asks.map((a, i) => html`<div class="bdn-ask big">${i + 1}. ${a}</div>`)}`
+            : isMeeting ? html`<div class="bdn-notes">${f.asks.map((a) => html`<div class="bdn-ask">※ ${a}</div>`)}</div>`
+            : html`<div class="bdn-sub">□ 협조사항</div>${f.asks.map((a, i) => html`<div class="bdn-ask">${i + 1}. ${a}</div>`)}`;
+        const period = f.postDate ? `${dotShort(f.postDate)} ~ ${dotShort(f.postEnd)}` : '';
+        body = html`<div class="bdn bdn-a${isMeeting ? " mtg" : ""}">
+            <table class="bdn-meta"><tr><td class="box k">공고번호</td><td></td><td class="box k">게시기간</td></tr>
+                <tr><td class="box">${f.no || html.raw('제 &nbsp;&nbsp;&nbsp;&nbsp; 호')}</td><td></td><td class="box">${period}</td></tr></table>
+            <div class="bdn-frame">
+                <table class="bdn-hd"><tr>${logo ? html`<td class="logo">${logo}</td>` : ''}<td class="bdn-title">${or(f.title, '제목을 적으면 여기 나타납니다')}</td></tr></table>
+                <div class="bdn-body">
+                    ${f.what ? html`<p class="bdn-lead">${f.what}</p>` : ''}
+                    ${items}
+                    ${html.raw(extras.blocksHtml || '')}
+                    ${asks}
+                    ${f.contact ? html`<div class="bdn-item" style="margin-top:4mm;">${KEY('문 의 처')}${f.contact}</div>` : ''}
+                    <div class="bdn-thanks">${isAsk ? '함께 지켜 주셔서 감사합니다.' : isMeeting ? '구분소유자 여러분의 많은 참석을 바랍니다.' : '입주자 여러분의 양해와 협조를 부탁드립니다.'}</div>
+                </div>
+                <div class="bdn-foot">
+                    <div class="bdn-date">${longDate(f.postDate).replace(/\(.\)$/, '')}</div>
+                    <div class="bdn-sign">${signLine}</div>
+                </div>
+            </div>
+        </div>`;
     } else {
         const p = dparts(f.date);
         const kicker = `${site} ${isMeeting ? '관리단' : '관리사무소'} ${isAsk ? '당부' : '알림'}`;
@@ -249,14 +279,14 @@ function syncControls() {
     lbl('noticeWhatLabel', n.sk === 'ask' ? '한 줄 요약' : n.sk === 'meeting' ? '알리는 말' : '무슨 일인가요');
     lbl('noticeAsksLabel', n.sk === 'meeting' ? '덧붙일 말(한 줄에 하나)' : '당부(한 줄에 하나)');
     lbl('noticeStartLabel', n.sk === 'meeting' ? '시각' : '시작');
-    // 결재: 관리단 회장 명의면 결재함으로, 관리사무소장 명의면 바로 인쇄
-    const viaApproval = n.signer === '관리단 회장';
-    const pr = $('noticePrintBtn'), sb = $('noticeSubmitBtn'), hint = $('noticeSignerHint');
-    if (pr) pr.style.display = viaApproval ? 'none' : '';
-    if (sb) sb.style.display = viaApproval ? '' : 'none';
-    if (hint) hint.textContent = viaApproval
-        ? '관리단 회장 이름으로 붙이는 공고는 결재를 받은 뒤 결재함에서 인쇄합니다.'
-        : '관리사무소장 이름이면 바로 인쇄합니다.';
+    // 명의와 상관없이 바로 인쇄한다(2026-10-10 사용자 — 소규모 현장은 회장 명의 공고도 결재 없이 붙인다).
+    //   관리단 회장 명의일 때만 '결재 올리기'를 덧붙여 둔다 — 결재를 받는 현장은 그걸 누른다(고르는 사람 몫).
+    const president = n.signer === '관리단 회장';
+    const sb = $('noticeSubmitBtn'), hint = $('noticeSignerHint');
+    if (sb) sb.style.display = president ? '' : 'none';
+    if (hint) hint.textContent = president
+        ? '바로 인쇄할 수 있어요. 결재를 받는 현장이면 미리보기 아래 「관리단 결재 올리기」를 누르세요.'
+        : '관리사무소장 이름으로 인쇄합니다.';
 }
 
 function renderDeadline(f) {
@@ -273,16 +303,20 @@ function renderDeadline(f) {
         : `집회 ${n}일 전 게시 — 1주일 전 기준보다 짧습니다. 관리규약에서 기간을 달리 정했는지 확인하세요.`;
 }
 
+// 서식에 같이 들어가는 것 — 표·사진 칸(기안과 같은 편집기) · 로고(현장 설정)
+const noticeExtras = () => ({ blocksHtml: renderDocumentBlocks('noticeBodyEditor'), logoUrl: state.noticeLogo || '' });
 export function renderNoticePreview() {
     const area = $('noticePreviewArea');
     if (!area) return;
     const f = readNotice();
     syncControls();
+    syncLogo();
     renderDeadline(f);
-    area.innerHTML = buildNoticeHtml(f, getAptName());
+    area.innerHTML = buildNoticeHtml(f, getAptName(), noticeExtras());
 }
 
 export function onNoticeTabEnter() {
+    loadNoticeLogo();
     const pd = $('noticePostDate');
     if (pd && !pd.value) pd.value = getTodayStr();
     renderNoticePreview();
@@ -293,11 +327,11 @@ export function setNoticeSk(el) {
     if (!SK_LABEL[sk]) return;
     state.notice.sk = sk;
     // 모양 기본값 — 소집형은 공문형, 나머지는 안내문형(사용자가 바꾸면 그대로 둔다)
-    if (sk === 'meeting') { state.notice.style = 'a'; state.notice.signer = '관리단 회장'; }
+    if (sk === 'meeting') state.notice.signer = '관리단 회장';
     renderNoticePreview();
 }
 export function setNoticeStyle(el) {
-    state.notice.style = el.dataset.style === 'a' ? 'a' : 'b';
+    state.notice.style = el.dataset.style === 'b' ? 'b' : 'a';
     renderNoticePreview();
 }
 export function setNoticeSigner(el) {
@@ -305,14 +339,13 @@ export function setNoticeSigner(el) {
     renderNoticePreview();
 }
 
-const hasContent = () => ['noticeTitle', 'noticeWhat', 'noticeAsks', 'noticeAgenda', 'noticeTarget', 'noticePlace'].some((id) => val(id));
+const hasContent = () => ['noticeTitle', 'noticeWhat', 'noticeAsks', 'noticeAgenda', 'noticeTarget', 'noticePlace'].some((id) => val(id)) || (state.noticeBodyBlocks || []).length > 0;
 export function pickNoticePreset(el) {
     const p = NOTICE_PRESETS[el.dataset.k];
     if (!p) return;
     const apply = () => {
         state.notice.preset = el.dataset.k;
         state.notice.sk = p.sk;
-        state.notice.style = p.sk === 'meeting' ? 'a' : 'b';
         state.notice.signer = p.signer || '관리사무소장';
         // ★날짜·시각은 그대로 둔다 — 프리셋은 문구만 채운다
         fillFields({ title: p.title, target: p.target || '', place: '', what: p.what, asks: p.asks, agenda: [], contact: val('noticeContact') }, { keepDates: true });
@@ -325,8 +358,9 @@ export function pickNoticePreset(el) {
 export function resetNoticeForm() {
     uiConfirm('작성 중인 공고문을 지울까요?', () => {
         fillFields({}, { keepDates: false });
+        restoreDocumentBlocks([], 'noticeBodyEditor');
         const pd = $('noticePostDate'); if (pd) pd.value = getTodayStr();
-        Object.assign(state.notice, { sk: 'event', style: 'b', preset: '', signer: '관리사무소장', lastSavedKey: '' });
+        Object.assign(state.notice, { sk: 'event', style: 'a', preset: '', signer: '관리사무소장', lastSavedKey: '' });
         window.editingApprovedDocId = null;   // §4.10 — 다른 문서의 편집 상태를 이 폼이 물고 가지 않게
         renderNoticePreview();
     });
@@ -379,15 +413,18 @@ export function submitNotice() {
         showLoading('결재 올리는 중...');
         try {
             renderNoticePreview();
-            const ref = await aptCol('approvals').add({
+            // 본문 사진은 먼저 Storage 에 올려 주소로 바꾼다 — Base64 째 넣으면 결재 문서 1MB 상한을 넘는다(기안과 같은 길).
+            const body = await saveDocumentBlocks('noticeBodyEditor');
+            restoreDocumentBlocks(body.blocks, 'noticeBodyEditor');
+            const ref = await aptCol('approvals').add(checkedDocument({
                 type: 'notice',
                 title: `[공고] ${f.title}`,
-                html: buildNoticeHtml(f, getAptName()),
+                html: buildNoticeHtml(f, getAptName(), noticeExtras()),
                 date: getTodayStr(),
                 status: '대기', vpStatus: '대기', presStatus: '대기',
-                rawData: { type: 'notice', ...f },
+                rawData: { type: 'notice', ...f, bodyBlocks: body.blocks },
                 timestamp: firebase.firestore.FieldValue.serverTimestamp(),
-            });
+            }));
             window.editingApprovedDocId = null;   // §4.10
             saveNotice(f, { approvalId: ref.id }).catch((e) => console.error('공고문 저장 실패(결재는 올라감):', e));
             uiAlert('결재권자에게 올렸습니다. 승인되면 결재함에서 인쇄하세요.');
@@ -422,8 +459,9 @@ export function useNotice(el) {
     const n = (state.noticeHistory || []).find((x) => x.id === el.dataset.id);
     if (!n) return;
     const go = () => {
-        Object.assign(state.notice, { sk: SK_LABEL[n.sk] ? n.sk : 'event', style: n.style === 'a' ? 'a' : 'b', preset: n.preset || '', signer: n.signer || '관리사무소장', lastSavedKey: '' });
+        Object.assign(state.notice, { sk: SK_LABEL[n.sk] ? n.sk : 'event', style: n.style === 'b' ? 'b' : 'a', preset: n.preset || '', signer: n.signer || '관리사무소장', lastSavedKey: '' });
         fillFields(n, { keepDates: false });   // ★날짜·시각 비움
+        restoreDocumentBlocks([], 'noticeBodyEditor');
         const pd = $('noticePostDate'); if (pd) pd.value = getTodayStr();
         const box = $('noticeHistory'); if (box) box.style.display = 'none';
         renderNoticePreview();
@@ -435,13 +473,60 @@ export function useNotice(el) {
 // 결재함 → 반려·승인된 공고를 다시 쓸 때(approvals.js restoreApprovalForm)
 export function restoreNoticeFromRawData(raw) {
     if (!raw) return;
-    Object.assign(state.notice, { sk: SK_LABEL[raw.sk] ? raw.sk : 'event', style: raw.style === 'a' ? 'a' : 'b', preset: raw.preset || '', signer: raw.signer || '관리사무소장', lastSavedKey: '' });
+    Object.assign(state.notice, { sk: SK_LABEL[raw.sk] ? raw.sk : 'event', style: raw.style === 'b' ? 'b' : 'a', preset: raw.preset || '', signer: raw.signer || '관리사무소장', lastSavedKey: '' });
     fillFields(raw, { keepDates: true });
+    restoreDocumentBlocks(raw.bodyBlocks || [], 'noticeBodyEditor');
     const set = (id, v) => { const el = $(id); if (el) el.value = v || ''; };
     set('noticeDate', raw.date); set('noticeStart', raw.start); set('noticeEnd', raw.end); set('noticePostDate', raw.postDate || getTodayStr());
+    set('noticePostEnd', raw.postEnd); set('noticeNo', raw.no);
     window.editingApprovedDocId = null;   // ★공고는 승인본을 제자리에서 고치지 않는다 — 다시 올린다(§4.10)
     changeTab('tabNotice', null);
     renderNoticePreview();   // dom.changeTab 직접 호출이라 main.js 탭 진입 렌더를 안 거친다
+}
+
+// ── 회사 로고(현장 설정) ──────────────────────────────
+// 위탁관리 회사가 맡은 현장은 공고문에 회사 로고를 넣고 싶어 한다(2026-10-10 사용자). 현장마다 한 번 올리면 계속 쓴다 —
+//   apartments/{aptId}/settings/notice.logoUrl · 그림은 Storage notices/logo/ (둘 다 기존 규칙: 소장 쓰기 · 단지 멤버 읽기).
+//   제목 칸 왼쪽과 서명 앞에 찍힌다(현장 샘플 '주택관리공단' 공고문과 같은 자리).
+// ponytail: 본사가 산하 현장에 한꺼번에 넣는 길은 없다(현장마다 한 번). 필요해지면 본사 쪽에서 settings/notice 를 일괄로 쓰면 된다.
+let logoFor = null;   // 불러온 현장 — 로그아웃 뒤 다른 현장으로 들어오면 다시 읽는다
+function loadNoticeLogo() {
+    if (logoFor === APT_ID) return;
+    logoFor = APT_ID;
+    withTimeout(aptCol('settings').doc('notice').get(), 10000, '로고 설정을 불러오지 못했습니다')
+        .then((snap) => { state.noticeLogo = (snap.exists && snap.data().logoUrl) || ''; })
+        .catch((e) => { console.warn('공고문 로고 불러오기 실패:', e); state.noticeLogo = ''; logoFor = null; })
+        .finally(() => renderNoticePreview());
+}
+function syncLogo() {
+    const img = $('noticeLogoImg'), rm = $('noticeLogoRemove'), add = $('noticeLogoAdd');
+    if (img) { img.src = state.noticeLogo || ''; img.style.display = state.noticeLogo ? '' : 'none'; }
+    if (rm) rm.style.display = state.noticeLogo ? '' : 'none';
+    if (add) add.textContent = state.noticeLogo ? '로고 바꾸기' : '로고 넣기';
+}
+export async function setNoticeLogo(input) {
+    const file = (input.files || [])[0];
+    input.value = '';
+    if (!file) return;
+    showLoading('로고 올리는 중...');
+    try {
+        const [url] = await uploadPhotosToStorage([await imageFileToJpeg(file, 600)], 'notices/logo');
+        if (!url) throw new Error('로고를 올리지 못했습니다. 다시 시도해 주세요.');
+        await aptCol('settings').doc('notice').set({ logoUrl: url, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        state.noticeLogo = url; logoFor = APT_ID;
+        renderNoticePreview();
+    } catch (e) {
+        uiAlert('로고를 넣지 못했습니다: ' + escHtml(e.message));
+    } finally { hideLoading(); }
+}
+export function removeNoticeLogo() {
+    uiConfirm('공고문에서 회사 로고를 뺄까요?<br><span style="color:var(--text-sub); font-size:13px;">이 현장의 다음 공고문부터 로고 없이 나갑니다.</span>', async () => {
+        try {
+            await aptCol('settings').doc('notice').set({ logoUrl: '', updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+            state.noticeLogo = '';
+            renderNoticePreview();
+        } catch (e) { uiAlert('로고를 빼지 못했습니다: ' + escHtml(e.message)); }
+    });
 }
 
 // ── AI 다듬기 ─────────────────────────────────────────

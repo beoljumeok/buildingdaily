@@ -145,7 +145,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) try {
     assert.deepEqual(JSON.parse(JSON.stringify(uploads)), [['approvals/docBody', [upload]]]);
     assert.ok(savedBody.blocks.every(b => b.src === 'https://storage.example/approvals/docBody/0') && savedBody.blocks[0].size === 'small' && savedBody.blocks[1].size === 'large');
     assert.deepEqual(view.state.currentDocPhotos, [attached]);
-    assert.ok(String(view.renderDocumentBlocks()).includes('width:50%')); pass('본문 사진 별도 폴더 업로드·중복 1회·첨부 배열 불변·크기 표시');
+    assert.ok(String(view.renderDocumentBlocks()).includes('display:inline-block; width:49%')); pass('본문 사진 별도 폴더 업로드·중복 1회·첨부 배열 불변·크기 표시');
+    // 10-10: '작게' 사진이 이어지면 한 줄에 둘씩(현장 공고문의 사진 2×2 판) — 이어진 둘은 한 상자, 사이에 다른 블록이 끼면 갈린다
+    view.restoreDocumentBlocks([{ type: 'image', src: upload, size: 'small' }, { type: 'image', src: upload, size: 'small' }, { type: 'text', text: '가' }, { type: 'image', src: upload, size: 'small' }]);
+    const grid = String(view.renderDocumentBlocks());
+    assert.equal((grid.match(/width:49%/g) || []).length, 3); assert.equal((grid.match(/<div style="margin:14px 0; text-align:center;">/g) || []).length, 2, '작은 사진 묶음 2개');
+    // 10-10: 편집기가 둘(기안·공고문) — 서로의 블록을 섞지 않는다
+    view.restoreDocumentBlocks([{ type: 'text', text: '공고문 본문' }], 'noticeBodyEditor');
+    assert.ok(!String(view.renderDocumentBlocks()).includes('공고문 본문') && String(view.renderDocumentBlocks('noticeBodyEditor')).includes('공고문 본문'), '기안·공고문 블록이 섞였다');
+    view.restoreDocumentBlocks([], 'noticeBodyEditor');
     assert.throws(() => view.checkedDocument({text: '가'.repeat(310000)})); assert.equal(view.checkedDocument({text:'작은 문서'}).text,'작은 문서'); pass('UTF-8 전체 문서 크기 상한·폼 보존');
     // 10-09: 한글처럼 칸 합치기·나누기 — 행·열을 넣고 빼면 합친 칸이 따라 움직이고, 지워지는 왼쪽 위 글자는 옮겨 간다
     const T3 = () => ({ type: 'table', rows: [['a', 'b', 'c'], ['d', 'e', 'f'], ['g', 'h', 'i']], merges: [], fmt: {} });

@@ -318,6 +318,7 @@ registerActions({
     useNotice: (el) => notice.useNotice(el),
     aiRefineNotice: () => notice.aiRefineNotice(),
     resetNoticeForm: () => notice.resetNoticeForm(),
+    removeNoticeLogo: () => notice.removeNoticeLogo(),
     // 분쟁 도우미
     toggleDisputeChat: () => dispute.toggleDisputeChat(),
     sendDisputeMsg: () => dispute.sendDisputeMsg(),
@@ -510,6 +511,7 @@ function bindStaticEvents() {
         if (el.value.endsWith('원')) el.value = el.value.slice(0, -1);
     });
     bind('expAmount', 'input', (event) => meet.formatAccInput(event.currentTarget));
+    bind('noticeLogoInput', 'change', (event) => notice.setNoticeLogo(event.currentTarget));   // 10-10 공고문 회사 로고
     bind('expAmount', 'blur', (event) => {
         const el = event.currentTarget;
         if (el.value && !el.value.endsWith('원')) el.value += '원';

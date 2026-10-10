@@ -1143,7 +1143,7 @@
                          붙여넣기 칸·파일 입력은 여기(정적)에 둔다 — main.js 의 끌어다 놓기 연결이 부팅 때 한 번만 돈다. -->
                     <div class="df-sec">
                         <div class="df-sec-hd">본문 표·사진 <span class="df-hint">· '아래' 항목 다음에 들어갑니다</span></div>
-                        <div id="docBodyDrop" class="df-dropzone wf-paste-zone" tabindex="0" role="region" aria-label="표·사진 붙여넣기 칸" data-block-paste data-dropzone-for="docBodyImageInput">
+                        <div id="docBodyDrop" class="df-dropzone wf-paste-zone" tabindex="0" role="region" aria-label="표·사진 붙여넣기 칸" data-block-paste data-editor="docBodyEditor" data-dropzone-for="docBodyImageInput">
                             <p class="wf-paste-lead"><span class="wf-mouse">엑셀 표나 사진을 복사한 뒤, 여기를 누르고 <b>Ctrl+V</b></span><span class="wf-touch">표나 사진을 복사한 뒤 <b>붙여넣기</b>를 누르세요</span></p>
                             <div class="df-dropzone-row">
                                 <button type="button" class="wf-paste-button" data-action="blockEdit" data-op="paste">붙여넣기</button>
@@ -1154,7 +1154,7 @@
                                 <button type="button" class="wl-photo-add" data-action="blockEdit" data-op="text">글 추가</button>
                             </div>
                         </div>
-                        <input type="file" id="docBodyImageInput" accept="image/png,image/jpeg,image/webp" multiple style="display:none;" data-block-image>
+                        <input type="file" id="docBodyImageInput" accept="image/png,image/jpeg,image/webp" multiple style="display:none;" data-block-image data-editor="docBodyEditor">
                         <div id="docBodyEditor" class="dbe"></div>
                     </div>
 
@@ -1664,7 +1664,7 @@
                             <div><div class="df-label">뼈대</div>
                                 <div class="notice-seg"><button type="button" data-action="setNoticeSk" data-sk="event">일정형</button><button type="button" data-action="setNoticeSk" data-sk="ask">당부형</button><button type="button" data-action="setNoticeSk" data-sk="meeting">소집형</button></div></div>
                             <div><div class="df-label">모양</div>
-                                <div class="notice-seg"><button type="button" data-action="setNoticeStyle" data-style="a">공문형</button><button type="button" data-action="setNoticeStyle" data-style="b">안내문형</button></div></div>
+                                <div class="notice-seg"><button type="button" data-action="setNoticeStyle" data-style="a">표준형</button><button type="button" data-action="setNoticeStyle" data-style="b">큰 글씨형</button></div></div>
                         </div>
                         <div><div class="df-label">제목</div><input type="text" id="noticeTitle" placeholder="예: 단수 안내"></div>
                         <div class="notice-row3" data-sk-only="event meeting">
@@ -1680,9 +1680,28 @@
                             <div class="df-label" id="noticeAsksLabel">당부(한 줄에 하나)</div><textarea id="noticeAsks" rows="3" placeholder="예: 필요한 물은 미리 받아 두세요"></textarea>
                             <div style="text-align:right;"><button type="button" class="df-textbtn" data-action="aiRefineNotice">AI로 다듬기</button></div>
                         </div>
-                        <div class="df-grid2">
-                            <div><div class="df-label">문의처 <span class="df-hint">· 선택 사항</span></div><input type="text" id="noticeContact" placeholder="예: 관리사무소 내선 100"></div>
+                        <!-- 10-10: 기안과 같은 표·사진 칸(편집기 = documentBlocks.js 의 noticeBodyEditor) — 공고문에선 '아래' 항목 다음에 들어간다.
+                             '작게' 사진은 둘씩 나란히(현장 공고문의 사진 2×2 판). 붙여넣기 칸·파일 입력은 여기(정적)에 둔다 — 끌어다 놓기 연결이 부팅 때 한 번 돈다 -->
+                        <div>
+                            <div class="df-label">표·사진 <span class="df-hint">· 선택 사항 · '아래' 항목 다음에 들어갑니다</span></div>
+                            <div id="noticeBodyDrop" class="df-dropzone wf-paste-zone" tabindex="0" role="region" aria-label="공고문 표·사진 붙여넣기 칸" data-block-paste data-editor="noticeBodyEditor" data-dropzone-for="noticeBodyImageInput">
+                                <p class="wf-paste-lead"><span class="wf-mouse">엑셀 표나 사진을 복사한 뒤, 여기를 누르고 <b>Ctrl+V</b></span><span class="wf-touch">표나 사진을 복사한 뒤 <b>붙여넣기</b>를 누르세요</span></p>
+                                <div class="df-dropzone-row">
+                                    <button type="button" class="wf-paste-button" data-action="blockEdit" data-op="paste">붙여넣기</button>
+                                    <label for="noticeBodyImageInput" class="wl-photo-add" style="margin:0;">사진 추가</label>
+                                    <button type="button" class="wl-photo-add" data-action="blockEdit" data-op="table">표 추가</button>
+                                    <button type="button" class="wl-photo-add" data-action="blockEdit" data-op="text">글 추가</button>
+                                </div>
+                            </div>
+                            <input type="file" id="noticeBodyImageInput" accept="image/png,image/jpeg,image/webp" multiple style="display:none;" data-block-image data-editor="noticeBodyEditor">
+                            <div id="noticeBodyEditor" class="dbe"></div>
+                        </div>
+                        <div><div class="df-label">문의처 <span class="df-hint">· 선택 사항</span></div><input type="text" id="noticeContact" placeholder="예: 관리사무소 내선 100"></div>
+                        <!-- 10-10: 현장 공고문의 위쪽 칸(공고번호 · 게시기간)을 그대로 — 표준형 서식 머리에 찍힌다 -->
+                        <div class="notice-row3">
+                            <div><div class="df-label">공고번호 <span class="df-hint">· 선택</span></div><input type="text" id="noticeNo" placeholder="예: 제2026-07 호"></div>
                             <div><div class="df-label">게시일</div><input type="date" id="noticePostDate"></div>
+                            <div><div class="df-label">게시 끝 <span class="df-hint">· 선택</span></div><input type="date" id="noticePostEnd"></div>
                         </div>
                         <div id="noticeDeadline" class="notice-dl" style="display:none;"></div>
                         <div>
@@ -1692,6 +1711,16 @@
                                 <label><input type="radio" name="noticeSigner" value="관리단 회장" data-action="setNoticeSigner"> 관리단 회장</label>
                             </div>
                             <div class="notice-hint" id="noticeSignerHint"></div>
+                        </div>
+                        <!-- 10-10: 회사 로고(위탁관리 현장) — 현장마다 한 번 올리면 계속 쓴다. 제목 칸 왼쪽·서명 앞에 찍힌다 -->
+                        <div>
+                            <div class="df-label">회사 로고 <span class="df-hint">· 선택 사항 · 위탁관리 회사 현장이면 한 번 넣어 두세요</span></div>
+                            <div class="notice-logo">
+                                <img id="noticeLogoImg" alt="공고문 로고" style="display:none;">
+                                <label for="noticeLogoInput" id="noticeLogoAdd" class="wl-photo-add" style="margin:0;">로고 넣기</label>
+                                <button type="button" id="noticeLogoRemove" class="df-textbtn" data-action="removeNoticeLogo" style="display:none;">빼기</button>
+                            </div>
+                            <input type="file" id="noticeLogoInput" accept="image/png,image/jpeg,image/webp" style="display:none;">
                         </div>
                         <div>
                             <button type="button" class="df-textbtn notice-hist-btn" data-action="openNoticeHistory">지난 공고 불러오기 ›</button>
@@ -1705,7 +1734,7 @@
                         </div>
                         <div class="doc-actions">
                             <button id="noticePrintBtn" class="btn btn-accent" style="width:100%; height:48px; font-size:15px; font-weight:700;" data-action="printNotice">인쇄 / PDF 저장</button>
-                            <button id="noticeSubmitBtn" class="btn btn-accent" style="display:none; width:100%; height:48px; font-size:15px; font-weight:700;" data-action="submitNotice">관리단 결재 올리기</button>
+                            <button id="noticeSubmitBtn" class="btn outline" style="display:none; width:100%; height:46px; font-size:14px; font-weight:700;" data-action="submitNotice">관리단 결재 올리기 (결재 받는 현장만)</button>
                         </div>
                     </div>
                 </div><!-- /doc-2pane -->

@@ -24,7 +24,23 @@ const LABEL = { text: '글', table: '표', image: '사진' };
 //   글자를 고치거나 굵게만 해도 칸이 저절로 왼쪽↔오른쪽으로 튀었다(10-09 사용자 지적). 숫자 판단은 글로 붙여넣을 때 한 번만 한다.
 const NUMERIC = /^[-+]?[\d,]+(\.\d+)?\s*(원|%)?$/;
 const key = (r, c) => r + '-' + c;
-const blocks = () => state.docBodyBlocks ||= [];
+// 편집기 — 기안(docBodyEditor)과 공고문(noticeBodyEditor, 10-10)이 같은 부품을 쓴다. 한 번에 한 화면만 보이므로
+//   '지금 만지는 편집기'(cur)를 이벤트가 난 자리로 정하고, 표 칸 고르기 상태는 편집기가 바뀌면 비운다.
+//   ★사진 폴더를 편집기마다 가른다 — uploadPhotosToStorage 는 '시각_순번'으로 이름을 지어 같은 폴더면 겹칠 수 있다.
+const EDITORS = {
+    docBodyEditor: { key: 'docBodyBlocks', folder: 'approvals/docBody', input: 'docBodyImageInput' },
+    noticeBodyEditor: { key: 'noticeBodyBlocks', folder: 'notices/body', input: 'noticeBodyImageInput' },
+};
+let cur = 'docBodyEditor';
+const listOf = id => state[EDITORS[id].key] ||= [];
+const blocks = () => listOf(cur);
+const ED = () => '#' + cur;
+// 이벤트가 난 자리의 편집기 — 붙여넣기 칸·파일 입력은 편집기 밖에 있어 data-editor 로 이름을 단다
+const editorOf = el => el?.closest?.('[data-editor]')?.dataset.editor || el?.closest?.('.dbe[id]')?.id || '';
+function use(id) {
+    if (!EDITORS[id] || id === cur) return;
+    cur = id; sel = anchor = null; resizing = null; drag = false;
+}
 const imageOK = src => typeof src === 'string' && (/^data:image\/(png|jpeg|webp);base64,/.test(src) || /^https:\/\//.test(src));
 // 칸은 글자만 받는다(plaintext-only). 지원하지 않는 브라우저는 true 로 두고 붙여넣기를 직접 글자로 넣는다.
 const CE = (() => { try { const d = document.createElement('div'); d.contentEditable = 'plaintext-only'; return d.contentEditable === 'plaintext-only' ? 'plaintext-only' : 'true'; } catch { return 'true'; } })();
@@ -165,8 +181,8 @@ export function normalizeBlocks(value) {
 // 저장 직전: 검사 → 본문 사진만 따로 업로드 → 주소로 바꾼 블록.
 //   검사가 업로드보다 먼저다(넘치는 표 때문에 사진만 올라가고 저장은 실패하는 일을 막는다).
 //   실패하면 throw — 폼과 state 는 그대로 남는다.
-export async function saveDocumentBlocks() {
-    const list = blocks();
+export async function saveDocumentBlocks(id = 'docBodyEditor') {
+    const list = listOf(id);
     if (list.length > LIMIT_BLOCKS) throw new Error('본문 블록은 30개까지 넣을 수 있습니다.');
     for (const b of list) {
         if (b.type === 'table') validateRows(b.rows);
@@ -174,7 +190,7 @@ export async function saveDocumentBlocks() {
     }
     const pending = [...new Set(list.filter(b => b.type === 'image' && b.src.startsWith('data:')).map(b => b.src))];
     // ★폴더를 첨부(approvals/doc)와 가른다 — uploadPhotosToStorage 는 '시각_순번' 으로 이름을 지어 같은 폴더면 겹칠 수 있다.
-    const urls = await uploadPhotosToStorage(pending, 'approvals/docBody');
+    const urls = await uploadPhotosToStorage(pending, EDITORS[id].folder);
     const uploaded = new Map(pending.map((src, i) => [src, urls[i]]));
     if (pending.some(src => !uploaded.get(src))) throw new Error('본문 사진을 올리지 못했습니다. 다시 시도해 주세요.');
     return { blocks: normalizeBlocks(list).map(b => uploaded.has(b.src) ? { ...b, src: uploaded.get(b.src) } : b), uploaded };
@@ -186,10 +202,10 @@ export function checkedDocument(data) {
     return data;
 }
 
-export function restoreDocumentBlocks(value) {
-    state.docBodyBlocks = normalizeBlocks(value);
-    sel = anchor = null;
-    renderEditor();
+export function restoreDocumentBlocks(value, id = 'docBodyEditor') {
+    state[EDITORS[id].key] = normalizeBlocks(value);
+    if (id === cur) sel = anchor = null;
+    renderEditor(id);
 }
 
 // 그릴 칸 — 합쳐져 가려진 칸은 빠지고, 합친 칸은 rowspan/colspan 을 갖는다
@@ -214,10 +230,21 @@ export function renderTableHtml(table) {
 }
 
 // 문단은 '공문 내용'(docs.js generateHWPDoc 의 purpose)과 같은 줄 서식 — 둘이 어긋나면 본문 들여쓰기가 들쭉날쭉해진다(한 쌍)
-export function renderDocumentBlocks() {
-    const list = blocks();
+export function renderDocumentBlocks(id = 'docBodyEditor') {
+    const list = listOf(id);
     if (!list.length) return '';
-    return html`<div>${list.map(b => b.type === 'text'
+    const smallImg = b => b?.type === 'image' && b.size === 'small' && imageOK(b.src);
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+        if (!smallImg(list[i])) { out.push(list[i]); continue; }
+        const run = [];
+        while (smallImg(list[i])) run.push(list[i++]);
+        i--;
+        out.push({ type: 'smallImages', run });
+    }
+    return html`<div>${out.map(b => b.type === 'smallImages'
+        ? html`<div style="margin:14px 0; text-align:center;">${b.run.map(x => html`<div style="display:inline-block; width:49%; padding:0 0.5%; box-sizing:border-box; vertical-align:top; break-inside:avoid; page-break-inside:avoid;"><img src="${x.src}" alt="${x.caption || '본문 사진'}" data-action="openImageViewer" style="width:100%; max-height:110mm; object-fit:contain;">${x.caption ? html`<div style="margin-top:4px; font-size:13px;">${x.caption}</div>` : ''}</div>`)}</div>`
+        : b.type === 'text'
         ? html`<div style="margin:10px 0;">${b.text.split('\n').filter(line => line.trim()).map(line => html`<div style="text-indent:15px; margin-bottom:6px;">${line}</div>`)}</div>`
         : b.type === 'image' && imageOK(b.src)
         ? html`<div style="margin:14px 0; text-align:center; break-inside:avoid; page-break-inside:avoid;"><img src="${b.src}" alt="${b.caption || '본문 사진'}" data-action="openImageViewer" style="display:inline-block; width:${SIZES[b.size]?.[1] || 100}%; max-width:100%; max-height:150mm; object-fit:contain;">${b.caption ? html`<div style="margin-top:6px; font-size:13px;">${b.caption}</div>` : ''}</div>`
@@ -321,7 +348,7 @@ export function pasteGrid(t, r, c, g) {
 }
 
 // ── 편집 화면 ──
-const cellEl = (i, r, c) => document.querySelector(`#docBodyEditor td[data-i="${i}"][data-r="${r}"][data-c="${c}"]`);
+const cellEl = (i, r, c) => document.querySelector(`${ED()} td[data-i="${i}"][data-r="${r}"][data-c="${c}"]`);
 const posOf = td => ({ i: Number(td.dataset.i), r: Number(td.dataset.r), c: Number(td.dataset.c) });
 function setSel(a, b) {
     const t = blocks()[a.i];
@@ -330,10 +357,10 @@ function setSel(a, b) {
     paintSel();
 }
 function paintSel() {
-    document.querySelectorAll('#docBodyEditor td.sel').forEach(td => td.classList.remove('sel'));
-    document.querySelectorAll('#docBodyEditor .dbe-selbtn').forEach(b => b.remove());
+    document.querySelectorAll(`${ED()} td.sel`).forEach(td => td.classList.remove('sel'));
+    document.querySelectorAll(`${ED()} .dbe-selbtn`).forEach(b => b.remove());
     if (!sel || (sel.r0 === sel.r1 && sel.c0 === sel.c1)) return;
-    document.querySelectorAll(`#docBodyEditor td[data-i="${sel.i}"]`).forEach(td => {
+    document.querySelectorAll(`${ED()} td[data-i="${sel.i}"]`).forEach(td => {
         const { r, c } = posOf(td);
         if (r >= sel.r0 && r <= sel.r1 && c >= sel.c0 && c <= sel.c1) td.classList.add('sel');
     });
@@ -343,7 +370,7 @@ function paintSel() {
 //   줄을 고르고 오른쪽 위 '표 삭제'를 '고른 줄 삭제'로 알고 누르던 실수 때문이다. 줄·열이 통째로 골라졌을 때만 뜬다(표 전체면 '표 삭제').
 //   위치는 offsetTop/Left(배치 px)로 잰다 — 화면 좌표는 글자 크게(zoom)가 곱해져 있다.
 function selButton() {
-    const t = blocks()[sel.i], cells = [...document.querySelectorAll(`#docBodyEditor td.sel[data-i="${sel.i}"]`)];
+    const t = blocks()[sel.i], cells = [...document.querySelectorAll(`${ED()} td.sel[data-i="${sel.i}"]`)];
     if (t?.type !== 'table' || !cells.length) return;
     const rows = sel.c0 === 0 && sel.c1 === t.rows[0].length - 1, cols = sel.r0 === 0 && sel.r1 === t.rows.length - 1;
     if (!rows && !cols) return;
@@ -390,7 +417,7 @@ function moveGrip(t, k, a) {
 }
 // 다시 그리지 않고 폭만 바꾼다 — 끄는 도중에 표를 새로 그리면 잡고 있던 눈금이 사라진다
 function paintWidths(i) {
-    const t = blocks()[i], grid = document.querySelector(`#docBodyEditor table[data-i="${i}"]`)?.closest('.dbe-grid');
+    const t = blocks()[i], grid = document.querySelector(`${ED()} table[data-i="${i}"]`)?.closest('.dbe-grid');
     if (!t || !grid) return;
     grid.querySelectorAll('col').forEach((col, k) => { col.style.width = t.widths[k] + '%'; });
     gripPositions(t.widths).forEach((left, k) => { const g = grid.querySelector(`.dbe-grip[data-k="${k}"]`); if (g) g.style.left = left + '%'; });
@@ -404,17 +431,17 @@ function blockBody(b, i) {
     return html`<textarea class="dbe-text" rows="3" data-dbe="field" data-field="text" data-i="${i}" aria-label="본문 글 ${i + 1}" placeholder="본문에 이어서 적을 내용">${b.text}</textarea>`;
 }
 
-function renderEditor() {
-    const root = document.getElementById('docBodyEditor');
+function renderEditor(id = cur) {
+    const root = document.getElementById(id);
     if (!root) return;
-    const list = blocks();
+    const list = listOf(id);
     root.innerHTML = html`${list.map((b, i) => html`<section class="dbe-block"><div class="dbe-head"><span class="dbe-tag">${LABEL[b.type]} ${i + 1}</span><span class="dbe-acts"><button type="button" data-action="blockEdit" data-op="up" data-i="${i}" ${html.raw(i === 0 ? 'disabled' : '')}>위로</button><button type="button" data-action="blockEdit" data-op="down" data-i="${i}" ${html.raw(i === list.length - 1 ? 'disabled' : '')}>아래로</button><button type="button" class="dbe-del" data-action="blockEdit" data-op="remove" data-i="${i}">${LABEL[b.type]} 삭제</button></span></div>${blockBody(b, i)}</section>`)}`;
     paintSel();
 }
 
 // 비동기로 끝난 변경(사진 변환·클립보드 읽기)은 이벤트가 안 남는다 — 미리보기(main.js LIVE_PREVIEW)를 직접 깨운다.
 function changed() {
-    document.getElementById('docBodyEditor')?.dispatchEvent(new Event('change', { bubbles: true }));
+    document.getElementById(cur)?.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 // 투명 PNG(화면 캡처·도면 등)를 JPEG 로 바꾸면 투명한 곳이 검게 된다 — 흰 바탕을 먼저 깐다. 지출품의서도 이 함수를 쓴다.
@@ -481,9 +508,10 @@ export async function addFromClipboard({ files, html: raw, text }) {
 }
 
 export async function blockEdit(el) {
+    use(editorOf(el) || cur);
     const op = el.dataset.op, list = blocks(), i = Number(el.dataset.i), b = list[i];
     try {
-        if (op === 'image') { document.getElementById('docBodyImageInput')?.click(); return; }
+        if (op === 'image') { document.getElementById(EDITORS[cur].input)?.click(); return; }
         if (op === 'paste') { await addFromClipboard(await readClipboard()); return; }
         if (op === 'pick') { pick = !pick; el.setAttribute('aria-pressed', String(pick)); return; }
         if ((op === 'table' || op === 'text') && list.length >= LIMIT_BLOCKS) throw new Error('본문 블록은 30개까지 넣을 수 있습니다.');
@@ -531,13 +559,14 @@ export async function blockEdit(el) {
 }
 
 export function initDocumentBlocks() {
-    renderEditor();
-    const inEditor = e => e.target?.closest?.('#docBodyEditor');
-    const cellOf = e => e.target?.closest?.('#docBodyEditor td[data-dbe="cell"]');
+    Object.keys(EDITORS).forEach(id => renderEditor(id));
+    const inEditor = e => e.target?.closest?.('.dbe[id]');
+    const cellOf = e => e.target?.closest?.('.dbe[id] td[data-dbe="cell"]');
     // 칸 고르기 — 누르면 한 칸, 누른 채 끌거나 Shift+클릭이면 범위(한글의 블록 지정과 같다)
     document.addEventListener('pointerdown', e => {
-        const grip = e.target?.closest?.('#docBodyEditor [data-dbe="grip"]');
+        const grip = e.target?.closest?.('.dbe[id] [data-dbe="grip"]');
         if (grip) {
+            use(editorOf(grip));
             e.preventDefault();
             const i = Number(grip.dataset.i), k = Number(grip.dataset.k);
             resizing = { i, k, x0: e.clientX, w0: blocks()[i].widths[k], width: grip.closest('.dbe-grid').getBoundingClientRect().width };
@@ -545,6 +574,7 @@ export function initDocumentBlocks() {
             return;
         }
         const td = cellOf(e); if (!td) return;
+        use(editorOf(td));
         const p = posOf(td);
         if ((e.shiftKey || pick) && anchor?.i === p.i) { e.preventDefault(); setSel(anchor, p); return; }
         anchor = p; setSel(p, p); drag = true;
@@ -557,7 +587,7 @@ export function initDocumentBlocks() {
             return;
         }
         if (!drag || !(e.buttons & 1) || !anchor) return;
-        const td = document.elementFromPoint(e.clientX, e.clientY)?.closest?.(`#docBodyEditor td[data-i="${anchor.i}"]`);
+        const td = document.elementFromPoint(e.clientX, e.clientY)?.closest?.(`${ED()} td[data-i="${anchor.i}"]`);
         if (!td) return;
         const p = posOf(td);
         if (p.r === anchor.r && p.c === anchor.c) return;
@@ -566,8 +596,8 @@ export function initDocumentBlocks() {
         td.closest('table')?.classList.add('dragging');
     });
     document.addEventListener('pointerup', () => {
-        if (resizing) { resizing = null; document.querySelectorAll('#docBodyEditor .dbe-grip.on').forEach(g => g.classList.remove('on')); changed(); }
-        drag = false; document.querySelectorAll('#docBodyEditor table.dragging').forEach(t => t.classList.remove('dragging')); });
+        if (resizing) { resizing = null; document.querySelectorAll(`${ED()} .dbe-grip.on`).forEach(g => g.classList.remove('on')); changed(); }
+        drag = false; document.querySelectorAll(`${ED()} table.dragging`).forEach(t => t.classList.remove('dragging')); });
     document.addEventListener('focusin', e => {
         const td = cellOf(e);
         if (!td || restoring || drag) return;
@@ -576,14 +606,16 @@ export function initDocumentBlocks() {
     });
     document.addEventListener('keydown', e => {
         // 눈금에서 왼쪽·오른쪽 화살표 = 열 폭 1%씩(마우스를 못 쓰는 경우)
-        const grip = e.target?.closest?.('#docBodyEditor [data-dbe="grip"]');
+        const grip = e.target?.closest?.('.dbe[id] [data-dbe="grip"]');
         if (grip && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+            use(editorOf(grip));
             e.preventDefault();
             const i = Number(grip.dataset.i), k = Number(grip.dataset.k), t = blocks()[i];
             moveGrip(t, k, t.widths[k] + (e.key === 'ArrowLeft' ? -1 : 1)); paintWidths(i); changed();
             return;
         }
         const td = cellOf(e); if (!td || e.key !== 'Tab') return;
+        use(editorOf(td));
         // Tab 은 다음 칸으로(마지막 칸에서는 한 줄을 더한다 — 한글과 같다), Shift+Tab 은 앞 칸으로
         e.preventDefault();
         const all = [...td.closest('table').querySelectorAll('td[data-dbe="cell"]')], at = all.indexOf(td), p = posOf(td);
@@ -595,7 +627,8 @@ export function initDocumentBlocks() {
         renderEditor(); caretTo(p.i, anchor.r, 0); changed();
     });
     document.addEventListener('input', e => {
-        if (!inEditor(e)) return;
+        const ed = inEditor(e); if (!ed) return;
+        use(ed.id);
         const d = e.target.dataset, b = blocks()[Number(d.i)];
         if (!b || !d.dbe) return;
         if (d.dbe === 'cell') { b.rows[Number(d.r)][Number(d.c)] = e.target.innerText.replace(/\n$/, ''); return; }
@@ -605,6 +638,7 @@ export function initDocumentBlocks() {
     document.addEventListener('paste', e => {
         const td = cellOf(e);
         if (td) {
+            use(editorOf(td));
             // 칸 안: 여러 칸짜리(엑셀 범위)면 그 칸부터 채우고, 아니면 글자만 넣는다(서식·그림은 들이지 않는다)
             e.preventDefault();
             const data = e.clipboardData, raw = data.getData('text/html'), text = data.getData('text/plain');
@@ -619,7 +653,9 @@ export function initDocumentBlocks() {
             } catch (error) { uiAlert(error.message); }
             return;
         }
-        if (!e.target?.closest?.('[data-block-paste]')) return;
+        const zone = e.target?.closest?.('[data-block-paste]');
+        if (!zone) return;
+        use(editorOf(zone) || cur);
         e.preventDefault();
         const data = e.clipboardData;
         addFromClipboard({ files: clipboardImageFiles(data.items), html: data.getData('text/html'), text: data.getData('text/plain') })
@@ -627,6 +663,7 @@ export function initDocumentBlocks() {
     });
     document.addEventListener('change', async e => {
         if (!e.target?.matches?.('[data-block-image]')) return;
+        use(editorOf(e.target) || cur);
         try { await addImages(Array.from(e.target.files || []).filter(f => f.type.startsWith('image/'))); renderEditor(); changed(); }
         catch (error) { uiAlert(error.message); }
         finally { e.target.value = ''; }

@@ -7,7 +7,7 @@
 // 실제 앱(lib/fake-app.mjs)을 띄워 공고문 화면을 실제로 누른다. 인쇄 창(window.open)만 대역으로 바꾼다.
 // 지키는 것:
 //   N1 종류를 고르면 제목·문구·당부가 채워진다 · ★이미 고른 날짜·시각은 그대로
-//   N2 미리보기: 안내문형은 큰 날짜·한국어 시각, 공문형은 일시 표 — 둘 다 같은 값에서
+//   N2 미리보기: 기본 = 표준형(10-10 · 현장 공고문 뼈대) · 큰 글씨형(옛 안내문형)은 큰 날짜·한국어 시각 — 둘 다 같은 값에서
 //   N3 ★글자는 글자로: 제목·당부의 태그가 실행되지 않는다
 //   N4 인쇄 A4 1쪽: 뼈대 3개 × 모양 2가지, 내용을 꽉 채워도 한 장(§4.9 — 인쇄 문서에 flex 없음)
 //   N5 소집형: 게시일→집회일 1주일 전 기준 · 짧으면 인쇄 전에 한 번 묻는다
@@ -15,6 +15,9 @@
 //   N7 관리단 회장 명의 → 인쇄 대신 결재 올리기 · 결재함에 type:'notice' + 자체 완결 html(<style> 포함, 스크립트 없음)
 //      ★결재함 살균기를 거쳐도 줄이 산다 — 살균기는 ol·ul·li 를 글자로 펼친다(그래서 공고문은 목록 태그를 안 쓴다)
 //   N8 AI 응답 정리: 코드펜스·배열 래핑·문자열 당부·글머리·별표를 흡수 · 날짜 칸은 안 건드린다
+//   N9 (10-10) 표·사진 칸 — 기안과 같은 편집기로 넣은 표가 공고문 '아래' 항목 다음에 · 기안 블록과 섞이지 않는다
+//   N10 (10-10) 관리단 회장 명의도 바로 인쇄된다(소규모 현장은 결재 없이 붙인다) — 결재 문서는 안 생긴다
+//   N11 (10-10) 회사 로고 — 현장 설정(settings/notice.logoUrl)을 읽어 제목 칸 왼쪽과 서명 앞에 찍는다
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -25,10 +28,13 @@ const SRC = readFileSync(new URL('../public/js/features/notice.js', import.meta.
 const MUTS = [
     ['종류를 고르면 날짜도 비움', 'notice.js', "asks: p.asks, agenda: [], contact: val('noticeContact') }, { keepDates: true });", "asks: p.asks, agenda: [], contact: val('noticeContact') }, { keepDates: false });", ['N1']],
     ['지난 공고를 날짜째 불러옴', 'notice.js', 'fillFields(n, { keepDates: false });   // ★날짜·시각 비움', 'fillFields(n, { keepDates: true }); const _d = (id, v) => { const e = document.getElementById(id); if (e) e.value = v || ""; }; _d("noticeDate", n.date); _d("noticeStart", n.start); _d("noticeEnd", n.end);', ['N6']],
-    ['제목을 이스케이프 없이', 'notice.js', "<div class=\"bdn-title\">${or(f.title, '제목을 적으면 여기 나타납니다')}</div>", "<div class=\"bdn-title\">${html.raw(f.title)}</div>", ['N3']],
+    ['제목을 이스케이프 없이', 'notice.js', "<td class=\"bdn-title\">${or(f.title, '제목을 적으면 여기 나타납니다')}</td>", "<td class=\"bdn-title\">${html.raw(f.title)}</td>", ['N3']],
     ['소집 기한을 안 셈', 'notice.js', 'const ok = n >= MEETING_NOTICE_DAYS;', 'const ok = true;', ['N5']],
-    ['회장 명의도 바로 인쇄', 'notice.js', "const viaApproval = n.signer === '관리단 회장';", 'const viaApproval = false;', ['N7']],
-    ['목록 태그(li) 되살림 — 결재함에서 한 줄로 붙는다', 'notice.js', 'html`<div class="bdn-li"><span class="n">${i + 1}</span>${a}</div>`', 'html`<li class="bdn-li">${a}</li>`', ['N7']],
+    ['회장 명의인데 결재 단추를 숨김', 'notice.js', "if (sb) sb.style.display = president ? '' : 'none';", "if (sb) sb.style.display = 'none';", ['N7']],
+    ['회장 명의면 인쇄 단추를 숨김(10-10 전 동작)', 'notice.js', "const president = n.signer === '관리단 회장';", "const president = n.signer === '관리단 회장'; const _pr = $('noticePrintBtn'); if (_pr) _pr.style.display = president ? 'none' : '';", ['N10']],
+    ['표·사진 칸을 서식에 안 넣음', 'notice.js', "${html.raw(extras.blocksHtml || '')}", '', ['N9']],
+    ['로고를 서식에 안 찍음', 'notice.js', "const logo = extras.logoUrl ? html`<img src=\"${extras.logoUrl}\" alt=\"로고\">` : '';", "const logo = '';", ['N11']],
+    ['목록 태그(li) 되살림 — 결재함에서 한 줄로 붙는다', 'notice.js', '<div class="bdn-sub">□ 협조사항</div>${f.asks.map((a, i) => html`<div class="bdn-ask">${i + 1}. ${a}</div>`)}', '<div class="bdn-sub">□ 협조사항</div><ul>${f.asks.map((a) => html`<li class="bdn-ask">${a}</li>`)}</ul>', ['N7']],
     ['인쇄 서식에 flex', 'notice.js', '.bdn-b .bdn-when { margin: 10mm 14mm 0;', '.bdn-b .bdn-when { display: flex; flex-direction: column; min-height: 200mm; margin: 10mm 14mm 0;', ['N4']],
 ];
 const ONLY = process.env.MUT ? MUTS[Number(process.env.MUT) - 1] || null : null;
@@ -75,14 +81,16 @@ const TESTS = {
         await openNotice(page);
         await page.click('#tabNotice [data-k="water"]');
         await page.fill('#noticeDate', '2026-10-15'); await page.fill('#noticeStart', '09:00'); await page.fill('#noticeEnd', '13:00');
+        await page.fill('#noticeNo', '제2026-07 호'); await page.fill('#noticePostDate', '2026-10-10'); await page.fill('#noticePostEnd', '2026-10-15');
+        const a = await preview(page);   // 10-10: 기본 = 표준형
+        await page.click('#tabNotice [data-action="setNoticeStyle"][data-style="b"]');
         const b = await preview(page);
-        await page.click('#tabNotice [data-action="setNoticeStyle"][data-style="a"]');
-        const a = await preview(page);
         const txt = (h) => h.replace(/<style>[\s\S]*?<\/style>/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
         return [
             ['N2 안내문형: 큰 날짜(10월 15일 · 목요일) · 한국어 시각(오전 9시 ~ 오후 1시)', /10월 15일\s*목요일/.test(txt(b)) && txt(b).includes('오전 9시 ~ 오후 1시'), txt(b).slice(0, 160)],
-            ['N2 공문형: 일시 표(2026년 10월 15일(목) 09:00 ~ 13:00)', txt(a).includes('2026년 10월 15일(목) 09:00 ~ 13:00') && /<table class="bdn-tbl">/.test(a), txt(a).slice(0, 160)],
-            ['N2 직인 그림은 없다 — (인) 자리만', /\(인\)/.test(a) && !/seal/.test(a), /\(인\)/.test(a)],
+            ['N2 ★기본은 표준형 — 현장 공고문 뼈대(공고번호·게시기간 칸 · 제목 칸 · 아래 · □ 일시)', /class="bdn bdn-a"/.test(a) && /<table class="bdn-meta">/.test(a) && /<td class="bdn-title">단수 안내<\/td>/.test(a) && /- 아/.test(txt(a)) && /□ 일 시\s*:\s*2026년 10월 15일\(목\) 오전 9시 ~ 오후 1시/.test(txt(a)), txt(a).slice(0, 220)],
+            ['N2 표준형 머리 칸: 공고번호 · 게시기간(2026.10.10 ~ 2026.10.15)', txt(a).includes('제2026-07 호') && txt(a).includes('2026.10.10 ~ 2026.10.15'), txt(a).slice(0, 120)],
+            ['N2 바닥 가운데 날짜 · 명의(직인생략) — 직인 그림은 없다', /2026년 10월 10일/.test(txt(a)) && /관리사무소장\s*\(직인생략\)/.test(txt(a)) && !/seal/.test(a), txt(a).slice(-120)],
         ];
     },
     async N3(app) {
@@ -116,7 +124,7 @@ const TESTS = {
                 await page.click(`#tabNotice [data-action="setNoticeStyle"][data-style="${style}"]`);
                 const h = await preview(page);
                 const pages = await pdfPages(browser, h);
-                out.push([`N4 ${sk}·${style === 'a' ? '공문형' : '안내문형'} 꽉 채워도 A4 1쪽`, pages === 1, pages]);
+                out.push([`N4 ${sk}·${style === 'a' ? '표준형' : '큰 글씨형'} 꽉 채워도 A4 1쪽`, pages === 1, pages]);
             }
         }
         out.push(['N4 인쇄 서식(NOTICE_CSS)에 display:flex 없음(§4.9)', !/display\s*:\s*flex/.test((SRC.match(/const NOTICE_CSS = `([\s\S]*?)`;/) || [])[1] || 'x'), '']);
@@ -190,13 +198,64 @@ const TESTS = {
             const ap = await import('/js/features/approvals.js');
             ap.setSanitizedHtml('approvalDocContent', h);
             const area = document.getElementById('approvalDocContent');
-            return { asks: area.querySelectorAll('.bdn-li').length, style: !!area.querySelector('style'), text: area.textContent.replace(/\s+/g, ' ').slice(0, 300) };
+            return { asks: area.querySelectorAll('.bdn-li, .bdn-ask').length, style: !!area.querySelector('style'), text: area.textContent.replace(/\s+/g, ' ').slice(0, 300) };
         }, ap ? ap.html : '');
         return [
-            ['N7 회장 명의면 인쇄 대신 결재 올리기 버튼', !btns.print && btns.submit, btns],
+            ['N7 회장 명의면 인쇄 단추와 (고를 수 있는) 결재 올리기 단추가 같이 보인다', btns.print && btns.submit, btns],
             ["N7 결재함에 type 'notice' · '[공고] 단수 안내' · 대기", !!ap && ap.type === 'notice' && ap.title === '[공고] 단수 안내' && ap.raw === 'notice' && ap.signer === '관리단 회장' && ap.status === '대기', ap && { ...ap, html: ap.html.length }],
             ['N7 ★결재함 살균기를 거쳐도 당부 3줄이 따로 남고 서식(<style>)도 남는다', san.asks === 3 && san.style, san],
             ['N7 저장된 html 은 자체 완결(<style> 포함) · 스크립트 없음', !!ap && /<style>/.test(ap.html) && !/<script/i.test(ap.html) && /bdn/.test(ap.html), ap && ap.html.slice(0, 60)],
+        ];
+    },
+    async N9(app) {
+        const { page } = app;
+        await openNotice(page);
+        await page.click('#tabNotice [data-k="water"]');
+        await page.fill('#noticeDate', '2026-10-15');
+        // 기안과 같은 표 추가 단추(공고문 칸) → 칸에 적기
+        await page.click('#noticeBodyDrop [data-op="table"]');
+        await page.click('#noticeBodyEditor td[data-r="0"][data-c="0"]');
+        await page.keyboard.type('급수 중단 구역');
+        const h = await preview(page);
+        const st = await page.evaluate(async () => { const s = (await import('/js/store.js')).state; return { doc: (s.docBodyBlocks || []).length, notice: (s.noticeBodyBlocks || []).length }; });
+        const txt = h.replace(/<style>[\s\S]*?<\/style>/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+        return [
+            ["N9 공고문 표·사진 칸의 표가 서식에 들어간다('아래' 항목 다음)", /급수 중단 구역/.test(txt) && txt.indexOf('- 아') < txt.indexOf('급수 중단 구역') && /table-layout:fixed/.test(h), txt.slice(0, 200)],
+            ['N9 ★기안 본문 블록과 섞이지 않는다', st.notice === 1 && st.doc === 0, st],
+        ];
+    },
+    async N10(app) {
+        const { page } = app;
+        await openNotice(page);
+        await page.click('#tabNotice [data-k="water"]');
+        await page.fill('#noticeDate', '2026-10-15');
+        await page.check('#tabNotice input[name="noticeSigner"][value="관리단 회장"]');
+        await preview(page);
+        const shown = await visible(page, '#noticePrintBtn');
+        await page.evaluate(async () => { (await import('/js/features/notice.js')).printNotice(); });
+        await until(page, () => window.__printed.length > 0);
+        const printed = await page.evaluate(() => window.__printed[0] || '');
+        const ap = await page.evaluate(() => window.__rows('approvals').length);
+        return [
+            ['N10 ★회장 명의도 인쇄 단추가 보인다', shown, shown],
+            ['N10 ★결재 없이 바로 인쇄 — 회장 명의로 찍히고 결재 문서는 안 생긴다', /관리단 회장/.test(printed) && ap === 0, { printed: printed.length, ap }],
+        ];
+    },
+    async N11(app) {
+        const { page } = app;
+        await page.evaluate(() => { window.__rows('settings').push({ _id: 'notice', logoUrl: 'https://example.invalid/logo.png' }); });
+        await openNotice(page);
+        await page.click('#tabNotice [data-k="water"]');
+        await until(page, () => !!document.querySelector('#noticePreviewArea td.logo img'));
+        const r = await page.evaluate(() => ({
+            head: !!document.querySelector('#noticePreviewArea td.logo img[src="https://example.invalid/logo.png"]'),
+            sign: !!document.querySelector('#noticePreviewArea .bdn-sign img'),
+            ui: (document.getElementById('noticeLogoAdd') || {}).textContent || '',
+            rm: getComputedStyle(document.getElementById('noticeLogoRemove')).display !== 'none',
+        }));
+        return [
+            ['N11 현장 설정의 로고가 제목 칸 왼쪽과 서명 앞에 찍힌다', r.head && r.sign, r],
+            ["N11 로고가 있으면 '로고 바꾸기' · '빼기'", r.ui === '로고 바꾸기' && r.rm, r],
         ];
     },
     async N8(app) {
