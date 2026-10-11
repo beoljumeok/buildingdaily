@@ -6,6 +6,9 @@ import { DEMO_ORG, demoSites, demoSiteData, todayISO as demoToday } from './hq-d
 import { classifySummary, isLogDay } from './hqJudge.js';
 import { approvalStatus } from './approvalStatus.js';
 import { renderTableHtml } from './documentBlocks.js';
+import { buildOfficialDocHtml } from './docs.js';
+import { buildExpenseDocHtml } from './expenses.js';
+import { buildNoticeHtml } from './notice.js';
 
 Object.assign(state, { hqOrg: null, hqSites: [], hqToday: '', hqCurrent: null, hqTab: 'log', hqBusy: false, hqDemo: false });
 let request = 0;
@@ -385,6 +388,25 @@ export function renderHq() {
 function approvalBody(r) {
     if (!r.hasBody) return empty('구버전 문서라 본문 텍스트가 없습니다. 원본은 현장에 확인해 주세요.');
     const b = r.body || {};
+    if (state.hqDemo) {
+        const site = currentSite()?.name || '';
+        let body;
+        if (r.kind === 'notice') body = buildNoticeHtml({
+            ...b, sk: b.skeleton || 'schedule', style: b.style || 'a', no: b.number || '시연 공고',
+            postEnd: b.postEnd || b.date, agenda: b.agenda || [], asks: b.asks || [],
+        }, site);
+        else if (r.kind === 'expense') body = buildExpenseDocHtml({
+            expTitle: b.title || r.title, expDate: b.expDate || r.date, expNote: b.note || '', expAmount: b.amount,
+            demoAttachmentNote: '데모 첨부 예시 · 실제 품의서 파일은 포함하지 않습니다.',
+        }, site);
+        else body = buildOfficialDocHtml({
+            docTitle: b.title || r.title, docNo: b.number, docDrafter: b.drafter, docDraftDate: b.draftDate || r.date,
+            docExecuteDate: b.executeDate, docPurpose: b.purpose, docRetention: b.retention, docAttach: b.attachment,
+            docItems: b.items, docTableRows: (b.table || []).map(row => ({ ...row, amt: String(row.amount || '').replace(/[^\d.-]/g, '') })),
+        }, site);
+        const source = html`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${r.title}</title><style>html,body{margin:0;background:#fff;color:#000;font:16px/1.6 'Malgun Gothic',sans-serif}*{box-sizing:border-box}.paper{width:210mm;padding:10mm}</style></head><body><div class="paper">${html.raw(body)}</div></body></html>`;
+        return html`<article class="hqm-demo-document"><div class="hqm-document-toolbar"><p class="hqm-muted">데모 문서 · 현행 양식 미리보기</p><button type="button" class="hqm-quiet hqm-document-size" aria-pressed="false">원본 크기</button></div><div class="hqm-paper-window"><div class="hqm-paper-size"><iframe class="hqm-document-frame" title="${r.kind === 'notice' ? '공고문' : r.kind === 'expense' ? '지출품의서' : '기안문서'} 현행 양식" sandbox="allow-same-origin" srcdoc="${String(source)}"></iframe></div></div></article>`;
+    }
     const list = fields => html`<dl>${fields.filter(([, value]) => value).map(([label, value]) => html`<dt>${label}</dt><dd>${value}</dd>`)}</dl>`;
     if (r.kind === 'notice') {
         const when = [b.date ? shortDate(b.date) : '', [b.start, b.end].filter(Boolean).join(' ~ ')].filter(Boolean).join(' ');
@@ -412,6 +434,35 @@ export function openHqRecord(el) {
         <div class="hqm-drawer-body"><dl><dt>${view === 'complaint' ? '접수일' : '작성일'}</dt><dd>${shortDate(r.date)}</dd>${view !== 'log' ? html`<dt>상태</dt><dd>${recordStatus(r)}</dd>` : ''}${r.submittedAt ? html`<dt>최근 상신</dt><dd>${shortDate(kstDate(r.submittedAt))}</dd>` : ''}</dl>${detail}</div><footer>본사 열람 전용</footer></div>`;
     dialog.addEventListener('close', () => { closeDrawerFiles(); if (opener.isConnected) opener.focus(); if (renderPending) renderHq(); }, { once: true });
     dialog.showModal();
+    const frame = dialog.querySelector('.hqm-document-frame');
+    if (frame) {
+        const paper = dialog.querySelector('.hqm-paper-window'), size = dialog.querySelector('.hqm-paper-size');
+        const zoom = dialog.querySelector('.hqm-document-size');
+        const fit = () => {
+            if (!dialog.open) return;
+            const height = Math.max(1123, frame.contentDocument?.documentElement.scrollHeight || 1123);
+            const scale = zoom.getAttribute('aria-pressed') === 'true' ? 1 : Math.min(1, paper.clientWidth / 794);
+            frame.style.height = height + 'px';
+            frame.style.transform = `scale(${scale})`;
+            size.style.width = (794 * scale) + 'px'; size.style.height = (height * scale) + 'px';
+        };
+        frame.addEventListener('load', () => {
+            frame.contentDocument?.addEventListener('keydown', event => {
+                if (event.key === 'Escape' && frame.isConnected && dialog.open) {
+                    event.preventDefault(); closeHqRecord();
+                }
+            });
+            fit();
+        });
+        zoom.addEventListener('click', () => {
+            const original = zoom.getAttribute('aria-pressed') !== 'true';
+            zoom.setAttribute('aria-pressed', String(original)); zoom.textContent = original ? '화면에 맞춤' : '원본 크기';
+            fit();
+        });
+        const observer = new ResizeObserver(fit); observer.observe(paper);
+        dialog.addEventListener('close', () => observer.disconnect(), { once: true });
+        fit();
+    }
     if (view === 'approval') loadDrawerFiles(state.hqCurrent?.aptId, r);
 }
 // 닫기 버튼은 첨부를 **바로** 푼다 — dialog 의 close 이벤트는 한 박자 늦게 와서, 그 사이 도착한 첨부가 주소로 만들어질 수 있다(Escape 는 close 이벤트가 받는다)

@@ -121,11 +121,22 @@ function previewExpDoc(silent) {
         if(state.currentExpPhotos.length === 0) { uiAlert('품의서 이미지를 붙여넣거나 파일을 첨부해주세요.'); return false; }
     }
 
+    const docHtml = buildExpenseDocHtml({ expDate, expTitle, expNote, expAmount: readExpAmount(), expPhotos: state.currentExpPhotos }, getAptName());
+    document.getElementById('expPreviewArea').innerHTML = docHtml;
+    document.getElementById('expPreviewArea').style.display = 'block';
+    document.getElementById('expActionBtns').style.display = 'flex';
+    const updateBtn = document.getElementById('updateApprovedExpBtn');
+    if (updateBtn) updateBtn.style.display = window.editingApprovedDocId ? 'block' : 'none';
+    return true;
+}
+
+export function buildExpenseDocHtml(rawData, siteName) {
+    const { expDate = '', expTitle = '', expNote = '' } = rawData;
     const formattedDate = expDate.replace(/-/g, '.');
-    const expAmount = readExpAmount();
+    const expAmount = Number(rawData.expAmount) || 0;
 
     // display:block + margin — 인쇄 시 페이지 분할이 되도록(§4.9). flex 안에 두면 안 넘어간다.
-    const photoImgs = state.currentExpPhotos.map(src =>
+    const photoImgs = (rawData.expPhotos || []).map(src =>
         // 폭은 문서 폭에 맞춘다(2026-10-09) — 엑셀 범위 그림(가로 500px 안팎)이 원래 크기로 작게 찍혀 금액이 안 읽혔다
         html`<img src="${src}" style="display:block; width:100%; height:auto; margin:0 auto 15px; border:1px solid #ddd; border-radius: var(--ds-radius-input);">`
     );
@@ -174,22 +185,13 @@ function previewExpDoc(silent) {
             </table>
             <p class="exp-doc-attach-label" style="font-weight:bold; margin-bottom:15px;">첨부 파일</p>
             <div class="exp-doc-attach" style="text-align:center;">
-                ${photoImgs.length ? photoImgs : html`<div style="width:100%; padding:36px 0; text-align:center; color:#999; border:1.5px dashed #ddd; border-radius: var(--ds-radius-input);">첨부한 품의서가 여기 놓입니다</div>`}
+                ${photoImgs.length ? photoImgs : html`<div style="width:100%; padding:36px 0; text-align:center; color:#626976; border:1.5px dashed #ddd; border-radius: var(--ds-radius-input);">${rawData.demoAttachmentNote || '첨부한 품의서가 여기 놓입니다'}</div>`}
             </div>
-            <p class="exp-doc-sign" style="text-align:right; margin-top:30px; font-weight:bold;">${escHtml(getAptName())} 관리사무소</p>
+            <p class="exp-doc-sign" style="text-align:right; margin-top:30px; font-weight:bold;">${siteName} 관리사무소</p>
         </div>
     `;
 
-    document.getElementById('expPreviewArea').innerHTML = docHtml;
-    document.getElementById('expPreviewArea').style.display = 'block';
-    document.getElementById('expActionBtns').style.display = 'flex';
-
-    // 승인 지출품의서 수정 중이면 "업데이트" 버튼 표시
-    const updateBtn = document.getElementById('updateApprovedExpBtn');
-    if (updateBtn) {
-        updateBtn.style.display = window.editingApprovedDocId ? 'block' : 'none';
-    }
-    return true;
+    return docHtml;
 }
 
 // 승인된 지출품의서를 재결재 없이 업데이트 (상태 유지)

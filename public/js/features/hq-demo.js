@@ -295,8 +295,8 @@ export function demoSiteData(aptId) {
     const approvals = [{ id: `approval-${bi}`, date: isoFromOffset(-4), title: '공용부 조명 교체 업체 선정',
         kind: 'official', status: pending ? '대기' : '승인', vpStatus: '승인', presStatus: pending ? '대기' : '승인',
         hasBody: true, body: { title: '공용부 조명 교체 업체 선정', purpose: '노후 등기구를 교체하고자 아래와 같이 업체 선정을 품의합니다.',
-            drafter: '관리소장', number: '시연-2026-10', draftDate: isoFromOffset(-4), photoCount: 2,
-            items: [{ label: '대상', value: '지하 주차장 LED 등기구 12개' }],
+            drafter: '관리소장', number: '시연-2026-10', draftDate: isoFromOffset(-4), executeDate: isoFromOffset(2), retention: '5년', attachment: '견적 비교 자료 2건 (데모 · 실제 파일 미포함)', photoCount: 2,
+            items: [{ label: '대상', value: '지하 주차장 LED 등기구 12개' }, { label: '금액', value: '1320000', vatSeparate: false }],
             table: [{ name: '시연 전기업체', amount: '1,320,000원', note: 'VAT 포함', highlight: true }] } }];
     // 2-30 — 지출품의 금액·승인 후 수정·첨부 / 공고문(관리단 회장 명의). 첫 현장에만 둔다(대기 결재 수는 요약과 같게 — 둘 다 승인).
     if (bi === 0) approvals.push(

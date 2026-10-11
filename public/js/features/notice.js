@@ -126,12 +126,12 @@ const NOTICE_CSS = `
 .bdn-a .bdn-meta td { padding: 1.2mm 2mm; text-align: center; }
 .bdn-a .bdn-meta td.box { width: 50mm; border: 1px solid #111; }
 .bdn-a .bdn-meta td.k { background: #F1F1F1; letter-spacing: .3em; }
-.bdn-a .bdn-frame { position: relative; border: 2px solid #111; min-height: 258mm; }
+.bdn-a .bdn-frame { position: relative; border: 2px solid #111; min-height: 258mm; display: grid; grid-template-rows: auto 1fr; }
 .bdn-a table.bdn-hd { width: 100%; border-collapse: collapse; border-bottom: 2px solid #111; }
 .bdn-a .bdn-hd td.logo { width: 36mm; border-right: 1px solid #111; text-align: center; padding: 2mm; }
 .bdn-a .bdn-hd td.logo img { max-width: 32mm; max-height: 18mm; }
 .bdn-a .bdn-title { text-align: center; font-size: 28pt; font-weight: 800; letter-spacing: .04em; padding: 7mm 5mm; line-height: 1.3; }
-.bdn-a .bdn-body { padding: 8mm 10mm 46mm; line-height: 1.75; }
+.bdn-a .bdn-body { padding: 8mm 10mm 46mm; line-height: 1.75; display: grid; align-content: center; }
 .bdn-a .bdn-lead { margin: 0; text-indent: 3mm; }
 .bdn-a .bdn-arae { text-align: center; font-weight: 700; margin: 6mm 0 3mm; }
 .bdn-a .bdn-item { margin: 1mm 0; padding-left: 26mm; text-indent: -26mm; }
@@ -227,12 +227,14 @@ export function buildNoticeHtml(f, aptName, extras = {}) {
             <div class="bdn-frame">
                 <table class="bdn-hd"><tr>${logo ? html`<td class="logo">${logo}</td>` : ''}<td class="bdn-title">${or(f.title, '제목을 적으면 여기 나타납니다')}</td></tr></table>
                 <div class="bdn-body">
+                    <div class="bdn-body-inner">
                     ${f.what ? html`<p class="bdn-lead">${f.what}</p>` : ''}
                     ${items}
                     ${html.raw(extras.blocksHtml || '')}
                     ${asks}
                     ${f.contact ? html`<div class="bdn-item" style="margin-top:4mm;">${KEY('문 의 처')}${f.contact}</div>` : ''}
                     <div class="bdn-thanks">${isAsk ? '함께 지켜 주셔서 감사합니다.' : isMeeting ? '구분소유자 여러분의 많은 참석을 바랍니다.' : '입주자 여러분의 양해와 협조를 부탁드립니다.'}</div>
+                    </div>
                 </div>
                 <div class="bdn-foot">
                     <div class="bdn-date">${longDate(f.postDate).replace(/\(.\)$/, '')}</div>

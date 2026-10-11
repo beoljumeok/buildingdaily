@@ -271,41 +271,57 @@ function generateHWPDoc() {
     //   상신취소해서 임시저장함에 돌아온 공문의 번호가 둔갑했다 — 대외 발신 이력이 어긋난다.
     //   문서번호는 소장이 직접 적는다.
 
-    // 사용자 입력값은 모두 escHtml()로 이스케이프해서 XSS 방어
-    const docNo = escHtml(document.getElementById("docNo").value || "");
-    const drafter = escHtml(document.getElementById("docDrafter").value || "");
+    const previewHtml = buildOfficialDocHtml({
+        docNo: document.getElementById('docNo').value,
+        docDrafter: document.getElementById('docDrafter').value,
+        docDraftDate: document.getElementById('docDraftDate').value,
+        docExecuteDate: document.getElementById('docExecuteDate').value,
+        docTitle: document.getElementById('docTitle').value,
+        docPurpose: document.getElementById('docPurpose').value,
+        docRetention: document.getElementById('docRetention').value,
+        docAttach: document.getElementById('docAttach').value,
+        docItems: getDocItemsData(), docTableRows: getDocTableData(), docPhotos: state.currentDocPhotos,
+    }, getAptName(), renderDocumentBlocks());
+    document.getElementById('docPreviewArea').innerHTML = previewHtml;
+    document.getElementById('updateApprovedDocBtn').style.display = window.editingApprovedDocId ? 'block' : 'none';
+}
+
+// 현장 미리보기와 데모가 같은 양식을 쓴다. blocksHtml은 앱의 본문 생성기가 만든 HTML만 받는다.
+export function buildOfficialDocHtml(rawData, siteName, blocksHtml = '') {
+    const docNo = escHtml(rawData.docNo || '');
+    const drafter = escHtml(rawData.docDrafter || '');
 
     // 날짜는 YYYY-MM-DD 형식의 system value라 escape 불필요하지만 방어적으로 처리
-    const draftRaw = document.getElementById("docDraftDate").value;
-    const execRaw = document.getElementById("docExecuteDate").value;
+    const draftRaw = rawData.docDraftDate;
+    const execRaw = rawData.docExecuteDate;
     const draftDate = draftRaw ? escHtml(`${draftRaw.split('-')[0]}. ${draftRaw.split('-')[1]}. ${draftRaw.split('-')[2]}.`) : "";
     const execDate = execRaw ? escHtml(`${execRaw.split('-')[0]}. ${execRaw.split('-')[1]}. ${execRaw.split('-')[2]}.`) : "";
 
-    const title = escHtml(document.getElementById("docTitle").value || "");
+    const title = escHtml(rawData.docTitle || '');
     // 본문(기안 사유)은 산문이다 — 개조식 항목은 '- 아래 -' 밑 bodyInfoHtml이 따로 그린다.
     // 그래서 문단 단위 <div>로 쪼개고 각 문단 첫 줄만 한 칸 들여쓴다(공문서 관행).
     // ★예전엔 `\n → <br>` + 바깥 div에 text-indent:15px 하나였다. text-indent는 첫 줄에만
     //   걸리므로 둘째 문단부터는 들여쓰기가 아예 없었고, 문단 사이 간격도 <br> 개수에 좌우됐다.
-    const purpose = (document.getElementById("docPurpose").value || "")
+    const purpose = (rawData.docPurpose || '')
         .split('\n')
         .filter(line => line.trim())
         .map(line => `<div style="text-indent:15px; margin-bottom:6px;">${escHtml(line)}</div>`)
         .join('');
 
-    const retention = escHtml(document.getElementById("docRetention").value || "5년");
+    const retention = escHtml(rawData.docRetention || '5년');
 
-    const rawAttach = document.getElementById("docAttach").value || "";
+    const rawAttach = rawData.docAttach || '';
     const formattedAttach = rawAttach ? escHtml(rawAttach).replace(/\n/g, '<br>') + '&nbsp;&nbsp;끝.' : '해당 없음 &nbsp;&nbsp;끝.';
 
     // 항목 데이터 수집
-    const itemRows = document.querySelectorAll('#docItemList .doc-item-row');
+    const itemRows = rawData.docItems || [];
     const items = [];
     let maxLabelLen = 0;
     
     itemRows.forEach((row) => {
-        const label = row.querySelector('.doc-item-label').value.trim();
-        let val = row.querySelector('.doc-item-value').value.trim();
-        const vatSeparate = !!row.querySelector('.doc-item-vat-separate')?.checked;
+        const label = (row.label || '').trim();
+        let val = (row.value || '').trim();
+        const vatSeparate = !!row.vatSeparate;
         if(label || val) {
             const pureLabel = label.replace(/\s/g, '');
             const pureLen = pureLabel.length;
@@ -323,7 +339,7 @@ function generateHWPDoc() {
         
         if(charCount >= targetLen) {
             // 글자수가 같거나 많으면 그냥 출력
-            return pureLabel;
+            return escHtml(pureLabel);
         }
         
         // 전체 너비를 글자 수로 나눠서 각 글자 배치
@@ -378,8 +394,8 @@ function generateHWPDoc() {
     });
 
     let tableHtml = '';
-    const tableRows = document.querySelectorAll('#docTableList .doc-table-row');
-    const validRows = Array.from(tableRows).filter(r => r.querySelector('.doc-tbl-name').value.trim());
+    const tableRows = rawData.docTableRows || [];
+    const validRows = tableRows.filter(r => (r.name || '').trim());
     if(validRows.length > 0) {
         tableHtml = `<table style="width:100%; border-collapse:collapse; text-align:center; font-size:14px; font-family:'Malgun Gothic','맑은 고딕',sans-serif;">
             <tr>
@@ -389,10 +405,10 @@ function generateHWPDoc() {
                 <th style="border:1px solid #000; border-right:none; padding:5px; width:25%;">비고</th>
             </tr>`;
         validRows.forEach((row, ri) => {
-            const name = row.querySelector('.doc-tbl-name').value.trim();
-            const amt  = row.querySelector('.doc-tbl-amt').value.trim();
-            const note = row.querySelector('.doc-tbl-note').value.trim();
-            const isHighlight = row.querySelector('.doc-tbl-highlight').checked;
+            const name = (row.name || '').trim();
+            const amt  = (row.amt || '').trim();
+            const note = (row.note || '').trim();
+            const isHighlight = !!row.highlight;
             const bg = isHighlight ? 'background:#dce8f8;' : '';
             tableHtml += `<tr style="${bg}"><td style="border:1px solid #000; border-left:none; padding:5px;">${ri+1}</td><td style="border:1px solid #000; padding:5px;">${escHtml(name)}</td><td style="border:1px solid #000; padding:5px;">${amt ? formatNumber(amt) : '-'}</td><td style="border:1px solid #000; border-right:none; padding:5px;">${escHtml(note)}</td></tr>`;
         });
@@ -400,12 +416,12 @@ function generateHWPDoc() {
     }
 
     let attachedImagesHtml = '';
-    if (state.currentDocPhotos && state.currentDocPhotos.length > 0) {
+    if (rawData.docPhotos && rawData.docPhotos.length > 0) {
         attachedImagesHtml = `<div style="width: 100%; max-width: 210mm; margin: 0 auto; padding: 20px 0; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; page-break-before: always; page-break-inside: avoid;">
             <p style="font-weight:bold; font-size:18px; text-align:left; margin-top: 0; margin-bottom: 20px;">※ 첨부 증빙 자료</p>
             <div style="display:flex; flex-direction:column; gap:15px; align-items:center;">`;
-        state.currentDocPhotos.forEach(src => {
-            attachedImagesHtml += `<img src="${src}" style="width: 100%; max-width: 750px; max-height: 230mm; object-fit: contain; border: 1px solid #ccc; border-radius: var(--ds-radius-pill); page-break-inside: avoid;">`;
+        rawData.docPhotos.forEach(src => {
+            attachedImagesHtml += `<img src="${escHtml(src)}" style="width: 100%; max-width: 750px; max-height: 230mm; object-fit: contain; border: 1px solid #ccc; border-radius: var(--ds-radius-pill); page-break-inside: avoid;">`;
         });
         attachedImagesHtml += `</div></div>`;
     }
@@ -448,7 +464,7 @@ function generateHWPDoc() {
                     <th style="border: 1px solid #000; padding: 2px 4px; line-height: 1.2;">경유<br>수신<br>참조</th>
                     <td colspan="2" style="border: 1px solid #000; padding: 2px 4px;"></td>
                     <th style="border: 1px solid #000; padding: 2px 4px;">발 신</th>
-                    <td style="border: 1px solid #000; border-right: none; padding: 2px 4px;">${escHtml(getAptName())}</td>
+                    <td style="border: 1px solid #000; border-right: none; padding: 2px 4px;">${escHtml(siteName)}</td>
                 </tr>
                 <tr>
                     <th style="border: 1px solid #000; border-left: none; border-bottom: none; padding: 6px 4px;">제 목</th>
@@ -470,7 +486,7 @@ function generateHWPDoc() {
                         ${bodyInfoHtml}
                     </div>
                     ${tableHtml ? `<div style="border-top: 1px solid #000; border-bottom: 1px solid #000; margin-top: 15px; margin-bottom: 0;">${tableHtml}</div>` : ''}
-                    ${renderDocumentBlocks()}
+                    ${blocksHtml}
                 </div>
             </div>
             <!-- 맺음(첨부서류 + 발신명의) — 종이 아래쪽에 붙는다.
@@ -486,19 +502,12 @@ function generateHWPDoc() {
                 <div style="font-weight:bold; font-size: 15px; text-align: left; margin-bottom: 22px;">
                     # 첨부서류 : <br> ${formattedAttach}
                 </div>
-                <div style="text-align: right; font-size: 15px; font-weight: bold; letter-spacing: 2px;">${escHtml(getAptName())} 관리사무소</div>
+                <div style="text-align: right; font-size: 15px; font-weight: bold; letter-spacing: 2px;">${escHtml(siteName)} 관리사무소</div>
             </div>
         </div>
         ${attachedImagesHtml}
     `;
-    document.getElementById("docPreviewArea").innerHTML = previewHtml;
-    
-    // 승인 문서 수정 중이면 업데이트 버튼 표시
-    if(window.editingApprovedDocId) {
-        document.getElementById('updateApprovedDocBtn').style.display = 'block';
-    } else {
-        document.getElementById('updateApprovedDocBtn').style.display = 'none';
-    }
+    return previewHtml;
 }
 
 // 첨부 사진(docPhotos)과 본문 사진(docBodyBlocks)을 따로 올린다 — 한 배열에 섞으면 본사 '첨부 N건'에 이중 집계된다.

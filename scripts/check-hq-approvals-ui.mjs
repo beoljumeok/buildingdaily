@@ -191,8 +191,9 @@ const TESTS = {
         const { page } = app;
         await openHq(page, true);
         await openRec(page, 'approval-0-exp');
-        const r = await page.evaluate(() => ({ t: (document.getElementById('hqmDrawer') || {}).textContent || '', calls: window.__calls.filter((c) => c.fn === 'hqFile').length }));
-        return [['U6 데모: 첨부는 받지 않고 안내만 · 금액은 보인다', r.calls === 0 && r.t.includes('예시 화면이라 첨부를 열지 않습니다') && r.t.includes('1,980,000원'), r]];
+        await page.waitForFunction(() => document.querySelector('#hqmDrawer iframe')?.contentDocument?.body?.textContent.includes('지출품의서'));
+        const r = await page.evaluate(() => ({ t: (document.getElementById('hqmDrawer') || {}).textContent || '', doc: document.querySelector('#hqmDrawer iframe').contentDocument.body.textContent, calls: window.__calls.filter((c) => c.fn === 'hqFile').length }));
+        return [['U6 데모: 첨부는 받지 않고 안내만 · 현행 양식에 금액은 보인다', r.calls === 0 && r.t.includes('예시 화면이라 첨부를 열지 않습니다') && r.doc.includes('지출품의서') && r.doc.includes('￦1,980,000'), r]];
     },
 };
 
