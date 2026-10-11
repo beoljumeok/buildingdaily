@@ -41,7 +41,7 @@ const nav = (tab) => ctx.hqNavigate({ dataset: { hqtab: tab } });
 const filter = (value) => ctx.hqControl({ dataset: { field: 'siteFilter', value } });
 // 메뉴 표의 행 = [aptId, 칸 글자들...]
 const rows = () => [...markup().matchAll(/<tr><td><button[^>]*data-apt-id="([^"]+)"[^>]*>[^<]*<\/button>[\s\S]*?<\/tr>/g)]
-    .map((m) => [m[1], ...[...m[0].matchAll(/<td class="hqm-number"><button[^>]*>([^<]*)<\/button>/g)].map((x) => x[1])]);
+    .map((m) => [m[1], ...[...m[0].matchAll(/<td class="hqm-number"[^>]*><button[^>]*>([^<]*)<\/button>/g)].map((x) => x[1])]);
 const ids = () => rows().map((r) => r[0]).join('');
 
 // ① 민원
