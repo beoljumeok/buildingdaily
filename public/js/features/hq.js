@@ -3,7 +3,7 @@ import { state } from '../store.js';
 import { html } from '../utils/dom.js';
 import { fetchHqSites, fetchHqSiteData, fetchHqFile } from '../api/hq.js';
 import { DEMO_ORG, demoSites, demoSiteData, todayISO as demoToday } from './hq-demo.js';
-import { classifySummary } from './hqJudge.js';
+import { classifySummary, isLogDay } from './hqJudge.js';
 import { approvalStatus } from './approvalStatus.js';
 import { renderTableHtml } from './documentBlocks.js';
 
@@ -38,7 +38,9 @@ const currentSite = () => state.hqSites.find(s => s.aptId === state.hqCurrent?.a
 const fresh = s => !!s.summaryUpdatedAt && kstDate(s.summaryUpdatedAt) === state.hqToday;
 const writtenToday = s => s.lastLogDate === state.hqToday || (fresh(s) && s.todayLogLines > 0);
 const judge = s => classifySummary(s.hasSummary === false ? null : s, state.hqToday);
-const logLabel = s => s.hasSummary === false ? '집계 없음' : writtenToday(s) ? '작성됨' : fresh(s) ? '미작성' : '확인 필요';
+const logLabel = s => s.hasSummary === false ? '집계 없음' : writtenToday(s) ? '작성됨' : !isLogDay(state.hqToday) ? '작성 대상 아님' : !fresh(s) ? '확인 필요' : '미작성';
+// ↑ 주말 판단이 '확인 필요'보다 먼저다(2026-10-11 사용자 결정). summary 는 소장이 앱을 쓸 때만 갱신돼(summary.js)
+//   주말엔 대부분 오래된 집계다 — 순서를 뒤집으면 주말 표가 '확인 필요'로 도배된다. 작성일이 아니면 물을 것도 없다.
 const empty = msg => html`<div class="hqm-empty" role="status">${msg}</div>`;
 const options = (items, selected) => items.map(([value, label]) => html`<option value="${value}" ${html.raw(value === selected ? 'selected' : '')}>${label}</option>`);
 // 2-30 — 결재 종류·금액·승인 후 수정·첨부. 첨부는 주소가 아니라 바이트(hqFile)로 받아 상세창 안에서만 그린다.
@@ -234,7 +236,7 @@ const byFigures = (...keys) => (a, b) => {
     }
     return 0;
 };
-const LOG_RANK = { 미작성: 0, '확인 필요': 1, '집계 없음': 2, 작성됨: 3 };
+const LOG_RANK = { 미작성: 0, '확인 필요': 1, '집계 없음': 2, '작성 대상 아님': 3, 작성됨: 4 };
 const SITE_MENUS = {
     complaint: {
         cols: ['미해결 민원', '장기 미해결', '오늘 접수'],
@@ -285,10 +287,11 @@ function menuTable() {
 }
 function overview() {
     const sites = filteredSites(), unknown = sites.filter(s => s.hasSummary === false).length;
-    const unconfirmed = sites.filter(s => !fresh(s) && !writtenToday(s)).length;
-    const missing = sites.filter(s => fresh(s) && !writtenToday(s)).length;
+    const unconfirmed = isLogDay(state.hqToday) ? sites.filter(s => !fresh(s) && !writtenToday(s)).length : 0;
+    const missing = sites.filter(s => logLabel(s) === '미작성').length;
+    const weekendNote = isLogDay(state.hqToday) ? '' : '토·일은 작성 대상 아님';
     const metrics = [['관리 현장', sites.length, '곳', ''], ['미해결 민원', sites.reduce((n, s) => n + (s.openComplaints || 0), 0), '건', '최근 집계 기준'],
-        ['오늘 일지 미작성', missing, '곳', unconfirmed ? `${unconfirmed}곳 확인 필요` : ''], ['대기 결재', sites.reduce((n, s) => n + (s.approvalPending || 0), 0), '건', '최근 집계 기준']];
+        ['오늘 일지 미작성', missing, '곳', weekendNote || (unconfirmed ? `${unconfirmed}곳 확인 필요` : '')], ['대기 결재', sites.reduce((n, s) => n + (s.approvalPending || 0), 0), '건', '최근 집계 기준']];
     const attention = sites.filter(s => judge(s).level !== '정상')
         .sort((a, b) => LEVELS[judge(a).level] - LEVELS[judge(b).level] || a.name.localeCompare(b.name, 'ko')).slice(0, 5);
     const written = sites.filter(s => s.hasSummary !== false && writtenToday(s)).length;
@@ -297,7 +300,7 @@ function overview() {
         ${unknown ? html`<p class="hqm-notice">${unknown}곳은 집계가 없어 합계에서 제외했습니다.</p>` : ''}
         <div class="hqm-overview"><section class="hqm-priority"><div class="hqm-section-head"><div><h2>우선 확인할 현장</h2><p class="hqm-muted">최대 5곳 · 확인 사항순</p></div><span class="hqm-badge">${attention.length}곳</span></div>
         <div class="hqm-priority-list">${attention.length ? attention.map(s => html`<button type="button" class="hqm-priority-row" data-action="openHqSite" data-apt-id="${s.aptId}"><strong>${s.name}</strong><span>${judge(s).reasons.join(' · ')}</span>${icon('right')}</button>`) : empty('우선 확인할 현장이 없습니다.')}</div>
-        <div class="hqm-progress"><div><h3>오늘 일지 작성</h3><strong>${written}<small> / ${sites.length}곳</small></strong></div><progress value="${written}" max="${sites.length || 1}" aria-label="오늘 일지 작성이 확인된 현장"></progress><p class="hqm-muted">미작성 ${missing}곳 · 확인 필요 ${unconfirmed}곳</p><p class="hqm-muted">집계가 오래된 현장은 미작성으로 단정하지 않습니다.</p></div></section>
+        <div class="hqm-progress"><div><h3>${weekendNote ? '오늘 일지 기록' : '오늘 일지 작성'}</h3><strong>${written}<small> / ${sites.length}곳</small></strong></div><progress value="${written}" max="${sites.length || 1}" aria-label="오늘 일지 작성이 확인된 현장"></progress><p class="hqm-muted">${weekendNote || `미작성 ${missing}곳`} · 확인 필요 ${unconfirmed}곳</p><p class="hqm-muted">집계가 오래된 현장은 미작성으로 단정하지 않습니다.</p></div></section>
         <section class="hqm-comparison" aria-label="현장 비교">${siteTable()}</section></div>`;
 }
 function records() {

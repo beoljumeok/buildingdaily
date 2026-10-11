@@ -1,5 +1,5 @@
 // 본사 데모 8곳(hq-demo.js) — 시계를 고정해 배지 배치·날짜를 잰다.  node scripts/check-hq-demo.mjs
-//   ① 2026-10-06 11:00 KST: 위험 2(서일·신원) · 주의 2(윤정·성희) · 정상 4
+//   ① 2026-10-06 11:00 KST: 위험 1(서일) · 주의 3(신원·윤정·성희) · 정상 4(일지 공백은 평일 기준)
 //   ② 일지 날짜가 주말·공휴일(추석·대체공휴일 포함)에 떨어지지 않는다
 //   ③ KST 오전 8:30(UTC 전날 23:30)에도 '오늘'이 KST 날짜다 — UTC 로 세면 하루 밀린다
 import assert from 'node:assert/strict';
@@ -13,8 +13,10 @@ async function main() {
     const today = demo.todayISO();
     assert.equal(today, '2026-10-06');
     const lv = Object.fromEntries(demo.demoSites().map((s) => [s.name, classifySummary(s, today).level]));
-    assert.deepEqual(Object.keys(lv).filter((k) => lv[k] === '위험').sort(), ['예시빌딩', '신원스타상가'].sort(), JSON.stringify(lv));
-    assert.deepEqual(Object.keys(lv).filter((k) => lv[k] === '주의').sort(), ['예시빌딩', '예시빌딩'].sort(), JSON.stringify(lv));
+    assert.deepEqual(Object.keys(lv).filter((k) => lv[k] === '위험').sort(), ['예시빌딩'].sort(), JSON.stringify(lv));
+    assert.deepEqual(Object.keys(lv).filter((k) => lv[k] === '주의').sort(), ['예시빌딩', '신원스타상가', '예시빌딩'].sort(), JSON.stringify(lv));
+    const logGapSite = demo.demoSites().find(s => s.name === '신원스타상가');
+    assert.match(classifySummary(logGapSite, today).reasons.join(' '), /평일 3일/, 'demo log gap follows weekday policy without changing the demo records');
 
     const OFF = new Set(['2026-08-15', '2026-08-17', '2026-09-24', '2026-09-25', '2026-09-26', '2026-10-03', '2026-10-05']);
     for (let bi = 0; bi < demo.DEMO_BUILDINGS.length; bi++) {

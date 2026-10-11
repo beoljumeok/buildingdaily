@@ -8,12 +8,19 @@
 // 실행: node scripts/check-hq-summary.mjs
 import assert from 'node:assert/strict';
 import {
-    classifySummary, computeFacilityBadDays,
+    classifySummary as realClassifySummary, computeFacilityBadDays, logDaysSince, isLogDay, daysSince,
     STALE_COMPLAINT_DAYS, LOG_GAP_WARN_DAYS, LOG_GAP_DANGER_DAYS,
     FACILITY_BAD_DANGER_DAYS, APPROVAL_WAIT_DANGER_DAYS, LEGAL_DUE_SOON_DAYS,
 } from '../public/js/features/hqJudge.js';
 
-const TODAY = '2026-08-14';
+const src = (await import('node:fs')).readFileSync(new URL('../public/js/features/hqJudge.js', import.meta.url), 'utf8');
+let classifySummary = realClassifySummary;
+if (process.argv.includes('--mutation-log-gap')) {
+    const broken = src.replace('const logGap = logDaysSince(', 'const logGap = daysSince(');
+    assert.notEqual(broken, src, 'log-gap mutation must hit classifier');
+    classifySummary = (await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(broken))).classifySummary;
+}
+const TODAY = new Date().toISOString().slice(0, 10);
 let fail = 0;
 const check = (desc, got, want) => {
     const ok = JSON.stringify(got) === JSON.stringify(want);
@@ -49,9 +56,39 @@ check(`최장대기 ${APPROVAL_WAIT_DANGER_DAYS}일↑ → 위험`, level({ ...Z
 check('대기 있지만 짧으면 → 주의', level({ ...ZERO, approvalPending: 1, approvalMaxWaitDays: 1 }), '주의');
 
 console.log('\n[① classifySummary — 일지 공백(hq.js 기존 3일/5일 기준 유지)]');
-check(`${LOG_GAP_DANGER_DAYS}일째 기록 없음 → 위험`, level({ ...ZERO, lastLogDate: shiftDate(TODAY, -LOG_GAP_DANGER_DAYS), todayLogLines: 0 }), '위험');
-check(`${LOG_GAP_WARN_DAYS}일 전 기록 → 주의`, level({ ...ZERO, lastLogDate: shiftDate(TODAY, -LOG_GAP_WARN_DAYS), todayLogLines: 0 }), '주의');
-check(`${LOG_GAP_WARN_DAYS - 1}일 전 기록 → 정상`, level({ ...ZERO, lastLogDate: shiftDate(TODAY, -(LOG_GAP_WARN_DAYS - 1)), todayLogLines: 0 }), '정상');
+for (const [gap, want] of [[LOG_GAP_DANGER_DAYS, '위험'], [LOG_GAP_WARN_DAYS, '주의'], [LOG_GAP_WARN_DAYS - 1, '정상']]) {
+    let date = TODAY, remaining = gap;
+    while (remaining > 0) {
+        if ([1,2,3,4,5].includes(new Date(date).getUTCDay())) remaining--;
+        date = shiftDate(date, -1);
+    }
+    check(`평일 ${gap}일 공백`, level({ ...ZERO, lastLogDate: date, todayLogLines: 0 }), want);
+}
+
+console.log('\n[일지 전용 평일 계산 — 명시적 기준 날짜]');
+for (const [last, today, want] of [
+    ['2026-10-09','2026-10-10',0], ['2026-10-09','2026-10-11',0], ['2026-10-09','2026-10-12',1],
+    ['2026-10-10','2026-10-12',1], ['2026-10-11','2026-10-12',1], ['2026-10-06','2026-10-09',3],
+    ['2026-10-02','2026-10-09',5], ['2026-12-31','2027-01-04',2], ['2024-02-28','2024-03-01',2],
+    ['2026-10-12','2026-10-09',0], ['2026-10-09','2026-10-09',0],
+]) check(`${last} → ${today}`, logDaysSince(last,today),want);
+check('빈 일지 날짜', logDaysSince(null,TODAY),9999);
+check('잘못된 일지 날짜', logDaysSince('2026-02-30',TODAY),9999);
+check('토요일/일요일/월요일 작성일', ['2026-10-10','2026-10-11','2026-10-12'].map(isLogDay),[false,false,true]);
+check('금요일 → 월요일 달력 계산 유지',daysSince('2026-10-09','2026-10-12'),3);
+check('금요일 설비 이상 → 월요일은 4일째 유지',computeFacilityBadDays([{date:'2026-10-09',inspection:[{facility:'기계설비',status:'이상'}]}],'2026-10-12'),4);
+for (const day of ['2026-10-10','2026-10-11','2026-10-12']) {
+    check(`금요일 기록 → ${day} 일지 경보 없음`,classifySummary({...ZERO,lastLogDate:'2026-10-09'},day).level,'정상');
+    check(`민원 7일은 ${day}에도 위험`,classifySummary({...ZERO,lastLogDate:day,staleComplaints:1},day).level,'위험');
+    check(`결재 7일은 ${day}에도 위험`,classifySummary({...ZERO,lastLogDate:day,approvalPending:1,approvalMaxWaitDays:7},day).level,'위험');
+}
+assert.match(classifySummary({...ZERO,lastLogDate:'2026-10-06'},'2026-10-09').reasons.join(' '),/평일 3일/);
+// Independent day-by-day oracle spans every starting weekday and several complete weeks.
+for (let offset=0;offset<7;offset++) for(let span=0;span<60;span++) {
+    const first=shiftDate(TODAY,offset); let want=0;
+    for(let i=1;i<=span;i++)if([1,2,3,4,5].includes(new Date(shiftDate(first,i)).getUTCDay()))want++;
+    assert.equal(logDaysSince(first,shiftDate(first,span)),want,`${first} + ${span}`);
+}
 
 console.log('\n[① classifySummary — 위험이 하나라도 있으면 주의보다 위험 우선]');
 check('경미한 주의 + 심각한 위험 혼재 → 위험', level({ ...ZERO, openComplaints: 1, staleComplaints: 1 }), '위험');
@@ -97,8 +134,6 @@ console.log('\n전부 통과');
 // 위 케이스 중 하나("staleComplaints 있으면 위험")를 다시 돌려 FAIL이 나오는지 확인한다.
 // FAIL이 안 나오면 이 검사 스위트 자체가 로직 파손을 못 잡는다는 뜻이라 여기서 실패시킨다.
 console.log('\n[뮤테이션 확인] staleComplaints 문턱을 ">0"에서 ">100"으로 망가뜨린 가짜 버전');
-const src = (await import('node:fs')).readFileSync(
-    new URL('../public/js/features/hqJudge.js', import.meta.url), 'utf8');
 const mutated = src.replace(
     "if ((summary.staleComplaints || 0) > 0) danger.push",
     "if ((summary.staleComplaints || 0) > 100) danger.push"

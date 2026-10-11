@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { classifySummary } from '../public/js/features/hqJudge.js';
+import { classifySummary, isLogDay } from '../public/js/features/hqJudge.js';
 import { approvalStatus } from '../public/js/features/approvalStatus.js';
 import { demoSites, demoSiteData, DEMO_ORG, todayISO } from '../public/js/features/hq-demo.js';
 
@@ -12,7 +12,7 @@ const root = { innerHTML: '', dataset: {}, addEventListener: (type, fn) => { eve
 const drawer = { innerHTML: '', addEventListener() {}, showModal() { this.open = true; }, close() { this.open = false; } };
 const state = {};
 let fetchSite = async () => demoSiteData('demo-0');
-const ctx = { state, classifySummary, approvalStatus, demoSites, demoSiteData, DEMO_ORG, demoToday: todayISO, console,
+const ctx = { state, classifySummary, isLogDay, approvalStatus, demoSites, demoSiteData, DEMO_ORG, demoToday: todayISO, console,
     document: { getElementById: id => id === 'hqView' ? root : drawer },
     fetchHqSites: async () => { throw new Error('test error'); }, fetchHqSiteData: (...args) => fetchSite(...args) };
 runInNewContext(read('../public/js/utils/dom.js').split('const TAB_LABELS')[0], ctx);

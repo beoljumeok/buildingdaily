@@ -89,6 +89,19 @@ const results = [];
         await p.emulateMedia({reducedMotion:'reduce'});
         await p.locator('.hqm-sidebar [data-hqtab="overview"]').click();
         assert.equal(await p.locator('.hqm-content').evaluate(e=>getComputedStyle(e).animationName),'none');
+        // API-date injection tests real DOM labels/metrics/queue without changing the system clock.
+        for(const day of ['2026-10-10','2026-10-11','2026-10-12']){
+            await p.evaluate(async day=>{
+                const {state}=await import('/js/store.js');
+                state.hqToday=day;
+                state.hqSites=[{aptId:'weekend-site',name:'주말 판정 확인',hasSummary:true,lastLogDate:'2026-10-09',summaryUpdatedAt:day+'T01:00:00Z',todayLogLines:0}];
+                (await import('/js/features/hq.js')).renderHq();
+            },day);
+            assert.equal(await p.locator('.hqm-metrics strong').nth(2).innerText(),day==='2026-10-12'?'1곳':'0곳');
+            assert.equal(await p.locator('.hqm-comparison [data-hqtab="log"]').innerText(),day==='2026-10-12'?'미작성':'작성 대상 아님');
+            assert.equal(await p.locator('.hqm-priority-row').count(),0,'weekend alone must not put Friday log in priority queue');
+            if(day!=='2026-10-12')assert.match(await p.locator('.hqm-progress').innerText(),/토·일은 작성 대상 아님/);
+        }
         await p.evaluate(async()=>{
             const {DEMO_BUILDINGS}=await import('/js/features/hq-demo.js');
             const base=DEMO_BUILDINGS.slice();
@@ -106,6 +119,6 @@ const results = [];
         assert.equal(await p.locator('.hqm-comparison tbody tr').count(),3);
         assert.deepEqual(app.errs,[]);
         if(shots)fs.writeFileSync(path.join(shots,'masterview-final-checks.json'),JSON.stringify({passed:true,geometry:results,browserErrors:app.errs},null,2));
-        console.log('check-hq-design OK: 6 widths, numeric text/header alignment, typography, 44px controls, A+B hierarchy, search/sort, 3/50 sites, mobile menus/records, wide dialog/Escape/focus, reduced motion');
+        console.log('check-hq-design OK: 6 widths, numeric text/header alignment, typography, 44px controls, A+B hierarchy, search/sort, 3/50 sites, mobile menus/records, wide dialog/Escape/focus, reduced motion, weekend/Monday DOM policy');
     } finally {if(app)await app.close();await browser.close();}
 })().catch(e=>{console.error(e.message);process.exitCode=1;});

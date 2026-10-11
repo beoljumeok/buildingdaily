@@ -17,6 +17,25 @@ export function daysSince(dateStr, todayStr) {
     return Math.round((new Date(todayStr) - new Date(dateStr)) / 86400000);
 }
 
+export function isLogDay(dateStr) {
+    const day = new Date(dateStr).getUTCDay();
+    return day >= 1 && day <= 5;
+}
+
+// Count weekdays in (last record, today]. Calendar-day metrics keep daysSince().
+export function logDaysSince(dateStr, todayStr) {
+    const start = new Date(dateStr), end = new Date(todayStr);
+    if (!dateStr || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())
+        || start.toISOString().slice(0, 10) !== dateStr || end.toISOString().slice(0, 10) !== todayStr) return 9999;
+    const span = Math.max(0, daysSince(dateStr, todayStr));
+    let days = Math.floor(span / 7) * 5;
+    for (let i = 1; i <= span % 7; i++) {
+        const day = (start.getUTCDay() + i) % 7;
+        if (day >= 1 && day <= 5) days++;
+    }
+    return days;
+}
+
 // 최근 workLogs(최신순, {date, inspection:[{facility,status,note}]})에서
 // 설비별 '이상' 연속 스트릭 중 가장 긴 것(일수)을 구한다.
 // 그 설비가 언급 안 된 날은 스트릭을 끊지 않는다(매일 4설비를 다 적진 않으므로) —
@@ -46,7 +65,7 @@ export function computeFacilityBadDays(logsDescByDate, todayStr) {
 export function classifySummary(summary, todayStr) {
     if (!summary) return { level: '주의', reasons: ['아직 집계된 기록이 없어요'] };
 
-    const logGap = daysSince(summary.lastLogDate || null, todayStr);
+    const logGap = logDaysSince(summary.lastLogDate || null, todayStr);
     const danger = [];
     const warn = [];
 
@@ -62,8 +81,8 @@ export function classifySummary(summary, todayStr) {
     if ((summary.approvalMaxWaitDays || 0) >= APPROVAL_WAIT_DANGER_DAYS) danger.push(`결재 대기 ${summary.approvalMaxWaitDays}일째`);
     else if ((summary.approvalPending || 0) > 0) warn.push(`결재 대기 ${summary.approvalPending}건`);
 
-    if (logGap >= LOG_GAP_DANGER_DAYS) danger.push(`${logGap}일째 일지 기록 없음`);
-    else if (logGap >= LOG_GAP_WARN_DAYS) warn.push(`마지막 기록 ${logGap}일 전`);
+    if (logGap >= LOG_GAP_DANGER_DAYS) danger.push(`최근 기록 이후 평일 ${logGap}일간 일지 기록 없음`);
+    else if (logGap >= LOG_GAP_WARN_DAYS) warn.push(`최근 기록 이후 평일 ${logGap}일 경과`);
 
     if (danger.length) return { level: '위험', reasons: danger };
     if (warn.length) return { level: '주의', reasons: warn };

@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { classifySummary } from '../public/js/features/hqJudge.js';
+import { classifySummary, isLogDay } from '../public/js/features/hqJudge.js';
 import { approvalStatus } from '../public/js/features/approvalStatus.js';
 import { demoSites, demoSiteData, DEMO_ORG, todayISO } from '../public/js/features/hq-demo.js';
 
@@ -18,13 +18,17 @@ const events = {};
 const root = { innerHTML: '', dataset: {}, addEventListener: (type, fn) => { events[type] = fn; } };
 const drawer = { innerHTML: '', addEventListener() {}, showModal() {}, close() {} };
 const state = {};
-const ctx = { state, classifySummary, approvalStatus, demoSites, demoSiteData, DEMO_ORG, demoToday: todayISO, console,
+const ctx = { state, classifySummary, isLogDay, approvalStatus, demoSites, demoSiteData, DEMO_ORG, demoToday: todayISO, console,
     document: { getElementById: (id) => (id === 'hqView' ? root : drawer) },
     fetchHqSites: async () => ({}), fetchHqSiteData: async () => ({ logs: [], complaints: [], approvals: [], paging: {} }), fetchHqFile: async () => { throw new Error('no'); } };
 runInNewContext(read('../public/js/utils/dom.js').split('const TAB_LABELS')[0], ctx);
 let source = read('../public/js/features/hq.js').replace(/^import .*;\r?$/gm, '').replace(/^export /gm, '');
 if (process.argv.includes('--mutation-stale')) source = source.replace("    if (n === 0 && !fresh(s)) return { text: '확인 필요', rank: 1, n: 0 };", '');
 if (process.argv.includes('--mutation-menu')) source = source.replace("view === 'overview' ? overview() : menuTable()}", "view === 'overview' ? overview() : siteTable()}");
+if (process.argv.includes('--mutation-weekend')) {
+    const changed = source.replace('!isLogDay(state.hqToday)', 'false');
+    assert.notEqual(changed, source, 'weekend mutation must hit the log-label guard'); source = changed;
+}
 runInNewContext(source, ctx);
 
 const T = '2026-10-08', FRESH = '2026-10-08T01:00:00Z', OLD = '2026-10-05T01:00:00Z';
@@ -89,4 +93,34 @@ assert.match(markup(), /data-field="status" data-value="pending" aria-pressed="t
 ctx.closeHqSite();
 assert.ok(markup().includes('현장별 결재 현황'), '현장 목록으로 돌아오면 그 메뉴의 표');
 
-console.log('check-hq-menus OK — 메뉴별 칸·정렬·거르기 · 오래된 0 은 확인 필요 · 누르면 같은 메뉴 · 종합 정렬 보존');
+// Explicit API dates isolate weekday policy from the real clock.
+for (const day of ['2026-10-10', '2026-10-11']) {
+    state.hqToday = day;
+    state.hqSites = [
+        { aptId: 'a', name: '가동', hasSummary: true, summaryUpdatedAt: day + 'T01:00:00Z', lastLogDate: '2026-10-09', todayLogLines: 0 },
+        { aptId: 'b', name: '나동', hasSummary: true, summaryUpdatedAt: OLD, lastLogDate: '2026-10-09' },
+        { aptId: 'c', name: '다동', hasSummary: false },
+        { aptId: 'd', name: '라동', hasSummary: true, summaryUpdatedAt: day + 'T01:00:00Z', lastLogDate: day, todayLogLines: 1 },
+    ];
+    nav('log');
+    const weekendRows = Object.fromEntries(rows().map(r => [r[0], r.slice(1)]));
+    // 나동(오래된 집계)도 주말엔 '작성 대상 아님' — 실서버 summary 는 소장이 앱을 쓸 때만 갱신돼 주말엔 대부분 오래됐다
+    assert.equal(weekendRows.a[0], '작성 대상 아님'); assert.equal(weekendRows.b[0], '작성 대상 아님', 'stale summary on a weekend is still exempt');
+    assert.equal(weekendRows.c[0], '집계 없음'); assert.equal(weekendRows.d[0], '작성됨');
+    assert.equal(ids(), 'cabd', 'weekend sorting preserves unknown summaries before exempt/written');
+    filter('missing'); assert.equal(ids(), '', 'weekend missing filter is empty'); filter('all');
+    nav('overview');
+    assert.match(markup(), /오늘 일지 미작성<\/span><strong>0<small>곳/);
+    assert.match(markup(), /토·일은 작성 대상 아님/);
+    assert(!markup().includes('미작성 1곳'), 'progress must share weekend policy');
+    assert(markup().includes('확인 필요 0곳') && !/확인 필요 [1-9]/.test(markup()), 'weekend stale summaries must not be counted as 확인 필요');
+    assert.equal(runInNewContext('judge(state.hqSites[0]).level', ctx), '정상', 'Friday record must not create a weekend priority alert');
+}
+state.hqToday = '2026-10-12';
+state.hqSites[0].summaryUpdatedAt = '2026-10-12T01:00:00Z';
+nav('log');
+assert.equal(Object.fromEntries(rows().map(r => [r[0], r[1]])).b, '확인 필요', 'Monday stale summary is 확인 필요 again (weekday rule unchanged)');
+filter('missing'); assert.equal(ids(), 'a', 'Monday missing filter resumes'); filter('all');
+assert.equal(runInNewContext('judge(state.hqSites[0]).level', ctx), '정상', 'Friday to Monday is below log warning threshold');
+
+console.log('check-hq-menus OK — menu semantics, stale summaries, weekend exemption/filter/sort/metrics/progress, Monday resumption');
