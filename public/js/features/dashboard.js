@@ -110,6 +110,8 @@ function initDashboardListeners() {
     setSubscription('dashSafety', aptCol("legalCheckups").orderBy("date", "asc").limit(50).onSnapshot(snap => {
         const rows = [];
         const dashRows = [];
+        const completedRows = [];
+        const completedOpen = document.querySelector('#safetyListArea .insp-completed')?.open === true;
         let closest = Infinity;
         let closestName = '';
         const today = new Date();
@@ -145,14 +147,14 @@ function initDashboardListeners() {
 
             // 같은 속성을 가진 일정의 목록이라 카드가 아니라 행이다(2026-08-22).
             // 정보는 네 조각(이름·날짜·남은 일수·조치)뿐인데 카드가 120px을 먹고 있었다.
-            rows.push(html`<div class="insp-row${isCompleted ? ' done' : ''}">
+            (isCompleted ? completedRows : rows).push(html`<div class="insp-row${isCompleted ? ' done' : ''}">
                 <span class="insp-name">${d.name || ''}</span>
                 <span class="insp-date">${dateKo(d.date)}</span>
                 <span class="insp-dday ${ddayCls}">${ddayText}</span>
                 <span class="insp-acts">
-                    ${completeBtn}${evidenceBtn}
+                    ${completeBtn}<details class="insp-more"><summary>관리</summary><div class="insp-more-actions">${evidenceBtn}
                     <button type="button" class="insp-txt" data-action="editSafetyCheck" data-id="${doc.id}">수정</button>
-                    <button type="button" class="insp-txt del" data-action="deleteSafetyCheck" data-id="${doc.id}">삭제</button>
+                    <button type="button" class="insp-txt del" data-action="deleteSafetyCheck" data-id="${doc.id}">삭제</button></div></details>
                 </span>
             </div>`);
 
@@ -187,10 +189,12 @@ function initDashboardListeners() {
         if (inspEmpty) inspEmpty.style.display = dashRows.length ? 'none' : 'block';
 
         const listEl = document.getElementById('safetyListArea');
-        if (listEl) listEl.innerHTML = rows.length
-            ? html`${rows}`
-            : html`<p style="text-align:center; padding:24px; color:var(--text-muted);">등록된 점검 일정이 없습니다.</p>`;
-    }, err => console.error('법정점검 오류:', err)));
+        if (listEl) listEl.innerHTML = html`${rows.length ? rows : html`<p class="insp-empty">${completedRows.length ? '진행할 점검이 없습니다.' : '등록된 점검 일정이 없습니다.'}</p>`}${completedRows.length ? html`<details class="insp-completed" ${completedOpen ? html.raw('open') : ''}><summary>완료된 점검 ${completedRows.length}건</summary>${completedRows}</details>` : ''}`;
+    }, err => {
+        console.error('법정점검 오류:', err);
+        const list = document.getElementById('safetyListArea');
+        if (list) list.innerHTML = html`<p class="wf-error" role="alert">점검 일정을 불러오지 못했습니다. 새로고침해 주세요.</p>`;
+    }));
 
     // 3. 보수 이력
     setSubscription('dashMaint', aptCol("maintHistory").orderBy("date", "desc").limit(50).onSnapshot(snap => {
@@ -226,7 +230,11 @@ function initDashboardListeners() {
         renderMaintVendorSummaryList();
         renderMaintCompanySuggestions();
         renderMaintVendorHistory();
-    }, err => console.error('보수이력 오류:', err)));
+    }, err => {
+        console.error('보수이력 오류:', err);
+        const list = document.getElementById('maintHistoryList');
+        if (list) list.innerHTML = html`<p class="wf-error" role="alert">보수 이력을 불러오지 못했습니다. 새로고침해 주세요.</p>`;
+    }));
 
     // 4. 미결재 문서 (approvals 중 status === '대기')
     setSubscription('dashApprovals', aptCol("approvals").limit(200).onSnapshot(snap => {
@@ -794,12 +802,14 @@ function prevMaintStep() {
 
 function toggleMaintCardDetail(id) {
     if (!id) return;
+    const restoreFocus = document.activeElement?.classList.contains('maint-row-name') && document.activeElement.dataset.id === id;
     if (state.expandedMaintIds.includes(id)) {
         state.expandedMaintIds = state.expandedMaintIds.filter((item) => item !== id);
     } else {
         state.expandedMaintIds = [...state.expandedMaintIds, id];
     }
     renderMaintHistoryList();
+    if (restoreFocus) document.querySelector(`.maint-row-name[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
 
 function renderMaintHistoryList() {
@@ -839,26 +849,26 @@ function renderMaintHistoryList() {
         const afterImages = afterPhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" style="width:100%; height:120px; object-fit:cover; border-radius: var(--ds-radius-input); cursor:pointer; border:1px solid var(--ds-border);">`);
 
         return html`<div class="maint-record-item">
-            <div class="maint-record-row" data-action="toggleMaintCardDetail" data-id="${item.id}" style="cursor:pointer;">
+            <div class="maint-record-row">
                 <div class="maint-row-date">${dateLabel}</div>
                 <div class="maint-row-info">
-                    <div class="maint-row-name">${item.name || '보수 작업'}</div>
-                    <div class="maint-row-company">${companyLabel}${isAuto ? html`<span style="margin-left:6px; padding:1px 6px; border-radius: var(--ds-radius-pill); background:#EFF6FF; color:#1D4ED8; font-size:12px; font-weight:700;">결재 자동</span>` : ''}</div>
+                    <button type="button" class="maint-row-name" data-action="toggleMaintCardDetail" data-id="${item.id}" aria-expanded="${expanded}">${item.name || '보수 작업'}</button>
+                    <div class="maint-row-company">${companyLabel}${isAuto ? html`<span class="maint-auto-label">결재 자동</span>` : ''}</div>
                 </div>
                 <div class="maint-row-amount">${amountLabel}</div>
                 <div class="maint-row-cat">
                     <span class="maint-row-cat-chip">${category}</span>
-                    <div class="maint-row-actions">
-                        <button class="maint-row-act-btn" type="button" data-action="editMaintHistory" data-id="${item.id}" title="수정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>
-                        <button class="maint-row-act-btn danger" type="button" data-action="deleteMaintHistory" data-id="${item.id}" title="삭제">×</button>
-                    </div>
                 </div>
+                    <div class="maint-row-actions">
+                        <button class="maint-row-act-btn" type="button" data-action="editMaintHistory" data-id="${item.id}">수정</button>
+                        <button class="maint-row-act-btn danger" type="button" data-action="deleteMaintHistory" data-id="${item.id}">삭제</button>
+                    </div>
             </div>
             ${expanded ? html`<div class="maint-record-detail" style="padding:14px 20px; background:var(--ds-bg); border-top:1px solid var(--ds-divider); margin-top:0;">
                 <div style="font-size:13px; color:var(--ds-text-sub);">
                     ${vatLabel} · ${reasonTags.length ? reasonTags.join(' · ') : '선정 이유 없음'} · 메모: ${item.memo || '없음'}
                 </div>
-                ${isAutoNeedsFill ? html`<div style="margin-top:10px; padding:10px 12px; border-radius: var(--ds-radius-input); background:#EFF6FF; color:#1D4ED8; font-size:13px; line-height:1.6;">결재가 끝난 지출품의서를 보고 자동으로 만든 항목입니다.<br>위 수정 버튼을 눌러 금액·업체·작업 전후 사진을 채워 주세요.</div>` : ''}
+                ${isAutoNeedsFill ? html`<div class="maint-auto-note">결재가 끝난 지출품의서를 보고 자동으로 만든 항목입니다.<br>위 수정 버튼을 눌러 금액·업체·작업 전후 사진을 채워 주세요.</div>` : ''}
                 ${(beforePhotos.length || afterPhotos.length) ? html`<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
                     <div>
                         <div style="font-size:12px; color:var(--ds-text-muted); margin-bottom:6px;">작업 전 사진 (${beforePhotos.length}장)</div>

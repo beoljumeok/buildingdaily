@@ -520,6 +520,9 @@ function bindStaticEvents() {
     bind('maintBeforePhotos', 'change', (event) => dash.handleMaintPhotoFiles(event.currentTarget, 'before'));
     bind('maintAfterPhotos', 'change', (event) => dash.handleMaintPhotoFiles(event.currentTarget, 'after'));
     bind('maintCompany', 'input', () => dash.renderMaintVendorHistory());
+    bind('recordDatePicker', 'change', (event) => {
+        rec.setRecordDate(event.currentTarget.value || state.recordDate);
+    });
     // ★④ 여기 있던 bind('logDate','change', checkExistingLog) 를 지웠다 (2026-08-27).
     //   logDate 는 <input type="hidden"> 이라 change 가 **영원히 발화하지 않는다** —
     //   방어선이 아닌데 방어선처럼 보여서 사건 B 를 더 오래 못 찾게 만들었다.

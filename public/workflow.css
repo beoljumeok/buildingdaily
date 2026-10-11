@@ -149,25 +149,30 @@ button.viewer-close { border:0; background:none; padding:0 10px; font:inherit; f
 .wf-feed-group h3 { margin:0 0 8px; font-size:16px; }
 .wf-feed-group.wf-overdue h3 { color:var(--danger); }
 .tdy-sec > button[data-action=workflowAction]:not(.wf-msg) { background:none; color:var(--primary); font:inherit; font-size:14px; border:0; cursor:pointer; padding:8px 0; min-height:40px; }
-#todayFeed .wf-feed-group { margin:0 0 24px; }
-#todayFeed .wf-feed-group h3 { padding:0 0 10px; margin:0; font-size:17px; line-height:1.4; font-weight:700; border-bottom:1px solid var(--border); }
+#todayFeed .wf-feed-group { margin:0 0 16px; }
+#todayFeed .wf-feed-group h3 { padding:0 0 8px; margin:0; font-size:16px; line-height:1.4; font-weight:700; border-bottom:1px solid var(--border); }
+#todayFeed details.wf-feed-group { border-top:1px solid var(--border); margin:0; }
+#todayFeed details.wf-feed-group > summary { min-height:44px; padding:12px 0; font-size:16px; font-weight:600; cursor:pointer; }
+#todayFeed details.wf-feed-group[open] { padding-bottom:12px; }
 #todayFeed .tdy-sec { margin:0; }
-#todayFeed .tdy-sec + .tdy-sec { margin-top:14px; }
-#todayFeed .tdy-sec-hd { display:flex; justify-content:space-between; align-items:center; gap:10px; border:0; padding:12px 0 2px; font-size:14px; font-weight:500; color:var(--text-sub); }
-#todayFeed .tdy-sec-n { margin-left:auto; font-size:13px; font-weight:500; color:var(--text-sub); white-space:nowrap; }
-#todayFeed .tdy-r { display:flex; flex-wrap:nowrap; align-items:flex-start; gap:12px; padding:12px 0; }
-#todayFeed .tdy-r-t { font-size:15px; line-height:1.5; font-weight:600; }
+#todayFeed .tdy-sec + .tdy-sec { margin-top:8px; }
+#todayFeed .tdy-sec-hd { display:flex; justify-content:space-between; align-items:center; gap:10px; border:0; padding:8px 0 0; font-size:14px; font-weight:400; color:var(--text-sub); }
+#todayFeed .tdy-sec-n { margin-left:auto; font-size:14px; font-weight:400; color:var(--text-sub); white-space:nowrap; }
+#todayFeed .tdy-r { display:flex; flex-wrap:nowrap; align-items:flex-start; gap:12px; padding:10px 0; min-height:44px; }
+#todayFeed button.tdy-r { width:100%; border:0; border-radius:0; background:transparent; color:var(--text-main); font:inherit; text-align:left; cursor:pointer; }
+#todayFeed button.tdy-r:hover { background:var(--bg); }
+#todayFeed .tdy-r-t { font-size:16px; line-height:1.5; font-weight:600; }
 #todayFeed .tdy-r-sub { font-size:14px; line-height:1.5; font-weight:400; margin-top:3px; }
 #todayFeed .tdy-r-m { padding-top:1px; font-size:14px; line-height:22px; font-weight:500; white-space:nowrap; }
 #todayFeed .tdy-r-m.urgent { font-weight:600; }
 #todayFeed .tdy-r-go { margin-left:auto; padding-top:1px; }
 #todayFeed .tdy-r + .tdy-r { border-top:1px solid var(--line-row); }
-#todayFeed .tdy-more { padding:4px 0; font-size:14px; }
+#todayFeed .tdy-more { min-height:44px; padding:8px 0; font-size:14px; font-family:inherit; border:0; background:transparent; color:var(--text-sub); cursor:pointer; text-align:left; }
 #todayFeed .tdy-sec.ref { background:transparent; padding:0; margin:0; }
 #todayFeed .wf-msg { padding:12px 0 !important; }
 #todayFeed .wf-msg strong { font-size:15px; line-height:1.5; font-weight:600; margin-bottom:3px; }
 #todayFeed .wf-msg .wf-meta { display:block; font-size:14px; line-height:1.5; font-weight:400; }
-#todayFeed .tdy-r-done,#todayFeed .tdy-r-drop { min-height:36px; margin:0; font-size:13px; font-weight:500; padding:0 12px; }
+#todayFeed .tdy-r-done,#todayFeed .tdy-r-drop { min-height:44px; min-width:44px; margin:0; font-size:14px; font-weight:600; padding:0 12px; border-radius:var(--ds-radius-input); }
 #todayFeed .tdy-sec > button[data-action=workflowAction]:not(.wf-msg) { font-size:14px; padding:8px 0 0; }
 /* 기안 미리보기 = A4 한 장(2026-10-09). 여백 10mm 는 print.js printDoc 의 @page margin 과 한 쌍 — 글줄이 인쇄와 같은 폭(190mm)에서 꺾여야
    쪽 경계(print.js markPageBreaks)가 맞는다. 종이(area)에 거는 스타일이라 innerHTML(상신·인쇄되는 문서)에는 안 들어간다. */

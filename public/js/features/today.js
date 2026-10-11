@@ -1691,6 +1691,8 @@ export function initTodayListeners() {
 export function renderTodayFeed() {
     const feed = document.getElementById('todayFeed');
     if (!feed) return;
+    const openGroups = new Set([...feed.querySelectorAll('details[data-feed-group][open]')].map(el => el.dataset.feedGroup));
+    const focusedGroup = feed.contains(document.activeElement) && document.activeElement?.matches('summary') ? document.activeElement.parentElement.dataset.feedGroup : null;
 
     // 섹션 → 목록 → 상태. 예전엔 흰 패널 안에 흰 카드가 최대 10장이었다(카드 안의 카드).
     // 무엇이 급한지는 상자 테두리가 아니라 점 색과 오른쪽 상태 글자가 말한다. (디자인 검토 19·25번)
@@ -1716,7 +1718,7 @@ export function renderTodayFeed() {
     // ★잘라낸 나머지는 반드시 길을 남긴다. 섹션 제목의 건수와 보이는 줄 수가 어긋나면
     //   "4건이라더니 2줄뿐"인 화면이 된다 — 소장은 나머지가 어디 갔는지 알 수 없다.
     const moreLink = (total, shown, tab) => total > shown
-        ? html`<div class="tdy-more" data-action="changeTab" data-tab="${tab}">나머지 ${total - shown}건 더 보기 ›</div>`
+        ? html`<button type="button" class="tdy-more" data-action="changeTab" data-tab="${tab}">나머지 ${total - shown}건 더 보기 ›</button>`
         : '';
 
 
@@ -1751,9 +1753,9 @@ export function renderTodayFeed() {
     if ((state.todayEvents || []).length) {
         const rows = state.todayEvents.slice(0, 2).map(e => {
             count++;
-            return html`<div class="tdy-r" data-action="changeTab" data-tab="tab1">
+            return html`<button type="button" class="tdy-r" data-action="changeTab" data-tab="tab1">
                 <span class="tdy-r-t">${e.text}</span>${GO}
-            </div>`;
+            </button>`;
         });
         secs.push(sec('일정', '오늘 일정', state.todayEvents.length, rows,
                       moreLink(state.todayEvents.length, 2, 'tab1')));
@@ -1785,7 +1787,7 @@ export function renderTodayFeed() {
     for (const [group, items] of [['overdue', overdue], ['today', todayChecks], ['upcoming', upcomingAll]]) {
         const safetyRows = items.slice(0, 2).map(s => {
             const diff = diffFromToday(s.date); if (diff <= 30) count++;
-            return html`<div class="tdy-r" data-action="workflowAction" data-op="evidence" data-id="${s.id}"><span class="tdy-r-body"><span class="tdy-r-t">${s.name}</span><span class="tdy-r-sub">기한 ${md(s.date)}</span></span><span class="tdy-r-m ${diff <= 7 ? 'urgent' : ''}">${diff < 0 ? '기한 지남' : diff === 0 ? '오늘 마감' : 'D-' + diff}</span>${GO}</div>`;
+            return html`<button type="button" class="tdy-r" data-action="workflowAction" data-op="evidence" data-id="${s.id}"><span class="tdy-r-body"><span class="tdy-r-t">${s.name}</span><span class="tdy-r-sub">기한 ${md(s.date)}</span></span><span class="tdy-r-m ${diff <= 7 ? 'urgent' : ''}">${diff < 0 ? '기한 지남' : diff === 0 ? '오늘 마감' : 'D-' + diff}</span>${GO}</button>`;
         });
         if (safetyRows.length) secs.push(sec('점검', '법정 점검', items.length, safetyRows, moreLink(items.length, safetyRows.length, 'tabSafety'), false, '', group));
     }
@@ -1794,20 +1796,20 @@ export function renderTodayFeed() {
     if (state.todayApprovalCount > 0) {
         count++;
         // 2-30: 소장은 결재하는 쪽이 아니라 올린 쪽이다 — '관리단이 아직 결재 안 한 문서'라고 말한다
-        secs.push(sec('결재', '관리단 결재 기다리는 문서', 0, html`<div class="tdy-r" data-action="changeTab" data-tab="tab6">
+        secs.push(sec('결재', '관리단 결재 기다리는 문서', 0, html`<button type="button" class="tdy-r" data-action="changeTab" data-tab="tab6">
             <span class="tdy-r-t">문서 ${state.todayApprovalCount}건</span>
             <span class="tdy-r-m">전자결재함</span>${GO}
-        </div>`));
+        </button>`));
     }
 
     // 4) 몇 달째 반복되는 건 — 모아보기까지 안 들어가도 눈앞에 오게(관리단 보고·공사 근거).
     //    worklog.refreshRepeatHints가 state에 채운다(순환 import 회피). 오늘 처리할 일이 아니라
     //    참고 자료라 상단 'N건' 배지에는 넣지 않는다 — 매일 같은 게 떠서 배지가 무의미해진다.
     const HINT_AXIS = { ho: '같은 호실', part: '같은 부위', vendor: '같은 업체' };
-    const hintRows = (state.repeatHints || []).slice(0, 1).map(h => html`<div class="tdy-r tdy-r-tap" data-action="openRepeatTimeline" data-q="${h.key}">
+    const hintRows = (state.repeatHints || []).slice(0, 1).map(h => html`<button type="button" class="tdy-r tdy-r-tap" data-action="openRepeatTimeline" data-q="${h.key}">
             <span class="tdy-r-t">${h.kind === 'vendor' && !h.key.endsWith('업체') ? h.key + ' 업체' : h.key}</span>
             <span class="tdy-r-m">${HINT_AXIS[h.kind] || ''} · ${h.months}개월간 ${h.hits}건</span>${GO}
-        </div>`);
+        </button>`);
     // 안내 문구는 '진행 중 민원'에만 남긴다 — 거기만 누르는 순간 상태가 바뀌어서(완료 처리)
     // 모르고 누르면 곤란하다. 나머지 줄은 눌러도 그 화면으로 넘어가는 게 전부라,
     // 줄마다 안내를 달면 회색 글자만 늘어난다(실사용 지적).
@@ -1824,7 +1826,7 @@ export function renderTodayFeed() {
         secs.push(sec('일지', '어제 일지', 0, html`<div class="tdy-r quiet">
             <span class="tdy-r-t">아직 비어 있어요</span>
             <span class="tdy-r-m">"어제 …"라고 적으면 채워져요</span>
-        </div>`));
+        </div>`, '', true));
     }
 
     if (!secs.length) {
@@ -1841,9 +1843,12 @@ export function renderTodayFeed() {
             : ['오늘 업무를 불러오는 중…', ''];
         secs.push(html`<div class="tdy-r quiet"><span class="tdy-r-t">${t}</span>${m ? html`<span class="tdy-r-m">${m}</span>` : ''}</div>`);
     }
-    const groupLabels = { overdue: '기한이 지난 일', today: '오늘 처리·확인할 일', upcoming: '예정된 일', reference: '참고할 기록' };
+    const groupLabels = { overdue: '기한이 지난 일', today: '오늘 확인할 일', upcoming: '예정된 일', reference: '참고할 기록' };
     const grouped = Object.entries(groups).filter(([, rows]) => rows.length);
-    feed.innerHTML = grouped.length ? html`${grouped.map(([group, rows]) => html`<section class="wf-feed-group wf-${group}"><h3>${groupLabels[group]}</h3>${rows}</section>`)}` : html`${secs}`;
+    feed.innerHTML = grouped.length ? html`${grouped.map(([group, rows]) => group === 'upcoming' || group === 'reference'
+        ? html`<details class="wf-feed-group wf-${group}" data-feed-group="${group}" ${openGroups.has(group) ? html.raw('open') : ''}><summary>${groupLabels[group]}</summary>${rows}</details>`
+        : html`<section class="wf-feed-group wf-${group}"><h3>${groupLabels[group]}</h3>${rows}</section>`)}` : html`${secs}`;
+    if (focusedGroup) feed.querySelector(`details[data-feed-group="${CSS.escape(focusedGroup)}"] > summary`)?.focus({ preventScroll: true });
     const failedSources = FEED_SRC.filter(k => state.todayFeedState?.[k] === 'fail');
     if (grouped.length && failedSources.length) feed.insertAdjacentHTML('beforeend', html`<p class="wf-error">일부 업무를 불러오지 못했어요. 표시된 목록은 확인된 범위입니다.</p>`);
 

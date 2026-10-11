@@ -23,6 +23,8 @@ state.recordComplaintTab = state.recordComplaintTab || '진행중';
 state.complaintSubjectType = state.complaintSubjectType || 'tenant';
 
 function setRecordDate(dateStr, opts = {}) {
+    // 날짜 선택도 이전/다음과 같은 갱신 경로를 쓴다. 빈 값·잘못된 날짜는 현재 날짜를 유지한다.
+    if (dateStr && (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !Number.isFinite(Date.parse(dateStr + 'T00:00:00Z')) || new Date(dateStr + 'T00:00:00Z').toISOString().slice(0, 10) !== dateStr)) return;
     state.recordDate = dateStr || todayStr();
     const [y, m, d] = state.recordDate.split('-').map(Number);
     const dt = new Date(y, m - 1, d);
@@ -31,6 +33,8 @@ function setRecordDate(dateStr, opts = {}) {
     const miniEl = document.getElementById('recordJournalDateMini');
     const logDateInput = document.getElementById('logDate');
     const complaintDateInput = document.getElementById('complaintDate');
+    const picker = document.getElementById('recordDatePicker');
+    if (picker) picker.value = state.recordDate;
     if (dateEl) dateEl.textContent = `${y}년 ${m}월 ${d}일`;
     if (wkEl) wkEl.textContent = WEEKDAYS[dt.getDay()];
     if (miniEl) miniEl.textContent = `${m}월 ${d}일`;

@@ -9,21 +9,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
    ============================================ */
 
 :root {
-    /* 확정 팔레트 = 클로드 디자인 9c 토큰표 (쿨톤 기준 · 회백 시안 폐기).
-       한 화면의 유채색은 primary와 danger 둘뿐. */
-    /* ★파랑은 하나다 — #2563eb. 예전엔 세 가지가 돌았다:
-         --primary #3182F6 (주 버튼) / --ds-accent #2563eb (ds 계열 버튼) / --primary-text #2467C9 (링크).
-       "저장"과 "적기"가 서로 다른 파랑으로 보이던 것이 이것이다(실사용 지적).
-       ★합칠 방향은 대비가 정했다. 흰 글자를 얹었을 때
-         #3182F6 = 3.71:1 (WCAG AA 4.5 미달) / #2563eb = 5.17:1 (통과).
-       다수(22곳)는 #3182F6 이었지만 그쪽으로 맞추면 27개 버튼이 전부 기준 미달로 남는다.
-       실사용자가 5060대다 — 눈에 안 보이는 차이로 읽기 힘들어지는 쪽을 고르지 않는다.
-       ★토큰 이름은 그대로 둔다(치환 80곳을 만들지 않으려고). 값만 하나로 모았다. */
-    --primary: #2563eb;        /* 주 버튼·활성 탭 밑줄·사이드바 활성·로고 */
-    --primary-text: #2563eb;   /* 흰 배경 위 링크·강조 숫자 — 값은 --primary 와 같다 */
-    --primary-bg: #EAF2FE;     /* 저장된 줄 배경·민원 칩·오늘 하이라이트 */
-    --primary-light: #EAF2FE;
-    --primary-hover: #1b64da;
+    /* 2026-10-11 사용자 선택: 마스터뷰와 같은 검정·회색. 공통 이름을 유지해 기존 버튼도 통일한다. */
+    --primary: #1B1F27;
+    --primary-text: #1B1F27;
+    --primary-bg: #F1F3F6;
+    --primary-light: #F1F3F6;
+    --primary-hover: #343B47;
     --bg: #F7F8FA;
     --surface: #FFFFFF;
     --text-main: #1B1F27;      /* ink */
@@ -62,20 +53,20 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     --ds-surface-hov:  #f9fafb;
     --ds-border:       rgba(0,0,0,0.08);
     --ds-divider:      rgba(0,0,0,0.05);
-    --ds-accent:       #2563eb;
-    --ds-accent-soft:  rgba(37,99,235,0.08);
-    --ds-text:         #0f172a;
+    --ds-accent:       var(--primary);
+    --ds-accent-soft:  var(--primary-bg);
+    --ds-text:         var(--text-main);
     /* ★보조 회색은 앱 전체가 한 값이다(2026-08-22) — 예전엔 #6A7180(중성)과 #64748b(슬레이트)
        두 벌이 화면마다 섞여, 같은 '회색'인데 어떤 화면에서는 푸르게 보였다.
        --text-sub / --text-muted 와 같은 값으로 접었다. 이름 넷은 호출부 82곳을 안 건드리려고 남긴다. */
     --ds-text-sub:     #626976;
     --ds-text-muted:   #626976;
-    --ds-urgent:       #dc2626;
+    --ds-urgent:       var(--danger);
     --ds-urgent-soft:  rgba(220,38,38,0.07);
     --ds-chip:         #f1f3f7;
     --ds-chip-text:    #626976;
     --ds-radius-card:  10px;
-    --ds-radius-input: 7px;
+    --ds-radius-input: 6px;
     --ds-radius-pill:  5px;
     --ds-radius-lg:    12px;   /* 카드·패널 — 12~16px 로 흩어져 있던 자리(2026-08-19).
                                   14 → 12 (2026-08-20): 업무 시스템에 14는 살짝 장난감 같다는
@@ -728,7 +719,9 @@ html[data-fontsize="xlarge"] #tabMaint .maint-drawer { height: calc(100vh / 1.25
     color: white;
     border: none;
     padding: 10px 18px;
-    border-radius: var(--ds-radius-card);
+    border-radius: var(--ds-radius-input);
+    min-height: 44px;
+    font-family: inherit;
     font-weight: 600;
     font-size: 15px;
     cursor: pointer;
@@ -2766,15 +2759,15 @@ textarea { resize: vertical; line-height: 1.6; }
 }
 #tabMaint .maint-table-head {
     display: grid;
-    grid-template-columns: 110px 1fr 140px 120px;
+    grid-template-columns: 90px minmax(0, 1fr) 130px 150px 96px;
     gap: 16px;
     padding: 14px 20px;
     border-bottom: 1px solid var(--ds-divider);
     /* 표 머리가 데이터 행과 구분이 안 된다는 지적(디자인 검토 P2) —
        12px/500 회색이라 그냥 한 줄 더로 읽혔다. 13px/800 으로 무게를 준다. */
-    font-size: 13px;
+    font-size: 14px;
     color: var(--ds-text-sub);
-    font-weight: 800;
+    font-weight: 600;
     background: var(--ds-bg);
 }
 #tabMaint .maint-record-list {
@@ -2792,24 +2785,26 @@ textarea { resize: vertical; line-height: 1.6; }
 #tabMaint .maint-record-item:last-child { border-bottom: none !important; }
 #tabMaint .maint-record-row {
     display: grid !important;
-    grid-template-columns: 110px 1fr 140px 120px;
+    grid-template-columns: 90px minmax(0, 1fr) 130px 150px 96px;
     gap: 16px;
     align-items: center;
     padding: 14px 20px !important;
 }
 #tabMaint .maint-row-date {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--ds-text-muted);
 }
 #tabMaint .maint-row-info { min-width: 0; }
 #tabMaint .maint-row-name {
     font-size: 16px;
-    font-weight: 500;
+    font-weight: 600;
     color: var(--ds-text);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    border: 0; background: transparent; padding: 0; text-align: left;
+    font-family: inherit; width: 100%; min-height: 44px; cursor: pointer;
+    white-space: normal; word-break: keep-all; overflow-wrap: anywhere;
 }
 #tabMaint .maint-row-company {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--ds-text-muted);
     margin-top: 2px;
 }
@@ -2826,28 +2821,28 @@ textarea { resize: vertical; line-height: 1.6; }
     gap: 6px;
 }
 #tabMaint .maint-row-cat-chip {
-    font-size: 12px;
+    font-size: 14px;
     padding: 4px 10px;
     border-radius: var(--ds-radius-pill);
     background: var(--ds-chip);
     color: var(--ds-chip-text);
-    font-weight: 500;
+    font-weight: 400;
+    white-space: nowrap;
 }
 #tabMaint .maint-row-actions {
     display: flex;
     gap: 6px;
     margin-left: auto;
-    opacity: 0;
-    transition: opacity .12s;
+    opacity: 1;
 }
 #tabMaint .maint-record-row:hover .maint-row-actions { opacity: 1; }
 #tabMaint .maint-row-act-btn {
-    width: 26px; height: 26px;
+    width: 44px; height: 44px;
     border-radius: var(--ds-radius-input);
     border: 1px solid var(--ds-border);
     background: var(--ds-surface);
     color: var(--ds-text-sub);
-    font-size: 12px;
+    font-size: 14px;
     cursor: pointer;
     font-family: inherit;
 }
@@ -2910,7 +2905,7 @@ textarea { resize: vertical; line-height: 1.6; }
     gap: 14px;
 }
 .record-date-nav {
-    width: 36px; height: 36px;
+    width: 44px; height: 44px; flex-shrink: 0;
     border-radius: var(--ds-radius-input);
     border: 1px solid var(--ds-border);
     background: var(--ds-bg);
@@ -2921,21 +2916,38 @@ textarea { resize: vertical; line-height: 1.6; }
 }
 .record-date-nav:hover { border-color: var(--ds-accent); color: var(--ds-accent); }
 .record-date-main { flex: 1; display: flex; align-items: center; gap: 10px; }
+.record-date-picker { display: flex; flex-direction: column; gap: 4px; color: var(--text-sub); font-size: 14px; }
+.record-date-picker input { height: 44px; max-width: 100%; border: 1px solid var(--line-input); border-radius: var(--ds-radius-input); background: var(--surface); color: var(--text-main); padding: 0 10px; font: inherit; font-size: 16px; }
+.record-date-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .record-date-title { font-size: 20px; font-weight: 700; color: var(--ds-text); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .record-date-weekday { font-size: 14px; font-weight: 500; color: var(--ds-text-sub); }
-.record-date-sub { font-size: 13px; color: var(--ds-text-muted); margin-top: 2px; }
+.record-date-sub { font-size: 14px; color: var(--ds-text-muted); margin-top: 2px; }
 .record-today-btn {
+    min-height: 44px;
     padding: 9px 14px;
     border-radius: var(--ds-radius-input);
     border: 1px solid var(--ds-border);
     background: var(--ds-bg);
-    font-size: 13px;
+    font-size: 14px;
     color: var(--ds-text-sub);
     cursor: pointer;
     font-family: inherit;
     transition: border-color .12s, color .12s;
 }
 .record-today-btn:hover { border-color: var(--ds-accent); color: var(--ds-accent); }
+.maint-auto-label { display:inline-block; margin-left:6px; padding:2px 6px; border-radius:4px; background:var(--chip-neutral); color:var(--text-sub); font-size:14px; font-weight:600; }
+.maint-auto-note { margin-top:10px; padding:12px; border-radius:6px; background:var(--chip-neutral); color:var(--text-sub); font-size:14px; line-height:1.6; }
+:is(#tabToday, #tab2, #tabMaint, #tabSafety) :is(button, input, select, textarea, summary):focus-visible { outline:2px solid var(--text-main); outline-offset:3px; }
+:is(.record-btn-ghost, .record-btn-primary, .record-attach-btn, .record-complaint-tab, .record-subj-btn) { min-height:44px; font-size:14px; border-radius:var(--ds-radius-input); }
+.tdy-hd-link { border:0; background:transparent; font-family:inherit; min-height:44px; font-size:14px; cursor:pointer; color:var(--text-main); }
+@media (max-width: 1100px) and (min-width: 701px) {
+    #tabMaint .maint-table-head, #tabMaint .maint-record-row { grid-template-columns:70px minmax(0, 1fr) 110px 150px 96px; gap:8px; padding-left:12px !important; padding-right:12px !important; }
+}
+@media (max-width: 420px) {
+    #tab2 .record-dateheader { grid-template-columns:minmax(0, 1fr) !important; }
+    #tab2 .record-date-picker input { width:100%; }
+    #tab2 .record-date-actions { justify-self:end; }
+}
 
 .record-layout {
     display: grid;
@@ -3190,7 +3202,7 @@ textarea { resize: vertical; line-height: 1.6; }
     border: 1px solid var(--ds-border);
     background: var(--ds-surface);
     color: var(--ds-text-sub);
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
     font-family: inherit;
     display: flex;
@@ -3368,8 +3380,12 @@ textarea { resize: vertical; line-height: 1.6; }
     #tabMaint .maint-stats { grid-template-columns: 1fr 1fr; }
     #tabMaint .maint-new-btn-v2 { align-self: stretch; }
     #tabMaint #maintRecordPane { overflow-x: auto; }
-    #tabMaint .maint-table-head,
-    #tabMaint .maint-record-row { min-width: 560px; } /* 고정칼럼 418px + 작업명 1fr 최소 확보. ponytail: 가로스크롤 표. 상한=좁은폰 스와이프 불편, 업그레이드=행별 카드 스택 */
+    #tabMaint .maint-table-head { display: none; }
+    #tabMaint .maint-record-row { min-width: 0; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 16px !important; }
+    #tabMaint .maint-row-info { grid-column: 1 / -1; grid-row: 2; }
+    #tabMaint .maint-row-amount { grid-column: 2; grid-row: 1; }
+    #tabMaint .maint-row-cat { grid-column: 1; grid-row: 3; }
+    #tabMaint .maint-row-actions { grid-column: 2; grid-row: 3; }
 
     /* 모아보기: 업무기록/민원사항 2단 → 1단 (인라인 style 이기려 !important) */
     .moa-2pane { grid-template-columns: 1fr !important; }
@@ -3394,13 +3410,14 @@ textarea { resize: vertical; line-height: 1.6; }
         padding: 8px 12px;
         gap: 6px;
     }
-    /* 방향키·오늘 버튼 축소 */
-    #tab2 .record-date-nav { width: 30px; height: 30px; min-width: 30px; }
-    #tab2 .record-date-nav svg { width: 14px; height: 14px; }
-    #tab2 .record-today-btn { height: 30px; padding: 0 10px; font-size: 12px; display: flex; align-items: center; }
+    #tab2 .record-dateheader { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 8px; }
+    #tab2 .record-date-main { grid-column: 1 / -1; grid-row: 1; }
+    #tab2 .record-date-picker { min-width: 0; }
+    #tab2 .record-date-nav { width: 44px; height: 44px; min-width: 44px; }
+    #tab2 .record-today-btn { min-height: 44px; padding: 0 10px; font-size: 14px; display: flex; align-items: center; }
     /* "업무일지 0건 · 민원 0건" 요약은 모바일에서 불필요 */
     #tab2 .record-date-sub { display: none; }
-    #tab2 .record-date-title { font-size: 15px; flex-wrap: nowrap; }
+    #tab2 .record-date-title { font-size: 18px; flex-wrap: wrap; }
     #tab2 #recordDateLabel, #tab2 .record-date-weekday { white-space: nowrap; }
     #tab2 .record-today-btn { white-space: nowrap; padding: 9px 10px; }
     /* 하단 액션 버튼(사진/파일·임시저장·저장) 글자 세로 깨짐 방지 */
@@ -3763,7 +3780,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     flex-shrink: 0;
 }
 .today-panel-hd span { font-size: 13px; font-weight: 600; color: var(--ds-text-sub); margin-left: auto; }
-.today-panel-hd .today-count { color: var(--ds-accent); font-size: 15px; font-weight: 800; margin-left: 0; }
+.today-panel-hd .today-count { color: var(--ds-accent); font-size: 15px; font-weight: 700; margin-left: 0; }
 
 /* ── 기록: 챗 ── */
 .today-chat {
@@ -4052,7 +4069,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .sb6-fs { display: flex; align-items: center; gap: 6px; }
 .sb6-fs-label { font-size: 13px; color: var(--text-muted); margin-right: 2px; }
 .sb6-user { display: flex; align-items: center; gap: 8px; }
-.sb6-user-av { width: 30px; height: 30px; border-radius: 999px; background: #E7EEFD; color: #2563EB; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.sb6-user-av { width: 30px; height: 30px; border-radius: 999px; background: var(--chip-neutral); color: var(--text-main); font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .sb6-user-role { font-size: 14px; font-weight: 600; color: #3D3B36; }
 .sb6-logout { margin-left: auto; background: none; border: none; font-size: 13px; color: var(--text-muted); cursor: pointer; }
 /* 비밀번호 변경 — 사이드바 폭이 200px라 사용자 행에 나란히 두면 라벨이 찌그러진다(별도 줄) */
@@ -4204,39 +4221,47 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* 8f 법정 점검 카드 — 흰 카드 + 임박 건만 좌측 빨강(사람이 기다리는 일) */
 /* 법정 점검 — 카드 4장이 아니라 목록 하나. 같은 속성을 가진 일정이라 행이 맞다.
    ★정보는 네 조각(이름·날짜·남은 일수·조치)뿐인데 카드가 높이 120px을 먹고 있었다. */
-.insp-add-hd { font-size: 15px; font-weight: 800; color: var(--text-main); margin-bottom: 10px; }
+.insp-add-hd { font-size: 16px; font-weight: 700; color: var(--text-main); margin-bottom: 10px; }
 .insp-list { border-top: 1px solid var(--border); }
 .insp-row {
-    display: grid; grid-template-columns: 1fr auto 78px auto;
-    gap: 18px; align-items: center;
-    padding: 14px 4px; border-bottom: 1px solid var(--border);
+    display: grid; grid-template-columns: minmax(0, 1fr) 90px 78px 128px;
+    gap: 16px; align-items: start;
+    padding: 16px; border-bottom: 1px solid var(--border); background: var(--surface);
 }
 .insp-row:hover { background: var(--bg); }
-.insp-name { font-size: 16px; font-weight: 700; color: var(--text-main); }
-.insp-date { font-size: 14px; color: var(--text-sub); white-space: nowrap; }
+.insp-name { font-size: 16px; font-weight: 600; color: var(--text-main); padding-top: 10px; word-break: keep-all; overflow-wrap: anywhere; }
+.insp-date { font-size: 14px; color: var(--text-sub); white-space: nowrap; padding-top: 10px; }
 /* 색은 '경고'에만. '주의'는 굵기가 말한다 — 색 세 단계는 의미를 외우게 만든다 */
-.insp-dday { font-size: 14px; font-weight: 700; color: var(--text-sub); text-align: right; white-space: nowrap; }
-.insp-dday.soon { color: var(--text-main); font-weight: 800; }
-.insp-dday.over { color: var(--danger); font-weight: 800; }
+.insp-dday { font-size: 14px; font-weight: 600; color: var(--text-sub); text-align: right; white-space: nowrap; padding-top: 10px; }
+.insp-dday.soon { color: var(--text-main); font-weight: 700; }
+.insp-dday.over { color: var(--danger); font-weight: 700; }
 .insp-row.done .insp-name, .insp-row.done .insp-date, .insp-row.done .insp-dday { color: var(--text-muted); font-weight: 600; }
-.insp-acts { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.insp-acts { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
 /* 실제로 누르는 건 '완료' 하나 — 그것만 버튼, 나머지는 글자 */
 .insp-done-btn {
-    background: #fff; border: 1px solid var(--line-input); border-radius: var(--ds-radius-input);
-    font-family: inherit; font-size: 13px; font-weight: 700; color: var(--text-main);
-    height: 32px; padding: 0 14px; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--line-input); border-radius: var(--ds-radius-input);
+    font-family: inherit; font-size: 14px; font-weight: 600; color: var(--text-main);
+    height: 44px; padding: 0 14px; cursor: pointer;
 }
 .insp-done-btn:hover { background: var(--bg); border-color: var(--text-sub); }
 .insp-txt {
-    background: none; border: none; font-family: inherit; font-size: 13px; font-weight: 600;
-    color: var(--text-sub); cursor: pointer; padding: 2px;
+    background: none; border: none; font-family: inherit; font-size: 14px; font-weight: 600;
+    color: var(--text-sub); cursor: pointer; padding: 10px; min-height: 44px; min-width: 44px;
 }
+.insp-more > summary { min-height:44px; min-width:54px; padding:12px 6px; font-size:14px; cursor:pointer; color:var(--text-sub); }
+.insp-more-actions { display:flex; flex-direction:column; }
+.insp-completed > summary { min-height:44px; padding:16px; font-size:16px; font-weight:600; cursor:pointer; }
+.insp-empty { padding:24px 16px; color:var(--text-sub); font-size:16px; }
 .insp-txt:hover { color: var(--text-main); text-decoration: underline; }
 .insp-txt.del:hover { color: var(--danger); }
 /* 좁은 화면에서는 한 줄에 못 들어간다 — 이름/날짜 위, 조치 아래 */
 @media (max-width: 700px) {
-    .insp-row { grid-template-columns: 1fr auto; gap: 6px 12px; }
-    .insp-acts { grid-column: 1 / -1; margin-top: 6px; }
+    .insp-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+    .insp-name { grid-column:1 / -1; padding:0; }
+    .insp-date { grid-column:1; padding:0; }
+    .insp-dday { grid-column:2; padding:0; }
+    .insp-acts { grid-column: 1 / -1; margin-top: 0; justify-content:flex-end; }
+    .insp-more-actions { flex-direction:row; flex-wrap:wrap; }
 }
 
 /* 8f 달력 범례 */
@@ -4663,7 +4688,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .nav-fold .nav-label { font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--ds-text-sub, #64748B); }
 
 /* 알림 패널 헤더의 현황판 진입로 */
-.today-panel-hd .tdy-hd-link { color: var(--ds-accent); cursor: pointer; font-weight: 700; }
+.today-panel-hd .tdy-hd-link { color: var(--ds-accent); cursor: pointer; font-weight: 600; margin-left:auto; }
 .today-panel-hd .tdy-hd-link:hover { text-decoration: underline; }
 
 /* ============================================
