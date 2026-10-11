@@ -5,17 +5,25 @@ import { runInNewContext } from 'node:vm';
 import { classifySummary, isLogDay } from '../public/js/features/hqJudge.js';
 import { approvalStatus } from '../public/js/features/approvalStatus.js';
 import { demoSites, demoSiteData, DEMO_ORG, todayISO } from '../public/js/features/hq-demo.js';
+import { numToKorean } from '../public/js/utils/text.js';
+import { formatNumber } from '../public/js/utils/date.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const events = {};
 const root = { innerHTML: '', dataset: {}, addEventListener: (type, fn) => { events[type] = fn; } };
-const drawer = { innerHTML: '', addEventListener() {}, showModal() { this.open = true; }, close() { this.open = false; } };
+const drawer = { innerHTML: '', addEventListener() {}, querySelector() { return null; }, showModal() { this.open = true; }, close() { this.open = false; } };
 const state = {};
 let fetchSite = async () => demoSiteData('demo-0');
-const ctx = { state, classifySummary, isLogDay, approvalStatus, demoSites, demoSiteData, DEMO_ORG, demoToday: todayISO, console,
+const ctx = { state, classifySummary, isLogDay, approvalStatus, demoSites, demoSiteData, DEMO_ORG, demoToday: todayISO, console, numToKorean, formatNumber,
     document: { getElementById: id => id === 'hqView' ? root : drawer },
     fetchHqSites: async () => { throw new Error('test error'); }, fetchHqSiteData: (...args) => fetchSite(...args) };
 runInNewContext(read('../public/js/utils/dom.js').split('const TAB_LABELS')[0], ctx);
+// 실제 공유 생성기를 실행한다. 프레임 내부 DOM·키보드·맞춤은 check-hq-demo-documents의 브라우저 검사가 맡는다.
+for (const [file, begin, end] of [['docs.js', 'export function buildOfficialDocHtml', 'async function uploadDocImages'], ['expenses.js', 'export function buildExpenseDocHtml', 'async function updateApprovedExp']]) {
+    const s = read('../public/js/features/' + file);
+    assert.ok(s.indexOf(begin) >= 0 && s.indexOf(end) > s.indexOf(begin), '양식 함수 범위');
+    runInNewContext(s.slice(s.indexOf(begin), s.indexOf(end)).replace(/^export /gm, ''), ctx);
+}
 let source = read('../public/js/features/hq.js').replace(/^import .*;\r?$/gm, '').replace(/^export /gm, '');
 if (process.argv.includes('--mutation-race')) source = source.replaceAll('if (ticket !== request) return;', '');
 if (process.argv.includes('--mutation-priority')) source = source.replace(/const attention = sites\.filter[\s\S]*?\.slice\(0, 5\);/, "const attention = filteredSites().filter(s => judge(s).level !== '정상').slice(0, 5);");
@@ -58,7 +66,7 @@ ctx.closeHqRecord(); assert.equal(drawer.open, false);
 nav('complaint'); assert.ok(markup().includes('불러온 민원'));
 action('status', 'done'); assert.ok(!ctx.filteredRecords().some(r => r.status !== '완료'));
 nav('approval'); ctx.openHqRecord({ dataset: { id: state.hqCurrent.approvals[0].id } });
-assert.ok(String(drawer.innerHTML).includes('1,320,000원') && String(drawer.innerHTML).includes('현재 결재 상태'));
+assert.ok(String(drawer.innerHTML).includes('hqm-document-frame') && String(drawer.innerHTML).includes('￦1,320,000') && String(drawer.innerHTML).includes('현재 결재 상태'));
 assert.ok(!String(drawer.innerHTML).includes('data-action="updateApprovalStatus"'));
 state.hqCurrent.approvals[0].body.purpose = '<img src=x onerror=alert(1)>';
 ctx.openHqRecord({ dataset: { id: state.hqCurrent.approvals[0].id } });
