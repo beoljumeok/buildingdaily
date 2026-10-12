@@ -51,6 +51,18 @@ const results = [];
                 assert.equal(number.size,'14px');assert.equal(number.weight,'600');
             }
             assert.deepEqual(await p.locator('.hqm-comparison td:first-child .hqm-link').first().evaluate(e=>[getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight]),['16px','700']);
+            // 왼쪽 정렬 열: 제목 글자 시작 = 첫 줄 칸 글자 시작(숨긴 ↕ 가 제목을 밀어내면 빨강 · 2026-10-13)
+            if(width>760){
+                const lefts=await p.locator('.hqm-comparison thead th:not(.hqm-number)').evaluateAll(ths=>ths.map(th=>{
+                    const start=el=>{const r=document.createRange();const t=[...el.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());r.selectNodeContents(t||el);return r.getBoundingClientRect().left;};
+                    const cell=th.closest('table').tBodies[0].rows[0].cells[th.cellIndex];
+                    return {col:th.cellIndex,delta:start(th.querySelector('.hqm-sort'))-start(cell.querySelector('button')||cell)};
+                }));
+                assert(lefts.length>=2,'left-aligned headers must be measured');
+                const head=await p.locator('.hqm-comparison thead th').first().evaluate(e=>({h:e.getBoundingClientRect().height,w:getComputedStyle(e.querySelector('.hqm-sort')).fontWeight}));
+                assert(head.h<=46&&head.w==='700',`header row compact and bold at ${width}: ${JSON.stringify(head)}`);
+                for(const l of lefts)assert(Math.abs(l.delta)<1,`left header/cell alignment at ${width} col ${l.col}: ${l.delta}px`);
+            }
             results.push(geometry);
             if(shots&&[1440,390].includes(width))await p.screenshot({path:path.join(shots,`masterview-final-${width}.png`)});
         }
@@ -63,9 +75,16 @@ const results = [];
         await p.locator('[data-hq-field="sort"]').selectOption('name');
         const queue=await p.locator('.hqm-priority-row strong').allTextContents();
         assert(queue.includes('예시빌딩'),'urgent site must survive a name sort');
+        // 2026-10-13 걷어낸 군더더기 — 다시 생기면 빨강(반복 캡션·면책 문구·0곳·눌리지 않는 쪽 넘김·↕ 다섯 개·검정 선택)
+        assert(!/최근 집계 기준|전체 현장 기준|단정하지 않습니다|확인 필요 0곳/.test(await p.locator('.hqm-content').innerText()),'filler captions stay removed');
+        assert.equal(await p.locator('.hqm-comparison .hqm-remarks small').count(),0,'fresh rows carry no 집계 stamp');
+        assert.equal(await p.locator('.hqm-comparison .hqm-pagination button').count(),0,'a single page draws no page buttons');
+        assert.equal(await p.locator('.hqm-comparison th[aria-sort="none"] .hqm-sort span').first().evaluate(e=>getComputedStyle(e).opacity),'0','inactive sort arrows are hidden');
+        assert.equal(await p.locator('.hqm-sidebar [aria-current="page"]').evaluate(e=>getComputedStyle(e).color),'rgb(37, 99, 235)','selected menu uses the shared blue accent');
         await p.locator('.hqm-comparison [data-apt-id="demo-0"]').first().click();
         await p.locator('.hqm-record-link').first().click();
         assert(await p.locator('#hqmDrawer').evaluate(e=>e.open));
+        assert.equal(await p.locator('#hqmDrawer').evaluate(e=>getComputedStyle(e).animationName),'hqm-drawer-in','drawer slides in');
         assert((await p.locator('#hqmDrawer').boundingBox()).width>800,'long records need a wider reading surface');
         if(shots)await p.screenshot({path:path.join(shots,'masterview-final-detail.png')});
         await p.keyboard.press('Escape');
@@ -73,6 +92,7 @@ const results = [];
         assert(await p.locator('.hqm-record-link').first().evaluate(e=>e===document.activeElement),'closing restores record focus');
         for(const tab of ['log','complaint','approval']){
             await p.locator(`.hqm-record-tabs [data-hqtab="${tab}"]`).click();
+            if(tab==='complaint')assert(await p.locator('.hqm-record-table tbody tr').evaluateAll(rows=>rows.length>0&&rows.every(tr=>{const t=tr.querySelector('.hqm-record-link')?.textContent.trim(),pv=tr.querySelector('.hqm-preview')?.textContent.trim();return !pv||!t||!pv.startsWith(t);})),'complaint preview must not repeat its title');
             await p.setViewportSize({width:320,height:900});
             assert(await p.locator('#hqView').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
             const table=p.locator('.hqm-record-table');
@@ -83,12 +103,19 @@ const results = [];
             await p.keyboard.press('Escape');
             assert(!(await p.locator('.hqm-workarea').evaluate(e=>e.inert)));
             assert(await p.locator('.hqm-menu-table').evaluate(e=>e.scrollWidth<=e.clientWidth+1),`mobile ${tab} summary`);
+            assert(await p.locator('.hqm-menu-table').evaluate(e=>!!e.closest('.hqm-panel')),`${tab} menu table sits in a panel`);
             await p.locator('.hqm-menu-table [data-apt-id="demo-0"]').first().click();
             await p.setViewportSize({width:1440,height:900});
         }
         await p.emulateMedia({reducedMotion:'reduce'});
         await p.locator('.hqm-sidebar [data-hqtab="overview"]').click();
         assert.equal(await p.locator('.hqm-content').evaluate(e=>getComputedStyle(e).animationName),'none');
+        await p.locator('.hqm-comparison [data-apt-id="demo-0"]').first().click();
+        await p.locator('.hqm-record-link').first().click();
+        assert.equal(await p.locator('#hqmDrawer').evaluate(e=>getComputedStyle(e).animationName),'none','drawer slide respects reduced motion');
+        await p.keyboard.press('Escape');
+        await p.locator('.hqm-quiet[data-action="closeHqSite"]').click();
+        await p.locator('.hqm-sidebar [data-hqtab="overview"]').click();
         // API-date injection tests real DOM labels/metrics/queue without changing the system clock.
         for(const day of ['2026-10-10','2026-10-11','2026-10-12']){
             await p.evaluate(async day=>{

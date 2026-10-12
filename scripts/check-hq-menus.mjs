@@ -113,7 +113,8 @@ for (const day of ['2026-10-10', '2026-10-11']) {
     assert.match(markup(), /오늘 일지 미작성<\/span><strong>0<small>곳/);
     assert.match(markup(), /토·일은 작성 대상 아님/);
     assert(!markup().includes('미작성 1곳'), 'progress must share weekend policy');
-    assert(markup().includes('확인 필요 0곳') && !/확인 필요 [1-9]/.test(markup()), 'weekend stale summaries must not be counted as 확인 필요');
+    // 0곳은 아예 안 쓴다(2026-10-13) — 그래서 '확인 필요 N곳' 꼴이 하나도 없어야 한다
+    assert(!/확인 필요 \d+곳|\d+곳 확인 필요/.test(markup()), 'weekend stale summaries must not be counted as 확인 필요');
     assert.equal(runInNewContext('judge(state.hqSites[0]).level', ctx), '정상', 'Friday record must not create a weekend priority alert');
 }
 state.hqToday = '2026-10-12';

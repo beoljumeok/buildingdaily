@@ -213,9 +213,10 @@ function filteredRecords() {
 function pager(total) {
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     page = Math.max(1, Math.min(page, pages));
+    // 한 쪽뿐이면 쪽 넘김 단추는 그리지 않는다(눌리지 않는 ‹ 1/1 › 는 빈 장식이다). 건수 줄은 남긴다.
     return html`<div class="hqm-pagination"><span>${total ? (page - 1) * PAGE_SIZE + 1 : 0}–${Math.min(page * PAGE_SIZE, total)} / ${total}${state.hqCurrent ? '건' : '곳'}</span>
-        <div><button type="button" class="hqm-icon-btn" title="이전 페이지" aria-label="이전 페이지" data-action="hqControl" data-field="page" data-value="-1" ${html.raw(page === 1 ? 'disabled' : '')}>${icon('left')}</button>
-        <span>${page} / ${pages}</span><button type="button" class="hqm-icon-btn" title="다음 페이지" aria-label="다음 페이지" data-action="hqControl" data-field="page" data-value="1" ${html.raw(page === pages ? 'disabled' : '')}>${icon('right')}</button></div></div>`;
+        ${pages > 1 ? html`<div><button type="button" class="hqm-icon-btn" title="이전 페이지" aria-label="이전 페이지" data-action="hqControl" data-field="page" data-value="-1" ${html.raw(page === 1 ? 'disabled' : '')}>${icon('left')}</button>
+        <span>${page} / ${pages}</span><button type="button" class="hqm-icon-btn" title="다음 페이지" aria-label="다음 페이지" data-action="hqControl" data-field="page" data-value="1" ${html.raw(page === pages ? 'disabled' : '')}>${icon('right')}</button></div>` : ''}</div>`;
 }
 function siteButton(s, label, tab = '') {
     return html`<button type="button" class="hqm-link" data-action="openHqSite" data-apt-id="${s.aptId}" data-hqtab="${tab}">${label}</button>`;
@@ -233,7 +234,7 @@ function siteTable() {
             <div class="hqm-site-columns"><div><span>오늘 일지</span>${siteButton(s, logLabel(s), 'log')}<small>최근 ${shortDate(s.lastLogDate)}</small></div>
             <div><span>미해결 민원</span>${siteButton(s, count(s, 'openComplaints'), 'complaint')}</div><div><span>대기 결재</span>${siteButton(s, count(s, 'approvalPending'), 'approval')}</div></div><p class="hqm-muted">${remarks}</p></section>`;
         return html`<tr><td>${siteButton(s, s.name)}<small>${s.type}</small></td><td data-label="오늘 일지">${siteButton(s, logLabel(s), 'log')}<small>${s.lastLogDate ? '최근 ' + shortDate(s.lastLogDate) : '기록 없음'}</small></td>
-            <td class="hqm-number" data-label="미해결 민원">${siteButton(s, count(s, 'openComplaints'), 'complaint')}</td><td class="hqm-number" data-label="대기 결재">${siteButton(s, count(s, 'approvalPending'), 'approval')}</td><td class="hqm-remarks" data-label="확인 사항">${remarks}<small>${updated}</small></td></tr>`;
+            <td class="hqm-number" data-label="미해결 민원">${siteButton(s, count(s, 'openComplaints'), 'complaint')}</td><td class="hqm-number" data-label="대기 결재">${siteButton(s, count(s, 'approvalPending'), 'approval')}</td><td class="hqm-remarks${j.level === '정상' && fresh(s) ? ' hqm-calm' : ''}" data-label="확인 사항">${remarks}${fresh(s) ? '' : html`<small>${updated}</small>`}</td></tr>`;
     });
     return html`${controls}${layout === 'list' ? html`${rows}` : html`<div class="hqm-table-wrap"><table class="hqm-site-table"><caption>현장별 업무일지, 민원, 결재 집계</caption>
         <thead><tr>${sortHeader('현장', 'name')}${sortHeader('오늘 일지', 'log')}${sortHeader('미해결 민원', 'complaints', true)}${sortHeader('대기 결재', 'approvals', true)}${sortHeader('확인 사항 · 집계 기준', 'priority')}</tr></thead><tbody>${rows}</tbody></table></div>`}${pagination}`;
@@ -309,31 +310,40 @@ function menuTable() {
         <select data-hq-field="sort" aria-label="현장 정렬">${options([...Object.entries(m.sorts), ['name', ['현장명순']], ['updated', ['최근 집계순']]].map(([key, [label]]) => [key, label + (menuSort[view] === key && sortDirection[view] === -1 ? ' · 역순' : '')]), menuSort[view])}</select></div></div>
         <div class="hqm-filters"><div class="hqm-status-tabs">${[['all', '전체'], ...Object.entries(m.filters).map(([k, [label]]) => [k, label])].map(([value, label]) =>
             html`<button type="button" data-action="hqControl" data-field="siteFilter" data-value="${value}" aria-pressed="${siteFilter === value}">${label}</button>`)}</div></div>`;
-    if (!shown.length) return html`${head}${empty(state.hqSites.length ? '조건에 맞는 현장이 없습니다.' : '연결된 현장이 없습니다.')}`;
+    // 종합 현황의 비교표처럼 흰 패널 안에 둔다(메뉴마다 표가 회색 바닥에 그냥 놓여 있었다 · 2026-10-13)
+    if (!shown.length) return html`<section class="hqm-panel">${head}${empty(state.hqSites.length ? '조건에 맞는 현장이 없습니다.' : '연결된 현장이 없습니다.')}</section>`;
     const rows = shown.map(s => html`<tr><td><button type="button" class="hqm-link" ${html.raw(go(s))}>${s.name}</button><small>${s.type}</small></td>
-        ${m.cells(s).map((text, i) => html`<td class="hqm-number" data-label="${m.cols[i]}"><button type="button" class="hqm-link" ${html.raw(go(s))}>${text}</button></td>`)}<td class="hqm-remarks" data-label="집계 기준">${basis(s)}</td></tr>`);
-    return html`${head}<div class="hqm-table-wrap"><table class="hqm-site-table hqm-menu-table"><caption>현장별 ${LABELS[view]} 집계</caption>
-        <thead><tr>${sortHeader('현장', 'name')}${m.cols.map((c, i) => sortHeader(c, m.keys[i], true))}${sortHeader('집계 기준', 'updated')}</tr></thead><tbody>${rows}</tbody></table></div>${pagination}
-        <p class="hqm-muted">오늘 갱신되지 않은 집계의 0건은 '확인 필요'로 표시합니다. 현장을 누르면 그 현장의 ${LABELS[view]} 목록으로 갑니다.</p>`;
+        ${m.cells(s).map((text, i) => html`<td class="hqm-number" data-label="${m.cols[i]}"><button type="button" class="hqm-link" ${html.raw(go(s))}>${text}</button></td>`)}<td class="hqm-remarks${fresh(s) ? ' hqm-muted' : ''}" data-label="집계 기준">${basis(s)}</td></tr>`);
+    return html`<section class="hqm-panel">${head}<div class="hqm-table-wrap"><table class="hqm-site-table hqm-menu-table"><caption>현장별 ${LABELS[view]} 집계</caption>
+        <thead><tr>${sortHeader('현장', 'name')}${m.cols.map((c, i) => sortHeader(c, m.keys[i], true))}${sortHeader('집계 기준', 'updated')}</tr></thead><tbody>${rows}</tbody></table></div>${pagination}</section>`;
 }
 function overview() {
     const sites = filteredSites(), unknown = sites.filter(s => s.hasSummary === false).length;
     const unconfirmed = isLogDay(state.hqToday) ? sites.filter(s => !fresh(s) && !writtenToday(s)).length : 0;
     const missing = sites.filter(s => logLabel(s) === '미작성').length;
     const weekendNote = isLogDay(state.hqToday) ? '' : '토·일은 작성 대상 아님';
-    const metrics = [['관리 현장', sites.length, '곳', ''], ['미해결 민원', sites.reduce((n, s) => n + (s.openComplaints || 0), 0), '건', '최근 집계 기준'],
-        ['오늘 일지 미작성', missing, '곳', weekendNote || (unconfirmed ? `${unconfirmed}곳 확인 필요` : '')], ['대기 결재', sites.reduce((n, s) => n + (s.approvalPending || 0), 0), '건', '최근 집계 기준']];
-    const attention = sites.filter(s => judge(s).level !== '정상')
-        .sort((a, b) => LEVELS[judge(a).level] - LEVELS[judge(b).level] || a.name.localeCompare(b.name, 'ko')).slice(0, 5);
+    // 2026-10-13 — 숫자 아래 설명은 정보가 있을 때만 단다('최근 집계 기준'·'전체 현장 기준'을 네 칸에 반복하면 자동 생성 화면처럼 보인다).
+    const metrics = [['관리 현장', sites.length, '곳', ''], ['미해결 민원', sites.reduce((n, s) => n + (s.openComplaints || 0), 0), '건', ''],
+        ['오늘 일지 미작성', missing, '곳', weekendNote || (unconfirmed ? `${unconfirmed}곳 확인 필요` : '')], ['대기 결재', sites.reduce((n, s) => n + (s.approvalPending || 0), 0), '건', '']];
+    const flagged = sites.filter(s => judge(s).level !== '정상')
+        .sort((a, b) => LEVELS[judge(a).level] - LEVELS[judge(b).level] || a.name.localeCompare(b.name, 'ko'));
+    const attention = flagged.slice(0, 5);
     const written = sites.filter(s => s.hasSummary !== false && writtenToday(s)).length;
+    const progressNote = [weekendNote || (missing ? `미작성 ${missing}곳` : ''), unconfirmed ? `확인 필요 ${unconfirmed}곳` : ''].filter(Boolean).join(' · ');
     // ponytail: existing summaries supply the queue; opening a site fetches its records, without a company-wide fan-out.
-    return html`<div class="hqm-metrics">${metrics.map(([label, value, unit, hint]) => html`<div><span>${label}</span><strong>${value}<small>${unit}</small></strong><small>${hint || (query.trim() ? '검색한 현장 기준' : '전체 현장 기준')}</small></div>`)}</div>
+    return html`<div class="hqm-metrics">${metrics.map(([label, value, unit, hint]) => html`<div><span>${label}</span><strong>${value}<small>${unit}</small></strong><small>${hint || (query.trim() ? '검색한 현장 기준' : '')}</small></div>`)}</div>
         ${unknown ? html`<p class="hqm-notice">${unknown}곳은 집계가 없어 합계에서 제외했습니다.</p>` : ''}
-        <div class="hqm-overview"><section class="hqm-priority"><div class="hqm-section-head"><div><h2>우선 확인할 현장</h2><p class="hqm-muted">최대 5곳 · 확인 사항순</p></div><span class="hqm-badge">${attention.length}곳</span></div>
+        <div class="hqm-overview"><section class="hqm-priority"><div class="hqm-section-head"><div><h2>우선 확인할 현장</h2>${flagged.length > attention.length ? html`<p class="hqm-muted">급한 순 ${attention.length}곳만 표시</p>` : ''}</div><span class="hqm-badge">${flagged.length}곳</span></div>
         <div class="hqm-priority-list">${attention.length ? attention.map(s => html`<button type="button" class="hqm-priority-row" data-action="openHqSite" data-apt-id="${s.aptId}"><strong>${s.name}</strong><span>${judge(s).reasons.join(' · ')}</span>${icon('right')}</button>`) : empty('우선 확인할 현장이 없습니다.')}</div>
-        <div class="hqm-progress"><div><h3>${weekendNote ? '오늘 일지 기록' : '오늘 일지 작성'}</h3><strong>${written}<small> / ${sites.length}곳</small></strong></div><progress value="${written}" max="${sites.length || 1}" aria-label="오늘 일지 작성이 확인된 현장"></progress><p class="hqm-muted">${weekendNote || `미작성 ${missing}곳`} · 확인 필요 ${unconfirmed}곳</p><p class="hqm-muted">집계가 오래된 현장은 미작성으로 단정하지 않습니다.</p></div></section>
+        <div class="hqm-progress"><div><h3>${weekendNote ? '오늘 일지 기록' : '오늘 일지 작성'}</h3><strong>${written}<small> / ${sites.length}곳</small></strong></div><progress value="${written}" max="${sites.length || 1}" aria-label="오늘 일지 작성이 확인된 현장"></progress>${progressNote ? html`<p class="hqm-muted">${progressNote}</p>` : ''}</div></section>
         <section class="hqm-comparison" aria-label="현장 비교">${siteTable()}</section></div>`;
 }
+// 미리보기가 제목과 같은 문장이면 다시 쓰지 않는다 — 민원은 제목이 곧 내용 첫 줄인 경우가 많아 같은 줄이 두 번 찍혔다(2026-10-13)
+const previewRest = r => {
+    const text = String(r.content || '').trim(), head = view === 'log' ? '' : r.title || text.split('\n')[0];
+    const rest = head && text.startsWith(head) ? text.slice(head.length).trim() : text;
+    return rest ? html`<span class="hqm-preview">${rest}</span>` : '';
+};
 function records() {
     const c = state.hqCurrent;
     if (c.loading) return empty('현장 기록을 불러오는 중입니다.');
@@ -348,7 +358,7 @@ function records() {
         <p class="hqm-range">${c.loadedAt || ''} 조회 · 불러온 ${LABELS[view]} ${(c[key] || []).length}건 중 ${rows.length}건${c.paging?.[key]?.hasMore ? ' · 이전/추가 기록 있음' : ''}</p>
         ${shown.length ? html`<div class="hqm-table-wrap"><table class="hqm-record-table"><caption>${currentSite()?.name} ${LABELS[view]} 목록</caption><thead><tr><th scope="col">날짜</th><th scope="col">내용</th><th scope="col">${view === 'log' ? '기록' : '상태'}</th></tr></thead><tbody>
             ${shown.map(r => html`<tr><td>${shortDate(r.date)}</td><td><button type="button" class="hqm-record-link" data-action="openHqRecord" data-id="${r.id}">${view === 'log' ? '업무일지' : r.title || r.content?.split('\n')[0] || '제목 미기재'}${icon('right')}</button>
-            <span class="hqm-preview">${view === 'approval' ? approvalPreview(r) : r.content}</span></td><td>${view === 'log' ? `${(r.content || '').split('\n').filter(s => s.trim()).length}줄` : recordStatus(r)}${r.photoCount ? html`<small>사진 ${r.photoCount}장</small>` : ''}${r.fileCount ? html`<small>첨부 ${r.fileCount}건</small>` : ''}</td></tr>`)}</tbody></table></div>` : empty('불러온 범위에서 조건에 맞는 기록이 없습니다.')}
+            ${view === 'approval' ? html`<span class="hqm-preview">${approvalPreview(r)}</span>` : previewRest(r)}</td><td>${view === 'log' ? `${(r.content || '').split('\n').filter(s => s.trim()).length}줄` : recordStatus(r)}${r.photoCount ? html`<small>사진 ${r.photoCount}장</small>` : ''}${r.fileCount ? html`<small>첨부 ${r.fileCount}건</small>` : ''}</td></tr>`)}</tbody></table></div>` : empty('불러온 범위에서 조건에 맞는 기록이 없습니다.')}
         ${pagination}${c.paging?.[key]?.hasMore ? html`<div class="hqm-more"><button type="button" class="hqm-quiet" data-action="hqMore" ${html.raw(c.loadingMore ? 'disabled' : '')}>${c.loadingMore ? '불러오는 중...' : '추가 기록 불러오기'}</button></div>` : ''}
         ${c.moreError ? html`<p class="hqm-notice" role="alert">${c.moreError}</p>` : ''}`;
 }
@@ -454,12 +464,12 @@ export function openHqRecord(el) {
     if (!r) return;
     const dialog = document.getElementById('hqmDrawer'), opener = el;
     closeDrawerFiles();
-    const detail = view === 'approval' ? html`<section><h3>현재 결재 상태</h3><dl><dt>부회장</dt><dd>${r.vpStatus}</dd><dt>회장</dt><dd>${r.presStatus}</dd></dl><p class="hqm-muted">결재자별 처리 시각은 기록되지 않습니다.</p>${editedNote(r)}</section>${approvalBody(r)}${attachSection(r)}` : html`
+    const detail = view === 'approval' ? html`<section><h3>현재 결재 상태</h3><dl><dt>부회장</dt><dd>${r.vpStatus}</dd><dt>회장</dt><dd>${r.presStatus}</dd></dl>${editedNote(r)}</section>${approvalBody(r)}${attachSection(r)}` : html`
         <section><h3>${view === 'log' ? '일지 원문' : '접수 내용'}</h3><div class="hqm-raw">${r.content || '본문 미기재'}</div></section>
         ${r.inspection?.length ? html`<section><h3>시설물 점검</h3><dl>${r.inspection.map(i => html`<dt>${i.facility}</dt><dd>${i.status}${i.note ? ' · ' + i.note : ''}</dd>`)}</dl></section>` : ''}
         ${r.memo ? html`<section><h3>처리 메모</h3><div class="hqm-raw">${r.memo}</div></section>` : ''}${r.photoCount ? html`<p class="hqm-muted">첨부 사진 ${r.photoCount}장 · 원본은 현장에 요청해 주세요.</p>` : ''}`;
     dialog.innerHTML = html`<div class="hqm-drawer-shell"><header><div><span>${currentSite()?.name} · ${LABELS[view]}</span><h2 id="hqmDrawerTitle">${view === 'log' ? shortDate(r.date) + ' 업무일지' : r.title || '민원 내용'}</h2></div><button type="button" class="hqm-icon-btn" aria-label="상세 닫기" title="상세 닫기" data-action="closeHqRecord">${icon('close')}</button></header>
-        <div class="hqm-drawer-body"><dl><dt>${view === 'complaint' ? '접수일' : '작성일'}</dt><dd>${shortDate(r.date)}</dd>${view !== 'log' ? html`<dt>상태</dt><dd>${recordStatus(r)}</dd>` : ''}${r.submittedAt ? html`<dt>최근 상신</dt><dd>${shortDate(kstDate(r.submittedAt))}</dd>` : ''}</dl>${detail}</div><footer>본사 열람 전용</footer></div>`;
+        <div class="hqm-drawer-body"><dl><dt>${view === 'complaint' ? '접수일' : '작성일'}</dt><dd>${shortDate(r.date)}</dd>${view !== 'log' ? html`<dt>상태</dt><dd>${recordStatus(r)}</dd>` : ''}${r.submittedAt ? html`<dt>최근 상신</dt><dd>${shortDate(kstDate(r.submittedAt))}</dd>` : ''}</dl>${detail}</div></div>`;
     dialog.addEventListener('close', () => { closeDrawerFiles(); if (opener.isConnected) opener.focus(); if (renderPending) renderHq(); }, { once: true });
     dialog.showModal();
     const frame = dialog.querySelector('.hqm-document-frame');
