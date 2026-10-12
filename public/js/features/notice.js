@@ -131,9 +131,10 @@ const NOTICE_CSS = `
 .bdn-a .bdn-hd td.logo { width: 36mm; border-right: 1px solid #111; text-align: center; padding: 2mm; }
 .bdn-a .bdn-hd td.logo img { max-width: 32mm; max-height: 18mm; }
 .bdn-a .bdn-title { text-align: center; font-size: 28pt; font-weight: 800; letter-spacing: .04em; padding: 7mm 5mm; line-height: 1.3; }
-.bdn-a .bdn-body { padding: 8mm 10mm 46mm; line-height: 1.75; display: grid; align-content: center; }
+.bdn-a .bdn-body { padding: 6mm 10mm 46mm; line-height: 1.75; display: grid; grid-template-rows: auto 1fr; row-gap: 6mm; }
+.bdn-a .bdn-body-inner { grid-row: 2; align-self: center; }
 .bdn-a .bdn-lead { margin: 0; text-indent: 3mm; }
-.bdn-a .bdn-arae { text-align: center; font-weight: 700; margin: 6mm 0 3mm; }
+.bdn-a .bdn-arae { text-align: center; font-weight: 700; margin: 0 0 3mm; }
 .bdn-a .bdn-item { margin: 1mm 0; padding-left: 26mm; text-indent: -26mm; }
 .bdn-a .bdn-item .k { display: inline-block; width: 26mm; text-indent: 0; }
 .bdn-a .bdn-sub { margin-top: 5mm; font-weight: 700; }
@@ -227,8 +228,8 @@ export function buildNoticeHtml(f, aptName, extras = {}) {
             <div class="bdn-frame">
                 <table class="bdn-hd"><tr>${logo ? html`<td class="logo">${logo}</td>` : ''}<td class="bdn-title">${or(f.title, '제목을 적으면 여기 나타납니다')}</td></tr></table>
                 <div class="bdn-body">
-                    <div class="bdn-body-inner">
                     ${f.what ? html`<p class="bdn-lead">${f.what}</p>` : ''}
+                    <div class="bdn-body-inner">
                     ${items}
                     ${html.raw(extras.blocksHtml || '')}
                     ${asks}

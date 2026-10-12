@@ -16,6 +16,7 @@ let cache = new Map();
 let renderPending = false;
 let lastScreen = '';
 let view = 'overview', query = '', status = 'all', period = 'all', sort = 'priority', recordSort = 'newest', layout = 'table', page = 1;
+let sortDirection = { overview: 1, complaint: 1, log: 1, approval: 1 };
 const PAGE_SIZE = 10;
 const LEVELS = { 위험: 0, 주의: 1, 정상: 2 };
 const LABELS = { overview: '종합 현황', complaint: '민원', log: '업무일지', approval: '결재 현황' };
@@ -95,6 +96,7 @@ export async function onHqEnter() {
     Object.assign(state, { hqOrg: null, hqSites: [], hqToday: '', hqCurrent: null, hqBusy: true, hqError: '' });
     view = 'overview'; query = ''; status = 'all'; period = 'all'; sort = 'priority'; recordSort = 'newest'; layout = 'table'; page = 1;
     menuSort = { ...MENU_SORT }; siteFilter = 'all';
+    sortDirection = { overview: 1, complaint: 1, log: 1, approval: 1 };
     renderHq();
     try {
         const data = state.hqDemo ? { org: DEMO_ORG, sites: demoSites(), today: demoToday() } : await fetchHqSites();
@@ -171,13 +173,30 @@ export function hqControl(el) {
     if (field === 'page') page += Number(value);
     if (field === 'status') { status = value; page = 1; }
     if (field === 'siteFilter') { siteFilter = value; page = 1; }
+    if (field === 'columnSort') {
+        if (state.hqCurrent || (value !== 'name' && !(view !== 'overview' && value === 'updated') && !Object.hasOwn(view === 'overview' ? OVERVIEW_SORTS : SITE_MENUS[view].sorts, value))) return;
+        const current = view === 'overview' ? sort : menuSort[view];
+        sortDirection[view] = current === value ? -sortDirection[view] : 1;
+        if (view === 'overview') sort = value; else menuSort[view] = value;
+        page = 1;
+    }
     renderHq();
 }
 
 function filteredSites() {
     const term = query.trim().toLowerCase();
     return state.hqSites.filter(s => `${s.name} ${s.type}`.toLowerCase().includes(term)).sort((a, b) =>
-        (sort === 'name' ? 0 : sort === 'complaints' ? (b.openComplaints || 0) - (a.openComplaints || 0) : LEVELS[judge(a).level] - LEVELS[judge(b).level]) || a.name.localeCompare(b.name, 'ko'));
+        compareSites(a, b, OVERVIEW_SORTS[sort]?.[1]));
+}
+function compareSites(a, b, order) {
+    return sortDirection[view] * (order ? order(a, b) : a.name.localeCompare(b.name, 'ko')) || a.name.localeCompare(b.name, 'ko');
+}
+function sortHeader(label, key, numeric = false) {
+    const active = (view === 'overview' ? sort : menuSort[view]) === key;
+    const defaultAscending = ['name', 'priority', 'log', 'missing', 'oldest'].includes(key);
+    const ascending = defaultAscending === (sortDirection[view] === 1);
+    const nextAscending = active ? !ascending : defaultAscending;
+    return html`<th scope="col" class="${numeric ? 'hqm-number' : ''}" aria-sort="${active ? ascending ? 'ascending' : 'descending' : 'none'}"><span class="hqm-sort-mobile">${label}</span><button type="button" class="hqm-sort" data-action="hqControl" data-field="columnSort" data-value="${key}" aria-label="${label} ${nextAscending ? '오름차순' : '내림차순'} 정렬"><span aria-hidden="true">${active ? ascending ? '↑' : '↓' : '↕'}</span>${label}</button></th>`;
 }
 function recordStatus(r) { return view === 'approval' ? approvalStatus(r, 'manager').statusText : r.status || '상태 미기재'; }
 function filteredRecords() {
@@ -204,7 +223,7 @@ function siteButton(s, label, tab = '') {
 function siteTable() {
     const sites = filteredSites(), pagination = pager(sites.length), shown = sites.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     const controls = html`<div class="hqm-section-head"><h2>${view === 'overview' ? '현장 비교' : '현장별 ' + LABELS[view]} <span>${sites.length}곳</span></h2><div class="hqm-tools">
-        <select data-hq-field="sort" aria-label="현장 정렬">${options([['priority', '확인 사항순'], ['name', '현장명순'], ['complaints', '미해결 민원순']], sort)}</select>
+        <select data-hq-field="sort" aria-label="현장 정렬">${options([...Object.entries(OVERVIEW_SORTS), ['name', ['현장명순']]].map(([key, [label]]) => [key, label + (sort === key && sortDirection[view] === -1 ? ' · 역순' : '')]), sort)}</select>
         ${['table', 'list'].map(mode => html`<button type="button" class="hqm-icon-btn" aria-pressed="${layout === mode}" title="${mode === 'table' ? '현장 비교표' : '현장 상세목록'}" aria-label="${mode === 'table' ? '현장 비교표' : '현장 상세목록'}" data-action="hqControl" data-field="layout" data-value="${mode}">${icon(mode)}</button>`)}</div></div>`;
     if (!shown.length) return html`${controls}${empty(state.hqSites.length ? '검색한 현장이 없습니다.' : '연결된 현장이 없습니다.')}`;
     const rows = shown.map(s => {
@@ -217,7 +236,7 @@ function siteTable() {
             <td class="hqm-number" data-label="미해결 민원">${siteButton(s, count(s, 'openComplaints'), 'complaint')}</td><td class="hqm-number" data-label="대기 결재">${siteButton(s, count(s, 'approvalPending'), 'approval')}</td><td class="hqm-remarks" data-label="확인 사항">${remarks}<small>${updated}</small></td></tr>`;
     });
     return html`${controls}${layout === 'list' ? html`${rows}` : html`<div class="hqm-table-wrap"><table class="hqm-site-table"><caption>현장별 업무일지, 민원, 결재 집계</caption>
-        <thead><tr><th scope="col">현장</th><th scope="col">오늘 일지</th><th scope="col" class="hqm-number">미해결 민원</th><th scope="col" class="hqm-number">대기 결재</th><th scope="col">확인 사항 · 집계 기준</th></tr></thead><tbody>${rows}</tbody></table></div>`}${pagination}`;
+        <thead><tr>${sortHeader('현장', 'name')}${sortHeader('오늘 일지', 'log')}${sortHeader('미해결 민원', 'complaints', true)}${sortHeader('대기 결재', 'approvals', true)}${sortHeader('확인 사항 · 집계 기준', 'priority')}</tr></thead><tbody>${rows}</tbody></table></div>`}${pagination}`;
 }
 // 2026-10-08 — 메뉴별 현장 표. 종합 현황(overview)은 그대로 두고, 민원·업무일지·결재 현황은 그 일에 맞는
 //   칸·정렬·거르기·누른 뒤 갈 곳을 따로 갖는다(예전엔 셋 다 같은 비교표에 제목만 달랐다 — 사용자 지적).
@@ -240,17 +259,25 @@ const byFigures = (...keys) => (a, b) => {
     return 0;
 };
 const LOG_RANK = { 미작성: 0, '확인 필요': 1, '집계 없음': 2, '작성 대상 아님': 3, 작성됨: 4 };
+const OVERVIEW_SORTS = {
+    priority: ['확인 사항순', (a, b) => LEVELS[judge(a).level] - LEVELS[judge(b).level]],
+    log: ['미작성 먼저', (a, b) => LOG_RANK[logLabel(a)] - LOG_RANK[logLabel(b)]],
+    complaints: ['미해결 민원순', byFigures('openComplaints')],
+    approvals: ['대기 결재순', byFigures('approvalPending')],
+};
 const SITE_MENUS = {
     complaint: {
         cols: ['미해결 민원', '장기 미해결', '오늘 접수'],
+        keys: ['open', 'stale', 'today'],
         cells: s => [figure(s, 'openComplaints').text, figure(s, 'staleComplaints').text, figure(s, 'todayComplaints').text],
-        sorts: { stale: ['장기 미해결 많은 순', byFigures('staleComplaints', 'openComplaints')], open: ['미해결 많은 순', byFigures('openComplaints', 'staleComplaints')] },
+        sorts: { stale: ['장기 미해결 많은 순', byFigures('staleComplaints', 'openComplaints')], open: ['미해결 많은 순', byFigures('openComplaints', 'staleComplaints')], today: ['오늘 접수 많은 순', byFigures('todayComplaints')] },
         filters: { stale: ['장기 미해결 있음', s => figure(s, 'staleComplaints').rank === 0], open: ['미해결 있음', s => figure(s, 'openComplaints').rank === 0],
             unknown: ['확인 필요', s => figure(s, 'openComplaints').rank === 1] },
         go: { hqtab: 'complaint', status: 'pending' },
     },
     log: {
         cols: ['오늘 일지', '최근 기록'],
+        keys: ['missing', 'oldest'],
         cells: s => [logLabel(s), s.hasSummary === false ? '집계 없음' : s.lastLogDate ? shortDate(s.lastLogDate) : '기록 없음'],
         sorts: { missing: ['미작성 먼저', (a, b) => LOG_RANK[logLabel(a)] - LOG_RANK[logLabel(b)] || (a.lastLogDate || '').localeCompare(b.lastLogDate || '')],
             oldest: ['최근 기록 오래된 순', (a, b) => (a.lastLogDate || '').localeCompare(b.lastLogDate || '')] },
@@ -259,6 +286,7 @@ const SITE_MENUS = {
     },
     approval: {
         cols: ['대기 결재', '최장 대기'],
+        keys: ['pending', 'wait'],
         cells: s => { const p = figure(s, 'approvalPending'); return [p.text, p.rank === 2 ? '-' : figure(s, 'approvalMaxWaitDays', '일').text]; },
         sorts: { wait: ['오래 기다린 순', byFigures('approvalMaxWaitDays', 'approvalPending')], pending: ['대기 많은 순', byFigures('approvalPending', 'approvalMaxWaitDays')] },
         filters: { pending: ['대기 있음', s => figure(s, 'approvalPending').rank === 0], unknown: ['확인 필요', s => figure(s, 'approvalPending').rank === 1] },
@@ -269,23 +297,23 @@ const MENU_SORT = { complaint: 'stale', log: 'missing', approval: 'wait' };
 let menuSort = { ...MENU_SORT }, siteFilter = 'all';
 function menuSites() {
     const m = SITE_MENUS[view], term = query.trim().toLowerCase();
-    const order = m.sorts[menuSort[view]]?.[1];
+    const order = menuSort[view] === 'updated' ? (a, b) => (b.summaryUpdatedAt || '').localeCompare(a.summaryUpdatedAt || '') : m.sorts[menuSort[view]]?.[1];
     return state.hqSites.filter(s => `${s.name} ${s.type}`.toLowerCase().includes(term) && (siteFilter === 'all' || !m.filters[siteFilter] || m.filters[siteFilter][1](s)))
-        .sort((a, b) => (order ? order(a, b) : 0) || a.name.localeCompare(b.name, 'ko'));
+        .sort((a, b) => compareSites(a, b, order));
 }
 function menuTable() {
     const m = SITE_MENUS[view];
     const sites = menuSites(), pagination = pager(sites.length), shown = sites.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     const go = s => html`data-action="openHqSite" data-apt-id="${s.aptId}" data-hqtab="${m.go.hqtab}" data-status="${m.go.status}"`;
     const head = html`<div class="hqm-section-head"><h2>현장별 ${LABELS[view]} <span>${sites.length}곳</span></h2><div class="hqm-tools">
-        <select data-hq-field="sort" aria-label="현장 정렬">${options([...Object.entries(m.sorts).map(([k, [label]]) => [k, label]), ['name', '현장명순']], menuSort[view])}</select></div></div>
+        <select data-hq-field="sort" aria-label="현장 정렬">${options([...Object.entries(m.sorts), ['name', ['현장명순']], ['updated', ['최근 집계순']]].map(([key, [label]]) => [key, label + (menuSort[view] === key && sortDirection[view] === -1 ? ' · 역순' : '')]), menuSort[view])}</select></div></div>
         <div class="hqm-filters"><div class="hqm-status-tabs">${[['all', '전체'], ...Object.entries(m.filters).map(([k, [label]]) => [k, label])].map(([value, label]) =>
             html`<button type="button" data-action="hqControl" data-field="siteFilter" data-value="${value}" aria-pressed="${siteFilter === value}">${label}</button>`)}</div></div>`;
     if (!shown.length) return html`${head}${empty(state.hqSites.length ? '조건에 맞는 현장이 없습니다.' : '연결된 현장이 없습니다.')}`;
     const rows = shown.map(s => html`<tr><td><button type="button" class="hqm-link" ${html.raw(go(s))}>${s.name}</button><small>${s.type}</small></td>
         ${m.cells(s).map((text, i) => html`<td class="hqm-number" data-label="${m.cols[i]}"><button type="button" class="hqm-link" ${html.raw(go(s))}>${text}</button></td>`)}<td class="hqm-remarks" data-label="집계 기준">${basis(s)}</td></tr>`);
     return html`${head}<div class="hqm-table-wrap"><table class="hqm-site-table hqm-menu-table"><caption>현장별 ${LABELS[view]} 집계</caption>
-        <thead><tr><th scope="col">현장</th>${m.cols.map(c => html`<th scope="col" class="hqm-number">${c}</th>`)}<th scope="col">집계 기준</th></tr></thead><tbody>${rows}</tbody></table></div>${pagination}
+        <thead><tr>${sortHeader('현장', 'name')}${m.cols.map((c, i) => sortHeader(c, m.keys[i], true))}${sortHeader('집계 기준', 'updated')}</tr></thead><tbody>${rows}</tbody></table></div>${pagination}
         <p class="hqm-muted">오늘 갱신되지 않은 집계의 0건은 '확인 필요'로 표시합니다. 현장을 누르면 그 현장의 ${LABELS[view]} 목록으로 갑니다.</p>`;
 }
 function overview() {
@@ -355,7 +383,7 @@ export function renderHq() {
             const field = e.target.dataset.hqField;
             if (field === 'site') { if (e.target.value) openHqSite({ dataset: { aptId: e.target.value } }); else closeHqSite(); return; }
             if (field === 'period') period = e.target.value;
-            else if (field === 'sort') { if (state.hqCurrent) recordSort = e.target.value; else if (view === 'overview') sort = e.target.value; else menuSort[view] = e.target.value; }
+            else if (field === 'sort') { if (state.hqCurrent) recordSort = e.target.value; else { sortDirection[view] = 1; if (view === 'overview') sort = e.target.value; else menuSort[view] = e.target.value; } }
             else return;
             page = 1; renderHq();
         });

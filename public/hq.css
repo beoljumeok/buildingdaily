@@ -62,6 +62,10 @@
 #hqScreen table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 15px; }
 #hqScreen caption { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 #hqScreen th { padding: 12px 14px; background: var(--hq-hover); color: var(--hq-muted); font-weight: 600; font-size: 14px; text-align: left; }
+#hqScreen .hqm-sort { min-width: 44px; min-height: 44px; width: 100%; padding: 0; color: inherit; font: inherit; text-align: inherit; line-height: 1.5; }
+#hqScreen .hqm-sort span { display: inline-block; width: 1em; margin-right: 3px; }
+#hqScreen .hqm-sort-mobile { display: none; }
+#hqScreen th[aria-sort]:not([aria-sort="none"]) { color: var(--hq-text); }
 #hqScreen td { padding: 12px 14px; border-bottom: 1px solid var(--hq-line); vertical-align: middle; overflow-wrap: anywhere; }
 #hqScreen tbody tr:hover { background: var(--hq-surface); }
 .hqm-site-table { min-width: 680px; }
@@ -197,6 +201,8 @@
     /* ponytail: one semantic table becomes labeled rows on mobile, sharing paging, actions and data with desktop. */
     #hqScreen :is(.hqm-site-table,.hqm-record-table) { display: block; min-width: 0; }
     #hqScreen :is(.hqm-site-table,.hqm-record-table) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #hqScreen .hqm-sort { display: none; }
+    #hqScreen .hqm-sort-mobile { display: inline; }
     #hqScreen :is(.hqm-site-table,.hqm-record-table) tbody { display: block; }
     #hqScreen .hqm-site-table tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 12px 0; border-bottom: 1px solid var(--hq-line); }
     #hqScreen .hqm-site-table td { display: block; min-width: 0; padding: 8px; border: 0; text-align: left; }
