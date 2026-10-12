@@ -219,8 +219,10 @@ try {
                     assert.ok(chips.every(n=>n===1),`${width}/${font} 분류는 낱자 줄바꿈 없이 한 줄`);
                 }
                 if(screen==='tab2' && width>=1280) {
-                    const pos=await p.evaluate(()=>({a:document.querySelector('.record-date-picker').getBoundingClientRect().right,b:document.querySelector('.record-date-actions').getBoundingClientRect().left}));
+                    const pos=await p.evaluate(()=>({a:document.querySelector('.record-date-picker').getBoundingClientRect().right,b:document.querySelector('.record-date-actions').getBoundingClientRect().left,
+                        inBottom:document.querySelector('#recordDatePicker').getBoundingClientRect().bottom,navBottom:document.querySelector('.record-date-nav').getBoundingClientRect().bottom}));
                     assert.ok(pos.a<pos.b,'날짜 선택 왼쪽·이동 오른쪽');
+                    assert.ok(Math.abs(pos.inBottom-pos.navBottom)<=1,`${font} 날짜 칸과 이동 버튼 한 줄(${pos.inBottom} vs ${pos.navBottom})`);
                 }
                 const targets = screen==='tab2' ? '.record-date-actions button, #recordDatePicker'
                     : screen==='tabMaint' ? '.maint-row-name, .maint-row-act-btn'

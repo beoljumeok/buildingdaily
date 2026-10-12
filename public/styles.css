@@ -9,12 +9,14 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
    ============================================ */
 
 :root {
-    /* 2026-10-11 사용자 선택: 마스터뷰와 같은 검정·회색. 공통 이름을 유지해 기존 버튼도 통일한다. */
-    --primary: #1B1F27;
-    --primary-text: #1B1F27;
-    --primary-bg: #F1F3F6;
-    --primary-light: #F1F3F6;
-    --primary-hover: #343B47;
+    /* 2026-10-12 사용자 선택: 검정(#1B1F27, 10-11)에서 파랑으로 되돌림 — "블루가 더 이쁘다".
+       ★파랑은 하나다 — #2563eb. 흰 글자 대비 5.17:1(WCAG AA 통과). #3182F6 은 3.71:1 이라 미달이다.
+       ★토큰 이름은 그대로 둔다. --ds-accent 가 var(--primary) 라 ds 계열 버튼도 같이 바뀐다. */
+    --primary: #2563eb;        /* 주 버튼·활성 탭 밑줄·사이드바 활성·로고 */
+    --primary-text: #2563eb;   /* 흰 배경 위 링크·강조 숫자 */
+    --primary-bg: #EAF2FE;     /* 저장된 줄 배경·민원 칩·오늘 하이라이트 */
+    --primary-light: #EAF2FE;
+    --primary-hover: #1b64da;
     --bg: #F7F8FA;
     --surface: #FFFFFF;
     --text-main: #1B1F27;      /* ink */
@@ -2901,7 +2903,8 @@ textarea { resize: vertical; line-height: 1.6; }
     border-radius: var(--ds-radius-card);
     padding: 20px 24px;
     display: flex;
-    align-items: center;
+    /* 아래 맞춤 — 날짜 칸 위에 '날짜 선택' 글자가 얹혀 있어 가운데 맞춤이면 칸이 버튼보다 내려간다 */
+    align-items: flex-end;
     gap: 14px;
 }
 .record-date-nav {
@@ -2916,7 +2919,8 @@ textarea { resize: vertical; line-height: 1.6; }
 }
 .record-date-nav:hover { border-color: var(--ds-accent); color: var(--ds-accent); }
 .record-date-main { flex: 1; display: flex; align-items: center; gap: 10px; }
-.record-date-picker { display: flex; flex-direction: column; gap: 4px; color: var(--text-sub); font-size: 14px; }
+/* margin:0 — 전역 label{margin:20px 0 8px} 가 먹으면 날짜 칸이 버튼보다 8px 떠 있고 카드 위가 20px 더 빈다 */
+.record-date-picker { display: flex; flex-direction: column; gap: 4px; margin: 0; color: var(--text-sub); font-size: 14px; }
 .record-date-picker input { height: 44px; max-width: 100%; border: 1px solid var(--line-input); border-radius: var(--ds-radius-input); background: var(--surface); color: var(--text-main); padding: 0 10px; font: inherit; font-size: 16px; }
 .record-date-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .record-date-title { font-size: 20px; font-weight: 700; color: var(--ds-text); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
