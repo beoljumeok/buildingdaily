@@ -27,6 +27,8 @@ try{
         const day=n=>{const d=new Date(window.__T+'T12:00:00');d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE');};
         window.__prev=day(-1);
         window.__rows('workLogs').push({_id:'today',date:day(0),content:'오늘 점검 기록'}, {_id:'previous',date:day(-1),content:'어제 순찰 기록'});
+        const {state}=await import('/js/store.js');
+        state.complaintsData=[{id:'prev-c1',date:day(-1),content:'어제 민원 하나'}, {id:'prev-c2',date:day(-1),content:'어제 민원 둘'}, {id:'today-c',date:day(0),content:'오늘 민원'}];
         const wl=await import('/js/features/worklog.js');wl.loadLogs();await wl.checkExistingLog();
     });
     const go=async id=>{
@@ -42,7 +44,7 @@ try{
     for(const key of ['picker','log','complaint','state','loaded'])assert.equal(dates[key],dates.expected,`${key}: 편집 날짜 일치`);
     const [y,m,d]=dates.expected.split('-').map(Number);
     assert.equal(dates.label,`${y}년 ${m}월 ${d}일`);assert.equal(dates.editing,'previous');
-    assert.equal(dates.counts,'업무일지 1건 · 민원 0건');
+    assert.equal(dates.counts,'업무일지 1건 · 민원 2건');
     assert.equal(await p.locator('#btnSaveLog').innerText(),'수정 저장');
     assert.equal(await p.locator('#logContent').evaluate(e=>e.spellcheck),false);
     await p.screenshot({path:`${out}/past-log-edit.png`});
