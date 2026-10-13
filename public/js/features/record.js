@@ -78,10 +78,27 @@ function updateHyphenOverlay() {
     const ta = document.getElementById('logContent');
     const ov = document.getElementById('hyphenOverlay');
     if (!ta || !ov) return;
-    const lineCount = (ta.value || '').split('\n').length || 1;
-    let s = '';
-    for (let i = 0; i < lineCount; i++) s += (i ? '\n' : '') + '-';   // 개조식 '-' (긴 대시 '—' 는 2026-10-03 걷음)
-    ov.textContent = s;
+    // ★줄바꿈 수만큼 '-' 를 찍으면 안 된다 — 긴 줄이 화면에서 접히면 하이픈이 접힌 자리에 붙고
+    //   아래 줄이 하나씩 밀린다(2026-10-13 실사용 신고). 줄마다 몇 줄로 접히는지 재서 그만큼 띄운다.
+    // ★재는 칸은 div 가 아니라 **같은 클래스의 textarea** 다 — 글자 확대(zoom 1.25)에서 textarea 는
+    //   같은 폭의 div 보다 일찍 꺾인다(실측: 31줄 vs 30줄). 같은 요소라야 같은 자리에서 꺾인다.
+    let m = ov.parentElement.querySelector('.record-hyphen-measure');
+    if (!m) {
+        m = document.createElement('textarea');
+        m.className = ta.className + ' record-hyphen-measure';
+        m.tabIndex = -1;
+        m.setAttribute('aria-hidden', 'true');
+        ov.parentElement.appendChild(m);
+    }
+    // 세로 스크롤바가 생기면 글 폭이 그만큼 줄어든다 — 재는 칸도 같이
+    m.style.overflowY = ta.scrollHeight > ta.clientHeight ? 'scroll' : 'hidden';
+    const cs = getComputedStyle(ta);
+    const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), lh = parseFloat(cs.lineHeight);
+    ov.textContent = (ta.value || '').split('\n').map((line) => {
+        m.value = line;
+        const rows = Math.max(1, Math.round((m.scrollHeight - pad) / lh));
+        return '-' + '\n'.repeat(rows - 1);   // 개조식 '-' (긴 대시 '—' 는 2026-10-03 걷음)
+    }).join('\n') + '\n ';   // 빈 줄 하나 더 — 없으면 끝까지 내렸을 때 이 칸이 textarea 보다 덜 내려가 하이픈이 5px 처진다(실측)
     ov.scrollTop = ta.scrollTop;
 }
 function initHyphenOverlay() {
@@ -93,6 +110,8 @@ function initHyphenOverlay() {
         const ov = document.getElementById('hyphenOverlay');
         if (ov) ov.scrollTop = ta.scrollTop;
     });
+    // 폭·높이가 바뀌면(창 크기 · 칸 늘이기 · 탭이 처음 보일 때 0→실제 폭) 꺾이는 자리도 바뀐다
+    new ResizeObserver(updateHyphenOverlay).observe(ta);
     updateHyphenOverlay();
 }
 
