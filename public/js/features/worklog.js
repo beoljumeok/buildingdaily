@@ -12,6 +12,7 @@ import { setSubscription } from '../subscriptions.js';
 import { renderTodayFeed } from './today.js';
 import { entryStart, entryDone } from '../usage.js';
 import { refreshSiteSummary } from './summary.js';
+import { setRecordDate } from './record.js';
 
 // ============================================
 // 업무일지 관련
@@ -216,10 +217,8 @@ async function saveWorkLog() {
 }
 
 function editLogFromList(dateStr) {
-    document.getElementById('logDate').value = dateStr;
+    setRecordDate(dateStr);
     changeTab('tab2');
-    checkExistingLog();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 // 줄 나누기. records.js 의 normLine 과 같은 자여야 한다(글머리 '- ' 포함).

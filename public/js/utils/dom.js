@@ -76,6 +76,7 @@ const TAB_LABELS = {
 };
 
 function changeTab(tabId, el) {
+    const changed = !document.getElementById(tabId).classList.contains('active');
     // ★el을 안 주면 사이드바에서 직접 찾는다. 예전에는 호출부마다 셀렉터를 적어 뒀는데,
     //   사이드바 클래스가 .nav-item → .sb6-item 으로 바뀌면서 그 셀렉터 여덟 곳이 한꺼번에
     //   null이 됐다. 대부분은 "사이드바 강조가 안 되는" 정도로 끝났지만, if(navItem) 가드를
@@ -85,6 +86,8 @@ function changeTab(tabId, el) {
     document.querySelectorAll('.tab-pane').forEach(c => c.classList.remove('active'));
     document.querySelectorAll('.nav-item, .sb6-item').forEach(t => t.classList.remove('active'));
     document.getElementById(tabId).classList.add('active');
+    // 같은 화면의 검색·선택은 위치를 유지하고, 다른 화면은 제목부터 보여 준다.
+    if (changed) document.querySelector('.main-content')?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     if(el) el.classList.add('active');
     // 접힌 '전체 메뉴' 안의 화면으로 이동하면 서랍을 펼쳐 현재 위치를 보이게 (어디로 갔는지 잃지 않도록)
     el?.closest('details')?.setAttribute('open', '');
