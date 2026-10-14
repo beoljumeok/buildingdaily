@@ -5,6 +5,7 @@
 //   U01 고치기를 눌러도 입력칸에 새로 쓰던 글은 남는다 (저장 카드 고치기 · 초안 고치기 둘 다)
 //   L02 "아니 전화만 한거고 …" 는 취소가 아니라 정정이다 — '아니' 를 떼고 반영. "아니 됐어" 는 취소
 //   U07 현황판 법정 점검에 기한 지난 미완료 점검이 보인다
+//   U09 PC 저장 카드의 고치기·× 가 누르기 충분히 크고, 글자를 키워도 기록 영역이 가로로 안 넘친다
 //   (D01 '조회 중 친 글' 은 check-log-date-race ⑥⑦⑧)
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -23,6 +24,7 @@ async function run(browser, mut) {
         const store = await import('/js/store.js');
         const today = await import('/js/features/today.js');
         const dash = await import('/js/features/dashboard.js');
+        const dom = await import('/js/utils/dom.js');
         const sleep = (ms) => new Promise((z) => setTimeout(z, ms));
         const T = window.__T;
         const day = (n) => { const d = new Date(`${T}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
@@ -69,8 +71,22 @@ async function run(browser, mut) {
             { _id: 'lc-done', name: 'QA 끝난 점검', date: day(-3), completed: true });
         dash.initDashboardListeners(); await sleep(100);
         out.u07 = document.getElementById('dashInspList')?.innerText || '';
+        dom.changeTab('tabToday', null);
         return out;
     });
+    // U09 — PC 1068px 에서 글자 크기별 버튼 높이 · 기록 영역 가로 넘침
+    //   ★CSS 는 fake-app 머테이션(features/ 만)이 못 바꾼다 — 옛 CSS 로 바꿔 끼워 재 보니 19/22.5/24px · 넘침 0/11/46px 였다(2026-10-14)
+    await app.page.setViewportSize({ width: 1068, height: 800 });
+    R.u09 = [];
+    for (const fs of ['', 'large', 'xlarge']) {
+        R.u09.push(await app.page.evaluate(async (fs) => {
+            if (fs) document.documentElement.dataset.fontsize = fs; else delete document.documentElement.dataset.fontsize;
+            await new Promise((z) => setTimeout(z, 150));
+            const h = (sel) => Math.round((document.querySelector(sel)?.getBoundingClientRect().height || 0) * 10) / 10;
+            const th = document.getElementById('todayThread');
+            return { fs: fs || 'normal', edit: h('#todayThread .tdy6-acts button'), x: h('#todayThread .tdy6-saved-x'), overflow: th.scrollWidth - th.clientWidth };
+        }, fs));
+    }
     const errs = app.errs; const hit = app.hit();
     await app.close();
     const checks = [
@@ -82,6 +98,8 @@ async function run(browser, mut) {
         ['L02 "아니 됐어" 는 취소', R.l02cancel.ai === '수정을 취소했어요.' && R.l02cancel.content === R.l02fix.content, R.l02cancel],
         ['U07 기한 지난 미완료가 보인다', R.u07.includes('QA 지난 승강기 자체점검') && R.u07.includes('D+6') && R.u07.includes('기한 지남'), R.u07],
         ['U07 다가오는 점검도 그대로 · 완료는 빠진다', R.u07.includes('QA 내일 소방 점검') && R.u07.includes('D-1') && !R.u07.includes('QA 끝난 점검'), R.u07],
+        ['U09 고치기·× 누르는 높이 36px 이상 (보통·크게·아주 크게)', R.u09.every((m) => m.edit >= 36 && m.x >= 36), R.u09],
+        ['U09 글자를 키워도 기록 영역이 가로로 넘치지 않는다', R.u09.every((m) => m.overflow <= 0), R.u09],
         ['페이지 예외 0', errs.length === 0, errs],
     ];
     return { checks, hit };

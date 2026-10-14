@@ -3928,18 +3928,20 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-saved { position: relative; padding-right: 30px; }
 .tdy6-saved-x {
     position: absolute; top: 6px; right: 6px;
-    width: 28px; height: 28px; line-height: 1;
+    width: 36px; height: 36px; line-height: 1;
     background: none; border: none; cursor: pointer;
-    font-size: 16px; color: var(--text-muted); font-family: inherit;
+    font-size: 18px; color: var(--text-muted); font-family: inherit;
     border-radius: var(--ds-radius-input);
 }
 .tdy6-saved-x:hover { background: var(--chip-neutral); color: var(--danger); }
 .tdy6-saved-line { font-size: 16px; line-height: 1.55; color: var(--text-main); }
 .tdy6-saved-meta { margin-top: 5px; font-size: 13px; color: var(--text-sub); }
-.tdy6-saved .tdy6-acts { display: block; margin: 8px 0 0 -4px; }
+/* 2026-10-14 QA U09 — 누르는 면적이 20~24px 이라 작았다. 보이는 글자는 그대로 옅게 두고 면적만 키운다(36px).
+   커진 버튼이 한 줄에 안 들어가면 내려간다 — nowrap 이면 확대 글자에서 풍선 안 가로 스크롤이 생긴다. */
+.tdy6-saved .tdy6-acts { display: flex; flex-wrap: wrap; gap: 2px; white-space: normal; margin: 4px 0 0 -10px; }
 
-.tdy6-acts button { background: none; border: none; font-size: 13px; font-weight: 600; color: var(--text-sub); cursor: pointer; padding: 2px 4px; font-family: inherit; }
-.tdy6-acts button:hover { color: var(--primary-text); }
+.tdy6-acts button { background: none; border: none; font-size: 14px; font-weight: 600; color: var(--text-sub); cursor: pointer; padding: 8px 10px; min-height: 36px; border-radius: var(--ds-radius-input); font-family: inherit; }
+.tdy6-acts button:hover { color: var(--primary-text); background: var(--chip-neutral); }
 .tdy6-acts button:hover { text-decoration: underline; }
 /* 게이트(날짜 확인·선택·초안) — 같은 왼쪽 풍선에 버튼만 추가. 별도 카드 레이어 없음 */
 .tdy6-gate, .tdy6-draft { border: 1.5px solid #A8C6F5; }
@@ -5280,7 +5282,7 @@ input.lp-user-input {
 .tdy6-saved { padding-right: 10px; min-width: min(340px, 100%); }
 .tdy6-saved-top { display: flex; align-items: flex-start; gap: 8px; }
 .tdy6-saved-top .tdy6-saved-line { flex: 1; min-width: 0; }
-.tdy6-saved-x { position: static; flex-shrink: 0; margin: -3px 0 0; }
+.tdy6-saved-x { position: static; flex-shrink: 0; margin: -7px -6px 0 0; }
 /* 대화가 비었을 때는 인사 말풍선이 맨 위 — 아래 정렬(:first-child margin-top:auto)을 이 하나만 푼다 */
 .tdy6-stream > .tdy6-intro { margin-top: 0; }
 .tdy6-intro-ex:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
@@ -5290,6 +5292,8 @@ input.lp-user-input {
     #todaySuggest { display: none !important; }   /* PC 는 예시를 인사 말풍선 안으로 옮겼다. 휴대폰 적기 화면은 이 줄을 그대로 쓴다 */
     /* 아이콘은 연달아 오는 왼쪽 말풍선 묶음의 첫 칸에만 — 줄마다 붙으면 아이콘이 기록보다 많아진다 */
     .tdy6-stream > .tdy6-ai { position: relative; margin-left: 46px; max-width: calc(90% - 46px); }
+    /* 저장 말풍선 최소 폭도 아이콘 자리 46px 를 빼고 잰다 — 안 빼면 글자 확대에서 정확히 46px 가로로 넘쳤다(2026-10-14 QA U09) */
+    .tdy6-stream > .tdy6-saved { min-width: min(340px, 100% - 46px); }
     .tdy6-stream > .tdy6-ai:first-child::before,
     .tdy6-stream > :not(.tdy6-ai) + .tdy6-ai::before {
         content: ""; position: absolute; left: -46px; top: 0; width: 36px; height: 36px; border-radius: 10px;
