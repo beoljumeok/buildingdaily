@@ -1,0 +1,118 @@
+// 2026-10-14 데모 QA 의 작은 FAIL 3건 회귀 검사 — 가짜 Firestore 위의 실제 앱 코드로 잰다
+//   실행: node scripts/check-edit-and-overdue.mjs            (운영 데이터 접근 없음)
+//        node scripts/check-edit-and-overdue.mjs --mutate   (고친 것을 하나씩 되돌려 빨개지는지)
+//
+//   U01 고치기를 눌러도 입력칸에 새로 쓰던 글은 남는다 (저장 카드 고치기 · 초안 고치기 둘 다)
+//   L02 "아니 전화만 한거고 …" 는 취소가 아니라 정정이다 — '아니' 를 떼고 반영. "아니 됐어" 는 취소
+//   U07 현황판 법정 점검에 기한 지난 미완료 점검이 보인다
+//   (D01 '조회 중 친 글' 은 check-log-date-race ⑥⑦⑧)
+import { chromium } from 'playwright-core';
+import { openFakeApp } from './lib/fake-app.mjs';
+
+const MUTATE = process.argv.includes('--mutate');
+// [이름, 파일, 고친 뒤 글자, 되돌린 글자, 빨개져야 할 검사 머리들]
+const MUTS = [
+    ['U01 입력 보존', 'today.js', 'if (!input || !input.value.trim() || state.todayPending) return false;', 'return false;', ['U01']],
+    ['L02 취소 판정', 'today.js', 'if (EDIT_CANCEL_RE.test(text)) {', 'if (/^(아니|취소|됐어|그만|냅둬|놔둬|말아|안\\s*할|하지\\s*마|그냥\\s*둬)/.test(text)) {', ['L02']],
+    ['U07 기한 지남', 'dashboard.js', 'if (!isCompleted && dashCount < 4) {', 'if (!isCompleted && diff >= 0 && dashCount < 4) {', ['U07']],
+];
+
+async function run(browser, mut) {
+    const app = await openFakeApp(browser, mut && mut.slice(1, 4));
+    const R = await app.page.evaluate(async () => {
+        const store = await import('/js/store.js');
+        const today = await import('/js/features/today.js');
+        const dash = await import('/js/features/dashboard.js');
+        const sleep = (ms) => new Promise((z) => setTimeout(z, ms));
+        const T = window.__T;
+        const day = (n) => { const d = new Date(`${T}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
+        const input = document.getElementById('todayInput');
+        const item = (o) => ({ kind: '일지', location: '', dateOffset: 0, dateISO: null, ask: '', category: '승강기', ...o });
+        const lastAi = () => [...store.state.todayMsgs].reverse().find((m) => m.role === 'ai')?.content || '';
+        const editBtn = () => document.querySelector('#todayThread [data-action="editSavedItem"]');
+        const send = async (text) => { input.value = text; await today.sendTodayMsg(); for (let i = 0; i < 40 && store.state.todayBusy; i++) await sleep(50); };
+        const out = {};
+
+        // 준비 — 한 줄 저장
+        await window.__say('아침에 엘베 좀 덜컹해서 업체 전화해놨음', { op: 'add', items: [item({ summary: '엘리베이터 덜컹거림 업체 점검 요청' })] });
+        await today.autoCommitPending(); await sleep(300);
+        out.saved = window.__doc(T)?.content || '';
+        out.hasBtn = !!editBtn();
+
+        // U01 — 새 글을 쓰던 중 저장 카드 고치기
+        input.value = 'QA 새로 쓰던 글';
+        editBtn()?.click(); await sleep(100);
+        out.u01 = { input: input.value, pending: !!store.state.todayPending };
+
+        // L02 — 정정 말투 / 취소 말
+        input.value = '';
+        editBtn()?.click(); await sleep(100);
+        out.l02open = { input: input.value, pending: !!store.state.todayPending };
+        await send('아니 전화만 한거고 점검 부탁은 아직 안했음');
+        out.l02fix = { content: window.__doc(T)?.content || '', ai: lastAi() };
+        editBtn()?.click(); await sleep(100);
+        await send('아니 됐어');
+        out.l02cancel = { content: window.__doc(T)?.content || '', ai: lastAi() };
+
+        // U01 — 초안 고치기도 새 글을 덮지 않는다
+        await window.__say('오후에 계단 전등 교체했음', { op: 'add', items: [item({ summary: '계단 전등 교체', category: '전기' })] });
+        const drafts = store.state.todayDrafts.length;
+        input.value = 'QA 초안 옆에 쓰던 글';
+        today.fixTodayDraft(); await sleep(50);
+        out.u01draft = { input: input.value, drafts, after: store.state.todayDrafts.length };
+        input.value = '';
+
+        // U07 — 현황판 법정 점검
+        window.__rows('legalCheckups').push(
+            { _id: 'lc-over', name: 'QA 지난 승강기 자체점검', date: day(-6), completed: false },
+            { _id: 'lc-next', name: 'QA 내일 소방 점검', date: day(1), completed: false },
+            { _id: 'lc-done', name: 'QA 끝난 점검', date: day(-3), completed: true });
+        dash.initDashboardListeners(); await sleep(100);
+        out.u07 = document.getElementById('dashInspList')?.innerText || '';
+        return out;
+    });
+    const errs = app.errs; const hit = app.hit();
+    await app.close();
+    const checks = [
+        ['준비 — 한 줄 저장 · 고치기 버튼', R.saved.includes('업체 점검 요청') && R.hasBtn, R],
+        ['U01 저장 카드 고치기 — 쓰던 글이 남는다', R.u01.input === 'QA 새로 쓰던 글' && !R.u01.pending, R.u01],
+        ['U01 초안 고치기 — 쓰던 글이 남고 초안도 그대로', R.u01draft.input === 'QA 초안 옆에 쓰던 글' && R.u01draft.after === R.u01draft.drafts && R.u01draft.drafts > 0, R.u01draft],
+        ['L02 빈 칸에선 고치기가 그 줄을 채운다 (과잉 차단 아님)', R.l02open.input.includes('업체 점검 요청') && R.l02open.pending, R.l02open],
+        ['L02 "아니 …" 정정은 반영된다 · 앞의 아니는 뗀다', R.l02fix.content.includes('전화만 한거고 점검 부탁은 아직 안했음') && !R.l02fix.content.includes('아니 전화') && !R.l02fix.content.includes('업체 점검 요청'), R.l02fix],
+        ['L02 "아니 됐어" 는 취소', R.l02cancel.ai === '수정을 취소했어요.' && R.l02cancel.content === R.l02fix.content, R.l02cancel],
+        ['U07 기한 지난 미완료가 보인다', R.u07.includes('QA 지난 승강기 자체점검') && R.u07.includes('D+6') && R.u07.includes('기한 지남'), R.u07],
+        ['U07 다가오는 점검도 그대로 · 완료는 빠진다', R.u07.includes('QA 내일 소방 점검') && R.u07.includes('D-1') && !R.u07.includes('QA 끝난 점검'), R.u07],
+        ['페이지 예외 0', errs.length === 0, errs],
+    ];
+    return { checks, hit };
+}
+
+async function main() {
+    const browser = await chromium.launch({ channel: 'msedge' });
+    try {
+        if (!MUTATE) {
+            const { checks } = await run(browser, null);
+            let bad = 0;
+            for (const [name, ok, detail] of checks) {
+                if (!ok) bad++;
+                console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '\n      ' + JSON.stringify(detail).slice(0, 400)}`);
+            }
+            console.log(`\n  ${bad ? '★' + bad + '건 실패' : '전부 통과'} (${checks.length}항목)`);
+            process.exitCode = bad ? 1 : 0;       // ★process.exit() 금지 (§8-4)
+            return;
+        }
+        let missed = 0;
+        for (const mut of MUTS) {
+            const { checks, hit } = await run(browser, mut);
+            const red = checks.filter(([name, ok]) => mut[4].some((p) => name.startsWith(p + ' ')) && !ok).map(([name]) => name);
+            const ok = hit && red.length > 0;
+            if (!ok) missed++;
+            console.log(`${ok ? '잡힘' : '★놓침'}  머테이션 ${mut[0]}${hit ? '' : ' — 되돌릴 글자를 못 찾음'}  →  빨개진 검사: ${red.join(' / ') || '없음'}`);
+        }
+        console.log(`\n  ${missed ? '★' + missed + '개 머테이션을 놓침' : '머테이션 전부 잡힘'} (${MUTS.length}개)`);
+        process.exitCode = missed ? 1 : 0;
+    } finally {
+        await browser.close();
+    }
+}
+main().catch((e) => { console.error(e); process.exitCode = 1; });

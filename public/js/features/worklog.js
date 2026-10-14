@@ -50,6 +50,9 @@ async function checkExistingLog() {
     // 저장 직후)면 건드리지 않는다 — 공연히 비우면 칸이 깜빡이고 쓰던 게 날아간다.
     if (state.logLoadedDate !== date) clearLogForm();
     const seq = ++logLoadSeq;
+    // ★조회가 도는 사이 사용자가 친 글은 덮지 않는다 (2026-10-14 QA D01 — 덮여서 사라졌다).
+    const ta = document.getElementById('logContent');
+    const before = ta.value;
 
     let snapshot;
     try {
@@ -63,20 +66,27 @@ async function checkExistingLog() {
         //   아무도 모르는 채로 '수정 저장'이 떠 있게 된다 — 그게 사건 C 였다.
         console.error('업무일지 불러오기 실패:', e);
         if (seq === logLoadSeq) {
-            clearLogForm();
+            if (ta.value === before) clearLogForm();   // 그 사이 친 글이 있으면 남긴다(편집 상태는 조회 전 그대로)
             uiToast('일지를 불러오지 못했어요. 새로고침 후 다시 확인해 주세요.', 'error', 4000);
         }
         return;
     }
     // 그 사이 날짜가 또 바뀌었으면 이 응답은 옛 날짜 것이다. 새 화면을 덮지 않고 버린다.
     if (seq !== logLoadSeq) return;
+    // 같은 날짜 재조회 중에 고친 것이면 아무것도 바꾸지 않는다 — 기준선(logLoadedContent)이 그대로라
+    //   저장 직전 S1 대조가 그 사이 서버 변경을 합치거나 묻는다.
+    const typed = ta.value !== before ? ta.value : '';
+    if (typed && before) return;
 
     const btn = document.getElementById('btnSaveLog');
+    let serverContent = '';
 
     if(!snapshot.empty) {
         const doc = snapshot.docs[0];
         state.editingLogId = doc.id;
-        document.getElementById('logContent').value = doc.data().content || '';
+        serverContent = doc.data().content || '';
+        // 빈 칸에 친 글은 서버본 뒤에 붙인다 — 저장 때 S1 이 '뒤에 덧붙인 편집'으로 읽는다
+        ta.value = typed ? (serverContent ? serverContent + '\n' + typed : typed) : serverContent;
 
         state.currentWorkPhotos = doc.data().workPhotos || doc.data().photos || [];
         renderPhotos('work');
@@ -87,7 +97,7 @@ async function checkExistingLog() {
         btn.style.background = '';
     } else {
         state.editingLogId = null;
-        document.getElementById('logContent').value = '';
+        ta.value = typed;
         state.currentWorkPhotos = [];
         renderPhotos('work');
         setTags('log', []);
@@ -96,7 +106,8 @@ async function checkExistingLog() {
         btn.style.background = '';
     }
     // S1: 서버에서 마지막으로 불러온 내용 스냅샷 — 진입 새로고침·저장 가드가 "사용자가 손댔는지" 판단 기준
-    state.logLoadedContent = document.getElementById('logContent').value;
+    //   ★칸 값이 아니라 서버본이다. 칸에는 사용자가 친 글이 붙어 있을 수 있다.
+    state.logLoadedContent = serverContent;
     // ★editingLogId · logLoadedContent · logLoadedDate 는 **한 세트**다 (§9).
     //   어느 날짜 문서를 잡고 있는지를 남겨 둬야 폼 날짜와 어긋난 것을 알 수 있다.
     //   이게 없으면 날짜만 바뀐 채 옛 문서를 덮어쓴다(사건 B, 2026-08-27).

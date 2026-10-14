@@ -15,6 +15,9 @@
 //   ③ 조회가 실패하면 옛 내용을 조용히 남기지 않고 알린다
 //   ④ 영원히 안 돌아오는 조회에도 천장(LOG_LOAD_CAP_MS)에서 풀린다
 //   ⑤ 같은 날짜 재조회는 칸을 비우지 않는다 (과잉 차단 방지)
+//   ⑥ 조회 중 빈 칸에 친 글은 서버본 뒤에 붙는다 · 기준선은 서버본 (2026-10-14 QA D01)
+//   ⑦ 같은 날짜 재조회 중 고친 글은 그대로 · 기준선도 그대로
+//   ⑧ 조회가 실패해도 그 사이 친 글은 남긴다
 //
 // ★①과 ②는 서로를 못 대신한다. 동기 비우기를 지워도 ②는 초록이 된다 —
 //   결국엔 새 날짜 응답이 덮어 주기 때문이다. 그 사이의 모순된 창을 재는 건 ①뿐이다.
@@ -174,6 +177,47 @@ async function main() {
         check(state.editingLogId === 'doc-9-8', '재조회 중에도 편집 대상을 놓지 않는다');
         await again;
         check(logContent() === C8, '재조회가 끝나도 내용 그대로');
+    }
+
+    // ⑥ 조회 중 빈 칸에 친 글 — 늦게 온 서버본이 덮지 않는다 (2026-10-14 QA D01)
+    const TYPED = '조회 중에 새로 친 줄';
+    {
+        reset(); plan = { [D8]: { delay: 80 } };
+        document.getElementById('logDate').value = D8;
+        const p = checkExistingLog();
+        els.logContent.value = TYPED;          // 응답 전에 친다
+        await p;
+        console.log('\n[⑥ 조회 중 빈 칸에 입력 → 응답 도착]');
+        check(logContent() === C8 + '\n' + TYPED, `★친 글이 서버본 뒤에 남는다 (칸: ${JSON.stringify(logContent().slice(-20))})`);
+        check(state.logLoadedContent === C8, '★기준선은 칸이 아니라 서버본 (저장 때 덧붙인 편집으로 읽힘)');
+        check(state.editingLogId === 'doc-9-8' && state.logLoadedDate === D8, '편집 대상·날짜는 서버 문서');
+    }
+
+    // ⑦ 같은 날짜 재조회 중 고친 글 — 칸도 기준선도 건드리지 않는다
+    {
+        reset(); plan = { [D8]: {} };
+        await openDay(D8);
+        plan = { [D8]: { delay: 50 } };
+        const p = checkExistingLog();
+        els.logContent.value = C8 + '\n' + TYPED;
+        await p;
+        console.log('\n[⑦ 같은 날짜 재조회 중 수정]');
+        check(logContent() === C8 + '\n' + TYPED, '★고친 글 그대로');
+        check(state.logLoadedContent === C8, '기준선 그대로 (S1 대조가 서버 변경을 잡는다)');
+    }
+
+    // ⑧ 조회 실패 — 그 사이 친 글은 남긴다
+    {
+        reset(); plan = { [D8]: {}, [D5]: { reject: true } };
+        await openDay(D8);
+        document.getElementById('logDate').value = D5;
+        const p = checkExistingLog();
+        els.logContent.value = TYPED;
+        await p;
+        console.log('\n[⑧ 조회 실패 · 그 사이 입력]');
+        check(logContent() === TYPED, '★친 글이 남는다');
+        check(state.editingLogId === null, "'수정 저장' 대상은 여전히 비어 있다");
+        check(toasts.length === 1, '실패는 알린다');
     }
 
     console.log(fails ? `\n✗ ${fails}건 실패` : '\n✓ 전부 통과 — 날짜를 넘길 때 옛 내용이 남지 않는다');

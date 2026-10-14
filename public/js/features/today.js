@@ -64,6 +64,11 @@ const feedFail = (k, err) => { state.todayFeedState[k] = 'fail'; console.error('
 //   그 전 것은 "탭에서 직접"으로 안내 (원거리 텍스트 매칭이 오삭제 최대 위험이라 의도적 제한)
 state.todayRecent = [];      // [{k, kind:'일지'|'민원', id?, logDate?, line, date, deleted?}]
 state.todayPending = null;   // 수정 대기 앵커 — 다음 입력을 교체 내용으로 소비
+// 수정 대기 중 입력이 '취소'인가 — 취소 말만 있을 때만이다(2026-10-14 QA L02).
+// ★첫머리만 보면 "아니 전화만 한거고 …" 같은 정정이 취소로 버려진다. 반대로 넓히면
+//   "됐어 그냥"이 기록 내용으로 들어가므로 '그냥'·말끝까지 취소 말로 친다.
+const EDIT_CANCEL_RE = /^(?:(?:아니(?:요|야)?|아냐|취소(?:해|할게|해줘|해요)?|됐어요?|그만(?:해|할게|해요)?|냅둬요?|놔둬요?|말아요?|안\s*할(?:래|게)?요?|하지\s*마(?:세요|요)?|그냥(?:\s*둬요?)?)[\s.,!?~…]*)+$/;
+const EDIT_NO_PREFIX_RE = /^(?:아니(?:요|야)?|아냐)[\s,.…]+(?=\S)/;
 state.todayChoose = null;    // 후보 2건+ 선택 대기 {op, newText}
 state.todayDraftEditIdx = null; // 초안 항목 인라인 편집 중인 인덱스
 
@@ -743,12 +748,13 @@ async function _sendTodayMsg() {
         const a = state.todayPending;
         state.todayPending = null;
         mobileSent();
-        if (/^(아니|취소|됐어|그만|냅둬|놔둬|말아|안\s*할|하지\s*마|그냥\s*둬)/.test(text)) {
+        if (EDIT_CANCEL_RE.test(text)) {
             state.todayMsgs.push({ role: 'ai', content: '수정을 취소했어요.' });
             renderThread();
             return;
         }
-        await applyEdit(a, text, false); // 버튼/선택으로 대상을 이미 확정 → 확인창 생략
+        // "아니 전화만 한거고…" — 앞의 '아니'는 정정 말버릇이라 떼고 나머지를 새 내용으로 쓴다
+        await applyEdit(a, text.replace(EDIT_NO_PREFIX_RE, ''), false); // 버튼/선택으로 대상을 이미 확정 → 확인창 생략
         return;
     }
     state.todayChoose = null; // 새 입력이 오면 이전 후보 선택은 무효
@@ -945,10 +951,20 @@ function startCommand(op, a, newText) {
     if (op === 'delete') { applyDelete(a); return; }
     if (newText) { applyEdit(a, newText, true); return; } // 대상을 AI가 추론 → 바꾸기 전 확인
     // 새 내용을 안 말함 → 수정 대기 모드 (입력창에 현재 내용을 채워 그 자리에서 고치게)
-    state.todayPending = a;
     const input = document.getElementById('todayInput');
+    if (keepTyped(input)) return;
+    state.todayPending = a;
     if (input) { input.value = a.line; autoGrow(); input.focus(); }
     renderThread();
+}
+
+// 입력칸에 새로 쓰던 글이 있으면 고치기가 그 칸을 덮지 않는다 (2026-10-14 QA U01 — 덮여서 사라졌다).
+// 수정 대기 중인 칸은 고치던 줄이라 덮어도 된다.
+function keepTyped(input) {
+    if (!input || !input.value.trim() || state.todayPending) return false;
+    uiToast('쓰시던 글이 있어요. 먼저 보내거나 지운 뒤 고쳐 주세요.', 'info', 4000);
+    input.focus();
+    return true;
 }
 
 // AI가 과하게 쪼갠 경우 특정 항목만 제거 (여러 건일 때만 ✕ 노출)
@@ -992,8 +1008,9 @@ export function commitTodayDraftItem() {
 
 export function fixTodayDraft() {
     if (!state.todayDrafts.length) return;
-    state.todayPending = null; // 고치기는 초안 재작성 의도 — 수정 대기가 입력을 가로채면 안 됨
     const input = document.getElementById('todayInput');
+    if (keepTyped(input)) return;
+    state.todayPending = null; // 고치기는 초안 재작성 의도 — 수정 대기가 입력을 가로채면 안 됨
     if (input) { input.value = state.todayDraftRaw; autoGrow(); input.focus(); }
     state.todayDrafts = [];
     state.todayInspection = null;

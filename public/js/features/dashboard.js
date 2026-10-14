@@ -158,16 +158,17 @@ function initDashboardListeners() {
                 </span>
             </div>`);
 
-            // 대시보드 — 미완료 + D-day 가까운 4건
-            if (!isCompleted && diff >= 0 && dashCount < 4) {
+            // 대시보드 — 미완료 4건. 날짜 오름차순이라 기한 지난 것이 맨 앞에 온다
+            //   (2026-10-14 QA U07 — 예전엔 diff >= 0 으로 빠져서 지연된 점검이 현황판에서 안 보였다)
+            if (!isCompleted && dashCount < 4) {
                 const isUrgent = diff <= 7;
                 dashRows.push(html`<div class="dash-insp-row">
-                    <div class="dash-insp-dday ${isUrgent ? 'urgent' : ''}">D-${diff}</div>
+                    <div class="dash-insp-dday ${isUrgent ? 'urgent' : ''}">${diff < 0 ? `D+${-diff}` : `D-${diff}`}</div>
                     <div class="dash-insp-info">
                         <div class="dash-insp-name">${d.name || ''}</div>
                         <div class="dash-insp-date">${dateKo(d.date)}</div>
                     </div>
-                    ${isUrgent ? html.raw('<span class="dash-pill-urgent">긴급</span>') : ''}
+                    ${isUrgent ? html.raw(`<span class="dash-pill-urgent">${diff < 0 ? '기한 지남' : '긴급'}</span>`) : ''}
                 </div>`);
                 dashCount++;
             }
