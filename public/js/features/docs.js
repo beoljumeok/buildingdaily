@@ -7,7 +7,7 @@ import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum,
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos, readQuoteFromPhoto } from './photos.js';
 import { clearLocalStorageDraft } from './drafts.js';
-import { snapshotApproval, logApprovalChange, editedMark } from '../api/approvalRevisions.js';
+import { snapshotApproval, logApprovalChange, editedMark, finishDraftReplace } from '../api/approvalRevisions.js';
 
 // ============================================
 // 기안서 항목 관리
@@ -145,6 +145,7 @@ function restoreDocTable(rows) {
 // approvals.js 가 doc 내부 필드 이름을 모르도록 캡슐화
 function restoreDocFromRawData(rawData) {
     if (!rawData) return;
+    state.replaceDraft = null;   // 다른 내용으로 채운다 — 이어 쓰던 원본을 지울 근거가 없어진다(U04 · 결재함 이어서 작성은 이 뒤에 다시 세운다)
     document.getElementById('docDraftDate').value   = rawData.docDraftDate   || '';
     document.getElementById('docDrafter').value     = rawData.docDrafter     || '';
     document.getElementById('docExecuteDate').value = rawData.docExecuteDate || '';
@@ -553,8 +554,9 @@ function submitDoc(action, areaId, titleId) {
             await aptCol("approvals").add(checkedDocument({
                 title: title, html: finalHtml, date: date, status: action,
                 vpStatus: '대기', presStatus: '대기', rawData: rawData,
-                timestamp: firebase.firestore.FieldValue.serverTimestamp() 
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
             }));
+            await finishDraftReplace('doc');   // 이어서 작성한 원본은 새 문서가 저장된 뒤에 지운다(U04)
             restoreDocumentBlocks(rawData.docBodyBlocks);
             uiAlert(action === '임시저장' ? '임시저장 되었습니다.' : '결재권자에게 정상적으로 올렸습니다.');
             state.currentDocPhotos = [];
@@ -664,6 +666,7 @@ function resetDocForm() {
 
         // 승인본 편집 상태 해제
         window.editingApprovedDocId = null;
+        state.replaceDraft = null;   // 이어 쓰던 임시저장 원본도 놓는다 — 새로 쓴 기안을 올리며 그 원본을 지우면 안 된다(U04)
         const updBtn = document.getElementById('updateApprovedDocBtn');
         if (updBtn) updBtn.style.display = 'none';
 

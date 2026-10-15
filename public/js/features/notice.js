@@ -19,6 +19,7 @@ import { printDoc } from './print.js';
 import { geminiText } from '../api/gemini.js';
 import { renderDocumentBlocks, restoreDocumentBlocks, saveDocumentBlocks, checkedDocument, imageFileToJpeg } from './documentBlocks.js';
 import { uploadPhotosToStorage } from './photos.js';
+import { finishDraftReplace } from '../api/approvalRevisions.js';
 
 // ── 뼈대와 종류 ─────────────────────────────────────
 // sk: 'event'(일정형 — 언제 무슨 일) · 'ask'(당부형 — 날짜 없이 당부만) · 'meeting'(소집형 — 관리단 집회)
@@ -365,6 +366,7 @@ export function resetNoticeForm() {
         const pd = $('noticePostDate'); if (pd) pd.value = getTodayStr();
         Object.assign(state.notice, { sk: 'event', style: 'a', preset: '', signer: '관리사무소장', lastSavedKey: '' });
         window.editingApprovedDocId = null;   // §4.10 — 다른 문서의 편집 상태를 이 폼이 물고 가지 않게
+        state.replaceDraft = null;            // 이어 쓰던 원본도 놓는다(U04)
         renderNoticePreview();
     });
 }
@@ -429,6 +431,7 @@ export function submitNotice() {
                 timestamp: firebase.firestore.FieldValue.serverTimestamp(),
             }));
             window.editingApprovedDocId = null;   // §4.10
+            await finishDraftReplace('notice');   // 반려된 공고를 고쳐 다시 올렸으면 그 원본은 이제 지운다(U04)
             saveNotice(f, { approvalId: ref.id }).catch((e) => console.error('공고문 저장 실패(결재는 올라감):', e));
             uiAlert('결재권자에게 올렸습니다. 승인되면 결재함에서 인쇄하세요.');
         } catch (e) {
@@ -464,6 +467,7 @@ export function useNotice(el) {
     const go = () => {
         Object.assign(state.notice, { sk: SK_LABEL[n.sk] ? n.sk : 'event', style: n.style === 'b' ? 'b' : 'a', preset: n.preset || '', signer: n.signer || '관리사무소장', lastSavedKey: '' });
         fillFields(n, { keepDates: false });   // ★날짜·시각 비움
+        state.replaceDraft = null;   // 지난 공고로 갈아 끼웠다 — 이어 쓰던 원본을 지울 근거가 없어진다(U04)
         restoreDocumentBlocks([], 'noticeBodyEditor');
         const pd = $('noticePostDate'); if (pd) pd.value = getTodayStr();
         const box = $('noticeHistory'); if (box) box.style.display = 'none';
@@ -476,6 +480,7 @@ export function useNotice(el) {
 // 결재함 → 반려·승인된 공고를 다시 쓸 때(approvals.js restoreApprovalForm)
 export function restoreNoticeFromRawData(raw) {
     if (!raw) return;
+    state.replaceDraft = null;   // 다른 내용으로 채운다 — 결재함 이어서 작성은 이 뒤에 다시 세운다(U04)
     Object.assign(state.notice, { sk: SK_LABEL[raw.sk] ? raw.sk : 'event', style: raw.style === 'b' ? 'b' : 'a', preset: raw.preset || '', signer: raw.signer || '관리사무소장', lastSavedKey: '' });
     fillFields(raw, { keepDates: true });
     restoreDocumentBlocks(raw.bodyBlocks || [], 'noticeBodyEditor');

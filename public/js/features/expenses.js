@@ -6,7 +6,7 @@ import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWith
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
-import { snapshotApproval, logApprovalChange, editedMark } from '../api/approvalRevisions.js';
+import { snapshotApproval, logApprovalChange, editedMark, finishDraftReplace } from '../api/approvalRevisions.js';
 
 // ============================================
 // 지출품의서
@@ -329,6 +329,7 @@ async function doSubmitExpDoc(status) {
                     expPhotos: expPhotoUrls
                 }
             }));
+            await finishDraftReplace('expense');   // 이어서 작성한 원본은 새 문서가 저장된 뒤에 지운다(U04)
         }
         
         // 폼 초기화
@@ -365,6 +366,7 @@ function resetExpForm() {
         renderExpPhotos();
         // 편집 상태 해제 — 안 비우면 다음 저장이 직전 승인 문서를 덮어씀 (§4.10)
         window.editingApprovedDocId = null;
+        state.replaceDraft = null;   // 이어 쓰던 원본도 놓는다(U04)
         const updExpBtn = document.getElementById('updateApprovedExpBtn');
         if (updExpBtn) updExpBtn.style.display = 'none';
         // 미리보기는 빈 스켈레톤으로 (지출은 localStorage 초안 미대상이라 초안 삭제 없음)
@@ -377,6 +379,7 @@ function resetExpForm() {
 // approvals.js 가 expense 내부 필드 이름을 모르도록 캡슐화
 function restoreExpenseFromRawData(rawData) {
     if (!rawData) return;
+    state.replaceDraft = null;   // 다른 내용으로 채운다 — 결재함 이어서 작성은 이 뒤에 다시 세운다(U04)
     document.getElementById('expDate').value  = rawData.expDate  || '';
     document.getElementById('expTitle').value = rawData.expTitle || '';
     document.getElementById('expNote').value  = rawData.expNote  || '';

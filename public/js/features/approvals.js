@@ -475,19 +475,20 @@ function editRejectedApproval(id) {
         });
     } else {
         // 기존 로직: 반려/임시저장 문서 수정
-        uiConfirm('문서를 수정하시겠습니까?<br><span style="color:var(--danger); font-size:13px;">기존 문서는 삭제되며, 작성 폼으로 데이터를 불러옵니다.</span>', async () => {
-            showLoading('데이터 불러오는 중...');
+        // ★원본은 여기서 지우지 않는다 (2026-10-14 QA U04 — 불러오는 순간 지워서, 고치다 그만두면 서버 판이 없었다).
+        //   새로 저장·결재 올리기가 성공한 뒤 finishDraftReplace 가 지운다. 반려 문서의 '이전 판'도 그때 남긴다(2-30).
+        uiConfirm('이 문서를 작성 폼으로 불러올까요?<br><span style="color:var(--text-sub); font-size:13px;">다시 저장하거나 결재를 올리면 이 문서가 새 문서로 바뀝니다. 그 전까지는 결재함에 그대로 남습니다.</span>', () => {
             try {
-                // 2-30: 반려된 문서는 관리단의 결정이 담긴 기록이다 — 지우기 전 판을 남긴다(임시저장은 남기지 않는다)
-                const snap = doc.status === '반려' ? await snapshotApproval(id, 'redraft-rejected') : null;
-                await aptCol("approvals").doc(id).delete();
-                if (snap) logApprovalChange(id, snap.before, null, 'redraft-rejected', snap.revId);
-
                 restoreApprovalForm(doc);
+                // §4.10 — 승인본을 고치다 그만둔 편집 상태가 남아 있으면, 이 문서를 올릴 때 그 승인본을 덮어쓴다
+                window.editingApprovedDocId = null;
+                const kind = doc.rawData.type === 'doc' ? 'doc' : doc.rawData.type === 'notice' ? 'notice'
+                    : (doc.type === 'expense' || doc.rawData.expTitle) ? 'expense' : null;
+                state.replaceDraft = kind ? { id, kind, rejected: doc.status === '반려' } : null;
 
                 document.getElementById('approvalViewArea').style.display = 'none';
                 uiAlert('데이터를 성공적으로 불러왔습니다. 내용을 변경한 뒤 다시 올려 주십시오.');
-            } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); } finally { hideLoading(); }
+            } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); }
         });
     }
 }

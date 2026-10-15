@@ -14,6 +14,7 @@
 // ★실패하면 본 작업을 멈춘다(호출부가 throw 를 받아 수정·삭제를 안 한다).
 //   이전 판을 못 남긴 채 덮어쓰면 그게 곧 이 기능이 막으려는 유실이다 — 유실 방지가 편의보다 먼저다.
 import { aptCol, auth, logChange } from './firebase.js';
+import { state } from '../store.js';
 
 // history 에 남길 한 줄 요약 — 판 문서가 사라져도 무엇이 바뀌었는지 가늠할 수 있을 만큼만.
 //   html 은 넣지 않는다(5,000자 상한 · 스타일 덩어리라 사람이 못 읽는다).
@@ -71,6 +72,24 @@ export function editedMark(revId) {
         editCount: firebase.firestore.FieldValue.increment(1),
         lastRevisionId: revId,
     };
+}
+
+// 임시저장·반려 문서를 '이어서 작성'하면 원본은 새 문서가 저장된 **뒤에** 지운다 (2026-10-14 QA U04).
+//   예전엔 폼으로 불러오는 순간 지웠다 — 고치다 그만두면 서버에는 아무 판도 안 남았다.
+//   state.replaceDraft = { id, kind, rejected } 는 approvals.js editRejectedApproval 이 세우고,
+//   그 폼을 비우거나 다른 내용으로 채우는 곳(reset·restore·지난 공고 쓰기)이 비운다(§4.10).
+//   kind 가 다르면 손대지 않는다 — 공문을 이어 쓰다 지출품의를 올렸는데 공문 원본이 지워지면 안 된다.
+// ★던지지 않는다 — 새 문서는 이미 저장됐다. 실패하면 옛 판이 하나 더 남을 뿐이다(안전한 쪽의 실패).
+//   반려 문서는 지우기 전 판을 남기고, 판을 못 남기면 지우지 않는다(위 '실패하면 멈춘다'와 같은 원칙).
+export async function finishDraftReplace(kind) {
+    const r = state.replaceDraft;
+    if (!r || r.kind !== kind) return;
+    state.replaceDraft = null;
+    try {
+        const snap = r.rejected ? await snapshotApproval(r.id, 'redraft-rejected') : null;
+        await aptCol('approvals').doc(r.id).delete();
+        if (snap) logApprovalChange(r.id, snap.before, null, 'redraft-rejected', snap.revId);
+    } catch (e) { console.error('이어서 작성한 원본 정리 실패(새 문서는 저장됨 · 옛 판이 남음):', e); }
 }
 
 // 이 문서의 이전 판들(최신 먼저). ★orderBy 를 안 건다 — where + 다른 필드 orderBy 는 복합 색인이 필요하다.

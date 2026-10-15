@@ -10,7 +10,7 @@
 //   R2 공문 승인본 업데이트 → 같은 것(docs.js 경로)
 //   R3 ★판을 못 남기면 덮어쓰지 않는다 — 유실 방지가 편의보다 먼저다
 //   R4 올린 문서를 지우면 판이 남는다 · 임시저장은 판을 안 남긴다
-//   R5 반려 문서를 다시 쓰려고 지울 때 판이 남는다
+//   R5 반려 문서를 다시 쓰려고 지울 때 판이 남는다 — 10-14 U04 부터 지우는 때는 '불러올 때'가 아니라 '다시 올린 뒤'다
 //   R6 결재함 — 안내 줄은 문서 영역 '밖'(인쇄에 안 찍힘) · 이전 판 보기 → 옛 내용 + 승인 버튼 감춤 · 지금 판으로 → 되돌아옴
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -30,7 +30,8 @@ const MUTS = [
         "const next = checkedDocument({ title: `[지출품의] ${expTitle}`, date: expDate, html: finalHtml, rawData });" + EOL + "            const snap = await snapshotApproval(id, 'edit-approved');",
         "const snap = await snapshotApproval(id, 'edit-approved');" + EOL + "            const next = checkedDocument({ title: `[지출품의] ${expTitle}`, date: expDate, html: finalHtml, rawData });", ['R7']],
     ['삭제 때 판 안 남김', 'approvals.js', "const snap = keep ? await snapshotApproval(id, 'delete') : null;", 'const snap = null;', ['R4']],
-    ['반려 다시 쓰기 때 판 안 남김', 'approvals.js', "const snap = doc.status === '반려' ? await snapshotApproval(id, 'redraft-rejected') : null;", 'const snap = null;', ['R5']],
+    // 10-14 U04: 판 남기기가 api/approvalRevisions.js finishDraftReplace 로 옮겨 갔다(fake-app 머테이션은 features/ 만) — '반려' 표시를 떼서 잰다
+    ['반려 다시 쓰기 때 판 안 남김', 'approvals.js', "rejected: doc.status === '반려' }", 'rejected: false }', ['R5']],
     ['옛 판 볼 때 승인 버튼 안 감춤', 'approvals.js', "    if (act) act.innerHTML = '';", '', ['R6']],
 ];
 const ONLY = process.env.MUT ? MUTS[Number(process.env.MUT) - 1] || null : null;
@@ -168,11 +169,24 @@ const TESTS = {
             const ap = await import('/js/features/approvals.js');
             ap.editRejectedApproval('ap-rej');
             await window.__confirm();
+        });
+        await closeAlert(page);
+        const atLoad = await revs(page, 'ap-rej');
+        // 고쳐서 다시 올린다 — 반려본에 첨부가 없어 하나 붙인다(지출품의는 첨부 필수)
+        await page.evaluate(async () => {
+            const store = await import('/js/store.js');
+            const exp = await import('/js/features/expenses.js');
+            store.state.currentExpPhotos = ['https://example.com/qa-quote.jpg'];
+            exp.submitExpDoc('대기');
+            await window.__confirm();
             for (let i = 0; i < 40 && !window.__rows('approvalRevisions').length; i++) await new Promise((z) => setTimeout(z, 50));
         });
         await closeAlert(page);
         const r = await revs(page, 'ap-rej');
-        return [['R5 반려 문서를 다시 쓰려고 지울 때 판이 남는다(반려 결정 포함)', r.length === 1 && r[0].reason === 'redraft-rejected' && r[0].pres === '반려', r]];
+        return [
+            ['R5 불러올 때는 아직 판을 남기지도 지우지도 않는다(U04)', atLoad.length === 0, atLoad],
+            ['R5 반려 문서를 다시 쓰려고 지울 때 판이 남는다(반려 결정 포함)', r.length === 1 && r[0].reason === 'redraft-rejected' && r[0].pres === '반려', r],
+        ];
     },
     async R6(app) {
         const { page } = app;
