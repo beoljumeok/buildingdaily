@@ -183,7 +183,10 @@ async function saveWorkLog() {
         if(state.editingLogId) {
             // 덮어쓰기 전 원본을 이력에 남긴다 — state.logLoadedContent가 이 화면에서 마지막으로 읽은 서버본
             logChange(`workLogs/${state.editingLogId}`, state.logLoadedContent || '', content, { date, kind: '일지', op: 'update' });
-            await aptCol("workLogs").doc(state.editingLogId).update(logDataObj);
+            // 한 줄만 고쳤으면 그 줄의 시각·분류(meta)를 새 줄로 옮긴다 — today.js applyEdit 와 같은 규칙(2026-09-22).
+            //   안 옮기면 모아보기가 줄 글자로 meta 를 못 찾아 고친 줄의 '09:14 · 관리비·수납'이 사라진다(2026-10-14 QA D03).
+            const meta = cur && cur.exists ? carryLineMeta(cur.data().meta, cur.data().content, content) : null;
+            await aptCol("workLogs").doc(state.editingLogId).update(meta ? { ...logDataObj, meta } : logDataObj);
             // ── P0-4 · 수정 동기화 ──────────────────────────────────
             // ★이 경로가 그동안 records 를 가장 크게 어긋나게 하던 자리다. 여기서는 하루치
             //   content 를 통째로 덮어쓰므로, 줄이 지워지거나 새로 생긴 것을 대조해야 안다.
@@ -234,6 +237,29 @@ function editLogFromList(dateStr) {
 
 // 줄 나누기. records.js 의 normLine 과 같은 자여야 한다(글머리 '- ' 포함).
 const logLines = (c) => String(c || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+
+// 업무 기록 탭에서 **한 줄만** 고쳐 저장했을 때 그 줄의 meta 를 새 줄로 옮긴 배열. 아니면 null(그대로 둔다).
+//   meta.line 은 글머리 없는 글자다 — 모아보기(renderLogsFiltered)가 같은 식으로 떼고 찾는다.
+// ponytail: '고친 것'인지는 옛 줄의 두 글자 묶음 절반 이상이 새 줄에 남았는지로만 본다.
+//   ceiling: 한 줄을 지우고 비슷한 다른 줄을 새로 쓰면 옛 시각·분류가 따라가고, 여러 줄을 한꺼번에 고치면 안 옮긴다.
+//   더 필요하면 카드 안 고치기처럼 '어느 줄을 고쳤는지'를 화면에서 직접 받을 것.
+const metaKey = (l) => l.replace(/^[-—–•·]\s*/, '');
+function carryLineMeta(meta, before, after) {
+    if (!Array.isArray(meta) || !meta.length) return null;
+    const now = logLines(after).map(metaKey);
+    const gone = [];
+    for (const l of logLines(before).map(metaKey)) {
+        const i = now.indexOf(l);
+        if (i >= 0) now.splice(i, 1); else gone.push(l);
+    }
+    if (gone.length !== 1 || now.length !== 1) return null;
+    const [from, to] = [gone[0], now[0]];
+    const flat = (s) => s.replace(/\s+/g, '');
+    const pairs = Array.from({ length: Math.max(0, flat(from).length - 1) }, (_, i) => flat(from).slice(i, i + 2));
+    if (!pairs.length || pairs.filter((p) => flat(to).includes(p)).length * 2 < pairs.length) return null;
+    if (!meta.some((m) => m && m.line === from)) return null;
+    return meta.map((m) => (m && m.line === from ? { ...m, line: to } : m));
+}
 
 // 하루치 content 가 통째로 덮인 뒤, 줄 단위로 무엇이 빠지고 무엇이 늘었는지 대조해
 // records 를 따라가게 한다. ★중복 줄까지 세려고 배열에서 하나씩 소진한다 —

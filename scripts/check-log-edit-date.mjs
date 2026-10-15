@@ -74,6 +74,8 @@ const { checkExistingLog, saveWorkLog } = new Function(
     ${/const LOG_LOAD_CAP_MS = \d+;/.exec(WORKLOG)[0]}
     ${cut(WORKLOG, 'function clearLogForm()')}
     ${/const logLines = .*/.exec(WORKLOG)[0]}
+    ${/const metaKey = .*/.exec(WORKLOG)[0]}
+    ${cut(WORKLOG, 'function carryLineMeta(')}
     ${cut(WORKLOG, 'async function checkExistingLog()')}
     ${cut(WORKLOG, 'async function syncRecordsAfterEdit(')}
     ${cut(WORKLOG, 'async function saveWorkLog()')}

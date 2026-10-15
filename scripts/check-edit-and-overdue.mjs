@@ -6,6 +6,7 @@
 //   L02 "아니 전화만 한거고 …" 는 취소가 아니라 정정이다 — '아니' 를 떼고 반영. "아니 됐어" 는 취소
 //   U07 현황판 법정 점검에 기한 지난 미완료 점검이 보인다
 //   U09 PC 저장 카드의 고치기·× 가 누르기 충분히 크고, 글자를 키워도 기록 영역이 가로로 안 넘친다
+//   D03 업무 기록 탭에서 한 줄 고치면 그 줄의 시각·분류(workLogs.meta)가 따라간다 · 전혀 다른 말이면 안 따라간다
 //   (D01 '조회 중 친 글' 은 check-log-date-race ⑥⑦⑧)
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -15,6 +16,8 @@ const MUTATE = process.argv.includes('--mutate');
 const MUTS = [
     ['U01 입력 보존', 'today.js', 'if (!input || !input.value.trim() || state.todayPending) return false;', 'return false;', ['U01']],
     ['L02 취소 판정', 'today.js', 'if (EDIT_CANCEL_RE.test(text)) {', 'if (/^(아니|취소|됐어|그만|냅둬|놔둬|말아|안\\s*할|하지\\s*마|그냥\\s*둬)/.test(text)) {', ['L02']],
+    ['D03 meta 옮기기', 'worklog.js', 'update(meta ? { ...logDataObj, meta } : logDataObj)', 'update(logDataObj)', ['D03']],
+    ['D03 비슷한 줄만', 'worklog.js', 'if (!pairs.length || pairs.filter((p) => flat(to).includes(p)).length * 2 < pairs.length) return null;', '', ['D03']],
     ['U07 기한 지남', 'dashboard.js', 'if (!isCompleted && dashCount < 4) {', 'if (!isCompleted && diff >= 0 && dashCount < 4) {', ['U07']],
 ];
 
@@ -64,6 +67,27 @@ async function run(browser, mut) {
         out.u01draft = { input: input.value, drafts, after: store.state.todayDrafts.length };
         input.value = '';
 
+        // D03 — 업무 기록 탭에서 한 줄 고치기 → 그 줄의 시각·분류(meta)가 새 줄로 따라간다
+        const worklog = await import('/js/features/worklog.js');
+        const Y = day(-1);
+        const OLD = '관리비 12만 원 입금 확인', NEW = 'QA-03 관리비 12만원 입금 확인. 영수증은 아직 처리 전';
+        window.__rows('workLogs').push({ _id: 'wl-y', date: Y, content: ['QA 순찰', OLD, '직원 회의'].join('\n'), workPhotos: [], tags: [],
+            meta: [{ line: 'QA 순찰', at: '08:00', cat: '시설' }, { line: OLD, at: '09:14', cat: '관리비·수납' }, { line: '직원 회의', at: '10:00', cat: '기타' }] });
+        const ta = document.getElementById('logContent');
+        const saveWith = async (from, to) => {
+            for (let i = 0; i < 40 && ta.value.indexOf(from) < 0; i++) await sleep(50);
+            ta.value = ta.value.replace(from, to);
+            await worklog.saveWorkLog(); await sleep(300);
+        };
+        worklog.editLogFromList(Y); await sleep(300);
+        out.d03open = { content: ta.value, editing: store.state.editingLogId };
+        await saveWith(OLD, NEW);
+        const metaOf = () => (window.__doc(Y)?.meta || []).map((m) => `${m.line}|${m.at}|${m.cat}`);
+        out.d03 = { content: window.__doc(Y)?.content || '', meta: metaOf() };
+        // 줄을 전혀 다른 말로 바꾸면 옛 시각·분류가 따라가지 않는다
+        await saveWith('직원 회의', '보도블럭 보수 작업');
+        out.d03b = { content: window.__doc(Y)?.content || '', meta: metaOf() };
+
         // U07 — 현황판 법정 점검
         window.__rows('legalCheckups').push(
             { _id: 'lc-over', name: 'QA 지난 승강기 자체점검', date: day(-6), completed: false },
@@ -96,6 +120,9 @@ async function run(browser, mut) {
         ['L02 빈 칸에선 고치기가 그 줄을 채운다 (과잉 차단 아님)', R.l02open.input.includes('업체 점검 요청') && R.l02open.pending, R.l02open],
         ['L02 "아니 …" 정정은 반영된다 · 앞의 아니는 뗀다', R.l02fix.content.includes('전화만 한거고 점검 부탁은 아직 안했음') && !R.l02fix.content.includes('아니 전화') && !R.l02fix.content.includes('업체 점검 요청'), R.l02fix],
         ['L02 "아니 됐어" 는 취소', R.l02cancel.ai === '수정을 취소했어요.' && R.l02cancel.content === R.l02fix.content, R.l02cancel],
+        ['D03 준비 — 지난 날짜 일지를 업무 기록 탭으로 불러온다', R.d03open.content.includes('관리비 12만 원 입금 확인') && R.d03open.editing === 'wl-y', R.d03open],
+        ['D03 한 줄 고치면 그 줄의 시각·분류가 새 줄로 따라간다', R.d03.content.includes('QA-03 관리비') && R.d03.meta.includes('QA-03 관리비 12만원 입금 확인. 영수증은 아직 처리 전|09:14|관리비·수납') && R.d03.meta.includes('QA 순찰|08:00|시설'), R.d03],
+        ['D03 전혀 다른 말로 바꾼 줄에는 옛 시각·분류가 안 붙는다', R.d03b.content.includes('보도블럭 보수 작업') && !R.d03b.meta.some((m) => m.startsWith('보도블럭')), R.d03b],
         ['U07 기한 지난 미완료가 보인다', R.u07.includes('QA 지난 승강기 자체점검') && R.u07.includes('D+6') && R.u07.includes('기한 지남'), R.u07],
         ['U07 다가오는 점검도 그대로 · 완료는 빠진다', R.u07.includes('QA 내일 소방 점검') && R.u07.includes('D-1') && !R.u07.includes('QA 끝난 점검'), R.u07],
         ['U09 고치기·× 누르는 높이 36px 이상 (보통·크게·아주 크게)', R.u09.every((m) => m.edit >= 36 && m.x >= 36), R.u09],
