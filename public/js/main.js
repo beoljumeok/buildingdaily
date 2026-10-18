@@ -475,10 +475,10 @@ function initPreviewScaler(contentId, scalerId, afterFit) {
     // 태운다 — 그래서 이 resize 리스너만으로 충분하다. (2026-08-20 확인)
     window.addEventListener('resize', fit);
 }
-initPreviewScaler('docPreviewArea', 'docPreviewScaler', prt.markPageBreaks);   // 기안만 쪽 경계(A4)를 긋는다
+initPreviewScaler('docPreviewArea', 'docPreviewScaler', prt.markPageBreaks);   // 기안·회의록만 쪽 경계(A4)를 긋는다
 initPreviewScaler('expPreviewArea', 'expPreviewScaler');
 initPreviewScaler('noticePreviewArea', 'noticePreviewScaler');   // 2-30 공고문
-initPreviewScaler('meetPreviewArea', 'meetPreviewScaler');
+initPreviewScaler('meetPreviewArea', 'meetPreviewScaler', prt.markPageBreaks);   // 회의록도 쪽 경계(10-19)
 
 function bindStaticEvents() {
     const bind = (id, eventName, handler) => {

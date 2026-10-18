@@ -226,6 +226,9 @@ function viewApproval(id, type = 'approval') {
     if(doc) {
         if (type === 'meeting') {
             setSanitizedHtml('meetDocContent', doc.html);
+            // 10-19 이전에 저장된 회의록은 글자 단위로 줄이 꺾였다("시/행하기로"). 문서 안에 직접 걸어야 인쇄·쪽 경계에도 같이 간다
+            const meetInner = document.querySelector('#meetDocContent #meetDocInner');
+            if (meetInner) { meetInner.style.wordBreak = 'keep-all'; meetInner.style.overflowWrap = 'anywhere'; }
             const docStatus = doc.status || '대기';
             const printBtn = `<button data-action="printDoc" data-area="meetDocContent" style="${BTN_SEC}">인쇄 / PDF 저장</button>`;
             let actionHtml = '';

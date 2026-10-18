@@ -97,7 +97,9 @@ export async function markPageBreaks(area, scaler, scale) {
     if (seq !== probeSeq || !area.isConnected) return;   // 그 사이 다시 그려졌으면 새 호출이 긋는다
     const pages = probe.contentDocument?.getElementById('pages');
     if (!pages) return;
-    const left0 = pages.getBoundingClientRect().left, pageOf = r => Math.max(0, Math.floor((r.left - left0 + 1) / PAGE_W));
+    // 몇 번째 칸인지는 가운데로 센다 — 왼쪽 끝으로 세면 칸보다 살짝 넓은 사진(폭 100% + 테두리 2px, 가운데 정렬)이
+    //   앞 칸으로 1px 삐져나와 앞 쪽으로 잡혔다(10-19 회의록 사진 2장: 인쇄 3쪽인데 선은 하나)
+    const left0 = pages.getBoundingClientRect().left, pageOf = r => Math.max(0, Math.floor(((r.left + r.right) / 2 - left0) / PAGE_W));
     const p = atoms(pages), a = atoms(area);
     const units = p.flatMap((t, i) => t.rects.map((r, j) => ({ i, j, abs: t.abs, page: pageOf(r) })));
     const last = units.reduce((m, u) => Math.max(m, u.page), 0);

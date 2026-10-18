@@ -8,6 +8,7 @@ import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorag
 import { clearLocalStorageDraft } from './drafts.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText } from '../api/gemini.js';
+import { markPageBreaks } from './print.js';
 
 // ============================================
 // 회의 유형 토글
@@ -251,7 +252,7 @@ function generateMeetDoc() {
     }
 
     const meetDocHtml = `
-        <div id="meetDocInner" style="padding: 0 3mm; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; width: 100%; max-width: 210mm; min-height: calc(297mm - 24mm); margin: 0 auto; box-sizing: border-box;">
+        <div id="meetDocInner" style="padding: 0 3mm; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; word-break: keep-all; overflow-wrap: anywhere; width: 100%; max-width: 210mm; min-height: calc(297mm - 24mm); margin: 0 auto; box-sizing: border-box;">
             
             <div style="text-align: center; font-size: 18pt; font-weight: bold; background-color: #E8EAF6; border: 1px solid #000; padding: 12px; margin-bottom: 20px; -webkit-print-color-adjust: exact;">
                 ${docTitle}
@@ -687,6 +688,8 @@ function fitMeetDocPreview() {
     const scale = Math.min(1, avail / MEET_PREVIEW_PAGE_W);
     doc.style.transform = 'scale(' + scale + ')';
     scaler.style.height = (doc.offsetHeight * scale) + 'px';
+    // 쪽 경계(A4) — 기안 미리보기와 같은 방식(main.js initPreviewScaler). 다 그은 뒤 높이를 다시 맞춘다
+    markPageBreaks(doc, scaler, scale).then(() => { scaler.style.height = (doc.offsetHeight * scale) + 'px'; }, e => console.error('쪽 경계', e));
 }
 (function initMeetDocScaler() {
     const doc = document.getElementById('meetDocContent');
