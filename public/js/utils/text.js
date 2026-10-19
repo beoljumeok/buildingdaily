@@ -76,11 +76,19 @@ function formatIndent(text) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
-    const lines = text.split('\n');
-    let html = '';
-    lines.forEach(line => {
-        if(line.trim() === '') return;
-        html += `<div style="padding-left: 22px; text-indent: -22px; margin-bottom: 4px;">${escape(line)}</div>`;
+    // ① 줄 아래 '-' 줄은 ① 뒤 글자 밑으로 들이고, 넘어간 줄은 표식 뒤 글자에 맞춘다(2026-10-19 사용자 결정).
+    //   표식을 고정 폭 칸에 넣는다 — 예전엔 모든 줄을 22px 로 걸어 '-'(폭이 좁다) 줄의 넘어간 줄이 글자보다 더 들어갔다.
+    //   ①이 한 번도 없는 글의 '-' 줄과 표식 없는 줄은 예전 그대로.
+    const NUM = 1.4, DASH = 0.8;   // em
+    let html = '', seenNum = false;
+    text.split('\n').forEach(line => {
+        const t = line.trim();
+        if(t === '') return;
+        const m = t.match(/^([①-⑳])\s*(.*)$/) || (seenNum && t.match(/^(-)\s*(.*)$/));
+        if(!m) { html += `<div style="padding-left: 22px; text-indent: -22px; margin-bottom: 4px;">${escape(line)}</div>`; return; }
+        const dash = m[1] === '-', w = dash ? DASH : NUM;
+        if(!dash) seenNum = true;
+        html += `<div style="margin-left: ${dash ? NUM : 0}em; padding-left: ${w}em; text-indent: -${w}em; margin-bottom: 4px;"><span style="display: inline-block; width: ${w}em; text-indent: 0;">${m[1]}</span>${escape(m[2])}</div>`;
     });
     return html;
 }
