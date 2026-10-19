@@ -106,10 +106,14 @@ export async function markPageBreaks(area, scaler, scale) {
     // 인쇄 쪽 → 미리보기 위치: 같은 번째 단위의 미리보기 좌표(화면 좌표 ÷ 축소 × 글자 크게)
     const ar = area.getBoundingClientRect(), k = ar.width / area.offsetWidth || scale;
     const yOf = (u, edge) => { const rs = a[u.i]?.rects || [], r = rs[Math.min(u.j, rs.length - 1)]; return r ? (r[edge] - ar.top) / k : null; };
+    // 미리보기에 같은 번째 조각이 있는 단위만 선 위치로 쓴다. 쪽에 걸쳐 나뉜 표 줄(회의록 의결사항 칸이 길 때)은
+    //   인쇄에선 조각이 둘인데 미리보기엔 하나라, 뒷조각이 줄 맨 위로 잡혀 선이 칸 꼭대기에 그어졌다(10-19 실측).
+    //   그 안의 글줄은 양쪽 줄 수가 같으니 글줄이 선 위치를 정한다.
+    const ok = u => !u.abs && (a[u.i]?.rects.length || 0) > u.j;
     const ys = [];
     for (let pg = 1; pg <= last; pg++) {
         // 새 쪽 첫 단위의 위 — 없으면(맺음 자리만 넘어간 쪽) 앞 쪽 마지막 단위의 아래
-        const first = units.find(u => u.page === pg && !u.abs), prev = units.filter(u => u.page === pg - 1 && !u.abs).pop();
+        const first = units.find(u => u.page === pg && ok(u)), prev = units.filter(u => u.page === pg - 1 && ok(u)).pop();
         const y = first ? yOf(first, 'top') : prev ? yOf(prev, 'bottom') : null;
         if (y != null) ys.push(y);
     }
