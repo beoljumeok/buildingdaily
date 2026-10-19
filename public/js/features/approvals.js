@@ -84,6 +84,15 @@ function setSanitizedHtml(elementId, html) {
     root.querySelectorAll('img').forEach(img => { img.dataset.action = 'openImageViewer'; });
 }
 
+// 문서 맨 바깥 요소에 어절 단위 줄바꿈(10-19) — 10-19 이전에 저장된 기안·지출품의서·이전 판은 글자 단위로 줄이 꺾인다.
+//   칸(.hwp-preview)이 아니라 문서 안에 직접 걸어야 [인쇄]도 같이 간다(printApproval 이 이 칸의 innerHTML 을 그대로 인쇄).
+//   새 문서는 이미 들고 있다(docs.js · expenses.js · notice.js)
+function keepWordsInDoc(elementId) {
+    [...document.getElementById(elementId).children].forEach(el => {
+        if (el.tagName !== 'STYLE') { el.style.wordBreak = 'keep-all'; el.style.overflowWrap = 'anywhere'; }
+    });
+}
+
 function loadApprovals() {
     // 상태는 색이 아니라 글자로 말한다(2026-08-22 합의). 색 띠·색 배지·둥근 알약을 걷고,
     // 목록은 카드가 아니라 행으로 둔다 — 항목을 가르는 데는 아래 실선 하나면 충분하다.
@@ -265,6 +274,7 @@ function viewApproval(id, type = 'approval') {
             // 기존 저장된 지출품의서 제목의 💰 이모지 제거 (화면 표시용)
             const cleanedHtml = (doc.html || '').replace(/💰\s*지출품의서/g, '지출품의서');
             setSanitizedHtml('approvalDocContent', cleanedHtml);
+            keepWordsInDoc('approvalDocContent');
             renderRevisionNote(doc);
             const docStatus = doc.status || '대기';
             const vpStatus = doc.vpStatus || '대기';
@@ -376,6 +386,7 @@ function showApprovalRevision(i) {
     const r = st.revs[i];
     const when = fmtAt(r.savedAt, true);
     setSanitizedHtml('approvalDocContent', r.html);
+    keepWordsInDoc('approvalDocContent');
     // 옛 판을 보는 동안엔 승인·수정·삭제 버튼을 감춘다 — 옛 판을 보며 지금 문서를 처리하는 일이 없게.
     //   '지금 판으로'(viewApproval)가 버튼을 다시 그린다.
     const act = document.getElementById('approvalActionArea');

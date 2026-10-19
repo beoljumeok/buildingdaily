@@ -17,7 +17,7 @@ import { openFakeApp } from './lib/fake-app.mjs';
 const PANES = ['tab6', 'tab4', 'tabNotice', 'tab8', 'tab5', 'tab7', 'tabMonthly'];
 const WANT = ['결재함', '기안', '공고문', '지출품의', '회의록', '월별 보고서'];
 const ON = { tab6: '결재함', tab4: '기안', tabNotice: '공고문', tab8: '지출품의', tab5: '회의록', tab7: '회의록', tabMonthly: '월별 보고서' };
-const TOP = { tab4: '기안', tab8: '지출품의', tabNotice: '공고문', tab7: '회의록' };
+const TOP = { tab6: '결재함', tab4: '기안', tab8: '지출품의', tabNotice: '공고문', tab7: '회의록' };   // 10-19: 상단 제목 = 탭 이름(결재함도)
 
 const go = (page, id) => page.evaluate(async (t) => { (await import('/js/utils/dom.js')).changeTab(t, null); }, id);
 const barOf = (page, id) => page.evaluate((t) => [...document.querySelectorAll(`#${t} > .hub-tabs .hub-tab`)]
@@ -52,7 +52,7 @@ async function main() {
             ok(`D2 ${id} 제목줄 '${label}'`, t === label, t);
         }
         await go(page, 'tab7');
-        await page.evaluate(() => document.querySelector('#tab7 [data-action="changeTab"][data-tab="tab5"].btn').click());
+        await page.evaluate(() => document.querySelector('#tab7 [data-tab="tab5"].btn').click());
         ok("D3 회의록 목록 → '새 회의록 쓰기' → 쓰기 화면", (await active(page)) === 'tab5', await active(page));
         await page.evaluate(() => [...document.querySelectorAll('#tab5 > .hub-tabs .hub-tab')].find((x) => x.childNodes[0].textContent.trim() === '회의록').click());
         ok("D3 쓰기 화면에서 '회의록' → 목록", (await active(page)) === 'tab7', await active(page));

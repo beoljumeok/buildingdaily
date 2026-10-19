@@ -427,8 +427,10 @@ export function buildOfficialDocHtml(rawData, siteName, blocksHtml = '') {
         attachedImagesHtml += `</div></div>`;
     }
 
+    // 맨 바깥 틀의 word-break: keep-all — 한글을 어절 단위로 꺾는다(10-19 UX 점검: 글자 단위라 낱말이 쪼개졌다).
+    //   문서 안에 직접 둬야 인쇄 창(앱 CSS 없음)·쪽 경계 재기에도 같이 간다. 옛 저장본은 approvals.js viewApproval 이 건다
     const previewHtml = `
-        <div style="border: 2px solid #000; padding: 0; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; width: 100%; max-width: 210mm; min-height: calc(297mm - 20mm); margin: 0 auto; position: relative; box-sizing: border-box;">
+        <div style="border: 2px solid #000; padding: 0; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; word-break: keep-all; overflow-wrap: anywhere; width: 100%; max-width: 210mm; min-height: calc(297mm - 20mm); margin: 0 auto; position: relative; box-sizing: border-box;">
             <div style="text-align: center; font-size: 38px; font-weight: bold; letter-spacing: 30px; margin: 30px 0 20px 0; margin-left: 30px;">기 안 용 지</div>
             <table style="width: 100%; border-collapse: collapse; text-align: center; border-top: 2px solid #000; border-bottom: 2px solid #000; font-size: 15px;">
                 <tr>

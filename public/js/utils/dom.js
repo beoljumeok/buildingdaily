@@ -66,13 +66,15 @@ function _stringifyHtmlValue(v) {
     return escHtml(String(v));
 }
 
+// 상단 제목 = 그 화면 안 탭 이름과 같은 말(10-19 UX 점검 — '전자결재함'/'결재함', '모아보기'/'기록 모아보기'처럼
+//   한 곳이 층마다 이름이 달라 글자로 길을 찾는 사용자가 헷갈렸다). 탭 이름을 바꾸면 여기도 같이.
 const TAB_LABELS = {
-    tabToday: '오늘',
-    tabStdLog: '관리일지', tabLegal: '분쟁 도우미',
-    tabDash: '종합 현황판', tab1: '캘린더', tab2: '업무 기록', tab9: '업무 기록',
-    tab3: '모아보기', tabSafety: '법정 점검', tabMaint: '보수 이력',
+    tabToday: '오늘 적기',
+    tabStdLog: '표준 관리일지', tabLegal: '분쟁 도우미',
+    tabDash: '현황판', tab1: '캘린더', tab2: '업무 기록', tab9: '업무 기록',
+    tab3: '기록 모아보기', tabSafety: '법정 점검', tabMaint: '보수 이력',
     tab4: '기안', tab8: '지출품의', tab5: '회의록 작성', tabNotice: '공고문',
-    tab6: '전자결재함', tab7: '회의록', tabMonthly: '월별 보고서'
+    tab6: '결재함', tab7: '회의록', tabMonthly: '월별 보고서'
 };
 
 function changeTab(tabId, el) {

@@ -327,7 +327,10 @@ registerActions({
     newDisputeChat: () => dispute.newDisputeChat(),
   });
 
-registerAction('changeTab', (el) => {
+registerAction('changeTab', changeTabAction);
+// '새 회의록 쓰기' — 고치던 회의록이 폼에 남아 있으면 그만둘지 묻고 비운 뒤 연다(10-19 · meetings.js newMeeting)
+registerAction('newMeeting', (el) => meet.newMeeting(() => changeTabAction(el)));
+function changeTabAction(el) {
     const tabId = el.dataset.tab;
     if (!tabId) {
         console.warn('[changeTab] data-tab 속성이 없습니다.', el);
@@ -383,7 +386,7 @@ registerAction('changeTab', (el) => {
     if (LIVE_PREVIEW[tabId]) {
         LIVE_PREVIEW[tabId]();
     }
-});
+}
 
 initDispatcher();
 

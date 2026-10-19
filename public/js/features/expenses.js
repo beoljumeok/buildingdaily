@@ -144,6 +144,7 @@ export function buildExpenseDocHtml(rawData, siteName) {
     // 2-30: 금액은 품의일자와 같은 줄(4칸)에 둔다 — 줄을 하나 더하면 인쇄 머리표가 길어져
     //   서명이 2쪽으로 밀린다(첨부 max-height 195mm 가 경계값 · 실측 2026-10-07: 줄 추가 시 2쪽).
     //   금액이 없으면 날짜 칸이 colspan=3 으로 예전 모양 그대로다.
+    // .exp-doc 의 word-break: keep-all — 한글을 어절 단위로 꺾는다(10-19 · 기안·회의록과 같은 이유 · 옛 저장본은 viewApproval)
     const docHtml = html`
         <style>
             /* ★§4.9 — 인쇄될 문서에 display:flex 금지(페이지 분할이 안 돼 다음 장으로 못 넘어간다).
@@ -164,7 +165,7 @@ export function buildExpenseDocHtml(rawData, siteName) {
                 .exp-doc-sign { margin-top: 8mm !important; }
             }
         </style>
-        <div class="exp-doc" style="font-family:'Malgun Gothic','맑은 고딕',sans-serif; padding:20px;">
+        <div class="exp-doc" style="font-family:'Malgun Gothic','맑은 고딕',sans-serif; word-break:keep-all; overflow-wrap:anywhere; padding:20px;">
             <h2 style="text-align:center; margin-bottom:30px; font-size:24px;">지출품의서</h2>
             <table style="width:100%; border-collapse:collapse; margin-bottom:20px;">
                 <tr>
@@ -252,7 +253,15 @@ function submitExpDoc(status) {
     // 저장 직전 최신 입력·사진으로 문서 본문을 다시 생성 (미리보기 후 사진을 추가해도 누락 방지)
     if (!previewExpDoc()) return;
     // M3: 공문과 같은 보호 수준 — 확인 없이 즉시 상신되던 비일관 해소
-    const msg = status === '임시저장' ? '지출품의서를 임시저장하시겠습니까?' : '관리단 결재함으로 올리시겠습니까?';
+    // 승인본을 '수정'으로 불러온 상태면 '결재 올리기'는 새 문서가 아니라 그 승인본을 바꿔 다시 결재받는다(아래 doSubmitExpDoc).
+    //   10-19 재현: 승인된 '복도등 LED 교체'를 불러온 채 다른 지출을 써서 올리자 원본이 바뀌고 결재가 '대기'로 돌아갔다 —
+    //   확인창은 '결재함으로 올리시겠습니까?'뿐이었다. 무엇을 바꾸는지 밝힌다.
+    const replacing = !!window.editingApprovedDocId && status !== '임시저장';
+    const orig = replacing && (state.approvalsData || []).find(a => a.id === window.editingApprovedDocId);
+    const origName = orig ? `'${String(orig.title || '').replace(/^\[지출품의\]\s*/, '')}' ` : '';
+    const msg = replacing
+        ? html`승인된 ${origName}지출품의서를 지금 내용으로 바꾸고 결재를 다시 받습니다.<br><span style="color:var(--text-sub); font-size:13px;">바꾸기 전 내용은 '이전 판'으로 남습니다. 새 지출품의서로 올리려면 취소한 뒤 [초기화]를 눌러 주세요.</span>`
+        : status === '임시저장' ? '지출품의서를 임시저장하시겠습니까?' : '관리단 결재함으로 올리시겠습니까?';
     uiConfirm(msg, () => doSubmitExpDoc(status));
 }
 

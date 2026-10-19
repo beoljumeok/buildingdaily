@@ -1715,7 +1715,6 @@ export function renderTodayFeed() {
     // 무엇이 급한지는 상자 테두리가 아니라 점 색과 오른쪽 상태 글자가 말한다. (디자인 검토 19·25번)
     const secs = [];
     const groups = { overdue: [], today: [], upcoming: [], reference: [] };
-    let count = Math.min(3, pendingInbox().length);
     const inboxNotice = renderInboxNotice();
     // 처리할 본사 알림이 있으면 '오늘 처리·확인할 일', 없으면 지난 알림으로 가는 길만 '참고할 기록'에.
     //   본사가 없는 현장은 renderInboxNotice 가 빈 값이라 아무것도 안 붙는다.
@@ -1749,7 +1748,6 @@ export function renderTodayFeed() {
     const unsorted = (state.todayUnsorted || []).filter(r => !openIds.has(r.id));
     if (unsorted.length) {
         const rows = unsorted.slice(0, 3).map(r => {
-            count++;
             const why = r.aiStatus === 'failed' ? '정리 실패'
                 : r.aiStatus !== 'pending' ? '분류 안 됨'
                 : r.source === 'kakao' ? '카톡 · 정리 전' : '정리 중단';
@@ -1769,7 +1767,6 @@ export function renderTodayFeed() {
     // 0) 오늘 잡힌 일정 — 오늘 하루가 어떻게 생겼는지가 맨 위에 와야 한다
     if ((state.todayEvents || []).length) {
         const rows = state.todayEvents.slice(0, 2).map(e => {
-            count++;
             return html`<button type="button" class="tdy-r" data-action="changeTab" data-tab="tab1">
                 <span class="tdy-r-t">${e.text}</span>${GO}
             </button>`;
@@ -1784,7 +1781,6 @@ export function renderTodayFeed() {
     //   민원 완료는 되돌리기가 비싼 상태 변경이라 "명시적으로 누른 것"이어야 한다.
     if (state.todayComplaints.length) {
         const rows = state.todayComplaints.slice(0, 2).map(c => {
-            count++;
             return html`<div class="tdy-r tdy-r-act">
                 <span class="tdy-r-body">
                     <span class="tdy-r-t">${c.title}</span>
@@ -1803,7 +1799,7 @@ export function renderTodayFeed() {
     const upcomingAll = state.todaySafety.filter(s => diffFromToday(s.date) > 0);
     for (const [group, items] of [['overdue', overdue], ['today', todayChecks], ['upcoming', upcomingAll]]) {
         const safetyRows = items.slice(0, 2).map(s => {
-            const diff = diffFromToday(s.date); if (diff <= 30) count++;
+            const diff = diffFromToday(s.date);
             return html`<button type="button" class="tdy-r" data-action="workflowAction" data-op="evidence" data-id="${s.id}"><span class="tdy-r-body"><span class="tdy-r-t">${s.name}</span><span class="tdy-r-sub">기한 ${md(s.date)}</span></span><span class="tdy-r-m ${diff <= 7 ? 'urgent' : ''}">${diff < 0 ? '기한 지남' : diff === 0 ? '오늘 마감' : 'D-' + diff}</span>${GO}</button>`;
         });
         if (safetyRows.length) secs.push(sec('점검', '법정 점검', items.length, safetyRows, moreLink(items.length, safetyRows.length, 'tabSafety'), false, '', group));
@@ -1811,11 +1807,10 @@ export function renderTodayFeed() {
 
     // 3) 결재 대기
     if (state.todayApprovalCount > 0) {
-        count++;
         // 2-30: 소장은 결재하는 쪽이 아니라 올린 쪽이다 — '관리단이 아직 결재 안 한 문서'라고 말한다
         secs.push(sec('결재', '관리단 결재 기다리는 문서', 0, html`<button type="button" class="tdy-r" data-action="changeTab" data-tab="tab6">
             <span class="tdy-r-t">문서 ${state.todayApprovalCount}건</span>
-            <span class="tdy-r-m">전자결재함</span>${GO}
+            <span class="tdy-r-m">결재함</span>${GO}
         </button>`));
     }
 
@@ -1869,6 +1864,11 @@ export function renderTodayFeed() {
     const failedSources = FEED_SRC.filter(k => state.todayFeedState?.[k] === 'fail');
     if (grouped.length && failedSources.length) feed.insertAdjacentHTML('beforeend', html`<p class="wf-error">일부 업무를 불러오지 못했어요. 표시된 목록은 확인된 범위입니다.</p>`);
 
+    // 머리 건수 = 펼쳐 보이는 '기한이 지난 일'·'오늘 확인할 일' 칸 숫자의 합(10-19 UX 점검). 예전엔 보이는 줄 수만 세어
+    //   '7건' 바로 아래에 '오늘 일정 4건 · 민원 2건 · 문서 2건'이 나왔다 — 합이 안 맞는 숫자는 믿지 않는다.
+    //   접혀 있는 '예정된 일'·'참고할 기록'은 세지 않는다(오늘 챙길 일이 아니다).
+    const count = pendingInbox().length + unsorted.length + (state.todayEvents || []).length + state.todayComplaints.length
+        + overdue.length + todayChecks.length + (state.todayApprovalCount > 0 ? state.todayApprovalCount : 0);
     const cnt = document.getElementById('todayFeedCount');
     if (cnt) cnt.textContent = count > 0 ? `${count}건` : '';
     const dot = document.getElementById('todayNoticeDot');

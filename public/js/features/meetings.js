@@ -468,7 +468,10 @@ function submitMeeting(action) {
     // M4: 목록·월별 집계·누적액 이월이 전부 이 date를 쓰므로 '저장한 날'이 아니라 '회의일'로.
     // (7월 회의록을 8월에 저장해도 7월로 집계. 기존 문서는 소급되지 않음)
     const date = document.getElementById('meetDate').value || getTodayStr();
-    const msg = action === '임시저장' ? '문서를 임시저장하시겠습니까?' : '문서를 최종 저장하여 관리단과 공유하시겠습니까?';
+    // 고치는 중이면 무엇을 바꾸는지 밝힌다(10-19 — '공유하시겠습니까?'만 보고 저장해 옛 회의록이 덮였다)
+    const msg = state.editingMeetId
+        ? html`${editingMeetName()}을 지금 내용으로 바꿉니다.<br>${action === '임시저장' ? '임시저장할까요?' : '저장해서 관리단과 공유할까요?'}`
+        : action === '임시저장' ? '문서를 임시저장하시겠습니까?' : '문서를 최종 저장하여 관리단과 공유하시겠습니까?';
 
     uiConfirm(msg, async () => {
         showLoading('사진 업로드 중...');
@@ -546,16 +549,24 @@ function loadMeetings() {
         const officialCards = [];
         const draftCards = [];
 
-        snapshot.forEach(doc => {
-            const data = doc.data(); data.id = doc.id; state.meetingsData.push(data);
+        snapshot.forEach(doc => { const data = doc.data(); data.id = doc.id; state.meetingsData.push(data); });
+        // 회의일 순(최근 회의가 위) — 저장 순이면 옛 회의록을 고친 순간 맨 위로 올라와 '7월 15일'로 보여
+        //   "오늘 쓴 게 어디 갔지?"가 됐다(10-16 · 10-19 UX 점검). 같은 날이면 저장 순(쿼리 순서, 안정 정렬)
+        state.meetingsData.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+        // 날짜에 이름표 — 회의일과 마지막 저장일이 다르면 둘 다(어느 날짜인지 몰라 헷갈렸다)
+        const when = (d) => {
+            const saved = d.timestamp?.toDate?.()?.toLocaleDateString('sv-SE');
+            return saved && saved !== d.date ? `회의일 ${dateKo(d.date)} · 마지막 저장 ${dateKo(saved)}` : `회의일 ${dateKo(d.date)}`;
+        };
 
+        state.meetingsData.forEach(data => {
             if (data.status === '임시저장') {
                 if (state.currentUserRole === 'manager') {
                     draftCards.push(html`
                         <div style="${html.raw(CARD)}" data-action="viewApproval" data-id="${data.id}" data-type="meeting" class="card-hover-shadow">
                             <div>
                                 <div style="font-weight:700; font-size:14px; color:var(--text-main); min-width:0; overflow-wrap:anywhere;">${data.title}</div>
-                                <div style="font-size:12px; color:var(--text-sub); margin-top:3px;">${dateKo(data.date)}</div>
+                                <div style="font-size:12px; color:var(--text-sub); margin-top:3px;">${when(data)}</div>
                             </div>
                             <span style="${html.raw(BADGE)} background:#F1F5F9; color: var(--text-muted);">임시저장</span>
                         </div>`);
@@ -565,7 +576,7 @@ function loadMeetings() {
                     <div style="${html.raw(CARD)}" data-action="viewApproval" data-id="${data.id}" data-type="meeting" class="card-hover-shadow">
                         <div>
                             <div style="font-weight:700; font-size:14px; color:var(--text-main); min-width:0; overflow-wrap:anywhere;">${data.title}</div>
-                            <div style="font-size:12px; color:var(--text-sub); margin-top:4px;">${dateKo(data.date)}</div>
+                            <div style="font-size:12px; color:var(--text-sub); margin-top:4px;">${when(data)}</div>
                         </div>
                         <span style="${html.raw(BADGE)} background:#F1F5F9; color: var(--text-muted);">공유됨</span>
                     </div>`);
@@ -579,9 +590,10 @@ function loadMeetings() {
         if (!hasOfficial) listContainer.innerHTML  = html`<p style="text-align:center; color:var(--text-sub); padding:30px;">등록된 회의록이 없습니다.</p>`;
         if (!hasDraft)    draftContainer.innerHTML = html`<p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 회의록이 없습니다.</p>`;
 
+        // 임시 저장함은 들어 있을 때만 — 비어 있는 큰 칸이 실제 목록을 아래로 밀었다(10-19 UX 점검 · 휴대폰에서 더 밀림)
         const draftSection = document.getElementById('meetDraftSection');
         if (draftSection) {
-            draftSection.style.display = (state.currentUserRole === 'manager') ? 'block' : 'none';
+            draftSection.style.display = (state.currentUserRole === 'manager' && hasDraft) ? 'block' : 'none';
         }
     }));
 }
@@ -654,7 +666,9 @@ function editMeeting(id) {
         // 13c: dom.changeTab 직접 호출이라 main.js 탭 진입 렌더를 안 거침 — 불러온 데이터로 즉시 렌더
         generateMeetDoc();
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        uiAlert('데이터를 불러왔습니다. 내용을 수정하면 아래 문서에 바로 반영됩니다.');
+        // 확인창 뒤에 안내창을 또 띄우지 않는다 — 두 번 눌러야 했고 '아래 문서'는 PC(문서가 오른쪽)에서 틀렸다(10-19 UX 점검).
+        //   무엇을 고치는 중인지는 저장 버튼('수정 저장')과 저장 확인창(editingMeetName)이 말한다
+        uiToast(doc.status === '최종저장' ? '회의록을 불러왔어요. 고친 뒤 [수정 저장]을 눌러 주세요.' : '임시 저장한 회의록을 불러왔어요. 이어서 쓰면 돼요.', 'info', 3500);
     });
 }
 
@@ -687,6 +701,28 @@ async function aiRefineMeet(targetId) {
 // 회의록 작성 폼 전체 초기화
 function resetMeetForm() {
     uiConfirm('작성 중인 회의록을 지울까요?<br><span style="color:var(--text-sub); font-size:13px;">결재함의 임시 저장 문서는 그대로 남습니다.</span>', () => {
+        clearMeetForm();
+        uiAlert('초기화되었습니다.');
+    });
+}
+
+// '새 회의록 쓰기'(10-19) — 고치던 회의록이 폼에 남아 있으면 '새로 쓰기'가 곧 그 회의록 고치기였다:
+//   새로 쓴 10월 내용이 7월 회의록을 통째로 덮고 원본은 남지 않았다(예시 데이터로 재현 · §4.10).
+//   고치던 중이면 그만둘지 묻고 폼을 비운다. 고치던 게 없으면 쓰던 새 초안은 그대로 둔다.
+//   open = main.js 의 탭 이동(진입 훅까지 타야 미리보기가 그려진다)
+function newMeeting(open) {
+    if (!state.editingMeetId) return open();
+    uiConfirm(html`${editingMeetName()}을 고치던 중입니다.<br>고치기를 그만두고 새 회의록을 쓸까요?<br><span style="color:var(--text-sub); font-size:13px;">고치던 내용은 저장되지 않고, 원래 회의록은 그대로 남습니다.</span>`, () => { clearMeetForm(); open(); });
+}
+
+// 고치는 회의록 이름 — "7월 15일 회의록 '급수펌프 점검의 건'"(확인창에서 무엇을 바꾸는지 밝힌다)
+function editingMeetName() {
+    const m = (state.meetingsData || []).find(x => x.id === state.editingMeetId);
+    return m ? `${dateKo(m.date)} 회의록 '${m.title || ''}'` : '저장된 회의록';
+}
+
+// 작성 폼 비우기 — 초기화와 '새 회의록 쓰기'가 같이 쓴다(비우는 항목이 갈리면 한쪽만 고쳐진다 · §9 체크리스트)
+function clearMeetForm() {
         // 회의 유형: 기본 정기회의로 · 사진 배치: 자동으로
         setMeetType('regular');
         setMeetPhotoPerPage('auto');
@@ -730,9 +766,6 @@ function resetMeetForm() {
 
         // localStorage 초안 삭제
         clearLocalStorageDraft('meet');
-
-        uiAlert('초기화되었습니다.');
-    });
 }
 
 // ── 회의록 미리보기 축소(fit-to-width) ─────────────────────────────
@@ -765,4 +798,4 @@ function fitMeetDocPreview() {
     window.addEventListener('resize', fitMeetDocPreview);
 })();
 
-export { setMeetType, setMeetPhotoPerPage, fitMeetOnePage, formatAccInput, parseAccValue, calcAcc, getAccVal, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, publishMeetingDraft, editMeeting, aiRefineMeet, resetMeetForm, loadWorklogsToReport, loadPrevAccCarry };
+export { setMeetType, setMeetPhotoPerPage, fitMeetOnePage, newMeeting, formatAccInput, parseAccValue, calcAcc, getAccVal, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, publishMeetingDraft, editMeeting, aiRefineMeet, resetMeetForm, loadWorklogsToReport, loadPrevAccCarry };
