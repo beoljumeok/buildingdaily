@@ -583,7 +583,7 @@ async function updateApprovedDoc() {
 
     const title = document.getElementById('docTitle').value || "제목 없음";
 
-    uiConfirm('승인된 문서를 업데이트하시겠습니까?<br><span style="color:var(--text-sub); font-size:13px;">결재 상태(최종 승인)는 유지되고, 고치기 전 내용은 \'이전 판\'으로 남습니다.</span>', async () => {
+    uiConfirm('결재는 그대로 두고 저장할까요?<br><span style="color:var(--text-sub); font-size:13px;">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>', async () => {
         showLoading('사진 업로드 중...');
         try {
             // 신규 Base64 → URL (Firestore 1MB 한도 초과 방지) — 첨부·본문 사진 각자

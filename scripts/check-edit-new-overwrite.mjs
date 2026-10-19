@@ -20,6 +20,7 @@ const MUTS = [
     ['①', 'meetings.js', '() => { clearMeetForm(); open(); }', '() => open()'],                             // 묻기만 하고 안 비운다
     ['③', 'meetings.js', 'const msg = state.editingMeetId', 'const msg = false'],                           // 확인창이 대상을 안 밝힌다
     ['④', 'expenses.js', 'const msg = replacing', 'const msg = false'],
+    ['⑤승인본', 'approvals.js', "// 10-19 '짧게 2': 안내창을 띄우지 않는다", "uiAlert('데이터를 불러왔습니다.'); //"],   // 옛 두 번째 안내창
 ];
 
 async function run(browser, mut) {
@@ -95,7 +96,31 @@ async function run(browser, mut) {
         document.querySelector('#tab8 [data-action="submitExpDoc"]:not([data-status="임시저장"])').click(); await sleep(200);
         const expNew = modal()?.textContent || null;
         await press('cancel');
-        return { one, keepDraft, cancelKeep, editSave, expReplace, expNew };
+        // ⑤ '짧게 2'(10-19) — 승인본 '수정': 확인창 한 번뿐 · 버튼 위 안내 한 줄 · 파란/초록 버튼 이름이 차이를 말한다
+        const shown = (el) => !!el && getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0;
+        const ui = (tab) => {
+            const box = document.querySelector(`#${tab} .doc-actions`);
+            const blue = box.querySelector('[data-status="대기"]'), green = box.querySelector('[data-action^="updateApproved"]');
+            return { note: shown(box.querySelector('.approved-edit-note')), blue: blue.innerText.trim(), green: shown(green) ? green.innerText.trim() : null };
+        };
+        window.editingApprovedDocId = null;
+        appr.editRejectedApproval('expA'); const c5 = modal()?.textContent || null; await press(); await sleep(300);
+        dom.changeTab('tab8', null); await sleep(100);
+        const exp5 = { confirm: c5, second: modal()?.textContent || null, ...ui('tab8') };
+        await press();
+        ap.push({ _id: 'docA', title: '소방시설 작동점검 실시 안내', date: '2026-10-08', status: '승인', vpStatus: '승인', presStatus: '승인', html: '<p>옛</p>',
+            rawData: { type: 'doc', docTitle: '소방시설 작동점검 실시 안내', docPurpose: '점검을 실시하고자 합니다' } });
+        state.approvalsData = ap.map((x) => ({ ...x, id: x._id }));
+        appr.editRejectedApproval('docA'); await press(); await sleep(300);
+        const doc5 = { second: modal()?.textContent || null, ...ui('tab4') };
+        await press();
+        const docs = await import('/js/features/docs.js'), exp = await import('/js/features/expenses.js');
+        // ★탭을 열고 읽는다 — 안 보이는 탭의 innerText 는 숨긴 글자까지 다 돌려준다(검사가 헛 빨개졌다)
+        window.editingApprovedDocId = null;
+        dom.changeTab('tab4', null); docs.generateHWPDoc(); await sleep(150); const plainDoc = ui('tab4');
+        dom.changeTab('tab8', null); exp.previewExpDoc(true); await sleep(150); const plainExp = ui('tab8');
+        const plain5 = { doc: plainDoc, exp: plainExp };
+        return { one, keepDraft, cancelKeep, editSave, expReplace, expNew, exp5, doc5, plain5 };
     });
     const o = R.one;
     const checks = [
@@ -109,6 +134,10 @@ async function run(browser, mut) {
         ['③새 문서 저장 확인창은 그대로', /최종 저장하여 관리단과 공유/.test(o.plainSaveMsg || ''), o.plainSaveMsg],
         ['④지출 승인본 바꾸기는 대상을 밝힌다', /승인된 '복도등 LED 교체' 지출품의서를 지금 내용으로 바꾸고 결재를 다시/.test(R.expReplace || ''), R.expReplace],
         ['④새 지출 올리기 확인창은 그대로', R.expNew === '관리단 결재함으로 올리시겠습니까?', R.expNew],
+        ['⑤승인본 수정 — 확인창은 짧게 한 번, 두 번째 창 없음', /승인된 문서를 고칠까요/.test(R.exp5.confirm || '') && !R.exp5.second && !R.doc5.second, { exp: R.exp5, doc: R.doc5.second }],
+        ['⑤지출 — 안내 한 줄 · 파랑 "결재 다시 받기" · 초록 "결재 그대로 두고 저장"', R.exp5.note && R.exp5.blue === '결재 다시 받기' && R.exp5.green === '결재 그대로 두고 저장', R.exp5],
+        ['⑤기안 — 파랑은 "새 문서로 결재 올리기"(승인본 그대로)', R.doc5.note && R.doc5.blue === '새 문서로 결재 올리기' && R.doc5.green === '결재 그대로 두고 저장', R.doc5],
+        ['⑤새로 쓸 때는 원래대로(안내 없음 · "관리단 결재 올리기")', !R.plain5.doc.note && !R.plain5.exp.note && R.plain5.doc.blue === '관리단 결재 올리기' && R.plain5.exp.blue === '관리단 결재 올리기' && !R.plain5.exp.green, R.plain5],
         ['페이지 에러 없음', app.errs.length === 0, app.errs],
     ];
     const hit = app.hit();

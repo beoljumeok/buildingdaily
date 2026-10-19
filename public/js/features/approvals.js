@@ -402,7 +402,7 @@ function showApprovalRevision(i) {
 function deleteApproval(id) {
     const cur = (state.approvalsData || []).find(a => a.id === id);
     const keep = cur && cur.status !== '임시저장';   // 올린 적 있는 문서만 판으로 남긴다(임시저장은 아직 결재 문서가 아니다)
-    uiConfirm('해당 문서를 삭제하시겠습니까?' + (keep ? '<br><span style="color:var(--text-sub); font-size:13px;">지우기 전 내용은 \'이전 판\'으로 남습니다.</span>' : ''), async () => {
+    uiConfirm('해당 문서를 삭제하시겠습니까?' + (keep ? '<br><span style="color:var(--text-sub); font-size:13px;">지우기 전 내용은 \'이전&nbsp;판\'으로 남습니다.</span>' : ''), async () => {
         showLoading('삭제 중...');
         try {
             // 2-30: 올린 문서를 지울 때도 지우기 전 판을 먼저 남긴다 — 못 남기면 안 지운다(throw → catch)
@@ -480,7 +480,7 @@ function editRejectedApproval(id) {
 
     if(isApproved) {
         // 최종 승인된 문서: 재결재 없이 수정만
-        uiConfirm('승인된 문서를 수정하시겠습니까?<br><span style="color:var(--text-sub); font-size:13px;">결재 상태는 유지되며, 내용만 수정됩니다. 고치기 전 내용은 \'이전 판\'으로 남습니다.</span>', async () => {
+        uiConfirm('승인된 문서를 고칠까요?<br><span style="color:var(--text-sub); font-size:13px;">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>', async () => {
             showLoading('데이터 불러오는 중...');
             try {
                 // 수정할 문서 ID 저장
@@ -489,7 +489,7 @@ function editRejectedApproval(id) {
                 restoreApprovalForm(doc);
 
                 document.getElementById('approvalViewArea').style.display = 'none';
-                uiAlert('데이터를 불러왔습니다. 수정 후 [승인 문서 업데이트] 버튼을 눌러주세요.');
+                // 10-19 '짧게 2': 안내창을 띄우지 않는다 — 버튼 위 '승인 문서를 고치는 중이에요.' 한 줄과 버튼 이름(결재 그대로 두고 저장)이 말한다
             } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); } finally { hideLoading(); }
         });
     } else {
@@ -506,7 +506,7 @@ function editRejectedApproval(id) {
                 state.replaceDraft = kind ? { id, kind, rejected: doc.status === '반려' } : null;
 
                 document.getElementById('approvalViewArea').style.display = 'none';
-                uiAlert('데이터를 성공적으로 불러왔습니다. 내용을 변경한 뒤 다시 올려 주십시오.');
+                uiToast('문서를 불러왔어요. 고친 뒤 다시 올려 주세요.', 'info', 3500);   // 10-19: 확인창 뒤 안내창을 또 띄우지 않는다
             } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); }
         });
     }

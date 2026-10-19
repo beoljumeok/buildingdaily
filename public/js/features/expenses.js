@@ -207,7 +207,7 @@ async function updateApprovedExp() {
     const expNote = document.getElementById('expNote').value;
     const previewHtml = document.getElementById('expPreviewArea').innerHTML;
 
-    uiConfirm('승인된 지출품의서를 업데이트하시겠습니까?<br><span style="color:var(--text-sub); font-size:13px;">결재 상태(최종 승인)는 유지되고, 고치기 전 내용은 \'이전 판\'으로 남습니다.</span>', async () => {
+    uiConfirm('결재는 그대로 두고 저장할까요?<br><span style="color:var(--text-sub); font-size:13px;">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>', async () => {
         showLoading('사진 업로드 중...');
         try {
             const expPhotoUrls = await uploadPhotosToStorage(state.currentExpPhotos, 'approvals/expense');
@@ -260,7 +260,7 @@ function submitExpDoc(status) {
     const orig = replacing && (state.approvalsData || []).find(a => a.id === window.editingApprovedDocId);
     const origName = orig ? `'${String(orig.title || '').replace(/^\[지출품의\]\s*/, '')}' ` : '';
     const msg = replacing
-        ? html`승인된 ${origName}지출품의서를 지금 내용으로 바꾸고 결재를 다시 받습니다.<br><span style="color:var(--text-sub); font-size:13px;">바꾸기 전 내용은 '이전 판'으로 남습니다. 새 지출품의서로 올리려면 취소한 뒤 [초기화]를 눌러 주세요.</span>`
+        ? html`승인된 ${origName}지출품의서를 지금 내용으로 바꾸고 결재를 다시 받습니다.<br><span style="color:var(--text-sub); font-size:13px;">바꾸기 전 내용은 '이전&nbsp;판'으로 남습니다.<br>새 지출품의서로 올리려면 취소한 뒤 [초기화]를 눌러 주세요.</span>`
         : status === '임시저장' ? '지출품의서를 임시저장하시겠습니까?' : '관리단 결재함으로 올리시겠습니까?';
     uiConfirm(msg, () => doSubmitExpDoc(status));
 }
