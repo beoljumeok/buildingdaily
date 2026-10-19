@@ -217,7 +217,7 @@
         <div class="sidebar-overlay" id="sidebarOverlay" data-action="toggleSidebar"></div>
 
         <!-- 모바일 하단 탭바 (≤640px 전용, JS 없음 — 기존 changeTab/toggleSidebar 디스패치 재사용) -->
-        <!-- 하단 탭바 — 데스크톱 사이드바와 **같은 4목적지**(오늘·기록·일정·문서).
+        <!-- 하단 탭바 — 데스크톱 사이드바와 **같은 4목적지·같은 이름**(오늘 적기·업무 기록·점검·일정·문서·결재 — 10-19 UX 점검: 줄임말이라 층마다 이름이 달랐다).
              ★예전엔 오늘/업무기록/모아보기/전체(서랍)였다. 모아보기는 '업무 기록' 안 허브탭으로
                한 번에 가고, 서랍에 숨어 있던 점검·일정과 문서·결재가 탭으로 올라왔다.
                서랍을 없애도 사이드바는 좌상단 햄버거(≤900px)로 그대로 열린다 —
@@ -226,10 +226,10 @@
                예전엔 '글자와 숫자로만' 이 설계 결정이었다. 되돌리려면 .m-tab-ic 를 지우고
                styles.css 의 '하단 탭바 — 아이콘' 블록을 지우면 글자만 남는다. -->
         <nav class="m-tabbar" aria-label="주요 메뉴">
-            <button type="button" class="admin-only" data-action="changeTab" data-tab="tabToday"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z"/></svg></span><span>오늘</span></button>
-            <button type="button" class="admin-only" data-action="changeTab" data-tab="tab2"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></span><span>기록</span></button>
-            <button type="button" class="admin-only" data-action="changeTab" data-tab="tabSafety"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg></span><span>일정</span></button>
-            <button type="button" data-action="changeTab" data-tab="tab6"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2.5H6.5a2 2 0 00-2 2v15a2 2 0 002 2h11a2 2 0 002-2V8z"/><path d="M14 2.5V8h5.5M8.5 13h7M8.5 17h7"/></svg><span class="hub-badge">0</span></span><span>문서</span></button>
+            <button type="button" class="admin-only" data-action="changeTab" data-tab="tabToday"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z"/></svg></span><span>오늘 적기</span></button>
+            <button type="button" class="admin-only" data-action="changeTab" data-tab="tab2"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></span><span>업무 기록</span></button>
+            <button type="button" class="admin-only" data-action="changeTab" data-tab="tabSafety"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg></span><span>점검·일정</span></button>
+            <button type="button" data-action="changeTab" data-tab="tab6"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2.5H6.5a2 2 0 00-2 2v15a2 2 0 002 2h11a2 2 0 002-2V8z"/><path d="M14 2.5V8h5.5M8.5 13h7M8.5 17h7"/></svg><span class="hub-badge">0</span></span><span>문서·결재</span></button>
         </nav>
 
         <!-- 사이드바 -->
@@ -339,7 +339,7 @@
                         <div class="tdy6-hd">
                             <span class="tdy6-hd-date" id="todayHdDate">오늘</span>
                             <span class="tdy6-hd-count" id="todayHdCount"></span>
-                            <span class="tdy6-hd-link" data-action="changeTab" data-tab="tabStdLog">오늘 관리일지 ›</span>
+                            <span class="tdy6-hd-link" data-action="changeTab" data-tab="tabStdLog">표준 관리일지 ›</span>
                         </div>
                         <div class="tdy6-stream" id="todayThread"></div>
                         <!-- 추천 입력 칩 — 누르면 입력창을 채우기만 한다(자동 전송 안 함). js/features/todayChips.js -->

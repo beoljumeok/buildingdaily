@@ -366,8 +366,8 @@ async function main() {
         await page.evaluate(() => document.getElementById('approvalDocContent').scrollIntoView({ block: 'start' }));
         await shot(page, '03-웹-결재함-열람.png');
         await check('D 이어서 작성 — 작성칸·미리보기에 표·사진 복원', async () => {
-            // 임시저장본 '이어서 작성' = 확인 → (옛 임시저장본 삭제) → 불러왔다는 알림
-            await page.click('#approvalActionArea [data-action="editRejectedApproval"]'); await modalOk(page); await modalOk(page);
+            // 임시저장본 '이어서 작성' = 확인 → 짧은 알림(토스트 · 10-19 전엔 안내창을 한 번 더 닫았다)
+            await page.click('#approvalActionArea [data-action="editRejectedApproval"]'); await modalOk(page);   // 10-19 '짧게 2': 확인창 하나뿐(불러왔다는 두 번째 안내창 없음)
             await page.waitForTimeout(900);
             const info = await page.evaluate(async () => { const st = (await import('/js/store.js')).state;
                 return { blocks: st.docBodyBlocks.map(b => b.type), img: st.docBodyBlocks[2]?.src.startsWith('https://'), cap: st.docBodyBlocks[2]?.caption,
@@ -388,7 +388,7 @@ async function main() {
             await page.evaluate(id => window.firebase.__write(`apartments/sample-site/approvals/${id}`, { vpStatus: '승인', presStatus: '승인', status: '완료' }, true), docId);
             await go(page, 'tab6'); await page.waitForTimeout(300);
             await page.evaluate(async id => (await import('/js/features/approvals.js')).viewApproval(id), docId);
-            await page.click('#approvalActionArea [data-action="editRejectedApproval"]'); await modalOk(page); await modalOk(page);
+            await page.click('#approvalActionArea [data-action="editRejectedApproval"]'); await modalOk(page);   // 10-19 '짧게 2': 확인창 하나뿐(불러왔다는 두 번째 안내창 없음)
             await page.fill('#docBodyEditor [data-dbe="cell"][data-r="1"][data-c="3"]', '350,000');
             await page.click('#updateApprovedDocBtn button'); await modalOk(page); await modalOk(page);
             const d = (await stored(page, `apartments/sample-site/approvals/${docId}`))[0][1];
