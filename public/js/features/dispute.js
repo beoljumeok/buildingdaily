@@ -125,6 +125,7 @@ export async function sendDisputeMsg() {
     state.disputeMsgs.push({ role: 'user', content: msg });
     state.disputeSending = true;
     render();
+    say('답변을 찾고 있어요.');
 
     let replied = false;
     try {
@@ -149,7 +150,14 @@ export async function sendDisputeMsg() {
         state.disputeSending = false;
         render();
         if (replied) typeOutLast();
+        say(state.disputeMsgs[state.disputeMsgs.length - 1]?.content || '');
     }
+}
+
+// 화면 낭독기에 한 번 읽힌다(#dspLive) — 한 자씩 써지는 말풍선은 낭독기가 조각조각 읽어서 따로 둔다(10-19)
+function say(text) {
+    const live = document.getElementById('dspLive');
+    if (live) live.textContent = text.replace(/[*#>`]/g, '');
 }
 
 export function askDisputeExample(el) {

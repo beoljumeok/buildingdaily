@@ -63,4 +63,13 @@ export function initDispatcher() {
             console.error(`[dispatch] action "${name}" 실행 중 오류:`, err);
         }
     });
+    // 키보드: 버튼 아닌 요소에 role="button" 을 단 곳(허브 탭·사이드바 div, 파일 고르기 label)은
+    //   Enter·Space 로도 누른다(10-19 화면 낭독기 점검). 달력 칸은 workflow.js 가 따로 처리한다 — 두 번 눌리지 않게 뺀다
+    document.addEventListener('keydown', (ev) => {
+        const el = ev.target;
+        if ((ev.key !== 'Enter' && ev.key !== ' ') || ev.isComposing || ev.defaultPrevented) return;
+        if (el.getAttribute?.('role') !== 'button' || /^(BUTTON|A|INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(el.tagName) || el.classList.contains('cal-cell')) return;
+        ev.preventDefault();
+        el.click();
+    });
 }

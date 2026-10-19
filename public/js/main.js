@@ -382,6 +382,7 @@ function changeTabAction(el) {
             })
             .catch(() => {});
     }
+    if (tabId === 'tab8') exp.defaultExpDate();   // 품의 일자 빈칸이면 오늘(10-19)
     // 13a~c: 문서 작성 탭 진입 시 즉시 렌더 — 미리보기 버튼 없이 항상 살아있는 문서
     if (LIVE_PREVIEW[tabId]) {
         LIVE_PREVIEW[tabId]();
@@ -389,6 +390,23 @@ function changeTabAction(el) {
 }
 
 initDispatcher();
+
+// 화면 낭독기·키보드(10-19 점검) — 마크업은 그대로 두고 처음 한 번 이름·역할을 잇는다.
+// ponytail: 처음 화면에 있는 것만 본다. 나중에 그려지는 칸(동적 폼)은 각자 마크업에서 챙긴다
+// ① div 로 된 허브 탭·사이드바 항목, 숨긴 파일 입력을 여는 label → Tab 으로 닿고 '버튼'으로 읽힌다(Enter 는 dispatch.js)
+document.querySelectorAll('.hub-tab[data-action], .sb6-item[data-action], label[for]').forEach((el) => {
+    if (el.tagName === 'LABEL' && document.getElementById(el.htmlFor)?.type !== 'file') return;
+    el.setAttribute('role', 'button');
+    el.tabIndex = 0;
+});
+document.querySelectorAll('.hub-tab.on:not([aria-current])').forEach((el) => el.setAttribute('aria-current', 'page'));
+// ② 입력칸 이름 — '.df-label' 은 div 라 for 를 못 단다. 그래서 낭독기가 칸 이름 대신 '예: …' 자리표시를 읽거나 아무것도 안 읽었다
+document.querySelectorAll('.df-label').forEach((lab, i) => {
+    const ctl = lab.nextElementSibling;
+    if (!ctl?.matches('input, select, textarea') || ctl.hasAttribute('aria-label') || ctl.hasAttribute('aria-labelledby')) return;
+    lab.id ||= `df-label-${i}`;
+    ctl.setAttribute('aria-labelledby', lab.id);
+});
 
 // 탭 전환 없이 창을 떠날 때의 체류 시간 마감. visibilitychange가 pagehide보다 먼저·확실하다
 document.addEventListener('visibilitychange', () => {
@@ -495,6 +513,11 @@ function bindStaticEvents() {
 
     bind('loginPass', 'keydown', (event) => {
         if (event.key === 'Enter') authMod.doLogin();
+    });
+    // 캘린더 일정 칸 — 적고 Enter(휴대폰 '완료')로 바로 추가. 예전엔 아무 일도 없어 [일정 추가]를 따로 눌러야 했다(10-19)
+    //   ★isComposing: 한글 조합 중 Enter 는 글자 확정용이라 그때 추가하면 마지막 글자가 빠진다
+    bind('eventInput', 'keydown', (event) => {
+        if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); cal.addEvent(); }
     });
     // 보수이력 금액 입력: '원' 접미어를 input마다 재추가하지 않고 focus/blur로 처리
     // → 끝의 '원'을 백스페이스로 지울 수 있도록 함

@@ -91,6 +91,9 @@ function changeTab(tabId, el) {
     // 같은 화면의 검색·선택은 위치를 유지하고, 다른 화면은 제목부터 보여 준다.
     if (changed) document.querySelector('.main-content')?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     if(el) el.classList.add('active');
+    // 화면 낭독기가 '지금 여기'를 읽게 — 색만으로는 안 들린다(10-19). 휴대폰 탭바는 같은 묶음 버튼에
+    document.querySelectorAll('.sb6-item, .m-tabbar button').forEach(t => t.removeAttribute('aria-current'));
+    if (el?.dataset.tab) document.querySelectorAll(`.sb6-item[data-tab="${el.dataset.tab}"], .m-tabbar button[data-tab="${el.dataset.tab}"]`).forEach(t => t.setAttribute('aria-current', 'page'));
     // 접힌 '전체 메뉴' 안의 화면으로 이동하면 서랍을 펼쳐 현재 위치를 보이게 (어디로 갔는지 잃지 않도록)
     el?.closest('details')?.setAttribute('open', '');
     // 탑바 라벨 갱신
@@ -139,6 +142,44 @@ function uiConfirm(msg, callback) {
     document.getElementById('uiModal').style.display = 'flex';
 }
 function closeModal() { document.getElementById('uiModal').style.display = 'none'; }
+// ★화면 낭독기·키보드(10-19): 확인창이 떠도 초점이 뒤 화면에 남아 낭독기는 아무것도 읽지 않았고,
+//   Esc 로도 안 닫혔다. 창을 여는 길이 여럿이라(uiAlert·uiConfirm·openEventModal 등이 display 를 직접 바꾼다)
+//   여는 쪽이 아니라 창 자신을 지켜본다 — 열리면 창으로 초점, 닫히면 누른 자리로 되돌린다.
+let _modalReturnFocus = null;
+const uiModalOpen = () => document.getElementById('uiModal')?.style.display === 'flex';
+{
+    const m = document.getElementById?.('uiModal');   // ?. — Node 검사(check-dispute-ui)는 가짜 document 로 이 파일을 불러온다
+    if (m) new MutationObserver(() => {
+        if (uiModalOpen()) {
+            if (m.contains(document.activeElement)) return;
+            _modalReturnFocus ??= document.activeElement;
+            m.querySelector('.modal-inner')?.focus();
+        } else if (_modalReturnFocus) {
+            const r = _modalReturnFocus; _modalReturnFocus = null;
+            // 확인 뒤 동작이 다른 칸으로 초점을 옮겼으면(예: 화면을 바꾸고 입력칸으로) 그쪽을 뺏지 않는다
+            const a = document.activeElement;
+            if (r.isConnected && (!a || a === document.body || m.contains(a))) r.focus?.();
+        }
+    }).observe(m, { attributes: true, attributeFilter: ['style'] });
+}
+document.addEventListener('keydown', (e) => {
+    if (!uiModalOpen()) return;
+    const m = document.getElementById('uiModal');
+    const cancel = document.getElementById('modalCancel'), ok = document.getElementById('modalConfirm');
+    if (e.key === 'Escape') {
+        // 이름이 '취소'·'확인'인 것만 대신 누른다 — 일정 창은 취소 자리가 '삭제'라서 Esc 가 지우면 안 된다(✕ 를 누른다)
+        const shown = (b) => b.style.display !== 'none';
+        const target = m.querySelector('.circle-close-btn')
+            || (shown(cancel) && cancel.textContent.trim() === '취소' ? cancel : null)
+            || (!shown(cancel) && ok.textContent.trim() === '확인' ? ok : null);
+        if (target) { e.preventDefault(); target.click(); }
+    } else if (e.key === 'Tab') {   // 창 밖(뒤 화면)으로 초점이 새지 않게
+        const controls = [...m.querySelectorAll('button, input, textarea, select')].filter(c => c.offsetParent && !c.disabled);
+        if (!controls.length) return;
+        const at = controls.indexOf(document.activeElement), n = controls.length;
+        e.preventDefault(); controls[at < 0 ? (e.shiftKey ? n - 1 : 0) : (at + (e.shiftKey ? -1 : 1) + n) % n].focus();
+    }
+});
 // sub = 아랫줄 보조 문구. 긴 안내("약 5~10초 걸립니다")를 본문에 붙이면
 //   ① #loadingMsg::after 의 점 애니메이션이 괄호 뒤에 찍히고
 //   ② 부차 정보가 17px 굵은 글씨의 무게를 갖는다.
@@ -270,6 +311,7 @@ function uiToast(msg, type = 'success', duration = 2500) {
     setTimeout(() => {
         toast.classList.add('hide');
         toast.addEventListener('animationend', () => toast.remove(), { once: true });
+        setTimeout(() => toast.remove(), 400);   // 배경 탭은 animationend 가 안 온다(운영 가이드 §4.19)
     }, duration);
 }
 

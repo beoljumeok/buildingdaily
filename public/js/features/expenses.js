@@ -233,7 +233,7 @@ async function updateApprovedExp() {
 
             window.editingApprovedDocId = null;
             document.getElementById('updateApprovedExpBtn').style.display = 'none';
-            document.getElementById('expDate').value = '';
+            document.getElementById('expDate').value = getTodayStr();   // 품의일은 대개 쓰는 날 — 비워 두면 '품의 일자를 입력해주세요'에 막혔다(10-19)
             document.getElementById('expTitle').value = '';
             document.getElementById('expNote').value = '';
             fillExpAmount(null);
@@ -342,7 +342,7 @@ async function doSubmitExpDoc(status) {
         }
         
         // 폼 초기화
-        document.getElementById('expDate').value = '';
+        document.getElementById('expDate').value = getTodayStr();   // 품의일은 대개 쓰는 날 — 비워 두면 '품의 일자를 입력해주세요'에 막혔다(10-19)
         document.getElementById('expTitle').value = '';
         document.getElementById('expNote').value = '';
         fillExpAmount(null);
@@ -364,10 +364,16 @@ async function doSubmitExpDoc(status) {
     }
 }
 
+// 탭에 들어올 때 품의 일자가 비어 있으면 오늘로(공고문 게시일과 같은 방식). 고친 날짜는 건드리지 않는다
+function defaultExpDate() {
+    const el = document.getElementById('expDate');
+    if (el && !el.value) el.value = getTodayStr();
+}
+
 // 지출품의 작성 폼 전체 초기화 (13b — 탭 줄 초기화 버튼)
 function resetExpForm() {
     uiConfirm('작성 중인 지출품의 내용을 초기화하시겠습니까?', () => {
-        document.getElementById('expDate').value = '';
+        document.getElementById('expDate').value = getTodayStr();   // 품의일은 대개 쓰는 날 — 비워 두면 '품의 일자를 입력해주세요'에 막혔다(10-19)
         document.getElementById('expTitle').value = '';
         document.getElementById('expNote').value = '';
         fillExpAmount(null);
@@ -400,4 +406,4 @@ function restoreExpenseFromRawData(rawData) {
     previewExpDoc(true);
 }
 
-export { addExpPhotos, renderExpPhotos, removeExpPhoto, previewExpDoc, submitExpDoc, updateApprovedExp, restoreExpenseFromRawData, resetExpForm };
+export { addExpPhotos, renderExpPhotos, removeExpPhoto, previewExpDoc, submitExpDoc, updateApprovedExp, restoreExpenseFromRawData, resetExpForm, defaultExpDate };

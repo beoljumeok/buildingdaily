@@ -154,7 +154,8 @@ function renderSummary({ complaints, worklogs, maint, meetings, approvedExpenses
 
     const cards = [
         { label: '업무일지', value: logCount + '건', sub: '작성' },
-        { label: '민원 (완결)', value: `${complaints.length} (${resolved})`, sub: '접수 (완결)' },
+        // '4 (2) · 접수 (완결)' 은 무엇이 4고 무엇이 2인지 읽히지 않았다(10-19) — 인쇄본과 같은 말로
+        { label: '민원', value: complaints.length + '건', sub: `완료 ${resolved} · 진행 ${complaints.length - resolved}` },
         { label: '결재 완료 지출', value: approvedExpenses.length + '건', sub: '승인 완료' },
         { label: '시설 보수', value: maint.length + '건', sub: formatNumber(maintTotal) + '원' },
         { label: '현장 사진', value: photoCount + '장', sub: '전 기록 합산' },
@@ -543,7 +544,7 @@ function printMonthlyReport() {
 
 <div class="summary">
   <div class="sum-card"><div class="lbl">민원</div><div class="val">${complaints.length}</div><div class="sub">접수 (진행 ${complaintsOpen} / 완료 ${complaintsDone})</div></div>
-  <div class="sum-card"><div class="lbl">업무일지</div><div class="val">${worklogs.length}</div><div class="sub">작성</div></div>
+  <div class="sum-card"><div class="lbl">업무일지</div><div class="val">${worklogs.filter(w => w.content && String(w.content).trim()).length}</div><div class="sub">작성</div></div>
   <div class="sum-card"><div class="lbl">결재 완료 지출</div><div class="val">${approvedExpenses.length}</div><div class="sub">승인 완료</div></div>
   <div class="sum-card"><div class="lbl">시설 보수</div><div class="val">${maint.length}</div><div class="sub">${formatNumber(maintTotal)}원</div></div>
   <div class="sum-card"><div class="lbl">회의</div><div class="val">${meetings.length}</div><div class="sub">진행</div></div>

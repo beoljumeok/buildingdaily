@@ -271,9 +271,9 @@ export function buildNoticeHtml(f, aptName, extras = {}) {
 // ── 화면 ─────────────────────────────────────────────
 function syncControls() {
     const n = state.notice;
-    document.querySelectorAll('#tabNotice [data-action="setNoticeSk"]').forEach((b) => b.classList.toggle('on', b.dataset.sk === n.sk));
-    document.querySelectorAll('#tabNotice [data-action="setNoticeStyle"]').forEach((b) => b.classList.toggle('on', b.dataset.style === n.style));
-    document.querySelectorAll('#tabNotice [data-action="pickNoticePreset"]').forEach((b) => b.classList.toggle('on', b.dataset.k === n.preset));
+    document.querySelectorAll('#tabNotice [data-action="setNoticeSk"]').forEach((b) => b.setAttribute('aria-pressed', b.classList.toggle('on', b.dataset.sk === n.sk)));
+    document.querySelectorAll('#tabNotice [data-action="setNoticeStyle"]').forEach((b) => b.setAttribute('aria-pressed', b.classList.toggle('on', b.dataset.style === n.style)));
+    document.querySelectorAll('#tabNotice [data-action="pickNoticePreset"]').forEach((b) => b.setAttribute('aria-pressed', b.classList.toggle('on', b.dataset.k === n.preset)));
     document.querySelectorAll('#tabNotice input[name="noticeSigner"]').forEach((r) => { r.checked = r.value === n.signer; });
     // 뼈대마다 쓰는 칸만 보인다
     document.querySelectorAll('#tabNotice [data-sk-only]').forEach((el) => {

@@ -111,13 +111,19 @@ function renderCalendar() {
         }
         const checks = (state.calendarSafety || []).filter(s => s.date === dateKey);
         for (const s of checks) evParts.push(html`<span class="cal-event" data-action="workflowAction" data-op="evidence" data-id="${s.id}" title="${s.name}">점검 · ${s.name}</span>`);
-        cells.push(html`<div role="button" tabindex="0" aria-label="${dateKey} 일정 선택" data-has-events="${(state.eventsData[dateKey]?.length || checks.length) ? 1 : 0}" class="cal-cell ${isToday?'today':''} ${isSelected}" data-action="selectDate" data-date="${dateKey}">
+        cells.push(html`<div role="button" tabindex="0" aria-label="${cellLabel(dateKey, isToday, isHoliday, checks)}" data-has-events="${(state.eventsData[dateKey]?.length || checks.length) ? 1 : 0}" class="cal-cell ${isToday?'today':''} ${isSelected}" data-action="selectDate" data-date="${dateKey}">
             <span style="font-weight:800; font-size:16px; color:${dateColor}">${i}</span>${evParts}
         </div>`);
     }
     grid.innerHTML = html`${cells}`;
     renderSelectedDay();
     renderWeeklySchedule();
+}
+
+// 화면 낭독기가 읽는 날짜 칸 이름 — 예전엔 '2026-10-21 일정 선택' 이라 숫자를 하나씩 읽고 그날 일정은 안 읽었다(10-19)
+function cellLabel(dateKey, isToday, holiday, checks) {
+    const names = [...(state.eventsData[dateKey] || []).map(e => e.text), ...checks.map(s => '법정 점검 ' + s.name)];
+    return dateKo(dateKey, { weekday: true }) + (isToday ? ' 오늘' : '') + (holiday ? ' ' + holiday : '') + (names.length ? ', 일정 ' + names.join(', ') : ', 일정 없음');
 }
 
 function renderSelectedDay() {
@@ -149,7 +155,9 @@ function openEventModal(id, text) {
     `;
     document.getElementById('modalCancel').style.display = 'block';
     document.getElementById('modalCancel').textContent = '삭제';
-    document.getElementById('modalCancel').onclick = () => { closeModal(); deleteEvent(state.editingEventId); };
+    // ★stopPropagation: 이 버튼은 마크업에 data-action="closeModal" 도 달고 있어서, 여기서 띄운 '지울까요?' 확인창을
+    //   문서로 올라간 클릭이 곧바로 닫아 버렸다 — [삭제]를 눌러도 아무 일이 없었다(10-19 실측)
+    document.getElementById('modalCancel').onclick = (e) => { e.stopPropagation(); closeModal(); deleteEvent(state.editingEventId); };
     document.getElementById('modalConfirm').textContent = '수정';
     document.getElementById('modalConfirm').onclick = () => { updateEvent(); };
     document.getElementById('uiModal').style.display = 'flex';
@@ -206,8 +214,8 @@ function renderWeeklySchedule() {
             state.eventsData[date].forEach(ev => {
                 rows.push(html`
                     <div style="padding:12px 0; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:16px;">
-                        <span style="word-break:break-all; color:var(--text-main);"><b>${dateKo(date)}</b> · ${ev.text}</span>
-                        <button class="event-delete-hover" data-action="deleteEvent" data-id="${ev.id}"
+                        <span style="overflow-wrap:anywhere; color:var(--text-main);"><b>${dateKo(date)}</b> · ${ev.text}</span>
+                        <button type="button" class="event-delete-hover" data-action="deleteEvent" data-id="${ev.id}" aria-label="${dateKo(date)} ${ev.text} 일정 지우기"
                             style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; font-weight:700; font-size:16px; width:32px; height:32px; border-radius:50%; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;">✕</button>
                     </div>`);
             });
@@ -231,14 +239,17 @@ function moveMonth(v) {
 }
 function selectDate(d) { state.selectedDate = d; document.getElementById('eventInput').placeholder = `${dateKo(d)} 일정 추가`; renderCalendar(); }
 
+// Enter 로도 추가되므로(main.js) 저장 중에 한 번 더 눌러도 두 개가 생기지 않게 막는다 — 로딩 막은 마우스만 막고 키보드는 못 막는다
+let addingEvent = false;
 async function addEvent() {
-    const val = document.getElementById('eventInput').value;
-    if(!val) return;
+    const val = document.getElementById('eventInput').value.trim();
+    if(!val || addingEvent) return;
+    addingEvent = true;
     showLoading('일정 등록 중...');
     try {
         await aptCol("events").add({ date: state.selectedDate, text: val });
         document.getElementById('eventInput').value = '';
-    } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); } finally { hideLoading(); }
+    } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); } finally { addingEvent = false; hideLoading(); }
 }
 
 function deleteEvent(id) {

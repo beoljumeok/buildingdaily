@@ -142,7 +142,7 @@
 
     <!-- 모달 -->
     <div id="uiModal">
-        <div class="modal-inner">
+        <div class="modal-inner" role="alertdialog" aria-modal="true" aria-labelledby="uiModalMsg" tabindex="-1">
             <div id="uiModalMsg" style="font-size: 18px; margin-bottom: 30px; line-height: 1.6; font-weight: 700; color: var(--text-main); word-break: keep-all; text-wrap: balance;">내용</div>
             <div style="display: flex; gap: 10px; justify-content: center;">
                 <button id="modalCancel" data-action="closeModal">취소</button>
@@ -193,7 +193,7 @@
     </div>
 
     <!-- 토스트 컨테이너 -->
-    <div id="toastContainer"></div>
+    <div id="toastContainer" role="status" aria-live="polite"></div>
 
     <!-- 본사(HQ) 화면 — 산하 현장 목록 → 현장별 일지·민원 열람(읽기 전용).
          소장 화면(mainDashboard)과 완전 분리: 본사 계정은 aptId claim이 없어 aptCol()을 못 쓴다. -->
@@ -470,6 +470,8 @@
                             </div>
                         </div>
                         <div id="dspThread"></div>
+                        <!-- 화면 낭독기용 — 한 자씩 써지는 답 칸을 그대로 알리면 조각조각 읽힌다. 다 온 답을 여기서 한 번 읽힌다(dispute.js) -->
+                        <p id="dspLive" class="sr-only" role="status"></p>
                     </div>
                     <div class="dsp-composer">
                         <textarea id="dspInput" rows="1" placeholder="분쟁 상황을 물어보세요"></textarea>
@@ -826,9 +828,6 @@
                     <div class="hub-tab on">캘린더</div>
                 </div>
                 <div class="cal-legend">
-                    <span><i class="dot danger"></i>법정 점검</span>
-                    <span><i class="dot primary"></i>보수·공사</span>
-                    <span><i class="dot gray"></i>회의·기타</span>
                     <span class="cal-legend-hint">날짜를 눌러 일정을 추가하세요</span>
                 </div>
                 <div class="calendar-layout">
@@ -1788,7 +1787,7 @@
                 <div id="monthlyReportPrintArea" style="background:var(--ds-bg); padding:4px;">
                     <!-- 헤더 카드 (마스트헤드) -->
                     <div style="background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); padding:20px 24px; margin-bottom:14px;">
-                        <div style="font-size:26px; font-weight:800; color:var(--ds-text); letter-spacing:-0.5px; line-height:1.2;" id="monthlyReportTitle">활동 보고</div>
+                        <div style="font-size:26px; font-weight:800; color:var(--ds-text); letter-spacing:-0.5px; line-height:1.2;" id="monthlyReportTitle" role="heading" aria-level="2">활동 보고</div>
                         <div style="font-size:13px; color:var(--ds-text-sub); margin-top:6px;"><span id="monthlyReportApt">한빛프라자</span> 관리사무소</div>
                     </div>
 
@@ -1800,7 +1799,7 @@
                     <!-- 결재 완료 지출 -->
                     <div style="background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); margin-bottom:14px; overflow:hidden;">
                         <div style="padding:16px 20px; border-bottom:1px solid var(--ds-divider); display:flex; align-items:center; gap:8px;">
-                            <span style="font-size:15px; font-weight:700; color:var(--ds-text);">결재 완료 지출</span>
+                            <span role="heading" aria-level="3" style="font-size:15px; font-weight:700; color:var(--ds-text);">결재 완료 지출</span>
                             <span id="monthlyReportExpenseCount" style="font-size:12px; color:var(--ds-text-sub); font-weight:600; margin-left:auto;"></span>
                         </div>
                         <div id="monthlyReportExpenses"></div>
@@ -1809,7 +1808,7 @@
                     <!-- 시설 보수 -->
                     <div style="background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); margin-bottom:14px; overflow:hidden;">
                         <div style="padding:16px 20px; border-bottom:1px solid var(--ds-divider); display:flex; align-items:center; gap:8px;">
-                            <span style="font-size:15px; font-weight:700; color:var(--ds-text);">시설 보수</span>
+                            <span role="heading" aria-level="3" style="font-size:15px; font-weight:700; color:var(--ds-text);">시설 보수</span>
                             <span id="monthlyReportMaintCount" style="font-size:12px; color:var(--ds-text-sub); font-weight:600; margin-left:auto;"></span>
                         </div>
                         <div id="monthlyReportMaint"></div>
@@ -1818,7 +1817,7 @@
                     <!-- 전후 비교(compare.js 로 저장한 것) — 없는 달은 통째로 숨는다 -->
                     <div id="monthlyReportCompare" hidden style="background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); margin-bottom:14px; overflow:hidden;">
                         <div style="padding:16px 20px; border-bottom:1px solid var(--ds-divider); display:flex; align-items:center; gap:8px;">
-                            <span style="font-size:15px; font-weight:700; color:var(--ds-text);">전후 비교</span>
+                            <span role="heading" aria-level="3" style="font-size:15px; font-weight:700; color:var(--ds-text);">전후 비교</span>
                             <span id="monthlyReportCompareCount" style="font-size:12px; color:var(--ds-text-sub); font-weight:600; margin-left:auto;"></span>
                         </div>
                         <div id="monthlyReportCompareList"></div>
@@ -1828,7 +1827,7 @@
                     <div style="background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); overflow:hidden;">
                         <div style="padding:16px 20px; border-bottom:1px solid var(--ds-divider); display:flex; align-items:center; justify-content:space-between; gap:8px;">
                             <div style="display:flex; align-items:center; gap:8px;">
-                                <span style="font-size:15px; font-weight:700; color:var(--ds-text);">이번 달 현장</span>
+                                <span role="heading" aria-level="3" style="font-size:15px; font-weight:700; color:var(--ds-text);">이번 달 현장</span>
                             </div>
                             <span id="monthlyReportGalleryCount" style="font-size:12px; color:var(--ds-text-sub); font-weight:600;">0장</span>
                         </div>
