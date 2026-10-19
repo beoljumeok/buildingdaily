@@ -9,8 +9,9 @@ import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorag
 // ============================================
 // 인쇄
 // ============================================
-// 인쇄 창 문서 — printDoc 과 미리보기 쪽 재기(markPageBreaks)가 같은 문서를 쓴다(한쪽만 고치면 쪽 경계가 어긋난다)
-const printHtml = content => `
+// 인쇄 창 문서 — printDoc 과 미리보기 쪽 재기(markPageBreaks)·회의록 한 장 맞추기(meetings.js fitMeetOnePage)가 같은 문서를 쓴다
+//   (한쪽만 고치면 쪽 경계·배율이 어긋난다)
+export const printHtml = content => `
         <!DOCTYPE html>
         <html>
         <head>

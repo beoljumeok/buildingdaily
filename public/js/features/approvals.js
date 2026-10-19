@@ -8,6 +8,7 @@ import { base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhot
 import { restoreExpenseFromRawData } from './expenses.js';
 import { restoreDocFromRawData } from './docs.js';
 import { restoreNoticeFromRawData } from './notice.js';
+import { fitMeetOnePage } from './meetings.js';
 import { setSubscription } from '../subscriptions.js';
 import { syncMaintFromApprovals } from './maintAutogen.js';
 import { refreshSiteSummary } from './summary.js';
@@ -229,6 +230,10 @@ function viewApproval(id, type = 'approval') {
             // 10-19 이전에 저장된 회의록은 글자 단위로 줄이 꺾였다("시/행하기로"). 문서 안에 직접 걸어야 인쇄·쪽 경계에도 같이 간다
             const meetInner = document.querySelector('#meetDocContent #meetDocInner');
             if (meetInner) { meetInner.style.wordBreak = 'keep-all'; meetInner.style.overflowWrap = 'anywhere'; }
+            // 맨 끝 현장명 줄 — 옛 저장본은 위 간격 40px 라 혼자 2쪽으로 밀렸다(meetings.js generateMeetDoc 과 같은 값)
+            const meetFooter = meetInner?.lastElementChild;
+            if (meetFooter?.style.letterSpacing === '5px') { meetFooter.style.marginTop = '20px'; meetFooter.style.breakBefore = 'avoid'; }
+            fitMeetOnePage(meetInner);   // 조금 넘치면 한 장으로(새 문서는 저장 때 이미 맞춰져 있어 그대로)
             const docStatus = doc.status || '대기';
             const printBtn = `<button data-action="printDoc" data-area="meetDocContent" style="${BTN_SEC}">인쇄 / PDF 저장</button>`;
             let actionHtml = '';

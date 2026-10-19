@@ -138,6 +138,7 @@ registerActions({
     submitExpDoc: (el) => exp.submitExpDoc(el.dataset.status),
     updateApprovedExp: () => exp.updateApprovedExp(),
     setMeetType: (el) => meet.setMeetType(el.dataset.type),
+    setMeetPhotoPerPage: (el) => meet.setMeetPhotoPerPage(el.dataset.n),   // 미리보기는 LIVE_PREVIEW(tab5 click)가 다시 그린다
     aiRefineMeet: (el) => meet.aiRefineMeet(el.dataset.target),
     generateMeetDoc: () => meet.generateMeetDoc(),
     submitMeeting: (el) => meet.submitMeeting(el.dataset.status),

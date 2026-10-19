@@ -12,6 +12,10 @@
 // ④ 의결사항이 길어 칸이 쪽에 걸쳐 나뉠 때 — 선이 칸 꼭대기가 아니라 실제로 다음 쪽이 시작되는 글줄에 그어지는가.
 //    정답은 쪽 재기용 iframe(인쇄와 같은 조각내기 — ①이 PDF 쪽수로 맞춰 둔 것)에서 '각 쪽 첫 글줄'을 글줄만으로 따로 센다.
 //    ★10-19 실측: 쪽 수는 맞는데 선이 의결사항 칸 맨 위에 그어졌다(인쇄는 ⑥ 다음에서 넘어감).
+// ⑤ 맨 끝 현장명 줄 — 보통 분량(보고 4줄·의결 3건)은 한 장. 한 줄 더 길어도 현장명이 혼자 2쪽에 남지 않는다(앞 칸과 같이 넘어감).
+//    옛 저장본(위 간격 40px)도 조회할 때 같은 값으로. ★10-19 실측: 40px 이면 보통 분량에서 현장명만 2쪽 — 1쪽 아래 28mm 빈칸(위는 10mm).
+// ⑥ 첨부 사진 — 사진 수에 맞춰 한 쪽에 모은다(1장 크게 · 2장 위아래 · 2×2 · 2×3 · 2×4). 8장까지 한 쪽, 9장부터 다음 쪽.
+//    ★10-19 이전엔 사진마다 종이 폭으로 한 쪽씩(7장 = 7쪽).
 // ③ 참석자란 호수 — 한빛(sample-site-1)만 '(209호)/(707호)' 고정, 다른 현장은 직함만(10-19 사용자 결정)
 // 문장은 전부 지어낸 예시다(실사용 현장 데이터 아님).
 import { chromium } from 'playwright-core';
@@ -24,6 +28,18 @@ const MUTS = [
     ['②미리보기', 'meetings.js', 'word-break: keep-all; overflow-wrap: anywhere; ', ''],
     ['②조회', 'approvals.js', "meetInner.style.wordBreak = 'keep-all';", ''],
     ['④', 'print.js', 'const ok = u => !u.abs && (a[u.i]?.rects.length || 0) > u.j;', 'const ok = u => !u.abs;'],   // 나뉜 표 줄 뒷조각도 위치로 씀
+    ['⑤보통', 'meetings.js', 'margin-top: 20px; margin-bottom: 0;', 'margin-top: 40px; margin-bottom: 0;'],            // 옛 간격 40px
+    ['⑤현장명', 'meetings.js', ' break-before: avoid; page-break-before: avoid;', ''],                                  // 혼자 넘어가게 둠
+    ['⑤옛', 'approvals.js', "meetFooter.style.marginTop = '20px'; meetFooter.style.breakBefore = 'avoid';", ''],      // 옛 저장본 보정 없음
+    ['⑥사진 8장', 'meetings.js', ': n <= 2 ? 1 : 2;', ': 1;'],                                                          // 자동도 예전처럼 한 줄에 한 장
+    ['⑦조금', 'meetings.js', "fitMeetOnePage(document.querySelector('#meetPreviewArea #meetDocInner'));", ''],        // 한 장 맞추기 안 함
+    ['⑦조금', 'meetings.js', "el.style.maxWidth = z ? 'none' : '';", ''],                                               // 줄일 때 폭 제한을 안 풂
+    ['⑦많이', 'meetings.js', 'MEET_MIN_ZOOM = 0.8', 'MEET_MIN_ZOOM = 0.5'],                                            // 하한이 너무 낮음
+    ['⑦옛', 'approvals.js', 'fitMeetOnePage(meetInner);', ''],                                                          // 옛 저장본은 안 맞춤
+    ['⑧사진 배치 고르기', 'meetings.js', 'const cols = per ? (per >= 4 ? 2 : 1) :', 'const cols ='],                   // 고른 배치를 무시
+    ['⑧고른', 'meetings.js', 'photoPerPage: _meetPhotoPerPage', "photoPerPage: 'auto'"],                               // 저장 안 함
+    ['⑧고른', 'meetings.js', "setMeetPhotoPerPage(doc.rawData.photoPerPage || 'auto');", ''],                          // 되살리지 않음
+    ['⑥사진 8장', 'meetings.js', '{ 1: 230, 2: 126, 3: 82, 4: 61 }', '{ 1: 230, 2: 140, 3: 95, 4: 72 }'],             // 높이 상한이 커서 넘침
     ['③다른 현장', 'meetings.js', "APT_ID === 'sample-site-1' ?", 'true ?'],    // 모든 현장에 한빛 호수가 찍힘
     ['③한빛', 'meetings.js', "APT_ID === 'sample-site-1' ?", 'false ?'],        // 한빛에서도 호수가 빠짐
 ];
@@ -81,7 +97,13 @@ async function run(browser, mut) {
         const preview = { lines: await linesIn('meetPreviewScaler'), split: splitWords(pv), print: printed('meetPreviewArea') };
 
         // 10-19 이전에 저장된 꼴 — 문서 안에 keep-all 이 없다
-        const oldHtml = pv.innerHTML.replace('word-break: keep-all; overflow-wrap: anywhere; ', '');
+        // 사진 칸도 10-19 이전 꼴로 — 사진마다 종이 폭 + 테두리라 칸보다 2px 넓다(①의 쪽 세기 결함이 여기서만 드러난다.
+        //   새 사진 칸은 칸 안에 들어가 그 결함을 안 건드린다 — 예전 회의록이 이 꼴로 저장돼 있다)
+        const OLD_ATT = `<div style="width: 100%; max-width: 210mm; margin: 0 auto; padding: 20px 0; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; page-break-before: always; page-break-inside: avoid;"><p style="font-weight:bold; font-size:18px; text-align:left; margin-top: 0; margin-bottom: 20px;">※ 첨부 증빙 자료</p><div style="display:flex; flex-direction:column; gap:15px; align-items:center;">${[PX, PX].map((s) => `<img src="${s}" style="width: 100%; max-width: 750px; max-height: 230mm; object-fit: contain; border: 1px solid #ccc; page-break-inside: avoid;">`).join('')}</div></div>`;
+        const tmp = document.createElement('div');
+        tmp.innerHTML = pv.innerHTML.replace('word-break: keep-all; overflow-wrap: anywhere; ', '');
+        [...tmp.querySelectorAll('p')].find((p) => p.textContent.includes('첨부 증빙')).parentElement.outerHTML = OLD_ATT;
+        const oldHtml = tmp.innerHTML;
         state.meetingsData = [{ id: 'm-old', html: oldHtml, status: '최종저장', title: '예시', date: '2026-09-10' }];
         dom.changeTab('tab7', null);
         appr.viewApproval('m-old', 'meeting');
@@ -124,7 +146,81 @@ async function run(browser, mut) {
         const drawn = [...document.querySelectorAll('#meetDocScaler .doc-page-break')]
             .map((el) => topmost(shown.filter((t) => t.r.top >= el.getBoundingClientRect().top - 2)));
         const longDoc = { truth, drawn };
-        return { preview, view, sample, other, longDoc };
+        // ⑤ 맨 끝 현장명 — 쪽 재기 iframe(인쇄와 같은 조각내기)에서 각 글줄이 몇 번째 칸(=쪽)에 떨어졌는지 본다
+        fb.setAptId('sample-site'); fb.setAptName('예시프라자 1차');
+        const RES5 = ['①  배수펌프 교체의 건', '-배수펌프 2호기 모터 소음 및 누전차단기 트립 발생에 따라 업체 견적 비교 후 교체하기로 의결함',
+            '② 외벽 크랙 보수의 건', ' -북측 외벽 3층 부근 크랙으로 빗물 유입 우려가 있어 보수공사를 진행하기로 의결함',
+            '③  공용전기료 차감의 건(총회 의결사항)', '-전년도 이익잉여금 중 관리비차감적립금을 활용하여 10~11월분 공용전기료를 차감 적용하기로 의결함'].join('\n');
+        // ★재는 대상을 갈라 둔다 — 새 문서는 저장·인쇄되는 문서 그 자체(generateMeetDoc 결과)를, 옛 저장본만 조회 화면을 잰다.
+        //   조회 화면은 approvals.js 가 옛 저장본 보정을 새 문서에도 똑같이 걸어 meetings.js 쪽 결함을 가렸다(머테이션 2개 놓침).
+        //   쪽 나누기는 인쇄와 같은 다단 조각내기(print.js 와 같은 190×277mm 칸)를 검사가 따로 세운다.
+        const layout = async (html) => {
+            const f = document.createElement('iframe');
+            f.style.cssText = 'position:fixed; left:-10000px; top:0; width:190mm; height:277mm; border:0;';
+            document.body.appendChild(f);
+            await new Promise((z) => { f.onload = z; f.srcdoc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{margin:0;font-family:'Malgun Gothic','맑은 고딕',sans-serif}</style></head><body><div id="pages" style="width:190mm; height:277mm; column-width:190mm; column-gap:0; column-fill:auto;">${html}</div></body></html>`; });
+            return f;
+        };
+        // ★⑦ 한 장 맞추기(zoom)가 조금 넘치는 문서를 줄여 버리므로, ⑤를 잴 때는 그 배율을 알려 받거나 걷어 낸다 —
+        //   안 그러면 현장명 간격·혼자 넘어감 결함이 축소에 가려진다(장치가 장치를 가리는 꼴, 이 파일에서 세 번째).
+        const unzoom = (h) => { const t = document.createElement('div'); t.innerHTML = h; const i = t.querySelector('#meetDocInner'); i.style.zoom = ''; i.style.maxWidth = ''; return t.innerHTML; };
+        const footerCase = async (nReport, old, raw = false) => {
+            set('agendaTitle', '배수펌프 교체의 건');
+            set('lastMonthReport', Array.from({ length: nReport }, (_, i) => `공용부 순찰 및 시설 점검 ${i + 1}건 완료`).join('\n'));
+            set('thisMonthResolution', RES5);
+            meet.generateMeetDoc();
+            let h = document.getElementById('meetPreviewArea').innerHTML;
+            if (old) {
+                h = unzoom(h).replace('margin-top: 20px; margin-bottom: 0;', 'margin-top: 40px; margin-bottom: 0;').replace(' break-before: avoid; page-break-before: avoid;', '').replace('word-break: keep-all; overflow-wrap: anywhere; ', '');   // 10-19 이전 저장본 꼴
+                state.meetingsData = [{ id: 'm5', html: h, status: '최종저장' }];
+                appr.viewApproval('m5', 'meeting');
+                h = document.getElementById('meetDocContent').innerHTML;   // 조회 화면 = 인쇄되는 글(printDoc 이 이걸 쓴다)
+            }
+            const zoom = (() => { const t = document.createElement('div'); t.innerHTML = h; return t.querySelector('#meetDocInner').style.zoom; })();
+            if (raw) h = unzoom(h);
+            const f = await layout(h);
+            const pg = f.contentDocument.getElementById('pages'), x0 = pg.getBoundingClientRect().left;
+            const colOf = (r) => Math.floor(((r.left + r.right) / 2 - x0) / W);
+            const lines = textLines(pg).map((t) => colOf(t.r));
+            const foot = pg.querySelector('#meetDocInner').lastElementChild;
+            const note = [...pg.querySelectorAll('div')].find((d) => d.textContent.trim().startsWith('※ 자료첨부'));
+            const tableW = pg.querySelector('#meetDocInner > table').getBoundingClientRect().width * 25.4 / 96;
+            const r = { pages: Math.max(...lines) + 1, footCol: colOf(foot.getBoundingClientRect()), noteCol: colOf(note.getBoundingClientRect()), footText: foot.textContent.trim(), zoom, tableW: Math.round(tableW) };
+            f.remove();
+            return r;
+        };
+        // ⑤ — 배율 없이(raw) 또는 '배율이 안 걸렸는지'까지 본다
+        const fit4 = await footerCase(4, false), over5 = await footerCase(5, false, true), old4 = await footerCase(4, true);
+        // ⑦ 한 장 맞추기 — 조금 넘침(보고 9줄)은 줄여서 한 장 · 많이 넘침(보고 16줄)은 안 줄이고 다음 쪽 · 옛 저장본도 조회 때 한 장
+        const fit9 = await footerCase(9, false), big16 = await footerCase(16, false), old9 = await footerCase(9, true);
+
+        // ⑥ 첨부 사진 — 사진 수별로 사진이 몇 쪽을 차지하나(세로 사진이 가장 높다). 생성 문서 자체를 같은 조각내기로 잰다
+        const PH = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').fillRect(0, 0, w, h); return c.toDataURL('image/jpeg', 0.6); };
+        const photoPages = async (n, w, h) => {
+            state.currentMeetPhotos = Array.from({ length: n }, () => PH(w, h));
+            meet.generateMeetDoc();
+            state.currentMeetPhotos = [];
+            const f = await layout(document.getElementById('meetPreviewArea').innerHTML);
+            const pg = f.contentDocument.getElementById('pages'), x0 = pg.getBoundingClientRect().left;
+            const used = new Set([...pg.querySelectorAll('img')].map((i) => { const r = i.getBoundingClientRect(); return Math.floor(((r.left + r.right) / 2 - x0) / W); }));
+            f.remove();
+            return used.size;
+        };
+        const photos = { land1: await photoPages(1, 1200, 900), port2: await photoPages(2, 900, 1200), port8: await photoPages(8, 900, 1200), land8: await photoPages(8, 1200, 900), port9: await photoPages(9, 900, 1200) };
+
+        // ⑧ 사진 배치 고르기(자동·1·2·4장) — 사진 4장으로 쪽 수, 저장 → 문서 수정에서 고른 값이 남는가
+        const perPages = {};
+        for (const per of ['1', '2', '4']) { meet.setMeetPhotoPerPage(per); perPages[per] = await photoPages(4, 1200, 900); }
+        meet.setMeetPhotoPerPage('auto'); perPages.auto = await photoPages(4, 1200, 900);
+        meet.setMeetPhotoPerPage('2'); state.currentMeetPhotos = []; state.editingMeetId = null;
+        meet.submitMeeting('임시저장'); await window.__confirm(); await sleep(400);
+        const savedPer = window.__rows('meetings').at(-1)?.rawData?.photoPerPage;
+        meet.setMeetPhotoPerPage('auto');
+        state.meetingsData = [{ id: 'm8', status: '임시저장', rawData: { meetType: 'regular', photoPerPage: '4', meetPhotos: [] } }];
+        meet.editMeeting('m8'); await window.__confirm(); await sleep(300);
+        const restoredPer = document.querySelector('[data-action="setMeetPhotoPerPage"][aria-pressed="true"]')?.dataset.n;
+        state.editingMeetId = null;
+        return { preview, view, sample, other, longDoc, fit4, over5, old4, photos, fit9, big16, old9, perPages, savedPer, restoredPer };
     });
     const pdfPages = async (doc) => {
         const p = await browser.newPage();
@@ -139,6 +235,16 @@ async function run(browser, mut) {
         ['②조회 어절 안 쪼개짐(옛 저장본)', R.view.hadOld && R.view.split.length === 0, R.view.split],
         ['②조회 인쇄본에도 실림', R.view.printed, R.view.printed],
         ['④긴 칸 — 선 아래 글줄 = 그 쪽 첫 글줄', R.longDoc.truth.length >= 1 && JSON.stringify(R.longDoc.truth) === JSON.stringify(R.longDoc.drawn), R.longDoc],
+        ['⑤보통 분량 한 장 — 줄이지 않고(보고 4줄·의결 3건)', R.fit4.footText === '예시프라자 1차' && R.fit4.pages === 1 && !R.fit4.zoom, R.fit4],
+        ['⑤현장명 혼자 안 넘어감(보고 5줄 · 배율 없이)', R.over5.pages === 2 && R.over5.footCol === R.over5.noteCol, R.over5],
+        ['⑤옛 저장본도 한 장 — 줄이지 않고', R.old4.pages === 1 && !R.old4.zoom, R.old4],
+        ['⑦조금 넘침은 줄여서 한 장 · 폭 그대로(보고 9줄)', R.fit9.pages === 1 && +R.fit9.zoom >= 0.8 && +R.fit9.zoom < 1 && R.fit9.tableW >= 180, R.fit9],
+        ['⑦많이 넘침은 안 줄임(보고 16줄 · 80% 하한)', !R.big16.zoom && R.big16.pages === 2, R.big16],
+        ['⑦옛 저장본도 조회 때 한 장(보고 9줄)', R.old9.pages === 1 && !!R.old9.zoom, R.old9],
+        ['⑧사진 배치 고르기(4장: 1장씩=4쪽 · 2장씩=2쪽 · 4장씩=1쪽 · 자동=1쪽)', R.perPages['1'] === 4 && R.perPages['2'] === 2 && R.perPages['4'] === 1 && R.perPages.auto === 1, R.perPages],
+        ['⑧고른 배치가 저장되고 문서 수정에서 되살아남', R.savedPer === '2' && R.restoredPer === '4', { savedPer: R.savedPer, restoredPer: R.restoredPer }],
+        ['⑥사진 8장까지 한 쪽(가로·세로)', R.photos.land1 === 1 && R.photos.port2 === 1 && R.photos.port8 === 1 && R.photos.land8 === 1, R.photos],
+        ['⑥사진 9장은 두 쪽', R.photos.port9 === 2, R.photos],
         ['③한빛 참석자 호수 고정', R.sample.chair && R.sample.vice, R.sample],
         ['③다른 현장 참석자 호수 없음', !R.other.anyRoom, R.other],
         ['페이지 에러 없음', app.errs.length === 0, app.errs],

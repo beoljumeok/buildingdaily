@@ -8,11 +8,19 @@ import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorag
 import { clearLocalStorageDraft } from './drafts.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText } from '../api/gemini.js';
-import { markPageBreaks } from './print.js';
+import { markPageBreaks, printHtml } from './print.js';
 
 // ============================================
 // 회의 유형 토글
 // ============================================
+// 첨부 사진 배치 — 한 쪽에 몇 장(10-19 사용자 "크게 한 장 / 쪼개서 여러 장 내가 고르게"). 'auto' = 사진 수에 맞춰 한 쪽에 모으기
+//   rawData.photoPerPage 로 저장해 '문서 수정'에서 되살린다. 폼 초기화는 'auto' 로(§4.10 체크리스트).
+let _meetPhotoPerPage = 'auto';
+function setMeetPhotoPerPage(v) {
+    _meetPhotoPerPage = ['1', '2', '4'].includes(String(v)) ? String(v) : 'auto';
+    document.querySelectorAll('[data-action="setMeetPhotoPerPage"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.n === _meetPhotoPerPage)));
+}
+
 let _meetType = 'regular';
 function setMeetType(type) {
     _meetType = type;
@@ -240,20 +248,33 @@ function generateMeetDoc() {
     const eCurTotal = ec1+ec2+ec3+ec4+ec5+ec6;
     const eAccTotal = ea1+ea2+ea3+ea4+ea5+ea6;
 
+    // 첨부 사진 — 사진 수에 맞춰 한 쪽에 모은다(10-19 사용자 "사진도 한 페이지에 다 넣든지 쪼개 넣든지").
+    //   1장 = 크게 · 2장 = 위아래 · 3~4장 = 2×2 · 5~6장 = 2×3 · 7장 이상 = 2×4(쪽마다 8장, 넘치면 다음 쪽).
+    //   예전엔 사진마다 종이 폭으로 한 쪽씩 차지했다(7장 = 7쪽).
+    //   표로 짠다 — 인쇄에서 flex 는 쪽을 못 나누고(§4.9), 표는 줄 단위로 넘어간다. 높이 상한(mm)은 A4 인쇄 칸 277mm 에서
+    //   제목 몫을 뺀 것을 줄 수로 나눈 값 — scripts/check-meet-pages.mjs ⑥ 이 사진 수별 쪽 수를 실제 조각내기로 잰다.
     let attachedImagesHtml = '';
-    if (state.currentMeetPhotos && state.currentMeetPhotos.length > 0) {
-        attachedImagesHtml = `<div style="width: 100%; max-width: 210mm; margin: 0 auto; padding: 20px 0; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; page-break-before: always; page-break-inside: avoid;">
-            <p style="font-weight:bold; font-size:18px; text-align:left; margin-top: 0; margin-bottom: 20px;">※ 첨부 증빙 자료</p>
-            <div style="display:flex; flex-direction:column; gap:15px; align-items:center;">`;
-        state.currentMeetPhotos.forEach(src => {
-            attachedImagesHtml += `<img src="${src}" style="width: 100%; max-width: 750px; max-height: 230mm; object-fit: contain; border: 1px solid #ccc; border-radius: var(--ds-radius-pill); page-break-inside: avoid;">`;
-        });
-        attachedImagesHtml += `</div></div>`;
+    const meetPhotos = state.currentMeetPhotos || [];
+    if (meetPhotos.length > 0) {
+        // 고른 배치가 있으면 그대로(1장 = 크게 · 2장 = 위아래 · 4장 = 2×2), '자동'이면 사진 수로 정한다
+        const n = meetPhotos.length, per = _meetPhotoPerPage === 'auto' ? 0 : Number(_meetPhotoPerPage);
+        const cols = per ? (per >= 4 ? 2 : 1) : n <= 2 ? 1 : 2;
+        const rows = per ? (per === 1 ? 1 : 2) : n === 1 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 4;
+        const maxH = { 1: 230, 2: 126, 3: 82, 4: 61 }[rows];
+        const cell = src => `<td style="width: ${100 / cols}%; padding: 2mm; text-align: center; vertical-align: middle;"><img src="${src}" style="display: block; margin: 0 auto; max-width: 100%; max-height: ${maxH}mm; object-fit: contain; border: 1px solid #ccc;"></td>`;
+        let photoRows = '';
+        for (let i = 0; i < n; i += cols) photoRows += `<tr style="break-inside: avoid; page-break-inside: avoid;">${meetPhotos.slice(i, i + cols).map(cell).join('')}${i + cols > n ? '<td></td>' : ''}</tr>`;
+        attachedImagesHtml = `<div style="width: 100%; max-width: 210mm; margin: 0 auto; padding: 20px 0 0; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; page-break-before: always;">
+            <p style="font-weight:bold; font-size:18px; text-align:left; margin-top: 0; margin-bottom: 12px;">※ 첨부 증빙 자료</p>
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">${photoRows}</table></div>`;
     }
 
     // 참석자란 호수 — 한빛만 고정(10-19 사용자 결정 "한빛은 고정해도 되는데 다른 계정은 빼야지"). 다른 현장은 직함만.
     // ponytail: 현장 하나라 하드코딩. 현장마다 호수를 넣게 되면 apartments 문서(또는 users title)에 두고 읽는다
     const room = APT_ID === 'sample-site-1' ? { chair: ' (209호)', vice: ' (707호)' } : { chair: '', vice: '' };
+    // 맨 끝 현장명 줄 — 위 간격 40→20px(10-19 "아래 여백도 위 여백처럼"): 40px 이면 보통 분량에서 이 줄만 2쪽으로 밀려
+    //   1쪽 아래가 28mm 비었다(위는 10mm). break-before:avoid — 그래도 안 들어가면 혼자 넘어가지 말고 앞 칸(회계보고)과 같이 간다.
+    //   approvals.js viewApproval 이 옛 저장본에도 같은 값을 건다(한 쌍)
 
     const meetDocHtml = `
         <div id="meetDocInner" style="padding: 0 3mm; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; word-break: keep-all; overflow-wrap: anywhere; width: 100%; max-width: 210mm; min-height: calc(297mm - 24mm); margin: 0 auto; box-sizing: border-box;">
@@ -395,11 +416,46 @@ function generateMeetDoc() {
                 </tr>` : ''}
             </table>
             
-            <div style="margin-top: 40px; margin-bottom: 0; text-align: center; font-size: 20pt; font-weight: bold; letter-spacing: 5px; page-break-inside: avoid;">${escHtml(getAptName())}</div>
+            <div style="margin-top: 20px; margin-bottom: 0; text-align: center; font-size: 20pt; font-weight: bold; letter-spacing: 5px; page-break-inside: avoid; break-before: avoid; page-break-before: avoid;">${escHtml(getAptName())}</div>
         </div>
         ${attachedImagesHtml}
     `;
     document.getElementById('meetPreviewArea').innerHTML = meetDocHtml;
+    fitMeetOnePage(document.querySelector('#meetPreviewArea #meetDocInner'));
+}
+
+// 본문 한 장 맞추기(10-19 사용자 "엥간해선 한 장") — 인쇄 한 쪽(190×277mm)을 넘으면 본문 전체를 zoom 으로 줄여 한 장에 넣는다.
+//   2%씩 내려 가며 들어가는 가장 큰 배율을 고른다. 80% 아래로는 안 줄인다(12pt → 9.6pt — 더 작으면 회장님들이 못 읽는다):
+//   그보다 길면 줄이지 않고 지금처럼 다음 쪽으로 넘긴다.
+//   zoom 은 문서(#meetDocInner) 안에 인라인으로 남아 저장·인쇄·쪽 경계 재기에 그대로 간다.
+//   ★화면이 아니라 인쇄 창과 같은 문서(print.js printHtml)를 화면 밖 틀에 그려서 잰다 — 앱 화면은 줄 간격이 인쇄보다 넓고
+//   (앱 1.73배 · 인쇄 기본 약 1.3배), 미리보기 폭도 처음엔 A4 가 아니라 화면에서 재면 틀린다(10-19 실측: 줄여야 할 때 안 줄였다).
+//   동기로 잰다(document.write) — submitMeeting 이 생성 직후 바로 innerHTML 을 저장한다. 틀은 스크립트를 못 돌린다(sandbox).
+//   approvals.js viewApproval 이 옛 저장본에도 부른다.
+const MEET_PAGE_H = 277 * 96 / 25.4, MEET_MIN_ZOOM = 0.8;
+let meetFitFrame = null;
+function fitMeetOnePage(inner) {
+    if (!inner) return;
+    // max-width(210mm)도 같이 푼다 — 안 풀면 배율 0.9 아래에서 폭이 210mm×배율로 묶여 표가 종이보다 좁아진다(10-19 실측 163mm)
+    const zoomTo = (el, z) => { el.style.zoom = z; el.style.maxWidth = z ? 'none' : ''; };
+    zoomTo(inner, '');
+    if (!meetFitFrame) {
+        meetFitFrame = document.createElement('iframe');
+        meetFitFrame.setAttribute('sandbox', 'allow-same-origin');
+        meetFitFrame.setAttribute('aria-hidden', 'true'); meetFitFrame.tabIndex = -1;
+        meetFitFrame.style.cssText = 'position:fixed; left:-10000px; top:0; width:190mm; height:277mm; border:0; visibility:hidden;';
+        document.body.appendChild(meetFitFrame);
+    }
+    const d = meetFitFrame.contentDocument;
+    d.open(); d.write(printHtml(`<div style="width:190mm;">${inner.outerHTML}</div>`).replace('</head>', '<style>body{margin:0}</style></head>')); d.close();
+    const copy = d.getElementById('meetDocInner');
+    if (!copy?.lastElementChild) return;
+    const height = () => copy.lastElementChild.getBoundingClientRect().bottom - copy.getBoundingClientRect().top;
+    if (height() <= MEET_PAGE_H - 4) return;
+    for (let z = 0.98; z >= MEET_MIN_ZOOM - 0.001; z -= 0.02) {
+        zoomTo(copy, z.toFixed(2));
+        if (height() <= MEET_PAGE_H - 4) { zoomTo(inner, z.toFixed(2)); return; }
+    }
 }
 
 function submitMeeting(action) {
@@ -438,7 +494,8 @@ function submitMeeting(action) {
                 exp4_cur: getAccVal('exp4_cur'), exp4_acc: getAccVal('exp4_acc'),
                 exp5_cur: getAccVal('exp5_cur'), exp5_acc: getAccVal('exp5_acc'), exp5_label: (document.getElementById('exp5_label')?.value || ''),
                 exp6_cur: getAccVal('exp6_cur'), exp6_acc: getAccVal('exp6_acc'),   // 법인세
-                meetPhotos: meetPhotoUrls  // URL로 저장
+                meetPhotos: meetPhotoUrls,  // URL로 저장
+                photoPerPage: _meetPhotoPerPage   // 사진 배치(자동·1·2·4장) — 문서 수정에서 되살림
             };
             
             // HTML에서도 Base64를 URL로 교체
@@ -561,6 +618,7 @@ function editMeeting(id) {
         state.editingMeetId = id;
         setMeetSaveLabel(doc.status === '최종저장'); // 공유된 문서 수정이면 '수정 저장'
         setMeetType(doc.rawData.meetType || 'regular');
+        setMeetPhotoPerPage(doc.rawData.photoPerPage || 'auto');
         document.getElementById('meetDate').value = doc.rawData.meetDate || '';
         document.getElementById('meetTime').value = doc.rawData.meetTime || '';
         document.getElementById('meetPlace').value = doc.rawData.meetPlace || '';
@@ -629,8 +687,9 @@ async function aiRefineMeet(targetId) {
 // 회의록 작성 폼 전체 초기화
 function resetMeetForm() {
     uiConfirm('작성 중인 회의록을 지울까요?<br><span style="color:var(--text-sub); font-size:13px;">결재함의 임시 저장 문서는 그대로 남습니다.</span>', () => {
-        // 회의 유형: 기본 정기회의로
+        // 회의 유형: 기본 정기회의로 · 사진 배치: 자동으로
         setMeetType('regular');
+        setMeetPhotoPerPage('auto');
 
         // 기본 정보
         document.getElementById('meetDate').value     = '';
@@ -706,4 +765,4 @@ function fitMeetDocPreview() {
     window.addEventListener('resize', fitMeetDocPreview);
 })();
 
-export { setMeetType, formatAccInput, parseAccValue, calcAcc, getAccVal, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, publishMeetingDraft, editMeeting, aiRefineMeet, resetMeetForm, loadWorklogsToReport, loadPrevAccCarry };
+export { setMeetType, setMeetPhotoPerPage, fitMeetOnePage, formatAccInput, parseAccValue, calcAcc, getAccVal, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, publishMeetingDraft, editMeeting, aiRefineMeet, resetMeetForm, loadWorklogsToReport, loadPrevAccCarry };
