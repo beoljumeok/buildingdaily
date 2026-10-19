@@ -9,6 +9,7 @@
 // ② 낱말이 줄 끝에서 쪼개지지 않는다 — 예전엔 글자 단위로 꺾여 "시/행하기로" "공용전/기료" 로 보였다.
 //    ★이미 저장된 회의록은 html 이 박제라 조회할 때(approvals.js viewApproval) 걸어 준다 — 그 경로를 따로 잰다.
 //    값이 있는지가 아니라 실제 렌더에서 어절이 두 줄에 걸쳤는지를 센다.
+// ③ 참석자란 호수 — 한빛(sample-site-1)만 '(209호)/(707호)' 고정, 다른 현장은 직함만(10-19 사용자 결정)
 // 문장은 전부 지어낸 예시다(실사용 현장 데이터 아님).
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -19,6 +20,8 @@ const MUTS = [
     ['①', 'print.js', '(r.left + r.right) / 2 - left0', 'r.left - left0 + 1'],   // 쪽을 왼쪽 끝으로 세던 옛 방식
     ['②미리보기', 'meetings.js', 'word-break: keep-all; overflow-wrap: anywhere; ', ''],
     ['②조회', 'approvals.js', "meetInner.style.wordBreak = 'keep-all';", ''],
+    ['③다른 현장', 'meetings.js', "APT_ID === 'sample-site-1' ?", 'true ?'],    // 모든 현장에 한빛 호수가 찍힘
+    ['③한빛', 'meetings.js', "APT_ID === 'sample-site-1' ?", 'false ?'],        // 한빛에서도 호수가 빠짐
 ];
 
 async function run(browser, mut) {
@@ -81,7 +84,14 @@ async function run(browser, mut) {
         await sleep(300);
         const vc = document.getElementById('meetDocContent');
         const view = { lines: await linesIn('meetDocScaler'), split: splitWords(vc), printed: vc.innerHTML.includes('keep-all'), hadOld: !oldHtml.includes('keep-all'), print: printed('meetDocContent') };
-        return { preview, view };
+        const fb = await import('/js/api/firebase.js');
+        const attendees = (aptId) => {
+            fb.setAptId(aptId); meet.generateMeetDoc();
+            const t = document.getElementById('meetPreviewArea').textContent;
+            return { chair: t.includes('회장 (209호)'), vice: t.includes('부회장 (707호)'), anyRoom: /\(\d+호\)/.test(t) };
+        };
+        const sample = attendees('sample-site-1'), other = attendees('sample-site');
+        return { preview, view, sample, other };
     });
     const pdfPages = async (doc) => {
         const p = await browser.newPage();
@@ -95,6 +105,8 @@ async function run(browser, mut) {
         ['②미리보기 어절 안 쪼개짐', R.preview.split.length === 0, R.preview.split],
         ['②조회 어절 안 쪼개짐(옛 저장본)', R.view.hadOld && R.view.split.length === 0, R.view.split],
         ['②조회 인쇄본에도 실림', R.view.printed, R.view.printed],
+        ['③한빛 참석자 호수 고정', R.sample.chair && R.sample.vice, R.sample],
+        ['③다른 현장 참석자 호수 없음', !R.other.anyRoom, R.other],
         ['페이지 에러 없음', app.errs.length === 0, app.errs],
     ];
     const hit = app.hit();

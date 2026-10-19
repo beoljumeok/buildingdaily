@@ -1,5 +1,5 @@
 import { state } from '../store.js';
-import { db, auth, storage, aptCol, getAptName } from '../api/firebase.js';
+import { db, auth, storage, aptCol, getAptName, APT_ID } from '../api/firebase.js';
 import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, dateKo } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
@@ -251,6 +251,10 @@ function generateMeetDoc() {
         attachedImagesHtml += `</div></div>`;
     }
 
+    // 참석자란 호수 — 한빛만 고정(10-19 사용자 결정 "한빛은 고정해도 되는데 다른 계정은 빼야지"). 다른 현장은 직함만.
+    // ponytail: 현장 하나라 하드코딩. 현장마다 호수를 넣게 되면 apartments 문서(또는 users title)에 두고 읽는다
+    const room = APT_ID === 'sample-site-1' ? { chair: ' (209호)', vice: ' (707호)' } : { chair: '', vice: '' };
+
     const meetDocHtml = `
         <div id="meetDocInner" style="padding: 0 3mm; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; word-break: keep-all; overflow-wrap: anywhere; width: 100%; max-width: 210mm; min-height: calc(297mm - 24mm); margin: 0 auto; box-sizing: border-box;">
             
@@ -272,8 +276,8 @@ function generateMeetDoc() {
                     <td colspan="5" style="border: 1px solid #000; padding: 0;">
                         <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 12pt; border: none;">
                             <tr>
-                                <td style="width: 50%; padding: 6px 12px; border-right: 1px solid #000; border-bottom: 1px solid #000; font-weight: bold;">■ 회장 (209호)</td>
-                                <td style="width: 50%; padding: 6px 12px; border-bottom: 1px solid #000; font-weight: bold;">■ 부회장 (707호)</td>
+                                <td style="width: 50%; padding: 6px 12px; border-right: 1px solid #000; border-bottom: 1px solid #000; font-weight: bold;">■ 회장${room.chair}</td>
+                                <td style="width: 50%; padding: 6px 12px; border-bottom: 1px solid #000; font-weight: bold;">■ 부회장${room.vice}</td>
                             </tr>
                             <tr>
                                 <td style="width: 50%; padding: 15px 12px; border-right: 1px solid #000; font-weight: bold; color: #999999;">(서 명)</td>
