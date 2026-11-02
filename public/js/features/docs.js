@@ -43,11 +43,11 @@ function addDocItem(label, value, vatSeparate) {
     row.innerHTML =
         '<input class="doc-item-label" type="text" placeholder="항목명" value="' + escHtml(label) + '" style="' + INPUT + '">' +
         '<input class="doc-item-value" type="text" placeholder="내용" value="' + escHtml(value) + '" style="' + INPUT + '">' +
-        '<label class="doc-item-vat-wrap" style="display:flex; visibility:hidden; align-items:center; gap:5px; white-space:nowrap; margin:0; padding:0 4px; height:32px; font-size:12px; font-weight:700; color:#4E5968; cursor:pointer;">' +
+        '<label class="doc-item-vat-wrap" style="display:flex; visibility:hidden; align-items:center; gap:5px; white-space:nowrap; margin:0; padding:0 4px; height:32px; font-size:12px; font-weight:700; color:var(--text-label); cursor:pointer;">' +
             '<input class="doc-item-vat-separate" type="checkbox" ' + (vatSeparate ? 'checked ' : '') + 'style="width:14px; height:14px; margin:0; accent-color:var(--primary);">' +
             'VAT 별도' +
         '</label>' +
-        '<button type="button" data-action="removeClosestRow" data-target=".doc-item-row" style="background:none; color:#C9CDD4; border:none; width:30px; height:30px; cursor:pointer; font-size:14px; font-weight:bold;">✕</button>';
+        '<button type="button" data-action="removeClosestRow" data-target=".doc-item-row" class="df-row-x">✕</button>';
     const labelInput = row.querySelector('.doc-item-label');
     if (labelInput) {
         labelInput.addEventListener('input', () => syncDocItemVatOption(row));
@@ -63,13 +63,13 @@ function addDocTableRow(name, amt, note, highlight) {
     row.className = 'doc-table-row';
     // 13a 시안 밀도 — 폼 토큰과 동일
     row.style.cssText = 'display:grid; grid-template-columns:52px 1fr 1fr 1fr 30px; gap:6px; align-items:center;';
-    const TINPUT = 'padding:9px 10px; border:1.5px solid var(--line-input); border-radius: var(--ds-radius-input); font-size:14px; font-family:inherit; background:#fff; color:var(--text-main); outline:none; box-sizing:border-box; width:100%;';
+    const TINPUT = 'padding:9px 10px; border:1.5px solid var(--line-input); border-radius: var(--ds-radius-input); font-size:14px; font-family:inherit; background:var(--surface); color:var(--text-main); outline:none; box-sizing:border-box; width:100%;';
     row.innerHTML =
         '<input type="checkbox" class="doc-tbl-highlight" ' + (highlight ? 'checked' : '') + ' style="width:16px; height:16px; margin:auto;">' +
         '<input class="doc-tbl-name" type="text" placeholder="업체명" value="' + escHtml(name) + '" style="' + TINPUT + '">' +
         '<input class="doc-tbl-amt" type="text" placeholder="금액" value="' + escHtml(amt) + '" style="' + TINPUT + '">' +
         '<input class="doc-tbl-note" type="text" placeholder="비고" value="' + escHtml(note) + '" style="' + TINPUT + '">' +
-        '<button type="button" data-action="removeClosestRow" data-target=".doc-table-row" style="background:none; color:#C9CDD4; border:none; width:30px; height:30px; cursor:pointer; font-size:14px; font-weight:bold;">✕</button>';
+        '<button type="button" data-action="removeClosestRow" data-target=".doc-table-row" class="df-row-x">✕</button>';
     list.appendChild(row);
 }
 
@@ -81,7 +81,7 @@ function addDocTableRow(name, amt, note, highlight) {
 async function readDocQuote() {
     const photos = (state.currentDocPhotos || []).filter(p => typeof p === 'string' && p.startsWith('data:image/'));
     if (!photos.length) {
-        uiAlert('먼저 견적서 사진을 붙여 주세요.<br><span style="color:var(--text-sub); font-size:13px;">아래 증빙 자료 첨부에서 사진을 고르시면 됩니다.</span>');
+        uiAlert('먼저 견적서 사진을 붙여 주세요.<br><span class="modal-note">아래 증빙 자료 첨부에서 사진을 고르시면 됩니다.</span>');
         return;
     }
     const btn = document.getElementById('docReadQuoteBtn');
@@ -105,7 +105,7 @@ async function readDocQuote() {
         if (btn) btn.disabled = false;
     }
     if (added) uiToast(`${added}장에서 읽어 표에 채웠어요. 금액을 확인해 주세요.`);
-    else uiAlert('사진에서 업체명·금액을 찾지 못했어요.<br><span style="color:var(--text-sub); font-size:13px;">글자가 잘 보이게 다시 찍어 주시면 됩니다.</span>');
+    else uiAlert('사진에서 업체명·금액을 찾지 못했어요.<br><span class="modal-note">글자가 잘 보이게 다시 찍어 주시면 됩니다.</span>');
     if (added && failed) uiToast(`${failed}장은 읽지 못했어요.`, 'info');
 }
 
@@ -583,7 +583,7 @@ async function updateApprovedDoc() {
 
     const title = document.getElementById('docTitle').value || "제목 없음";
 
-    uiConfirm('결재는 그대로 두고 저장할까요?<br><span style="color:var(--text-sub); font-size:13px;">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>', async () => {
+    uiConfirm('결재는 그대로 두고 저장할까요?<br><span class="modal-note">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>', async () => {
         showLoading('사진 업로드 중...');
         try {
             // 신규 Base64 → URL (Firestore 1MB 한도 초과 방지) — 첨부·본문 사진 각자
@@ -633,7 +633,7 @@ async function updateApprovedDoc() {
 
 // 작성 폼 전체 초기화 (사용자 명시 클릭 시에만)
 function resetDocForm() {
-    uiConfirm('작성 중인 기안을 지울까요?<br><span style="color:var(--text-sub); font-size:13px;">결재함의 임시 저장 문서는 그대로 남습니다.</span>', () => {
+    uiConfirm('작성 중인 기안을 지울까요?<br><span class="modal-note">결재함의 임시 저장 문서는 그대로 남습니다.</span>', () => {
         // 기본 입력 필드
         const todayStr = getTodayStr();
         document.getElementById('docDraftDate').value   = todayStr;
@@ -664,7 +664,7 @@ function resetDocForm() {
 
         // 미리보기 영역 기본 안내문 복원
         const preview = document.getElementById('docPreviewArea');
-        if (preview) preview.innerHTML = '<p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>';
+        if (preview) preview.innerHTML = '<p class="df-preview-empty">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>';
 
         // 승인본 편집 상태 해제
         window.editingApprovedDocId = null;

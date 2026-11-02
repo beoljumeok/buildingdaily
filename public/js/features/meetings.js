@@ -30,20 +30,17 @@ function setMeetType(type) {
     const accSec = document.getElementById('meetAccSection');
     const label = document.getElementById('meetResolutionLabel');
     const btnLoadReport = document.getElementById('btnLoadToReport');
-    // 13c 시안 밀도 — index.html 토글 초기 스타일과 한 쌍 (여기 cssText가 토글 때마다 덮어씀)
-    const ON  = 'flex:1; height:36px; background:var(--primary); color:white; border:none; border-radius: var(--ds-radius-input); font-size:13.5px; font-weight:700; cursor:pointer;';
-    const OFF = 'flex:1; height:36px; background:#fff; color:var(--text-sub); border:1.5px solid var(--line-input); border-radius: var(--ds-radius-input); font-size:13.5px; font-weight:700; cursor:pointer;';
     if (type === 'regular') {
-        btnR.style.cssText = ON;
-        btnT.style.cssText = OFF;
+        btnR.classList.add('on');
+        btnT.classList.remove('on');
         if(regularSec) regularSec.style.display = 'block';
         if(accSec) accSec.style.display = 'block';
         if(label) label.textContent = '당월 의결사항'; // L2: 힌트는 옆 span에 이미 있음 — 중복 제거
         if(btnLoadReport) btnLoadReport.style.display = '';
     } else {
         // 13c: 선택 상태도 파랑 하나 — 유채색은 파랑+빨강뿐(주황 토글 제거)
-        btnT.style.cssText = ON;
-        btnR.style.cssText = OFF;
+        btnT.classList.add('on');
+        btnR.classList.remove('on');
         if(regularSec) regularSec.style.display = 'none';
         if(accSec) accSec.style.display = 'none';
         if(label) label.textContent = '의결사항';
@@ -700,7 +697,7 @@ async function aiRefineMeet(targetId) {
 
 // 회의록 작성 폼 전체 초기화
 function resetMeetForm() {
-    uiConfirm('작성 중인 회의록을 지울까요?<br><span style="color:var(--text-sub); font-size:13px;">결재함의 임시 저장 문서는 그대로 남습니다.</span>', () => {
+    uiConfirm('작성 중인 회의록을 지울까요?<br><span class="modal-note">결재함의 임시 저장 문서는 그대로 남습니다.</span>', () => {
         clearMeetForm();
         uiAlert('초기화되었습니다.');
     });
@@ -712,7 +709,7 @@ function resetMeetForm() {
 //   open = main.js 의 탭 이동(진입 훅까지 타야 미리보기가 그려진다)
 function newMeeting(open) {
     if (!state.editingMeetId) return open();
-    uiConfirm(html`${editingMeetName()}을 고치던 중입니다.<br>고치기를 그만두고 새 회의록을 쓸까요?<br><span style="color:var(--text-sub); font-size:13px;">고치던 내용은 저장되지 않고, 원래 회의록은 그대로 남습니다.</span>`, () => { clearMeetForm(); open(); });
+    uiConfirm(html`${editingMeetName()}을 고치던 중입니다.<br>고치기를 그만두고 새 회의록을 쓸까요?<br><span class="modal-note">고치던 내용은 저장되지 않고, 원래 회의록은 그대로 남습니다.</span>`, () => { clearMeetForm(); open(); });
 }
 
 // 고치는 회의록 이름 — "7월 15일 회의록 '급수펌프 점검의 건'"(확인창에서 무엇을 바꾸는지 밝힌다)
@@ -757,7 +754,7 @@ function clearMeetForm() {
 
         // 미리보기 영역 안내문 복원
         const preview = document.getElementById('meetPreviewArea');
-        if (preview) preview.innerHTML = '<p style="text-align:center; color:#999; margin-top:100px; font-size:16px;">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>';
+        if (preview) preview.innerHTML = '<p class="df-preview-empty">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>';
 
         // 편집 상태 해제 — 안 비우면 초기화 후 새로 작성해 저장 시
         // 직전 편집하던(공유된) 회의록을 덮어쓰는 사고가 남

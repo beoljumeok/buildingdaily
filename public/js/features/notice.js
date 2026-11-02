@@ -355,7 +355,7 @@ export function pickNoticePreset(el) {
         fillFields({ title: p.title, target: p.target || '', place: '', what: p.what, asks: p.asks, agenda: [], contact: val('noticeContact') }, { keepDates: true });
         renderNoticePreview();
     };
-    if (hasContent()) uiConfirm(`지금 쓴 내용을 '${escHtml(p.label)}' 문구로 바꿀까요?<br><span style="color:var(--text-sub); font-size:13px;">날짜·시간은 그대로 둡니다.</span>`, apply);
+    if (hasContent()) uiConfirm(`지금 쓴 내용을 '${escHtml(p.label)}' 문구로 바꿀까요?<br><span class="modal-note">날짜·시간은 그대로 둡니다.</span>`, apply);
     else apply();
 }
 
@@ -384,7 +384,7 @@ function confirmDeadline(f, go) {
     if (f.sk !== 'meeting') return go();
     const n = daysBefore(f.postDate, f.date);
     if (n !== null && n < MEETING_NOTICE_DAYS) {
-        return uiConfirm(`집회 ${n}일 전 게시입니다 — 1주일 전 기준보다 짧습니다.<br><span style="color:var(--text-sub); font-size:13px;">관리규약에서 기간을 달리 정했다면 그대로 진행하세요.</span>`, go);
+        return uiConfirm(`집회 ${n}일 전 게시입니다 — 1주일 전 기준보다 짧습니다.<br><span class="modal-note">관리규약에서 기간을 달리 정했다면 그대로 진행하세요.</span>`, go);
     }
     return go();
 }
@@ -528,7 +528,7 @@ export async function setNoticeLogo(input) {
     } finally { hideLoading(); }
 }
 export function removeNoticeLogo() {
-    uiConfirm('공고문에서 회사 로고를 뺄까요?<br><span style="color:var(--text-sub); font-size:13px;">이 현장의 다음 공고문부터 로고 없이 나갑니다.</span>', async () => {
+    uiConfirm('공고문에서 회사 로고를 뺄까요?<br><span class="modal-note">이 현장의 다음 공고문부터 로고 없이 나갑니다.</span>', async () => {
         try {
             await aptCol('settings').doc('notice').set({ logoUrl: '', updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
             state.noticeLogo = '';

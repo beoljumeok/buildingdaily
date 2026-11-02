@@ -304,7 +304,7 @@ async function doPwChange(forced) {
         //   (일회용 계정으로 직접 확인). 바로 위 71행 주석이 처음부터 맞게 적고 있었다.
         //   그러니 '그 기기에서 로그아웃하라'고 시킬 필요가 없다. 다만 즉시는 아니다 —
         //   이미 발급된 ID 토큰이 만료될 때까지 최대 1시간은 그 화면이 살아 있다.
-        uiAlert('비밀번호가 바뀌었습니다.<br><span style="color:var(--text-sub); font-size:13px;">다른 기기에 열어둔 화면이 있으면 한 시간 안에 로그아웃됩니다.</span>');
+        uiAlert('비밀번호가 바뀌었습니다.<br><span class="modal-note">다른 기기에 열어둔 화면이 있으면 한 시간 안에 로그아웃됩니다.</span>');
     } catch (error) {
         hideLoading();
         // ★세션이 오래돼 거절당한 경우 — 로그아웃시키지 않는다. 칸을 하나 붙여 이어서 하게 한다.

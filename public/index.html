@@ -1091,8 +1091,8 @@
                     <div class="hub-tab" data-action="changeTab" data-tab="tab7">회의록</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tabMonthly">월별 보고서</div>
                     <!-- 13a: 초기화는 탭 줄 오른쪽 구석 + 자동 저장 표시(drafts.js가 60초마다 갱신) -->
-                    <div style="margin-left:auto; align-self:center; display:flex; align-items:center; gap:10px;">
-                        <span id="docAutosaveHint" style="display:none; font-size:12px; color:var(--text-muted); white-space:nowrap;"></span>
+                    <div class="df-head-right">
+                        <span id="docAutosaveHint" class="df-autosave" style="display:none;"></span>
                         <button type="button" data-action="resetDocForm" title="작성 내용 초기화" class="df-textbtn">초기화</button>
                     </div>
                 </div>
@@ -1166,10 +1166,10 @@
                             </div>
                             <div class="df-dashed" style="padding:8px;">
                                 <div id="docTableHeader" style="display:grid; grid-template-columns:52px 1fr 1fr 1fr 30px; gap:6px; margin-bottom:4px; text-align:center;">
-                                    <span style="font-size:12px; font-weight:700; color:var(--text-sub);">구분</span>
-                                    <span style="font-size:12px; font-weight:700; color:var(--text-sub);">업체명/구분명</span>
-                                    <span style="font-size:12px; font-weight:700; color:var(--text-sub);">금액(원)</span>
-                                    <span style="font-size:12px; font-weight:700; color:var(--text-sub);">비고</span>
+                                    <span class="df-colhead">구분</span>
+                                    <span class="df-colhead">업체명/구분명</span>
+                                    <span class="df-colhead">금액(원)</span>
+                                    <span class="df-colhead">비고</span>
                                     <span></span>
                                 </div>
                                 <div id="docTableList" style="display:flex; flex-direction:column; gap:6px;"></div>
@@ -1208,7 +1208,7 @@
                     <div class="card hwp-preview" style="margin-top:0;">
                         <div id="docPreviewScaler" style="overflow:hidden;">
                             <div id="docPreviewArea">
-                                <p style="text-align:center; color:var(--text-muted); margin:40px 0; font-size:15px;">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>
+                                <p class="df-preview-empty">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>
                             </div>
                         </div>
                     </div>
@@ -1217,13 +1217,13 @@
                     <div class="doc-actions">
                         <!-- 10-19 '짧게 2': 승인 문서를 고치는 중에만 보인다(workflow.css .approved-edit-note) -->
                         <div class="approved-edit-note">승인 문서를 고치는 중이에요.</div>
-                        <button class="btn btn-accent" style="width:100%; height:48px; font-size:15px; font-weight:700;" data-action="submitDoc" data-status="대기" data-area="docPreviewArea" data-title-id="docTitle"><span class="lbl-new">관리단 결재 올리기</span><span class="lbl-edit">새 문서로 결재 올리기</span></button>
+                        <button class="btn btn-accent df-submit" data-action="submitDoc" data-status="대기" data-area="docPreviewArea" data-title-id="docTitle"><span class="lbl-new">관리단 결재 올리기</span><span class="lbl-edit">새 문서로 결재 올리기</span></button>
                         <div style="display:flex; gap:10px;">
-                            <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="submitDoc" data-status="임시저장" data-area="docPreviewArea" data-title-id="docTitle">임시 저장</button>
-                            <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="printDoc" data-area="docPreviewArea">인쇄 / PDF 저장</button>
+                            <button class="btn outline df-half" data-action="submitDoc" data-status="임시저장" data-area="docPreviewArea" data-title-id="docTitle">임시 저장</button>
+                            <button class="btn outline df-half" data-action="printDoc" data-area="docPreviewArea">인쇄 / PDF 저장</button>
                         </div>
                         <div id="updateApprovedDocBtn" style="display:none;">
-                            <button class="btn" style="width:100%; height:46px; font-size:14px; font-weight:700; background:#D1FAE5; color:#065F46; border:1.5px solid #A7F3D0;" data-action="updateApprovedDoc">결재 그대로 두고 저장</button>
+                            <button class="btn df-keep" data-action="updateApprovedDoc">결재 그대로 두고 저장</button>
                         </div>
                     </div>
                 </div>
@@ -1283,7 +1283,7 @@
                     <div class="df-cap">문서 미리보기</div>
                     <div class="card hwp-preview" style="margin-top:0;">
                         <div id="expPreviewScaler" style="overflow:hidden;">
-                            <div id="expPreviewArea" style="display:none; background:#f9f9f9; border:1px solid var(--border); border-radius: var(--ds-radius-lg); padding:20px;"></div>
+                            <div id="expPreviewArea" style="display:none; background:var(--bg); border:1px solid var(--border); border-radius: var(--ds-radius-lg); padding:20px;"></div>
                         </div>
                     </div>
 
@@ -1292,14 +1292,14 @@
                         <!-- 10-19 '짧게 2': 승인 문서를 고치는 중에만 보인다(workflow.css .approved-edit-note) -->
                         <div class="approved-edit-note">승인 문서를 고치는 중이에요.</div>
                         <div id="expActionBtns" style="display:flex; flex-direction:column; gap:10px;">
-                            <button class="btn btn-accent" style="width:100%; height:48px; font-size:15px; font-weight:700;" data-action="submitExpDoc" data-status="대기"><span class="lbl-new">관리단 결재 올리기</span><span class="lbl-edit">결재 다시 받기</span></button>
+                            <button class="btn btn-accent df-submit" data-action="submitExpDoc" data-status="대기"><span class="lbl-new">관리단 결재 올리기</span><span class="lbl-edit">결재 다시 받기</span></button>
                             <div style="display:flex; gap:10px;">
-                                <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="submitExpDoc" data-status="임시저장">임시 저장</button>
-                                <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="printDoc" data-area="expPreviewArea">인쇄 / PDF 저장</button>
+                                <button class="btn outline df-half" data-action="submitExpDoc" data-status="임시저장">임시 저장</button>
+                                <button class="btn outline df-half" data-action="printDoc" data-area="expPreviewArea">인쇄 / PDF 저장</button>
                             </div>
                         </div>
                         <div id="updateApprovedExpBtn" style="display:none;">
-                            <button class="btn" style="width:100%; height:46px; font-size:14px; font-weight:700; background:#D1FAE5; color:#065F46; border:1.5px solid #A7F3D0;" data-action="updateApprovedExp">결재 그대로 두고 저장</button>
+                            <button class="btn df-keep" data-action="updateApprovedExp">결재 그대로 두고 저장</button>
                         </div>
                     </div>
                 </div>
@@ -1316,8 +1316,8 @@
                     <div class="hub-tab on" data-action="changeTab" data-tab="tab7">회의록</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tabMonthly">월별 보고서</div>
                     <!-- 13c: 초기화는 탭 줄 오른쪽 구석 + 자동 저장 표시(drafts.js가 60초마다 갱신) -->
-                    <div style="margin-left:auto; align-self:center; display:flex; align-items:center; gap:10px;">
-                        <span id="meetAutosaveHint" style="display:none; font-size:12px; color:var(--text-muted); white-space:nowrap;"></span>
+                    <div class="df-head-right">
+                        <span id="meetAutosaveHint" class="df-autosave" style="display:none;"></span>
                         <button type="button" data-action="resetMeetForm" title="작성 내용 초기화" class="df-textbtn">초기화</button>
                     </div>
                 </div>
@@ -1328,8 +1328,8 @@
                     <!-- 회의 유형 토글 (setMeetType가 cssText를 다시 쓰므로 meetings.js와 한 쌍) -->
                     <!-- 선택지인지 버튼인지 애매했다 — 폭을 내용만큼만 주고 왼쪽에 붙인다 -->
                     <div style="display:flex; gap:8px; justify-content:flex-start;">
-                        <button id="meetTypeRegular" data-action="setMeetType" data-type="regular" style="min-width:120px; height:38px; background:var(--primary); color:white; border:none; border-radius: var(--ds-radius-input); font-size:13.5px; font-weight:700; cursor:pointer;">정기회의</button>
-                        <button id="meetTypeTemp" data-action="setMeetType" data-type="temp" style="min-width:120px; height:38px; background:#fff; color:var(--text-sub); border:1.5px solid #C9D0DB; border-radius: var(--ds-radius-input); font-size:13.5px; font-weight:700; cursor:pointer;">임시회의</button>
+                        <button id="meetTypeRegular" data-action="setMeetType" data-type="regular" class="meet-type-btn on">정기회의</button>
+                        <button id="meetTypeTemp" data-action="setMeetType" data-type="temp" class="meet-type-btn">임시회의</button>
                     </div>
 
                     <div class="df-grid2" style="grid-template-columns:1fr 1fr 1fr;">
@@ -1375,42 +1375,42 @@
                             <span class="wl-label-hint">이월하면 당월 발생액만 채우면 됩니다 (누적 자동 합산)</span>
                         </div>
                         <div class="meet-acc-2col" style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:16px;">
-                            <div style="background:#FAFAFA; padding:20px; border-radius: var(--ds-radius-lg); border:1px solid var(--border);">
+                            <div class="acc-panel">
                                 <div class="dash-card-title" style="margin-bottom:16px;">
                                     <div class="dash-card-dot" style="background:#3B82F6;"></div>
                                     관리외수익
                                 </div>
-                                <div style="display:grid; grid-template-columns:80px 1fr 1fr; gap:10px; align-items:center; text-align:center;">
-                                    <span style="font-weight:700; font-size:12px; color:var(--text-sub);">구 분</span><span style="font-weight:700; font-size:12px; color:var(--text-sub);">당월발생액</span><span style="font-weight:700; font-size:12px; color:var(--text-sub);">누적(합계)</span>
-                                    <span style="font-weight:bold; font-size:14px;">이자수입</span><input type="text" class="acc-input" id="inc1_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc1_acc" inputmode="numeric">
-                                    <span style="font-weight:bold; font-size:14px;">연체료수입</span><input type="text" class="acc-input" id="inc2_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc2_acc" inputmode="numeric">
-                                    <span style="font-weight:bold; font-size:14px;">잡수입</span><input type="text" class="acc-input" id="inc3_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc3_acc" inputmode="numeric">
-                                    <span style="font-weight:bold; font-size:14px;">부과차익</span><input type="text" class="acc-input" id="inc4_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc4_acc" inputmode="numeric">
-                                    <span style="font-weight:bold; font-size:14px;">광고수입</span><input type="text" class="acc-input" id="inc5_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc5_acc" inputmode="numeric">
-                                    <span style="font-weight:bold; font-size:14px;">주차수입</span><input type="text" class="acc-input" id="inc6_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc6_acc" inputmode="numeric">
-                                    <input type="text" id="inc7_label" placeholder="+항목명" maxlength="8" title="추가 수익 항목명을 직접 입력하세요" style="font-size:12px; font-weight:bold; text-align:center; border:1px dashed #94A3B8; border-radius: var(--ds-radius-input); padding:6px 2px; font-family:inherit; background:#fff;"><input type="text" class="acc-input" id="inc7_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc7_acc" inputmode="numeric">
-                                    <strong style="margin-top:10px;">합 계</strong><input type="text" id="incCurTotal" readonly style="font-weight:bold; color:var(--primary); background:#E8F3FF; margin-top:10px;"><input type="text" id="incAccTotal" readonly style="font-weight:bold; color:var(--primary); background:#E8F3FF; margin-top:10px;">
+                                <div class="acc-grid">
+                                    <span class="df-colhead">구 분</span><span class="df-colhead">당월발생액</span><span class="df-colhead">누적(합계)</span>
+                                    <span class="acc-label">이자수입</span><input type="text" class="acc-input" id="inc1_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc1_acc" inputmode="numeric">
+                                    <span class="acc-label">연체료수입</span><input type="text" class="acc-input" id="inc2_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc2_acc" inputmode="numeric">
+                                    <span class="acc-label">잡수입</span><input type="text" class="acc-input" id="inc3_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc3_acc" inputmode="numeric">
+                                    <span class="acc-label">부과차익</span><input type="text" class="acc-input" id="inc4_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc4_acc" inputmode="numeric">
+                                    <span class="acc-label">광고수입</span><input type="text" class="acc-input" id="inc5_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc5_acc" inputmode="numeric">
+                                    <span class="acc-label">주차수입</span><input type="text" class="acc-input" id="inc6_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc6_acc" inputmode="numeric">
+                                    <input type="text" id="inc7_label" placeholder="+항목명" maxlength="8" title="추가 수익 항목명을 직접 입력하세요" class="acc-extra"><input type="text" class="acc-input" id="inc7_cur" inputmode="numeric"><input type="text" class="acc-input" id="inc7_acc" inputmode="numeric">
+                                    <strong style="margin-top:10px;">합 계</strong><input type="text" id="incCurTotal" readonly class="acc-total is-inc"><input type="text" id="incAccTotal" readonly class="acc-total is-inc">
                                 </div>
                             </div>
-                            <div style="background:#FAFAFA; padding:20px; border-radius: var(--ds-radius-lg); border:1px solid var(--border);">
+                            <div class="acc-panel">
                                 <div class="dash-card-title" style="margin-bottom:16px;">
                                     <div class="dash-card-dot" style="background:#EF4444;"></div>
                                     관리외비용
                                 </div>
-                                <div style="display:grid; grid-template-columns:80px 1fr 1fr; gap:10px; align-items:center; text-align:center;">
-                                    <span style="font-weight:700; font-size:12px; color:var(--text-sub);">구 분</span><span style="font-weight:700; font-size:12px; color:var(--text-sub);">당월발생액</span><span style="font-weight:700; font-size:12px; color:var(--text-sub);">누적(합계)</span>
-                                    <span style="font-weight:bold; font-size:14px;">잡지출</span><input type="text" class="acc-input" id="exp1_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp1_acc" inputmode="numeric">
-                                    <span style="font-weight:bold; font-size:14px;">부과차손</span><input type="text" class="acc-input" id="exp2_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp2_acc" inputmode="numeric">
+                                <div class="acc-grid">
+                                    <span class="df-colhead">구 분</span><span class="df-colhead">당월발생액</span><span class="df-colhead">누적(합계)</span>
+                                    <span class="acc-label">잡지출</span><input type="text" class="acc-input" id="exp1_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp1_acc" inputmode="numeric">
+                                    <span class="acc-label">부과차손</span><input type="text" class="acc-input" id="exp2_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp2_acc" inputmode="numeric">
                                     <!-- 법인세(2026-08-11 추가). ★id가 exp6인 이유: 이미 저장된 회의록들이 exp3=주차운영비로
                                          값을 갖고 있어, 중간에 끼워 넣으려고 번호를 밀면 옛 문서의 주차운영비 금액이
                                          법인세 칸에 표시된다. 결산 문서에서 숫자가 어긋나는 건 되돌리기 어려운 사고라
                                          번호 대신 **표시 순서만** 중간에 둔다. 화면·인쇄 어디서도 번호는 안 보인다. -->
-                                    <span style="font-weight:bold; font-size:14px;">법인세</span><input type="text" class="acc-input" id="exp6_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp6_acc" inputmode="numeric">
-                                    <span style="font-weight:bold; font-size:14px;">주차운영비</span><input type="text" class="acc-input" id="exp3_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp3_acc" inputmode="numeric">
-                                    <span style="font-weight:bold; font-size:14px;">기 타</span><input type="text" class="acc-input" id="exp4_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp4_acc" inputmode="numeric">
-                                    <input type="text" id="exp5_label" placeholder="+항목명" maxlength="8" title="추가 비용 항목명을 직접 입력하세요" style="font-size:12px; font-weight:bold; text-align:center; border:1px dashed #94A3B8; border-radius: var(--ds-radius-input); padding:6px 2px; font-family:inherit; background:#fff;"><input type="text" class="acc-input" id="exp5_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp5_acc" inputmode="numeric">
+                                    <span class="acc-label">법인세</span><input type="text" class="acc-input" id="exp6_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp6_acc" inputmode="numeric">
+                                    <span class="acc-label">주차운영비</span><input type="text" class="acc-input" id="exp3_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp3_acc" inputmode="numeric">
+                                    <span class="acc-label">기 타</span><input type="text" class="acc-input" id="exp4_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp4_acc" inputmode="numeric">
+                                    <input type="text" id="exp5_label" placeholder="+항목명" maxlength="8" title="추가 비용 항목명을 직접 입력하세요" class="acc-extra"><input type="text" class="acc-input" id="exp5_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp5_acc" inputmode="numeric">
                                     <div style="height:62px;"></div><div></div><div></div>
-                                    <strong style="margin-top:10px;">합 계</strong><input type="text" id="expCurTotal" readonly style="font-weight:bold; color:var(--danger); background:#FEECEF; margin-top:10px;"><input type="text" id="expAccTotal" readonly style="font-weight:bold; color:var(--danger); background:#FEECEF; margin-top:10px;">
+                                    <strong style="margin-top:10px;">합 계</strong><input type="text" id="expCurTotal" readonly class="acc-total is-exp"><input type="text" id="expAccTotal" readonly class="acc-total is-exp">
                                 </div>
                             </div>
                         </div>
@@ -1450,17 +1450,17 @@
                     <div class="card hwp-preview" style="margin-top:0;">
                         <div id="meetPreviewScaler" style="overflow:hidden;">
                             <div id="meetPreviewArea">
-                                <p style="text-align:center; color:var(--text-muted); margin:40px 0; font-size:15px;">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>
+                                <p class="df-preview-empty">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>
                             </div>
                         </div>
                     </div>
 
                     <!-- 13c: 주 행동(최종 저장)만 파랑 채움 + 첫 줄 단독, 임시저장·PDF는 회색 테두리 -->
                     <div class="doc-actions">
-                        <button id="meetFinalSaveBtn" class="btn btn-accent" style="width:100%; height:48px; font-size:15px; font-weight:700;" data-action="submitMeeting" data-status="최종저장">최종 저장 (관리단 공유)</button>
+                        <button id="meetFinalSaveBtn" class="btn btn-accent df-submit" data-action="submitMeeting" data-status="최종저장">최종 저장 (관리단 공유)</button>
                         <div style="display:flex; gap:10px;">
-                            <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="submitMeeting" data-status="임시저장">임시 저장</button>
-                            <button class="btn outline" style="flex:1; height:46px; font-size:14px; font-weight:700;" data-action="printDoc" data-area="meetPreviewArea">인쇄 / PDF 저장</button>
+                            <button class="btn outline df-half" data-action="submitMeeting" data-status="임시저장">임시 저장</button>
+                            <button class="btn outline df-half" data-action="printDoc" data-area="meetPreviewArea">인쇄 / PDF 저장</button>
                         </div>
                     </div>
                 </div>
@@ -1738,7 +1738,7 @@
                             <div id="noticePreviewScaler" style="overflow:hidden;"><div id="noticePreviewArea"></div></div>
                         </div>
                         <div class="doc-actions">
-                            <button id="noticePrintBtn" class="btn btn-accent" style="width:100%; height:48px; font-size:15px; font-weight:700;" data-action="printNotice">인쇄 / PDF 저장</button>
+                            <button id="noticePrintBtn" class="btn btn-accent df-submit" data-action="printNotice">인쇄 / PDF 저장</button>
                             <button id="noticeSubmitBtn" class="btn outline" style="display:none; width:100%; height:46px; font-size:14px; font-weight:700;" data-action="submitNotice">관리단 결재 올리기 (결재 받는 현장만)</button>
                         </div>
                     </div>
