@@ -13,9 +13,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
        ★파랑은 하나다 — #2563eb. 흰 글자 대비 5.17:1(WCAG AA 통과). #3182F6 은 3.71:1 이라 미달이다.
        ★토큰 이름은 그대로 둔다. --ds-accent 가 var(--primary) 라 ds 계열 버튼도 같이 바뀐다. */
     --primary: #2563eb;        /* 주 버튼·활성 탭 밑줄·사이드바 활성·로고 */
-    --primary-text: #2563eb;   /* 흰 배경 위 링크·강조 숫자 */
+    --primary-text: var(--primary);   /* 흰 배경 위 링크·강조 숫자 */
     --primary-bg: #EAF2FE;     /* 저장된 줄 배경·민원 칩·오늘 하이라이트 */
-    --primary-light: #EAF2FE;
+    --primary-light: var(--primary-bg);
     --primary-hover: #1b64da;
     --bg: #F7F8FA;
     --surface: #FFFFFF;
@@ -27,7 +27,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
        ★연한 회색을 유지하면서 4.5 를 넘길 수는 없다 — 그게 기준의 취지다. 그래서
        --text-sub 와 같은 값으로 접었다. 위계는 이제 색이 아니라 크기·굵기가 만든다.
        (파랑·검정 때와 같은 판단: 눈에 안 보이는 차이로 읽기 힘들어지는 쪽을 고르지 않는다) */
-    --text-muted: #626976;     /* 자리표시·시간 — 흰 바탕 5.52:1 · 가장 어두운 색조 바탕(#FDECED) 4.84:1.
+    --text-muted: var(--text-sub);     /* 자리표시·시간 — 흰 바탕 5.52:1 · 가장 어두운 색조 바탕(#FDECED) 4.84:1.
                                   ★#6A7180 이었다: 흰 바탕만 보면 4.90 으로 통과지만, 실제로는
                                   옅은 색조 카드 위에 얹히는 자리가 많아 거기서 4.29 로 떨어졌다.
                                   대비는 글자색만으로 정해지지 않는다 — 바탕까지 같이 봐야 한다. */
@@ -50,8 +50,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
        Design System 토큰 (단지ON 시안 — 신규 컴포넌트 전용)
        기존 --primary/--bg 등은 유지. 새로 만드는 화면에서만 --ds-* 사용.
        ---------------------------------------- */
-    --ds-bg:           #F7F8FA; /* 9c 토큰표 쿨톤 */
-    --ds-surface:      #ffffff;
+    --ds-bg:           var(--bg); /* 9c 토큰표 쿨톤 */
+    --ds-surface:      var(--surface);
     --ds-surface-hov:  #f9fafb;
     --ds-border:       rgba(0,0,0,0.08);
     --ds-divider:      rgba(0,0,0,0.05);
@@ -60,13 +60,14 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     --ds-text:         var(--text-main);
     /* ★보조 회색은 앱 전체가 한 값이다(2026-08-22) — 예전엔 #6A7180(중성)과 #64748b(슬레이트)
        두 벌이 화면마다 섞여, 같은 '회색'인데 어떤 화면에서는 푸르게 보였다.
-       --text-sub / --text-muted 와 같은 값으로 접었다. 이름 넷은 호출부 82곳을 안 건드리려고 남긴다. */
-    --ds-text-sub:     #626976;
-    --ds-text-muted:   #626976;
+       --text-sub / --text-muted 와 같은 값으로 접었다. 이름 넷은 호출부 82곳을 안 건드리려고 남긴다.
+       2026-11-02: 이름만 남기고 값은 전부 var(--text-sub) 하나를 가리킨다(DESIGN.md 토큰과 단계). */
+    --ds-text-sub:     var(--text-sub);
+    --ds-text-muted:   var(--text-sub);
     --ds-urgent:       var(--danger);
     --ds-urgent-soft:  rgba(220,38,38,0.07);
-    --ds-chip:         #f1f3f7;
-    --ds-chip-text:    #626976;
+    --ds-chip:         var(--chip-neutral);   /* #f1f3f7 이었다 — 파랑 채널 1 차이로 같은 색 */
+    --ds-chip-text:    var(--text-sub);
     --ds-radius-card:  10px;
     --ds-radius-input: 6px;
     --ds-radius-pill:  5px;
@@ -74,24 +75,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
                                   14 → 12 (2026-08-20): 업무 시스템에 14는 살짝 장난감 같다는
                                   디자인 검토 20번. 나머지 셋(card 10·input 7·pill 5)은 이미
                                   검토가 제시한 범위 안이라 그대로 둔다 — 이 한 값만 벗어났었다. */
-}
-
-/* 다크 테마 토큰 (사용자가 .dark 클래스를 body에 토글하면 적용) */
-.dark {
-    --ds-bg:           #0d1117;
-    --ds-surface:      #161b22;
-    --ds-surface-hov:  #1d2330;
-    --ds-border:       rgba(255,255,255,0.08);
-    --ds-divider:      rgba(255,255,255,0.04);
-    --ds-accent:       #4493f8;
-    --ds-accent-soft:  rgba(68,147,248,0.10);
-    --ds-text:         var(--border);
-    --ds-text-sub:     #7d8fa3;
-    --ds-text-muted:   #475569;
-    --ds-urgent:       #ef4444;
-    --ds-urgent-soft:  rgba(239,68,68,0.10);
-    --ds-chip:         #1e2736;
-    --ds-chip-text:    #94a3b8;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -1134,9 +1117,6 @@ textarea { resize: vertical; line-height: 1.6; }
     filter: none;
 }
 .photo-wrap.photo-ph > * { visibility: hidden; }
-/* 어두운 배경에서는 어두운 틴트가 사라진다 — 이 기능의 유일한 표시가 그 빈 칸이라
-   안 보이면 어포던스가 통째로 없어진다. (※`.dark` 는 아직 토글하는 코드가 없다) */
-.dark .photo-wrap.photo-ph { background: rgba(255, 255, 255, 0.10); }
 
 /* 들고 있는 사진 — '선택됨'이 아니라 '손에 들려 있음'으로 보여야 한다.
    원본과 같은 크기 + 아주 약한 scale + 중성 그림자. 색은 쓰지 않는다.
