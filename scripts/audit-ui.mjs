@@ -13,7 +13,7 @@
 //   functions/gemini.js 의 timeoutSeconds 와 클라이언트 63초 상한을 그대로 읽어 보고한다.
 import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';
-import { bootApp } from './lib/boot-fake-app.mjs';
+import { bootApp, mainJsReady, domQuiet } from './lib/boot-fake-app.mjs';
 
 const URL_BASE = 'http://localhost:5599';
 const ROOT = new URL('..', import.meta.url);
@@ -47,6 +47,14 @@ page.on('pageerror', (e) => out.오류.push(`[예외] ${String(e).slice(0, 160)}
 // ── ⑥-1 초기 로드 ────────────────────────────────────────────────────
 let t = Date.now();
 await page.goto(URL_BASE, { waitUntil: 'networkidle' });
+// ★main.js 가 안 끝난 채 bootApp 을 태우면 처리기가 안 걸려 '칸 채우기'가 화면을 안 바꾼다 — 그러면
+//   같은 코드에서 결과가 갈린다(11-02: 업무 기록 넘침 30/0). 10초 안에 안 오면 다시 연다(최대 3번).
+for (let n = 1; !(await mainJsReady(page)); n++) {
+    if (n >= 3) { await browser.close(); throw new Error('main.js 가 3번 다 끝나지 않았다'); }
+    console.log(`  앱이 덜 떴다 — 다시 연다(${n})`);
+    out.오류.push(`[다시 열기] main.js 가 안 끝나 다시 열었다(${n}) — 그 앞의 오류는 버린 시도의 것`);
+    await page.reload({ waitUntil: 'networkidle' });
+}
 out.시간['페이지 로드'] = Date.now() - t;
 t = Date.now();
 await bootApp(page);
@@ -81,8 +89,12 @@ for (const id of TABS) {
     const name = TAB_NAME[id] || id;
     const t0 = Date.now();
     await goTab(id);
-    await page.waitForTimeout(250);
     out.시간[`탭 전환 · ${name}`] = Date.now() - t0;
+    await domQuiet(page);
+    // ★채우기 전에도 잰다 — 칸 채우기는 날짜칸을 2026-08-22 로 옮겨 그날 데이터를 비운다.
+    //   채운 뒤만 재면 '오늘 데이터로 열린 화면'의 넘침을 못 본다(업무 기록 민원 카드, 11-02).
+    const overBefore = await page.evaluate(() => {
+        const m = document.querySelector('.main-content'); return m.scrollWidth - m.clientWidth; });
 
     // ① 모든 칸 채우기
     const filled = await page.evaluate((tid) => {
@@ -104,7 +116,7 @@ for (const id of TABS) {
         return n;
     }, id);
     out.채운칸[name] = filled;
-    await page.waitForTimeout(350);   // 라이브 미리보기가 다시 그릴 시간
+    await domQuiet(page);   // 라이브 미리보기가 다시 그릴 시간
 
     // ④ 기준선 + ① 잘림·넘침
     const geo = await page.evaluate((tid) => {
@@ -128,7 +140,7 @@ for (const id of TABS) {
         };
     }, id);
     if (geo) {
-        out.기준선.push({ 화면: name, ...geo, 잘림수: geo.잘림.length });
+        out.기준선.push({ 화면: name, ...geo, 채우기전넘침: overBefore, 잘림수: geo.잘림.length });
         if (geo.잘림.length) out.잘림.push(`${name}: ${geo.잘림.join(' / ')}`);
     }
     // ③ 안전한 버튼 누르기
@@ -176,8 +188,8 @@ line('[대기 시간 · ms]');
 for (const [k, v] of Object.entries(out.시간)) line(`  ${k.padEnd(24)} ${v}`);
 line('\n[입력칸 / 누른 버튼]');
 for (const k of Object.keys(out.채운칸)) line(`  ${k.padEnd(16)} 칸 ${String(out.채운칸[k]).padStart(3)} · 버튼 ${String(out.누른버튼[k] || 0).padStart(3)}`);
-line('\n[왼쪽 기준선 · 가로넘침]');
-for (const g of out.기준선) line(`  ${g.화면.padEnd(16)} 탭 ${String(g.탭글자).padStart(4)} · 본문 ${String(g.본문).padStart(4)} · 넘침 ${String(g.가로넘침).padStart(4)} · 잘림 ${g.잘림수}`);
+line('\n[왼쪽 기준선 · 가로넘침(칸 채우기 전 / 후)]');
+for (const g of out.기준선) line(`  ${g.화면.padEnd(16)} 탭 ${String(g.탭글자).padStart(4)} · 본문 ${String(g.본문).padStart(4)} · 넘침 ${String(g.채우기전넘침).padStart(4)} / ${String(g.가로넘침).padStart(4)} · 잘림 ${g.잘림수}`);
 line(`\n[핸들러 없는 버튼] ${out.무반응버튼.length}건`);
 out.무반응버튼.forEach((a) => line(`  ${a}`));
 line(`\n[잘린 요소] ${out.잘림.length}건`);

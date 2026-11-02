@@ -136,4 +136,21 @@ export async function bootApp(page) {
     });
 }
 
+// ★bootApp 은 main.js 가 끝난 뒤에 태워야 한다. 11-02 실측: 차가운 첫 로드에서 main.js 가 늦거나
+//   안 끝나 날짜칸이 비고 처리기가 안 걸린 채 화면을 쟀다. 표시는 main.js 가 맨 처음 하는 일
+//   (글자 크기 버튼 활성)이고, 같은 모듈 평가 안에서 bindStaticEvents 까지 이어서 돈다.
+export const mainJsReady = (page, timeout = 10000) =>
+    page.waitForFunction(() => document.querySelector('.sb-fs-btn.active'), null, { timeout })
+        .then(() => true, () => false);
+
+// 탭 진입 훅이 비동기로 그리는 것까지 — 화면 변화가 400ms 멎을 때까지(최대 5초) 기다린다.
+export const domQuiet = (page) => page.evaluate(() => new Promise((done) => {
+    let t;
+    const end = () => { ob.disconnect(); done(); };
+    const ob = new MutationObserver(() => { clearTimeout(t); t = setTimeout(end, 400); });
+    ob.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    t = setTimeout(end, 400);
+    setTimeout(end, 5000);
+}));
+
 // '오늘 적기'는 대화 흐름이 있어야 화면이 산다 — 저장된 말풍선을 따로 심는다

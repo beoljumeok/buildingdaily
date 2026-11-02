@@ -2958,6 +2958,10 @@ textarea { resize: vertical; line-height: 1.6; }
     flex: 1;
     min-height: 0;
 }
+/* grid 아이템 min-width:auto → 0. 없으면 내부 긴 내용(민원 줄 제목 nowrap 등)의 min-content가 트랙을 벌려
+   카드가 화면 밖으로 넘친다. ★PC 폭에도 필요하다 — 1024px 이하에만 있던 동안 긴 민원 하나에 '민원 등록'
+   버튼이 화면 밖으로 밀렸다(11-02, scripts/check-record-complaint-width.mjs) */
+.record-layout > * { min-width: 0; }
 .record-card {
     background: var(--ds-surface);
     border: 1px solid var(--ds-border);
@@ -3366,8 +3370,6 @@ textarea { resize: vertical; line-height: 1.6; }
 
 @media (max-width: 1024px) {
     .record-layout { grid-template-columns: 1fr; }
-    /* grid 아이템 min-width:auto → 0. 없으면 내부 긴 내용/태그칩 min-content가 트랙을 벌려 카드가 화면 밖으로 넘침 */
-    .record-layout > * { min-width: 0; }
 }
 
 .card-subject-line {
