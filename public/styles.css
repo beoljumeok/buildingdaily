@@ -246,7 +246,7 @@ body {
     display: flex; align-items: center; gap: 12px;
     padding: 13px 16px;
     border: none; border-radius: var(--ds-radius-lg);
-    background: linear-gradient(135deg, var(--primary) 0%, #2563EB 100%);
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary) 100%);
     color: #fff; cursor: pointer; font-family: inherit;
     text-align: left;
     box-shadow: 0 6px 16px rgba(37,99,235,0.28);
@@ -505,7 +505,7 @@ body {
 .nav-item svg { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.7; }
 .nav-item:hover { background: var(--bg); color: #334155; }
 .nav-item:hover svg { opacity: 1; }
-.nav-item.active { background: #EFF6FF; color: #2563EB; }
+.nav-item.active { background: #EFF6FF; color: var(--primary); }
 .nav-item.active svg { opacity: 1; }
 
 .nav-bottom {
@@ -784,7 +784,7 @@ html[data-fontsize="xlarge"] #tabMaint .maint-drawer { height: calc(100vh / 1.25
     font-size: 13px; font-weight: 700; color: #334155;
     font-family: inherit; transition: all 0.18s;
 }
-.wl-photo-add:hover { background: #EFF6FF; border-color: #BFDBFE; color: #2563EB; }
+.wl-photo-add:hover { background: #EFF6FF; border-color: #BFDBFE; color: var(--primary); }
 .wl-photo-add svg { width: 14px; height: 14px; }
 .wl-photo-clear {
     display: flex; align-items: center; gap: 6px;
@@ -3871,7 +3871,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy-chip.cat { background: transparent; color: #6B7684; border: 1px solid #D8DCE1; font-weight: 600; font-size: 13px; }
 
 /* 6a 설비 점검 결과 카드 — 클로드 디자인 6a 시안 그대로(파랑 박스 + 가로 설비 칩) */
-.tdy6-result { background: #EAF2FE; border-radius: var(--ds-radius-card); padding: 11px 14px; margin: 4px 0 8px 58px; }
+.tdy6-result { background: var(--primary-bg); border-radius: var(--ds-radius-card); padding: 11px 14px; margin: 4px 0 8px 58px; }
 .tdy6-result-hd { font-size: 13px; font-weight: 800; color: var(--primary); margin-bottom: 8px; }
 .tdy6-result-hd span { font-weight: 600; color: var(--text-muted); }
 .tdy6-fchips { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -4191,7 +4191,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
    ★flex-shrink:0 필요 — 오늘 적기 패널은 flex 컬럼이라 없으면 띠가 눌린다. */
 .hub-tabs { display: flex; gap: 2px; border-bottom: 1.5px solid var(--border); margin-bottom: 18px; flex-shrink: 0; }
 .hub-tab { font-size: 15px; font-weight: 600; color: var(--text-muted); padding: 7px 14px 9px; cursor: pointer; border-bottom: 2.5px solid transparent; margin-bottom: -1.5px; }
-.hub-tab:hover { color: #1B1F27; }
+.hub-tab:hover { color: var(--text-main); }
 /* ★첫 탭만 왼쪽 여백을 뗀다 — 안 그러면 탭 글자만 14px 안쪽에 서서, 15개 화면 전부에서
    탭·범례·본문이 세 개의 기준선을 갖는다(2026-08-22 실측: 탭글자 246 / 콘텐츠 232).
    활성 탭의 밑줄도 같이 왼쪽 끝에 맞는다. */
@@ -4285,7 +4285,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .cal-legend .dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .cal-legend .dot.danger { background: var(--danger); }
 .cal-legend .dot.primary { background: var(--primary); }
-.cal-legend .dot.gray { background: #C9D0DB; }
+.cal-legend .dot.gray { background: var(--line-input); }
 .cal-legend-hint { margin-left: auto; color: var(--text-muted); }
 
 /* 8l 월별 보고서 툴바 — 큰 헤더 대신 얇은 줄(탭바가 제목 역할) */
@@ -4317,8 +4317,8 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     font-family: inherit; font-size: 13px; font-weight: 700; color: var(--text-sub); cursor: pointer; padding: 2px 0; }
 .df-ai:hover { color: var(--primary-text); text-decoration: underline; }
 .doc-form input[type="text"], .doc-form input[type="date"], .doc-form input[type="time"], .doc-form textarea {
-    background: #fff; border: 1.5px solid #C9D0DB; border-radius: var(--ds-radius-input); padding: 10px 12px;
-    font-size: 16px; color: #1B1F27; font-family: inherit; width: 100%; box-sizing: border-box; outline: none;
+    background: #fff; border: 1.5px solid var(--line-input); border-radius: var(--ds-radius-input); padding: 10px 12px;
+    font-size: 16px; color: var(--text-main); font-family: inherit; width: 100%; box-sizing: border-box; outline: none;
 }
 /* 회의록 회계표 입력은 표 셀 문법 유지 (doc-form 토큰이 덮지 않게)
    ★선택자에 input을 붙여야 한다 — `.doc-form input[type="text"]`은 속성 선택자 때문에
@@ -4354,7 +4354,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .df-sec-hd { font-size: 14px; font-weight: 700; color: var(--text-main); }
 /* 표를 채우는 도구는 표 아래 우측에 — 라벨줄에 두면 '+ 행 추가'와 나란해서 헷갈린다 */
 .df-quote-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
-.df-dashed { background: #fff; border: 1.5px dashed #C9D0DB; border-radius: var(--ds-radius-input); padding: 8px 11px; font-size: 13px; color: var(--text-muted); }
+.df-dashed { background: #fff; border: 1.5px dashed var(--line-input); border-radius: var(--ds-radius-input); padding: 8px 11px; font-size: 13px; color: var(--text-muted); }
 
 /* 첨부 드롭존 — 지출품의서·공문·회의록이 같은 상자를 쓴다.
    예전엔 지출만 이 모양(끌어다 놓기 + 카메라 아이콘)이었고 공문·회의록은 얇은 점선 한 줄에
@@ -4362,7 +4362,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
    드래그 중 상태는 .on — 예전엔 main.js가 인라인 style로 색을 직접 썼다. */
 .df-dropzone {
     background: #fff;
-    border: 1.5px dashed #C9D0DB;
+    border: 1.5px dashed var(--line-input);
     border-radius: var(--ds-radius-input);
     padding: 34px 16px;
     text-align: center;
@@ -4412,7 +4412,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .dsp-page .dsp-composer { background: transparent; border-top: 1px solid #262B33; }
 .dsp-page .dsp-composer textarea { background: #262B33; border: 1.5px solid #3A4150; color: var(--border); }
 .dsp-page .dsp-composer textarea::placeholder { color: var(--text-muted); }
-.dsp-page .dsp-send { background: #fff; color: #1B1F27; }
+.dsp-page .dsp-send { background: #fff; color: var(--text-main); }
 .tdy-draft-btns { display: flex; gap: 8px; margin-top: 12px; }
 .tdy-save {
     flex: 2; min-height: 46px; border: none; border-radius: var(--ds-radius-card);
@@ -4986,7 +4986,7 @@ input.lp-user-input {
 #compareModal .cmp-cell { background: #000; }
 .cmp-bar { display: flex; justify-content: flex-end; gap: 8px; padding: 8px; }
 .cmp-bar button { padding: 10px 18px; border: none; border-radius: var(--ds-radius-card); background: #1e293b; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
-.cmp-bar button.cmp-primary { background: #2563eb; }
+.cmp-bar button.cmp-primary { background: var(--primary); }
 .cmp-bar button:disabled { opacity: 0.5; cursor: default; }
 
 /* 월별보고서 '전후 비교' — 한 건이 섹션 폭을 다 쓴다(작은 칸 여러 개 ✗). 누르면 비교 화면으로 크게 */

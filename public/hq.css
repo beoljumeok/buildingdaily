@@ -1,9 +1,9 @@
 /* HQ-only: A's comparison workspace + B's priority queue.
    2026-10-13 — 현장 화면 규격(DESIGN.md)에 맞춘다: 강조 파랑 · 패널 10px/조작 6px 모서리 · 구획선은 옅게, 입력 칸 테두리는 진하게(조작 요소는 알아봐야 한다). */
 #hqScreen {
-    --hq-bg: #f5f6f8; --hq-surface: #fff; --hq-hover: #f1f3f6; --hq-row-hover: #f9fafb;
+    --hq-bg: #f5f6f8; --hq-surface: #fff; --hq-hover: var(--chip-neutral); --hq-row-hover: var(--ds-surface-hov);
     --hq-line: #e4e7eb; --hq-field-line: #cfd4da; --hq-text: #20252b; --hq-muted: #555e68;
-    --hq-blue: #2563eb; --hq-accent-soft: #eef3fe; --hq-shadow: 0 1px 2px rgb(16 24 40 / 5%);
+    --hq-blue: var(--primary); --hq-accent-soft: #eef3fe; --hq-shadow: 0 1px 2px rgb(16 24 40 / 5%);
     flex-direction: column; height: 100dvh; background: var(--hq-bg); color: var(--hq-text);
     color-scheme: light; font: 16px/1.55 "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
 }

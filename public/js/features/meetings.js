@@ -32,7 +32,7 @@ function setMeetType(type) {
     const btnLoadReport = document.getElementById('btnLoadToReport');
     // 13c 시안 밀도 — index.html 토글 초기 스타일과 한 쌍 (여기 cssText가 토글 때마다 덮어씀)
     const ON  = 'flex:1; height:36px; background:var(--primary); color:white; border:none; border-radius: var(--ds-radius-input); font-size:13.5px; font-weight:700; cursor:pointer;';
-    const OFF = 'flex:1; height:36px; background:#fff; color:var(--text-sub); border:1.5px solid #C9D0DB; border-radius: var(--ds-radius-input); font-size:13.5px; font-weight:700; cursor:pointer;';
+    const OFF = 'flex:1; height:36px; background:#fff; color:var(--text-sub); border:1.5px solid var(--line-input); border-radius: var(--ds-radius-input); font-size:13.5px; font-weight:700; cursor:pointer;';
     if (type === 'regular') {
         btnR.style.cssText = ON;
         btnT.style.cssText = OFF;

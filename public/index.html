@@ -1503,7 +1503,7 @@
                     #tab6 #approvalActionArea button:active { transform:scale(0.98); }
                     #tab6 .appr-type-filter { display:inline-flex; background:#F1F5F9; border-radius: var(--ds-radius-card); padding:3px; gap:2px; margin-bottom:16px; }
                     #tab6 .appr-type-chip { font-size:12.5px; padding:6px 15px; border-radius: var(--ds-radius-input); border:none; background:transparent; color:var(--text-sub); cursor:pointer; font-family:inherit; font-weight:600; transition:background .12s, color .12s; }
-                    #tab6 .appr-type-chip.active { background:var(--surface); color:#2563EB; box-shadow:0 1px 2px rgba(15,23,42,0.10); }
+                    #tab6 .appr-type-chip.active { background:var(--surface); color:var(--primary); box-shadow:0 1px 2px rgba(15,23,42,0.10); }
                     #tab6 #apprListCard.filter-official [data-kind="expense"],
                     #tab6 #apprListCard.filter-expense [data-kind="official"] { display:none !important; }
                     @media (max-width:1180px) { #tab6 .appr-two-pane { grid-template-columns:1fr; } }
@@ -1845,7 +1845,7 @@
     <style>
         #scrollTopBtn { position:fixed; right:24px; bottom:24px; width:44px; height:44px; border-radius:50%; border:1px solid var(--border); background:var(--surface); color:var(--text-main); box-shadow:0 4px 14px rgba(15,23,42,0.14); cursor:pointer; display:flex; align-items:center; justify-content:center; opacity:0; visibility:hidden; transform:translateY(10px); transition:opacity .18s ease, transform .18s ease, visibility .18s; z-index:50; }
         #scrollTopBtn.show { opacity:1; visibility:visible; transform:translateY(0); }
-        #scrollTopBtn:hover { border-color:#2563eb; color:#2563eb; }
+        #scrollTopBtn:hover { border-color:var(--primary); color:var(--primary); }
         @media (max-width:768px) { #scrollTopBtn { right:16px; bottom:16px; } }
     </style>
     <button id="scrollTopBtn" aria-label="맨 위로" title="맨 위로">

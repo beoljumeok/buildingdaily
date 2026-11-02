@@ -421,7 +421,7 @@ function setMaintReasonTagStyles() {
             const active = state.selectedMaintReasonTags.includes(button.dataset.reason);
             button.style.background = active ? '#E8F3FF' : '#F2F4F6';
             button.style.borderColor = active ? '#B6D4FE' : 'transparent';
-            button.style.color = active ? '#2563EB' : (id === 'maintReasonTagsStep1' ? '#191F28' : '#4E5968');
+            button.style.color = active ? 'var(--primary)' : (id === 'maintReasonTagsStep1' ? '#191F28' : '#4E5968');
             button.style.fontWeight = active ? '700' : (id === 'maintReasonTagsStep1' ? '700' : '500');
         });
     });
@@ -704,7 +704,7 @@ function renderMaintReviewSummary() {
     const photoMemo = document.getElementById('maintPhotoMemo')?.value.trim() || '사진 메모 없음';
     const vatIncluded = document.getElementById('maintVatIncluded')?.checked !== false;
     const reasonTags = state.selectedMaintReasonTags.length
-        ? state.selectedMaintReasonTags.map((tag) => html`<span style="padding:6px 10px; border-radius:999px; background:#EEF3FF; color:#2563EB; font-size:12px; font-weight:700;">${tag}</span>`)
+        ? state.selectedMaintReasonTags.map((tag) => html`<span style="padding:6px 10px; border-radius:999px; background:#EEF3FF; color:var(--primary); font-size:12px; font-weight:700;">${tag}</span>`)
         : html`<span style="font-size:13px; color: var(--text-muted);">선정 이유 없음</span>`;
 
     container.innerHTML = html`
