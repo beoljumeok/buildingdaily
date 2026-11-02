@@ -2957,8 +2957,8 @@ textarea { resize: vertical; line-height: 1.6; }
     transition: border-color .12s, color .12s;
 }
 .record-today-btn:hover { border-color: var(--ds-accent); color: var(--ds-accent); }
-.maint-auto-label { display:inline-block; margin-left:6px; padding:2px 6px; border-radius:4px; background:var(--chip-neutral); color:var(--text-sub); font-size:14px; font-weight:600; }
-.maint-auto-note { margin-top:10px; padding:12px; border-radius:6px; background:var(--chip-neutral); color:var(--text-sub); font-size:14px; line-height:1.6; }
+.maint-auto-label { display:inline-block; margin-left:6px; padding:2px 6px; border-radius:var(--ds-radius-pill); background:var(--chip-neutral); color:var(--text-sub); font-size:14px; font-weight:600; }
+.maint-auto-note { margin-top:10px; padding:12px; border-radius:var(--ds-radius-input); background:var(--chip-neutral); color:var(--text-sub); font-size:14px; line-height:1.6; }
 :is(#tabToday, #tab2, #tabMaint, #tabSafety) :is(button, input, select, textarea, summary):focus-visible { outline:2px solid var(--text-main); outline-offset:3px; }
 :is(.record-btn-ghost, .record-btn-primary, .record-attach-btn, .record-complaint-tab, .record-subj-btn) { min-height:44px; font-size:14px; border-radius:var(--ds-radius-input); }
 .tdy-hd-link { border:0; background:transparent; font-family:inherit; min-height:44px; font-size:14px; cursor:pointer; color:var(--text-main); }
@@ -3588,8 +3588,8 @@ textarea { resize: vertical; line-height: 1.6; }
         position: absolute; top: -4px; left: 17px;
         display: flex; align-items: center; justify-content: center;
         min-width: 18px; height: 18px; padding: 0 5px; margin: 0; box-sizing: border-box;
-        border-radius: 9px; background: var(--danger); color: #fff;
-        font-size: 11px; font-weight: 800; line-height: 1;
+        border-radius: 999px; background: var(--danger); color: #fff;
+        font-size: 12px; font-weight: 800; line-height: 1;
     }
 
     /* 탭바에 가리지 않게 본문 들어올림 + 상단바가 화면 최상단에 붙도록 상단 패딩 0.
@@ -4046,7 +4046,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* PC: long entries share one composer with quiet tools; phones keep their full-screen form. */
 @media (min-width: 641px) {
     #tabToday.active { min-height: 0; }
-    .tdy6-stream, .tdy6-sugs { background: #F2F4F6; }
+    .tdy6-stream, .tdy6-sugs { background: var(--chip-neutral); }
     .tdy6-sugs { flex-wrap: nowrap; overflow-x: auto; }
     .tdy6-sug { flex: 0 0 auto; white-space: nowrap; }
     .today-rec:has(#todayInput:not(:placeholder-shown)) #todaySuggest,
@@ -4056,7 +4056,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     .tdy6-inbar { padding: 12px 20px 16px; min-height: 0; flex-shrink: 1; }
     .tdy6-compose {
         display: flex; flex-direction: column; gap: 4px; min-width: 0;
-        padding: 12px; border: 1px solid var(--line-input); border-radius: 8px;
+        padding: 12px; border: 1px solid var(--line-input); border-radius: var(--ds-radius-input);
         flex: 1; min-height: 0;
     }
     .tdy6-compose:has(textarea:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -4064,18 +4064,18 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
         height: clamp(76px, 18dvh, 124px); min-height: 64px; max-height: clamp(124px, 30dvh, 240px);
         flex-shrink: 1;
         padding: 4px 8px 12px; border: 0; border-radius: 0; background: #fff;
-        font-size: 17px; line-height: 1.6;
+        font-size: 18px; line-height: 1.6;
     }
     .tdy6-inbar textarea:focus { box-shadow: none; }
     .tdy6-tool {
-        height: 48px; padding: 0 10px; border: 0; border-radius: 6px;
+        height: 48px; padding: 0 10px; border: 0; border-radius: var(--ds-radius-input);
         background: transparent; font-size: 16px; color: var(--text-label);
     }
     .tdy6-tool:hover { background: var(--bg); color: var(--text-main); }
     .tdy6-tool svg { width: 20px; height: 20px; }
     .tdy6-tools { flex-shrink: 0; }
     .tdy6-clip-lbl { display: inline; }
-    .tdy6-send { width: 112px; height: 48px; padding: 0 16px; border-radius: 6px; font-weight: 700; }
+    .tdy6-send { width: 112px; height: 48px; padding: 0 16px; border-radius: var(--ds-radius-input); font-weight: 700; }
     .tdy6-send svg { display: none; }
 }
 
@@ -4832,7 +4832,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     animation: albIn 0.34s cubic-bezier(0.34, 1.4, 0.64, 1);
     word-break: keep-all;
 }
-.auto-login-banner .alb-main { font-size: 17px; font-weight: 700; line-height: 1.45; }
+.auto-login-banner .alb-main { font-size: 18px; font-weight: 700; line-height: 1.45; }
 .auto-login-banner .alb-sub  { font-size: 14px; font-weight: 500; opacity: 0.78; margin-top: 3px; }
 .auto-login-banner .alb-switch {
     display: block; margin: 13px auto 0;
@@ -5058,6 +5058,8 @@ input.lp-user-input {
 .tdm-head, .tdm-start, .tdm-saved, .tdm-write-hd, .tdm-write-hint,
 .tdm-review, .tdm-done, .tdm-sheet, .tdy6-send-m { display: none; }
 
+/* css-tokens:예외 시작 — 휴대폰 '오늘': Claude Design 5a~5c(2026-10-02) 시안의 큰 글자(17)와 둥근 모서리(10~22)를 그대로 둔다.
+   5060 가독성이 목적이라 앱 단계로 접지 않는다(진단 문서 9절 2a·2b, DESIGN.md 토큰과 단계). 색은 예외가 아니다. */
 @media (max-width: 640px) {
     body:has(#tabToday.tab-pane.active) .app-topbar { display: none; }
     /* 적기·확인·완료는 화면 전체를 쓴다 — 탭바를 숨긴다(시안 5b·5c) */
@@ -5300,6 +5302,7 @@ input.lp-user-input {
     .tdm-acts button + button { border-top: 1px solid var(--surface); }
     .tdm-acts button.danger { color: var(--danger); }
 }
+/* css-tokens:예외 끝 */
 
 /* 2-30 · 오늘 적기 PC 대화 (2026-10-07 사용자) — 왼쪽 말풍선에 앱 아이콘 · 저장 말풍선 폭 · × 는 글 옆 제 칸 · 예시는 맨 위 인사 말풍선 */
 .tdy6-saved { padding-right: 10px; min-width: min(340px, 100%); }
@@ -5319,7 +5322,7 @@ input.lp-user-input {
     .tdy6-stream > .tdy6-saved { min-width: min(340px, 100% - 46px); }
     .tdy6-stream > .tdy6-ai:first-child::before,
     .tdy6-stream > :not(.tdy6-ai) + .tdy6-ai::before {
-        content: ""; position: absolute; left: -46px; top: 0; width: 36px; height: 36px; border-radius: 10px;
+        content: ""; position: absolute; left: -46px; top: 0; width: 36px; height: 36px; border-radius: var(--ds-radius-card);
         background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27white%27%3E%3Crect x=%273%27 y=%273%27 width=%277%27 height=%277%27 rx=%271.5%27/%3E%3Crect x=%2714%27 y=%273%27 width=%277%27 height=%277%27 rx=%271.5%27/%3E%3Crect x=%273%27 y=%2714%27 width=%277%27 height=%277%27 rx=%271.5%27/%3E%3Crect x=%2714%27 y=%2714%27 width=%277%27 height=%277%27 rx=%271.5%27/%3E%3C/svg%3E") center / 20px no-repeat;
     }
 }

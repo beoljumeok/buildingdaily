@@ -69,16 +69,29 @@ if (offenders.length) fails.push(
     `★토큰과 거의 같은 생색이 ${offenders.length}곳 있다. 눈에 안 보이는 차이가 화면을 어긋나 보이게 한다:\n  `
     + [...new Set(offenders)].join('\n  '));
 
+// ── 이름 붙은 예외 (반경·글자만) ─────────────────────────────
+// 시안이 일부러 크게·둥글게 잡은 구간은 반경·글자 검사에서 뺀다. styles.css 에서
+//   /* css-tokens:예외 시작 — <이름>: <이유> */ … /* css-tokens:예외 끝 */
+// 로 감싼다. ★색 검사는 빼지 않는다 — 예외 사유가 크기·모양이지 색이 아니다.
+// ★구간 이름은 OK 줄에 찍힌다. 예외가 조용히 늘어나지 않게 하려는 것이다.
+const EXEMPT = [...body.matchAll(/\/\* css-tokens:예외 시작 — ([^:*]+)[\s\S]*?\/\* css-tokens:예외 끝 \*\//g)]
+    .map((m) => ({ name: m[1].trim(), from: m.index, to: m.index + m[0].length }));
+const exempt = (i) => EXEMPT.some((e) => i >= e.from && i < e.to);
+let exemptHits = 0;
+const notExempt = (m) => (exempt(m.index) ? (exemptHits++, false) : true);
+
 // ── 모서리 반경 ──────────────────────────────────────────────
 // 8·10·12·6·14·9·16·5px … 28가지가 흩어져 있었다. 색과 같은 문제다 — 카드마다 1~2px씩
 // 다르면 개별로는 못 알아채지만 나란히 놓으면 "안 맞는다"만 남는다.
-// 네 단계(pill 5 · input 7 · card 10 · lg 14)로 접었고, 그 구간의 생px 을 다시 못 쓰게 막는다.
+// 네 단계(pill 5 · input 6 · card 10 · lg 12 — 2026-11-02 값. 기준은 DESIGN.md '토큰과 단계')로 접었고,
+// 그 구간의 생px 을 다시 못 쓰게 막는다.
 // ★원(50%)·알약(999px)·0·다중값·특수 큰 값(19px+)은 뜻이 분명해 건드리지 않는다.
 const RADIUS_STEPS = ['pill', 'input', 'card', 'lg'];
 for (const n of RADIUS_STEPS) {
     assert.ok(new RegExp(`--ds-radius-${n}:`).test(rootBlock), `--ds-radius-${n} 토큰이 없다`);
 }
 const rawRadii = [...body.matchAll(/border-radius:\s*(\d+)px\s*;/g)]
+    .filter((m) => !(Number(m[1]) >= 3 && Number(m[1]) <= 16) || notExempt(m))
     .map((m) => ({ px: Number(m[1]), at: body.slice(0, m.index).split('\n').length + rootBlock.split('\n').length - 1 }))
     .filter((r) => r.px >= 3 && r.px <= 16);
 if (rawRadii.length) fails.push(
@@ -95,6 +108,7 @@ if (rawRadii.length) fails.push(
 //   .5em로 서식이 맞춰져 있다)이 섞여 있어, 나란히 놓일 일이 없는 한 번씩 쓰는 값들이다.
 const FS_STEPS = [12, 13, 14, 15, 16, 18];
 const strayFs = [...body.matchAll(/font-size:\s*([\d.]+)px/g)]
+    .filter((m) => !(Number(m[1]) < 19 && !FS_STEPS.includes(Number(m[1]))) || notExempt(m))
     .map((m) => ({ px: Number(m[1]), at: body.slice(0, m.index).split('\n').length + rootBlock.split('\n').length - 1 }))
     .filter((f) => f.px < 19 && !FS_STEPS.includes(f.px));
 if (strayFs.length) fails.push(
@@ -105,5 +119,6 @@ if (fails.length) {
     console.error(`check-css-tokens 실패 — 검사 3개 중 ${fails.length}개:\n\n${fails.join('\n\n')}`);
     process.exitCode = 1;   // process.exit() 금지(운영 가이드 §8-4) — 자연 종료로 끝낸다
 } else {
-    console.log(`check-css-tokens OK — 토큰 ${tokens.length}개 기준, 중복 생색 0곳 · 반경 4단계 · 본문 글자 ${FS_STEPS.length}단계`);
+    console.log(`check-css-tokens OK — 토큰 ${tokens.length}개 기준, 중복 생색 0곳 · 반경 4단계 · 본문 글자 ${FS_STEPS.length}단계`
+        + (EXEMPT.length ? ` · 예외 구간 ${EXEMPT.length}곳(${EXEMPT.map((e) => e.name).join(', ')}) — 반경·글자 ${exemptHits}곳 제외` : ''));
 }
