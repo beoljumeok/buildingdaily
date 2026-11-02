@@ -97,12 +97,6 @@ function loadApprovals() {
     // 상태는 색이 아니라 글자로 말한다(2026-08-22 합의). 색 띠·색 배지·둥근 알약을 걷고,
     // 목록은 카드가 아니라 행으로 둔다 — 항목을 가르는 데는 아래 실선 하나면 충분하다.
     // '내 차례'는 색이 아니라 순서로 드러낸다(맨 위 묶음).
-    const ROW  = 'padding:14px 4px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:12px; cursor:pointer;';
-    const STAT = 'font-size:13px; font-weight:700; color:var(--text-sub); white-space:nowrap;';
-    const MINE = 'font-size:13px; font-weight:800; color:var(--text-main); white-space:nowrap;';
-    const SECT = 'font-size:13px; font-weight:800; color:var(--text-sub); padding:16px 4px 6px;';
-    const META = 'font-size:13px; color:var(--text-sub); margin-top:3px;';
-    const TTL  = 'font-weight:700; font-size:15px; color:var(--text-main); min-width:0; overflow-wrap:anywhere;';
     // 날짜는 공용 dateKo 하나로 — 화면마다 다른 표기를 만들지 않는다(utils/date.js)
 
     setSubscription('approvals', aptCol("approvals").orderBy("timestamp", "desc").limit(50).onSnapshot(snapshot => {
@@ -125,24 +119,24 @@ function loadApprovals() {
             if (data.status === '임시저장') {
                 if (state.currentUserRole === 'manager') {
                     draftCards.push(html`
-                        <div style="${html.raw(ROW)}" class="appr-row" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}">
+                        <div class="appr-row" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}">
                             <div style="min-width:0;">
-                                <div style="${html.raw(TTL)}">${data.title}</div>
-                                <div style="${html.raw(META)}">${kindLabel} · ${dateKo(data.date)}</div>
+                                <div class="appr-ttl">${data.title}</div>
+                                <div class="appr-meta">${kindLabel} · ${dateKo(data.date)}</div>
                             </div>
-                            <span style="${html.raw(STAT)}">임시저장</span>
+                            <span class="appr-stat">임시저장</span>
                         </div>`);
                 }
             } else {
                 const { statusText, myTurn, done } = approvalStatus(data, state.currentUserRole);
 
                 const card = html`
-                    <div style="${html.raw(ROW)}" class="appr-row" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}">
+                    <div class="appr-row" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}">
                         <div style="min-width:0;">
-                            <div style="${html.raw(TTL)}">${data.title}</div>
-                            <div style="${html.raw(META)}">${kindLabel} · ${dateKo(data.date)}${data.editedAfterApproval ? ' · 승인 후 수정됨' : ''}</div>
+                            <div class="appr-ttl">${data.title}</div>
+                            <div class="appr-meta">${kindLabel} · ${dateKo(data.date)}${data.editedAfterApproval ? ' · 승인 후 수정됨' : ''}</div>
                         </div>
-                        <span style="${html.raw(myTurn ? MINE : STAT)}">${statusText}</span>
+                        <span class="appr-stat${myTurn ? ' mine' : ''}">${statusText}</span>
                     </div>`;
 
                 if (done)                 finalizedCards.push(card);
@@ -156,14 +150,14 @@ function loadApprovals() {
         // '내가 결재할 차례'를 맨 위 묶음으로 — 색을 걷은 자리를 순서가 대신한다.
         // 소장 화면에는 내 차례가 없으므로 묶음 제목도 안 뜬다(빈 제목은 소음이다).
         const pendingAll = myTurnCards.length
-            ? html`<div style="${html.raw(SECT)}">내가 결재할 차례 ${myTurnCards.length}건</div>${myTurnCards}${pendingCards.length ? html`<div style="${html.raw(SECT)}">기다리는 중</div>${pendingCards}` : ''}`
+            ? html`<div class="appr-sect">내가 결재할 차례 ${myTurnCards.length}건</div>${myTurnCards}${pendingCards.length ? html`<div class="appr-sect">기다리는 중</div>${pendingCards}` : ''}`
             : html`${pendingCards}`;
         if (pendingEl) pendingEl.innerHTML = (myTurnCards.length + pendingCards.length)
             ? pendingAll
-            : html`<p style="text-align:center; color:var(--text-sub); padding:30px;">진행중인 문서가 없습니다.</p>`;
+            : html`<p class="appr-empty">진행중인 문서가 없습니다.</p>`;
         if (finalizedEl) finalizedEl.innerHTML = finalizedCards.length
             ? html`${finalizedCards}`
-            : html`<p style="text-align:center; color:var(--text-sub); padding:30px;">완료된 문서가 없습니다.</p>`;
+            : html`<p class="appr-empty">완료된 문서가 없습니다.</p>`;
 
         const pendingCount   = document.getElementById('approvalTabCountPending');
         const finalizedCount = document.getElementById('approvalTabCountFinalized');
@@ -178,7 +172,7 @@ function loadApprovals() {
 
         draftContainer.innerHTML = draftCards.length
             ? html`${draftCards}`
-            : html`<p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 문서가 없습니다.</p>`;
+            : html`<p class="appr-empty">임시 저장된 문서가 없습니다.</p>`;
 
         // 최종 승인된 지출품의서 → 보수 이력 자동 생성 (아래 autoCreateMaintFromApprovals 주석 참고)
         autoCreateMaintFromApprovals();
@@ -224,12 +218,6 @@ function setApprovalTab(tab) {
 }
 
 function viewApproval(id, type = 'approval') {
-    const BTN_BASE = 'padding:13px 28px; border-radius: var(--ds-radius-card); cursor:pointer; font-weight:700; font-size:14px; border:none;';
-    const BTN_PRI  = BTN_BASE + 'background:#0F172A; color:white;';                                          // 승인 / 상신
-    const BTN_SEC  = BTN_BASE + 'background:#F1F5F9; color:#0F172A; border:1.5px solid #E2E8F0;';            // 수정 / 인쇄
-    const BTN_DEL  = BTN_BASE + 'background:white; color:#94A3B8; border:1.5px solid #E2E8F0;';              // 삭제 (조용하게)
-    const BTN_REJ  = BTN_BASE + 'background:white; color: var(--text-muted); border:1.5px solid #E2E8F0;';              // 반려
-
     const dataSet = type === 'meeting' ? state.meetingsData : state.approvalsData;
     const doc = dataSet.find(a => a.id === id);
     
@@ -244,22 +232,22 @@ function viewApproval(id, type = 'approval') {
             if (meetFooter?.style.letterSpacing === '5px') { meetFooter.style.marginTop = '20px'; meetFooter.style.breakBefore = 'avoid'; }
             fitMeetOnePage(meetInner);   // 조금 넘치면 한 장으로(새 문서는 저장 때 이미 맞춰져 있어 그대로)
             const docStatus = doc.status || '대기';
-            const printBtn = `<button data-action="printDoc" data-area="meetDocContent" style="${BTN_SEC}">인쇄 / PDF 저장</button>`;
+            const printBtn = `<button data-action="printDoc" data-area="meetDocContent" class="appr-btn sec">인쇄 / PDF 저장</button>`;
             let actionHtml = '';
 
             if (state.currentUserRole === 'manager') {
                 if(docStatus === '임시저장') {
                     actionHtml = `
-                        <button data-action="editMeeting" data-id="${id}" style="${BTN_SEC}">이어서 작성</button>
-                        <button data-action="publishMeetingDraft" data-id="${id}" style="${BTN_PRI}">관리단 공유</button>
+                        <button data-action="editMeeting" data-id="${id}" class="appr-btn sec">이어서 작성</button>
+                        <button data-action="publishMeetingDraft" data-id="${id}" class="appr-btn pri">관리단 공유</button>
                         ${printBtn}
-                        <button data-action="deleteMeeting" data-id="${id}" style="${BTN_DEL}">삭제</button>
+                        <button data-action="deleteMeeting" data-id="${id}" class="appr-btn quiet">삭제</button>
                     `;
                 } else {
                     actionHtml = `
-                        <button data-action="editMeeting" data-id="${id}" style="${BTN_SEC}">문서 수정</button>
+                        <button data-action="editMeeting" data-id="${id}" class="appr-btn sec">문서 수정</button>
                         ${printBtn}
-                        <button data-action="deleteMeeting" data-id="${id}" style="${BTN_DEL}">삭제</button>
+                        <button data-action="deleteMeeting" data-id="${id}" class="appr-btn quiet">삭제</button>
                     `;
                 }
             } else {
@@ -284,27 +272,27 @@ function viewApproval(id, type = 'approval') {
             if (state.currentUserRole === 'vp' && docStatus === '대기') {
                 if (vpStatus !== '승인') {
                     actionHtml = `
-                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="승인" style="${BTN_PRI}">승인</button>
-                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="반려" style="${BTN_REJ}">반려</button>
+                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="승인" class="appr-btn pri">승인</button>
+                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="반려" class="appr-btn quiet">반려</button>
                     `;
                 } else {
-                    actionHtml = `<p style="color:var(--text-sub); font-size:14px; font-weight:600;">부회장 승인 완료 · 회장 승인 대기중</p>`;
+                    actionHtml = `<p class="appr-wait">부회장 승인 완료 · 회장 승인 대기중</p>`;
                 }
             } else if (state.currentUserRole === 'president' && docStatus === '대기') {
                 if (presStatus !== '승인') {
                     actionHtml = `
-                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="승인" style="${BTN_PRI}">승인</button>
-                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="반려" style="${BTN_REJ}">반려</button>
+                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="승인" class="appr-btn pri">승인</button>
+                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="반려" class="appr-btn quiet">반려</button>
                     `;
                 } else {
-                    actionHtml = `<p style="color:var(--text-sub); font-size:14px; font-weight:600;">회장 승인 완료 · 부회장 승인 대기중</p>`;
+                    actionHtml = `<p class="appr-wait">회장 승인 완료 · 부회장 승인 대기중</p>`;
                 }
             } else if (state.currentUserRole === 'manager') {
                 if(docStatus === '임시저장') {
                     actionHtml = `
-                        <button data-action="editRejectedApproval" data-id="${id}" style="${BTN_SEC}">이어서 작성</button>
-                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="대기" style="${BTN_PRI}">즉시 상신</button>
-                        <button data-action="deleteApproval" data-id="${id}" style="${BTN_DEL}">삭제</button>
+                        <button data-action="editRejectedApproval" data-id="${id}" class="appr-btn sec">이어서 작성</button>
+                        <button data-action="updateApprovalStatus" data-id="${id}" data-status="대기" class="appr-btn pri">즉시 상신</button>
+                        <button data-action="deleteApproval" data-id="${id}" class="appr-btn quiet">삭제</button>
                     `;
                 } else if (docStatus === '대기') {
                     let statusText = '';
@@ -313,21 +301,21 @@ function viewApproval(id, type = 'approval') {
                     else statusText = '결재 대기중';
                     actionHtml = `
                         <div style="display:flex; align-items:center; gap:12px; justify-content:center; flex-wrap:wrap;">
-                            <span style="background:#F1F5F9; color: var(--text-muted); padding:10px 18px; border-radius: var(--ds-radius-card); font-weight:700; font-size:13px;">${statusText}</span>
-                            <button data-action="printApproval" style="${BTN_SEC}">인쇄 / PDF 저장</button>
-                            <button data-action="updateApprovalStatus" data-id="${id}" data-status="임시저장" style="${BTN_DEL}">상신 취소</button>
+                            <span class="appr-stat-chip">${statusText}</span>
+                            <button data-action="printApproval" class="appr-btn sec">인쇄 / PDF 저장</button>
+                            <button data-action="updateApprovalStatus" data-id="${id}" data-status="임시저장" class="appr-btn quiet">상신 취소</button>
                         </div>
                     `;
                 } else if (docStatus === '반려') {
                     actionHtml = `
-                        <button data-action="editRejectedApproval" data-id="${id}" style="${BTN_SEC}">수정 후 재기안</button>
-                        <button data-action="deleteApproval" data-id="${id}" style="${BTN_DEL}">삭제</button>
+                        <button data-action="editRejectedApproval" data-id="${id}" class="appr-btn sec">수정 후 재기안</button>
+                        <button data-action="deleteApproval" data-id="${id}" class="appr-btn quiet">삭제</button>
                     `;
                 } else if (vpStatus === '승인' && presStatus === '승인') {
                     actionHtml = `
-                        <button data-action="editRejectedApproval" data-id="${id}" style="${BTN_SEC}">문서 수정</button>
-                        <button data-action="printApproval" style="${BTN_SEC}">인쇄 / PDF 저장</button>
-                        <button data-action="deleteApproval" data-id="${id}" style="${BTN_DEL}">삭제</button>
+                        <button data-action="editRejectedApproval" data-id="${id}" class="appr-btn sec">문서 수정</button>
+                        <button data-action="printApproval" class="appr-btn sec">인쇄 / PDF 저장</button>
+                        <button data-action="deleteApproval" data-id="${id}" class="appr-btn quiet">삭제</button>
                     `;
                 }
             }
@@ -402,7 +390,7 @@ function showApprovalRevision(i) {
 function deleteApproval(id) {
     const cur = (state.approvalsData || []).find(a => a.id === id);
     const keep = cur && cur.status !== '임시저장';   // 올린 적 있는 문서만 판으로 남긴다(임시저장은 아직 결재 문서가 아니다)
-    uiConfirm('해당 문서를 삭제하시겠습니까?' + (keep ? '<br><span style="color:var(--text-sub); font-size:13px;">지우기 전 내용은 \'이전&nbsp;판\'으로 남습니다.</span>' : ''), async () => {
+    uiConfirm('해당 문서를 삭제하시겠습니까?' + (keep ? '<br><span class="modal-note">지우기 전 내용은 \'이전&nbsp;판\'으로 남습니다.</span>' : ''), async () => {
         showLoading('삭제 중...');
         try {
             // 2-30: 올린 문서를 지울 때도 지우기 전 판을 먼저 남긴다 — 못 남기면 안 지운다(throw → catch)
@@ -471,7 +459,7 @@ function editRejectedApproval(id) {
     // 2-30: 공고문은 승인본을 제자리에서 고치는 길이 없다 — 내용을 불러와 고쳐서 다시 올린다(원래 문서는 그대로 둔다).
     //   editingApprovedDocId 를 세우지 않는다(§4.10 — 세우면 다른 작성 폼이 그 승인 문서를 덮어쓸 수 있다).
     if (isApproved && doc.rawData.type === 'notice') {
-        uiConfirm('승인된 공고문입니다. 내용을 불러와 고쳐서 다시 올릴까요?<br><span style="color:var(--text-sub); font-size:13px;">승인된 원래 문서는 그대로 남습니다.</span>', () => {
+        uiConfirm('승인된 공고문입니다. 내용을 불러와 고쳐서 다시 올릴까요?<br><span class="modal-note">승인된 원래 문서는 그대로 남습니다.</span>', () => {
             restoreApprovalForm(doc);
             document.getElementById('approvalViewArea').style.display = 'none';
         });
@@ -480,7 +468,7 @@ function editRejectedApproval(id) {
 
     if(isApproved) {
         // 최종 승인된 문서: 재결재 없이 수정만
-        uiConfirm('승인된 문서를 고칠까요?<br><span style="color:var(--text-sub); font-size:13px;">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>', async () => {
+        uiConfirm('승인된 문서를 고칠까요?<br><span class="modal-note">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>', async () => {
             showLoading('데이터 불러오는 중...');
             try {
                 // 수정할 문서 ID 저장
@@ -496,7 +484,7 @@ function editRejectedApproval(id) {
         // 기존 로직: 반려/임시저장 문서 수정
         // ★원본은 여기서 지우지 않는다 (2026-10-14 QA U04 — 불러오는 순간 지워서, 고치다 그만두면 서버 판이 없었다).
         //   새로 저장·결재 올리기가 성공한 뒤 finishDraftReplace 가 지운다. 반려 문서의 '이전 판'도 그때 남긴다(2-30).
-        uiConfirm('이 문서를 작성 폼으로 불러올까요?<br><span style="color:var(--text-sub); font-size:13px;">다시 저장하거나 결재를 올리면 이 문서가 새 문서로 바뀝니다. 그 전까지는 결재함에 그대로 남습니다.</span>', () => {
+        uiConfirm('이 문서를 작성 폼으로 불러올까요?<br><span class="modal-note">다시 저장하거나 결재를 올리면 이 문서가 새 문서로 바뀝니다. 그 전까지는 결재함에 그대로 남습니다.</span>', () => {
             try {
                 restoreApprovalForm(doc);
                 // §4.10 — 승인본을 고치다 그만둔 편집 상태가 남아 있으면, 이 문서를 올릴 때 그 승인본을 덮어쓴다
@@ -517,7 +505,7 @@ function updateApprovalStatus(id, actionType) {
               : actionType === '반려' ? '이 문서를 반려하시겠습니까?'
               : actionType === '대기' ? '이 문서를 결재 올리시겠습니까?'
               // M2: 상신 취소 = 삭제가 아니라 임시 저장함으로 복귀 (버튼 라벨이 약속하는 동작)
-              : actionType === '임시저장' ? '결재 올린 것을 취소하고 임시 저장함으로 되돌릴까요?<br><span style="color:var(--text-sub); font-size:13px;">문서는 삭제되지 않으며, 이미 진행된 결재 표시는 초기화됩니다.</span>'
+              : actionType === '임시저장' ? '결재 올린 것을 취소하고 임시 저장함으로 되돌릴까요?<br><span class="modal-note">문서는 삭제되지 않으며, 이미 진행된 결재 표시는 초기화됩니다.</span>'
               : `이 문서를 [${actionType}] 처리하시겠습니까?`;
     uiConfirm(msg, async () => {
         showLoading('처리 중...');
