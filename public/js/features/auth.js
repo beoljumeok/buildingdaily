@@ -78,7 +78,7 @@ const PW_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 //   이제 native type=password 로 가린다. 눈 버튼은 loginToggleEye 가 type 을 바꾼다.
 function pwField(id, label, ac = 'new-password') {
     return html`
-        <div style="font-size:14px; font-weight:600; color: var(--text-muted); margin:0 0 7px;">${label}</div>
+        <div class="pw-label">${label}</div>
         <div class="lp-pw-wrap" style="margin-bottom:18px;">   <!-- 칸 사이를 벌린다: 라벨↔자기 칸 7px 대비 2.6배라 어느 라벨이 어느 칸의 것인지 한눈에 갈린다 -->
             <input class="lp-pw-input" type="password" id="${id}" autocomplete="${ac}">
             <button class="lp-pw-toggle" type="button" data-action="loginToggleEye" aria-label="비밀번호 보기" title="비밀번호 보기">${html.raw(PW_EYE)}</button>
@@ -109,8 +109,8 @@ async function openKakaoLink() {
     }
     hideLoading();
     document.getElementById('uiModalMsg').innerHTML = html`
-        <div style="font-size:19px; font-weight:800; margin-bottom:10px;">카톡으로 적기</div>
-        <div style="font-size:14px; color: var(--text-muted); line-height:1.7; text-align:left; margin-bottom:14px;">
+        <div class="modal-title">카톡으로 적기</div>
+        <div class="modal-desc">
             카카오톡에서 <b>건물데일리</b> 채널을 친구 추가한 뒤,<br>
             아래 숫자를 그대로 보내 주세요.
         </div>
@@ -130,12 +130,12 @@ async function openKakaoLink() {
 
 function openPwChange() {
     document.getElementById('uiModalMsg').innerHTML = html`
-        <div style="font-size:19px; font-weight:800; margin-bottom:16px;">비밀번호 변경</div>
+        <div class="modal-title">비밀번호 변경</div>
         <div style="font-weight:500; text-align:left;">
             ${pwField('pwCur', '지금 비밀번호', 'current-password')}
             ${pwField('pwNew', '새 비밀번호 (8자 이상)')}
             ${pwField('pwNew2', '새 비밀번호 다시 입력')}
-            <p id="pwErr" style="display:none; color:#EF4444; font-size:14px; font-weight:700; margin:2px 0 0;"></p>
+            <p id="pwErr" class="form-err" style="display:none; margin:2px 0 0;"></p>
         </div>`;
 
     // §4.3: uiAlert/uiConfirm이 라벨을 확인/취소로 리셋하므로 여기서 매번 다시 세팅
@@ -181,16 +181,14 @@ function openForcedPwChange() {
     //   칸을 붙이고 **왜 묻는지 함께 말한다**. 처음부터 묻는 것과 다르다.
     const who = (auth.currentUser && auth.currentUser.email) || '';
     document.getElementById('uiModalMsg').innerHTML = html`
-        <div style="font-size:20px; font-weight:800; margin-bottom:10px; line-height:1.45;">비밀번호를 변경해 주세요.</div>
-        <div style="font-size:15px; color: var(--text-muted); margin-bottom:20px; line-height:1.65;">
+        <div class="modal-title">비밀번호를 변경해 주세요.</div>
+        <div class="modal-desc">
             새 비밀번호를 설정해 주세요.
         </div>
-        ${who ? html`<div style="font-size:14px; color:#475569; background:#F1F5F9; border-radius: var(--ds-radius-input);
-                                 padding:10px 14px; margin-bottom:18px; text-align:left; font-weight:600;">${who}</div>` : ''}
+        ${who ? html`<div class="acct-note">${who}</div>` : ''}
         <div style="font-weight:500; text-align:left;">
             ${forcedNeedCur ? html`
-                <div style="font-size:14px; color:#B45309; background:#FEF3C7; border-radius: var(--ds-radius-input);
-                            padding:11px 14px; margin-bottom:14px; line-height:1.6;">
+                <div class="acct-warn">
                     시간이 조금 지나서, 지금 쓰고 계신 비밀번호를 한 번만 더 확인할게요.
                 </div>
                 ${pwField('pwCur', '지금 쓰고 계신 비밀번호 (방금 로그인에 쓰신 것)', 'current-password')}` : ''}
@@ -203,7 +201,7 @@ function openForcedPwChange() {
                    style="width:100%; box-sizing:border-box; height:46px; padding:0 14px; margin-top:2px;
                           border:1.5px solid var(--line-input); border-radius: var(--ds-radius-input);
                           font-size:16px; font-family:inherit;">
-            <p id="pwErr" style="display:none; color:#EF4444; font-size:14px; font-weight:700; margin:2px 0 0;"></p>
+            <p id="pwErr" class="form-err" style="display:none; margin:2px 0 0;"></p>
         </div>`;
 
     const cancelBtn = document.getElementById('modalCancel');

@@ -107,7 +107,7 @@ function siteListInner() {
   if (q) {
     return html`<div class="site-count-note">'${q}' 검색 결과 ${filtered.length}곳</div>
       ${filtered.map(siteRow)}
-      ${filtered.length === 0 ? html`<div style="text-align:center;color:#94A3B8;font-size:13px;padding:24px 0;">'${q}' 현장을 찾을 수 없습니다</div>` : ''}`;
+      ${filtered.length === 0 ? html`<div class="lp-empty">'${q}' 현장을 찾을 수 없습니다</div>` : ''}`;
   }
   // 현장이 하나뿐이면 묶음 머리글을 뺀다 — "전체 현장 (1곳)"이 오히려 "다른 데도 있나?"를 묻게 만든다
   if (SITES.length === 1) return html`${filtered.map(siteRow)}`;
@@ -158,7 +158,7 @@ function authBlock(labelIcon, btnLabel) {
       <button class="lp-pw-toggle" type="button" data-action="loginToggleEye" aria-label="비밀번호 보기" title="비밀번호 보기">${html.raw(SVG.eye)}</button>
     </div>
     <button class="lp-btn" data-action="doLogin">${html.raw(labelIcon)} ${btnLabel}</button>
-    <p id="loginError" style="color:#EF4444;font-size:13px;margin-top:10px;display:none;text-align:center;font-weight:600;"></p>`;
+    <p id="loginError" class="form-err" style="margin-top:10px;display:none;text-align:center;"></p>`;
 }
 
 // 본사 관제뷰 진입 줄 — 현장 목록 아래에도, 현장이 하나뿐일 땐 사용자 카드 아래에도 붙는다
@@ -199,7 +199,7 @@ export function renderLogin() {
         ${isHq ? html`<span class="bld-badge"><span class="dot"></span>HQ</span>` : kindChip(s.kind)}
         <span class="back" data-action="loginBackSites">${isHq ? '뒤로' : '현장 변경'}</span>
       </div>
-      ${isHq ? html`<div class="demo-enter-note" style="background:#F1F5F9;border-color:#E2E8F0;color:#475569;">${html.raw(SVG.grid)} 위탁 본사 관리자 계정으로 로그인하면 담당 현장 전체가 보입니다</div>` : ''}
+      ${isHq ? html`<div class="demo-enter-note is-hq">${html.raw(SVG.grid)} 위탁 본사 관리자 계정으로 로그인하면 담당 현장 전체가 보입니다</div>` : ''}
       <div class="login-field-label" style="margin-top:2px;">${isHq ? '관리자' : '사용자 선택'}</div>
       ${userCards(s.users)}
       ${authBlock(isHq ? SVG.grid : SVG.lock, isHq ? '관제뷰 로그인' : '로그인')}
@@ -229,7 +229,7 @@ export function renderLogin() {
              maxlength="6" autocomplete="one-time-code" autocorrect="off" spellcheck="false">
     </div>
     <button class="lp-btn" type="button" data-action="loginResolveCode">현장 불러오기</button>
-    <p id="loginCodeErr" style="display:none; color:#EF4444; font-size:13px; font-weight:700; margin:8px 0 0;"></p>
+    <p id="loginCodeErr" class="form-err" style="display:none; margin:8px 0 0;"></p>
     ${demoRows()}`;
 }
 
