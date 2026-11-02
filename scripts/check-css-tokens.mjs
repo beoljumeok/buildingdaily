@@ -61,9 +61,13 @@ for (const m of body.matchAll(/#[0-9A-Fa-f]{6}\b/g)) {
         offenders.push(`${hex} (약 ${line}행) → var(${hit.name}) 를 쓸 것 [${hit.hex}]`);
     }
 }
-assert.strictEqual(offenders.length, 0,
+// ★세 검사(색·반경·글자)는 다 돌고 실패를 한꺼번에 보고한다. 예전엔 검사마다 assert 로
+//   멈춰서, 색 1곳이 빨간 동안(2026-08-28~11-02) 뒤의 반경·글자 검사는 아예 돌지 않았다.
+//   그 두 달 사이 반경 24곳·글자 16곳이 아무도 모르게 쌓였다.
+const fails = [];
+if (offenders.length) fails.push(
     `★토큰과 거의 같은 생색이 ${offenders.length}곳 있다. 눈에 안 보이는 차이가 화면을 어긋나 보이게 한다:\n  `
-    + [...new Set(offenders)].slice(0, 12).join('\n  '));
+    + [...new Set(offenders)].join('\n  '));
 
 // ── 모서리 반경 ──────────────────────────────────────────────
 // 8·10·12·6·14·9·16·5px … 28가지가 흩어져 있었다. 색과 같은 문제다 — 카드마다 1~2px씩
@@ -77,9 +81,9 @@ for (const n of RADIUS_STEPS) {
 const rawRadii = [...body.matchAll(/border-radius:\s*(\d+)px\s*;/g)]
     .map((m) => ({ px: Number(m[1]), at: body.slice(0, m.index).split('\n').length + rootBlock.split('\n').length - 1 }))
     .filter((r) => r.px >= 3 && r.px <= 16);
-assert.strictEqual(rawRadii.length, 0,
+if (rawRadii.length) fails.push(
     `★단계로 접은 구간(3~16px)에 생px 반경이 ${rawRadii.length}곳 있다. var(--ds-radius-…) 를 쓸 것:\n  `
-    + rawRadii.slice(0, 8).map((r) => `${r.px}px (약 ${r.at}행)`).join('\n  '));
+    + rawRadii.map((r) => `${r.px}px (약 ${r.at}행)`).join('\n  '));
 
 // ── 글자 크기 ────────────────────────────────────────────────
 // 9.5·10·10.5·11·11.5·12.5·13.5·14.5·15.5·16.5·17px … 본문 구간에만 17가지가 흩어져 있었다.
@@ -93,8 +97,13 @@ const FS_STEPS = [12, 13, 14, 15, 16, 18];
 const strayFs = [...body.matchAll(/font-size:\s*([\d.]+)px/g)]
     .map((m) => ({ px: Number(m[1]), at: body.slice(0, m.index).split('\n').length + rootBlock.split('\n').length - 1 }))
     .filter((f) => f.px < 19 && !FS_STEPS.includes(f.px));
-assert.strictEqual(strayFs.length, 0,
+if (strayFs.length) fails.push(
     `★본문 글자 크기가 여섯 단계(${FS_STEPS.join('·')}px)를 벗어난 곳이 ${strayFs.length}곳 있다:\n  `
-    + strayFs.slice(0, 10).map((f) => `${f.px}px (약 ${f.at}행)`).join('\n  '));
+    + strayFs.map((f) => `${f.px}px (약 ${f.at}행)`).join('\n  '));
 
-console.log(`check-css-tokens OK — 토큰 ${tokens.length}개 기준, 중복 생색 0곳 · 반경 4단계 · 본문 글자 ${FS_STEPS.length}단계`);
+if (fails.length) {
+    console.error(`check-css-tokens 실패 — 검사 3개 중 ${fails.length}개:\n\n${fails.join('\n\n')}`);
+    process.exitCode = 1;   // process.exit() 금지(운영 가이드 §8-4) — 자연 종료로 끝낸다
+} else {
+    console.log(`check-css-tokens OK — 토큰 ${tokens.length}개 기준, 중복 생색 0곳 · 반경 4단계 · 본문 글자 ${FS_STEPS.length}단계`);
+}
