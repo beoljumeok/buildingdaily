@@ -396,12 +396,12 @@ function renderMaintFileList() {
             name = file.name;
         }
         const displayName = name.length > 22 ? name.substring(0, 19) + '...' : name;
-        return html`<div style="display:flex; align-items:center; gap:6px; padding:8px 12px; background:var(--bg); border-radius: var(--ds-radius-input); font-size:13px;">
+        return html`<div class="maint-file-chip">
             <span>${displayName}</span>
-            <button type="button" data-action="removeMaintFile" data-idx="${idx}" style="background:none; border:none; color:var(--danger); cursor:pointer; font-size:16px;">✕</button>
+            <button type="button" data-action="removeMaintFile" data-idx="${idx}" class="maint-file-x">✕</button>
         </div>`;
     });
-    container.innerHTML = html`<div style="display:flex; flex-wrap:wrap; gap:8px;">${chips}</div>`;
+    container.innerHTML = html`<div class="maint-chips">${chips}</div>`;
 }
 
 function removeMaintFile(idx) {
@@ -414,16 +414,8 @@ function getMaintPhotoArray(kind) {
 }
 
 function setMaintReasonTagStyles() {
-    ['maintReasonTags', 'maintReasonTagsStep1'].forEach((id) => {
-        const wrap = document.getElementById(id);
-        if (!wrap) return;
-        wrap.querySelectorAll('button[data-reason]').forEach((button) => {
-            const active = state.selectedMaintReasonTags.includes(button.dataset.reason);
-            button.style.background = active ? '#E8F3FF' : '#F2F4F6';
-            button.style.borderColor = active ? '#B6D4FE' : 'transparent';
-            button.style.color = active ? 'var(--primary)' : (id === 'maintReasonTagsStep1' ? '#191F28' : '#4E5968');
-            button.style.fontWeight = active ? '700' : (id === 'maintReasonTagsStep1' ? '700' : '500');
-        });
+    document.querySelectorAll('#maintReasonTagsStep1 button[data-reason]').forEach((button) => {
+        button.classList.toggle('on', state.selectedMaintReasonTags.includes(button.dataset.reason));
     });
 }
 
@@ -494,13 +486,13 @@ function renderMaintPhotoPreview(kind) {
     const arr = getMaintPhotoArray(kind);
     if (!arr.length) {
         container.style.display = 'block';
-        container.innerHTML = html`<div style="width:100%; min-height:92px; display:flex; align-items:center; justify-content:center; border:1px dashed #D6E4FF; border-radius: var(--ds-radius-lg); color: var(--text-muted); font-size:13px; background:#FFFFFF; white-space:nowrap;">사진을 추가하면 여기에 표시됩니다</div>`;
+        container.innerHTML = html`<div class="maint-photo-empty">사진을 추가하면 여기에 표시됩니다</div>`;
         return;
     }
     container.style.display = 'grid';
-    const cards = arr.map((src, idx) => html`<div style="position:relative; width:88px; height:88px; border-radius: var(--ds-radius-lg); overflow:hidden; border:1px solid #DCE3EA; background:#FFF;">
-        <img src="${src}" style="width:100%; height:100%; object-fit:cover; cursor:pointer;" data-action="openImageViewer">
-        <button type="button" data-action="removeMaintPhoto" data-kind="${kind}" data-idx="${idx}" style="position:absolute; top:6px; right:6px; width:24px; height:24px; border:none; border-radius:999px; background:rgba(15,23,42,0.72); color:#FFF; font-size:13px; cursor:pointer;">✕</button>
+    const cards = arr.map((src, idx) => html`<div class="maint-thumb">
+        <img src="${src}" data-action="openImageViewer">
+        <button type="button" data-action="removeMaintPhoto" data-kind="${kind}" data-idx="${idx}" class="maint-thumb-x">✕</button>
     </div>`);
     container.innerHTML = html`${cards}`;
 }
@@ -670,22 +662,21 @@ function renderMaintVendorHistory(companyName) {
     titleEl.textContent = normalized;
     subEl.textContent = `누적 ${sorted.length}건 · 최근 작업 ${sorted[0].date || '날짜 없음'}`;
     badgeEl.textContent = recentCount ? `3개월 내 ${recentCount}건` : '최근 3개월 이력 없음';
-    badgeEl.style.background = recentCount >= 2 ? '#FFF1F2' : '#EEF3F8';
-    badgeEl.style.color = recentCount >= 2 ? '#E11D48' : 'var(--text-muted)';
+    badgeEl.classList.toggle('is-hot', recentCount >= 2);
 
     const historyCards = sorted.slice(0, 4).map((item) => {
         const reasonText = Array.isArray(item.reasonTags) && item.reasonTags.length ? item.reasonTags.join(' · ') : '선정 이유 없음';
         const vatLabel = item.vatIncluded === false ? 'VAT 별도' : 'VAT 포함';
-        return html`<div style="padding:14px; border-radius: var(--ds-radius-lg); background:#FFF; border:1px solid #E5E8EB;">
-            <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start;">
+        return html`<div class="maint-h-card">
+            <div class="maint-v-head">
                 <div style="min-width:0;">
                     <div style="font-size:14px; font-weight:800; color:var(--text-main); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.name || '보수 작업'}</div>
                     <div style="margin-top:4px; font-size:12px; color:var(--text-sub);">${item.date || '-'} · ${formatNumber(item.amount || 0)}원 · ${vatLabel}</div>
                 </div>
-                <span style="padding:6px 10px; border-radius:999px; background:#F2F4F6; color:#4E5968; font-size:12px; font-weight:700; white-space:nowrap;">${Array.isArray(item.beforePhotos) || Array.isArray(item.afterPhotos) ? `사진 ${(item.beforePhotos || []).length + (item.afterPhotos || []).length}장` : '사진 없음'}</span>
+                <span class="maint-pill">${Array.isArray(item.beforePhotos) || Array.isArray(item.afterPhotos) ? `사진 ${(item.beforePhotos || []).length + (item.afterPhotos || []).length}장` : '사진 없음'}</span>
             </div>
-            <div style="margin-top:8px; font-size:12px; color:#6B7684; line-height:1.5;">${reasonText}</div>
-            ${item.memo ? html`<div style="margin-top:6px; font-size:12px; color: var(--text-muted); line-height:1.5;">${item.memo}</div>` : ''}
+            <div class="maint-h-note">${reasonText}</div>
+            ${item.memo ? html`<div class="maint-h-note">${item.memo}</div>` : ''}
         </div>`;
     });
     listEl.innerHTML = html`${historyCards}`;
@@ -704,35 +695,35 @@ function renderMaintReviewSummary() {
     const photoMemo = document.getElementById('maintPhotoMemo')?.value.trim() || '사진 메모 없음';
     const vatIncluded = document.getElementById('maintVatIncluded')?.checked !== false;
     const reasonTags = state.selectedMaintReasonTags.length
-        ? state.selectedMaintReasonTags.map((tag) => html`<span style="padding:6px 10px; border-radius:999px; background:#EEF3FF; color:var(--primary); font-size:12px; font-weight:700;">${tag}</span>`)
+        ? state.selectedMaintReasonTags.map((tag) => html`<span class="maint-rv-tag">${tag}</span>`)
         : html`<span style="font-size:13px; color: var(--text-muted);">선정 이유 없음</span>`;
 
     container.innerHTML = html`
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:18px;">
-            <div style="padding:18px; border-radius:18px; background:#F8FAFC;">
-                <div style="font-size:12px; color: var(--text-muted); margin-bottom:6px;">작업명</div>
-                <div style="font-size:18px; font-weight:800; color:var(--text-main);">${name}</div>
+            <div class="maint-rv-cell">
+                <div class="maint-cap">작업명</div>
+                <div class="maint-big">${name}</div>
             </div>
-            <div style="padding:18px; border-radius:18px; background:#F8FAFC;">
-                <div style="font-size:12px; color: var(--text-muted); margin-bottom:6px;">업체</div>
-                <div style="font-size:18px; font-weight:800; color:var(--text-main);">${company}</div>
+            <div class="maint-rv-cell">
+                <div class="maint-cap">업체</div>
+                <div class="maint-big">${company}</div>
             </div>
-            <div style="padding:18px; border-radius:18px; background:#F8FAFC;">
-                <div style="font-size:12px; color: var(--text-muted); margin-bottom:6px;">작업 일자</div>
-                <div style="font-size:16px; font-weight:700; color:var(--text-main);">${date}</div>
+            <div class="maint-rv-cell">
+                <div class="maint-cap">작업 일자</div>
+                <div class="maint-mid">${date}</div>
             </div>
-            <div style="padding:18px; border-radius:18px; background:#F8FAFC;">
-                <div style="font-size:12px; color: var(--text-muted); margin-bottom:6px;">금액</div>
-                <div style="font-size:16px; font-weight:700; color:var(--text-main);">${formatNumber(amount || 0)}원 · ${vatIncluded ? 'VAT 포함' : 'VAT 별도'}</div>
+            <div class="maint-rv-cell">
+                <div class="maint-cap">금액</div>
+                <div class="maint-mid">${formatNumber(amount || 0)}원 · ${vatIncluded ? 'VAT 포함' : 'VAT 별도'}</div>
             </div>
         </div>
         <div style="margin-bottom:18px;">
             <div style="font-size:12px; color: var(--text-muted); margin-bottom:8px;">업체 선정 이유</div>
-            <div style="display:flex; flex-wrap:wrap; gap:8px;">${reasonTags}</div>
+            <div class="maint-chips">${reasonTags}</div>
         </div>
-        <div style="padding:18px; border-radius:18px; background:#F8FAFC; font-size:15px; color:#4E5968; line-height:1.8; margin-bottom:14px;"><b>필요성</b><br>${memo}</div>
-        <div style="padding:18px; border-radius:18px; background:#F8FAFC; font-size:15px; color:#4E5968; line-height:1.8; margin-bottom:14px;"><b>사진 메모</b><br>${photoMemo}</div>
-        <div style="font-size:14px; color:#4E5968;">작업 전 ${(state.currentMaintBeforePhotos || []).length}장 / 작업 후 ${(state.currentMaintAfterPhotos || []).length}장 / 첨부파일 ${(state.currentMaintFiles || []).length}개</div>
+        <div class="maint-rv-cell maint-rv-note"><b>필요성</b><br>${memo}</div>
+        <div class="maint-rv-cell maint-rv-note"><b>사진 메모</b><br>${photoMemo}</div>
+        <div class="maint-rv-foot">작업 전 ${(state.currentMaintBeforePhotos || []).length}장 / 작업 후 ${(state.currentMaintAfterPhotos || []).length}장 / 첨부파일 ${(state.currentMaintFiles || []).length}개</div>
     `;
 }
 
@@ -846,8 +837,8 @@ function renderMaintHistoryList() {
             const displayName = name.length > 18 ? name.substring(0, 15) + '...' : name;
             return html`<a href="${url}" target="_blank" style="padding:6px 10px; border-radius: var(--ds-radius-input); background:var(--ds-bg); color:var(--ds-accent); font-size:12px; font-weight:500;">${displayName}</a>`;
         });
-        const beforeImages = beforePhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" style="width:100%; height:120px; object-fit:cover; border-radius: var(--ds-radius-input); cursor:pointer; border:1px solid var(--ds-border);">`);
-        const afterImages = afterPhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" style="width:100%; height:120px; object-fit:cover; border-radius: var(--ds-radius-input); cursor:pointer; border:1px solid var(--ds-border);">`);
+        const beforeImages = beforePhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" class="maint-d-img">`);
+        const afterImages = afterPhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" class="maint-d-img">`);
 
         return html`<div class="maint-record-item">
             <div class="maint-record-row">
@@ -865,23 +856,23 @@ function renderMaintHistoryList() {
                         <button class="maint-row-act-btn danger" type="button" data-action="deleteMaintHistory" data-id="${item.id}">삭제</button>
                     </div>
             </div>
-            ${expanded ? html`<div class="maint-record-detail" style="padding:14px 20px; background:var(--ds-bg); border-top:1px solid var(--ds-divider); margin-top:0;">
+            ${expanded ? html`<div class="maint-record-detail">
                 <div style="font-size:13px; color:var(--ds-text-sub);">
                     ${vatLabel} · ${reasonTags.length ? reasonTags.join(' · ') : '선정 이유 없음'} · 메모: ${item.memo || '없음'}
                 </div>
                 ${isAutoNeedsFill ? html`<div class="maint-auto-note">결재가 끝난 지출품의서를 보고 자동으로 만든 항목입니다.<br>위 수정 버튼을 눌러 금액·업체·작업 전후 사진을 채워 주세요.</div>` : ''}
                 ${(beforePhotos.length || afterPhotos.length) ? html`<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
                     <div>
-                        <div style="font-size:12px; color:var(--ds-text-muted); margin-bottom:6px;">작업 전 사진 (${beforePhotos.length}장)</div>
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:8px;">${beforeImages.length ? beforeImages : html`<div style="font-size:12px; color:var(--ds-text-muted);">없음</div>`}</div>
+                        <div class="maint-cap">작업 전 사진 (${beforePhotos.length}장)</div>
+                        <div class="maint-d-grid">${beforeImages.length ? beforeImages : html`<div class="maint-d-none">없음</div>`}</div>
                     </div>
                     <div>
-                        <div style="font-size:12px; color:var(--ds-text-muted); margin-bottom:6px;">작업 후 사진 (${afterPhotos.length}장)</div>
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:8px;">${afterImages.length ? afterImages : html`<div style="font-size:12px; color:var(--ds-text-muted);">없음</div>`}</div>
+                        <div class="maint-cap">작업 후 사진 (${afterPhotos.length}장)</div>
+                        <div class="maint-d-grid">${afterImages.length ? afterImages : html`<div class="maint-d-none">없음</div>`}</div>
                     </div>
                 </div>` : ''}
                 ${fileLinks.length ? html`<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:12px;">${fileLinks}</div>` : ''}
-                ${(!beforePhotos.length && !afterPhotos.length && !fileLinks.length) ? html`<div style="font-size:12px; color:var(--ds-text-muted); margin-top:6px;">첨부된 사진·파일 없음</div>` : ''}
+                ${(!beforePhotos.length && !afterPhotos.length && !fileLinks.length) ? html`<div class="maint-d-none" style="margin-top:6px;">첨부된 사진·파일 없음</div>` : ''}
             </div>` : ''}
         </div>`;
     });
@@ -915,12 +906,12 @@ function renderMaintVendorSummaryList() {
     }
 
     const cards = summary.map((group) => html`<div class="maint-vendor-card">
-        <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start;">
+        <div class="maint-v-head">
             <div style="min-width:0;">
                 <div style="font-size:18px; font-weight:800; color:var(--text-main); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${group.company}</div>
-                <div style="margin-top:4px; font-size:13px; color:#6B7684;">누적 ${group.total}건 · 최근 ${group.items[0].date || '-'}</div>
+                <div class="maint-v-sub">누적 ${group.total}건 · 최근 ${group.items[0].date || '-'}</div>
             </div>
-            <span class="maint-pill" style="background:${group.recentCount >= 2 ? '#FFF1F2' : '#F8FAFC'}; color:${group.recentCount >= 2 ? '#E11D48' : '#4E5968'};">3개월 내 ${group.recentCount}건</span>
+            <span class="maint-pill${group.recentCount >= 2 ? ' is-hot' : ''}">3개월 내 ${group.recentCount}건</span>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
             <span class="maint-pill">최근 작업 ${group.items[0].name || '-'}</span>
