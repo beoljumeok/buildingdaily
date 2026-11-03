@@ -5485,3 +5485,25 @@ input.lp-user-input {
 .meet-card-ttl { font-weight: 700; font-size: 14px; color: var(--text-main); min-width: 0; overflow-wrap: anywhere; }
 .meet-card-meta { font-size: 12px; color: var(--text-sub); margin-top: 4px; }
 .meet-badge { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--chip-neutral); color: var(--text-sub); }
+
+/* ============================================
+   월별 보고서 화면 (디자인 일관성 15단계, 2026-11-03)
+   ============================================
+   ★화면 쪽만. 인쇄본은 monthlyReport.js 의 printMonthlyReport 가 데이터로 따로 짓는 문서라 이 규칙을 안 탄다.
+     지출·보수 두 섹션이 같은 줄 모양을 두 벌로 적고 있던 것을 모았다. 기준은 DESIGN.md 토큰과 단계 */
+.btn.mr-nav { height: 36px; padding: 0 13px; font-size: 15px; font-weight: 800; }
+.mr-box { background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-card); margin-bottom: 14px; overflow: hidden; }
+.mr-empty { background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-card); padding: 56px 24px; text-align: center; }
+.mr-empty-title { font-size: 18px; font-weight: 800; color: var(--ds-text); }
+.mr-head { padding: 16px 20px; border-bottom: 1px solid var(--ds-divider); display: flex; align-items: center; gap: 8px; }
+.mr-title { font-size: 15px; font-weight: 700; color: var(--ds-text); }
+.mr-count { font-size: 12px; color: var(--ds-text-sub); font-weight: 600; margin-left: auto; }
+.mr-none { padding: 24px; text-align: center; color: var(--ds-text-muted); font-size: 14px; }
+.mr-row { display: grid; grid-template-columns: 1fr auto; gap: 16px; padding: 16px; border-bottom: 1px solid var(--ds-divider); }
+.mr-row-ttl { font-size: 15px; font-weight: 600; color: var(--ds-text); line-height: 1.4; }
+.mr-meta { font-size: 12px; color: var(--ds-text-muted); margin-top: 4px; }
+.mr-row-note { font-size: 13px; color: var(--ds-text-sub); margin-top: 6px; line-height: 1.5; white-space: pre-wrap; }
+.mr-thumbs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 260px; }
+.mr-thumbs-none { font-size: 12px; color: var(--ds-text-muted); align-self: center; }
+.mr-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: var(--ds-radius-input); border: 1px solid var(--ds-border); cursor: pointer; }
+.mr-more { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: var(--ds-radius-input); background: var(--ds-chip); color: var(--ds-chip-text); font-size: 12px; font-weight: 600; }

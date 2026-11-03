@@ -164,8 +164,8 @@ function renderSummary({ complaints, worklogs, maint, meetings, approvedExpenses
     el.innerHTML = html`${cards.map(c => html`
         <div style="background:var(--ds-surface); border:1px solid var(--ds-border); border-radius:var(--ds-radius-card); padding:16px 20px; min-width:0;">
             <div style="font-size:13px; color:var(--ds-text-sub); font-weight:500;">${c.label}</div>
-            <div style="font-size:28px; font-weight:700; color:var(--ds-text); margin-top:6px; letter-spacing:-0.5px;">${c.value}</div>
-            <div style="font-size:12px; color:var(--ds-text-muted); margin-top:4px;">${c.sub}</div>
+            <div style="font-size:24px; font-weight:700; color:var(--ds-text); margin-top:6px; letter-spacing:-0.5px;">${c.value}</div>
+            <div class="mr-meta">${c.sub}</div>
         </div>
     `)}`;
 }
@@ -178,7 +178,7 @@ function renderApprovedExpenses(items) {
     if (countEl) countEl.textContent = items.length + '건';
 
     if (!items.length) {
-        el.innerHTML = html`<div style="padding:24px; text-align:center; color:var(--ds-text-muted); font-size:14px;">이 달에 결재 완료된 지출이 없습니다.</div>`;
+        el.innerHTML = html`<div class="mr-none">이 달에 결재 완료된 지출이 없습니다.</div>`;
         return;
     }
 
@@ -186,24 +186,24 @@ function renderApprovedExpenses(items) {
         const photos = Array.isArray(item.raw.expPhotos) ? item.raw.expPhotos : [];
         const photoThumbs = photos.slice(0, 4).map((url, idx) => html`
             <img src="${url}" data-action="openImageViewer"
-                 style="width:56px; height:56px; object-fit:cover; border-radius: var(--ds-radius-input); border:1px solid var(--ds-border); cursor:pointer;"
+                 class="mr-thumb"
                  alt="영수증 ${idx + 1}">
         `);
         const moreBadge = photos.length > 4
-            ? html`<span style="display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius: var(--ds-radius-input); background:var(--ds-chip); color:var(--ds-chip-text); font-size:12px; font-weight:600;">+${photos.length - 4}</span>`
+            ? html`<span class="mr-more">+${photos.length - 4}</span>`
             : '';
 
         const dateLabel = item.raw.expDate || item.date || '';
         const note = (item.raw.expNote || '').trim();
 
-        return html`<div style="display:grid; grid-template-columns:1fr auto; gap:16px; padding:16px; border-bottom:1px solid var(--ds-divider);">
+        return html`<div class="mr-row">
             <div style="min-width:0;">
-                <div style="font-size:15px; font-weight:600; color:var(--ds-text); line-height:1.4;">${item.raw.expTitle || '(제목 없음)'}</div>
-                <div style="font-size:12px; color:var(--ds-text-muted); margin-top:4px;">${dateLabel} · 결재 완료</div>
-                ${note ? html`<div style="font-size:13px; color:var(--ds-text-sub); margin-top:6px; line-height:1.5; white-space:pre-wrap;">${note}</div>` : ''}
+                <div class="mr-row-ttl">${item.raw.expTitle || '(제목 없음)'}</div>
+                <div class="mr-meta">${dateLabel} · 결재 완료</div>
+                ${note ? html`<div class="mr-row-note">${note}</div>` : ''}
             </div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; max-width:260px;">
-                ${photoThumbs.length ? html`${photoThumbs}${moreBadge}` : html`<span style="font-size:12px; color:var(--ds-text-muted); align-self:center;">영수증 없음</span>`}
+            <div class="mr-thumbs">
+                ${photoThumbs.length ? html`${photoThumbs}${moreBadge}` : html`<span class="mr-thumbs-none">영수증 없음</span>`}
             </div>
         </div>`;
     });
@@ -223,7 +223,7 @@ function renderMaintSection(items, pending = 0) {
     }
 
     if (!items.length) {
-        el.innerHTML = html`<div style="padding:24px; text-align:center; color:var(--ds-text-muted); font-size:14px;">${pending ? `금액 확인 중인 보수 ${pending}건은 아직 넣지 않았어요. 보수 이력에서 금액을 채우면 나타나요.` : '이 달에 진행된 시설 보수가 없습니다.'}</div>`;
+        el.innerHTML = html`<div class="mr-none">${pending ? `금액 확인 중인 보수 ${pending}건은 아직 넣지 않았어요. 보수 이력에서 금액을 채우면 나타나요.` : '이 달에 진행된 시설 보수가 없습니다.'}</div>`;
         return;
     }
 
@@ -233,11 +233,11 @@ function renderMaintSection(items, pending = 0) {
         const allPhotos = [...before, ...after];
         const thumbs = allPhotos.slice(0, 4).map((url) => html`
             <img src="${url}" data-action="openImageViewer"
-                 style="width:56px; height:56px; object-fit:cover; border-radius: var(--ds-radius-input); border:1px solid var(--ds-border); cursor:pointer;"
+                 class="mr-thumb"
                  alt="보수 사진">
         `);
         const moreBadge = allPhotos.length > 4
-            ? html`<span style="display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius: var(--ds-radius-input); background:var(--ds-chip); color:var(--ds-chip-text); font-size:12px; font-weight:600;">+${allPhotos.length - 4}</span>`
+            ? html`<span class="mr-more">+${allPhotos.length - 4}</span>`
             : '';
 
         // 자동 생성분은 금액·업체가 빈칸으로 시작한다(지출품의서에 그 칸이 없다).
@@ -248,14 +248,14 @@ function renderMaintSection(items, pending = 0) {
         const amountLabel = (isAuto && !Number(item.amount)) ? '금액 미입력' : formatNumber(item.amount || 0) + '원';
         const vatLabel = item.vatIncluded === false ? 'VAT 별도' : 'VAT 포함';
 
-        return html`<div style="display:grid; grid-template-columns:1fr auto; gap:16px; padding:16px; border-bottom:1px solid var(--ds-divider);">
+        return html`<div class="mr-row">
             <div style="min-width:0;">
-                <div style="font-size:15px; font-weight:600; color:var(--ds-text); line-height:1.4;">${item.name || '보수 작업'}</div>
-                <div style="font-size:12px; color:var(--ds-text-muted); margin-top:4px;">${item.date || ''} · ${company} · ${amountLabel}${(isAuto && !Number(item.amount)) ? '' : ' (' + vatLabel + ')'}</div>
-                ${item.memo ? html`<div style="font-size:13px; color:var(--ds-text-sub); margin-top:6px; line-height:1.5; white-space:pre-wrap;">${item.memo}</div>` : ''}
+                <div class="mr-row-ttl">${item.name || '보수 작업'}</div>
+                <div class="mr-meta">${item.date || ''} · ${company} · ${amountLabel}${(isAuto && !Number(item.amount)) ? '' : ' (' + vatLabel + ')'}</div>
+                ${item.memo ? html`<div class="mr-row-note">${item.memo}</div>` : ''}
             </div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; max-width:260px;">
-                ${thumbs.length ? html`${thumbs}${moreBadge}` : html`<span style="font-size:12px; color:var(--ds-text-muted); align-self:center;">사진 없음</span>`}
+            <div class="mr-thumbs">
+                ${thumbs.length ? html`${thumbs}${moreBadge}` : html`<span class="mr-thumbs-none">사진 없음</span>`}
             </div>
         </div>`;
     });
@@ -313,7 +313,7 @@ function renderPhotoGallery({ complaints, worklogs, maint, meetings, approvedExp
     if (totalEl) totalEl.textContent = collected.length + '장';
 
     if (!collected.length) {
-        el.innerHTML = html`<div style="grid-column:1/-1; padding:24px; text-align:center; color:var(--ds-text-muted); font-size:14px;">이 달에 등록된 사진이 없습니다.</div>`;
+        el.innerHTML = html`<div class="mr-none" style="grid-column:1/-1;">이 달에 등록된 사진이 없습니다.</div>`;
         return;
     }
 
