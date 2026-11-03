@@ -71,10 +71,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     --ds-radius-card:  10px;
     --ds-radius-input: 6px;
     --ds-radius-pill:  5px;
-    --ds-radius-lg:    12px;   /* 카드·패널 — 12~16px 로 흩어져 있던 자리(2026-08-19).
-                                  14 → 12 (2026-08-20): 업무 시스템에 14는 살짝 장난감 같다는
-                                  디자인 검토 20번. 나머지 셋(card 10·input 7·pill 5)은 이미
-                                  검토가 제시한 범위 안이라 그대로 둔다 — 이 한 값만 벗어났었다. */
+    --ds-radius-lg:    var(--ds-radius-card);   /* 카드·패널. 16 → 14 → 12(2026-08-20, 디자인 검토 20번 '14 는 장난감 같다')
+                                  → 10(2026-11-03, 14단계): card 와 lg 가 10·12 로 60여 곳씩 경합하던 것을 하나로.
+                                  이름은 호출부(64곳) 때문에 남기고 값만 card 를 가리킨다 */
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -1191,7 +1190,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .modal-inner {
     background: var(--surface);
     padding: 36px;
-    border-radius: 20px;
+    border-radius: var(--ds-radius-card);
     text-align: center;
     max-width: 400px;
     width: 90%;
@@ -4904,7 +4903,7 @@ input.lp-user-input {
     max-height: 86vh;
     display: flex;
     flex-direction: column;      /* 머리·발은 고정, 가운데 격자만 스크롤 */
-    border-radius: 20px;
+    border-radius: var(--ds-radius-card);
     box-shadow: 0 20px 60px rgba(0,0,0,0.2);
     overflow: hidden;
 }
@@ -5406,7 +5405,7 @@ input.lp-user-input {
 #tabMaint .maint-cap { font-size: 12px; color: var(--text-sub); margin-bottom: 6px; }
 #tabMaint .maint-big { font-size: 18px; font-weight: 800; color: var(--text-main); }
 #tabMaint .maint-mid { font-size: 16px; font-weight: 700; color: var(--text-main); }
-#tabMaint .maint-rv-cell { padding: 18px; border-radius: 18px; background: var(--bg); }
+#tabMaint .maint-rv-cell { padding: 18px; border-radius: var(--ds-radius-card); background: var(--bg); }
 #tabMaint .maint-rv-note { font-size: 15px; color: var(--text-label); line-height: 1.8; margin-bottom: 14px; }
 #tabMaint .maint-rv-tag { padding: 6px 10px; border-radius: 999px; background: var(--primary-bg); color: var(--primary); font-size: 12px; font-weight: 700; }
 #tabMaint .maint-rv-foot { font-size: 14px; color: var(--text-label); }

@@ -83,19 +83,20 @@ const notExempt = (m) => (exempt(m.index) ? (exemptHits++, false) : true);
 // ── 모서리 반경 ──────────────────────────────────────────────
 // 8·10·12·6·14·9·16·5px … 28가지가 흩어져 있었다. 색과 같은 문제다 — 카드마다 1~2px씩
 // 다르면 개별로는 못 알아채지만 나란히 놓으면 "안 맞는다"만 남는다.
-// 네 단계(pill 5 · input 6 · card 10 · lg 12 — 2026-11-02 값. 기준은 DESIGN.md '토큰과 단계')로 접었고,
+// 네 단계(pill 5 · input 6 · card 10 · lg = card — 2026-11-03 값. 기준은 DESIGN.md '토큰과 단계')로 접었고,
 // 그 구간의 생px 을 다시 못 쓰게 막는다.
 // ★원(50%)·알약(999px)·0·다중값·특수 큰 값(19px+)은 뜻이 분명해 건드리지 않는다.
+//   17·18px 은 막는다 — 3~16 만 보던 때 보수 이력 확인 칸 18px 이 그 틈으로 남았다(11-03).
 const RADIUS_STEPS = ['pill', 'input', 'card', 'lg'];
 for (const n of RADIUS_STEPS) {
     assert.ok(new RegExp(`--ds-radius-${n}:`).test(rootBlock), `--ds-radius-${n} 토큰이 없다`);
 }
 const rawRadii = [...body.matchAll(/border-radius:\s*(\d+)px\s*;/g)]
-    .filter((m) => !(Number(m[1]) >= 3 && Number(m[1]) <= 16) || notExempt(m))
+    .filter((m) => !(Number(m[1]) >= 3 && Number(m[1]) <= 18) || notExempt(m))
     .map((m) => ({ px: Number(m[1]), at: body.slice(0, m.index).split('\n').length + rootBlock.split('\n').length - 1 }))
-    .filter((r) => r.px >= 3 && r.px <= 16);
+    .filter((r) => r.px >= 3 && r.px <= 18);
 if (rawRadii.length) fails.push(
-    `★단계로 접은 구간(3~16px)에 생px 반경이 ${rawRadii.length}곳 있다. var(--ds-radius-…) 를 쓸 것:\n  `
+    `★단계로 접은 구간(3~18px)에 생px 반경이 ${rawRadii.length}곳 있다. var(--ds-radius-…) 를 쓸 것:\n  `
     + rawRadii.map((r) => `${r.px}px (약 ${r.at}행)`).join('\n  '));
 
 // ── 글자 크기 ────────────────────────────────────────────────

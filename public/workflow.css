@@ -81,12 +81,12 @@
 .dbe-hint { margin:6px 0 0; font-size:12px; color:var(--text-muted); line-height:1.5; }
 /* 표 도구 — 한글 표 메뉴처럼 묶음 단위로. 높이·글씨를 한 자로 맞춘다 */
 .dbe-ttools { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin-bottom:8px; }
-.dbe-tgroup,.dbe-seg { display:inline-flex; border:1px solid var(--border); border-radius:8px; overflow:hidden; background:#fff; }
+.dbe-tgroup,.dbe-seg { display:inline-flex; border:1px solid var(--border); border-radius:var(--ds-radius-input); overflow:hidden; background:#fff; }
 .dbe-tgroup button,.dbe-seg button,.dbe-pick { height:34px; padding:0 11px; border:0; border-right:1px solid var(--border); background:#fff; font-family:inherit; font-size:13px; font-weight:600; color:#334155; cursor:pointer; white-space:nowrap; }
 .dbe-tgroup button:last-child,.dbe-seg button:last-child { border-right:0; }
 .dbe-bold { font-weight:800 !important; }
 .dbe-seg button[aria-pressed="true"],.dbe-pick[aria-pressed="true"] { background:var(--primary-bg); color:var(--primary); }
-.dbe-pick { display:none; border:1px solid var(--border); border-radius:8px; }
+.dbe-pick { display:none; border:1px solid var(--border); border-radius:var(--ds-radius-input); }
 @media (pointer:coarse) { .dbe-pick { display:inline-flex; align-items:center; } }   /* 손가락은 Shift 가 없다 — 켜고 칸을 차례로 누르면 범위 */
 /* 표 — 문서에 찍히는 모양 그대로 칸에 바로 적는다 */
 .dbe-table-scroll { max-width:100%; overflow-x:auto; }
@@ -94,7 +94,7 @@
 .dbe-grid { position:relative; padding-top:20px; }
 .dbe-ruler { position:absolute; inset:0; pointer-events:none; }
 .dbe-grip { position:absolute; top:0; bottom:0; width:0; touch-action:none; outline:none; }
-.dbe-grip::before { content:''; position:absolute; top:1px; left:-9px; width:18px; height:17px; pointer-events:auto; cursor:col-resize; border-radius:4px; background:linear-gradient(#94A3B8,#94A3B8) center/4px 13px no-repeat; }
+.dbe-grip::before { content:''; position:absolute; top:1px; left:-9px; width:18px; height:17px; pointer-events:auto; cursor:col-resize; border-radius:var(--ds-radius-pill); background:linear-gradient(#94A3B8,#94A3B8) center/4px 13px no-repeat; }
 .dbe-grip::after { content:''; position:absolute; top:20px; bottom:0; left:-1px; width:2px; background:var(--primary); opacity:0; pointer-events:none; }
 .dbe-grip:focus-visible::before { box-shadow:0 0 0 2px var(--primary); }
 .dbe-grip:hover::after,.dbe-grip:focus-visible::after,.dbe-grip.on::after { opacity:1; }
@@ -104,10 +104,10 @@
 .dbe-table td.sel { background:#DBEAFE; }
 .dbe-table.dragging,.dbe-table.dragging td { user-select:none; cursor:cell; }
 /* 고른 줄·열 바로 옆 삭제 단추(documentBlocks.js selButton) — 고른 칸 오른쪽 끝 안쪽, 세로 가운데 */
-.dbe-selbtn { position:absolute; z-index:2; transform:translate(-100%, -50%); height:34px; padding:0 12px; border:1px solid #FCA5A5; border-radius:8px; background:#fff; color:#DC2626; font-family:inherit; font-size:14px; font-weight:700; white-space:nowrap; cursor:pointer; box-shadow:0 2px 8px rgba(15,23,42,.15); }
+.dbe-selbtn { position:absolute; z-index:2; transform:translate(-100%, -50%); height:34px; padding:0 12px; border:1px solid #FCA5A5; border-radius:var(--ds-radius-input); background:#fff; color:#DC2626; font-family:inherit; font-size:14px; font-weight:700; white-space:nowrap; cursor:pointer; box-shadow:0 2px 8px rgba(15,23,42,.15); }
 @media (hover:hover) { .dbe-selbtn:hover { background:#FEF2F2; } }
 /* 사진 — 고른 크기 그대로(본문 폭 대비) 보인다 */
-.dbe-img-box { padding:12px; border-radius:8px; background:var(--bg); text-align:center; }
+.dbe-img-box { padding:12px; border-radius:var(--ds-radius-input); background:var(--bg); text-align:center; }
 .dbe-img-box img { display:inline-block; max-width:100%; max-height:420px; object-fit:contain; background:#fff; }
 .dbe-img-fields { display:flex; align-items:center; gap:8px; margin-top:8px; }
 .doc-form .dbe-img-fields input[type="text"] { flex:1; height:40px; padding:0 12px; font-size:16px; }
@@ -197,4 +197,4 @@ button.viewer-close { border:0; background:none; padding:0 10px; font:inherit; f
 .meet-ppp[aria-pressed="true"] { background:var(--primary); border-color:var(--primary); color:#fff; }
 .doc-page-break { position:absolute; left:0; right:0; height:0; border-top:2px dashed #3B82F6; pointer-events:none; z-index:1; }
 /* 쪽 번호는 종이 오른쪽 여백(10mm + 본문 안쪽 30px)에 들어갈 만큼만 — 길게 쓰면 표 끝 칸(금액)을 가린다(10-09 캡처) */
-.doc-page-break span { position:absolute; right:2px; top:-9px; padding:0 4px; border-radius:4px; background:var(--primary); color:#fff; font-size: 12px; font-weight:700; line-height:17px; white-space:nowrap; }
+.doc-page-break span { position:absolute; right:2px; top:-9px; padding:0 4px; border-radius:var(--ds-radius-pill); background:var(--primary); color:#fff; font-size: 12px; font-weight:700; line-height:17px; white-space:nowrap; }

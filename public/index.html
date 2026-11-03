@@ -136,7 +136,7 @@
             <span id="loadingSub" style="color:rgba(255,255,255,0.55); font-size:13px; margin-top:2px;">잠시만 기다려 주세요</span>
             <!-- 탈출구 — 응답이 12초 넘게 없으면 나타난다(dom.js armStuckExit).
                  이게 없으면 응답이 안 올 때 화면이 영영 덮인 채로 남는다(미팅 시연 중 실제 발생). -->
-            <button id="loadingEscape" type="button" style="display:none; margin-top:18px; min-height:44px; padding:0 22px; border:1px solid rgba(255,255,255,0.45); border-radius:10px; background:transparent; color:#fff; font-family:inherit; font-size:15px; font-weight:700; letter-spacing:-0.3px; cursor:pointer;">닫기</button>
+            <button id="loadingEscape" type="button" style="display:none; margin-top:18px; min-height:44px; padding:0 22px; border:1px solid rgba(255,255,255,0.45); border-radius: var(--ds-radius-card); background:transparent; color:#fff; font-family:inherit; font-size:15px; font-weight:700; letter-spacing:-0.3px; cursor:pointer;">닫기</button>
         </div>
     </div>
 
@@ -586,7 +586,7 @@
                 </div>
                 <style>
                     #tabMaint .maint-shell { position: relative; }
-                    #tabMaint .maint-tab-wrapper { display: inline-flex; align-items: center; background: var(--chip-neutral); padding: 5px; border-radius: 18px; gap: 4px; margin-bottom: 22px; box-shadow: inset 0 1px 1px rgba(255,255,255,0.75); }
+                    #tabMaint .maint-tab-wrapper { display: inline-flex; align-items: center; background: var(--chip-neutral); padding: 5px; border-radius: var(--ds-radius-card); gap: 4px; margin-bottom: 22px; box-shadow: inset 0 1px 1px rgba(255,255,255,0.75); }
                     #tabMaint .maint-tab-btn { border: none; background: transparent; color: var(--text-sub); min-width: 152px; height: 46px; padding: 0 24px; border-radius: var(--ds-radius-lg); font-size: 14px; font-weight: 800; cursor: pointer; font-family: inherit; transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease; }
                     #tabMaint .maint-tab-btn:hover { color: var(--text-label); }
                     #tabMaint .maint-tab-btn.active { background: var(--surface); color: var(--text-main); box-shadow: 0 6px 18px rgba(15,23,42,0.08), 0 1px 2px rgba(15,23,42,0.04); transform: translateY(-1px); }
@@ -594,10 +594,10 @@
                     /* 보수 이력 목록은 styles.css의 Linear 테이블 스타일이 담당 — 옛 카드 규칙은 충돌하므로 제거.
                        업체별 누적 이력(.maint-vendor-*)은 아직 카드 디자인이라 유지. */
                     #tabMaint .maint-vendor-list { display: flex; flex-direction: column; gap: 12px; }
-                    #tabMaint .maint-vendor-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 22px 24px; box-shadow: 0 4px 16px rgba(15,23,42,0.04); }
+                    #tabMaint .maint-vendor-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--ds-radius-card); padding: 22px 24px; box-shadow: 0 4px 16px rgba(15,23,42,0.04); }
                     #tabMaint .maint-record-detail { padding: 14px 20px; background: var(--bg); border-top: 1px solid var(--ds-divider); }
                     #tabMaint .maint-pill { padding: 7px 10px; border-radius: 999px; background: var(--chip-neutral); color: var(--text-sub); font-size: 12px; font-weight: 700; white-space: nowrap; }
-                    #tabMaint .maint-empty-state { text-align: center; padding: 56px 24px; background: var(--surface); border: 1px dashed var(--border); border-radius: 18px; color: var(--text-sub); font-size: 14px; }
+                    #tabMaint .maint-empty-state { text-align: center; padding: 56px 24px; background: var(--surface); border: 1px dashed var(--border); border-radius: var(--ds-radius-card); color: var(--text-sub); font-size: 14px; }
                     #tabMaint .maint-overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.34); opacity: 0; visibility: hidden; transition: 0.25s ease; z-index: 100; backdrop-filter: blur(2px); }
                     #tabMaint .maint-overlay.active { opacity: 1; visibility: visible; }
                     #tabMaint .maint-drawer { position: fixed; top: 0; right: -640px; width: 620px; max-width: calc(100vw - 24px); height: 100vh; background: var(--surface); z-index: 101; box-shadow: -18px 0 40px rgba(15,23,42,0.08); transition: right 0.32s ease; display: flex; flex-direction: column; }
