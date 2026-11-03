@@ -532,8 +532,6 @@ function submitMeeting(action) {
 // 회의록 로드
 // ============================================
 function loadMeetings() {
-    const BADGE = 'padding:5px 12px; border-radius:20px; font-size:12px; font-weight:700; white-space:nowrap;';
-    const CARD  = 'padding:12px 16px; background:var(--surface); border:1px solid var(--border); border-radius: var(--ds-radius-card); display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; transition:box-shadow 0.15s;';
 
     setSubscription('meetings', aptCol("meetings").orderBy("timestamp", "desc").onSnapshot(snapshot => {
         state.meetingsData = [];
@@ -560,22 +558,22 @@ function loadMeetings() {
             if (data.status === '임시저장') {
                 if (state.currentUserRole === 'manager') {
                     draftCards.push(html`
-                        <div style="${html.raw(CARD)}" data-action="viewApproval" data-id="${data.id}" data-type="meeting" class="card-hover-shadow">
+                        <div class="meet-card card-hover-shadow" data-action="viewApproval" data-id="${data.id}" data-type="meeting">
                             <div>
-                                <div style="font-weight:700; font-size:14px; color:var(--text-main); min-width:0; overflow-wrap:anywhere;">${data.title}</div>
-                                <div style="font-size:12px; color:var(--text-sub); margin-top:3px;">${when(data)}</div>
+                                <div class="meet-card-ttl">${data.title}</div>
+                                <div class="meet-card-meta">${when(data)}</div>
                             </div>
-                            <span style="${html.raw(BADGE)} background:#F1F5F9; color: var(--text-muted);">임시저장</span>
+                            <span class="meet-badge">임시저장</span>
                         </div>`);
                 }
             } else {
                 officialCards.push(html`
-                    <div style="${html.raw(CARD)}" data-action="viewApproval" data-id="${data.id}" data-type="meeting" class="card-hover-shadow">
+                    <div class="meet-card card-hover-shadow" data-action="viewApproval" data-id="${data.id}" data-type="meeting">
                         <div>
-                            <div style="font-weight:700; font-size:14px; color:var(--text-main); min-width:0; overflow-wrap:anywhere;">${data.title}</div>
-                            <div style="font-size:12px; color:var(--text-sub); margin-top:4px;">${when(data)}</div>
+                            <div class="meet-card-ttl">${data.title}</div>
+                            <div class="meet-card-meta">${when(data)}</div>
                         </div>
-                        <span style="${html.raw(BADGE)} background:#F1F5F9; color: var(--text-muted);">공유됨</span>
+                        <span class="meet-badge">공유됨</span>
                     </div>`);
             }
         });
@@ -584,8 +582,8 @@ function loadMeetings() {
         if (hasOfficial) listContainer.innerHTML  = html`${officialCards}`;
         if (hasDraft)    draftContainer.innerHTML = html`${draftCards}`;
 
-        if (!hasOfficial) listContainer.innerHTML  = html`<p style="text-align:center; color:var(--text-sub); padding:30px;">등록된 회의록이 없습니다.</p>`;
-        if (!hasDraft)    draftContainer.innerHTML = html`<p style="text-align:center; color:var(--text-sub); padding:20px;">임시 저장된 회의록이 없습니다.</p>`;
+        if (!hasOfficial) listContainer.innerHTML  = html`<p class="appr-empty">등록된 회의록이 없습니다.</p>`;
+        if (!hasDraft)    draftContainer.innerHTML = html`<p class="appr-empty">임시 저장된 회의록이 없습니다.</p>`;
 
         // 임시 저장함은 들어 있을 때만 — 비어 있는 큰 칸이 실제 목록을 아래로 밀었다(10-19 UX 점검 · 휴대폰에서 더 밀림)
         const draftSection = document.getElementById('meetDraftSection');

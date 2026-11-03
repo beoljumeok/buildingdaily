@@ -5428,7 +5428,7 @@ input.lp-user-input {
 .appr-stat.mine { font-weight: 800; color: var(--text-main); }
 .appr-sect { font-size: 13px; font-weight: 800; color: var(--text-sub); padding: 16px 4px 6px; }
 .appr-empty { text-align: center; color: var(--text-sub); padding: 30px; }
-#draftListContainer .appr-empty { padding: 20px; }
+#draftListContainer .appr-empty, #meetDraftListContainer .appr-empty { padding: 20px; }
 .appr-btn { padding: 13px 28px; border-radius: var(--ds-radius-card); cursor: pointer; font-weight: 700; font-size: 14px; border: none; }
 .appr-btn.pri { background: var(--text-main); color: #fff; }
 .appr-btn.sec { background: var(--chip-neutral); color: var(--text-main); border: 1.5px solid var(--border); }
@@ -5466,3 +5466,22 @@ input.lp-user-input {
 /* 정기·임시 회의 — index.html(08-26 min-width 120px)과 meetings.js 상수(07-29 flex:1)가 어긋나 있었다. 앞의 것으로 하나 */
 .meet-type-btn { min-width: 120px; height: 38px; background: var(--surface); color: var(--text-sub); border: 1.5px solid var(--line-input); border-radius: var(--ds-radius-input); font-size: 14px; font-weight: 700; cursor: pointer; }
 .meet-type-btn.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+/* ============================================
+   캘린더·회의록 조회·모아보기 (디자인 일관성 11단계, 2026-11-03)
+   ============================================
+   ★직접 적힌 색과, 속성 둘 이상이 두 번 넘게 반복되던 인라인만. 달력 일정 칩의 주황(.cal-event 기본)과
+     카드 점 색은 상태 배지·점 팔레트와 같이 정할 일이라 둔다. 기준은 DESIGN.md 토큰과 단계 */
+/* 캘린더 달 머리줄 · 결재함·회의록 뷰어 머리줄 */
+.pane-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.btn.pane-close { height: 30px; padding: 0 13px; font-size: 12px; }
+.pane-actions { text-align: center; margin-top: 40px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+#tab1 .month-nav-btn { border: 1.5px solid var(--border); padding: 8px 10px; }
+/* 공휴일 — .cal-event:hover 의 주황 바탕보다 뒤에 와서 이긴다(인라인이던 때와 같다) */
+.cal-event.is-holiday { background: var(--danger-light); color: var(--danger); }
+.card.is-lined { background: var(--surface); border-color: var(--border); }
+.meet-list { display: flex; flex-direction: column; gap: 10px; }
+.meet-card { padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--ds-radius-card); display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; }
+.meet-card-ttl { font-weight: 700; font-size: 14px; color: var(--text-main); min-width: 0; overflow-wrap: anywhere; }
+.meet-card-meta { font-size: 12px; color: var(--text-sub); margin-top: 4px; }
+.meet-badge { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--chip-neutral); color: var(--text-sub); }

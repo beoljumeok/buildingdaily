@@ -99,7 +99,7 @@ function renderCalendar() {
 
         // 공휴일 표시
         if (isHoliday) {
-            evParts.push(html`<span class="cal-event" style="background:#FEECEF; color:var(--danger);">${isHoliday}</span>`);
+            evParts.push(html`<span class="cal-event is-holiday">${isHoliday}</span>`);
         }
 
         // 사용자 일정 표시 (ev.text 는 onclick 문자열 인자로 넘기면 JS-string-in-HTML-attr
