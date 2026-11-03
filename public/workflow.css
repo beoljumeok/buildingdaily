@@ -7,8 +7,8 @@
 /* ── 대화창(공지·업무지시 · 점검 증빙) ── */
 .wf-dialog { width:min(900px,calc(100vw - 28px)); max-height:88dvh; margin:auto; padding:24px; box-sizing:border-box; border:1px solid var(--border); border-radius:var(--ds-radius-card); color:var(--text-main); background:var(--surface); overflow:auto; }
 .wf-dialog::backdrop { background:rgb(0 0 0 / .4); }
-.wf-dialog h2 { margin:0; font-size:22px; }
-.wf-dialog h3 { font-size:17px; margin:20px 0 12px; }
+.wf-dialog h2 { margin:0; font-size:20px; }
+.wf-dialog h3 { font-size:18px; margin:20px 0 12px; }
 .wf-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:space-between; margin-bottom:18px; }
 .wf-dialog button,.wf-inspection button { min-height:44px; padding:0 14px; border:1px solid var(--border); background:var(--surface); color:var(--text-main); border-radius:var(--ds-radius-input); cursor:pointer; font:inherit; font-size:15px; }
 .wf-dialog button:disabled { opacity:.5; cursor:wait; }
@@ -191,10 +191,10 @@ button.viewer-close { border:0; background:none; padding:0 10px; font:inherit; f
 .doc-actions:has(#updateApprovedExpBtn[style*="block"]) .lbl-edit { display: inline; }
 /* 회의록 첨부 사진 배치(한 쪽에 몇 장) — 10-19. 고른 칸은 aria-pressed 로만 표시(meetings.js setMeetPhotoPerPage) */
 .meet-ppp-row { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:10px; }
-.meet-ppp-lead { font-size:13.5px; color:var(--text-sub); margin-right:4px; }
+.meet-ppp-lead { font-size:14px; color:var(--text-sub); margin-right:4px; }
 @media (max-width:480px) { .meet-ppp-lead { flex-basis:100%; } }   /* 휴대폰: 글자는 위 줄, 버튼 넷은 한 줄(390px 에서 '4장'만 밀렸다) */
-.meet-ppp { min-width:48px; height:36px; padding:0 10px; background:#fff; color:var(--text-sub); border:1.5px solid var(--line-input); border-radius:var(--ds-radius-input); font-size:13.5px; font-weight:700; cursor:pointer; }
+.meet-ppp { min-width:48px; height:36px; padding:0 10px; background:#fff; color:var(--text-sub); border:1.5px solid var(--line-input); border-radius:var(--ds-radius-input); font-size: 14px; font-weight:700; cursor:pointer; }
 .meet-ppp[aria-pressed="true"] { background:var(--primary); border-color:var(--primary); color:#fff; }
 .doc-page-break { position:absolute; left:0; right:0; height:0; border-top:2px dashed #3B82F6; pointer-events:none; z-index:1; }
 /* 쪽 번호는 종이 오른쪽 여백(10mm + 본문 안쪽 30px)에 들어갈 만큼만 — 길게 쓰면 표 끝 칸(금액)을 가린다(10-09 캡처) */
-.doc-page-break span { position:absolute; right:2px; top:-9px; padding:0 4px; border-radius:4px; background:var(--primary); color:#fff; font-size:11px; font-weight:700; line-height:17px; white-space:nowrap; }
+.doc-page-break span { position:absolute; right:2px; top:-9px; padding:0 4px; border-radius:4px; background:var(--primary); color:#fff; font-size: 12px; font-weight:700; line-height:17px; white-space:nowrap; }

@@ -132,7 +132,7 @@
     <div id="loadingOverlay">
         <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
             <div class="spinner"></div>
-            <span id="loadingMsg" style="color:white; font-weight:700; font-size:17px; letter-spacing:-0.3px; text-align:center; max-width:260px; line-height:1.5;">처리 중</span>
+            <span id="loadingMsg" style="color:white; font-weight:700; font-size:18px; letter-spacing:-0.3px; text-align:center; max-width:260px; line-height:1.5;">처리 중</span>
             <span id="loadingSub" style="color:rgba(255,255,255,0.55); font-size:13px; margin-top:2px;">잠시만 기다려 주세요</span>
             <!-- 탈출구 — 응답이 12초 넘게 없으면 나타난다(dom.js armStuckExit).
                  이게 없으면 응답이 안 올 때 화면이 영영 덮인 채로 남는다(미팅 시연 중 실제 발생). -->
@@ -603,14 +603,14 @@
                     #tabMaint .maint-drawer { position: fixed; top: 0; right: -640px; width: 620px; max-width: calc(100vw - 24px); height: 100vh; background: var(--surface); z-index: 101; box-shadow: -18px 0 40px rgba(15,23,42,0.08); transition: right 0.32s ease; display: flex; flex-direction: column; }
                     #tabMaint .maint-drawer.active { right: 0; }
                     #tabMaint .maint-drawer-head { padding: 24px 28px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
-                    #tabMaint .maint-drawer-head h3 { margin: 0; font-size: 22px; font-weight: 800; color: var(--text-main); }
+                    #tabMaint .maint-drawer-head h3 { margin: 0; font-size: 20px; font-weight: 800; color: var(--text-main); }
                     #tabMaint .maint-close-btn { width: 36px; height: 36px; border: none; border-radius: 999px; background: transparent; color: var(--text-muted); font-size: 28px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.18s ease; }
                     #tabMaint .maint-close-btn:hover { background: var(--chip-neutral); color: var(--text-main); }
                     #tabMaint .maint-progress-area { padding: 24px 28px 0; }
                     #tabMaint .maint-progress-track { width: 100%; height: 6px; background: var(--border); border-radius: 999px; overflow: hidden; }
                     #tabMaint .maint-progress-fill { width: 33.333%; height: 100%; background: var(--primary); transition: width 0.25s ease; }
                     #tabMaint .maint-progress-meta { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; margin-top: 14px; }
-                    #tabMaint .maint-step-title { font-size: 26px; font-weight: 800; color: var(--text-main); line-height: 1.2; }
+                    #tabMaint .maint-step-title { font-size: 24px; font-weight: 800; color: var(--text-main); line-height: 1.2; }
                     #tabMaint .maint-step-badge { font-size: 13px; font-weight: 800; color: var(--primary); white-space: nowrap; }
                     #tabMaint .maint-drawer-body { flex: 1; overflow-y: auto; padding: 24px 28px 28px; }
                     #tabMaint .maint-step-panel { min-height: 0; }
@@ -1071,7 +1071,7 @@
                 <div class="moa-pane" id="moaPaneComp" style="display:none;">
                     <div class="card is-lined">
                         <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
-                            <label style="font-size:12.5px; color:var(--text-sub); display:flex; align-items:center; gap:5px; cursor:pointer; font-weight:600;">
+                            <label style="font-size:12px; color:var(--text-sub); display:flex; align-items:center; gap:5px; cursor:pointer; font-weight:600;">
                                 <input type="checkbox" id="onlyPendingComplaints" style="width:14px; height:14px; accent-color:var(--danger);">
                                 진행중만
                             </label>
@@ -1371,7 +1371,7 @@
                         <div class="df-sec-hd">전월 회계보고</div>
                         <!-- 13c: 지난달 표에서 누적액 이월 — 당월 발생액만 채우면 누적이 자동 합산 -->
                         <div style="display:flex; align-items:center; gap:10px; margin-top:14px;">
-                            <button type="button" data-action="loadPrevAcc" class="btn outline" style="height:30px; padding:0 12px; font-size:12.5px; font-weight:700;">전월 회의록에서 누적액 이월</button>
+                            <button type="button" data-action="loadPrevAcc" class="btn outline" style="height:30px; padding:0 12px; font-size:12px; font-weight:700;">전월 회의록에서 누적액 이월</button>
                             <span class="wl-label-hint">이월하면 당월 발생액만 채우면 됩니다 (누적 자동 합산)</span>
                         </div>
                         <div class="meet-acc-2col" style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:16px;">
@@ -1490,7 +1490,7 @@
                     #tab6 #approvalActionArea button:hover { filter:brightness(0.93); }
                     #tab6 #approvalActionArea button:active { transform:scale(0.98); }
                     #tab6 .appr-type-filter { display:inline-flex; background:#F1F5F9; border-radius: var(--ds-radius-card); padding:3px; gap:2px; margin-bottom:16px; }
-                    #tab6 .appr-type-chip { font-size:12.5px; padding:6px 15px; border-radius: var(--ds-radius-input); border:none; background:transparent; color:var(--text-sub); cursor:pointer; font-family:inherit; font-weight:600; transition:background .12s, color .12s; }
+                    #tab6 .appr-type-chip { font-size:12px; padding:6px 15px; border-radius: var(--ds-radius-input); border:none; background:transparent; color:var(--text-sub); cursor:pointer; font-family:inherit; font-weight:600; transition:background .12s, color .12s; }
                     #tab6 .appr-type-chip.active { background:var(--surface); color:var(--primary); box-shadow:0 1px 2px rgba(15,23,42,0.10); }
                     #tab6 #apprListCard.filter-official [data-kind="expense"],
                     #tab6 #apprListCard.filter-expense [data-kind="official"] { display:none !important; }

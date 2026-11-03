@@ -114,7 +114,7 @@ async function openKakaoLink() {
             카카오톡에서 <b>건물데일리</b> 채널을 친구 추가한 뒤,<br>
             아래 숫자를 그대로 보내 주세요.
         </div>
-        <div style="font-size:34px; font-weight:900; letter-spacing:.18em; color:var(--primary);
+        <div style="font-size:32px; font-weight:900; letter-spacing:.18em; color:var(--primary);
                     background:var(--primary-bg); border-radius: var(--ds-radius-card); padding:14px 0; margin-bottom:12px;">${data.code}</div>
         <div style="font-size:13px; color:var(--text-sub); line-height:1.7; text-align:left;">
             ${data.expiresInMin}분 안에 보내 주세요. 한 번만 쓸 수 있습니다.<br>

@@ -172,7 +172,7 @@ body {
 }
 .brand-wordmark span { color: #60A5FA; }
 .brand-headline {
-    font-size: 36px; font-weight: 900;
+    font-size: 32px; font-weight: 900;
     color: white; line-height: 1.18;
     letter-spacing: -1.2px; margin-bottom: 16px;
 }
@@ -218,7 +218,7 @@ body {
     overflow-y: auto;  /* 데모 영역 펼칠 때 비번이 화면 밖으로 밀리지 않도록 내부 스크롤 */
 }
 .login-greeting {
-    font-size: 26px; font-weight: 900;
+    font-size: 24px; font-weight: 900;
     color: var(--text-main); letter-spacing: -0.7px; margin-bottom: 4px;
 }
 .login-sub {
@@ -1368,7 +1368,7 @@ textarea { resize: vertical; line-height: 1.6; }
     }
     .brand-panel { width: 100%; flex-shrink: 1; padding: 26px 22px 20px; }
     .brand-logo { margin-bottom: 16px; }
-    .brand-headline { font-size: 23px; margin-bottom: 8px; }
+    .brand-headline { font-size: 20px; margin-bottom: 8px; }
     .brand-desc, .brand-badges, .brand-bottom { display: none; } /* 마케팅 문구는 폰에서 숨김 */
     .login-panel { padding: 24px 20px 30px; }
 }
@@ -2119,7 +2119,7 @@ textarea { resize: vertical; line-height: 1.6; }
 }
 #tabDash .dash-title {
     /* '오늘도 수고 많으십니다' → '오늘 현황'. 감성 문구는 제품 톤과 안 맞는다(2026-08-22) */
-    font-size: 21px;
+    font-size: 20px;
     font-weight: 700;
     color: var(--ds-text);
     margin: 0;
@@ -2175,14 +2175,14 @@ textarea { resize: vertical; line-height: 1.6; }
     margin-bottom: 10px;
 }
 #tabDash .dash-metric-value {
-    font-size: 28px;
+    font-size: 24px;
     font-weight: 700;
     color: var(--ds-text);
     line-height: 1;
     margin-bottom: 4px;
     letter-spacing: -0.5px;
 }
-#tabDash .dash-metric.urgent .dash-metric-value { font-size: 34px; font-weight: 800; }
+#tabDash .dash-metric.urgent .dash-metric-value { font-size: 32px; font-weight: 800; }
 #tabDash .dash-metric-sub {
     font-size: 12px;
     color: var(--ds-text-muted);

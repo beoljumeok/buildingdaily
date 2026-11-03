@@ -433,7 +433,7 @@ const skeletonHtml = (title, hint) => `
     <div style="padding:8px 4px; display:flex; flex-direction:column; gap:10px; min-height:280px;">
         <div style="text-align:center; font-size:16px; font-weight:800; color:var(--text-main); letter-spacing:.4em; padding-bottom:8px; border-bottom:1.5px solid var(--text-main);">${title}</div>
         <div style="font-size:12px; color:var(--text-sub);">${hint}</div>
-        <div style="font-size:12.5px; font-weight:700; color:var(--text-sub);">제목: (제목을 적으면 여기 나타납니다)</div>
+        <div style="font-size:12px; font-weight:700; color:var(--text-sub);">제목: (제목을 적으면 여기 나타납니다)</div>
         <div style="height:7px; background:var(--line-row); border-radius: var(--ds-radius-pill); width:90%;"></div>
         <div style="height:7px; background:var(--line-row); border-radius: var(--ds-radius-pill); width:76%;"></div>
         <div style="font-size:12px; color:var(--text-sub); text-align:center; padding:4px 0;">- 아&nbsp;&nbsp;&nbsp;래 -</div>
