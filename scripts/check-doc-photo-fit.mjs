@@ -17,6 +17,8 @@ const MUTS = [
     ['③', 'documentBlocks.js', 'b.pct = Number(e.target.value); delete b.auto;', 'b.pct = Number(e.target.value);'],
     ['④', 'print.js', 'return end ? pageIn(pages)(end.getBoundingClientRect()) + 1 : 1;', 'return 1;'],
     ['⑤', 'documentBlocks.js', "if (b.type === 'image' && cur === 'docBodyEditor') state.docPhotoFitPending = true; }", '}'],
+    ['⑥', 'docs.js', "areaId === 'docPreviewArea' ? await settledDocHtml() : docHtml", 'docHtml'],
+    ['⑦', 'docs.js', "withTimeout(framePages(formDocHtml()), Math.max(0, deadline - Date.now()), '사진 1쪽 맞추기 시간 초과')", 'framePages(formDocHtml())'],
 ];
 const LONG = Array.from({ length: 14 }, (_, i) => [`항목${i + 1}`, '각 호실 점유자께서는 점검 당일 출입이 가능하도록 협조하여 주시기 바라며 부재 시에는 관리사무소로 사전에 연락 주시기 바랍니다']);
 
@@ -106,6 +108,32 @@ async function run(browser, mut) {
         return { medium: h.includes('width:75%; max-width:100%; max-height:112.5mm'), small: h.includes('width:49%') && h.includes('max-height:110mm'), large: h.includes('width:100%; max-width:100%; max-height:150mm') };
     });
 
+    // ⑥ 넣자마자 [임시 저장] → 확인창을 읽는 사이 미리보기가 맞추기를 끝낸다 → 저장된 HTML 과 블록 크기가 같아야 한다
+    //   (11-05 재현: 누른 순간의 HTML 150mm ↔ 블록 50%). 저장소는 가짜로 — 업로드 주소만 돌려준다
+    await setItems(SHORT); await reset();
+    await page.context().route('https://storage.fake.test/**', (r) => r.fulfill({ status: 200, contentType: 'image/jpeg', body: Buffer.from(photos.portrait, 'base64') }));
+    await ev(async () => {
+        const fb = await import('/js/api/firebase.js');
+        fb.storage.ref = () => ({ child: (p) => ({ put: async () => ({}), getDownloadURL: async () => 'https://storage.fake.test/' + encodeURIComponent(p) }) });
+        window.__rows('approvals').length = 0;
+    });
+    await page.setInputFiles('#docBodyImageInput', [file('portrait', 1)]);
+    await page.waitForFunction(() => (window.__st.docBodyBlocks || []).length === 1 && window.__st.docPhotoFitPending);
+    await page.click('#tab4 button[data-action="submitDoc"][data-status="임시저장"]');
+    await page.waitForTimeout(2500);
+    await page.click('#modalConfirm');
+    await page.waitForFunction(() => window.__rows('approvals').length === 1, null, { timeout: 20000 }).catch(() => {});
+    const s7 = await ev(() => { const d = window.__rows('approvals')[0] || {}; return { htmlMaxH: Number((d.html || '').match(/max-height:([\d.]+)mm; object-fit:contain/)?.[1]), pct: d.rawData?.docBodyBlocks?.[0]?.pct }; });
+    // ⑦ 늦게 오는 사진(임시보관함에서 연 기안의 저장소 주소)이 있어도 맞추기는 천장 안에 끝나고, 넣은 그대로(100%) 남는다
+    await reset();
+    await page.context().route('https://slow.fake.test/**', (r) => { setTimeout(() => r.fulfill({ status: 200, contentType: 'image/jpeg', body: Buffer.from(photos.portrait, 'base64') }).catch(() => {}), 40000); });
+    await ev(async () => { (await import('/js/features/documentBlocks.js')).restoreDocumentBlocks([{ type: 'image', src: 'https://slow.fake.test/old.jpg', size: 'large', pct: 40 }]); });
+    await page.setInputFiles('#docBodyImageInput', [file('landscape', 2)]);
+    await page.waitForFunction(() => (window.__st.docBodyBlocks || []).length === 2 && window.__st.docPhotoFitPending);
+    const t0 = Date.now();
+    const done = await ev(async () => Promise.race([(await import('/js/features/docs.js?v=2')).fitDocPhotos().then(() => true), new Promise((z) => setTimeout(() => z(false), 20000))]));
+    const s8 = { done, ms: Date.now() - t0, list: await imgs() };
+
     const checks = [
         ['①④1장: 한 줄에 1장 · 1쪽에 들어가는 가장 큰 크기(+5% 면 2쪽)', s1.ok, s1],
         ['②2장: 둘씩 나란히 · 1쪽 · 가장 큰 크기', s2.ok, s2],
@@ -114,6 +142,8 @@ async function run(browser, mut) {
         ['③막대로 키운 사진은 다음 사진을 넣어도 그대로', s4[0]?.size === 'large' && s4[0]?.pct === 100 && !s4[0]?.auto && s4[1]?.auto, s4],
         ['글이 길면 100% 로 두고 알린다', s5.list[0]?.pct === 100 && s5.toast.includes('1쪽에 다 안 들어갑니다'), s5],
         ['옛 블록은 예전 크기 그대로', s6.medium && s6.small && s6.large, s6],
+        ['⑥넣자마자 저장해도 저장된 HTML 과 사진 크기가 같고 1쪽에 맞춘 크기다', s7.pct < 100 && s7.htmlMaxH === s7.pct * 1.5, s7],
+        ['⑦사진이 늦게 와도 맞추기가 천장(10초) 안에 끝나고 넣은 그대로 남는다', s8.done && s8.ms < 15000 && s8.list[1]?.auto && s8.list[1]?.pct == null && s8.list[0]?.pct === 40, s8],
         ['페이지 에러 없음', app.errs.length === 0, app.errs],
     ];
     const hit = app.hit();

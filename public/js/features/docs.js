@@ -2,7 +2,7 @@ import { state } from '../store.js';
 import { saveDocumentBlocks, checkedDocument, restoreDocumentBlocks, renderDocumentBlocks } from './documentBlocks.js';
 import { db, auth, storage, aptCol, getAptName } from '../api/firebase.js';
 import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
+import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, withTimeout } from '../utils/date.js';
 import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos, readQuoteFromPhoto } from './photos.js';
@@ -292,7 +292,12 @@ const formDocHtml = () => buildOfficialDocHtml({
 //   손대지 않은 사진(auto)만 움직인다: 1장이면 한 줄에 1장, 2장 이상이면 둘씩 나란히(4장 = 2×2) 놓고, 기안용지가 1쪽에서
 //   끝나는 가장 큰 크기(5% 단위)를 고른다. 30% 아래로는 안 줄인다 — 그래도 안 들어가면(글이 길면) 100% 로 두고 2쪽에 잇는다.
 //   쪽 수는 인쇄와 같은 조각내기로 잰다(print.js framePages). 글을 더 적어 넘치는 건 따라가지 않는다 — '2쪽' 선을 보고 막대로.
-let fitting = null;   // 맞추는 중이면 그 약속 — 부른 쪽이 끝날 때까지 기다릴 수 있다
+// ★천장 FIT_CAP_MS(§4.13) — 쪽 재기는 사진이 다 내려와야 끝난다. 임시보관함에서 연 기안은 사진이 저장소 주소라 잴 때마다 다시 받고
+//   (11-05 실측: 2.5초 늦게 오는 사진 하나로 10.3초), 주소가 멈추면 영영 안 끝나 그 뒤 맞추기가 전부 막힌다.
+//   넘으면 맞추다 만 크기가 아니라 넣은 그대로 되돌린다(auto 는 남겨 다음에 넣거나 뺄 때 다시 맞춘다)
+// ponytail: 한 번 잴 때마다 문서를 새로 그려(최대 6번) 사진을 다시 받는다. 느리다는 말이 나오면 한 번 그린 틀에서 사진 크기만 바꿔 가며 재면 된다
+const FIT_CAP_MS = 10000;
+let fitting = null;   // 맞추는 중이면 그 약속 — 부른 쪽(저장)이 끝날 때까지 기다린다
 export function fitDocPhotos() {
     if (fitting) return fitting;
     if (!state.docPhotoFitPending) return Promise.resolve();
@@ -300,15 +305,26 @@ export function fitDocPhotos() {
     fitting = (async () => {
         const all = (state.docBodyBlocks || []).filter(b => b.type === 'image' && b.auto);
         if (!all.length) return;
+        const before = all.map(b => [b.size, b.pct]), deadline = Date.now() + FIT_CAP_MS;
         const size = all.length >= 2 ? 'small' : 'large';
         // 재는 사이(1초 안팎)에 소장이 그 사진을 손대면(auto 가 지워진다) 그 사진은 놓아 준다
         const live = () => all.filter(b => b.auto);
-        const onePage = async p => { live().forEach(b => { b.size = size; b.pct = p; }); return await framePages(formDocHtml()) === 1; };
+        const onePage = async p => {
+            live().forEach(b => { b.size = size; b.pct = p; });
+            return await withTimeout(framePages(formDocHtml()), Math.max(0, deadline - Date.now()), '사진 1쪽 맞추기 시간 초과') === 1;
+        };
         let best = 100;
-        if (!await onePage(100)) {
-            best = 0;
-            for (let lo = 6, hi = 19; lo <= hi;) { const m = (lo + hi) >> 1; if (await onePage(m * 5)) { best = m * 5; lo = m + 1; } else hi = m - 1; }
-            if (!best) { best = 100; uiToast('글이 길어 사진을 줄여도 1쪽에 다 안 들어갑니다. 사진은 2쪽에 이어집니다.', 'info', 5000); }
+        try {
+            if (!await onePage(100)) {
+                best = 0;
+                for (let lo = 6, hi = 19; lo <= hi;) { const m = (lo + hi) >> 1; if (await onePage(m * 5)) { best = m * 5; lo = m + 1; } else hi = m - 1; }
+                if (!best) { best = 100; uiToast('글이 길어 사진을 줄여도 1쪽에 다 안 들어갑니다. 사진은 2쪽에 이어집니다.', 'info', 5000); }
+            }
+        } catch (e) {
+            console.error('사진 1쪽 맞추기', e);
+            all.forEach((b, i) => { if (b.auto) [b.size, b.pct] = before[i]; });
+            generateHWPDoc();
+            return;
         }
         live().forEach(b => { b.size = size; b.pct = best; });
         // 편집기 막대·눌림을 새 크기로 다시 그린다 — 사진 설명을 적던 중이면 그 칸·글자 위치로 돌려놓는다
@@ -564,6 +580,13 @@ async function uploadDocImages(docHtml) {
     for (const [src, url] of body.uploaded) finalHtml = finalHtml.replaceAll(src, url);
     return { docPhotoUrls, docBodyBlocks: body.blocks, finalHtml };
 }
+// 저장은 사진 1쪽 맞추기가 끝난 뒤의 모양으로 — [저장]을 누른 순간의 HTML 은 맞추기 전 크기일 수 있는데 블록은 확인을 누를 때 읽어서,
+//   넣자마자 저장하면 결재함·인쇄(HTML)는 큰 사진, 이어서 작성(블록)은 작은 사진으로 어긋났다(11-05 재현: 150mm ↔ 50%)
+async function settledDocHtml() {
+    await fitDocPhotos();
+    generateHWPDoc();
+    return document.getElementById('docPreviewArea').innerHTML;
+}
 
 function submitDoc(action, areaId, titleId) {
     // 저장 직전 최신 입력·사진으로 문서 본문을 다시 생성 (미리보기 후 사진을 추가해도 누락 방지)
@@ -579,7 +602,7 @@ function submitDoc(action, areaId, titleId) {
         showLoading('사진 업로드 중...');
         try {
             // 첨부 사진·본문 사진을 각자 Storage 에 올리고 HTML 안의 Base64 를 주소로 바꾼다
-            const { docPhotoUrls, docBodyBlocks, finalHtml } = await uploadDocImages(docHtml);
+            const { docPhotoUrls, docBodyBlocks, finalHtml } = await uploadDocImages(areaId === 'docPreviewArea' ? await settledDocHtml() : docHtml);
 
             let rawData = {
                 type: 'doc',
@@ -627,7 +650,7 @@ async function updateApprovedDoc() {
         showLoading('사진 업로드 중...');
         try {
             // 신규 Base64 → URL (Firestore 1MB 한도 초과 방지) — 첨부·본문 사진 각자
-            const { docPhotoUrls, docBodyBlocks, finalHtml } = await uploadDocImages(docHtml);
+            const { docPhotoUrls, docBodyBlocks, finalHtml } = await uploadDocImages(await settledDocHtml());
 
             const rawData = {
                 type: 'doc',
