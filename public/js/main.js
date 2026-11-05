@@ -445,7 +445,7 @@ const LIVE_PREVIEW = {
     tab4: () => {
         if (!(state.docBodyBlocks || []).length && formEmpty(['docTitle', 'docPurpose', 'docAttach'], '#docItemList input[type="text"]')) {
             document.getElementById('docPreviewArea').innerHTML = skeletonHtml('공  문', '문서번호·기안일·기안자는 적는 대로 채워집니다');
-        } else docs.generateHWPDoc();
+        } else { docs.generateHWPDoc(); docs.fitDocPhotos().catch(e => console.error('사진 1쪽 맞추기', e)); }
     },
     tab5: () => {
         if (formEmpty(['agendaTitle', 'lastMonthReport', 'thisMonthResolution'])) {

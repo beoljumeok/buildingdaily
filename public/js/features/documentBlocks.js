@@ -18,7 +18,16 @@ const LIMIT_BLOCKS = 30, LIMIT_ROWS = 150, LIMIT_COLS = 60, LIMIT_TEXT = 120000;
 const RAW_COLS = 256;
 const MIN_W = 2;   // 열 하나의 최소 폭(표 폭 대비 %)
 const TOO_BIG = `표는 ${LIMIT_ROWS}행·${LIMIT_COLS}열까지 넣을 수 있습니다. 범위를 나눠 복사하거나 원본 파일을 첨부해 주세요.`;
-const SIZES = { small: ['작게', 50], medium: ['보통', 75], large: ['본문 폭', 100] };   // 본문 폭 대비 %
+const SIZES = { small: ['작게', 50], medium: ['보통', 75], large: ['본문 폭', 100] };   // 저장값(size) — 옛 블록을 읽을 때만 쓴다
+// 사진 배치(11-05 사용자 "한 장이든 두 장이든 네 장이든 유도리 있게") — '한 줄에 1장(large) / 2장(small)' + 크기 막대(pct).
+//   크기는 폭과 높이 상한을 같이 줄여 세로·가로 사진이 같은 비율로 작아진다(예전엔 높이 상한이 늘 150mm 라 세로 사진은 '보통'과 '본문 폭'이 똑같았다).
+//   100% = 예전 그대로(1장: 본문 폭·150mm · 2장: 49%·110mm). pct 없는 옛 블록은 보통 75, 나머지 100.
+//   auto — 아직 손대지 않은 사진. 기안은 넣거나 뺄 때 이 사진들을 1쪽에 들어가게 맞춘다(docs.js fitDocPhotos)
+const ROW = [['large', '1장'], ['small', '2장']];
+const PCT_MIN = 20, pctOK = v => Number(v) >= PCT_MIN && Number(v) <= 100;
+const pctOf = b => pctOK(b.pct) ? Math.round(Number(b.pct)) : b.size === 'medium' ? 75 : 100;
+const r1 = v => Math.round(v * 10) / 10;
+const imgBox = b => b.size === 'small' ? { w: r1(49 * pctOf(b) / 100), h: r1(110 * pctOf(b) / 100) } : { w: pctOf(b), h: r1(1.5 * pctOf(b)) };   // 폭 % · 높이 상한 mm
 const LABEL = { text: '글', table: '표', image: '사진' };
 // ★정렬은 저장된 값(fmt.a)만 따른다. 예전엔 '숫자처럼 보이는 칸은 오른쪽'을 그릴 때마다 판단해서,
 //   글자를 고치거나 굵게만 해도 칸이 저절로 왼쪽↔오른쪽으로 튀었다(10-09 사용자 지적). 숫자 판단은 글로 붙여넣을 때 한 번만 한다.
@@ -172,7 +181,7 @@ export function normalizeBlocks(value) {
     if (!Array.isArray(value)) return [];
     return value.slice(0, LIMIT_BLOCKS).flatMap(b => {
         if (b?.type === 'text' && typeof b.text === 'string') return [{ type: 'text', text: b.text.slice(0, 20000) }];
-        if (b?.type === 'image' && imageOK(b.src)) return [{ type: 'image', src: b.src, caption: String(b.caption || '').slice(0, 500), size: SIZES[b.size] ? b.size : 'large' }];
+        if (b?.type === 'image' && imageOK(b.src)) return [{ type: 'image', src: b.src, caption: String(b.caption || '').slice(0, 500), size: SIZES[b.size] ? b.size : 'large', ...(pctOK(b.pct) ? { pct: Math.round(Number(b.pct)) } : {}), ...(b.auto === true ? { auto: true } : {}) }];
         if (b?.type === 'table') { try { return [cleanTable(b)]; } catch { return []; } }
         return [];
     });
@@ -243,11 +252,11 @@ export function renderDocumentBlocks(id = 'docBodyEditor') {
         out.push({ type: 'smallImages', run });
     }
     return html`<div>${out.map(b => b.type === 'smallImages'
-        ? html`<div style="margin:14px 0; text-align:center;">${b.run.map(x => html`<div style="display:inline-block; width:49%; padding:0 0.5%; box-sizing:border-box; vertical-align:top; break-inside:avoid; page-break-inside:avoid;"><img src="${x.src}" alt="${x.caption || '본문 사진'}" data-action="openImageViewer" style="width:100%; max-height:110mm; object-fit:contain;">${x.caption ? html`<div style="margin-top:4px; font-size:13px;">${x.caption}</div>` : ''}</div>`)}</div>`
+        ? html`<div style="margin:14px 0; text-align:center;">${b.run.map(x => html`<div style="display:inline-block; width:${imgBox(x).w}%; padding:0 0.5%; box-sizing:border-box; vertical-align:top; break-inside:avoid; page-break-inside:avoid;"><img src="${x.src}" alt="${x.caption || '본문 사진'}" data-action="openImageViewer" style="width:100%; max-height:${imgBox(x).h}mm; object-fit:contain;">${x.caption ? html`<div style="margin-top:4px; font-size:13px;">${x.caption}</div>` : ''}</div>`)}</div>`
         : b.type === 'text'
         ? html`<div style="margin:10px 0;">${b.text.split('\n').filter(line => line.trim()).map(line => html`<div style="text-indent:15px; margin-bottom:6px;">${line}</div>`)}</div>`
         : b.type === 'image' && imageOK(b.src)
-        ? html`<div style="margin:14px 0; text-align:center; break-inside:avoid; page-break-inside:avoid;"><img src="${b.src}" alt="${b.caption || '본문 사진'}" data-action="openImageViewer" style="display:inline-block; width:${SIZES[b.size]?.[1] || 100}%; max-width:100%; max-height:150mm; object-fit:contain;">${b.caption ? html`<div style="margin-top:6px; font-size:13px;">${b.caption}</div>` : ''}</div>`
+        ? html`<div style="margin:14px 0; text-align:center; break-inside:avoid; page-break-inside:avoid;"><img src="${b.src}" alt="${b.caption || '본문 사진'}" data-action="openImageViewer" style="display:inline-block; width:${imgBox(b).w}%; max-width:100%; max-height:${imgBox(b).h}mm; object-fit:contain;">${b.caption ? html`<div style="margin-top:6px; font-size:13px;">${b.caption}</div>` : ''}</div>`
         : b.type === 'table' ? renderTableHtml(b) : '')}</div>`;
 }
 
@@ -425,9 +434,13 @@ function paintWidths(i) {
 
 function blockBody(b, i) {
     if (b.type === 'table') return tableEditor(b, i);
-    if (b.type === 'image') return html`<div class="dbe-img-box"><img src="${b.src}" alt="본문 사진 ${i + 1}" style="width:${SIZES[b.size][1]}%"></div>
-        <div class="dbe-img-fields"><input type="text" data-dbe="field" data-field="caption" data-i="${i}" value="${b.caption}" maxlength="500" placeholder="사진 설명 (적지 않아도 됩니다)" aria-label="사진 ${i + 1} 설명">
-        <span class="dbe-seg" role="group" aria-label="사진 크기">${Object.entries(SIZES).map(([v, [label]]) => html`<button type="button" data-action="blockEdit" data-op="size" data-size="${v}" data-i="${i}" aria-pressed="${b.size === v ? 'true' : 'false'}">${label}</button>`)}</span></div>`;
+    if (b.type === 'image') {
+        const small = b.size === 'small', p = pctOf(b);
+        return html`<div class="dbe-img-box"><img src="${b.src}" alt="본문 사진 ${i + 1}" style="width:${imgBox(b).w}%"></div>
+        <div class="dbe-img-fields"><input type="text" data-dbe="field" data-field="caption" data-i="${i}" value="${b.caption}" maxlength="500" placeholder="사진 설명 (적지 않아도 됩니다)" aria-label="사진 ${i + 1} 설명"></div>
+        <div class="dbe-img-fields"><span class="dbe-size-lbl">한 줄에</span><span class="dbe-seg" role="group" aria-label="한 줄에 놓을 사진 수">${ROW.map(([v, label]) => html`<button type="button" data-action="blockEdit" data-op="size" data-size="${v}" data-i="${i}" aria-pressed="${(v === 'small') === small ? 'true' : 'false'}">${label}</button>`)}</span>
+        <label class="dbe-size"><span class="dbe-size-lbl">크기</span><input type="range" min="${PCT_MIN}" max="100" step="5" value="${p}" data-dbe="field" data-field="pct" data-i="${i}" aria-label="사진 ${i + 1} 크기"><output>${p}%</output></label></div>`;
+    }
     return html`<textarea class="dbe-text" rows="3" data-dbe="field" data-field="text" data-i="${i}" aria-label="본문 글 ${i + 1}" placeholder="본문에 이어서 적을 내용">${b.text}</textarea>`;
 }
 
@@ -491,7 +504,8 @@ export async function readClipboard() {
 
 async function addImages(files) {
     if (blocks().length + files.length > LIMIT_BLOCKS) throw new Error('본문 블록은 30개까지 넣을 수 있습니다.');
-    for (const file of files) blocks().push({ type: 'image', src: await imageFileToJpeg(file), caption: '', size: 'large' });
+    for (const file of files) blocks().push({ type: 'image', src: await imageFileToJpeg(file), caption: '', size: 'large', ...(cur === 'docBodyEditor' ? { auto: true } : {}) });
+    if (cur === 'docBodyEditor') state.docPhotoFitPending = true;   // 미리보기가 다시 그릴 때 1쪽 맞추기(docs.js fitDocPhotos)
 }
 
 // 붙여넣기 판정 — 엑셀 표는 '표'로(고칠 수 있고 인쇄가 선명하다). 그림만 있으면 사진, 글만 있으면 글.
@@ -527,10 +541,10 @@ export async function blockEdit(el) {
             document.getElementById('modalConfirm').textContent = '표 삭제';   // uiConfirm 이 '확인'으로 되돌려 놓으므로 부른 뒤에(§4.3)
             return;
         }
-        else if (op === 'remove' && b) { list.splice(i, 1); sel = anchor = null; }
+        else if (op === 'remove' && b) { list.splice(i, 1); sel = anchor = null; if (b.type === 'image' && cur === 'docBodyEditor') state.docPhotoFitPending = true; }   // 남은 사진은 다시 키울 수 있다
         else if (op === 'up' && i > 0) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; sel = anchor = null; }
         else if (op === 'down' && i < list.length - 1) { [list[i + 1], list[i]] = [list[i], list[i + 1]]; sel = anchor = null; }
-        else if (op === 'size' && b?.type === 'image') b.size = SIZES[el.dataset.size] ? el.dataset.size : 'large';
+        else if (op === 'size' && b?.type === 'image') { b.pct = pctOf(b); b.size = el.dataset.size === 'small' ? 'small' : 'large'; delete b.auto; }   // 손댄 사진은 맞추기에서 뺀다
         else if (b?.type === 'table') {
             const R = b.rows.length, C = b.rows[0].length;
             const s = sel?.i === i ? sel : null;
@@ -633,6 +647,12 @@ export function initDocumentBlocks() {
         if (!b || !d.dbe) return;
         if (d.dbe === 'cell') { b.rows[Number(d.r)][Number(d.c)] = e.target.innerText.replace(/\n$/, ''); return; }
         if (e.target.tagName === 'TEXTAREA') grow(e.target);
+        if (d.field === 'pct') {   // 끄는 동안 칸을 다시 그리지 않는다(막대가 손에서 빠진다) — 숫자·미리 보기 그림·눌림만 고친다
+            b.pct = Number(e.target.value); delete b.auto;
+            e.target.nextElementSibling.textContent = b.pct + '%';
+            e.target.closest('.dbe-block').querySelector('.dbe-img-box img').style.width = imgBox(b).w + '%';
+            return;
+        }
         b[d.field] = e.target.value;
     });
     document.addEventListener('paste', e => {

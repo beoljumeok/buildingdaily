@@ -300,7 +300,7 @@ async function main() {
             await page.click('#docBodyEditor button[data-op="remove"][data-i="1"]'); await page.click('#modalConfirm');
             assert.equal((await blocksNow()).length, 1);
         });
-        await check('B 사진 넣기(파일) · 기본 크기 = 본문 폭 · 설명 · 글 · 순서 바꾸기', async () => {
+        await check('B 사진 넣기(파일) · 기본 = 한 줄에 1장 · 설명 · 2장으로 · 글 · 순서 바꾸기', async () => {
             const photo = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 960; c.height = 540; const g = c.getContext('2d');
                 g.fillStyle = '#d9dee5'; g.fillRect(0, 0, 960, 540); g.fillStyle = '#9aa5b4'; g.fillRect(80, 300, 800, 160); g.fillStyle = '#5b6573'; g.fillRect(380, 150, 200, 150);
                 g.fillStyle = '#ffffff'; g.font = 'bold 44px sans-serif'; g.fillText('지하 2층 배수펌프 2호기 (예시)', 150, 110); return c.toDataURL('image/png').split(',')[1]; });
@@ -308,13 +308,13 @@ async function main() {
             await page.waitForSelector('#docBodyEditor .dbe-img-box img');
             assert.equal((await blocksNow())[1].size, 'large');
             await page.fill('#docBodyEditor [data-field="caption"]', '교체 대상 배수펌프 2호기(지하 2층)');
-            await page.click('#docBodyEditor button[data-op="size"][data-size="medium"]');
+            await page.click('#docBodyEditor button[data-op="size"][data-size="small"]');   // 11-05: 작게/보통/본문 폭 → 한 줄에 1장/2장 + 크기 막대
             await page.click('#docBodyDrop button[data-op="text"]');
             await page.fill('#docBodyEditor [data-field="text"]', '공사 내역과 금액은 아래 표와 같습니다.');
             await page.click('#docBodyEditor button[data-op="up"][data-i="2"]');
             await page.click('#docBodyEditor button[data-op="up"][data-i="1"]');
             const types = (await blocksNow()).map(b => b.type + ':' + (b.size || ''));
-            assert.deepEqual(types, ['text:', 'table:', 'image:medium']);
+            assert.deepEqual(types, ['text:', 'table:', 'image:small']);
         });
         // 10-09 사용자 지시: 표·사진은 무조건 기안 내용 아래 — '- 아 래 -' 항목 다음에 들어간다(예전엔 그 앞이었다)
         await check('B 오른쪽 미리보기 — 표(합친 칸 포함)·사진·설명이 \'아래\' 항목 다음에 바로 반영', async () => {

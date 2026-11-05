@@ -49,7 +49,33 @@ function printDoc(areaId) {
 // ponytail: 미리보기를 다시 그릴 때마다(입력 멈춘 뒤 600ms) 문서 전체를 iframe 에 한 번 더 그린다. 사진이 많아 느려지면
 //   area.innerHTML 이 같을 때 iframe 결과(units)를 재사용하면 된다(미리보기 좌표는 사진이 늦게 뜨면 바뀌므로 그쪽은 매번 잰다).
 const MM = 96 / 25.4, PAGE_W = 190 * MM, PAGE_H = 277 * MM, PAPER_PAD = 10 * MM;
-let probe = null, probeSeq = 0;
+let probe = null, probeSeq = 0, sizer = null;
+function makeProbe() {
+    const f = document.createElement('iframe');
+    f.setAttribute('sandbox', 'allow-same-origin');   // 그리기만 — 스크립트는 못 돈다
+    f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    f.style.cssText = 'position:fixed; left:-10000px; top:0; width:190mm; height:277mm; border:0; visibility:hidden;';
+    document.body.appendChild(f);
+    return f;
+}
+// 화면에서는 인쇄 창의 body 여백 0 이 안 걸린다 — 같은 조건이 되게 덧붙인다. 다단 안에서는 '쪽 나눔'이 '칸 나눔'이다.
+async function drawPages(frame, html) {
+    const content = html.replaceAll('page-break-before: always', 'break-before: column');
+    await new Promise(resolve => {
+        frame.onload = resolve;
+        frame.srcdoc = printHtml(`<div id="pages" style="width:190mm; height:277mm; column-width:190mm; column-gap:0; column-fill:auto;">${content}</div>`).replace('</head>', '<style>body{margin:0}</style></head>');
+    });
+    return frame.contentDocument?.getElementById('pages') || null;
+}
+// 몇 번째 칸인지는 가운데로 센다 — 왼쪽 끝으로 세면 칸보다 살짝 넓은 사진(폭 100% + 테두리 2px, 가운데 정렬)이
+//   앞 칸으로 1px 삐져나와 앞 쪽으로 잡혔다(10-19 회의록 사진 2장: 인쇄 3쪽인데 선은 하나)
+const pageIn = pages => { const left0 = pages.getBoundingClientRect().left; return r => Math.max(0, Math.floor(((r.left + r.right) / 2 - left0) / PAGE_W)); };
+// 서식 틀(문서 첫 요소)이 인쇄 몇 쪽에서 끝나나 — 끝은 틀 맨 끝 요소(기안의 맺음, 바닥에 붙은 absolute)로 본다.
+//   기안 사진 1쪽 맞추기(docs.js fitNewDocPhotos)가 쓴다. 틀을 따로 둔다 — 같은 틀이면 쪽 경계 재기와 서로 srcdoc 를 갈아엎는다
+export async function framePages(html) {
+    const pages = await drawPages(sizer ||= makeProbe(), html), end = pages?.firstElementChild?.lastElementChild;
+    return end ? pageIn(pages)(end.getBoundingClientRect()) + 1 : 1;
+}
 // 쪽을 가르는 단위 — 글줄(글자 마디의 줄 상자)·표 줄·사진. 인쇄용 문서와 미리보기 종이에서 같은 순서로 나온다.
 //   맺음(첨부서류·발신명의)은 종이 바닥에 붙은 absolute 라 '어느 쪽에 있나'에만 쓰고 선 위치에는 안 쓴다.
 function atoms(root) {
@@ -82,25 +108,11 @@ export async function markPageBreaks(area, scaler, scale) {
         });
     };
     if (!area.querySelector('table')) return paint([]);   // 아직 안내문만 있을 때
-    if (!probe) {
-        probe = document.createElement('iframe');
-        probe.setAttribute('sandbox', 'allow-same-origin');   // 그리기만 — 스크립트는 못 돈다
-        probe.setAttribute('aria-hidden', 'true'); probe.tabIndex = -1;
-        probe.style.cssText = 'position:fixed; left:-10000px; top:0; width:190mm; height:277mm; border:0; visibility:hidden;';
-        document.body.appendChild(probe);
-    }
-    // 화면에서는 인쇄 창의 body 여백 0 이 안 걸린다 — 같은 조건이 되게 덧붙인다. 다단 안에서는 '쪽 나눔'이 '칸 나눔'이다.
-    const content = area.innerHTML.replaceAll('page-break-before: always', 'break-before: column');
-    await new Promise(resolve => {
-        probe.onload = resolve;
-        probe.srcdoc = printHtml(`<div id="pages" style="width:190mm; height:277mm; column-width:190mm; column-gap:0; column-fill:auto;">${content}</div>`).replace('</head>', '<style>body{margin:0}</style></head>');
-    });
+    probe ||= makeProbe();
+    const pages = await drawPages(probe, area.innerHTML);
     if (seq !== probeSeq || !area.isConnected) return;   // 그 사이 다시 그려졌으면 새 호출이 긋는다
-    const pages = probe.contentDocument?.getElementById('pages');
     if (!pages) return;
-    // 몇 번째 칸인지는 가운데로 센다 — 왼쪽 끝으로 세면 칸보다 살짝 넓은 사진(폭 100% + 테두리 2px, 가운데 정렬)이
-    //   앞 칸으로 1px 삐져나와 앞 쪽으로 잡혔다(10-19 회의록 사진 2장: 인쇄 3쪽인데 선은 하나)
-    const left0 = pages.getBoundingClientRect().left, pageOf = r => Math.max(0, Math.floor(((r.left + r.right) / 2 - left0) / PAGE_W));
+    const pageOf = pageIn(pages);
     const p = atoms(pages), a = atoms(area);
     const units = p.flatMap((t, i) => t.rects.map((r, j) => ({ i, j, abs: t.abs, page: pageOf(r) })));
     const last = units.reduce((m, u) => Math.max(m, u.page), 0);

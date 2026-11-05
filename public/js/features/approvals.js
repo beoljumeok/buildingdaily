@@ -90,6 +90,8 @@ function setSanitizedHtml(elementId, html) {
 function keepWordsInDoc(elementId) {
     [...document.getElementById(elementId).children].forEach(el => {
         if (el.tagName !== 'STYLE') { el.style.wordBreak = 'keep-all'; el.style.overflowWrap = 'anywhere'; }
+        // 기안 바깥 틀 — 쪽마다 테두리를 닫는다(docs.js buildOfficialDocHtml 과 한 쌍, 11-05). 테두리 없는 틀(첨부 사진 칸 등)은 그대로
+        if (el.style.borderTopWidth) el.style.boxDecorationBreak = el.style.webkitBoxDecorationBreak = 'clone';
     });
 }
 

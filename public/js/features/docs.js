@@ -7,6 +7,7 @@ import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum,
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos, readQuoteFromPhoto } from './photos.js';
 import { clearLocalStorageDraft } from './drafts.js';
+import { framePages } from './print.js';
 import { snapshotApproval, logApprovalChange, editedMark, finishDraftReplace } from '../api/approvalRevisions.js';
 
 // ============================================
@@ -272,19 +273,56 @@ function generateHWPDoc() {
     //   상신취소해서 임시저장함에 돌아온 공문의 번호가 둔갑했다 — 대외 발신 이력이 어긋난다.
     //   문서번호는 소장이 직접 적는다.
 
-    const previewHtml = buildOfficialDocHtml({
-        docNo: document.getElementById('docNo').value,
-        docDrafter: document.getElementById('docDrafter').value,
-        docDraftDate: document.getElementById('docDraftDate').value,
-        docExecuteDate: document.getElementById('docExecuteDate').value,
-        docTitle: document.getElementById('docTitle').value,
-        docPurpose: document.getElementById('docPurpose').value,
-        docRetention: document.getElementById('docRetention').value,
-        docAttach: document.getElementById('docAttach').value,
-        docItems: getDocItemsData(), docTableRows: getDocTableData(), docPhotos: state.currentDocPhotos,
-    }, getAptName(), renderDocumentBlocks());
-    document.getElementById('docPreviewArea').innerHTML = previewHtml;
+    document.getElementById('docPreviewArea').innerHTML = formDocHtml();
     document.getElementById('updateApprovedDocBtn').style.display = window.editingApprovedDocId ? 'block' : 'none';
+}
+const formDocHtml = () => buildOfficialDocHtml({
+    docNo: document.getElementById('docNo').value,
+    docDrafter: document.getElementById('docDrafter').value,
+    docDraftDate: document.getElementById('docDraftDate').value,
+    docExecuteDate: document.getElementById('docExecuteDate').value,
+    docTitle: document.getElementById('docTitle').value,
+    docPurpose: document.getElementById('docPurpose').value,
+    docRetention: document.getElementById('docRetention').value,
+    docAttach: document.getElementById('docAttach').value,
+    docItems: getDocItemsData(), docTableRows: getDocTableData(), docPhotos: state.currentDocPhotos,
+}, getAptName(), renderDocumentBlocks());
+
+// 본문 사진 1쪽 맞추기(11-05 사용자 "사진이 1페이지 안에 들어가는 거였는데") — 사진을 넣거나 뺀 뒤 미리보기를 그릴 때 한 번.
+//   손대지 않은 사진(auto)만 움직인다: 1장이면 한 줄에 1장, 2장 이상이면 둘씩 나란히(4장 = 2×2) 놓고, 기안용지가 1쪽에서
+//   끝나는 가장 큰 크기(5% 단위)를 고른다. 30% 아래로는 안 줄인다 — 그래도 안 들어가면(글이 길면) 100% 로 두고 2쪽에 잇는다.
+//   쪽 수는 인쇄와 같은 조각내기로 잰다(print.js framePages). 글을 더 적어 넘치는 건 따라가지 않는다 — '2쪽' 선을 보고 막대로.
+let fitting = null;   // 맞추는 중이면 그 약속 — 부른 쪽이 끝날 때까지 기다릴 수 있다
+export function fitDocPhotos() {
+    if (fitting) return fitting;
+    if (!state.docPhotoFitPending) return Promise.resolve();
+    state.docPhotoFitPending = false;
+    fitting = (async () => {
+        const all = (state.docBodyBlocks || []).filter(b => b.type === 'image' && b.auto);
+        if (!all.length) return;
+        const size = all.length >= 2 ? 'small' : 'large';
+        // 재는 사이(1초 안팎)에 소장이 그 사진을 손대면(auto 가 지워진다) 그 사진은 놓아 준다
+        const live = () => all.filter(b => b.auto);
+        const onePage = async p => { live().forEach(b => { b.size = size; b.pct = p; }); return await framePages(formDocHtml()) === 1; };
+        let best = 100;
+        if (!await onePage(100)) {
+            best = 0;
+            for (let lo = 6, hi = 19; lo <= hi;) { const m = (lo + hi) >> 1; if (await onePage(m * 5)) { best = m * 5; lo = m + 1; } else hi = m - 1; }
+            if (!best) { best = 100; uiToast('글이 길어 사진을 줄여도 1쪽에 다 안 들어갑니다. 사진은 2쪽에 이어집니다.', 'info', 5000); }
+        }
+        live().forEach(b => { b.size = size; b.pct = best; });
+        // 편집기 막대·눌림을 새 크기로 다시 그린다 — 사진 설명을 적던 중이면 그 칸·글자 위치로 돌려놓는다
+        const ed = document.getElementById('docBodyEditor'), ae = document.activeElement;
+        const keep = ed?.contains(ae) && ae.dataset.field ? [ae.dataset.field, ae.dataset.i, ae.selectionStart] : null;
+        restoreDocumentBlocks(state.docBodyBlocks);
+        const back = keep && ed.querySelector(`[data-field="${keep[0]}"][data-i="${keep[1]}"]`);
+        if (back) { back.focus(); if (typeof keep[2] === 'number') back.setSelectionRange(keep[2], keep[2]); }
+        generateHWPDoc();
+    })().finally(() => {
+        fitting = null;
+        if (state.docPhotoFitPending) fitDocPhotos();   // 맞추는 사이 사진을 또 넣었으면
+    });
+    return fitting;
 }
 
 // 현장 미리보기와 데모가 같은 양식을 쓴다. blocksHtml은 앱의 본문 생성기가 만든 HTML만 받는다.
@@ -429,8 +467,10 @@ export function buildOfficialDocHtml(rawData, siteName, blocksHtml = '') {
 
     // 맨 바깥 틀의 word-break: keep-all — 한글을 어절 단위로 꺾는다(10-19 UX 점검: 글자 단위라 낱말이 쪼개졌다).
     //   문서 안에 직접 둬야 인쇄 창(앱 CSS 없음)·쪽 경계 재기에도 같이 간다. 옛 저장본은 approvals.js viewApproval 이 건다
+    //   box-decoration-break: clone — 2쪽으로 넘어가면 쪽마다 테두리를 닫는다(11-05 사용자 "사진 넣으면 페이지가 이상하게 잘려":
+    //   1쪽에 안 들어간 본문 사진이 2쪽으로 밀리면 1쪽 아래 테두리·2쪽 위 테두리가 없어 틀이 잘린 것처럼 찍혔다). 옛 저장본도 keepWordsInDoc 이 건다
     const previewHtml = `
-        <div style="border: 2px solid #000; padding: 0; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; word-break: keep-all; overflow-wrap: anywhere; width: 100%; max-width: 210mm; min-height: calc(297mm - 20mm); margin: 0 auto; position: relative; box-sizing: border-box;">
+        <div style="border: 2px solid #000; padding: 0; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; word-break: keep-all; overflow-wrap: anywhere; width: 100%; max-width: 210mm; min-height: calc(297mm - 20mm); margin: 0 auto; position: relative; box-sizing: border-box; box-decoration-break: clone; -webkit-box-decoration-break: clone;">
             <div style="text-align: center; font-size: 38px; font-weight: bold; letter-spacing: 30px; margin: 30px 0 20px 0; margin-left: 30px;">기 안 용 지</div>
             <table style="width: 100%; border-collapse: collapse; text-align: center; border-top: 2px solid #000; border-bottom: 2px solid #000; font-size: 15px;">
                 <tr>

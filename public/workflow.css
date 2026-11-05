@@ -111,6 +111,11 @@
 .dbe-img-box img { display:inline-block; max-width:100%; max-height:420px; object-fit:contain; background:#fff; }
 .dbe-img-fields { display:flex; align-items:center; gap:8px; margin-top:8px; }
 .doc-form .dbe-img-fields input[type="text"] { flex:1; height:40px; padding:0 12px; font-size:16px; }
+/* 사진 배치 — 한 줄에 1장/2장 · 크기 막대(11-05) */
+.dbe-size-lbl { font-size:14px; font-weight:600; color:var(--text-label); white-space:nowrap; }
+.dbe-size { display:flex; align-items:center; gap:8px; flex:1; min-width:200px; margin:0; }
+.dbe-size input[type="range"] { flex:1; min-width:0; height:34px; margin:0; accent-color:var(--primary); cursor:pointer; }
+.dbe-size output { min-width:3em; text-align:right; font-size:14px; font-weight:600; color:var(--text-label); font-variant-numeric:tabular-nums; }
 .doc-form textarea.dbe-text { margin:0; font-size:16px; min-height:72px; field-sizing:content; }
 
 /* 마우스가 있을 때만 올림 표시 — 휴대폰은 누른 뒤 올림 색이 남아 '눌린 버튼'처럼 보인다 */
