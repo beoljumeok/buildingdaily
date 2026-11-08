@@ -80,7 +80,7 @@ function initDashboardListeners() {
         const ph = document.getElementById('dashHeaderPendingCount');
         if (ph) ph.textContent = pending + "건";
         const ps = document.getElementById('dashPendingSub');
-        if (ps) ps.textContent = todayNew ? `오늘 ${todayNew}건 신규` : '실시간 업데이트';
+        if (ps) ps.textContent = todayNew ? `오늘 ${todayNew}건 신규` : '오늘 신규 없음';
 
         // 최근 민원 (최대 3건, createdAt desc)
         items.sort((a, b) => {
@@ -860,7 +860,7 @@ function renderMaintHistoryList() {
                 <div style="font-size:13px; color:var(--ds-text-sub);">
                     ${vatLabel} · ${reasonTags.length ? reasonTags.join(' · ') : '선정 이유 없음'} · 메모: ${item.memo || '없음'}
                 </div>
-                ${isAutoNeedsFill ? html`<div class="maint-auto-note">결재가 끝난 지출품의서를 보고 자동으로 만든 항목입니다.<br>위 수정 버튼을 눌러 금액·업체·작업 전후 사진을 채워 주세요.</div>` : ''}
+                ${isAutoNeedsFill ? html`<div class="maint-auto-note">지출품의서로 자동으로 만든 항목입니다. 수정을 눌러 금액·업체를 채워 주세요.</div>` : ''}
                 ${(beforePhotos.length || afterPhotos.length) ? html`<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
                     <div>
                         <div class="maint-cap">작업 전 사진 (${beforePhotos.length}장)</div>

@@ -117,8 +117,7 @@ async function openKakaoLink() {
         <div style="font-size:32px; font-weight:900; letter-spacing:.18em; color:var(--primary);
                     background:var(--primary-bg); border-radius: var(--ds-radius-card); padding:14px 0; margin-bottom:12px;">${data.code}</div>
         <div style="font-size:13px; color:var(--text-sub); line-height:1.7; text-align:left;">
-            ${data.expiresInMin}분 안에 보내 주세요. 한 번만 쓸 수 있습니다.<br>
-            연결하면 카톡에 적은 것을 받아 두었다가, 이 앱 '오늘'을 열 때 일지·민원으로 나눠 드려요.
+            ${data.expiresInMin}분 안에 보내 주세요. 연결되면 카톡에 적은 것이 '오늘'에 모여요.
         </div>`;
     const cancelBtn = document.getElementById('modalCancel');
     const confirmBtn = document.getElementById('modalConfirm');

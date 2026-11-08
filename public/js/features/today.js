@@ -304,7 +304,7 @@ function renderThread() {
         parts.push(html`<div class="tdy6-ai tdy6-insp">
             <div class="tdy6-insp-hd">시설물 점검으로 정리했어요</div>
             ${rows}
-            <div class="tdy6-insp-foot">언급 안 된 설비는 '미기재' — 추측하지 않아요.</div>
+            <div class="tdy6-insp-foot">말하지 않은 설비는 '미기재'로 남겨요</div>
         </div>`);
     }
     if (state.todayDrafts.length) {

@@ -414,7 +414,7 @@ function tableEditor(t, i) {
             <div class="dbe-ruler">${gripPositions(t.widths).map((left, k) => html`<span class="dbe-grip" data-dbe="grip" data-i="${i}" data-k="${k}" style="left:${left}%" tabindex="0" role="separator" aria-orientation="vertical" aria-label="${k + 1}열과 ${k + 2}열 사이 — 끌거나 왼쪽·오른쪽 화살표로 폭 조절"></span>`)}</div>
             <table class="dbe-table" data-i="${i}"><colgroup>${t.widths.map(w => html`<col style="width:${w}%">`)}</colgroup><tbody>${tableCells(t).map(row => html`<tr>${row.map(cell => html`<td contenteditable="${CE}" data-dbe="cell" data-i="${i}" data-r="${cell.r}" data-c="${cell.c}" ${span(cell)} style="${[cell.f.a && 'text-align:' + cell.f.a, cell.f.b && 'font-weight:700'].filter(Boolean).join(';')}" aria-label="표 ${i + 1}의 ${cell.r + 1}행 ${cell.c + 1}열">${cell.text}</td>`)}</tr>`)}</tbody></table>
         </div></div>
-        <p class="dbe-hint">칸을 누른 채 끌면 여러 칸이 골라집니다. 표 위 눈금을 끌면 열 폭이 바뀝니다. 엑셀 범위는 칸을 누르고 Ctrl+V 하면 그 칸부터 채워집니다.</p>`;
+        <p class="dbe-hint">엑셀에서 복사한 범위는 칸을 누르고 Ctrl+V 하면 그 칸부터 채워집니다.</p>`;
 }
 // 열 경계 눈금 위치(%) — 마지막 경계(표 오른쪽 끝)는 빼고
 const gripPositions = w => w.slice(0, -1).map((_, k) => Math.round(w.slice(0, k + 1).reduce((a, b) => a + b, 0) * 10) / 10);

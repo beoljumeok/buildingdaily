@@ -63,7 +63,7 @@ function attachSection(r) {
     if (!r.fileCount) return '';
     return html`<section class="hqm-files-sec"><h3>첨부 ${r.fileCount}건</h3>${state.hqDemo ? html`<p class="hqm-muted">예시 화면이라 첨부를 열지 않습니다.</p>`
         : html`<div class="hqm-files">${Array.from({ length: r.fileCount }, (_, i) => html`<div class="hqm-file" id="hqmFile${i}"><p class="hqm-muted">첨부 ${i + 1} 불러오는 중…</p></div>`)}</div>`}
-        <p class="hqm-muted">첨부는 본사 화면 안에서만 열립니다(주소를 따로 내보내지 않습니다).</p></section>`;
+        <p class="hqm-muted">첨부는 본사 화면 안에서만 열립니다.</p></section>`;
 }
 // 한 장씩 받는다. ★받는 사이 창을 닫았거나 다른 문서를 열었으면 받은 것을 주소로 만들지 않고 버린다.
 async function loadDrawerFiles(aptId, r) {
