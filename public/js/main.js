@@ -149,6 +149,8 @@ registerActions({
     loadPrevAcc: () => meet.loadPrevAccCarry(),
     shiftStdLog: (el) => stdlog.shiftStdLogDate(Number(el.dataset.delta || 0)),
     printStdLog: () => stdlog.printStdLog(),
+    printStdLogRange: () => stdlog.printStdLogRange(),
+    openStdLogRange: (el) => stdlog.openStdLogRange(el),
     toggleStdLogFacility: (el) => stdlog.toggleStdLogFacility(el),
     viewLogInMoa: (el) => wl.viewLogInMoa(el.dataset.date),
     printTimeline: () => wl.printTimeline(),

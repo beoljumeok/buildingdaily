@@ -4124,6 +4124,12 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* 4설비 선정 근거 각주 — 감사·분쟁에서 "왜 이 4개냐"의 답이라 인쇄에도 남긴다 */
 .stdlog-foot { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
 .stdlog-print { flex: 0 0 auto; white-space: nowrap; margin-left: 20px; background: #191F28; color: #fff; border: none; border-radius: var(--ds-radius-card); padding: 8px 16px; font-size: 14px; font-weight: 700; cursor: pointer; }
+/* 여러 날 묶어 인쇄 — 툴바 맨 아래 한 줄(모바일 order 1·2 뒤라 3). 평소엔 접힌 글자 한 줄.
+   글자 높이 24 + 위아래 10 = 터치 44px. 날짜칸은 .stdlog-bar .stdlog-jump 를 그대로 쓴다(전역 date width:100% 를 이기는 선택자). */
+.stdlog-bar > .stdlog-range { order: 3; flex: 1 1 100%; }
+.stdlog-range > summary { width: fit-content; margin-left: auto; cursor: pointer; font-size: 14px; font-weight: 700; line-height: 24px; color: var(--text-label); padding: 10px 4px; }
+.stdlog-range-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+.stdlog-range .stdlog-print { margin-left: 0; }
 .stdlog-doc { background: #fff; border: 1px solid #D8D5CE; border-radius: var(--ds-radius-input); box-shadow: 0 14px 38px rgba(20,25,40,.09); padding: 30px 36px; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
 .stdlog-title { text-align: center; font-size: 22px; font-weight: 800; letter-spacing: .5em; color: #1B1F27; padding-bottom: 12px; border-bottom: 2px solid #1B1F27; }
 /* 현장/일자/작성 세 항목 — 좁은 폭에서 '한빛프라자 / 1차'처럼 값이 접히지 않게 항목 단위로 줄바꿈 */

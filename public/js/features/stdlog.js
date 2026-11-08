@@ -6,7 +6,7 @@
 // ============================================
 import { state } from '../store.js';
 import { aptCol, auth } from '../api/firebase.js';
-import { html, uiConfirm, uiAlert, uiToast } from '../utils/dom.js';
+import { html, uiConfirm, uiAlert, uiToast, showLoading, hideLoading } from '../utils/dom.js';
 import { getTodayStr, fetchWithTimeout, withTimeout } from '../utils/date.js';
 import { autoDirectives } from './stdlogDirective.js';
 
@@ -57,10 +57,17 @@ const STALE_COMPLAINT_DAYS = 7;
 //   같은 말이고, 한 표에 섞여 있으면 "무슨 차이냐"만 남는다. 각주도 '이상 무' 하나만
 //   설명하고 있어서 표와 각주가 어긋나 있었다.
 //   기록을 남긴 분야 수가 필요하면 표시 라벨이 아니라 facilityLogged로 센다.
-export function facilityState(f, isExcluded) {
+//
+// ★2026-11-09 사용자 지적 — 그날 기록이 하나도 없으면 '이상 무'가 아니라 '-'.
+//   '이상 무'는 "소장이 그날 근무하며 한 번씩 봤다"는 전제 위의 진술인데, 업무 한 줄·점검 기록
+//   하나 없는 날(주말·휴무)엔 그 전제가 없다. 그런 날 '이상 무'를 찍으면 보지 않은 날을
+//   봤다고 서식이 대신 거짓 진술한다. '해당없음'은 건물 사정이라 그날 기록과 무관하게 남긴다.
+//   ⑤가 아니라 ②·①만 본다 — 민원 접수만 있는 날도 설비를 봤다는 근거는 아니다.
+export function facilityState(f, isExcluded, noRecord) {
     if (f && f.status === '이상') return '이상';
     if (f && f.status && f.status !== '미기재') return '이상 무';
-    return isExcluded ? '해당없음' : '이상 무';
+    if (isExcluded) return '해당없음';
+    return noRecord ? '-' : '이상 무';
 }
 // 그날 실제로 기록을 남긴 설비인가 — 요약의 "기록 N건"이 쓰는 값.
 // 표시 라벨에서 '정상'이 사라졌으므로 이걸로 따로 센다.
@@ -109,6 +116,7 @@ export async function onStdLogTabEnter(dateStr) {
     const today = getTodayStr();
     const date = dateStr || today;
     state.stdlogDate = date;
+    state.stdlogLoadFailed = false;   // 여러 날 인쇄가 본다 — 못 읽은 날을 '기록 없는 날'로 빼면 안 된다
     const d = new Date(date + 'T00:00:00');
     const site = document.getElementById('sbLogoSub');
     document.getElementById('stdlogSite').textContent = site ? site.textContent : '';
@@ -127,7 +135,7 @@ export async function onStdLogTabEnter(dateStr) {
     try {
         const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
         if (!snap.empty) { logDoc = snap.docs[0].data(); logRef = snap.docs[0].ref; }
-    } catch (e) { console.error('표준일지 로드 실패:', e); }
+    } catch (e) { state.stdlogLoadFailed = true; console.error('표준일지 로드 실패:', e); }
 
     // ① 시설물 점검 — 문서의 inspection 필드(영속). 오늘 것이 아직 저장 전이면 세션 메모리 폴백.
     //   없으면 전부 미기재(추측 금지 — 법정 증거)
@@ -151,17 +159,21 @@ export async function onStdLogTabEnter(dateStr) {
     try {
         const s = await aptCol('settings').doc('stdlog').get();
         if (s.exists && Array.isArray(s.data().excludedFacilities)) excluded = s.data().excludedFacilities;
-    } catch (e) { console.error('설비 보유 설정 로드 실패:', e); }
+    } catch (e) { state.stdlogLoadFailed = true; console.error('설비 보유 설정 로드 실패:', e); }
     state.stdlogExcluded = excluded;
 
     // 사진은 분쟁·보험에서 실제로 힘을 쓰는 증빙이다. 데이터가 이미 있으므로 세기만 하면 된다.
     const logPhotos = (logDoc?.workPhotos || logDoc?.photos || []).length;
 
+    // ② 실시 업무 줄 — ①의 '기록 없는 날' 판정도 이걸 본다
+    const lines = logDoc ? (logDoc.content || '').split('\n').map(s => s.replace(/^[-—•\s]+/, '').trim()).filter(Boolean) : [];
+    const noRecord = !lines.length && !insp.length;
+
     const editable = date === today;   // 과거 일지에서 설비 구성을 바꾸면 그날 기록의 뜻이 달라진다
     const inspRows = STD_FACILITIES.map(fac => {
         const f = byFac[fac];
         const law = STD_LAWS[fac] || '';
-        const st = facilityState(f, excluded.includes(fac));
+        const st = facilityState(f, excluded.includes(fac), noRecord);
         if (st === '이상') return html`<div class="stdlog-tr bad"><div class="c-fac">${fac}</div><div class="c-law">${law}</div><div class="c-st st-bad">이상</div><div class="c-note">${f.note}</div></div>`;
         // '이상 무'는 이제 확정 상태다(기록이 없을 뿐 확인은 했다는 뜻) — 흐릿하게 두지 않는다.
         // 토글은 '해당없음'(그 설비를 보유하지 않음) 전환용으로만 남긴다.
@@ -175,7 +187,6 @@ export async function onStdLogTabEnter(dateStr) {
         html`<div class="stdlog-tr stdlog-th"><div class="c-fac">설비</div><div class="c-law">근거 법령</div><div class="c-st">상태</div><div class="c-note">비고</div></div>${inspRows}`;
 
     // ② 실시 업무 — 그 날짜 workLogs 문서의 줄들을 "1. … 2. …"로
-    const lines = logDoc ? (logDoc.content || '').split('\n').map(s => s.replace(/^[-—•\s]+/, '').trim()).filter(Boolean) : [];
     // 한 문단으로 이으면 항목 경계가 사라진다(데스크톱 실측). 실물 양식은 전부 줄 단위 — ⑥과 같은 처리.
     document.getElementById('stdlogWork').innerHTML = lines.length
         ? html`${lines.map((s, i) => html`<div>${i + 1}. ${s}</div>`)}`
@@ -254,7 +265,9 @@ export async function onStdLogTabEnter(dateStr) {
 
     // 오늘 요약 — 사건이 없는 날에도 "무엇을 확인했고 이상이 없었다"가 첫 줄에서 성립해야 한다.
     //   기존 데이터를 재구성할 뿐이라 수기 부담 0. 블록 순서를 바꾸지 않고 같은 문제를 푼다.
-    renderSummary(date, insp, excluded, comps, lines.length, plans, baseMs);
+    renderSummary(date, insp, excluded, comps, lines.length, plans, baseMs, noRecord);
+    // 여러 날 인쇄가 건너뛰는 날 — 서식에 남는 게 하나도 없는 날(업무·점검·그날 접수 민원·지시·사진 모두 없음)
+    state.stdlogBlank = noRecord && !logPhotos && !(logDoc && logDoc.directive) && !comps.some(c => c.date === date);
 
     // 날씨 — 문서에 없으면 한 번만 받아와 박아둔다(그날 값 고정 = 증빙).
     //   ★오늘은 조회하지 않는다 — ASOS 일자료는 익일 확정이라 당일엔 항상 빈 응답이다(2026-08-07 실측).
@@ -310,13 +323,13 @@ async function fetchWeather(date) {
     } catch (e) { console.error('날씨 조회 실패:', e); }
 }
 
-function renderSummary(date, insp, excluded, comps, workCount, plans, baseMs) {
+function renderSummary(date, insp, excluded, comps, workCount, plans, baseMs, noRecord) {
     const el = document.getElementById('stdlogSummary');
     if (!el) return;
     // '미기재'가 없어졌으므로(전부 이상/정상/이상 무/해당없음) 옛 "N분야 확인" 카운터는
     // 항상 만점이 되어 의미를 잃는다. 대신 **실제로 기록을 남긴 분야 수**를 센다 —
     // 이게 그날 소장이 무엇을 구체적으로 봤는지를 나타내는 유일한 값이다.
-    const states = STD_FACILITIES.map(f => facilityState(insp.find(x => x.facility === f), excluded.includes(f)));
+    const states = STD_FACILITIES.map(f => facilityState(insp.find(x => x.facility === f), excluded.includes(f), noRecord));
     const logged = STD_FACILITIES.filter(f => facilityLogged(insp.find(x => x.facility === f))).length;
     const inScope = states.filter(st => st !== '해당없음').length;
     const bad = insp.filter(f => f.status === '이상').length;
@@ -326,7 +339,7 @@ function renderSummary(date, insp, excluded, comps, workCount, plans, baseMs) {
     const newToday = comps.filter(c => c.date === date).length;
     const next = plans[0];
     el.innerHTML = html`
-        <div class="sl-sum-k">시설 점검</div><div class="sl-sum-v">${inScope}분야 확인${logged ? ` · 기록 ${logged}건` : ''}${bad ? html` · <b class="bad">이상 ${bad}건</b>` : ' · 이상 없음'}</div>
+        <div class="sl-sum-k">시설 점검</div><div class="sl-sum-v">${noRecord ? '-' : html`${inScope}분야 확인${logged ? ` · 기록 ${logged}건` : ''}${bad ? html` · <b class="bad">이상 ${bad}건</b>` : ' · 이상 없음'}`}</div>
         <div class="sl-sum-k">민원</div><div class="sl-sum-v">신규 ${newToday} · 처리중 ${open.length}${stale ? html` (<b class="bad">${STALE_COMPLAINT_DAYS}일 이상 ${stale}건</b>)` : ''}</div>
         <div class="sl-sum-k">금일 업무</div><div class="sl-sum-v">${workCount}건 기록</div>
         <div class="sl-sum-k">법정 예정</div><div class="sl-sum-v">${next ? `${ddayFrom(next.date, date)} ${next.name}` : '예정 없음'}</div>`;
@@ -393,6 +406,13 @@ function ddayFrom(target, base) {
 export function printStdLog() {
     const docEl = document.querySelector('.stdlog-doc');
     if (!docEl) return;
+    const w = window.open('', '_blank');
+    if (!w) return;
+    writePrintWindow(w, printCopy(docEl));
+}
+
+// 화면의 서식 한 장 → 인쇄용 사본 HTML
+function printCopy(docEl) {
     // ★textarea 는 현재 값이 outerHTML 에 실리지 않는다(초기 내용과 placeholder 만 실린다).
     //   그대로 쓰면 인쇄본 ④칸에 적은 지시 대신 입력 예시 문구가 찍혔다(2026-09-22 Edge 인쇄 PDF 실측).
     //   ★인쇄용 사본에서는 같은 모양의 글상자(div)로 바꾼다 — textarea 는 인쇄에서도 rows=3 높이가 고정이라
@@ -410,8 +430,12 @@ export function printStdLog() {
         box.textContent = shown[i] ? shown[i].value : '';
         t.replaceWith(box);
     });
-    const w = window.open('', '_blank');
-    if (!w) return;
+    return printEl.outerHTML;
+}
+
+function writePrintWindow(w, bodyHtml) {
+    // open() — 여러 날 인쇄는 '모으는 중' 안내를 먼저 써 둔다. 그걸 지우고 새로 쓴다(안 지우면 안내문이 1쪽에 찍힌다)
+    w.document.open();
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>관리일지</title>
 <link rel="stylesheet" href="${location.origin}/styles.css">
 <style>@page{size:A4;margin:10mm} body{background:#fff;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -419,8 +443,10 @@ export function printStdLog() {
 /* 이 창은 애초에 제출본이라 서명·날인란을 항상 켠다(화면 쪽은 .stdlog-signonly로 숨김) */
 .stdlog-signonly{display:block !important}
 /* 미기재↔해당없음 전환 버튼도 여기선 그냥 글자 (@media print는 실제 인쇄 때만 걸린다) */
-.stdlog-fac-btn{border:none;padding:0;min-height:0;background:none}</style>
-</head><body>${printEl.outerHTML}</body></html>`);
+.stdlog-fac-btn{border:none;padding:0;min-height:0;background:none}
+/* 여러 날 인쇄 — 하루 = 새 쪽에서 시작 */
+.stdlog-doc+.stdlog-doc{break-before:page}</style>
+</head><body>${bodyHtml}</body></html>`);
     w.document.close();
     // 스타일시트 로드 대기 + 타이머 폴백 (onload가 안 오는 드문 케이스 대비)
     let printed = false;
@@ -431,10 +457,85 @@ export function printStdLog() {
 
 // ‹ 전날 / 다음 › — 오늘 이후로는 못 감
 export function shiftStdLogDate(delta) {
-    const cur = state.stdlogDate || getTodayStr();
-    const d = new Date(cur + 'T00:00:00');
-    d.setDate(d.getDate() + delta);
-    const next = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const next = addDays(state.stdlogDate || getTodayStr(), delta);
     if (next > getTodayStr()) return;
     onStdLogTabEnter(next);
+}
+
+function addDays(dateStr, n) {
+    const d = new Date(dateStr + 'T00:00:00');
+    d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// ── 여러 날 묶어 인쇄 (2026-11-09 사용자 요청 — "나중에 한 번씩 확인할 때 일별로 뽑는 게 부담") ──
+//   서식을 새로 만들지 않는다. 화면 서식을 날짜마다 다시 그려 한 장씩 떠서 한 창에 잇는다 —
+//   그래서 하루치 인쇄와 묶음 인쇄가 다를 수 없다(서식이 두 벌이면 한쪽만 고쳐진다).
+//   기록이 하나도 없는 날(주말·휴무)은 빼고, 뺀 날짜는 맨 끝에 적는다 — 종이만 보고도
+//   "빠진 쪽"이 아니라 "기록 없는 날"인 걸 알 수 있어야 한다.
+// ponytail: 하루씩 차례로 읽어 그린다(하루 = 서버 왕복 3번 · 한 달이면 수 초~십여 초).
+//   천장 = MAX_RANGE_DAYS. 더 길게 뽑아야 하면 조회를 where('date' 범위) 한 번으로 묶고 렌더를 떼어낼 것.
+const MAX_RANGE_DAYS = 31;
+
+// <summary> 를 눌러 펼치는 순간 기본 기간 = 보고 있는 날짜의 그달 1일 ~ 그 날짜
+export function openStdLogRange(el) {
+    const det = el.closest('details');
+    if (!det || det.open) return;   // 클릭이 펼침보다 먼저 온다 — open 이면 지금 접는 중
+    const cur = state.stdlogDate || getTodayStr();
+    const from = document.getElementById('stdlogFrom');
+    const to = document.getElementById('stdlogTo');
+    if (!from || !to) return;
+    from.value = cur.slice(0, 8) + '01';
+    to.value = cur;
+    from.max = to.max = getTodayStr();
+}
+
+export async function printStdLogRange() {
+    const from = document.getElementById('stdlogFrom')?.value;
+    const to = document.getElementById('stdlogTo')?.value;
+    const today = getTodayStr();
+    if (!from || !to || from > to) return uiAlert('시작 날짜와 끝 날짜를 확인해 주세요.');
+    if (to > today) return uiAlert('오늘 이후의 일지는 없어요. 끝 날짜를 오늘까지로 골라 주세요.');
+    const days = [];
+    for (let d = from; d <= to && days.length <= MAX_RANGE_DAYS; d = addDays(d, 1)) days.push(d);
+    if (days.length > MAX_RANGE_DAYS) return uiAlert(`한 번에 ${MAX_RANGE_DAYS}일까지 묶을 수 있어요. 기간을 나눠서 뽑아 주세요.`);
+
+    // ★창은 누른 그 순간에 연다 — await 뒤에 열면 브라우저가 팝업으로 막는다
+    const w = window.open('', '_blank');
+    if (!w) return uiAlert('인쇄 창이 막혔어요. 브라우저의 팝업 차단을 풀고 다시 눌러 주세요.');
+    w.document.write('<p id="m" style="font:18px sans-serif;padding:32px">일지를 모으는 중이에요…</p>');
+    w.document.close();
+
+    const back = state.stdlogDate || today;
+    const docEl = document.querySelector('.stdlog-doc');
+    const pages = [], blank = [];
+    let failed = null;
+    try {
+        for (const day of days) {
+            if (w.closed) break;   // 인쇄 창을 닫았다 = 그만두겠다
+            const n = `${pages.length + blank.length + 1} / ${days.length}일`;
+            showLoading('일지 모으는 중...', n);
+            const m = w.document.getElementById('m');
+            if (m) m.textContent = `일지를 모으는 중이에요… ${n}`;
+            await onStdLogTabEnter(day);
+            // ★못 읽은 날을 '기록 없는 날'로 빼면 그날 기록이 인쇄본에서 조용히 사라진다 — 멈추고 알린다
+            if (state.stdlogLoadFailed) { failed = day; break; }
+            if (state.stdlogBlank) blank.push(day);
+            else pages.push(printCopy(docEl));
+        }
+    } catch (e) {
+        console.error('여러 날 인쇄 실패:', e);
+        failed = failed || '일부 날짜의';
+    } finally {
+        hideLoading();
+        onStdLogTabEnter(back).catch(e => console.error('표준일지 복귀 실패:', e));   // 보던 날짜로 되돌린다
+    }
+    if (w.closed) return;
+    if (failed) { w.close(); return uiAlert(`${failed} 일지를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.`); }
+    if (!pages.length) { w.close(); return uiAlert('그 기간에는 남긴 기록이 없어요.'); }
+    const fmt = (s) => { const d = new Date(s + 'T00:00:00'); return `${d.getMonth() + 1}. ${d.getDate()} (${WD[d.getDay()]})`; };
+    const tail = blank.length
+        ? html`<div class="stdlog-foot" style="margin:6mm 36px 0">※ 기록이 없어 빼고 인쇄한 날 (${blank.length}일): ${blank.map(fmt).join(' · ')}</div>`
+        : '';
+    writePrintWindow(w, pages.join('') + tail);
 }

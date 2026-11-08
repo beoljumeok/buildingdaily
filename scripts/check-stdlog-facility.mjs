@@ -49,11 +49,17 @@ check('★정상 기록은 "기록 있음"으로 센다', facilityLogged(OK), tr
 check('★미기재는 기록으로 세지 않는다', facilityLogged(NA), false);
 check('★이상 기록 + 미보유         → 이상 (설정이 이상을 지우면 안 된다)', facilityState(BAD, true), '이상');
 check('null 기록                   → 이상 무', facilityState(null, false), '이상 무');
-const ALLOWED = new Set(['정상', '이상', '이상 무', '해당없음']);
+// ★2026-11-09 — 그날 업무·점검 기록이 하나도 없으면 '이상 무'가 아니라 '-' (보지 않은 날을 봤다고 쓰지 않는다)
+check('★기록 없는 날 + 보유         → -', facilityState(undefined, false, true), '-');
+check('★기록 없는 날 + 미보유       → 해당없음 (건물 사정은 날짜와 무관)', facilityState(undefined, true, true), '해당없음');
+check('★기록 없는 날이라도 이상 기록은 이상', facilityState(BAD, false, true), '이상');
+check('기록 있는 날(noRecord=false) → 이상 무', facilityState(undefined, false, false), '이상 무');
+const ALLOWED = new Set(['정상', '이상', '이상 무', '해당없음', '-']);
 for (const rec of [undefined, null, {}, { status: '' }, { status: '알수없음' }])
     for (const ex of [true, false])
-        assert.ok(ALLOWED.has(facilityState(rec, ex)), `허용되지 않은 상태값: ${facilityState(rec, ex)}`);
-console.log('ok    미정의 입력에서도 상태값 4종을 벗어나지 않음');
+        for (const nr of [true, false, undefined])
+            assert.ok(ALLOWED.has(facilityState(rec, ex, nr)), `허용되지 않은 상태값: ${facilityState(rec, ex, nr)}`);
+console.log('ok    미정의 입력에서도 상태값 5종을 벗어나지 않음');
 
 // ── ② promoteNotes — 장기 미종결 민원이 새어 나가면 안 된다 ─────────────
 console.log('\n[② promoteNotes]');
