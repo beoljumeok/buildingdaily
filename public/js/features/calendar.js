@@ -253,7 +253,7 @@ async function addEvent() {
 }
 
 function deleteEvent(id) {
-    uiConfirm('해당 일정을 삭제하시겠습니까?', async () => {
+    uiConfirm({ ok: '삭제', msg: '일정을 삭제할까요?' }, async () => {
         showLoading('삭제 중...');
         try {
             await aptCol("events").doc(id).delete();

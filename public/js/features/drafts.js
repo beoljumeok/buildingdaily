@@ -75,7 +75,7 @@ function restoreFromLocalStorage() {
             if (hoursDiff < 24 && (data.lastMonthReport || data.thisMonthResolution)) {
                 setTimeout(() => {
                     if (state.currentUserRole === 'manager') {
-                        uiConfirm(`작성 중이던 회의록이 있어요. 이어서 쓰시겠어요?<br><span class="modal-note">${savedTime.toLocaleString('ko-KR')}에 저장</span>`, () => {
+                        uiConfirm({ ok: '이어 쓰기', msg: `작성 중이던 회의록을 이어서 쓸까요?<br><span class="modal-note">${savedTime.toLocaleString('ko-KR')}에 저장한 내용이에요.</span>` }, () => {
                             if (data.meetDate) document.getElementById('meetDate').value = data.meetDate;
                             if (data.meetTime) document.getElementById('meetTime').value = data.meetTime;
                             if (data.meetPlace) document.getElementById('meetPlace').value = data.meetPlace;

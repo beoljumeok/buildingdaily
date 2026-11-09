@@ -150,7 +150,7 @@ const TESTS = {
         return [
             ['N5 게시 10.13 → 집회 10.29 = 16일 전 · 기준 충족', /ok/.test(ok.cls) && ok.t.includes('16일 전'), ok],
             ['N5 ★게시 10.25 → 4일 전 · 기준보다 짧다고 알린다', /warn/.test(warn.cls) && warn.t.includes('4일 전'), warn],
-            ['N5 ★짧으면 인쇄 전에 한 번 묻는다', /1주일 전 기준보다 짧습니다/.test(asked), asked.slice(0, 80)],
+            ['N5 ★짧으면 인쇄 전에 한 번 묻는다', /1주일 전 기준보다 짧아요/.test(asked), asked.slice(0, 80)],
         ];
     },
     async N6(app) {

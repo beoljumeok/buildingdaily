@@ -392,7 +392,7 @@ function showApprovalRevision(i) {
 function deleteApproval(id) {
     const cur = (state.approvalsData || []).find(a => a.id === id);
     const keep = cur && cur.status !== '임시저장';   // 올린 적 있는 문서만 판으로 남긴다(임시저장은 아직 결재 문서가 아니다)
-    uiConfirm('해당 문서를 삭제하시겠습니까?' + (keep ? '<br><span class="modal-note">지우기 전 내용은 \'이전&nbsp;판\'으로 남습니다.</span>' : ''), async () => {
+    uiConfirm({ ok: '삭제', msg: '문서를 삭제할까요?' + (keep ? '<br><span class="modal-note">지우기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>' : '') }, async () => {
         showLoading('삭제 중...');
         try {
             // 2-30: 올린 문서를 지울 때도 지우기 전 판을 먼저 남긴다 — 못 남기면 안 지운다(throw → catch)
@@ -435,7 +435,7 @@ function loadDraftDoc(id) {
 
     restoreDocFromRawData(data.rawData);
 
-    uiConfirm('기존 임시저장 문서를 불러왔습니다. 기존 임시저장본을 삭제할까요?', async () => {
+    uiConfirm({ ok: '지우기', msg: '불러온 임시 저장본을 지울까요?<br><span class="modal-note">작성 폼에는 그대로 남아 있어요.</span>' }, async () => {
         await aptCol("approvals").doc(id).delete();
     });
 }
@@ -453,7 +453,7 @@ function restoreApprovalForm(doc) {
 
 function editRejectedApproval(id) {
     const doc = state.approvalsData.find(a => a.id === id);
-    if(!doc || !doc.rawData) return uiAlert('구버전 결재 문서는 수정 데이터를 지원하지 않습니다. 삭제 후 새로 작성해 주십시오.');
+    if(!doc || !doc.rawData) return uiAlert('옛 방식으로 저장된 문서라 고칠 수 없어요. 새로 작성해 주세요.');
 
     // 최종 승인된 문서인지 확인
     const isApproved = doc.vpStatus === '승인' && doc.presStatus === '승인';
@@ -461,7 +461,7 @@ function editRejectedApproval(id) {
     // 2-30: 공고문은 승인본을 제자리에서 고치는 길이 없다 — 내용을 불러와 고쳐서 다시 올린다(원래 문서는 그대로 둔다).
     //   editingApprovedDocId 를 세우지 않는다(§4.10 — 세우면 다른 작성 폼이 그 승인 문서를 덮어쓸 수 있다).
     if (isApproved && doc.rawData.type === 'notice') {
-        uiConfirm('승인된 공고문입니다. 내용을 불러와 고쳐서 다시 올릴까요?<br><span class="modal-note">승인된 원래 문서는 그대로 남습니다.</span>', () => {
+        uiConfirm({ ok: '불러오기', msg: '공고문을 불러와 고칠까요?<br><span class="modal-note">고친 뒤 다시 올려요. 승인된 원래 문서는 그대로 남아요.</span>' }, () => {
             restoreApprovalForm(doc);
             document.getElementById('approvalViewArea').style.display = 'none';
         });
@@ -470,7 +470,7 @@ function editRejectedApproval(id) {
 
     if(isApproved) {
         // 최종 승인된 문서: 재결재 없이 수정만
-        uiConfirm('승인된 문서를 고칠까요?<br><span class="modal-note">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>', async () => {
+        uiConfirm({ ok: '고치기', msg: '승인된 문서를 고칠까요?<br><span class="modal-note">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>' }, async () => {
             showLoading('데이터 불러오는 중...');
             try {
                 // 수정할 문서 ID 저장
@@ -486,7 +486,7 @@ function editRejectedApproval(id) {
         // 기존 로직: 반려/임시저장 문서 수정
         // ★원본은 여기서 지우지 않는다 (2026-10-14 QA U04 — 불러오는 순간 지워서, 고치다 그만두면 서버 판이 없었다).
         //   새로 저장·결재 올리기가 성공한 뒤 finishDraftReplace 가 지운다. 반려 문서의 '이전 판'도 그때 남긴다(2-30).
-        uiConfirm('이 문서를 작성 폼으로 불러올까요?<br><span class="modal-note">다시 저장하거나 결재를 올리면 이 문서가 새 문서로 바뀝니다. 그 전까지는 결재함에 그대로 남습니다.</span>', () => {
+        uiConfirm({ ok: '불러오기', msg: '문서를 불러와 고칠까요?<br><span class="modal-note">다시 올리기 전까지 결재함에 그대로 남아요.</span>' }, () => {
             try {
                 restoreApprovalForm(doc);
                 // §4.10 — 승인본을 고치다 그만둔 편집 상태가 남아 있으면, 이 문서를 올릴 때 그 승인본을 덮어쓴다
@@ -503,13 +503,13 @@ function editRejectedApproval(id) {
 }
 
 function updateApprovalStatus(id, actionType) {
-    const msg = actionType === '승인' ? '이 문서를 승인하시겠습니까?'
-              : actionType === '반려' ? '이 문서를 반려하시겠습니까?'
-              : actionType === '대기' ? '이 문서를 결재 올리시겠습니까?'
+    const msg = actionType === '승인' ? '문서를 승인할까요?'
+              : actionType === '반려' ? '문서를 반려할까요?'
+              : actionType === '대기' ? '결재를 올릴까요?'
               // M2: 상신 취소 = 삭제가 아니라 임시 저장함으로 복귀 (버튼 라벨이 약속하는 동작)
-              : actionType === '임시저장' ? '결재 올린 것을 취소하고 임시 저장함으로 되돌릴까요?<br><span class="modal-note">문서는 삭제되지 않으며, 이미 진행된 결재 표시는 초기화됩니다.</span>'
-              : `이 문서를 [${actionType}] 처리하시겠습니까?`;
-    uiConfirm(msg, async () => {
+              : actionType === '임시저장' ? '결재를 취소할까요?<br><span class="modal-note">임시 저장함으로 돌아갑니다.</span>'
+              : `[${actionType}] 처리할까요?`;
+    uiConfirm({ msg, ok: { 승인: '승인', 반려: '반려', 대기: '결재 올리기', 임시저장: '결재 취소' }[actionType] || '확인' }, async () => {
         showLoading('처리 중...');
         try {
             const docRef = aptCol("approvals").doc(id);
@@ -547,7 +547,7 @@ function updateApprovalStatus(id, actionType) {
                 transaction.update(docRef, updateObj);
             });
             
-            uiAlert(actionType === '임시저장' ? '결재 올린 것을 취소했습니다. 임시 저장함에 있습니다.' : '결재가 정상 처리되었습니다.');
+            uiToast({ 승인: '승인했어요.', 반려: '반려했어요.', 대기: '결재를 올렸어요.', 임시저장: '결재를 취소했어요. 임시 저장함에 있어요.' }[actionType] || '처리했어요.', 'success');
             document.getElementById('approvalViewArea').style.display = 'none';
             // 본사 관제뷰 캐시 갱신 — officer(role:'officer')가 승인/반려한 경우는 규칙상 쓰기 권한이 없어
             // permission-denied로 조용히 실패한다(무중단 원칙). 다음에 소장이 뭐라도 저장할 때 다시 맞춰진다.

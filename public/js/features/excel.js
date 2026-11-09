@@ -27,7 +27,7 @@ async function downloadExcel() {
     const month = document.getElementById('searchMonth').value;
     const sortedLogs = state.logsData.filter(l => l.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date));
     
-    if(sortedLogs.length === 0) { uiAlert('해당 월에 저장된 일지가 없습니다.'); return; }
+    if(sortedLogs.length === 0) { uiAlert('그달에 저장된 일지가 없어요.'); return; }
     
     showLoading('엑셀 파일 생성 중...');
 

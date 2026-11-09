@@ -79,7 +79,7 @@ async function loadWorklogsToReport() {
             ta.dispatchEvent(new Event('input', { bubbles: true })); // 라이브 프리뷰 갱신
             uiAlert(`${prevMonthNum}월 일지 ${logs.length}건을 불러왔습니다. [AI 다듬기]로 정리하세요.`);
         };
-        if (ta.value.trim()) uiConfirm('전월 업무보고에 이미 내용이 있습니다. 덮어쓸까요?', put);
+        if (ta.value.trim()) uiConfirm({ ok: '덮어쓰기', msg: '전월 업무보고를 덮어쓸까요?<br><span class="modal-note">지금 적힌 내용은 지워져요.</span>' }, put);
         else put();
     } catch (e) { uiAlert('일지를 불러오지 못했습니다: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
@@ -120,7 +120,7 @@ async function loadPrevAccCarry() {
             if (el && !el.value && pick.rawData[id]) el.value = pick.rawData[id];
         });
         calcAcc();
-        uiAlert(`${prevMonthNum}월 누적액을 이월했습니다. 당월 발생액만 채우면 됩니다.`);
+        uiAlert(`${prevMonthNum}월 누적액을 이월했어요.`);
     } catch (e) { uiAlert('이월하지 못했습니다: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
 
@@ -467,10 +467,10 @@ function submitMeeting(action) {
     const date = document.getElementById('meetDate').value || getTodayStr();
     // 고치는 중이면 무엇을 바꾸는지 밝힌다(10-19 — '공유하시겠습니까?'만 보고 저장해 옛 회의록이 덮였다)
     const msg = state.editingMeetId
-        ? html`${editingMeetName()}을 지금 내용으로 바꿉니다.<br>${action === '임시저장' ? '임시저장할까요?' : '저장해서 관리단과 공유할까요?'}`
-        : action === '임시저장' ? '문서를 임시저장하시겠습니까?' : '문서를 최종 저장하여 관리단과 공유하시겠습니까?';
+        ? html`${editingMeetName()}을 지금 내용으로 바꿀까요?<br><span class="modal-note">${action === '임시저장' ? '임시 저장만 하고 공유는 안 해요.' : '바꾼 내용이 관리단과 공유돼요.'}</span>`
+        : action === '임시저장' ? '회의록을 임시 저장할까요?' : '회의록을 관리단과 공유할까요?';
 
-    uiConfirm(msg, async () => {
+    uiConfirm({ msg, ok: state.editingMeetId ? '바꾸기' : action === '임시저장' ? '임시 저장' : '공유' }, async () => {
         showLoading('사진 업로드 중...');
         try {
             // 사진을 Storage에 업로드
@@ -594,7 +594,7 @@ function loadMeetings() {
 }
 
 function publishMeetingDraft(id) {
-    uiConfirm('임시저장된 회의록을 최종 저장하여 관리단과 공유하시겠습니까?', async () => {
+    uiConfirm({ ok: '공유', msg: '회의록을 관리단과 공유할까요?' }, async () => {
         showLoading('공유 중...');
         try {
             await aptCol("meetings").doc(id).update({
@@ -608,7 +608,7 @@ function publishMeetingDraft(id) {
 }
 
 function deleteMeeting(id) {
-    uiConfirm('해당 회의록을 삭제하시겠습니까?', async () => {
+    uiConfirm({ ok: '삭제', msg: '회의록을 삭제할까요?' }, async () => {
         showLoading('삭제 중...');
         try {
             await aptCol("meetings").doc(id).delete();
@@ -619,9 +619,9 @@ function deleteMeeting(id) {
 
 function editMeeting(id) {
     const doc = state.meetingsData.find(a => a.id === id);
-    if(!doc || !doc.rawData) return uiAlert('구버전 문서는 수정 데이터를 지원하지 않습니다.');
+    if(!doc || !doc.rawData) return uiAlert('옛 방식으로 저장된 문서라 고칠 수 없어요.');
 
-    uiConfirm('작성 폼으로 데이터를 불러오시겠습니까?', () => {
+    uiConfirm({ ok: '불러오기', msg: '회의록을 불러와 고칠까요?' }, () => {
         state.editingMeetId = id;
         setMeetSaveLabel(doc.status === '최종저장'); // 공유된 문서 수정이면 '수정 저장'
         setMeetType(doc.rawData.meetType || 'regular');
@@ -695,7 +695,7 @@ async function aiRefineMeet(targetId) {
 
 // 회의록 작성 폼 전체 초기화
 function resetMeetForm() {
-    uiConfirm('작성 중인 회의록을 지울까요?<br><span class="modal-note">결재함의 임시 저장 문서는 그대로 남습니다.</span>', () => {
+    uiConfirm({ ok: '지우기', msg: '작성 중인 회의록을 지울까요?<br><span class="modal-note">임시 저장한 문서는 그대로 남아요.</span>' }, () => {
         clearMeetForm();
         uiAlert('초기화되었습니다.');
     });
@@ -707,7 +707,7 @@ function resetMeetForm() {
 //   open = main.js 의 탭 이동(진입 훅까지 타야 미리보기가 그려진다)
 function newMeeting(open) {
     if (!state.editingMeetId) return open();
-    uiConfirm(html`${editingMeetName()}을 고치던 중입니다.<br>고치기를 그만두고 새 회의록을 쓸까요?<br><span class="modal-note">고치던 내용은 저장되지 않고, 원래 회의록은 그대로 남습니다.</span>`, () => { clearMeetForm(); open(); });
+    uiConfirm({ ok: '새로 쓰기', msg: html`${editingMeetName()}을 그만 고치고 새로 쓸까요?<br><span class="modal-note">고치던 내용은 저장되지 않아요. 원래 회의록은 그대로예요.</span>` }, () => { clearMeetForm(); open(); });
 }
 
 // 고치는 회의록 이름 — "7월 15일 회의록 '급수펌프 점검의 건'"(확인창에서 무엇을 바꾸는지 밝힌다)

@@ -160,7 +160,7 @@ async function saveWorkLog() {
                     content = serverContent + content.slice(loaded.length);
                     document.getElementById('logContent').value = content;
                 } else {
-                    uiConfirm('"오늘 적기"에서 이 날짜 일지가 바뀌었어요. 최신 내용을 다시 불러올게요.<br><span class="modal-note">쓰시던 부분은 불러온 내용 뒤에 다시 붙여 주세요.</span>', () => { checkExistingLog(); });
+                    uiConfirm({ ok: '불러오기', msg: '"오늘 적기"에서 이 날짜 일지가 바뀌었어요. 다시 불러올까요?<br><span class="modal-note">쓰던 부분은 불러온 뒤에 다시 붙여 주세요.</span>' }, () => { checkExistingLog(); });
                     return;
                 }
             }
@@ -342,7 +342,7 @@ async function todayComplaintsLinkedTo(doc) {
 function askDeleteLinkedComplaints(items) {
     const lines = items.slice(0, 3).map((c) => html`<br>· ${String(c.text).split('\n')[0].slice(0, 40)}`);
     const more = items.length > 3 ? html`<br>· 외 ${items.length - 3}건` : '';
-    uiConfirm(html`업무일지를 지웠어요.<br>이 일지와 <b>같이 적은 민원 ${items.length}건</b>도 같이 지울까요?${lines}${more}<br><span class="modal-note">민원은 따로 보관돼서 업무일지만 지우면 그대로 남아요.<br>두시면 민원 목록에서 계속 보입니다.</span>`, async () => {
+    uiConfirm({ ok: '민원도 지우기', msg: html`같이 적은 민원 <b>${items.length}건</b>도 지울까요?${lines}${more}<br><span class="modal-note">업무일지는 지웠어요. 민원은 두면 민원 목록에 그대로 남아요.</span>` }, async () => {
         showLoading('민원 지우는 중...');
         try {
             let slow = false;
@@ -366,7 +366,7 @@ function askDeleteLinkedComplaints(items) {
 }
 
 function deleteLogEntry(id) {
-    uiConfirm(`해당 업무 기록을 완전히 삭제하시겠습니까?`, async () => {
+    uiConfirm({ ok: '삭제', msg: '업무 기록을 삭제할까요?' }, async () => {
         showLoading('삭제 중...');
         try {
             // 지우기 전 내용을 이력에 남긴다 (목록에 이미 있는 데이터라 추가 읽기 없음)

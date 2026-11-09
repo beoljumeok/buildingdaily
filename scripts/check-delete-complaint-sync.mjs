@@ -226,7 +226,7 @@ const BASE = {
         let saved = 0;
         await runWith(SAVE, 'saveTodayDraft', {
             ...BASE, state, diffFromToday: () => 0,
-            uiConfirm: (msg, cb) => { asked.push(msg); if (답) cb(); },
+            uiConfirm: (msg, cb) => { asked.push(msg && typeof msg === 'object' && 'msg' in msg ? String(msg.msg) : String(msg)); if (답) cb(); },
             doSaveCore: async () => { saved += 1; },
         })();
         assert.equal(asked.length, 1, `③-a 중복 초안인데 확인창이 ${asked.length}번 떴다 — 한 번이어야 한다`);
@@ -243,7 +243,7 @@ const BASE = {
         const asked = []; let saved = 0;
         await runWith(SAVE, 'saveTodayDraft', {
             ...BASE, state, diffFromToday: () => 0,
-            uiConfirm: (msg, cb) => { asked.push(msg); cb(); }, doSaveCore: async () => { saved += 1; },
+            uiConfirm: (m, cb) => { asked.push((m && typeof m === 'object' && 'msg' in m ? String(m.msg) : String(m))); cb(); }, doSaveCore: async () => { saved += 1; },
         })();
         assert.equal(asked.length, 0, "③-a' 중복이 아닌데 확인창이 떴다");
         assert.equal(saved, 1, "③-a' 평범한 저장이 안 됐다");
@@ -260,7 +260,7 @@ const BASE = {
                 await new Promise((r) => setTimeout(r, 20));
                 ds.forEach((d) => { if (d.kind === '민원') d.dup = true; });
             },
-            uiConfirm: (msg, cb) => { asked.push(msg); cb(); }, doSaveCore: async () => { saved += 1; },
+            uiConfirm: (m, cb) => { asked.push((m && typeof m === 'object' && 'msg' in m ? String(m.msg) : String(m))); cb(); }, doSaveCore: async () => { saved += 1; },
         })();
         assert.equal(asked.length, 1,
             '③-b 저장 직전 확인 조회를 안 기다린다 — 적자마자 저장하면 표시가 없는 채로 지나간다');
@@ -304,7 +304,7 @@ const BASE = {
         let saved = 0; const asked = [];
         await runWith(SAVE, 'saveTodayDraft', {
             ...BASE, state, diffFromToday: () => 0,
-            uiConfirm: (m, cb) => { asked.push(m); cb(); }, doSaveCore: async () => { saved += 1; },
+            uiConfirm: (m, cb) => { asked.push((m && typeof m === 'object' && 'msg' in m ? String(m.msg) : String(m))); cb(); }, doSaveCore: async () => { saved += 1; },
         })();
         assert.equal(asked.length, 0, '③-d 일지 초안에 민원 중복 확인창이 떴다');
         assert.equal(saved, 1, '③-d 일지 초안이 저장되지 않았다');
@@ -316,7 +316,7 @@ const BASE = {
         const asked = []; let saved = 0;
         await runWith(SAVE, 'saveTodayDraft', {
             ...BASE, state, diffFromToday: () => -9,
-            uiConfirm: (m, cb) => { asked.push(m); cb(); }, doSaveCore: async () => { saved += 1; },
+            uiConfirm: (m, cb) => { asked.push((m && typeof m === 'object' && 'msg' in m ? String(m.msg) : String(m))); cb(); }, doSaveCore: async () => { saved += 1; },
         })();
         assert.equal(asked.length, 2,
             `③-e 중복 확인과 사흘-과거 확인이 둘 다 떠야 한다 (실제 ${asked.length}번) — 하나를 다른 하나가 삼켰다`);

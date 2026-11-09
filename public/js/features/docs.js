@@ -82,7 +82,7 @@ function addDocTableRow(name, amt, note, highlight) {
 async function readDocQuote() {
     const photos = (state.currentDocPhotos || []).filter(p => typeof p === 'string' && p.startsWith('data:image/'));
     if (!photos.length) {
-        uiAlert('먼저 견적서 사진을 붙여 주세요.<br><span class="modal-note">아래 증빙 자료 첨부에서 사진을 고르시면 됩니다.</span>');
+        uiAlert('먼저 아래 첨부에 견적서 사진을 넣어 주세요.');
         return;
     }
     const btn = document.getElementById('docReadQuoteBtn');
@@ -106,7 +106,7 @@ async function readDocQuote() {
         if (btn) btn.disabled = false;
     }
     if (added) uiToast(`${added}장에서 읽어 표에 채웠어요. 금액을 확인해 주세요.`);
-    else uiAlert('사진에서 업체명·금액을 찾지 못했어요.<br><span class="modal-note">글자가 잘 보이게 다시 찍어 주시면 됩니다.</span>');
+    else uiAlert('사진에서 업체명·금액을 찾지 못했어요.<br><span class="modal-note">글자가 잘 보이게 다시 찍어 주세요.</span>');
     if (added && failed) uiToast(`${failed}장은 읽지 못했어요.`, 'info');
 }
 
@@ -596,9 +596,9 @@ function submitDoc(action, areaId, titleId) {
     
     const title = document.getElementById(titleId).value || "제목 없음";
     const date = getTodayStr();
-    const msg = action === '임시저장' ? '작성 중인 기안을 임시저장하시겠습니까?' : '관리단 결재함으로 올리시겠습니까?';
+    const msg = action === '임시저장' ? '기안을 임시 저장할까요?' : '결재를 올릴까요?';
 
-    uiConfirm(msg, async () => {
+    uiConfirm({ msg, ok: action === '임시저장' ? '임시 저장' : '결재 올리기' }, async () => {
         showLoading('사진 업로드 중...');
         try {
             // 첨부 사진·본문 사진을 각자 Storage 에 올리고 HTML 안의 Base64 를 주소로 바꾼다
@@ -646,7 +646,7 @@ async function updateApprovedDoc() {
 
     const title = document.getElementById('docTitle').value || "제목 없음";
 
-    uiConfirm('결재는 그대로 두고 저장할까요?<br><span class="modal-note">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>', async () => {
+    uiConfirm({ ok: '저장', msg: '결재는 그대로 두고 저장할까요?<br><span class="modal-note">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>' }, async () => {
         showLoading('사진 업로드 중...');
         try {
             // 신규 Base64 → URL (Firestore 1MB 한도 초과 방지) — 첨부·본문 사진 각자
@@ -679,7 +679,7 @@ async function updateApprovedDoc() {
             logApprovalChange(id, snap.before, { title, rawData }, 'edit-approved', snap.revId);
 
             restoreDocumentBlocks(rawData.docBodyBlocks);
-            uiAlert('문서가 성공적으로 업데이트되었습니다.');
+            uiAlert('문서를 고쳤어요.');
 
             // 초기화
             window.editingApprovedDocId = null;
@@ -696,7 +696,7 @@ async function updateApprovedDoc() {
 
 // 작성 폼 전체 초기화 (사용자 명시 클릭 시에만)
 function resetDocForm() {
-    uiConfirm('작성 중인 기안을 지울까요?<br><span class="modal-note">결재함의 임시 저장 문서는 그대로 남습니다.</span>', () => {
+    uiConfirm({ ok: '지우기', msg: '작성 중인 기안을 지울까요?<br><span class="modal-note">임시 저장한 문서는 그대로 남아요.</span>' }, () => {
         // 기본 입력 필드
         const todayStr = getTodayStr();
         document.getElementById('docDraftDate').value   = todayStr;

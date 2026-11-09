@@ -207,7 +207,7 @@ async function updateApprovedExp() {
     const expNote = document.getElementById('expNote').value;
     const previewHtml = document.getElementById('expPreviewArea').innerHTML;
 
-    uiConfirm('결재는 그대로 두고 저장할까요?<br><span class="modal-note">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>', async () => {
+    uiConfirm({ ok: '저장', msg: '결재는 그대로 두고 저장할까요?<br><span class="modal-note">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>' }, async () => {
         showLoading('사진 업로드 중...');
         try {
             const expPhotoUrls = await uploadPhotosToStorage(state.currentExpPhotos, 'approvals/expense');
@@ -229,7 +229,7 @@ async function updateApprovedExp() {
             await aptCol("approvals").doc(id).update({ ...next, ...editedMark(snap.revId) });
             logApprovalChange(id, snap.before, { title: next.title, rawData }, 'edit-approved', snap.revId);
 
-            uiAlert('지출품의서가 성공적으로 업데이트되었습니다.');
+            uiAlert('지출품의서를 고쳤어요.');
 
             window.editingApprovedDocId = null;
             document.getElementById('updateApprovedExpBtn').style.display = 'none';
@@ -260,9 +260,9 @@ function submitExpDoc(status) {
     const orig = replacing && (state.approvalsData || []).find(a => a.id === window.editingApprovedDocId);
     const origName = orig ? `'${String(orig.title || '').replace(/^\[지출품의\]\s*/, '')}' ` : '';
     const msg = replacing
-        ? html`승인된 ${origName}지출품의서를 지금 내용으로 바꾸고 결재를 다시 받습니다.<br><span class="modal-note">바꾸기 전 내용은 '이전&nbsp;판'으로 남습니다.<br>새 지출품의서로 올리려면 취소한 뒤 [초기화]를 눌러 주세요.</span>`
-        : status === '임시저장' ? '지출품의서를 임시저장하시겠습니까?' : '관리단 결재함으로 올리시겠습니까?';
-    uiConfirm(msg, () => doSubmitExpDoc(status));
+        ? html`승인된 ${origName}지출품의서를 지금 내용으로 바꿀까요?<br><span class="modal-note">결재를 다시 받아요. 바꾸기 전 내용은 '이전&nbsp;판'으로 남아요.</span>`
+        : status === '임시저장' ? '지출품의서를 임시 저장할까요?' : '결재를 올릴까요?';
+    uiConfirm({ msg, ok: replacing ? '바꾸기' : status === '임시저장' ? '임시 저장' : '결재 올리기' }, () => doSubmitExpDoc(status));
 }
 
 async function doSubmitExpDoc(status) {
@@ -372,7 +372,7 @@ function defaultExpDate() {
 
 // 지출품의 작성 폼 전체 초기화 (13b — 탭 줄 초기화 버튼)
 function resetExpForm() {
-    uiConfirm('작성 중인 지출품의 내용을 초기화하시겠습니까?', () => {
+    uiConfirm({ ok: '지우기', msg: '작성 중인 지출품의서를 지울까요?' }, () => {
         document.getElementById('expDate').value = getTodayStr();   // 품의일은 대개 쓰는 날 — 비워 두면 '품의 일자를 입력해주세요'에 막혔다(10-19)
         document.getElementById('expTitle').value = '';
         document.getElementById('expNote').value = '';

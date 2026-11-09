@@ -124,16 +124,16 @@ async function run(browser, mut) {
     });
     const o = R.one;
     const checks = [
-        ['①고치던 중 [새 회의록 쓰기]는 묻는다', /7월 15일 회의록/.test(o.askNew || '') && /그만두고 새 회의록/.test(o.askNew || ''), o.askNew],
+        ['①고치던 중 [새 회의록 쓰기]는 묻는다', /7월 15일 회의록/.test(o.askNew || '') && /그만 고치고 새로 쓸까요/.test(o.askNew || ''), o.askNew],
         ['①확인하면 폼을 비운다', !o.afterNew.editing && o.afterNew.agenda === '' && o.afterNew.btn.startsWith('최종 저장') && o.afterNew.tab5, o.afterNew],
         ['①10월 저장은 새 문서 — 7월 회의록 그대로', o.julTitle === '급수펌프 점검의 건' && o.julDate === '2026-07-15' && o.count === 2, { julTitle: o.julTitle, julDate: o.julDate, titles: o.newTitles }],
         ['②고치던 게 없으면 묻지 않고 쓰던 초안 유지', !R.keepDraft.asked && R.keepDraft.agenda === '쓰던 새 안건' && R.keepDraft.tab5, R.keepDraft],
         ['②취소하면 고치던 상태 그대로', R.cancelKeep.editing === 'jul' && !R.cancelKeep.tab5, R.cancelKeep],
-        ['③고치는 중 저장 확인창이 대상을 밝힌다', /7월 15일 회의록/.test(R.editSave.text || '') && /지금 내용으로 바꿉니다/.test(R.editSave.text || ''), R.editSave.text],
+        ['③고치는 중 저장 확인창이 대상을 밝힌다', /7월 15일 회의록/.test(R.editSave.text || '') && /지금 내용으로 바꿀까요/.test(R.editSave.text || ''), R.editSave.text],
         ['③제목은 글자로만(이스케이프)', !R.editSave.img && !R.editSave.xss && /<img/.test(R.editSave.text || ''), R.editSave],
-        ['③새 문서 저장 확인창은 그대로', /최종 저장하여 관리단과 공유/.test(o.plainSaveMsg || ''), o.plainSaveMsg],
-        ['④지출 승인본 바꾸기는 대상을 밝힌다', /승인된 '복도등 LED 교체' 지출품의서를 지금 내용으로 바꾸고 결재를 다시/.test(R.expReplace || ''), R.expReplace],
-        ['④새 지출 올리기 확인창은 그대로', R.expNew === '관리단 결재함으로 올리시겠습니까?', R.expNew],
+        ['③새 문서 저장 확인창은 그대로', /회의록을 관리단과 공유할까요/.test(o.plainSaveMsg || ''), o.plainSaveMsg],
+        ['④지출 승인본 바꾸기는 대상을 밝힌다', /승인된 '복도등 LED 교체' 지출품의서를 지금 내용으로 바꿀까요/.test(R.expReplace || ''), R.expReplace],
+        ['④새 지출 올리기 확인창은 그대로', R.expNew === '결재를 올릴까요?', R.expNew],
         ['⑤승인본 수정 — 확인창은 짧게 한 번, 두 번째 창 없음', /승인된 문서를 고칠까요/.test(R.exp5.confirm || '') && !R.exp5.second && !R.doc5.second, { exp: R.exp5, doc: R.doc5.second }],
         ['⑤지출 — 안내 한 줄 · 파랑 "결재 다시 받기" · 초록 "결재 그대로 두고 저장"', R.exp5.note && R.exp5.blue === '결재 다시 받기' && R.exp5.green === '결재 그대로 두고 저장', R.exp5],
         ['⑤기안 — 파랑은 "새 문서로 결재 올리기"(승인본 그대로)', R.doc5.note && R.doc5.blue === '새 문서로 결재 올리기' && R.doc5.green === '결재 그대로 두고 저장', R.doc5],

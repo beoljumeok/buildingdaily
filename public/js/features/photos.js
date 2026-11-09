@@ -157,7 +157,7 @@ async function addPhotos(input, type) {
     // 용량 체크
     const totalSize = getTotalPhotoSize(targetArray);
     if (totalSize > 700) {
-        uiAlert(`첨부 사진 용량이 ${totalSize}KB입니다.\n저장 시 오류가 발생할 수 있으니 사진을 줄여주세요.`);
+        uiAlert(`사진 용량이 커서(${totalSize}KB) 저장이 안 될 수 있어요. 사진을 줄여 주세요.`);
     }
     
     renderPhotos(type);

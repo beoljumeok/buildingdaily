@@ -169,7 +169,7 @@ export function askDisputeExample(el) {
 
 export function newDisputeChat() {
     if (!state.disputeMsgs.length) return;
-    uiConfirm('지금 대화를 지우고 새로 시작할까요?', () => {
+    uiConfirm({ ok: '새 상담', msg: '새 상담을 시작할까요?<br><span class="modal-note">지금 대화는 지워져요.</span>' }, () => {
         state.disputeMsgs = [];
         render();
     });

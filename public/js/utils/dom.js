@@ -130,14 +130,20 @@ function uiAlert(msg) {
     confirmBtn.onclick = closeModal;
     document.getElementById('uiModal').style.display = 'flex';
 }
+// 확인 버튼에 동작 이름을 쓰려면 uiConfirm({ msg, ok: '삭제' }, cb). 안 넘기면 '확인' — 매번 되돌려
+//   다음 창에 남지 않는다(§4.3). ★'결재 취소' 창에 [취소][확인]이면 어느 쪽이 취소인지 헷갈린다(11-09 사용자 지적).
+//   객체로 받는 이유: 콜백이 길어 호출 끝에 인자를 붙이기보다 문구 자리에서 같이 고치는 편이 안전하다.
+//   html`` 결과도 객체(__html)라서 'ok' 키로만 가른다.
 function uiConfirm(msg, callback) {
+    let okLabel = '확인';
+    if (msg && typeof msg === 'object' && 'ok' in msg) ({ msg, ok: okLabel } = msg);
     setModalMsg(msg);
     const cancelBtn = document.getElementById('modalCancel');
     const confirmBtn = document.getElementById('modalConfirm');
     cancelBtn.style.display = 'block';
     cancelBtn.textContent = '취소';
     cancelBtn.onclick = closeModal;
-    confirmBtn.textContent = '확인';
+    confirmBtn.textContent = okLabel;
     confirmBtn.onclick = () => { closeModal(); callback(); };
     document.getElementById('uiModal').style.display = 'flex';
 }

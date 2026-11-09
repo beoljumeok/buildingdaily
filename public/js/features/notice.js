@@ -355,12 +355,12 @@ export function pickNoticePreset(el) {
         fillFields({ title: p.title, target: p.target || '', place: '', what: p.what, asks: p.asks, agenda: [], contact: val('noticeContact') }, { keepDates: true });
         renderNoticePreview();
     };
-    if (hasContent()) uiConfirm(`지금 쓴 내용을 '${escHtml(p.label)}' 문구로 바꿀까요?<br><span class="modal-note">날짜·시간은 그대로 둡니다.</span>`, apply);
+    if (hasContent()) uiConfirm({ ok: '바꾸기', msg: `지금 쓴 내용을 '${escHtml(p.label)}' 문구로 바꿀까요?<br><span class="modal-note">날짜·시간은 그대로예요.</span>` }, apply);
     else apply();
 }
 
 export function resetNoticeForm() {
-    uiConfirm('작성 중인 공고문을 지울까요?', () => {
+    uiConfirm({ ok: '지우기', msg: '작성 중인 공고문을 지울까요?' }, () => {
         fillFields({}, { keepDates: false });
         restoreDocumentBlocks([], 'noticeBodyEditor');
         const pd = $('noticePostDate'); if (pd) pd.value = getTodayStr();
@@ -384,7 +384,7 @@ function confirmDeadline(f, go) {
     if (f.sk !== 'meeting') return go();
     const n = daysBefore(f.postDate, f.date);
     if (n !== null && n < MEETING_NOTICE_DAYS) {
-        return uiConfirm(`집회 ${n}일 전 게시입니다 — 1주일 전 기준보다 짧습니다.<br><span class="modal-note">관리규약에서 기간을 달리 정했다면 그대로 진행하세요.</span>`, go);
+        return uiConfirm({ ok: '그대로 진행', msg: `집회 ${n}일 전 게시예요. 그대로 진행할까요?<br><span class="modal-note">1주일 전 기준보다 짧아요. 관리규약에 따로 정했다면 괜찮아요.</span>` }, go);
     }
     return go();
 }
@@ -414,7 +414,7 @@ export function submitNotice() {
     const f = readNotice();
     const err = validate(f);
     if (err) return uiAlert(err);
-    confirmDeadline(f, () => uiConfirm('관리단 결재함으로 올리시겠습니까?', async () => {
+    confirmDeadline(f, () => uiConfirm({ ok: '결재 올리기', msg: '결재를 올릴까요?' }, async () => {
         showLoading('결재 올리는 중...');
         try {
             renderNoticePreview();
@@ -474,7 +474,7 @@ export function useNotice(el) {
         renderNoticePreview();
         uiToast('불러왔어요. 날짜와 시간은 새로 골라 주세요.');
     };
-    if (hasContent()) uiConfirm('지금 쓴 내용을 지우고 이 공고를 불러올까요?', go); else go();
+    if (hasContent()) uiConfirm({ ok: '불러오기', msg: '이 공고를 불러올까요?<br><span class="modal-note">지금 쓴 내용은 지워져요.</span>' }, go); else go();
 }
 
 // 결재함 → 반려·승인된 공고를 다시 쓸 때(approvals.js restoreApprovalForm)
@@ -528,7 +528,7 @@ export async function setNoticeLogo(input) {
     } finally { hideLoading(); }
 }
 export function removeNoticeLogo() {
-    uiConfirm('공고문에서 회사 로고를 뺄까요?<br><span class="modal-note">이 현장의 다음 공고문부터 로고 없이 나갑니다.</span>', async () => {
+    uiConfirm({ ok: '빼기', msg: '회사 로고를 뺄까요?<br><span class="modal-note">다음 공고문부터 로고 없이 나가요.</span>' }, async () => {
         try {
             await aptCol('settings').doc('notice').set({ logoUrl: '', updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
             state.noticeLogo = '';

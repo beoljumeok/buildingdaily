@@ -534,11 +534,10 @@ export async function blockEdit(el) {
         else if (op === 'remove' && b?.type === 'table') {
             // 표는 통째로 지우기 전에 한 번 묻는다 — 줄을 고르고 오른쪽 위 삭제를 '고른 줄 삭제'로 알고 누르는 일이 잦았다(10-10 사용자 지적).
             //   잘못 누른 그 자리에서 '행 삭제'를 알려 준다. 사진·글은 헷갈릴 일이 없어 묻지 않는다.
-            uiConfirm(`표 ${i + 1} 전체를 지울까요?<br><span style="color:var(--text-sub); font-size:14px;">줄 하나만 지우려면 표 위의 <b>행 삭제</b>를 누르세요.</span>`, () => {
+            uiConfirm({ ok: '표 삭제', msg: `표 ${i + 1} 전체를 지울까요?<br><span class="modal-note">줄 하나만 지우려면 표 위의 <b>행 삭제</b>를 누르세요.</span>` }, () => {
                 const at = list.indexOf(b);
                 if (at >= 0) { list.splice(at, 1); sel = anchor = null; renderEditor(); changed(); }
             });
-            document.getElementById('modalConfirm').textContent = '표 삭제';   // uiConfirm 이 '확인'으로 되돌려 놓으므로 부른 뒤에(§4.3)
             return;
         }
         else if (op === 'remove' && b) { list.splice(i, 1); sel = anchor = null; if (b.type === 'image' && cur === 'docBodyEditor') state.docPhotoFitPending = true; }   // 남은 사진은 다시 키울 수 있다

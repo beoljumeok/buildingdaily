@@ -17,6 +17,17 @@
 .wf-dialog input:not([type=checkbox]),.wf-dialog textarea,.wf-dialog select { box-sizing:border-box; width:100%; margin-top:6px; font-size:16px; }
 .wf-dialog .wf-site { display:flex; align-items:center; gap:8px; font-weight:400; margin:8px 0; }
 .wf-dialog .wf-site input { width:20px; height:20px; margin:0; }
+/* 점검 증빙 창(11-09) — 칸 몇 개짜리 양식이라 900px 은 날짜·메모 칸만 길게 늘였다. 공지·업무지시 창은 그대로 둔다.
+   .wf-ev 는 '불러오는 중'과 본문 둘 다에 있다 — 불러온 뒤에 폭이 줄며 창이 튀지 않게. */
+.wf-dialog:has(.wf-ev) { width:min(560px,calc(100vw - 28px)); }
+.wf-evidence { margin-top:14px; }
+.wf-evidence-hd { font-weight:600; margin-bottom:6px; }
+.wf-evidence-hd .wf-meta { font-weight:400; margin-left:4px; }
+.wf-evidence > .wf-meta { margin:0 0 6px; }
+.wf-dialog input[type=file] { font-size:14px; color:var(--text-sub); }
+.wf-dialog input[type=file]::file-selector-button { min-height:40px; margin-right:10px; padding:0 14px; border:1px solid var(--border); border-radius:var(--ds-radius-input); background:var(--surface); color:var(--text-main); font:inherit; font-size:15px; font-weight:600; cursor:pointer; }
+.wf-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:20px; padding-top:16px; border-top:1px solid var(--border); }
+.wf-dialog .wf-foot .wf-site { margin:0; }
 .wf-cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
 .wf-meta { color:var(--text-sub); font-size:14px; line-height:1.6; }
 .wf-copy { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.7; }

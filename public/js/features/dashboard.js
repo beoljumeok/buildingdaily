@@ -277,7 +277,7 @@ function initDashboardListeners() {
 }
 
 function resolveComplaintFromDash(id) {
-    uiConfirm('이 민원을 완료 처리하시겠습니까?', async () => {
+    uiConfirm({ ok: '완료', msg: '민원을 완료 처리할까요?' }, async () => {
         showLoading('처리 중...');
         try {
             await commitComplaintStatus(id, {     // records 상태도 같은 batch 로 따라간다(2-20)
@@ -356,7 +356,7 @@ async function reopenSafetyCheck(id) {
 }
 
 function deleteSafetyCheck(id) {
-    uiConfirm('해당 점검 일정을 삭제하시겠습니까?', async () => {
+    uiConfirm({ ok: '삭제', msg: '점검 일정을 삭제할까요?' }, async () => {
         showLoading('삭제 중...');
         try {
             await aptCol('legalCheckups').doc(id).delete();
@@ -1037,9 +1037,9 @@ function deleteMaintHistory(id) {
     // 생각하고 지울 수 있어, 되돌아오지 않는다는 것만 확인 문구에서 미리 알린다.
     const target = (state.maintHistoryData || []).find(d => d.id === id);
     const confirmMsg = (target && target.autoFromApproval === true)
-        ? '결재에서 자동으로 만든 항목입니다.<br>지우면 다시 만들어지지 않습니다. 삭제할까요?'
-        : '해당 보수 이력을 삭제하시겠습니까?';
-    uiConfirm(confirmMsg, async () => {
+        ? '보수 이력을 삭제할까요?<br><span class="modal-note">결재에서 자동으로 만든 항목이라, 지우면 다시 만들어지지 않아요.</span>'
+        : '보수 이력을 삭제할까요?';
+    uiConfirm({ msg: confirmMsg, ok: '삭제' }, async () => {
         showLoading('삭제 중...');
         try {
             const maintCol = aptCol('maintHistory');

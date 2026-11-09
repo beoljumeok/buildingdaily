@@ -93,7 +93,7 @@ async function desk(browser) {
         await p.evaluate(async () => (await import('/js/features/calendar.js')).openEventModal('e1'));
         await p.waitForTimeout(150);
         await p.locator('#modalCancel').click(); await p.waitForTimeout(150);
-        r.B6 = await modalOpen() && await p.evaluate(() => document.getElementById('uiModalMsg').textContent.includes('삭제하시겠습니까'));
+        r.B6 = await modalOpen() && await p.evaluate(() => document.getElementById('uiModalMsg').textContent.includes('삭제할까요'));
         await p.evaluate(() => { document.getElementById('uiModal').style.display = 'none'; });
         });
 

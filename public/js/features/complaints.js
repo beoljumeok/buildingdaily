@@ -235,7 +235,7 @@ async function migrateAllLegacyComplaints() {
     const itemCount = state.legacyComplaintsAll.length;
     if (docCount === 0) return uiAlert('이관할 이전 민원이 없습니다.');
 
-    uiConfirm(`옛 업무일지 ${docCount}건에서 민원 ${itemCount}건을 옮길까요?<br><span style="font-size:13px; color:var(--text-sub);">한 줄에 여러 건이 묶여 있으면 각각 나뉩니다.</span>`, async () => {
+    uiConfirm({ ok: '옮기기', msg: `옛 업무일지 ${docCount}건에서 민원 ${itemCount}건을 옮길까요?<br><span class="modal-note">한 줄에 여러 건이 묶여 있으면 각각 나뉘어요.</span>` }, async () => {
         showLoading(`0 / ${docCount} 이관 중...`);
         let success = 0;
         let totalItems = 0;
@@ -346,7 +346,7 @@ async function saveComplaint() {
 
 function editComplaint(id) {
     const c = state.complaintsData.find(x => x.id === id);
-    if (!c) { uiAlert('해당 민원을 찾을 수 없습니다.'); return; }
+    if (!c) { uiAlert('민원을 찾을 수 없어요.'); return; }
     state.editingComplaintId = id;
 
     // 통합 탭(tab2)으로 전환
@@ -399,7 +399,7 @@ function cancelComplaintEdit() {
 }
 
 function deleteComplaint(id) {
-    uiConfirm('해당 민원을 완전히 삭제하시겠습니까?', async () => {
+    uiConfirm({ ok: '삭제', msg: '민원을 삭제할까요?' }, async () => {
         showLoading('삭제 중...');
         try {
             const gone = (state.complaintsData || []).find(x => x.id === id);

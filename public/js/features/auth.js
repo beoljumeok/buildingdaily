@@ -631,7 +631,7 @@ async function enterApp(user) {
 }
 
 function doLogout() {
-    uiConfirm('로그아웃 하시겠습니까?', () => {
+    uiConfirm({ ok: '로그아웃', msg: '로그아웃할까요?' }, () => {
         // signOut 전에 모든 Firestore 리스너 해제
         // → 리스너가 살아있는 상태에서 auth가 만료되면 permission-denied 에러 uiAlert가 잠깐 뜨는 버그 방지
         clearAllSubscriptions();

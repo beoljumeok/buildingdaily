@@ -1297,7 +1297,7 @@ export async function saveTodayDraft() {
     // 어느 한 건이라도 사흘 이상 과거면 확인 (오인식으로 과거 일지가 조용히 바뀌는 사고 방지)
     const oldest = drafts.reduce((a, d) => Math.min(a, diffFromToday(d.date)), 0);
     const saveWithDateGate = () => (oldest < -2
-        ? uiConfirm('사흘 이상 지난 날짜가 포함되어 있어요. 그대로 저장할까요?', () => doSaveCore())
+        ? uiConfirm({ ok: '저장', msg: '사흘 이상 지난 날짜가 있어요. 그대로 저장할까요?' }, () => doSaveCore())
         : doSaveCore());
     // ★막지 않고 묻는다(§4.20). 같은 문장이라도 실제로 별개의 민원일 수 있다("누수 또 났어요") —
     //   증빙 시스템에서는 중복보다 유실이 나쁘다. 판단은 소장이 하고 화면은 사실만 말한다.
@@ -1306,7 +1306,7 @@ export async function saveTodayDraft() {
     const dup = drafts.filter((d) => d.dup && d.kind === '민원');
     if (dup.length) {
         const more = dup.length > 1 ? ` 외 ${dup.length - 1}건` : '';
-        uiConfirm(`같은 내용의 민원이 이미 접수돼 있어요.<br>"${escHtml(lineOf(dup[0]))}"${more}<br>새로 들어온 건이면 그대로 저장할까요?`,
+        uiConfirm({ ok: '저장', msg: `같은 내용의 민원이 이미 접수돼 있어요.<br>"${escHtml(lineOf(dup[0]))}"${more}<br>새로 들어온 건이면 저장할까요?` },
             saveWithDateGate);
         return;
     }
@@ -1394,7 +1394,7 @@ async function applyEdit(a, newText, confirmFirst) {
             renderTodayFeed();
         }
     };
-    if (confirmFirst) uiConfirm(`"${escHtml(a.line)}"<br>↓<br>"${escHtml(newText)}"<br>이렇게 바꿀까요?`, run);
+    if (confirmFirst) uiConfirm({ ok: '바꾸기', msg: `"${escHtml(a.line)}"<br>↓<br>"${escHtml(newText)}"<br>이렇게 바꿀까요?` }, run);
     else run();
 }
 
@@ -1432,7 +1432,7 @@ export function switchSavedKind(el) {
     const a = findAnchor(el.dataset.k);
     if (!a || a.deleted || state.todayBusy) return;
     const to = a.kind === '민원' ? '일지' : '민원';
-    uiConfirm(`"${escHtml(a.line)}"<br>이 기록을 ${to === '민원' ? '민원으로' : '일지로'} 옮길까요?`, async () => {
+    uiConfirm({ ok: '옮기기', msg: `"${escHtml(a.line)}"<br>이 기록을 ${to === '민원' ? '민원으로' : '일지로'} 옮길까요?` }, async () => {
         state.todayBusy = true;
         renderThread();
         try {
@@ -1482,7 +1482,7 @@ export function toggleDraftKind(el) {
 
 function applyDelete(a) {
     // 지울 그 문장을 그대로 보여주고 확인 — 파괴 동작의 유일한 관문
-    uiConfirm(`"${escHtml(a.line)}"<br>이 ${a.kind === '민원' ? '민원을' : '기록을'} 지울까요? 되돌릴 수 없어요.`, async () => {
+    uiConfirm({ ok: '지우기', msg: `"${escHtml(a.line)}"<br>이 ${a.kind === '민원' ? '민원을' : '기록을'} 지울까요? 되돌릴 수 없어요.` }, async () => {
         state.todayBusy = true;
         renderThread();
         try {
@@ -1551,7 +1551,7 @@ export async function toggleComplaintStatus(el) {
 export function keepUnsortedRecord(el) {
     const r = (state.todayUnsorted || []).find(x => x.id === el.dataset.id);
     if (!r || state.todayBusy) return;
-    uiConfirm(`"${escHtml(r.text)}"<br>이 내용을 ${dateKo(r.date)} 일지로 저장할까요?`, async () => {
+    uiConfirm({ ok: '저장', msg: `"${escHtml(r.text)}"<br>이 내용을 ${dateKo(r.date)} 일지로 저장할까요?` }, async () => {
         state.todayBusy = true;
         renderThread();
         try {
@@ -1573,7 +1573,7 @@ export function keepUnsortedRecord(el) {
 export function dropUnsortedRecord(el) {
     const r = (state.todayUnsorted || []).find(x => x.id === el.dataset.id);
     if (!r || state.todayBusy) return;
-    uiConfirm(`"${escHtml(r.text)}"<br>이 내용을 기록으로 남기지 않을까요?`, async () => {
+    uiConfirm({ ok: '넘기기', msg: `"${escHtml(r.text)}"<br>이 내용은 기록하지 않고 넘길까요?` }, async () => {
         if (await discardRecord(r.id, '정리 안 된 기록 — 소장이 버림')) uiToast('목록에서 뺐어요.');
         else uiToast('처리하지 못했어요. 다시 눌러 주세요.', 'error');
         renderTodayFeed();
@@ -1605,7 +1605,7 @@ export function resolveTodayComplaint(el) {
     const title = el.dataset.title || '이 민원';
     if (!id) return;
     // 제목은 사용자 입력이므로 반드시 escape — uiConfirm은 innerHTML로 넣는다(§3.1). <br>은 정적부라 유지
-    uiConfirm(`"${escHtml(title)}"<br>이 민원을 완료 처리할까요?`, async () => {
+    uiConfirm({ ok: '완료', msg: `"${escHtml(title)}"<br>이 민원을 완료 처리할까요?` }, async () => {
         try {
             await commitComplaintStatus(id, {     // records 상태도 같은 batch 로 따라간다(2-20)
                 status: '완료',
@@ -2416,7 +2416,7 @@ async function transcribe(blob, ms) {
         micUi('off');
         const sendAfter = micSendAfter;
         micSendAfter = false;   // 취소하면 그걸로 끝 — 다음 녹음이 엉뚱하게 보내지지 않게
-        uiConfirm('받아 적지 못했어요. 같은 녹음으로 다시 해 볼까요?', () => { micSendAfter = sendAfter; transcribe(blob, ms); });
+        uiConfirm({ ok: '다시 하기', msg: '받아 적지 못했어요. 같은 녹음으로 다시 해 볼까요?' }, () => { micSendAfter = sendAfter; transcribe(blob, ms); });
         return;
     }
     micBusy = false;

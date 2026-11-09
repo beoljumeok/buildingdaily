@@ -115,7 +115,7 @@ async function saveCompare(btn) {
 function deleteCompare() {
     const cur = state.compareCur;
     if (!cur || !cur.id) return;
-    uiConfirm('이 전후 비교를 월별보고서에서 뺄까요? 사진은 그대로 남습니다.', async () => {
+    uiConfirm({ ok: '빼기', msg: '전후 비교를 월별 보고서에서 뺄까요?<br><span class="modal-note">사진은 그대로 남아요.</span>' }, async () => {
         try {
             await withTimeout(aptCol('comparisons').doc(cur.id).delete(), CAP_MS, 'compare: 삭제가 늦어지고 있어요');
             closeCompare();
