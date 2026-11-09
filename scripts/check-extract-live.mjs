@@ -10,7 +10,7 @@
 // 모델은 functions/gemini.js의 기본 핀과 같은 것을 쓴다(클라이언트 기본 = quality 미지정).
 
 import { readFileSync } from 'node:fs';
-import { loadTodayApp } from './lib/today-app.mjs';
+import { loadTodayApp, loadInspection } from './lib/today-app.mjs';
 
 // 제공자 전환 — 같은 프롬프트·같은 케이스·같은 판정으로 모델만 갈아끼운다.
 //   PROVIDER=claude 를 주면 Anthropic 으로 간다. 이사 비용을 숫자로 재기 위한 것이다
@@ -191,17 +191,37 @@ const CASES = [
     { name: '민원 vs 일지 — 소장이 건 통화는 일지',
       text: '213호 소유주랑 세입자한테 미납 관리비 건으로 통화함',
       check: (r) => (r.items.every((x) => x.kind === '일지')) || JSON.stringify(r.items.map((x) => [x.kind, x.summary])) },
+    { name: '★신규: 놓인 곳이 아니라 장치로 — 기계실 유도등은 소방설비',
+      // 2026-11-09 실사용 실패(줄바꿈 없이 이어 친 꼴). '기계실'을 보고 기계설비 이상 "출입문 유도등 미점등"이 찍혔고,
+      // 비고에서 "702호 방향"이 빠졌다. 판정은 앱이 저장할 4칸으로 한다(today.js normalizeInspection 을 거친 뒤).
+      text: '오늘 시설물 점검시 소방 3층, 기계실 출입문 유도등 미점등, 702호 방향 복도미점등 교체했어 공용 전기 사용량 정리하고 게시판 정리, 소방업체, 전기업체 점검 왔다 갔고 직원들 오전에 안전교육했어',
+      // 비고에 '교체'(조치)가 남는지는 판정에 넣지 않고 보여만 준다 — "교체했어"가 셋 다인지 복도등만인지 원문이 애매하다
+      detail: (r) => (INSP.normalizeInspection(r.inspection) || []).map((s) => `${s.facility}:${s.status}${s.note ? ` "${s.note}"` : ''}`).join(' / ') || '설비 없음',
+      check: (r) => {
+          const out = INSP.normalizeInspection(r.inspection) || [];
+          const at = (f) => out.find((s) => s.facility === f) || { status: '미기재', note: '' };
+          const fire = at('소방설비'), mech = at('기계설비'), elec = at('전기설비');
+          const miss = [
+              fire.status === '이상' && /3층/.test(fire.note) || '소방설비 이상에 3층',
+              /기계실/.test(fire.note) || '소방설비 비고에 기계실',
+              mech.status !== '이상' || '기계설비가 이상으로 찍힘',
+              elec.status === '이상' && /702/.test(elec.note) || '전기설비 이상 비고에 702호',
+          ].filter((v) => v !== true);
+          return miss.length === 0 || `빠짐: ${miss.join(' · ')}`;
+      } },
 ];
+const INSP = loadInspection();
 
 let fail = 0;
 for (const c of CASES) {
-    let verdict;
+    let verdict, r = null;
     try {
-        const r = PIPELINE ? await APP[PIPELINE](c.text) : norm(await ask(c.text));
+        r = PIPELINE ? await APP[PIPELINE](c.text) : norm(await ask(c.text));
         verdict = c.check(r);
     } catch (e) { verdict = `호출 실패: ${e.message}`; }
     if (verdict === true) console.log(`  OK   ${c.name}`);
     else { console.log(`  FAIL ${c.name}\n       → ${verdict}`); fail++; }
+    if (c.detail && r) console.log(`       · ${c.detail(r)}`);
     await sleep(1200);   // 분당 요청 제한 회피
 }
 console.log(`\n모델 ${isClaude ? CLAUDE_MODEL : MODEL} · ${CASES.length}케이스 중 ${fail}건 실패`);
