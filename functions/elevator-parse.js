@@ -4,9 +4,12 @@
  * (여기 로직이 틀리면 소장 화면에 엉뚱한 날짜가 뜨거나, 눌러둔 완료가 되살아난다)
  */
 
-/** YYYYMMDD → YYYY-MM-DD. legalCheckups.date 포맷과 diffFromToday(new Date) 파싱에 맞춘다. */
-function ymd(s) {
-  return /^\d{8}$/.test(s || "") ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : "";
+/** YYYYMMDD → YYYY-MM-DD. legalCheckups.date 포맷과 diffFromToday(new Date) 파싱에 맞춘다.
+ *  ★공단은 JSON 에서 applcEnDt 를 **숫자**(20270215)로 준다(2026-11-10 실측). 문자열로 가정하고
+ *    .slice 를 부르면 TypeError 로 함수 전체가 500 이 된다 — 먼저 문자열로 바꾼다. */
+function ymd(v) {
+  const s = String(v ?? "");
+  return /^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : "";
 }
 
 /**

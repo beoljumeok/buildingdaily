@@ -12,6 +12,16 @@ eq(ymd(''), '', '빈 값');
 eq(ymd('2026-12-31'), '', '이미 변환된 값은 거부(이중 변환 방지)');
 eq(ymd('2026123'), '', '자릿수 부족');
 eq(ymd(null), '', 'null');
+eq(ymd(20270215), '2027-02-15', '숫자로 와도 변환(공단 JSON 실제 모양)');
+
+// ★실제 응답 그대로(2026-11-10 getInspctExpV1 실호출, 한빛프라자) — 가짜를 문자열로만 만들면
+//   숫자 날짜에서 죽는 결함을 영영 못 잡는다(운영 가이드 §8-4). 운영에서 500 이 난 뒤에야 알았다.
+const real = readEnvelope({ response: { header: { resultCode: '00' }, body: { items: { item: [
+  { address: '서울특별시 중구 세종대로 110 (예시동)', applcEnDt: 20270215, buldNm: '한빛프라자',
+    companyNm: '(주)한울기전', elvtrAsignNo: 1, elvtrUniqueNo: 9000002, fmYn: 'N' },
+] }, numOfRows: 10, pageNo: 1, totalCount: 1 } } });
+eq(pickExpiry(real.items).date, '2027-02-15', '실제 응답(숫자 날짜) → 만료일');
+eq(pickExpiry(real.items).vendor, '(주)한울기전', '실제 응답 → 유지관리업체');
 
 // ★핵심: 429·키오류가 정상 JSON으로 온다. 이걸 "데이터 없음"으로 읽으면 조용히 유실된다.
 const limit = { OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg: 'LIMITED_NUMBER_OF_SERVICE_REQUESTS_PER_SECOND_EXCEEDS_ERROR' } } };
