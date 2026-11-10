@@ -169,6 +169,39 @@ async function main() {
             assert.equal(a.lastDateWord(s), a.inputOffset(s), `④-4 두 날짜 목록이 어긋났다: "${s}"`);
         }
     }
+    // 앞으로 할 일("내일·모레 …예정")은 앞 조각의 '어제'를 잇지 않는다 — 그 뒤 조각은 여전히 잇는다 (2026-11-09, hard #31)
+    const FUT = ['어제 지하 기계실 급수펌프 점검했고 이상 없었음', '내일 오전에 배관 밸브 교체 예정임', '배수로 낙엽 치웠음'];
+    {
+        const text = FUT.join(' ');
+        const a = app({ split: () => FUT });
+        const r = await a.extractItems(text);
+        assert.deepEqual(final(a, r, text), ['2026-09-09', '2026-09-10', '2026-09-09'],
+            `④-5 '내일 …예정'이 어제 일지로 갔다(또는 뒤 조각의 이어짐이 끊겼다): ${JSON.stringify(final(a, r, text))}`);
+        const S = ['어제 펌프 점검함', '모레 업체 방문 예정'];
+        const b = app({ split: () => S });
+        assert.deepEqual(final(b, await b.extractItems(S.join(' ')), S.join(' ')), ['2026-09-09', '2026-09-10'], "④-5 '모레 …예정'이 어제 일지로 갔다");
+    }
+    // 한 번에 부르는 경로 — 입력에 '모레'가 있으면 inputOffset 이 '어제'로 통째로 못 박지 않는다
+    {
+        const a = app({ split: () => [] });
+        for (const s of ['어제 펌프 점검했고 내일 밸브 교체 예정', '어제 펌프 점검했고 모레 밸브 교체 예정']) {
+            assert.equal(a.inputOffset(s), null, `④-6 "${s}" 를 통째로 어제로 못 박았다`);
+        }
+    }
+
+    // 모델이 '내일'을 지웠으면 앞에 도로 붙인다 — 확실할 때만 (2026-11-10, hard #31·#36)
+    const plan = (summary, extra = {}) => () => ({ op: 'add', items: [{ kind: '일지', summary, location: '', category: '기계설비', dateOffset: 0, dateISO: null, ...extra }] });
+    const draftOf = async (text, extract) => (await app({ split: () => [], extract }).extractDraft(text)).items.map((x) => x.summary);
+    {
+        assert.deepEqual(await draftOf('내일 오전에 배관 밸브 교체 예정임', plan('배관 밸브 교체 예정')), ['내일 오전 배관 밸브 교체 예정'],
+            "④-7 요약에서 빠진 '내일 오전'을 안 붙였다");
+        assert.deepEqual(await draftOf('어제 업체에 연락했더니 내일 온다고 함', plan('업체 방문 예정', { dateOffset: -1 })), ['업체 방문 예정'],
+            "④-7 어제 일지로 가는 항목에 '내일'을 붙였다 — 어제 일지에서 '내일'은 오늘이다");
+        assert.deepEqual(await draftOf('내일 밸브 교체하고 모레 도색 예정', plan('밸브 교체 및 도색 예정')), ['밸브 교체 및 도색 예정'],
+            '④-7 앞날 말이 둘인데 하나를 골라 붙였다');
+        assert.deepEqual(await draftOf('내일 오전에 밸브 교체 예정', plan('내일 오전 밸브 교체 예정')), ['내일 오전 밸브 교체 예정'],
+            "④-7 이미 남아 있는 '내일'을 또 붙였다");
+    }
 
     // ── 머테이션 — 고친 것을 되돌리면 실제로 빨개지는가 ─────────────────────────
     const mut = (from, to, label) => {
@@ -185,7 +218,8 @@ async function main() {
     // M2 조각 실패 폴백을 빼면 ③-5 가 던진다
     {
         const a = app({ split: ok, extract: (t) => { if (t === L[2]) throw new Error('boom'); return defaultExtract(t); } },
-            mut("console.warn('조각별 정리 실패 — 한 번에 처리:', String(e).slice(0, 100));\r\n        return whole;",
+            // ★줄바꿈은 \r?\n — today.js 가 LF 로 체크아웃되면 '\r\n' 문자열은 못 찾는다(2026-11-09 실제로 깨져 있었다)
+            mut(/console\.warn\('조각별 정리 실패 — 한 번에 처리:', String\(e\)\.slice\(0, 100\)\);\r?\n\s*return whole;/,
                 "throw e;", 'M2'));
         await assert.rejects(a.extractItems(blob), 'M2 가 재현되지 않았다 — ③-5 는 폴백을 재고 있지 않다');
     }
@@ -197,6 +231,23 @@ async function main() {
         const r = await a.extractItems(text);
         assert.notDeepEqual(final(a, r, text), ['2026-09-09', '2026-09-09', '2026-09-10', '2026-09-10'],
             'M3 가 재현되지 않았다 — ④-1 은 이어짐을 재고 있지 않다');
+    }
+
+    // M5 이어짐의 '내일·모레' 비켜서기를 빼면 ④-5 가 틀린다
+    {
+        const text = FUT.join(' ');
+        const a = app({ split: () => FUT }, mut('/\\d\\s*월\\s*\\d|내일|명일|모레/.test(spans[i])', '/\\d\\s*월\\s*\\d/.test(spans[i])', 'M5'));
+        const r = await a.extractItems(text);
+        assert.notDeepEqual(final(a, r, text), ['2026-09-09', '2026-09-10', '2026-09-09'],
+            'M5 가 재현되지 않았다 — ④-5 는 내일 조각의 비켜서기를 재고 있지 않다');
+    }
+
+    // M6 '내일' 붙이기를 빼면 ④-7 이 틀린다
+    {
+        const a = app({ split: () => [], extract: plan('배관 밸브 교체 예정') },
+            mut("plans[0].summary = `${fut[0].replace(/\\s+/g, ' ')} ${plans[0].summary.trim()}`;", '', 'M6'));
+        assert.notDeepEqual((await a.extractDraft('내일 오전에 배관 밸브 교체 예정임')).items.map((x) => x.summary), ['내일 오전 배관 밸브 교체 예정'],
+            'M6 가 재현되지 않았다 — ④-7 은 내일 붙이기를 재고 있지 않다');
     }
 
     // M4 붙이기를 빼면 ①-9 가 뚫린다
@@ -213,6 +264,6 @@ async function main() {
     assert.ok(/ex = await extractItems\(text\);/.test(SRC) || process.env.ALLOW_UNWIRED === '1',
         '_sendTodayMsg 가 extractItems 를 안 부른다 — 2단이 배선돼 있지 않다');
 
-    console.log('check-extract-items OK (원문 대조 14 · 폴백 7 · 날짜 4 · 머테이션 4 · 설계 2)');
+    console.log('check-extract-items OK (원문 대조 14 · 폴백 7 · 날짜 7 · 머테이션 6 · 설계 2)');
 }
 main().catch((e) => { console.error(e.message || e); process.exitCode = 1; });

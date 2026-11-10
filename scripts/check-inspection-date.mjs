@@ -19,6 +19,8 @@ const MUTS = [
     ['① 이상 우선', 'today.js', "if (f && !(byFac[f] && byFac[f].status === '이상' && x.status !== '이상')) {", 'if (f) {', ['B9']],
     ['B10 연속 입력 합치기', 'today.js', 'const next = { ...(state.todayInspection || {}) };', 'const next = {};', ['B10']],
     ['지난 날짜 합치기', 'today.js', 'const next = mergeInspection(cur, insp, date === getTodayStr());', 'const next = insp;', ['B5']],
+    ['B11 증상 칸 채우기', 'today.js', 'insp = [...(insp || []), ...symptomInspection(newDrafts, insp)];', 'insp = insp || [];', ['B11']],
+    ['B11 부정 비켜서기', 'today.js', ' || /아니|아님|없/.test(s)) continue;', ') continue;', ['B11']],
 ];
 const ONLY = process.env.MUT ? MUTS[Number(process.env.MUT) - 1] || null : null;
 
@@ -134,6 +136,23 @@ async function run(browser, mut) {
         const asked2 = await window.__confirm();
         await sleep(300);
         out.B10b = { pending, asked: asked2, y4: said(Y4), t: said(T) };
+
+        // B11 증상을 적었는데 모델이 설비 칸을 안 줬다 → '이상'으로 채운다 (2026-11-10 · check-extract-hard #33)
+        //   모델 응답에 inspection 이 **없다** — 표준일지가 기계설비를 '이상 무'로 찍던 꼴
+        const noteOf = (date, f) => ((window.__doc(date)?.inspection || []).find((s) => s.facility === f) || {}).note || '';
+        const b11 = async (text, it, inspection) => { reset(); await window.__say(text, { op: 'add', items: [item(it)], ...(inspection ? { inspection } : {}) }); await save(); return said(T); };
+        out.B11 = {
+            fill: await b11('기계실 급수펌프에서 소음이 나서 업체 불렀는데 오늘은 못 온다고 함',
+                { summary: '기계실 급수펌프 소음 발생으로 업체 점검 요청, 금일 방문 불가', category: '기계설비' }),
+            note: noteOf(T, '기계설비'),
+            // 부정 — "누수 없음"은 증상이 아니다
+            neg: await b11('오늘 기계실 펌프 봤는데 누수 없었음', { summary: '기계실 펌프 점검, 누수 없음', category: '기계설비' }),
+            // 모델이 정상이라 했으면 뒤집지 않는다
+            model: await b11('기계실 펌프 소음 있었는데 확인하니 정상', { summary: '기계실 펌프 소음 확인', category: '기계설비' }, [ins('기계설비', '정상')]),
+            // 민원(세입자 전용부 일이 많다) · 작업 때문에 세운 '정지'는 채우지 않는다
+            complaint: await b11('302호 에어컨 소음 민원 들어옴', { kind: '민원', summary: '에어컨 소음 민원 접수', category: '기계설비', location: '302호' }),
+            stop: await b11('단수 작업 때문에 급수펌프 정지함', { summary: '단수 작업으로 급수펌프 정지', category: '기계설비' }),
+        };
         return out;
     });
     const errs = app.errs, hit = app.hit();
@@ -152,6 +171,10 @@ async function run(browser, mut) {
         ['B9 ① 같은 날짜 이상·정상 → 이상', R.B9 === '기계설비:이상', R.B9],
         ['B10 한 입력 안 — 어제 승강기 정상 · 오늘 승강기 이상 따로', R.B10a.y1 === '승강기:정상' && R.B10a.t === '승강기:이상', R.B10a],
         ['B10 연속 입력 — 저장 전 두 날짜가 나란히 · 저장 후 각자 날짜에', R.B10b.pending === [Y4, T].sort().join(',') && R.B10b.asked && R.B10b.y4 === '승강기:정상' && R.B10b.t === '승강기:이상', R.B10b],
+        ['B11 증상만 있고 칸 빔 → 이상 · 비고 "…소음"', R.B11.fill === '기계설비:이상' && R.B11.note === '기계실 급수펌프 소음', R.B11],
+        ['B11 "누수 없음"(부정)은 안 채움', R.B11.neg === '', R.B11],
+        ['B11 모델이 정상이라 한 설비는 안 뒤집음', R.B11.model === '기계설비:정상', R.B11],
+        ['B11 민원 · 작업 정지는 안 채움', R.B11.complaint === '' && R.B11.stop === '', R.B11],
         ['페이지 예외 0', errs.length === 0, errs],
     ];
     return { checks, hit };

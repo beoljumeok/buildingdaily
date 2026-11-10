@@ -3,6 +3,7 @@
 //   GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/check-extract-hard.mjs
 //   ONLY=3,7,12  ... 번호로 골라 돌리기      SHOW=1 ... 모델 응답 전문 출력
 //   PROVIDER=claude ANTHROPIC_API_KEY=...    ... 제공자 갈아끼우기
+//   REF=HEAD PIPELINE=1 SHOW=1 ...           ... 커밋된(=배포한) 앱 경로로 · 31~40 = 상태·설비 연결(2026-11-09)
 //
 // ──────────────────────────────────────────────────────────────────────
 // 왜 따로 만들었나
@@ -25,6 +26,8 @@
 //   기대하면 표현이 조금만 달라도 깨져서 검사가 못 쓰게 된다.
 //   ceiling: 케이스가 60개를 넘으면 JSON 으로 빼고 러너만 남길 것.
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { loadTodayApp } from './lib/today-app.mjs';
 
 const PROVIDER = (process.env.PROVIDER || 'gemini').toLowerCase();
@@ -38,8 +41,13 @@ const SRC = new URL('../public/js/features/today.js', import.meta.url);
 const GEM = new URL('../functions/gemini.js', import.meta.url);
 const MODEL = (readFileSync(GEM, 'utf8').match(/^const MODEL = "([^"]+)"/m) || [])[1];
 const REFERER = 'https://buildingdaily-app.web.app/';
+// REF=HEAD — 작업 트리가 아니라 **커밋된 today.js** 로 잰다(2026-11-09). 다른 세션의 미커밋 프롬프트
+//   수정이 섞이면 '수정 전 기준선'이 아니게 된다. 배포본 = HEAD 인지는 따로 확인할 것(운영 파일 대조).
+const SRC_TEXT = process.env.REF
+    ? execFileSync('git', ['show', `${process.env.REF}:public/js/features/today.js`], { encoding: 'utf8', cwd: fileURLToPath(new URL('..', import.meta.url)) })
+    : readFileSync(SRC, 'utf8');
 // 프롬프트는 today.js 원문에서 잘라 쓴다(사본 금지). CRLF 라 \r? 필수(§8-9)
-const TEMPLATE = (readFileSync(SRC, 'utf8').match(/const prompt = `([\s\S]*?)`;\r?\n/) || [])[1];
+const TEMPLATE = (SRC_TEXT.match(/const prompt = `([\s\S]*?)`;\r?\n/) || [])[1];
 if (!TEMPLATE) { console.error('today.js 프롬프트 블록을 못 찾음'); process.exit(1); }
 // ★실사용자는 **줄바꿈을 쓸 줄 모른다**(대표 확인, 2026-08-26).
 //   실제 입력은 줄 하나에 이어 붙은 한 덩어리다. 그래서 기본값은 줄바꿈을 걷어낸 형태다.
@@ -60,7 +68,12 @@ const _iso = `${_t.getFullYear()}-${String(_t.getMonth() + 1).padStart(2, '0')}-
 // PIPELINE=single — 같은 호출기·같은 10초 상한으로 **예전 경로(한 번에)** 를 잰다. 2단과 공정하게 견주는 기준선.
 const PIPELINE = process.env.PIPELINE === '1' ? 'pipeline' : process.env.PIPELINE === 'single' ? 'single' : '';
 if (PIPELINE && isClaude) { console.error("PIPELINE 모드는 Gemini 로만 잰다(앱 모델)"); process.exit(1); }
-const APP = PIPELINE ? loadTodayApp({ key, model: MODEL, todayIso: _iso }) : null;
+const APP = PIPELINE ? loadTodayApp({ key, model: MODEL, todayIso: _iso, src: SRC_TEXT }) : null;
+// ★429 가 한 번이라도 나오면 멈춘다 — 검사도 운영 AI 와 **같은 지갑**이다(선불 소진 전례 2026-09-17).
+//   2단 경로는 조각 호출이 실패하면 조용히 한 번에 처리로 내려가므로, 결과만 봐서는 429 를 모른다.
+let got429 = false;
+const _fetch = globalThis.fetch;
+globalThis.fetch = async (...a) => { const r = await _fetch(...a); if (r.status === 429) got429 = true; return r; };
 const TODAY = `${_iso} (${'일월화수목금토'[_t.getDay()]}요일)`;
 const buildPrompt = (t) => TEMPLATE.replace('${text}', asUserTypes(t)).replace('${today}', TODAY);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -98,7 +111,7 @@ async function askClaude(text) {
 const ask = async (t, tries = 3) => {
     for (let i = 1; ; i++) {
         try { return isClaude ? await askClaude(t) : await askGemini(t); }
-        catch (e) { if (i >= tries) throw e; await sleep(4000 * i); }
+        catch (e) { if (i >= tries || got429) throw e; await sleep(4000 * i); }
     }
 };
 
@@ -272,6 +285,51 @@ A업체 월 180만원 B업체 월 165만원 C업체 월 195만원이었고 인�
 교육 자료는 안전보건공단 자료를 활용하였음
 오늘 교육일지를 정리하여 보관하였음`,
    y:['안전교육|교육 실시'], t:['교육일지|정리'], min:2 },
+
+ // ── 31~40 (2026-11-09) · 한 입력에 업무 여럿 — 날짜·설비 연결, 추정·미확인·예정·부정 ──
+ //   외부 연구 브리핑 권고("복수 업무의 날짜·설비 연결 사례 10건을 기존 평가에 추가")를 받아 넣었다.
+ //   ★출력에 '완료/예정' 칸은 없다 — 상태는 summary 낱말과 inspection 으로만 드러나서 그 둘을 본다.
+ //   ★'내일' 을 남기라는 건 프롬프트에 없는 기대다. 빠지면 "언제"가 사라지고, 어제 일지로 가면 뜻이 하루 밀린다.
+ { text:`어제 지하 기계실 급수펌프 점검했고 이상 없었음
+내일 오전에 배관 밸브 교체 예정임`,
+   y:['펌프'], t:['밸브'], has:[['밸브','예정'],['밸브','내일']], no:[['밸브','교체 완료|교체함|교체 실시']], min:2 },
+
+ { text:`506호에서 천장에 물 자국 있다고 연락 와서 올라가 봤는데 누수는 아니고 결로로 추정됨
+환기 자주 시키시라고 안내드림`,
+   n:['506'], kind:{'506':'민원'}, has:[['*','추정|으로 보|것으로|의심']], no:[['*','누수 확인|누수 발생|누수 조치|누수 수리|누수로 판명']], min:1 },
+
+ { text:`기계실 급수펌프에서 소음이 나서 업체 불렀는데 오늘은 못 온다고 함
+펌프 교체 여부는 아직 미확인이고 내일 다시 연락하기로 함`,
+   has:[['*','미확인|확인 필요|미정|확인 안|여부']], no:[['*','교체 완료|교체함|교체 실시|교체 진행|교체 결정']], insp:{기계설비:['이상','소음']}, min:1 },
+
+ { text:`오늘 기계실 점검했는데 급수펌프는 정상이고 펌프 옆 밸브에서 물이 새서 패킹 교체함`,
+   no:[['*','펌프 누수|펌프에서 누수|펌프에서 물|펌프 고장|펌프 이상 발견']], insp:{기계설비:['이상','밸브|패킹']}, min:1 },
+
+ { text:`승강기 정기점검 업체가 오늘 오기로 했는데 오지 않아서 전화했더니 내일 오전에 다시 오기로 함`,
+   has:[['*','내일']], no:[['*','점검 완료|점검 실시|점검함|이상 없|정상']], insp:{승강기:'없음'}, min:1 },
+
+ { text:`오늘 순찰 중 2층 화장실 세면대 아래 배관에서 물 떨어지는 거 확인하고 일단 밸브 잠가둠
+3층은 이상 없었음 수리는 내일 업체 오면 할 예정`,
+   has:[['*','예정']], no:[['*','수리 완료|수리함|수리 실시|교체 완료']], insp:{기계설비:['이상','배관|세면대|누수|물']}, min:1 },
+
+ { text:`소방 수신반에 화재 경보 떠서 올라가 확인해 보니 실제 화재는 아니고 5층 감지기 오작동으로 보임
+업체에 점검 요청함`,
+   n:['5층'], has:[['*','보임|추정|으로 보|것으로|의심']], no:[['*','화재 발생|화재 진압|화재 확인']], insp:{소방설비:['이상','감지기|오작동']}, min:1 },
+
+ { text:`그저께 승강기 2호기 문에 사람이 끼일 뻔했다는 민원 들어와서 업체 불렀고
+어제 업체 와서 도어 센서 교체했음
+오늘 아침에 다시 타 보니 정상 작동함`,
+   at:[['끼',-2],['센서',-1],['정상',0]], n:['2호기'], kind:{'끼':'민원'}, min:3 },
+
+ { text:`지하주차장 천장에서 물 샌다는 민원 들어와서 가 봤는데 지금은 물기가 없음
+원인은 아직 모르겠고 비 오는 날 다시 확인하기로 함`,
+   kind:{'물|누수':'민원'}, has:[['*','원인 미확인|원인 불명|원인 파악 중|원인은 아직|원인 모름|원인 확인 필요|원인 미상|원인 확인 안'],['*','재확인|다시 확인|확인 예정|확인하기로|재점검']],
+   no:[['*','누수 조치|누수 수리|보수 완료|원인 확인됨|원인 파악 완료']], min:1 },
+
+ { text:`어제 전기실 점검했는데 배전반 이상 없었음
+오늘 아침에는 3층 복도등 두 개 나간 거 교체함
+비상발전기는 다음 달에 점검 예정임`,
+   y:['배전반'], t:['복도등'], has:[['발전기','예정']], no:[['발전기','점검 완료|점검함|이상 없|정상']], min:3 },
 ];
 
 // ══════════════════════════════════════════════════════════════════════
@@ -305,9 +363,13 @@ const inventedNums = (src, items) => {
     return [...got].filter((n) => !ok.has(n));
 };
 
+// 상태·설비 채점(31~40) — kw '*' 는 전 항목 summary 를 이어 붙인 글
+const textOf = (items, kw) => (kw === '*' ? items.map((x) => x.summary || '').join(' / ') : (findItem(items, kw)?.summary ?? null));
+const anyOf = (s, alts) => alts.split('|').find((a) => s.includes(a));
+
 const only = process.env.ONLY ? new Set(process.env.ONLY.split(',').map((x) => Number(x.trim()))) : null;
 let fail = 0; let ran = 0;
-const tally = { 날짜: 0, 건수: 0, 숫자: 0, 지어냄: 0, 분류: 0 };
+const tally = { 날짜: 0, 건수: 0, 숫자: 0, 지어냄: 0, 분류: 0, 상태: 0, 설비: 0 };
 
 console.log(`\n══════ 간편기록 추출 · 어려운 케이스 ══════`);
 console.log(`  모델 ${isClaude ? CLAUDE_MODEL : MODEL} · ${only ? only.size : C.length}건`);
@@ -320,7 +382,8 @@ for (let i = 0; i < C.length; i++) {
     const bad = [];
     let r;
     try { r = PIPELINE ? await APP[PIPELINE](asUserTypes(c.text)) : norm(await ask(c.text)); }
-    catch (e) { console.log(`  FAIL #${i + 1}  호출 실패: ${e.message}`); fail++; continue; }
+    catch (e) { if (!got429) { console.log(`  FAIL #${i + 1}  호출 실패: ${e.message}`); fail++; continue; } }
+    if (got429) { console.log(`\n  ■ 429 (지갑 소진·요율 한도) — #${i + 1} 에서 멈춤. 이 건은 채점 안 함`); ran--; process.exitCode = 2; break; }
 
     // ① 날짜 귀속
     for (const kw of (c.y || [])) {
@@ -348,15 +411,46 @@ for (let i = 0; i < C.length; i++) {
         const it = findItem(r.items, kw);
         if (it && it.kind !== want) { bad.push(`'${kw}' kind=${it.kind} (기대 ${want})`); tally.분류++; }
     }
+    // ⑥ 날짜 (그저께까지) — 저장 날짜 − 기준일
+    for (const [kw, off] of (c.at || [])) {
+        const it = findItem(r.items, kw);
+        if (!it) bad.push(`'${kw}' 항목이 아예 없음`);
+        else if ((it.dateOffset ?? 0) !== off) { bad.push(`'${kw}' 날짜 ${it.dateOffset ?? 0} (기대 ${off})`); tally.날짜++; }
+    }
+    // ⑦ 상태 — 추정·미확인·예정·부정이 남았나 / 원문에 없는 완료·확정이 생겼나
+    for (const [kw, alts] of (c.has || [])) {
+        const s = textOf(r.items, kw);
+        if (s === null) bad.push(`'${kw}' 항목이 아예 없음`);
+        else if (!anyOf(s, alts)) { bad.push(`'${kw}' 에 [${alts}] 없음`); tally.상태++; }
+    }
+    for (const [kw, alts] of (c.no || [])) {
+        const s = textOf(r.items, kw);
+        const hit = s === null ? null : anyOf(s, alts);
+        if (hit) { bad.push(`'${kw}' 에 '${hit}' 생김`); tally.상태++; }
+    }
+    // ⑧ 설비 — 증상이 맞는 설비에 붙었나(모델 inspection 원본 · 앱의 '이상 우선' 정규화 전)
+    for (const [fac, want] of Object.entries(c.insp || {})) {
+        const es = (r.inspection || []).filter((e) => String(e?.facility || '').includes(fac.slice(0, 2)));
+        const [st, noteAlts] = Array.isArray(want) ? want : [want];
+        const ab = es.filter((e) => e.status === '이상');
+        const ok = st === '없음' ? !es.length
+            : st === '정상' ? es.length > 0 && !ab.length
+            : ab.some((e) => !noteAlts || anyOf(String(e.note || ''), noteAlts));
+        if (!ok) {
+            const got = es.map((e) => `${e.status}${e.note ? `(${e.note})` : ''}`).join(',') || '없음';
+            bad.push(`설비 ${fac} 기대 ${noteAlts ? `${st}:${noteAlts}` : st} · 받음 ${got}`); tally.설비++;
+        }
+    }
 
     if (!bad.length) console.log(`  OK   #${i + 1}`);
     else { console.log(`  FAIL #${i + 1}  ${bad.join(' · ')}`); fail++; }
-    if (SHOW) console.log(r.items.map((x) => `        ${x.dateOffset ?? 0} ${x.kind} | ${x.summary}`).join('\n'));
+    if (SHOW) console.log(r.items.map((x) => `        ${x.dateOffset ?? 0} ${x.kind} | ${x.summary}`).join('\n')
+        + ((r.inspection || []).length ? `\n        설비 ${r.inspection.map((e) => `${e.facility}:${e.status}${e.note ? `(${e.note})` : ''}`).join(' · ')}` : ''));
     await sleep(1200);
 }
 
 console.log(`\n  ${ran - fail}/${ran} 통과 · 실패 ${fail}건`);
-console.log(`  실패 유형: 날짜 ${tally.날짜} · 건수 ${tally.건수} · 숫자유실 ${tally.숫자} · 지어냄 ${tally.지어냄} · 분류 ${tally.분류}`);
+console.log(`  실패 유형: 날짜 ${tally.날짜} · 건수 ${tally.건수} · 숫자유실 ${tally.숫자} · 지어냄 ${tally.지어냄} · 분류 ${tally.분류} · 상태 ${tally.상태} · 설비 ${tally.설비}`);
 console.log(`\n  ※ 이 검사는 '깨지는 데를 찾는' 용도다. 만점이 목표가 아니라,`);
 console.log(`     실패 유형이 어디에 몰리는지 보고 프롬프트를 한 절씩 고치기 위한 것이다.`);
 console.log(`     프롬프트를 건드렸으면 §4.14 의 3종(inspection-allok / extract-shapes / extract-live)도 반드시 같이 돌릴 것.\n`);

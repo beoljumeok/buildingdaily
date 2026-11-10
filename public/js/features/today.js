@@ -176,6 +176,28 @@ function entryDate(slot, drafts) {
     const pool = pools.find(p => p.length);
     return pool && datesOf(pool).length === 1 ? pool[0].date : null;
 }
+// ★증상을 적었는데 모델이 그 설비 칸을 안 줬으면 '이상'으로 채운다 (2026-11-10 대표 결정 · check-extract-hard #33).
+//   "급수펌프 소음으로 업체 호출"만 있고 점검 칸이 비면 표준일지가 기계설비를 '이상 무'로 찍는다 — 같은 종이에 서로 다른 말.
+//   전부 맞을 때만 채운다: ①일지 줄(민원은 세입자 전용부 일이 많아 뺀다) ②분류가 네 설비 중 하나 ③요약에 증상어
+//   ④부정·정상 말이 없음("누수 없음"·"고장 아님"·"정상") ⑤모델이 그 설비를 아직 말하지 않음(정상이라 했으면 뒤집지 않는다).
+//   '정지'는 증상으로 안 본다 — 청소·작업 때문에 세운 것(단수·정전)도 정지다.
+//   비고는 요약에서 증상어까지(앞 쉼표 뒤부터) — "기계실 급수펌프 소음". 날짜는 entryDate 가 증상 말한 초안으로 정한다.
+// ponytail: 부정 판정은 낱말(아니·아님·없) 하나라도 있으면 비켜서는 거친 규칙이다. 놓치면 예전처럼 칸이 빌 뿐이다.
+//   검사: node scripts/check-inspection-date.mjs (B11)
+function symptomInspection(items, insp) {
+    const said = new Set((normalizeInspection(insp) || []).filter(s => s.status !== '미기재').map(s => s.facility));
+    const out = [];
+    for (const x of items || []) {
+        const f = STD_FACILITIES.find(s => s === x.category);
+        const s = String(x.summary || '');
+        const m = s.replace(/정지/g, '  ').match(SYMPTOM_RE);   // 같은 길이로 지워 위치를 지킨다
+        if (x.kind === '민원' || !f || said.has(f) || !m || NORMAL_RE.test(s) || /아니|아님|없/.test(s)) continue;
+        const note = s.slice(s.lastIndexOf(',', m.index) + 1, m.index + m[0].length).trim().slice(-40);
+        out.push({ facility: f, status: '이상', note });
+        said.add(f);
+    }
+    return out;
+}
 function inspectionByDate(arr, drafts) {
     if (!Array.isArray(arr) || !arr.length) return null;
     const groups = {};
@@ -452,6 +474,17 @@ async function extractDraft(text, timeoutMs = EXTRACT_TIMEOUT_MS, base) {
         : [];
     const valid = items.filter(x => x && typeof x.summary === 'string' && x.summary.trim());
     if (!valid.length) throw new Error('empty items');
+    // ★'내일 …예정'에서 모델이 '내일'을 지우면 코드가 앞에 도로 붙인다 (2026-11-10 대표 결정 · check-extract-hard #31·#36).
+    //   빠지면 언제 할 일인지가 일지에서 사라진다. 프롬프트는 안 건드린다(§4.14 브리틀함 — 바꾸면 40건 재측정이 따라온다).
+    //   확실할 때만 붙인다: 입력에 앞날 말이 **하나뿐**, 그 말을 담은 요약이 하나도 없음, '예정'류 요약이 **정확히 하나**,
+    //   그 항목이 어제·그저께·날짜 지정이 아님(어제 일지에서 '내일'은 오늘이 된다). 아니면 그대로 둔다.
+    // ponytail: 앞날 말은 내일·명일·모레뿐이다. '낼'은 '보낼'에 걸려 뺐다.
+    const fut = String(text).match(/(내일|명일|모레)(\s*(오전|오후|아침|저녁))?/g) || [];
+    const plans = valid.filter(x => /예정|하기로|계획/.test(x.summary));
+    if (fut.length === 1 && plans.length === 1 && !valid.some(x => /내일|명일|모레/.test(x.summary))
+        && !plans[0].dateISO && !(plans[0].dateOffset < 0)) {
+        plans[0].summary = `${fut[0].replace(/\s+/g, ' ')} ${plans[0].summary.trim()}`;
+    }
     // 모델 응답 변형 흡수 2: inspection을 최상위가 아니라 항목 안에 붙여 보내는 꼴도 수용
     const topInsp = (parsed && !Array.isArray(parsed) && Array.isArray(parsed.inspection)) ? parsed.inspection : [];
     const nestedInsp = valid.flatMap(x => Array.isArray(x.inspection) ? x.inspection : []);
@@ -590,11 +623,15 @@ async function extractItems(text, base) {
     if (parts.some((p) => p.op !== 'add')) return whole;
 
     // 날짜 이어짐 — 날짜 말이 없는 조각은 앞 조각의 날짜를 잇는다. 월을 밝힌 조각은 건드리지 않는다.
+    // ★앞으로 할 일("내일·모레 …예정")을 말한 조각도 건드리지 않는다 (2026-11-09 실측 · check-extract-hard #31).
+    //   모델은 맞게 0(오늘)을 주는데 여기서 앞 조각의 '어제'로 덮어 "내일 밸브 교체 예정"이 어제 일지에
+    //   들어갔다 — 어제 일지에서 '내일'은 오늘이라 하루가 밀린다. 잇는 날짜(carried)는 그대로 둔다:
+    //   뒤 조각이 어제 일인지 오늘 일인지는 이 말로 알 수 없다. ★inputOffset 의 비켜서는 목록과 한 쌍.
     let carried = 0;
     parts.forEach((p, i) => {
         const said = lastDateWord(spans[i]);
         if (said !== null) { carried = said; return; }
-        if (/\d\s*월\s*\d/.test(spans[i])) return;
+        if (/\d\s*월\s*\d|내일|명일|모레/.test(spans[i])) return;
         for (const x of p.items) if (!x.dateISO) x.dateOffset = carried;
     });
     return {
@@ -639,9 +676,11 @@ async function markDuplicateComplaints(drafts) {
 //   이건 확률로 풀 규칙이 아니다. 소장이 '어제'를 앞에 쓰든 끝에 쓰든 같게 동작한다.
 // ★섞인 입력에는 손대지 않는다: 날짜 말이 둘 이상이거나 월을 밝힌 날짜가 있으면
 //   항목별 판단이 맞다. 확실할 때만 못 박고, 애매하면 비켜선다.
+// ★'모레'도 비켜선다(2026-11-09) — 없으면 "어제 펌프 점검, 모레 밸브 교체 예정"이 통째로 어제가 된다.
+//   extractItems 의 날짜 이어짐이 비켜서는 목록과 한 쌍이다.
 function inputOffset(rawInput) {
     const s = String(rawInput || '');
-    if (/오늘|금일|내일|명일|\d\s*월\s*\d/.test(s)) return null;
+    if (/오늘|금일|내일|명일|모레|\d\s*월\s*\d/.test(s)) return null;
     let off = null, n = 0;
     for (const [re, v] of [[/그저께|그제|엊그제/g, -2], [/어제/g, -1]]) {
         const m = s.match(re);
@@ -876,6 +915,7 @@ function addDrafts(ex, text, inputRecId, base) {
     if ((!insp || !insp.length) && hasInspectionItem && allOkFromText(text)) {
         insp = STD_FACILITIES.map(f => ({ facility: f, status: '정상', note: '' }));
     }
+    insp = [...(insp || []), ...symptomInspection(newDrafts, insp)];
     // 설비 상태도 병합 — 새 메시지가 말한 설비만 갱신, 안 말한 설비는 이전 미저장 상태 유지.
     // ★같은 날짜끼리만 합친다(B10) — 날짜가 다른 같은 설비는 서로 덮지 않는다.
     const newInsp = inspectionByDate(insp, newDrafts);
