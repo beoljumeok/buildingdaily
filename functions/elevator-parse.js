@@ -41,4 +41,21 @@ function shouldWrite(before, date) {
   return !before || before.date !== date;
 }
 
-module.exports = { ymd, readEnvelope, pickExpiry, shouldWrite };
+const API = "https://apis.data.go.kr/B553664/ElevatorInspctExpService/getInspctExpV1";
+
+// data.go.kr 키는 '인코딩'(…%2F…)·'디코딩'(…/…) 두 형태다. 운영 DATA_GO_KEY 는 인코딩 키라
+// 그대로 encodeURIComponent 하면 %2F 가 %252F 가 되어 SERVICE_KEY_IS_NOT_REGISTERED_ERROR 가 뜬다 —
+// 활용신청 누락과 같은 메시지라 오진하기 딱 좋다(weather.js 2026-08-07 · 승강기 2026-11-09 실측).
+// ponytail: weather.js normalizeKey 와 같은 두 줄을 복제했다. 세 번째 사용처가 생기면 공용 모듈로 뺄 것.
+function normalizeKey(raw) {
+  const k = String(raw || "").trim();
+  return /%[0-9A-Fa-f]{2}/.test(k) ? decodeURIComponent(k) : k;
+}
+
+/** 검사유효만료 조회 URL. 키는 정규화한 뒤 정확히 한 번만 인코딩한다. */
+function expiryUrl(key, no) {
+  return `${API}?serviceKey=${encodeURIComponent(normalizeKey(key))}&_type=json&pageNo=1&numOfRows=10`
+    + `&elevator_no=${encodeURIComponent(no)}`;
+}
+
+module.exports = { ymd, readEnvelope, pickExpiry, shouldWrite, expiryUrl };

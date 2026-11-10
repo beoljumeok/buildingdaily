@@ -1,7 +1,8 @@
 // syncElevatorCheckups 판정 로직 검증 — node scripts/check-elevator-sync.mjs
 // 실패하면 소장 화면에 엉뚱한 검사일이 뜨거나, 눌러둔 완료가 매번 되살아난다.
 import { createRequire } from 'node:module';
-const { ymd, readEnvelope, pickExpiry, shouldWrite } = createRequire(import.meta.url)('../functions/elevator-parse.js');
+import { readFileSync } from 'node:fs';
+const { ymd, readEnvelope, pickExpiry, shouldWrite, expiryUrl } = createRequire(import.meta.url)('../functions/elevator-parse.js');
 
 const eq = (a, b, m) => { if (a !== b) throw new Error(`${m}: ${JSON.stringify(a)} !== ${JSON.stringify(b)}`); };
 
@@ -37,5 +38,16 @@ eq(pickExpiry([{ applcEnDt: '' }]), null, '전부 무효면 null');
 eq(shouldWrite(null, '2027-01-15'), true, '신규는 씀');
 eq(shouldWrite({ date: '2027-01-15', completed: true }, '2027-01-15'), false, '날짜 같으면 완료 상태 보존');
 eq(shouldWrite({ date: '2026-01-15', completed: true }, '2027-01-15'), true, '검사 후 새 주기면 다시 챙김');
+
+// ★키 이중 인코딩 — 운영 DATA_GO_KEY 는 인코딩 키(% 포함)다. 어느 형태로 넣어도 serviceKey 는 '한 번 인코딩' 값이어야 한다.
+//   어기면 %2F → %252F 가 되어 공단이 SERVICE_KEY_IS_NOT_REGISTERED_ERROR 를 준다(2026-11-09 실측).
+const DEC = 'Ab+Cd/Ef==', ENC = 'Ab%2BCd%2FEf%3D%3D';
+const want = `https://apis.data.go.kr/B553664/ElevatorInspctExpService/getInspctExpV1?serviceKey=${ENC}&_type=json&pageNo=1&numOfRows=10&elevator_no=9000001`;
+eq(expiryUrl(ENC, '9000001'), want, '인코딩 키 → 다시 인코딩하지 않음');
+eq(expiryUrl(DEC, '9000001'), want, '디코딩 키 → 한 번 인코딩');
+eq(expiryUrl(` ${ENC}\n`, '9000001'), want, '비밀값 앞뒤 공백·줄바꿈 무시');
+// 호출부가 이 URL 을 쓰는지 — elevator.js 가 직접 조립하면 위 검사는 헛돈다(운영 가이드 §8-12)
+const src = readFileSync(new URL('../functions/elevator.js', import.meta.url), 'utf8');
+eq(/expiryUrl\(key, no\)/.test(src) && !/serviceKey=/.test(src), true, 'elevator.js 는 expiryUrl 로만 URL 을 만든다');
 
 console.log('check-elevator-sync ok');

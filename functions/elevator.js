@@ -15,15 +15,15 @@
  * 데이터: data.go.kr 15151247 검사유효만료승강기정보 (라이선스 제한없음, 자동승인, 일 10,000)
  *   ★ 이 데이터셋은 15151216(설치정보)과 별개로 활용신청해야 한다. 미신청 시
  *     SERVICE_KEY_IS_NOT_REGISTERED_ERROR가 뜬다(실측).
+ *   ★ 키를 두 번 인코딩해도 같은 메시지가 뜬다 — URL 조립은 elevator-parse.js expiryUrl 에서만.
  */
 const { onRequest } = require("firebase-functions/https");
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
-const { readEnvelope, pickExpiry, shouldWrite } = require("./elevator-parse");
+const { readEnvelope, pickExpiry, shouldWrite, expiryUrl } = require("./elevator-parse");
 
 const dataGoKey = defineSecret("DATA_GO_KEY");
 
-const API = "https://apis.data.go.kr/B553664/ElevatorInspctExpService/getInspctExpV1";
 const ALLOWED_ORIGINS = new Set([
   "https://buildingdaily-app.web.app",
   "https://buildingdaily-app.firebaseapp.com",
@@ -40,8 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** 판정은 elevator-parse.js(순수, 검증됨)에 맡기고 여기선 네트워크와 재시도만 다룬다. */
 async function fetchExpiry(key, no, tries = 3) {
-  const url = `${API}?serviceKey=${encodeURIComponent(key)}&_type=json&pageNo=1&numOfRows=10`
-    + `&elevator_no=${encodeURIComponent(no)}`;
+  const url = expiryUrl(key, no);
   for (let i = 1; ; i++) {
     let why;
     try {
