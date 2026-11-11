@@ -600,16 +600,20 @@ function lastDateWord(s) {
 //   즉 최악이라도 **오늘까지의 동작**으로 돌아간다. 새 경로가 기록을 잃게 만드는 길은 없다.
 // ★전체 상한은 예전과 같은 EXTRACT_TIMEOUT_MS 다(§4.13 '상한은 요청 전체'). 1차에 쓴 만큼 2차가 덜 받는다.
 // ponytail: 호출이 조각 수 + 2 번이다(1차 · 예전 경로 · 조각별). lite 라 비용은 무시할 만하고,
-//   지연은 조각을 **동시에** 불러 한 번 분량으로 막는다. 조각이 수십 개가 되면 요율 한도에 걸릴 수 있다 —
-//   그땐 동시 호출 수에 상한을 둘 것.
+//   지연은 조각을 **동시에** 불러 한 번 분량으로 막는다.
+// ★조각이 MAX_SPANS 를 넘으면 2단을 포기하고 예전 경로로 간다 (2026-11-10 리뷰).
+//   하루 AI 한도(functions/gemini.js DAILY_AI_LIMIT=100)는 테넌트 공용이라, 잘게 나뉜 긴 입력 몇 번이면
+//   카톡 정리·공문까지 같이 막힌다. 한 입력의 호출은 최대 MAX_SPANS + 2 번이다.
+//   한 조각이 실패해도 이미 나간 나머지 호출은 취소되지 않는다(geminiText 에 취소가 없다) — 이 상한이 그 손해의 천장이다.
 async function extractItems(text, base) {
+    const MAX_SPANS = 6;   // 함수 안에 둔다 — 검사가 이 함수만 잘라 간다
     const t0 = Date.now();
     const whole = extractDraft(text, undefined, base);
     whole.catch(() => {});   // 안 쓰게 되더라도 '처리 안 된 거부' 경고를 내지 않게
     let spans = null;
     try { spans = verifySpans(text, await splitSpans(text, SPLIT_TIMEOUT_MS)); }
     catch (e) { console.warn('업무 경계 찾기 실패 — 한 번에 처리:', String(e).slice(0, 100)); }
-    if (!spans || spans.length < 2) return whole;
+    if (!spans || spans.length < 2 || spans.length > MAX_SPANS) return whole;
 
     let parts;
     try {

@@ -36,15 +36,24 @@ const ALLOWED_ORIGINS = new Set([
 const MAX_ELEVATORS = 20;      // 한 건물에 20대를 넘을 일이 없다. 폭주·오설정 방어
 const SYNC_INTERVAL_MS = 3 * 24 * 3600 * 1000; // 만료일은 연 1회 바뀐다 — 3일이면 과할 만큼 잦다
 
+// ★요청 하나의 상한 + 함수 전체의 마감 (2026-11-10 리뷰). 함수 제한이 60초인데 최대 20대 × 3회를
+//   순차로 부른다 — 공단이 응답을 멈추면 한 대에서 시간을 다 쓰고 뒤는 손도 못 댄 채 함수째 죽는다.
+//   마감을 넘기면 남은 승강기를 '실패'로 세고 정상 응답한다 → 동기화 시각을 안 찍으니 다음 호출이 다시 한다.
+//   상한은 요청 전체에 걸린다 — signal 은 본문(res.text())까지 끊는다(§4.13).
+const FETCH_TIMEOUT_MS = 8000;
+const BUDGET_MS = 45000;       // timeoutSeconds(60) 안쪽. 마지막 쓰기·응답 몫을 남긴다
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** 판정은 elevator-parse.js(순수, 검증됨)에 맡기고 여기선 네트워크와 재시도만 다룬다. */
-async function fetchExpiry(key, no, tries = 3) {
+async function fetchExpiry(key, no, deadline, tries = 3) {
   const url = expiryUrl(key, no);
   for (let i = 1; ; i++) {
     let why;
+    const left = deadline - Date.now();
+    if (left < 1000) return { error: "시간 부족(다음 동기화에서 다시)" };
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: AbortSignal.timeout(Math.min(FETCH_TIMEOUT_MS, left)) });
       const parsed = readEnvelope(JSON.parse(await res.text()));
       if (parsed.items) return parsed;
       if (parsed.fatal) return { fatal: parsed.fatal };
@@ -92,12 +101,15 @@ exports.syncElevatorCheckups = onRequest(
 
     let updated = 0;
     const problems = [];
+    const deadline = Date.now() + BUDGET_MS;
     for (const e of list) {
       const no = String(e?.no || "").trim();
-      if (!/^\d{1,12}$/.test(no)) continue;
+      // ★조용히 건너뛰지 않는다 — 등록된 번호가 틀렸으면 그 승강기는 영영 확인이 안 되는데,
+      //   예전엔 이걸 안 세서 '전부 성공'으로 동기화 시각까지 찍었다(2026-11-10 리뷰).
+      if (!/^\d{1,12}$/.test(no)) { problems.push(`${no.slice(0, 20) || "(빈 번호)"}: 번호 형식 오류`); continue; }
       const label = String(e?.label || "").slice(0, 20) || `${no}호기`;
 
-      const r = await fetchExpiry(dataGoKey.value(), no);
+      const r = await fetchExpiry(dataGoKey.value(), no, deadline);
       // 무중단 원칙(§4.11): 한 대가 실패해도 나머지는 계속. 기존 문서는 절대 건드리지 않는다.
       if (r.fatal) { problems.push(r.fatal); break; }
       if (r.error) { problems.push(`${no}: ${r.error}`); continue; }

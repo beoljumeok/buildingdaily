@@ -209,7 +209,10 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
     //   예전엔 high→lite 한 방향뿐이라, 기본값인 lite 가 죽으면 그대로 500 이었다.
     //   그러면 화면은 '원문 그대로' 초안으로 강등되는데, 그건 분류가 아예 안 된 상태다.
     //   1.6초짜리 호출을 한 번 더 하는 값으로 제대로 된 분류를 건질 수 있으면 그게 남는다.
-    else if (!gen.ok && model === MODEL) {
+    // ★단 5xx(과부하)와 404(모델 종료 — §4.11 전례)만 (2026-11-10 리뷰).
+    //   429 는 잔액·할당량이라 상위 모델로 가면 더 비싼 호출만 하나 더 붙는다(지갑 소진 때 실제로 429).
+    //   400·403 은 요청·키 문제라 모델을 바꿔도 같다. 검사: node scripts/check-fn-guards.mjs
+    else if (!gen.ok && model === MODEL && (gen.status >= 500 || gen.status === 404)) {
       console.warn(`geminiText: ${MODEL} ${gen.status} → ${MODEL_HIGH} 교차 시도`);
       const alt = await callOnce(MODEL_HIGH);
       if (alt.gen.ok) ({ gen, data } = alt);

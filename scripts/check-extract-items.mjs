@@ -130,6 +130,15 @@ async function main() {
         const r = await a.extractItems('옥상 누수 확인함 저장해줘');
         assert.equal(r.spans, undefined, '③-6 명령이 섞였는데 2단 결과를 냈다');
     }
+    // 조각이 너무 많으면(MAX_SPANS 초과) 2단을 포기한다 — 하루 AI 한도를 입력 하나가 먹지 않게(2026-11-10 리뷰)
+    const MANY = ['복도등 교체함', '배수로 낙엽 치움', '관리단 회장님께 보고함', '박주임 민방위 훈련', '학원 문의 안내해 줌',
+        '302호 누수 민원 접수', '옥상 방수 견적 요청함'];
+    {
+        const a = app({ split: () => MANY });
+        const r = await a.extractItems(MANY.join(' '));
+        assert.equal(r.spans, undefined, `③-8 조각 ${MANY.length}개인데 2단으로 갔다 — 조각 수 상한이 없다`);
+        assert.equal(a.calls(), 2, `③-8 호출 수 ${a.calls()} — 상한을 넘으면 1차 + 예전 경로 2번뿐이어야 한다`);
+    }
     // 예전 경로까지 죽으면 던진다 — 부르는 쪽(_sendTodayMsg)이 원문 그대로 초안으로 강등한다(§4.14)
     {
         const a = app({ split: () => { throw new Error('offline'); }, extract: () => { throw new Error('offline'); } });
@@ -250,6 +259,13 @@ async function main() {
             'M6 가 재현되지 않았다 — ④-7 은 내일 붙이기를 재고 있지 않다');
     }
 
+    // M7 조각 수 상한을 빼면 ③-8 이 뚫린다
+    {
+        const a = app({ split: () => MANY }, mut(' || spans.length > MAX_SPANS) return whole;', ') return whole;', 'M7'));
+        const r = await a.extractItems(MANY.join(' '));
+        assert.equal(r.spans?.length, MANY.length, 'M7 이 재현되지 않았다 — ③-8 은 조각 수 상한을 재고 있지 않다');
+    }
+
     // M4 붙이기를 빼면 ①-9 가 뚫린다
     {
         const a = app({ split: () => [] }, mut(/if \(out\.length && ANAPHORA_START\.test\(src\.slice\(a, b\)\)\)[^\n]*\n\s*else /, '', 'M4'));
@@ -264,6 +280,6 @@ async function main() {
     assert.ok(/ex = await extractItems\(text\);/.test(SRC) || process.env.ALLOW_UNWIRED === '1',
         '_sendTodayMsg 가 extractItems 를 안 부른다 — 2단이 배선돼 있지 않다');
 
-    console.log('check-extract-items OK (원문 대조 14 · 폴백 7 · 날짜 7 · 머테이션 6 · 설계 2)');
+    console.log('check-extract-items OK (원문 대조 14 · 폴백 8 · 날짜 7 · 머테이션 7 · 설계 2)');
 }
 main().catch((e) => { console.error(e.message || e); process.exitCode = 1; });
