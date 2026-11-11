@@ -5,6 +5,7 @@
 //   저장 스키마는 기존 화면과 동일 (workLogs 날짜당 1문서 + 줄 append / complaints add)
 // ============================================
 import { state } from '../store.js';
+import { analyzeMeaning, meaningInspections } from './recordMeaning.js';
 import { loadHqInbox, renderInboxNotice, pendingInbox } from './workflow.js';
 import { aptCol, logChange, auth, APT_ID } from '../api/firebase.js';
 import { entryStart, entryDone } from '../usage.js';
@@ -132,7 +133,7 @@ function normalizeInspection(arr) {
     if (!Array.isArray(arr) || !arr.length) return null;
     const byFac = {};
     for (const x of arr) {
-        if (!x || typeof x.facility !== 'string') continue;
+        if (!x || typeof x.facility !== 'string' || !['이상', '정상', '확인 필요'].includes(x.status)) continue;
         // 정식 명칭이 그대로 오면 그걸 쓰고, 아니면 별칭으로 접는다("소방"→"소방설비", "펌프"→"기계설비")
         const f = deviceFacility(x.note)
             || STD_FACILITIES.find(s => x.facility.includes(s))
@@ -143,7 +144,7 @@ function normalizeInspection(arr) {
             // ★한 설비에 이상이 둘이면 비고를 잇는다 — 뒤의 것이 앞의 것을 지우면 "3층 유도등"이 사라진다(2026-11-09)
             const prev = byFac[f]?.status === '이상' && x.status === '이상' ? byFac[f].note : '';
             const note = String(x.note || '').trim();
-            byFac[f] = { status: x.status === '이상' ? '이상' : '정상', note: prev && note && !prev.includes(note) ? `${prev}, ${note}` : (prev || note) };
+            byFac[f] = { status: x.status, note: prev && note && !prev.includes(note) ? `${prev}, ${note}` : (prev || note) };
         }
     }
     if (!Object.keys(byFac).length) return null;
@@ -176,27 +177,20 @@ function entryDate(slot, drafts) {
     const pool = pools.find(p => p.length);
     return pool && datesOf(pool).length === 1 ? pool[0].date : null;
 }
-// ★증상을 적었는데 모델이 그 설비 칸을 안 줬으면 '이상'으로 채운다 (2026-11-10 대표 결정 · check-extract-hard #33).
-//   "급수펌프 소음으로 업체 호출"만 있고 점검 칸이 비면 표준일지가 기계설비를 '이상 무'로 찍는다 — 같은 종이에 서로 다른 말.
-//   전부 맞을 때만 채운다: ①일지 줄(민원은 세입자 전용부 일이 많아 뺀다) ②분류가 네 설비 중 하나 ③요약에 증상어
-//   ④부정·정상 말이 없음("누수 없음"·"고장 아님"·"정상") ⑤모델이 그 설비를 아직 말하지 않음(정상이라 했으면 뒤집지 않는다).
-//   '정지'는 증상으로 안 본다 — 청소·작업 때문에 세운 것(단수·정전)도 정지다.
-//   비고는 요약에서 증상어까지(앞 쉼표 뒤부터) — "기계실 급수펌프 소음". 날짜는 entryDate 가 증상 말한 초안으로 정한다.
-// ponytail: 부정 판정은 낱말(아니·아님·없) 하나라도 있으면 비켜서는 거친 규칙이다. 놓치면 예전처럼 칸이 빌 뿐이다.
-//   검사: node scripts/check-inspection-date.mjs (B11)
-function symptomInspection(items, insp) {
-    const said = new Set((normalizeInspection(insp) || []).filter(s => s.status !== '미기재').map(s => s.facility));
-    const out = [];
-    for (const x of items || []) {
-        const f = STD_FACILITIES.find(s => s === x.category);
-        const s = String(x.summary || '');
-        const m = s.replace(/정지/g, '  ').match(SYMPTOM_RE);   // 같은 길이로 지워 위치를 지킨다
-        if (x.kind === '민원' || !f || said.has(f) || !m || NORMAL_RE.test(s) || /아니|아님|없/.test(s)) continue;
-        const note = s.slice(s.lastIndexOf(',', m.index) + 1, m.index + m[0].length).trim().slice(-40);
-        out.push({ facility: f, status: '이상', note });
-        said.add(f);
-    }
-    return out;
+// 의미 판정에서 원문 근거가 확인된 시설 상태만 보완한다. 기존 추출 프롬프트는 유지한다.
+// 실패·미확인은 정상으로 추측하지 않는다. 기본 추출이 이미 준 상태는 뒤집지 않는다.
+function symptomInspection(items, insp, meaning) {
+    const supplied = new Map((normalizeInspection(insp) || []).filter(s => s.status !== '미기재').map(s => [s.facility, s.status]));
+    const candidates = [...new Set(items.filter(x => x.kind !== '민원' && STD_FACILITIES.includes(x.category)).map(x => x.category))];
+    const slots = meaning ? meaningInspections(meaning) : candidates.map(facility => ({ facility, status: '확인 필요', note: '기록의 시설 상태를 확인해 주세요.' }));
+    const oneDate = new Set(items.map(x => x.date)).size === 1;
+    return slots.flatMap(x => {
+        if (!candidates.includes(x.facility)) return [];
+        if (!supplied.has(x.facility)) return [x];
+        // 기존 정상을 반대 상태로 자동 변경하지 않는다. 같은 날짜의 근거와 충돌하면 확인을 요청한다.
+        if (oneDate && supplied.get(x.facility) === '정상' && x.status !== '정상') return [{ ...x, status: '확인 필요', note: '기존 분류와 원문 판정이 달라 시설 상태 확인이 필요합니다.' }];
+        return [];
+    });
 }
 function inspectionByDate(arr, drafts) {
     if (!Array.isArray(arr) || !arr.length) return null;
@@ -847,6 +841,7 @@ async function _sendTodayMsg() {
     if (inputRecId) state.todayPendingRecIds.push(inputRecId);
 
     const t0 = Date.now();
+    const meaningTask = analyzeMeaning(text).catch(() => null); // 추출과 병렬. 실패해도 원문은 저장한다.
     let ex;
     try {
         try {
@@ -863,6 +858,7 @@ async function _sendTodayMsg() {
             markRecordAi(inputRecId, 'failed', String(e && e.message ? e.message : e));
             ex = { op: 'add', ref: '', newText: '', items: [{ kind: '일지', summary: text, location: '', category: '', dateOffset: 0, dateISO: null, fallback: true }] };
         }
+        if (ex?.op === 'add') ex.meaning = await meaningTask;
     } finally {
         // 느린 사례를 나중에 추적하려면 실제 숫자가 있어야 한다("체감 1분"으로는 원인을 못 좁힌다)
         const ms = Date.now() - t0;
@@ -919,7 +915,7 @@ function addDrafts(ex, text, inputRecId, base) {
     if ((!insp || !insp.length) && hasInspectionItem && allOkFromText(text)) {
         insp = STD_FACILITIES.map(f => ({ facility: f, status: '정상', note: '' }));
     }
-    insp = [...(insp || []), ...symptomInspection(newDrafts, insp)];
+    insp = [...(insp || []), ...symptomInspection(newDrafts, insp, ex.meaning)];
     // 설비 상태도 병합 — 새 메시지가 말한 설비만 갱신, 안 말한 설비는 이전 미저장 상태 유지.
     // ★같은 날짜끼리만 합친다(B10) — 날짜가 다른 같은 설비는 서로 덮지 않는다.
     const newInsp = inspectionByDate(insp, newDrafts);
@@ -985,6 +981,7 @@ async function runKakaoInbox(todo) {
             state.todayBusyMsg = `카톡으로 보내신 기록을 정리하는 중 (${i + 1}/${todo.length})`;
             renderThread();
             let ex = null, err = '';
+            const meaningTask = analyzeMeaning(r.text).catch(() => null);
             try { ex = await extractItems(r.text, r.date); }
             catch (e) { err = String(e && e.message ? e.message : e); console.warn('카톡 기록 추출 폴백:', err.slice(0, 120)); }
             if (ex && ex.op !== 'add') {
@@ -994,6 +991,7 @@ async function runKakaoInbox(todo) {
             markRecordAi(r.id, ex ? 'ok' : 'failed', err);
             // 추출 실패 → 원문 그대로 한 건(오늘 적기와 같은 무중단 강등). 날짜는 보낸 날.
             if (!ex) ex = { op: 'add', items: [{ kind: '일지', summary: r.text, location: '', category: '', dateOffset: 0, dateISO: null, fallback: true }] };
+            ex.meaning = await meaningTask;
             ex.items.forEach((it) => { it.origin = 'kakao'; });   // 2-30 — 저장 줄에 '카톡' 표시(화면 전용)
             state.todayPendingRecIds.push(r.id);
             addDrafts(ex, r.text, r.id, r.date);

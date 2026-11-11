@@ -8,12 +8,14 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reviewFixture } from './meaning-review-fixture.mjs';
 import { bootApp } from './boot-fake-app.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'public');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
-export async function openFakeApp(browser, mut = null) {
+// ctxOpts — 브라우저 창 옵션 덮어쓰기(예: 영상용 고해상도 { deviceScaleFactor: 2 }). 검사는 안 넘긴다
+export async function openFakeApp(browser, mut = null, ctxOpts = {}) {
     let hit = !mut;   // 머테이션 글자가 실제로 바뀌었는지 — 안 바뀌면 검사가 헛돈다
     const server = createServer(async (req, res) => {
         try {
@@ -23,15 +25,16 @@ export async function openFakeApp(browser, mut = null) {
             let body = await readFile(file);
             if (mut && file.endsWith(join('features', mut[0]))) {
                 const s = String(body);
-                if (s.includes(mut[1])) { body = Buffer.from(s.replace(mut[1], mut[2])); hit = true; }
+                if (s.includes(mut[1])) { body = Buffer.from(s.replace(mut[1], () => mut[2])); hit = true; }
             }
             res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }).end(body);
         } catch { res.writeHead(404).end(); }
     });
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, ...ctxOpts })).newPage();
     const errs = [];
     page.on('pageerror', (e) => errs.push(String(e).slice(0, 160)));
+    await page.addInitScript({ content: `window.__reviewFixture = ${reviewFixture.toString()};` });
     await page.addInitScript(() => {
         const real = window.fetch;
         window.__model = null;
@@ -42,6 +45,18 @@ export async function openFakeApp(browser, mut = null) {
             if (!u.includes('geminiText')) return json({});
             let body = {};
             try { body = JSON.parse((opt && opt.body) || '{}'); } catch { /* 빈 몸통 */ }
+            if (body.prompt?.startsWith('건물 업무기록을 독립 검토')) {
+                if (window.__meaningFailure) return new Response('{}', { status: 503 });
+                const lines = JSON.parse(body.prompt.slice(body.prompt.lastIndexOf('입력 JSON: ') + '입력 JSON: '.length));
+                return json({ text: JSON.stringify({ lines: lines.map((quote, index) => window.__reviewFixture({ ...(window.__meaningFixtures?.[quote]?.verification || { facilities: [], directive: false }), index }, window.__meaningFixtures?.[quote], quote)) }) });
+            }
+            if (body.prompt?.startsWith('건물 업무기록의 사실 관계')) {
+                if (window.__meaningFailure) return new Response('{}', { status: 503 });
+                const lines = JSON.parse(body.prompt.slice(body.prompt.lastIndexOf('입력 JSON: ') + '입력 JSON: '.length));
+                // 이전 고정 fixture를 새 당사자 스키마로 변환하는 테스트 전용 어댑터.
+                const facts = lines.map((quote, index) => { const fact = { ...(window.__meaningFixtures?.[quote] || { facilities: [], events: [] }), index, quote }; return { ...fact, events: fact.events.map(e => ({ agent: e.direction === 'from' ? e.actor : '', agentType: e.direction === 'from' ? (e.authority ? 'hq' : 'contractor') : 'author', recipient: e.direction === 'from' ? '' : e.actor, recipientType: e.direction === 'from' ? 'author' : (e.authority ? 'hq' : 'contractor'), ...e })) }; });
+                return json({ text: JSON.stringify({ lines: facts }) });
+            }
             return body.warmup ? json({ warm: true }) : json({ text: JSON.stringify(window.__model || {}) });
         };
     });

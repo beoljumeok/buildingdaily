@@ -10,7 +10,7 @@
 // ============================================
 import { aptCol } from '../api/firebase.js';
 import { getTodayStr } from '../utils/date.js';
-import { STALE_COMPLAINT_DAYS, LEGAL_DUE_SOON_DAYS, computeFacilityBadDays } from './hqJudge.js';
+import { STALE_COMPLAINT_DAYS, LEGAL_DUE_SOON_DAYS, computeFacilityBadDays, computeFacilityReviewCount } from './hqJudge.js';
 
 const WORKLOG_LOOKBACK = 45;    // 설비 이상 연속일수 계산에 필요한 최근 일지 문서 수
 const APPROVAL_LOOKBACK = 100;
@@ -53,6 +53,7 @@ export async function refreshSiteSummary() {
         const todayLog = logs.find(l => l.date === today);
         const todayLogLines = todayLog ? todayLog.content.split('\n').filter(s => s.trim()).length : 0;
         const facilityBadDays = computeFacilityBadDays(logs, today);
+        const facilityReviewCount = computeFacilityReviewCount(logs);
 
         let approvalPending = 0, approvalMaxWaitDays = 0;
         apprSnap.forEach(d => {
@@ -82,6 +83,7 @@ export async function refreshSiteSummary() {
             lastLogDate,
             todayLogLines,
             facilityBadDays,
+            facilityReviewCount,
             legalDueSoon,
             legalOverdue,
             approvalPending,

@@ -211,6 +211,7 @@ exports.hqSites = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "25
         approvalPending: s ? (s.approvalPending || 0) : 0,
         approvalMaxWaitDays: s ? (s.approvalMaxWaitDays || 0) : 0,
         facilityBadDays: s ? (s.facilityBadDays || 0) : 0,
+        facilityReviewCount: s ? Math.max(0, Math.min(4, Number(s.facilityReviewCount) || 0)) : 0,
         hasSummary: !!s,
         summaryUpdatedAt: s ? isoTimestamp(s.updatedAt) : null,
       };

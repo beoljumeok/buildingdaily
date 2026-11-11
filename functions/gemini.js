@@ -92,7 +92,7 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
   //   AI 를 안 부르므로 일일 사용량(DAILY_AI_LIMIT)에도 안 센다.
   if (req.body && req.body.warmup === true) return res.json({ warm: true });
 
-  const { prompt, system, temperature, json, maxOutputTokens, quality, image, audio } = req.body || {};
+  const { prompt, system, temperature, json, maxOutputTokens, quality, image, audio, classification } = req.body || {};
   if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
     return res.status(400).json({ error: "내용이 비어 있습니다." });
   }
@@ -108,6 +108,13 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
   const t = Number(temperature);
   if (Number.isFinite(t)) generationConfig.temperature = Math.min(Math.max(t, 0), 2);
   if (json === true) generationConfig.responseMimeType = "application/json";
+  // 원문 의미 분류 전용. 기존 추출·문서 다듬기 호출의 설정은 바꾸지 않는다.
+  if (classification !== undefined && typeof classification !== "boolean") return res.status(400).json({ error: "분류 요청 형식이 다릅니다." });
+  if (classification === true) {
+    generationConfig.thinkingConfig = { thinkingLevel: "minimal" };
+    generationConfig.responseMimeType = "application/json";
+    generationConfig.responseSchema = require('./recordMeaningSchema.js')(quality === 'high');
+  }
 
   // 사진 판독('사진에서 읽어오기') — 선택값이다. 안 보내면 지금까지와 완전히 같게 동작한다.
   // ★처리방침에 "버튼을 눌렀을 때만 전송"이라고 적었다 — 클라이언트가 자동으로 부르지 않게 할 것.

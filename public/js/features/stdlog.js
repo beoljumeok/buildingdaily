@@ -9,6 +9,8 @@ import { aptCol, auth } from '../api/firebase.js';
 import { html, uiConfirm, uiAlert, uiToast, showLoading, hideLoading } from '../utils/dom.js';
 import { getTodayStr, fetchWithTimeout, withTimeout } from '../utils/date.js';
 import { autoDirectives } from './stdlogDirective.js';
+import { analyzeMeaning, meaningInspections } from './recordMeaning.js';
+let stdlogLoadSeq = 0;
 
 // 4분야 — 각각 소관 법률이 다르면서(모델 v3 §4-1 '법률 축'), 동시에 건축물관리법 정기점검
 // (국토부 고시 제2020-361호)의 '기능 유지'·'화재안전'에 통째로 포섭된다(§7-5-2).
@@ -65,13 +67,14 @@ const STALE_COMPLAINT_DAYS = 7;
 //   ⑤가 아니라 ②·①만 본다 — 민원 접수만 있는 날도 설비를 봤다는 근거는 아니다.
 export function facilityState(f, isExcluded, noRecord) {
     if (f && f.status === '이상') return '이상';
+    if (f && f.status === '확인 필요') return '확인 필요';
     if (f && f.status && f.status !== '미기재') return '이상 무';
     if (isExcluded) return '해당없음';
     return noRecord ? '-' : '이상 무';
 }
 // 그날 실제로 기록을 남긴 설비인가 — 요약의 "기록 N건"이 쓰는 값.
 // 표시 라벨에서 '정상'이 사라졌으므로 이걸로 따로 센다.
-export const facilityLogged = (f) => !!(f && f.status && f.status !== '미기재');
+export const facilityLogged = (f) => !!(f && ['정상', '이상'].includes(f.status));
 
 // ⑤ 특이사항 승격 규칙. '이상'만 올리면 장기 미처리 민원이 새어 나간다.
 //   승격 대상은 넷 — ①의 이상 · 민원 7일 이상 미종결 · 안전사고 · 관리단 보고 필요.
@@ -112,11 +115,17 @@ export function extractVendors(lines) {
 // ── 화면 ──────────────────────────────────────────────────────────────
 
 export async function onStdLogTabEnter(dateStr) {
+    const seq = ++stdlogLoadSeq;
+    state.stdlogLoading = true;
     // 인자 없이(탭 진입) 열면 항상 오늘 — 지난 조회 날짜가 눌어붙지 않게
     const today = getTodayStr();
     const date = dateStr || today;
     state.stdlogDate = date;
     state.stdlogLoadFailed = false;   // 여러 날 인쇄가 본다 — 못 읽은 날을 '기록 없는 날'로 빼면 안 된다
+    for (const id of ['stdlogInsp', 'stdlogWork', 'stdlogComp', 'stdlogDirectiveAuto', 'stdlogNote', 'stdlogPlan', 'stdlogSummary']) document.getElementById(id).textContent = '기록을 확인하는 중입니다.';
+    const manual = document.getElementById('stdlogDirective');
+    manual.value = ''; manual.readOnly = true; manual.dataset.date = '';
+
     const d = new Date(date + 'T00:00:00');
     const site = document.getElementById('sbLogoSub');
     document.getElementById('stdlogSite').textContent = site ? site.textContent : '';
@@ -135,11 +144,14 @@ export async function onStdLogTabEnter(dateStr) {
     try {
         const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
         if (!snap.empty) { logDoc = snap.docs[0].data(); logRef = snap.docs[0].ref; }
-    } catch (e) { state.stdlogLoadFailed = true; console.error('표준일지 로드 실패:', e); }
+    } catch (e) { if (seq === stdlogLoadSeq) state.stdlogLoadFailed = true; console.error('표준일지 로드 실패:', e); }
 
     // ① 시설물 점검 — 문서의 inspection 필드(영속). 오늘 것이 아직 저장 전이면 세션 메모리 폴백.
     //   없으면 전부 미기재(추측 금지 — 법정 증거)
-    const insp = (logDoc && Array.isArray(logDoc.inspection)) ? logDoc.inspection
+    let meaning = null;
+    try { meaning = await analyzeMeaning(logDoc?.content || ''); } catch { /* 확인 실패는 아래에 표시 */ }
+    if (seq !== stdlogLoadSeq) return;
+    let insp = (logDoc && Array.isArray(logDoc.inspection)) ? logDoc.inspection
         : (date === today ? (state.todayInspectionSaved || []) : []);
     const byFac = {};
     for (const f of insp) byFac[f.facility] = f;
@@ -151,6 +163,14 @@ export async function onStdLogTabEnter(dateStr) {
         '급배수': '기계설비', '냉난방': '기계설비', '기계': '기계설비',
     };
     for (const k of Object.keys(alias)) if (byFac[k] && !byFac[alias[k]]) byFac[alias[k]] = byFac[k];
+    const supplement = meaning ? meaningInspections(meaning) : STD_FACILITIES.map(facility => ({ facility, status: '확인 필요', note: '기록의 시설 상태를 확인해 주세요.' }));
+    for (const slot of supplement) {
+        const before = byFac[slot.facility];
+        if (!before || before.status === '미기재') byFac[slot.facility] = slot; // 저장된 확인 필요는 재조회만으로 확정하지 않는다.
+        else if (before.status === '정상' && slot.status !== '정상') byFac[slot.facility] = { ...slot, status: '확인 필요', note: '저장된 분류와 원문 판정이 달라 확인이 필요합니다.' };
+    }
+    insp = STD_FACILITIES.flatMap(facility => byFac[facility] ? [{ ...byFac[facility], facility }] : []);
+
 
     // 건물이 안 가진 설비를 매일 '이상 무'로 두면 없는 설비를 확인했다고 진술하는 셈이 된다.
     // 없는 것은 '해당없음'이어야 한다.
@@ -159,7 +179,8 @@ export async function onStdLogTabEnter(dateStr) {
     try {
         const s = await aptCol('settings').doc('stdlog').get();
         if (s.exists && Array.isArray(s.data().excludedFacilities)) excluded = s.data().excludedFacilities;
-    } catch (e) { state.stdlogLoadFailed = true; console.error('설비 보유 설정 로드 실패:', e); }
+    } catch (e) { if (seq === stdlogLoadSeq) state.stdlogLoadFailed = true; console.error('설비 보유 설정 로드 실패:', e); }
+    if (seq !== stdlogLoadSeq) return;
     state.stdlogExcluded = excluded;
 
     // 사진은 분쟁·보험에서 실제로 힘을 쓰는 증빙이다. 데이터가 이미 있으므로 세기만 하면 된다.
@@ -174,6 +195,7 @@ export async function onStdLogTabEnter(dateStr) {
         const f = byFac[fac];
         const law = STD_LAWS[fac] || '';
         const st = facilityState(f, excluded.includes(fac), noRecord);
+        if (st === '확인 필요') return html`<div class="stdlog-tr"><div class="c-fac">${fac}</div><div class="c-law">${law}</div><div class="c-st">확인 필요</div><div class="c-note">${f.note}</div></div>`;
         if (st === '이상') return html`<div class="stdlog-tr bad"><div class="c-fac">${fac}</div><div class="c-law">${law}</div><div class="c-st st-bad">이상</div><div class="c-note">${f.note}</div></div>`;
         // '이상 무'는 이제 확정 상태다(기록이 없을 뿐 확인은 했다는 뜻) — 흐릿하게 두지 않는다.
         // 토글은 '해당없음'(그 설비를 보유하지 않음) 전환용으로만 남긴다.
@@ -189,7 +211,7 @@ export async function onStdLogTabEnter(dateStr) {
     // ② 실시 업무 — 그 날짜 workLogs 문서의 줄들을 "1. … 2. …"로
     // 한 문단으로 이으면 항목 경계가 사라진다(데스크톱 실측). 실물 양식은 전부 줄 단위 — ⑥과 같은 처리.
     document.getElementById('stdlogWork').innerHTML = lines.length
-        ? html`${lines.map((s, i) => html`<div>${i + 1}. ${s}</div>`)}`
+        ? html`${lines.map((s, i) => html`<div>${i + 1}. ${s}${meaning?.lines[i]?.processing?.failedScopes.includes('facilities') ? html`<span class="stdlog-dim"> (설비 분류 재처리 필요)</span>` : ''}</div>`)}`
         : '기재 없음';
 
     // ③ 민원 접수·처리 — 그 날짜 접수분 + (오늘 볼 때만) 아직 처리중인 과거 건
@@ -214,12 +236,10 @@ export async function onStdLogTabEnter(dateStr) {
     //   자동 목록은 저장하지 않고 열 때마다 ②에서 다시 가린다 — 지난 일지에도 그대로 걸린다(2026-10-06).
     const autoEl = document.getElementById('stdlogDirectiveAuto');
     if (autoEl) {
-        const auto = autoDirectives(logDoc && logDoc.content);
-        // 출처 문구는 ⑤처럼 — 인쇄 제출본에도 찍히므로 화면 조작 안내는 넣지 않는다
-        autoEl.innerHTML = auto.length
-            ? html`${auto.map(t => html`<div>· ${t}</div>`)}<div class="stdlog-dim">②의 업무 기록에서 자동 연결</div>`
-            : '';
-        autoEl.style.display = auto.length ? '' : 'none';
+        const auto = autoDirectives(logDoc && logDoc.content, meaning);
+        const review = (meaning?.lines || []).filter(x => x.reviewDirective);
+        autoEl.innerHTML = html`${auto.map(t => html`<div>· ${t}</div>`)}${auto.length ? html`<div class="stdlog-dim">②의 업무 기록에서 자동 연결</div>` : ''}${review.map(x => html`<div>${x.processing?.failedScopes.includes('events') ? '자동 분류 재처리 필요(지시·통화)' : '정보 확인 전(지시·통화 여부)'}: ${x.quote}</div>`)}${meaning ? '' : '자동 분류를 확인하지 못했습니다. ② 업무 기록에서 지시·통화 항목을 확인해 주세요.'}`;
+        autoEl.style.display = auto.length || review.length || !meaning ? '' : 'none';
     }
     // 수기 칸 — 업체와의 통화는 ②(금일 업무)로 간다. 통화는 채널이지 분류가 아니라서, 여기는 '위에서 내려온 것'만.
     //   관공서(소방서 예방점검 통보·구청 시정명령)도 '위에서 내려온 것'이라 여기 들어간다.
@@ -284,7 +304,9 @@ export async function onStdLogTabEnter(dateStr) {
             if (ws.exists) w = ws.data();
         } catch (e) { console.error('날씨 캐시 읽기 실패:', e); }
     }
+    if (seq !== stdlogLoadSeq) return;
     renderWeather(w);
+    state.stdlogLoading = false;
     if (!w && date < today && !weatherTried.has(date)) {
         weatherTried.add(date);   // 자료가 없는 날짜를 탭 열 때마다 다시 부르지 않는다
         fetchWeather(date);
@@ -333,13 +355,14 @@ function renderSummary(date, insp, excluded, comps, workCount, plans, baseMs, no
     const logged = STD_FACILITIES.filter(f => facilityLogged(insp.find(x => x.facility === f))).length;
     const inScope = states.filter(st => st !== '해당없음').length;
     const bad = insp.filter(f => f.status === '이상').length;
+    const review = states.filter(st => st === '확인 필요').length;
     const open = comps.filter(c => c.status !== '완료');
     const stale = open.filter(c => c.date &&
         Math.round((baseMs - new Date(c.date + 'T00:00:00').getTime()) / 86400000) >= STALE_COMPLAINT_DAYS).length;
     const newToday = comps.filter(c => c.date === date).length;
     const next = plans[0];
     el.innerHTML = html`
-        <div class="sl-sum-k">시설 점검</div><div class="sl-sum-v">${noRecord ? '-' : html`${inScope}분야 확인${logged ? ` · 기록 ${logged}건` : ''}${bad ? html` · <b class="bad">이상 ${bad}건</b>` : ' · 이상 없음'}`}</div>
+        <div class="sl-sum-k">시설 점검</div><div class="sl-sum-v">${review ? `확인 필요 ${review}건` : noRecord ? '-' : html`${inScope}분야 확인${logged ? ` · 기록 ${logged}건` : ''}${bad ? html` · <b class="bad">이상 ${bad}건</b>` : ' · 이상 없음'}`}</div>
         <div class="sl-sum-k">민원</div><div class="sl-sum-v">신규 ${newToday} · 처리중 ${open.length}${stale ? html` (<b class="bad">${STALE_COMPLAINT_DAYS}일 이상 ${stale}건</b>)` : ''}</div>
         <div class="sl-sum-k">금일 업무</div><div class="sl-sum-v">${workCount}건 기록</div>
         <div class="sl-sum-k">법정 예정</div><div class="sl-sum-v">${next ? `${ddayFrom(next.date, date)} ${next.name}` : '예정 없음'}</div>`;
@@ -404,6 +427,8 @@ function ddayFrom(target, base) {
 // 통짜 window.print() 대신 새 창 인쇄로 우회 — 서식 DOM + styles.css만 실은 깨끗한 문서.
 // (monthlyReport 인쇄와 같은 패턴. @media print 보정은 Ctrl+P 대비로 유지)
 export function printStdLog() {
+    if (state.stdlogLoading) return uiAlert('기록을 확인하는 중입니다. 확인이 끝난 뒤 인쇄해 주세요.');
+    if (state.stdlogLoadFailed) return uiAlert('일지를 읽지 못했습니다. 다시 조회한 뒤 인쇄해 주세요.');
     const docEl = document.querySelector('.stdlog-doc');
     if (!docEl) return;
     const w = window.open('', '_blank');

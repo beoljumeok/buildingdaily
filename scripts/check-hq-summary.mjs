@@ -8,13 +8,18 @@
 // 실행: node scripts/check-hq-summary.mjs
 import assert from 'node:assert/strict';
 import {
-    classifySummary as realClassifySummary, computeFacilityBadDays, logDaysSince, isLogDay, daysSince,
+    classifySummary as realClassifySummary, computeFacilityBadDays, computeFacilityReviewCount, logDaysSince, isLogDay, daysSince,
     STALE_COMPLAINT_DAYS, LOG_GAP_WARN_DAYS, LOG_GAP_DANGER_DAYS,
     FACILITY_BAD_DANGER_DAYS, APPROVAL_WAIT_DANGER_DAYS, LEGAL_DUE_SOON_DAYS,
 } from '../public/js/features/hqJudge.js';
 
 const src = (await import('node:fs')).readFileSync(new URL('../public/js/features/hqJudge.js', import.meta.url), 'utf8');
 let classifySummary = realClassifySummary;
+if (process.env.MUT_REVIEW_SUMMARY) {
+    const broken = src.replace('if ((summary.facilityReviewCount || 0) > 0)', 'if (false)');
+    assert.notEqual(broken, src);
+    classifySummary = (await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(broken))).classifySummary;
+}
 if (process.argv.includes('--mutation-log-gap')) {
     const broken = src.replace('const logGap = logDaysSince(', 'const logGap = daysSince(');
     assert.notEqual(broken, src, 'log-gap mutation must hit classifier');
@@ -145,3 +150,9 @@ assert.notEqual(brokenLevel, '위험', '뮤테이션을 넣었는데도 위험 �
 console.log(`ok    망가뜨리니 위험 대신 "${brokenLevel}"이 나옴 — 이 검사가 로직 파손을 잡아낸다는 것을 확인`);
 
 console.log('\n뮤테이션 확인까지 통과');
+
+assert.equal(computeFacilityReviewCount([{inspection:[{facility:'기계설비',status:'확인 필요'}]},{inspection:[{facility:'기계설비',status:'정상'}]}]),1);
+assert.equal(computeFacilityReviewCount([{inspection:[{facility:'기계설비',status:'정상'}]},{inspection:[{facility:'기계설비',status:'확인 필요'}]}]),0);
+assert.equal(computeFacilityReviewCount([{inspection:[]},{inspection:[{facility:'기계설비',status:'확인 필요'}]}]),1);
+assert.equal(classifySummary({...ZERO,facilityReviewCount:1},TODAY).level,'주의');
+console.log('PASS 확인 필요 집계·새 판단 해제·본사 주의 판정');

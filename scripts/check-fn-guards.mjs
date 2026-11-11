@@ -147,10 +147,31 @@ async function main() {
         assert.equal(r.body.partial, 1, `마감으로 못 한 승강기를 실패로 안 셌다: ${JSON.stringify(r.body)}`);
     }));
 
+    await t('⑤ 분류 전용 지연 설정 · 기존 호출 불변 · 잘못된 옵션 거부', silence(async () => {
+        const bodies = [];
+        globalThis.fetch = async (u, options) => { bodies.push(JSON.parse(options.body)); return json({ candidates: [{ content: { parts: [{ text: '좋음' }] } }] }); };
+        assert.equal((await call(geminiText, { prompt: '가상 분류', classification: true })).code, 200);
+        assert.deepEqual(bodies.at(-1).generationConfig.thinkingConfig, { thinkingLevel: 'minimal' });
+        const primary = bodies.at(-1).generationConfig.responseSchema;
+        assert.equal(primary.type, 'OBJECT');assert.deepEqual(primary.required,['lines']);
+        assert(primary.properties.lines.items.required.includes('events'));
+        assert.equal((await call(geminiText, { prompt: '가상 독립 검토', classification: true, quality: 'high' })).code,200);
+        const review = bodies.at(-1).generationConfig.responseSchema;
+        assert(review.properties.lines.items.required.includes('events'));
+        assert(review.properties.lines.items.properties.events.items.required.includes('evidence'));
+        assert(review.properties.lines.items.properties.facilities.items.required.includes('role'));
+        assert.equal((await call(geminiText, { prompt: '기존 호출' })).code, 200);
+        assert.equal(bodies.at(-1).generationConfig.thinkingConfig, undefined);
+        assert.equal(bodies.at(-1).generationConfig.responseSchema, undefined);
+        const count = bodies.length;
+        assert.equal((await call(geminiText, { prompt: '형식 검사', classification: 'true' })).code, 400);
+        assert.equal(bodies.length, count);
+    }));
+
     globalThis.fetch = realFetch;
     Date.now = realNow;
     AbortSignal.timeout = realTimeout;
-    console.log(`\n  ${fail.length ? '★' + fail.length + '건 실패' : '전부 통과'} (4묶음 · ${FN_DIR})`);
+    console.log(`\n  ${fail.length ? '★' + fail.length + '건 실패' : '전부 통과'} (5묶음 · ${FN_DIR})`);
     process.exitCode = fail.length ? 1 : 0;
 }
 main().catch((e) => { console.error(e); process.exitCode = 1; });

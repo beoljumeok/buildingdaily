@@ -60,6 +60,12 @@ export function computeFacilityBadDays(logsDescByDate, todayStr) {
     return worst;
 }
 
+// 최근 상태가 확인 필요인 설비 수. 미언급일은 넘기고 새 정상·이상 판단이 나오면 해제한다.
+export function computeFacilityReviewCount(logsDescByDate) {
+    const facts = (logsDescByDate || []).flatMap(log => Array.isArray(log.inspection) ? log.inspection : []);
+    return STD_FACILITIES.filter(facility => facts.find(x => x?.facility === facility && ['정상', '이상', '확인 필요'].includes(x.status))?.status === '확인 필요').length;
+}
+
 // summary = apartments/{aptId}/summary/main 문서 필드(없으면 null).
 // 반환: { level: '정상'|'주의'|'위험', reasons: string[] }
 export function classifySummary(summary, todayStr) {
@@ -74,6 +80,8 @@ export function classifySummary(summary, todayStr) {
 
     if ((summary.facilityBadDays || 0) >= FACILITY_BAD_DANGER_DAYS) danger.push(`설비 이상 ${summary.facilityBadDays}일째`);
     else if ((summary.facilityBadDays || 0) > 0) warn.push(`설비 이상 ${summary.facilityBadDays}일째`);
+
+    if ((summary.facilityReviewCount || 0) > 0) warn.push(`시설 상태 확인 필요 ${summary.facilityReviewCount}개`);
 
     if ((summary.legalOverdue || 0) > 0) danger.push(`법정점검 기한 경과 ${summary.legalOverdue}건`);
     else if ((summary.legalDueSoon || 0) > 0) warn.push(`법정점검 임박 ${summary.legalDueSoon}건`);

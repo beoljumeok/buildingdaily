@@ -2,7 +2,7 @@
 //
 //   node scripts/check-inspection-date.mjs            정상 검사 (전부 PASS 여야 exit 0)
 //   node scripts/check-inspection-date.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
-//   MUT=1..4 node scripts/check-inspection-date.mjs  그 머테이션 하나를 정상 모드처럼(실패 경로·종료코드 확인용)
+//   MUT=1..6 node scripts/check-inspection-date.mjs  그 머테이션 하나를 정상 모드처럼(실패 경로·종료코드 확인용)
 //
 // ③ 예전엔 설비 상태를 무조건 오늘 일지에 썼다 — "어제 승강기 점검 이상 없음"이 오늘 표준일지 ①에 찍혔다.
 // ① 같은 날짜에 한 설비의 이상·정상이 같이 오면 이상을 남긴다(예전엔 뒤의 값이 덮었다).
@@ -10,22 +10,25 @@
 // 오늘은 예전처럼 덮어쓰고(기존 동작), 지난 날짜는 말한 설비만 바꾼다.
 // 모델 응답은 검사가 정해 준다(실모델 호출 없음) · 가짜 Firestore 는 lib/fake-app.mjs · 날짜는 실행일 기준(§8-11).
 import { chromium } from 'playwright-core';
+import { readFileSync } from 'node:fs';
 import { openFakeApp } from './lib/fake-app.mjs';
 
 const MUTATE = process.argv.includes('--mutate');
 // 머테이션 — [이름, 파일, 고친 뒤 글자, 되돌린 글자, 빨개져야 할 검사 머리들]
 const MUTS = [
+    ['B11 의미 판정 연결', 'today.js', 'insp = [...(insp || []), ...symptomInspection(newDrafts, insp, ex.meaning)];', 'insp = insp || [];', ['B11']],
+    ['B11 미확인 보존', 'today.js', 'status: x.status,', "status: x.status === '확인 필요' ? '정상' : x.status,", ['B11']],
     ['③ 날짜 귀속', 'today.js', '(groups[entryDate(slot, drafts) || getTodayStr()] ||= []).push(x);', '(groups[getTodayStr()] ||= []).push(x);', ['B1', 'B3', 'B10']],
     ['① 이상 우선', 'today.js', "if (f && !(byFac[f] && byFac[f].status === '이상' && x.status !== '이상')) {", 'if (f) {', ['B9']],
     ['B10 연속 입력 합치기', 'today.js', 'const next = { ...(state.todayInspection || {}) };', 'const next = {};', ['B10']],
     ['지난 날짜 합치기', 'today.js', 'const next = mergeInspection(cur, insp, date === getTodayStr());', 'const next = insp;', ['B5']],
-    ['B11 증상 칸 채우기', 'today.js', 'insp = [...(insp || []), ...symptomInspection(newDrafts, insp)];', 'insp = insp || [];', ['B11']],
-    ['B11 부정 비켜서기', 'today.js', ' || /아니|아님|없/.test(s)) continue;', ') continue;', ['B11']],
 ];
 const ONLY = process.env.MUT ? MUTS[Number(process.env.MUT) - 1] || null : null;
 
 async function run(browser, mut) {
     const app = await openFakeApp(browser, mut && mut.slice(1, 4));
+    const fixtures = JSON.parse(readFileSync(new URL('./fixtures/record-meaning.json', import.meta.url), 'utf8'));
+    await app.page.evaluate(rows => { window.__meaningFixtures = Object.fromEntries(rows.map(x => [x.text, x.fact])); }, fixtures);
     const R = await app.page.evaluate(async () => {
         const store = await import('/js/store.js');
         const today = await import('/js/features/today.js');
@@ -137,22 +140,33 @@ async function run(browser, mut) {
         await sleep(300);
         out.B10b = { pending, asked: asked2, y4: said(Y4), t: said(T) };
 
-        // B11 증상을 적었는데 모델이 설비 칸을 안 줬다 → '이상'으로 채운다 (2026-11-10 · check-extract-hard #33)
-        //   모델 응답에 inspection 이 **없다** — 표준일지가 기계설비를 '이상 무'로 찍던 꼴
-        const noteOf = (date, f) => ((window.__doc(date)?.inspection || []).find((s) => s.facility === f) || {}).note || '';
-        const b11 = async (text, it, inspection) => { reset(); await window.__say(text, { op: 'add', items: [item(it)], ...(inspection ? { inspection } : {}) }); await save(); return said(T); };
-        out.B11 = {
-            fill: await b11('기계실 급수펌프에서 소음이 나서 업체 불렀는데 오늘은 못 온다고 함',
-                { summary: '기계실 급수펌프 소음 발생으로 업체 점검 요청, 금일 방문 불가', category: '기계설비' }),
-            note: noteOf(T, '기계설비'),
-            // 부정 — "누수 없음"은 증상이 아니다
-            neg: await b11('오늘 기계실 펌프 봤는데 누수 없었음', { summary: '기계실 펌프 점검, 누수 없음', category: '기계설비' }),
-            // 모델이 정상이라 했으면 뒤집지 않는다
-            model: await b11('기계실 펌프 소음 있었는데 확인하니 정상', { summary: '기계실 펌프 소음 확인', category: '기계설비' }, [ins('기계설비', '정상')]),
-            // 민원(세입자 전용부 일이 많다) · 작업 때문에 세운 '정지'는 채우지 않는다
-            complaint: await b11('302호 에어컨 소음 민원 들어옴', { kind: '민원', summary: '에어컨 소음 민원 접수', category: '기계설비', location: '302호' }),
-            stop: await b11('단수 작업 때문에 급수펌프 정지함', { summary: '단수 작업으로 급수펌프 정지', category: '기계설비' }),
-        };
+        // 의미 판정의 사실 관계를 저장에 연결하는 검사. 의미 자체의 정확도는 별도 실모델 검사로 잰다.
+        const inputs = [
+            ['배관 누수 확인됐지만 펌프 소음 없음', '기계설비:이상'],
+            ['배관 누수 발생했으나 펌프 소음 없음', '기계설비:이상'],
+            ['배관 누수 확인했고 펌프 소음은 없음', '기계설비:이상'],
+            ['배관 누수는 있지만 펌프 소음 없음', '기계설비:이상'],
+            ['펌프 소음은 없지만 배관 누수 있음', '기계설비:이상'],
+            ['기계실 펌프 누수와 소음 모두 없음', '기계설비:정상'],
+            ['기계실 펌프 누수나 소음 없음', '기계설비:정상'],
+            ['배관 누수는 있었지만 수리 후 현재 정상', '기계설비:정상'],
+            ['배관 누수인지 결로인지 미확인', '기계설비:확인 필요'],
+        ];
+        out.B11 = [];
+        for (const [text, expected] of inputs) {
+            reset();
+            await window.__say(text, { op: 'add', items: [item({ summary: text, category: '기계설비' })] });
+            await save();
+            out.B11.push({ text, expected, actual: said(T), note: window.__doc(T)?.inspection?.find(x => x.facility === '기계설비')?.note });
+        }
+        // 통신 실패를 정상으로 바꾸지 않고 본문은 저장하며 표준일지에도 확인을 요청한다.
+        reset(); window.__meaningFailure = true;
+        await window.__say('기계 점검 판정 실패 시험', { op: 'add', items: [item({ summary: '기계실 펌프 상태 확인', category: '기계설비' })] });
+        await save();
+        const stdlog = await import('/js/features/stdlog.js');
+        await stdlog.onStdLogTabEnter(T);
+        out.B11failure = { status: said(T), content: window.__doc(T)?.content, display: document.getElementById('stdlogInsp').textContent, summary: document.getElementById('stdlogSummary').textContent, auto: document.getElementById('stdlogDirectiveAuto').textContent };
+        window.__meaningFailure = false;
         return out;
     });
     const errs = app.errs, hit = app.hit();
@@ -171,10 +185,8 @@ async function run(browser, mut) {
         ['B9 ① 같은 날짜 이상·정상 → 이상', R.B9 === '기계설비:이상', R.B9],
         ['B10 한 입력 안 — 어제 승강기 정상 · 오늘 승강기 이상 따로', R.B10a.y1 === '승강기:정상' && R.B10a.t === '승강기:이상', R.B10a],
         ['B10 연속 입력 — 저장 전 두 날짜가 나란히 · 저장 후 각자 날짜에', R.B10b.pending === [Y4, T].sort().join(',') && R.B10b.asked && R.B10b.y4 === '승강기:정상' && R.B10b.t === '승강기:이상', R.B10b],
-        ['B11 증상만 있고 칸 빔 → 이상 · 비고 "…소음"', R.B11.fill === '기계설비:이상' && R.B11.note === '기계실 급수펌프 소음', R.B11],
-        ['B11 "누수 없음"(부정)은 안 채움', R.B11.neg === '', R.B11],
-        ['B11 모델이 정상이라 한 설비는 안 뒤집음', R.B11.model === '기계설비:정상', R.B11],
-        ['B11 민원 · 작업 정지는 안 채움', R.B11.complaint === '' && R.B11.stop === '', R.B11],
+        ['B11 대상별 상태·부정·복구·미확인 저장', R.B11.every(x => x.expected === x.actual), R.B11],
+        ['B11 실패해도 원문 저장 · 미확인은 정상으로 바꾸지 않음', R.B11failure.status === '기계설비:확인 필요' && !!R.B11failure.content && R.B11failure.display.includes('확인 필요') && R.B11failure.summary.includes('확인 필요') && R.B11failure.auto.includes('확인하지 못했습니다'), R.B11failure],
         ['페이지 예외 0', errs.length === 0, errs],
     ];
     return { checks, hit };

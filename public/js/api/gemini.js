@@ -31,9 +31,15 @@ export async function geminiText(opts, timeoutMs = 63000) {
         body: JSON.stringify(opts),
     }, timeoutMs);
 
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || ('서버 오류 ' + res.status));
-    if (!data.text) throw new Error('AI 응답이 비어 있습니다.');
+    // 분류 실패 진단에는 응답 본문만 보존한다. 인증 헤더·토큰은 포함하지 않는다.
+    let data, responseText;
+    if (opts.classification) {
+        responseText = await res.text();
+        try { data = JSON.parse(responseText); }
+        catch { throw Object.assign(new Error('분류 프록시 응답 JSON이 잘못됐습니다.'), { code: 'proxy_json', status: res.status, responseText }); }
+    } else data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(data.error || ('서버 오류 ' + res.status)), { status: res.status, ...(opts.classification ? { code: 'proxy_http', responseText } : {}) });
+    if (!data.text) throw Object.assign(new Error('AI 응답이 비어 있습니다.'), opts.classification ? { code: 'empty_response', responseText, status: res.status } : {});
     return data.text;
 }
 
