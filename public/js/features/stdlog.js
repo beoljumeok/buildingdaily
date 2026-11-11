@@ -122,7 +122,11 @@ export async function onStdLogTabEnter(dateStr) {
     const date = dateStr || today;
     state.stdlogDate = date;
     state.stdlogLoadFailed = false;   // 여러 날 인쇄가 본다 — 못 읽은 날을 '기록 없는 날'로 빼면 안 된다
-    for (const id of ['stdlogInsp', 'stdlogWork', 'stdlogComp', 'stdlogDirectiveAuto', 'stdlogNote', 'stdlogPlan', 'stdlogSummary']) document.getElementById(id).textContent = '기록을 확인하는 중입니다.';
+    for (const id of ['stdlogWork', 'stdlogComp', 'stdlogDirectiveAuto', 'stdlogNote', 'stdlogPlan', 'stdlogSummary']) document.getElementById(id).textContent = '기록을 확인하는 중입니다.';
+    // ①은 표 모양을 유지한 채 상태 칸만 '확인 중' — 표 칸에 글자만 넣으면 서식이 무너져 보였다(2026-11-11 사용자 캡처)
+    const inspHead = html`<div class="stdlog-tr stdlog-th"><div class="c-fac">설비</div><div class="c-law">근거 법령</div><div class="c-st">상태</div><div class="c-note">비고</div></div>`;
+    document.getElementById('stdlogInsp').innerHTML = html`${inspHead}${STD_FACILITIES.map(fac => html`<div class="stdlog-tr"><div class="c-fac">${fac}</div><div class="c-law">${STD_LAWS[fac] || ''}</div><div class="c-st stdlog-dim">확인 중</div><div class="c-note"></div></div>`)}`;
+    renderWeather(null);   // 직전에 보던 날짜의 날씨가 새 날짜 머리에 남지 않게
     const manual = document.getElementById('stdlogDirective');
     manual.value = ''; manual.readOnly = true; manual.dataset.date = '';
 
@@ -145,6 +149,96 @@ export async function onStdLogTabEnter(dateStr) {
         const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
         if (!snap.empty) { logDoc = snap.docs[0].data(); logRef = snap.docs[0].ref; }
     } catch (e) { if (seq === stdlogLoadSeq) state.stdlogLoadFailed = true; console.error('표준일지 로드 실패:', e); }
+    if (seq !== stdlogLoadSeq) return;
+
+    // ★2026-11-11 — 저장된 자료만으로 그리는 칸(②③④수기·⑥·증빙·날씨)은 AI 판정을 기다리지 않는다.
+    //   AI 의미 판정(최대 10초)이 끝나야 이 칸들까지 그려져서, 그동안 화면 전체가 '확인하는 중'이었다.
+    //   AI를 기다리는 칸은 ①·④ 자동 연결·⑤(①의 이상을 승격)·오늘 요약뿐이다.
+    //   ★②는 AI 뒤에 한 번 더 그린다 — 줄마다 붙는 '(설비 분류 재처리 필요)' 표시가 AI 결과라서.
+
+    // ② 실시 업무 줄 — ①의 '기록 없는 날' 판정도 이걸 본다
+    const lines = logDoc ? (logDoc.content || '').split('\n').map(s => s.replace(/^[-—•\s]+/, '').trim()).filter(Boolean) : [];
+    renderWork(lines, null);
+
+    // ③ 민원 접수·처리 — 그 날짜 접수분 + (오늘 볼 때만) 아직 처리중인 과거 건
+    //   ★접수일 열이 필수다 — 여기엔 '오늘 접수분'만 오는 게 아니라 미종결 과거분이 함께 온다.
+    //   날짜가 없으면 열흘 된 누수 신고가 오늘 신고처럼 보인다. 보험·분쟁에서 접수 시점은 핵심 사실이다.
+    const comps = (state.complaintsData || []).filter(c => c.date === date || (date === today && c.status !== '완료'));
+    const baseMs = new Date(date + 'T00:00:00').getTime();
+    const compRows = comps.slice(0, 8).map(c => {
+        const done = c.status === '완료';
+        const label = (c.title || c.content || '').split('\n')[0];
+        const days = c.date ? Math.round((baseMs - new Date(c.date + 'T00:00:00').getTime()) / 86400000) : 0;
+        const stat = done ? '완결' : (days >= 1 ? `처리중 · ${days}일째` : '처리중');
+        return html`<div class="stdlog-tr c3"><div class="c-day">${c.date ? c.date.slice(5).replace('-', '. ') : ''}</div><div class="c-unit">${c.subjectMain || ''}</div><div class="c-txt${done ? ' done' : ''}">${label}</div><div class="c-stat"><span class="stat ${done ? 'gray' : 'red'}">${stat}</span></div></div>`;
+    });
+    document.getElementById('stdlogComp').innerHTML =
+        html`<div class="stdlog-tr c3 stdlog-th"><div class="c-day">접수일</div><div class="c-unit">호실</div><div class="c-txt">내용</div><div class="c-stat">처리 상태</div></div>` +
+        (compRows.length ? html`${compRows}` : html`<div class="stdlog-tr c3"><div class="c-txt done">접수된 민원 없음</div></div>`);
+
+    // ④ 수기 칸 — 업체와의 통화는 ②(금일 업무)로 간다. 통화는 채널이지 분류가 아니라서, 여기는 '위에서 내려온 것'만.
+    //   관공서(소방서 예방점검 통보·구청 시정명령)도 '위에서 내려온 것'이라 여기 들어간다.
+    //   과거 일지는 잠근다 — 지나간 날의 지시를 나중에 고칠 수 있으면 증빙으로서 값이 떨어진다.
+    //   ★값은 여기서 한 번만 넣는다. AI 판정 뒤에 다시 넣으면 그동안 적은 글자를 저장된 값이 덮는다.
+    const dv = document.getElementById('stdlogDirective');
+    if (dv) {
+        dv.value = (logDoc && logDoc.directive) || '';
+        dv.readOnly = date !== today;
+        dv.dataset.date = date;
+        dv.placeholder = date === today
+            ? '예) 관리단 회장 — 옥상 배수로 8월 중 보수, 견적 3곳'
+            : '지난 일지는 읽기 전용이에요';
+    }
+
+    // ⑥ 예정 업무 — 법정점검 기한을 D-day로. 모델 v1 6번("앱이 법정 기한을 자동 계산해
+    //   이 칸을 채우면 '24시간 관리 공백' 해소의 입구")이 여기서 실행된다.
+    //   ponytail: today.js가 이미 걸어 둔 legalCheckups 구독(state.todaySafety, 미완료만)을 재사용한다.
+    //     새 쿼리 0. 대신 today.js 구독에 의존 — auth.js가 로그인 시 initTodayListeners를 부르므로
+    //     탭 진입 시점엔 항상 채워져 있다. 그 호출이 사라지면 이 칸이 조용히 빈다(그때 직접 조회로 승격).
+    const plans = (state.todaySafety || [])
+        .filter(s => s.date && s.date >= date)
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(0, 4);
+    // 한 줄에 '·'로 이으면 점검명 자체의 '·'("승강기 정기검사 · 1호기")와 섞여 경계가 사라진다 → 줄 단위
+    document.getElementById('stdlogPlan').innerHTML = plans.length
+        ? html`${plans.map(s => html`<div>${ddayFrom(s.date, date)} ${s.name}</div>`)}`
+        : '기재 없음';
+
+    // 사진은 분쟁·보험에서 실제로 힘을 쓰는 증빙이다. 데이터가 이미 있으므로 세기만 하면 된다.
+    const logPhotos = (logDoc?.workPhotos || logDoc?.photos || []).length;
+    // 하단 증빙 요약 — 없으면 0으로 둔다. 없는 것을 채우지 않는다는 원칙이 지면에서 보여야 증거로 읽힌다.
+    const compPhotos = comps.reduce((n, c) => n + (c.photos || []).length, 0);
+    const vendors = extractVendors(lines);
+    const ev = document.getElementById('stdlogEvidence');
+    if (ev) {
+        ev.innerHTML = html`<b>증빙 연계</b> 사진 ${logPhotos + compPhotos}장`
+            + (vendors.length ? html` · <b>금일 출입 업체</b> ${vendors.join(' · ')}` : '');
+    }
+
+    // 날씨 — 문서에 없으면 한 번만 받아와 박아둔다(그날 값 고정 = 증빙).
+    //   ★오늘은 조회하지 않는다 — ASOS 일자료는 익일 확정이라 당일엔 항상 빈 응답이다(2026-08-07 실측).
+    //     오늘 일지의 날씨는 내일 그 일지를 열 때 채워진다. 확정값만 박는 편이 증빙에도 맞다.
+    //   못 받아오면 빈칸. 추측으로 채우지 않는다.
+    //   읽는 순서: ① 일지 문서에 박힌 값(옛 기록) ② weatherLog/{date}(매일 07시 자동 기록)
+    //   ★예전엔 '일지 문서가 있을 때만' 저장했다. 그래서 주말·연차처럼 일지를 안 쓴 날은
+    //     열 때마다 다시 조회했고, 아무도 안 열면 영영 비어 있었다.
+    //     지금은 functions/weather.js 의 backfillWeather 가 매일 대신 채운다.
+    //   AI 판정과 나란히 읽는다. 끝은 맨 아래에서 기다린다(인쇄 가드 stdlogLoading 이 날씨까지 본다).
+    const weatherTask = (async () => {
+        let w = logDoc?.weather || null;
+        if (!w) {
+            try {
+                const ws = await aptCol('weatherLog').doc(date).get();
+                if (ws.exists) w = ws.data();
+            } catch (e) { console.error('날씨 캐시 읽기 실패:', e); }
+        }
+        if (seq !== stdlogLoadSeq) return;
+        renderWeather(w);
+        if (!w && date < today && !weatherTried.has(date)) {
+            weatherTried.add(date);   // 자료가 없는 날짜를 탭 열 때마다 다시 부르지 않는다
+            fetchWeather(date);
+        }
+    })();
 
     // ① 시설물 점검 — 문서의 inspection 필드(영속). 오늘 것이 아직 저장 전이면 세션 메모리 폴백.
     //   없으면 전부 미기재(추측 금지 — 법정 증거)
@@ -183,11 +277,6 @@ export async function onStdLogTabEnter(dateStr) {
     if (seq !== stdlogLoadSeq) return;
     state.stdlogExcluded = excluded;
 
-    // 사진은 분쟁·보험에서 실제로 힘을 쓰는 증빙이다. 데이터가 이미 있으므로 세기만 하면 된다.
-    const logPhotos = (logDoc?.workPhotos || logDoc?.photos || []).length;
-
-    // ② 실시 업무 줄 — ①의 '기록 없는 날' 판정도 이걸 본다
-    const lines = logDoc ? (logDoc.content || '').split('\n').map(s => s.replace(/^[-—•\s]+/, '').trim()).filter(Boolean) : [];
     const noRecord = !lines.length && !insp.length;
 
     const editable = date === today;   // 과거 일지에서 설비 구성을 바꾸면 그날 기록의 뜻이 달라진다
@@ -205,33 +294,12 @@ export async function onStdLogTabEnter(dateStr) {
         const cls = st === '해당없음' ? 'st-na' : '';
         return html`<div class="stdlog-tr"><div class="c-fac">${fac}</div><div class="c-law">${law}</div><div class="c-st ${cls}">${cell}</div><div class="c-note"></div></div>`;
     });
-    document.getElementById('stdlogInsp').innerHTML =
-        html`<div class="stdlog-tr stdlog-th"><div class="c-fac">설비</div><div class="c-law">근거 법령</div><div class="c-st">상태</div><div class="c-note">비고</div></div>${inspRows}`;
+    document.getElementById('stdlogInsp').innerHTML = html`${inspHead}${inspRows}`;
 
-    // ② 실시 업무 — 그 날짜 workLogs 문서의 줄들을 "1. … 2. …"로
-    // 한 문단으로 이으면 항목 경계가 사라진다(데스크톱 실측). 실물 양식은 전부 줄 단위 — ⑥과 같은 처리.
-    document.getElementById('stdlogWork').innerHTML = lines.length
-        ? html`${lines.map((s, i) => html`<div>${i + 1}. ${s}${meaning?.lines[i]?.processing?.failedScopes.includes('facilities') ? html`<span class="stdlog-dim"> (설비 분류 재처리 필요)</span>` : ''}</div>`)}`
-        : '기재 없음';
-
-    // ③ 민원 접수·처리 — 그 날짜 접수분 + (오늘 볼 때만) 아직 처리중인 과거 건
-    //   ★접수일 열이 필수다 — 여기엔 '오늘 접수분'만 오는 게 아니라 미종결 과거분이 함께 온다.
-    //   날짜가 없으면 열흘 된 누수 신고가 오늘 신고처럼 보인다. 보험·분쟁에서 접수 시점은 핵심 사실이다.
-    const comps = (state.complaintsData || []).filter(c => c.date === date || (date === today && c.status !== '완료'));
-    const baseMs = new Date(date + 'T00:00:00').getTime();
-    const compRows = comps.slice(0, 8).map(c => {
-        const done = c.status === '완료';
-        const label = (c.title || c.content || '').split('\n')[0];
-        const days = c.date ? Math.round((baseMs - new Date(c.date + 'T00:00:00').getTime()) / 86400000) : 0;
-        const stat = done ? '완결' : (days >= 1 ? `처리중 · ${days}일째` : '처리중');
-        return html`<div class="stdlog-tr c3"><div class="c-day">${c.date ? c.date.slice(5).replace('-', '. ') : ''}</div><div class="c-unit">${c.subjectMain || ''}</div><div class="c-txt${done ? ' done' : ''}">${label}</div><div class="c-stat"><span class="stat ${done ? 'gray' : 'red'}">${stat}</span></div></div>`;
-    });
-    document.getElementById('stdlogComp').innerHTML =
-        html`<div class="stdlog-tr c3 stdlog-th"><div class="c-day">접수일</div><div class="c-unit">호실</div><div class="c-txt">내용</div><div class="c-stat">처리 상태</div></div>` +
-        (compRows.length ? html`${compRows}` : html`<div class="stdlog-tr c3"><div class="c-txt done">접수된 민원 없음</div></div>`);
+    renderWork(lines, meaning);
 
     // ④ 지시·전달 — 두 부분이다: 위 = ②의 줄 중 '위에서 내려온 것'을 자동으로 가리킨 목록(stdlogDirective.js),
-    //   아래 = 소장이 직접 쓰는 칸. ★둘은 섞지 않는다 — 자동 목록을 textarea 에 넣으면 blur 저장 때
+    //   아래 = 소장이 직접 쓰는 칸(위에서 이미 채웠다). ★둘은 섞지 않는다 — 자동 목록을 textarea 에 넣으면 blur 저장 때
     //   수기 directive 로 흘러 들어가 저장된다(그 뒤로는 ②를 고쳐도 ④에 옛 글자가 남는다).
     //   자동 목록은 저장하지 않고 열 때마다 ②에서 다시 가린다 — 지난 일지에도 그대로 걸린다(2026-10-06).
     const autoEl = document.getElementById('stdlogDirectiveAuto');
@@ -241,18 +309,6 @@ export async function onStdLogTabEnter(dateStr) {
         autoEl.innerHTML = html`${auto.map(t => html`<div>· ${t}</div>`)}${auto.length ? html`<div class="stdlog-dim">②의 업무 기록에서 자동 연결</div>` : ''}${review.map(x => html`<div>${x.processing?.failedScopes.includes('events') ? '자동 분류 재처리 필요(지시·통화)' : '정보 확인 전(지시·통화 여부)'}: ${x.quote}</div>`)}${meaning ? '' : '자동 분류를 확인하지 못했습니다. ② 업무 기록에서 지시·통화 항목을 확인해 주세요.'}`;
         autoEl.style.display = auto.length || review.length || !meaning ? '' : 'none';
     }
-    // 수기 칸 — 업체와의 통화는 ②(금일 업무)로 간다. 통화는 채널이지 분류가 아니라서, 여기는 '위에서 내려온 것'만.
-    //   관공서(소방서 예방점검 통보·구청 시정명령)도 '위에서 내려온 것'이라 여기 들어간다.
-    //   과거 일지는 잠근다 — 지나간 날의 지시를 나중에 고칠 수 있으면 증빙으로서 값이 떨어진다.
-    const dv = document.getElementById('stdlogDirective');
-    if (dv) {
-        dv.value = (logDoc && logDoc.directive) || '';
-        dv.readOnly = date !== today;
-        dv.dataset.date = date;
-        dv.placeholder = date === today
-            ? '예) 관리단 회장 — 옥상 배수로 8월 중 보수, 견적 3곳'
-            : '지난 일지는 읽기 전용이에요';
-    }
 
     // ⑤ 특이사항 — ①의 이상 + 민원 장기 미종결 자동 승격
     const notes = promoteNotes(insp, comps, date);
@@ -260,57 +316,24 @@ export async function onStdLogTabEnter(dateStr) {
         ? html`${notes.map(t => html`<div>${t}</div>`)}<div class="stdlog-dim">①의 이상 · 민원 ${STALE_COMPLAINT_DAYS}일 이상 미종결에서 자동 승격</div>`
         : '해당 없음';
 
-    // ⑥ 예정 업무 — 법정점검 기한을 D-day로. 모델 v1 6번("앱이 법정 기한을 자동 계산해
-    //   이 칸을 채우면 '24시간 관리 공백' 해소의 입구")이 여기서 실행된다.
-    //   ponytail: today.js가 이미 걸어 둔 legalCheckups 구독(state.todaySafety, 미완료만)을 재사용한다.
-    //     새 쿼리 0. 대신 today.js 구독에 의존 — auth.js가 로그인 시 initTodayListeners를 부르므로
-    //     탭 진입 시점엔 항상 채워져 있다. 그 호출이 사라지면 이 칸이 조용히 빈다(그때 직접 조회로 승격).
-    const plans = (state.todaySafety || [])
-        .filter(s => s.date && s.date >= date)
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .slice(0, 4);
-    // 한 줄에 '·'로 이으면 점검명 자체의 '·'("승강기 정기검사 · 1호기")와 섞여 경계가 사라진다 → 줄 단위
-    document.getElementById('stdlogPlan').innerHTML = plans.length
-        ? html`${plans.map(s => html`<div>${ddayFrom(s.date, date)} ${s.name}</div>`)}`
-        : '기재 없음';
-
-    // 하단 증빙 요약 — 없으면 0으로 둔다. 없는 것을 채우지 않는다는 원칙이 지면에서 보여야 증거로 읽힌다.
-    const compPhotos = comps.reduce((n, c) => n + (c.photos || []).length, 0);
-    const vendors = extractVendors(lines);
-    const ev = document.getElementById('stdlogEvidence');
-    if (ev) {
-        ev.innerHTML = html`<b>증빙 연계</b> 사진 ${logPhotos + compPhotos}장`
-            + (vendors.length ? html` · <b>금일 출입 업체</b> ${vendors.join(' · ')}` : '');
-    }
-
     // 오늘 요약 — 사건이 없는 날에도 "무엇을 확인했고 이상이 없었다"가 첫 줄에서 성립해야 한다.
     //   기존 데이터를 재구성할 뿐이라 수기 부담 0. 블록 순서를 바꾸지 않고 같은 문제를 푼다.
     renderSummary(date, insp, excluded, comps, lines.length, plans, baseMs, noRecord);
     // 여러 날 인쇄가 건너뛰는 날 — 서식에 남는 게 하나도 없는 날(업무·점검·그날 접수 민원·지시·사진 모두 없음)
     state.stdlogBlank = noRecord && !logPhotos && !(logDoc && logDoc.directive) && !comps.some(c => c.date === date);
 
-    // 날씨 — 문서에 없으면 한 번만 받아와 박아둔다(그날 값 고정 = 증빙).
-    //   ★오늘은 조회하지 않는다 — ASOS 일자료는 익일 확정이라 당일엔 항상 빈 응답이다(2026-08-07 실측).
-    //     오늘 일지의 날씨는 내일 그 일지를 열 때 채워진다. 확정값만 박는 편이 증빙에도 맞다.
-    //   못 받아오면 빈칸. 추측으로 채우지 않는다.
-    //   읽는 순서: ① 일지 문서에 박힌 값(옛 기록) ② weatherLog/{date}(매일 07시 자동 기록)
-    //   ★예전엔 '일지 문서가 있을 때만' 저장했다. 그래서 주말·연차처럼 일지를 안 쓴 날은
-    //     열 때마다 다시 조회했고, 아무도 안 열면 영영 비어 있었다.
-    //     지금은 functions/weather.js 의 backfillWeather 가 매일 대신 채운다.
-    let w = logDoc?.weather || null;
-    if (!w) {
-        try {
-            const ws = await aptCol('weatherLog').doc(date).get();
-            if (ws.exists) w = ws.data();
-        } catch (e) { console.error('날씨 캐시 읽기 실패:', e); }
-    }
+    await weatherTask;
     if (seq !== stdlogLoadSeq) return;
-    renderWeather(w);
     state.stdlogLoading = false;
-    if (!w && date < today && !weatherTried.has(date)) {
-        weatherTried.add(date);   // 자료가 없는 날짜를 탭 열 때마다 다시 부르지 않는다
-        fetchWeather(date);
-    }
+}
+
+// ② 실시 업무 — 그 날짜 workLogs 문서의 줄들을 "1. … 2. …"로
+// 한 문단으로 이으면 항목 경계가 사라진다(데스크톱 실측). 실물 양식은 전부 줄 단위 — ⑥과 같은 처리.
+// meaning 은 AI 판정이 끝난 뒤에만 넘어온다(그 전엔 null — 재처리 표시 없이 줄만 그린다).
+function renderWork(lines, meaning) {
+    document.getElementById('stdlogWork').innerHTML = lines.length
+        ? html`${lines.map((s, i) => html`<div>${i + 1}. ${s}${meaning?.lines[i]?.processing?.failedScopes.includes('facilities') ? html`<span class="stdlog-dim"> (설비 분류 재처리 필요)</span>` : ''}</div>`)}`
+        : '기재 없음';
 }
 
 // 이 세션에서 이미 조회를 시도한 날짜 (관측 자료가 없는 날의 반복 호출 방지)

@@ -6,7 +6,8 @@ const browser=await chromium.launch({channel:'msedge',headless:true});let app;
 try{
  const mutation=process.env.MUT_PRIMARY_CONFLICT
  ? ['today.js', "if (oneDate && supplied.get(x.facility) === '정상' && x.status !== '정상')", 'if (false)']
- : process.env.MUT_REVIEW_READ ? ['stdlog.js', "before.status === '미기재'", "['미기재', '확인 필요'].includes(before.status)"] : null;
+ : process.env.MUT_REVIEW_READ ? ['stdlog.js', "before.status === '미기재'", "['미기재', '확인 필요'].includes(before.status)"]
+ : process.env.MUT_EARLY_WORK ? ['stdlog.js', '    renderWork(lines, null);', ''] : null;
  app=await openFakeApp(browser,mutation);
  const result=await app.page.evaluate(async()=>{
   const {analyzeMeaning}=await import('/js/features/recordMeaning.js'),fb=await import('/js/api/firebase.js');
@@ -34,9 +35,12 @@ try{
   const stdlog=await import('/js/features/stdlog.js'),{state}=await import('/js/store.js');
   const T=window.__T,d=new Date(T+'T12:00:00');d.setDate(d.getDate()-1);const P=d.toLocaleDateString('sv-SE');
   const rows=window.__rows('workLogs');rows.length=0;rows.push({_id:'old',date:P,content:'가상 이전 일지'},{_id:'new',date:T,content:'가상 최근 일지'});
-  window.fetch=async(url,opts)=>{if(opts?.body?.includes('가상 이전 일지'))await new Promise(r=>setTimeout(r,80));return originalFetch(url,opts);};
-  const oldLoad=stdlog.onStdLogTabEnter(P);await new Promise(r=>setTimeout(r,5));
+  window.fetch=async(url,opts)=>{if(opts?.body?.includes('가상 이전 일지'))await new Promise(r=>setTimeout(r,400));return originalFetch(url,opts);};
+  const oldLoad=stdlog.onStdLogTabEnter(P);
   out.loading=document.getElementById('stdlogWork').textContent.includes('확인하는 중')&&document.getElementById('stdlogDirective').readOnly;
+  // AI 판정(400ms 지연)을 기다리는 동안에도 ②는 보이고 ①만 '확인 중'이어야 한다(2026-11-11 — 전부 10초 멈춰 있던 것)
+  for(let i=0;i<60&&!document.getElementById('stdlogWork').textContent.includes('가상 이전 일지');i++)await new Promise(r=>setTimeout(r,5));
+  out.early=document.getElementById('stdlogWork').textContent.includes('가상 이전 일지')&&document.getElementById('stdlogInsp').textContent.includes('확인 중')&&state.stdlogLoading;
   await stdlog.onStdLogTabEnter(T);await oldLoad;
   out.navigation=state.stdlogDate===T&&document.getElementById('stdlogWork').textContent.includes('가상 최근 일지')&&!document.getElementById('stdlogWork').textContent.includes('가상 이전 일지');
   const uncertainCall='회장님과 통화한 기록 확인';
@@ -60,6 +64,6 @@ try{
  });
  assert.equal(result.concurrent,2);assert.equal(result.cached,2);assert.equal(result.site,4);assert.equal(result.user,6);
  assert(result.stale&&result.failed);assert.equal(result.retry,2);assert(result.timeout&&result.requested&&result.elapsed<600);
- assert(result.loading&&result.navigation&&result.printGuard&&result.disagreement&&result.primaryConflict&&result.storedConflict&&result.hqReview,JSON.stringify(result));
+ assert(result.loading&&result.early&&result.navigation&&result.printGuard&&result.disagreement&&result.primaryConflict&&result.storedConflict&&result.hqReview,JSON.stringify(result));
  assert.equal(app.errs.length,0,app.errs.join('\n'));console.log('PASS cache dedupe, site/user isolation, stale rejection, retry, whole-request 10-second ceiling',JSON.stringify(result));
 }finally{await app?.close();await browser.close();}
