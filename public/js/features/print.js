@@ -1,4 +1,5 @@
 import { state } from '../store.js';
+import { fitExpensePaper } from './expensePaper.js';
 import { db, auth, storage } from '../api/firebase.js';
 import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
@@ -34,8 +35,11 @@ function printDoc(areaId) {
     const printWindow = window.open('', '_blank');
     printWindow.document.write(printHtml(content));
     printWindow.document.close();
-    printWindow.onload = function() {
-        printWindow.print();
+    printWindow.onload = async function() {
+        try {
+            await fitExpensePaper(printWindow.document.body);
+            printWindow.print();
+        } catch (error) { uiAlert(error.message); }
     };
 }
 

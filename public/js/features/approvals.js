@@ -6,6 +6,7 @@ import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum,
 import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
 import { base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
 import { restoreExpenseFromRawData } from './expenses.js';
+import { fitExpensePaper } from './expensePaper.js';
 import { restoreDocFromRawData } from './docs.js';
 import { restoreNoticeFromRawData } from './notice.js';
 import { fitMeetOnePage } from './meetings.js';
@@ -93,6 +94,7 @@ function keepWordsInDoc(elementId) {
         // 기안 바깥 틀 — 쪽마다 테두리를 닫는다(docs.js buildOfficialDocHtml 과 한 쌍, 11-05). 테두리 없는 틀(첨부 사진 칸 등)은 그대로
         if (el.style.borderTopWidth) el.style.boxDecorationBreak = el.style.webkitBoxDecorationBreak = 'clone';
     });
+    void fitExpensePaper(document.getElementById(elementId)).catch(error => console.error(error.message));
 }
 
 function loadApprovals() {
@@ -424,7 +426,12 @@ function printApproval() {
     printWindow.document.close();
     // L7: document.close() 후 onload가 안 오는 드문 케이스 — 타이머 폴백 병행 (중복 인쇄 가드)
     let printed = false;
-    const go = () => { if (printed) return; printed = true; printWindow.print(); };
+    const go = async () => {
+        if (printed) return;
+        printed = true;
+        try { await fitExpensePaper(printWindow.document.body); printWindow.print(); }
+        catch (error) { uiAlert(error.message); }
+    };
     printWindow.onload = go;
     setTimeout(go, 700);
 }

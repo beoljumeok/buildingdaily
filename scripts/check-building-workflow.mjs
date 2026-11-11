@@ -117,11 +117,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) try {
     assert.equal(view.clipboardImageFiles(items).length,1); assert.equal(view.clipboardImageFiles(items)[0],imageFile);
     assert.equal(view.clipboardImageFiles(null).length,0);
     let pasteListener, imported, prevented=false, hint;
-    const expensePaste = {clipboardImageFiles:view.clipboardImageFiles, document:{getElementById:()=>({addEventListener:(event,fn)=>{pasteListener=fn;}})}, addExpPhotos:input=>{imported=input.files;}, pasteHint:value=>{hint=value;}};
+    const expensePaste = {clipboardImageFiles:view.clipboardImageFiles, excelClipboardImage:async()=>null, document:{getElementById:()=>({addEventListener:(event,fn)=>{pasteListener=fn;}})}, addExpPhotos:input=>{imported=input.files;}, pasteHint:value=>{hint=value;}};
     const expSrc = read('public/js/features/expenses.js');
-    runInNewContext(expSrc.match(/const NO_IMAGE = .*;/)[0] + '\n' + expSrc.match(/export function initExpenseClipboard\(\) \{[\s\S]*?\n\}/)[0].replace('export ',''),expensePaste);
+    runInNewContext(expSrc.match(/const NO_IMAGE = .*;/)[0] + '\n' + expSrc.match(/async function addExpenseClipboard\([^]*?\r?\n\}/)[0] + '\n' + expSrc.match(/export function initExpenseClipboard\(\) \{[\s\S]*?\n\}/)[0].replace('export ',''),expensePaste);
     expensePaste.initExpenseClipboard();
     pasteListener({clipboardData:{items},preventDefault(){prevented=true;},target:{closest:()=>null}});
+    await new Promise(resolve => setImmediate(resolve)); // 표→그림 변환이 비동기이므로 첨부가 끝난 뒤 확인한다.
     assert.ok(prevented); assert.equal(imported[0],imageFile);
     // 10-09: 엑셀 칸을 복사해 제목칸에 붙이면 클립보드에 그림도 같이 있다 — 글자칸에서는 가로채지 않는다
     prevented=false; imported=null;

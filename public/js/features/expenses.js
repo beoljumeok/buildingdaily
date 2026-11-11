@@ -1,5 +1,6 @@
 import { state } from '../store.js';
 import { checkedDocument, clipboardImageFiles, readClipboard, imageFileToJpeg } from './documentBlocks.js';
+import { excelClipboardImage, fitExpensePaper } from './expensePaper.js';
 import { db, auth, storage, aptCol, getAptName } from '../api/firebase.js';
 import { escHtml, html, nl2br, uiAlert, uiConfirm, uiToast, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, loadPdfLib } from '../utils/dom.js';
 import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
@@ -24,13 +25,19 @@ const NO_IMAGE = "복사된 그림을 받지 못했습니다. 엑셀에서 범�
 
 export async function pasteExpImage() {
     try {
-        const { files } = await readClipboard();
-        if (!files.length) throw new Error(NO_IMAGE);
-        await addExpPhotos({files, value: ''});
+        await addExpenseClipboard(await readClipboard());
     } catch (error) {
         pasteHint(error.name === 'NotAllowedError' ? '이 칸을 누른 뒤 Ctrl+V로 붙여넣어 주세요.' : error.message);
         document.getElementById('expDropZone')?.focus();
     }
+}
+
+async function addExpenseClipboard({ html: raw, files }) {
+    // 셀 데이터에는 미리보기의 '1페이지' 표시가 없다. 버튼·Ctrl+V 모두 같은 경로를 쓴다.
+    const clean = await excelClipboardImage(raw);
+    const pictures = clean ? [clean] : files;
+    if (!pictures?.length) throw new Error(NO_IMAGE);
+    await addExpPhotos({ files: pictures, value: '' });
 }
 
 export function initExpenseClipboard() {
@@ -40,9 +47,10 @@ export function initExpenseClipboard() {
         const zone = event.target.closest('#expDropZone');
         if (!zone && event.target.closest('input, textarea, select, [contenteditable]')) return;
         const files = clipboardImageFiles(event.clipboardData?.items);
-        if (files.length) {
+        const raw = event.clipboardData?.getData?.('text/html') || '';
+        if (files.length || /<table[\s>]/i.test(raw)) {
             event.preventDefault();
-            void addExpPhotos({files, value: ''});
+            void addExpenseClipboard({ files, html: raw }).catch(error => pasteHint(error.message));
         } else if (zone) {
             event.preventDefault();
             pasteHint(NO_IMAGE);
@@ -123,6 +131,7 @@ function previewExpDoc(silent) {
 
     const docHtml = buildExpenseDocHtml({ expDate, expTitle, expNote, expAmount: readExpAmount(), expPhotos: state.currentExpPhotos }, getAptName());
     document.getElementById('expPreviewArea').innerHTML = docHtml;
+    void fitExpensePaper(document.getElementById('expPreviewArea')).catch(error => pasteHint(error.message));
     document.getElementById('expPreviewArea').style.display = 'block';
     document.getElementById('expActionBtns').style.display = 'flex';
     const updateBtn = document.getElementById('updateApprovedExpBtn');
