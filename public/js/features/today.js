@@ -5,7 +5,7 @@
 //   저장 스키마는 기존 화면과 동일 (workLogs 날짜당 1문서 + 줄 append / complaints add)
 // ============================================
 import { state } from '../store.js';
-import { analyzeMeaning, meaningInspections } from './recordMeaning.js';
+import { readLogMeaning, mergeSavedInspections, persistLogMeaning } from './recordMeaning.js';
 import { loadHqInbox, renderInboxNotice, pendingInbox } from './workflow.js';
 import { aptCol, logChange, auth, APT_ID } from '../api/firebase.js';
 import { entryStart, entryDone } from '../usage.js';
@@ -176,21 +176,6 @@ function entryDate(slot, drafts) {
     for (const p of pools) { const ds = datesOf(p.filter(says)); if (ds.length === 1) return ds[0]; }
     const pool = pools.find(p => p.length);
     return pool && datesOf(pool).length === 1 ? pool[0].date : null;
-}
-// 의미 판정에서 원문 근거가 확인된 시설 상태만 보완한다. 기존 추출 프롬프트는 유지한다.
-// 실패·미확인은 정상으로 추측하지 않는다. 기본 추출이 이미 준 상태는 뒤집지 않는다.
-function symptomInspection(items, insp, meaning) {
-    const supplied = new Map((normalizeInspection(insp) || []).filter(s => s.status !== '미기재').map(s => [s.facility, s.status]));
-    const candidates = [...new Set(items.filter(x => x.kind !== '민원' && STD_FACILITIES.includes(x.category)).map(x => x.category))];
-    const slots = meaning ? meaningInspections(meaning) : candidates.map(facility => ({ facility, status: '확인 필요', note: '기록의 시설 상태를 확인해 주세요.' }));
-    const oneDate = new Set(items.map(x => x.date)).size === 1;
-    return slots.flatMap(x => {
-        if (!candidates.includes(x.facility)) return [];
-        if (!supplied.has(x.facility)) return [x];
-        // 기존 정상을 반대 상태로 자동 변경하지 않는다. 같은 날짜의 근거와 충돌하면 확인을 요청한다.
-        if (oneDate && supplied.get(x.facility) === '정상' && x.status !== '정상') return [{ ...x, status: '확인 필요', note: '기존 분류와 원문 판정이 달라 시설 상태 확인이 필요합니다.' }];
-        return [];
-    });
 }
 function inspectionByDate(arr, drafts) {
     if (!Array.isArray(arr) || !arr.length) return null;
@@ -841,7 +826,6 @@ async function _sendTodayMsg() {
     if (inputRecId) state.todayPendingRecIds.push(inputRecId);
 
     const t0 = Date.now();
-    const meaningTask = analyzeMeaning(text).catch(() => null); // 추출과 병렬. 실패해도 원문은 저장한다.
     let ex;
     try {
         try {
@@ -858,7 +842,6 @@ async function _sendTodayMsg() {
             markRecordAi(inputRecId, 'failed', String(e && e.message ? e.message : e));
             ex = { op: 'add', ref: '', newText: '', items: [{ kind: '일지', summary: text, location: '', category: '', dateOffset: 0, dateISO: null, fallback: true }] };
         }
-        if (ex?.op === 'add') ex.meaning = await meaningTask;
     } finally {
         // 느린 사례를 나중에 추적하려면 실제 숫자가 있어야 한다("체감 1분"으로는 원인을 못 좁힌다)
         const ms = Date.now() - t0;
@@ -915,7 +898,7 @@ function addDrafts(ex, text, inputRecId, base) {
     if ((!insp || !insp.length) && hasInspectionItem && allOkFromText(text)) {
         insp = STD_FACILITIES.map(f => ({ facility: f, status: '정상', note: '' }));
     }
-    insp = [...(insp || []), ...symptomInspection(newDrafts, insp, ex.meaning)];
+    // 추가 의미 판정은 본문 저장 후 persistLogMeaning에서 한 번만 수행한다.
     // 설비 상태도 병합 — 새 메시지가 말한 설비만 갱신, 안 말한 설비는 이전 미저장 상태 유지.
     // ★같은 날짜끼리만 합친다(B10) — 날짜가 다른 같은 설비는 서로 덮지 않는다.
     const newInsp = inspectionByDate(insp, newDrafts);
@@ -981,7 +964,6 @@ async function runKakaoInbox(todo) {
             state.todayBusyMsg = `카톡으로 보내신 기록을 정리하는 중 (${i + 1}/${todo.length})`;
             renderThread();
             let ex = null, err = '';
-            const meaningTask = analyzeMeaning(r.text).catch(() => null);
             try { ex = await extractItems(r.text, r.date); }
             catch (e) { err = String(e && e.message ? e.message : e); console.warn('카톡 기록 추출 폴백:', err.slice(0, 120)); }
             if (ex && ex.op !== 'add') {
@@ -991,7 +973,6 @@ async function runKakaoInbox(todo) {
             markRecordAi(r.id, ex ? 'ok' : 'failed', err);
             // 추출 실패 → 원문 그대로 한 건(오늘 적기와 같은 무중단 강등). 날짜는 보낸 날.
             if (!ex) ex = { op: 'add', items: [{ kind: '일지', summary: r.text, location: '', category: '', dateOffset: 0, dateISO: null, fallback: true }] };
-            ex.meaning = await meaningTask;
             ex.items.forEach((it) => { it.origin = 'kakao'; });   // 2-30 — 저장 줄에 '카톡' 표시(화면 전용)
             state.todayPendingRecIds.push(r.id);
             addDrafts(ex, r.text, r.id, r.date);
@@ -1137,7 +1118,9 @@ async function persistInspection(date, insp) {
     } else {
         const doc0 = snap.docs[0];
         const cur = doc0.data().inspection;
-        const next = mergeInspection(cur, insp, date === getTodayStr());   // 지난 날짜는 합친다 — 함수 주석 참고
+        let next = mergeInspection(cur, insp, date === getTodayStr());
+        const meaning = readLogMeaning(doc0.data());
+        if (meaning) next = mergeSavedInspections(next, meaning);   // 지난 날짜는 합친다 — 함수 주석 참고
         // 점검도 표준일지(6b)에 인쇄되는 기록 — 같은 날 두 번째 점검 서술이 이전 결과를 덮기 전에
         // 원본을 이력에 남긴다(일지 본문과 같은 기준). 내용이 같으면 logChange가 알아서 건너뛴다.
         logChange(`workLogs/${doc0.id}`, JSON.stringify(cur || ''), JSON.stringify(next), { date, kind: '점검', op: 'update' });
@@ -1181,14 +1164,17 @@ async function appendLogLines(date, items) {
     const at = timeLabel();
     const meta = items.flatMap(x => String(x.line).split('\n').map(s => s.trim()).filter(Boolean)
         .map(line => ({ line, cat: x.category || '', loc: (x.src && x.src.location) || '', at })));
+    let savedRef, content = joined;
     const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
     if (snap.empty) {
-        await aptCol('workLogs').add({ date, content: joined, meta, workPhotos: [], tags: [], timestamp: sv() });
+        savedRef = await aptCol('workLogs').add({ date, content: joined, meta, workPhotos: [], tags: [], timestamp: sv() });
     } else {
         const cur = snap.docs[0].data();
         const prev = (cur.content || '').trim();
+        content = prev ? prev + '\n' + joined : joined;
+        savedRef = snap.docs[0].ref;
         await snap.docs[0].ref.update({
-            content: prev ? prev + '\n' + joined : joined,
+            content,
             meta: [...(Array.isArray(cur.meta) ? cur.meta : []), ...meta],
             timestamp: sv(),
         });
@@ -1218,6 +1204,7 @@ async function appendLogLines(date, items) {
                 legacyCategory: it.category || '',
             }));
     }));
+    await persistLogMeaning(savedRef, content, date);
 }
 
 // 연속 입력 대응: "저장할까요?"에 답 안 하고 계속 입력하는 흐름 — 새 입력이 오거나
@@ -1312,7 +1299,7 @@ async function doSaveCore() {
                 const today = getTodayStr();
                 if (state.todayInspection[today]) state.todayInspectionSaved = state.todayInspection[today];
                 for (const [date, slots] of Object.entries(state.todayInspection)) {
-                    persistInspection(date, slots)
+                    await persistInspection(date, slots)
                         .catch(e => console.error('설비 점검 영속화 실패(화면 표시는 유지):', e));
                 }
             }
@@ -1441,8 +1428,10 @@ async function applyEdit(a, newText, confirmFirst) {
                 //   meta 는 줄 글자로 짝을 찾으므로(모아보기·오늘 적기), 안 옮기면 고친 줄의 분류·위치가 조용히 떨어진다.
                 const meta = Array.isArray(data.meta)
                     ? { meta: data.meta.map(m => (m && m.line === wasLine.trim() ? { ...m, line: newText.trim() } : m)) } : {};
-                await doc.ref.update({ content: lines.join('\n'), ...meta, timestamp: svNow() });
+                const content = lines.join('\n');
+                await doc.ref.update({ content, ...meta, timestamp: svNow() });
                 updateRecordText({ date: a.logDate || a.date || '', oldText: wasLine, newText, kind: '일지' });
+                await persistLogMeaning(doc.ref, content, data.date);
             }
             a.line = newText;
             state.todayMsgs.push({ role: 'ai', content: '고쳤어요.' });
@@ -1478,10 +1467,16 @@ async function removeStored(a) {
     softDeleteRecords({ date: a.logDate || a.date || '', text: lines[idx], reason: '원본 일지 줄 삭제', kind: '일지' });
     lines.splice(idx, 1);
     const rest = lines.join('\n');
-    if (rest.trim()) await doc.ref.update({ content: rest, timestamp: svNow() });
+    if (rest.trim()) {
+        await doc.ref.update({ content: rest, timestamp: svNow() });
+        await persistLogMeaning(doc.ref, rest, data.date);
+    }
     // 마지막 줄이어도 사진·태그·설비점검·수기 지시(④)가 있으면 문서는 남긴다 (동반 소실 방지 — 점검·지시는 표준일지에 인쇄되는 기록)
     // ★directive 는 2026-09-22 추가 — 수기 ④만 적어 둔 날 마지막 줄을 지우면 ④까지 문서째 사라졌다.
-    else if ((data.workPhotos || []).length || (data.tags || []).length || data.inspection || data.directive) await doc.ref.update({ content: '', timestamp: svNow() });
+    else if ((data.workPhotos || []).length || (data.tags || []).length || data.inspection || data.directive) {
+        await doc.ref.update({ content: '', timestamp: svNow() });
+        await persistLogMeaning(doc.ref, '', data.date);
+    }
     else await doc.ref.delete();
 }
 

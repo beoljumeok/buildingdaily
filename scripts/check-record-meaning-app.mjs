@@ -5,7 +5,7 @@ import { openFakeApp } from './lib/fake-app.mjs';
 const browser=await chromium.launch({channel:'msedge',headless:true});let app;
 try{
  const mutation=process.env.MUT_PRIMARY_CONFLICT
- ? ['today.js', "if (oneDate && supplied.get(x.facility) === '정상' && x.status !== '정상')", 'if (false)']
+ ? ['recordMeaning.js', "before.status === '정상' && slot.status !== '정상'", 'false']
  : process.env.MUT_REVIEW_READ ? ['stdlog.js', "before.status === '미기재'", "['미기재', '확인 필요'].includes(before.status)"]
  : process.env.MUT_EARLY_WORK ? ['stdlog.js', '    renderWork(lines, null);', ''] : null;
  app=await openFakeApp(browser,mutation);
@@ -40,12 +40,14 @@ try{
   out.loading=document.getElementById('stdlogWork').textContent.includes('확인하는 중')&&document.getElementById('stdlogDirective').readOnly;
   // AI 판정(400ms 지연)을 기다리는 동안에도 ②는 보이고 ①만 '확인 중'이어야 한다(2026-11-11 — 전부 10초 멈춰 있던 것)
   for(let i=0;i<60&&!document.getElementById('stdlogWork').textContent.includes('가상 이전 일지');i++)await new Promise(r=>setTimeout(r,5));
-  out.early=document.getElementById('stdlogWork').textContent.includes('가상 이전 일지')&&document.getElementById('stdlogInsp').textContent.includes('확인 중')&&state.stdlogLoading;
+  await oldLoad;out.early=document.getElementById('stdlogWork').textContent.includes('가상 이전 일지')&&!document.getElementById('stdlogInsp').textContent.includes('확인 중')&&!state.stdlogLoading;
   await stdlog.onStdLogTabEnter(T);await oldLoad;
   out.navigation=state.stdlogDate===T&&document.getElementById('stdlogWork').textContent.includes('가상 최근 일지')&&!document.getElementById('stdlogWork').textContent.includes('가상 이전 일지');
   const uncertainCall='회장님과 통화한 기록 확인';
   window.__meaningFixtures={[uncertainCall]:{facilities:[],events:[{kind:'call',actor:'회장님',authority:true,direction:'with',state:'occurred',evidence:uncertainCall}],verification:{facilities:[],directive:false}}};
-  rows.find(x=>x.date===T).content=uncertainCall;await stdlog.onStdLogTabEnter(T);
+  rows.find(x=>x.date===T).content=uncertainCall;
+  await (await import('/js/features/recordMeaning.js')).persistLogMeaning(fb.aptCol('workLogs').doc('new'),uncertainCall,T);
+  await stdlog.onStdLogTabEnter(T);
   out.disagreement=document.getElementById('stdlogDirectiveAuto').textContent.includes('자동 분류 재처리 필요(지시·통화)')&&!document.getElementById('stdlogDirectiveAuto').textContent.includes('②의 업무 기록에서 자동 연결');
   const today=await import('/js/features/today.js');
   const conflict='배관 누수 확인됐지만 펌프 소음 없음';

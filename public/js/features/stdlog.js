@@ -9,7 +9,7 @@ import { aptCol, auth } from '../api/firebase.js';
 import { html, uiConfirm, uiAlert, uiToast, showLoading, hideLoading } from '../utils/dom.js';
 import { getTodayStr, fetchWithTimeout, withTimeout } from '../utils/date.js';
 import { autoDirectives } from './stdlogDirective.js';
-import { analyzeMeaning, meaningInspections } from './recordMeaning.js';
+import { readLogMeaning, meaningInspections } from './recordMeaning.js';
 let stdlogLoadSeq = 0;
 
 // 4분야 — 각각 소관 법률이 다르면서(모델 v3 §4-1 '법률 축'), 동시에 건축물관리법 정기점검
@@ -114,6 +114,7 @@ export function extractVendors(lines) {
 
 // ── 화면 ──────────────────────────────────────────────────────────────
 
+// 저장된 판정만 읽는다. 조회·인쇄는 AI 호출 없이 끝난다.
 export async function onStdLogTabEnter(dateStr) {
     const seq = ++stdlogLoadSeq;
     state.stdlogLoading = true;
@@ -242,8 +243,7 @@ export async function onStdLogTabEnter(dateStr) {
 
     // ① 시설물 점검 — 문서의 inspection 필드(영속). 오늘 것이 아직 저장 전이면 세션 메모리 폴백.
     //   없으면 전부 미기재(추측 금지 — 법정 증거)
-    let meaning = null;
-    try { meaning = await analyzeMeaning(logDoc?.content || ''); } catch { /* 확인 실패는 아래에 표시 */ }
+    const meaning = readLogMeaning(logDoc);
     if (seq !== stdlogLoadSeq) return;
     let insp = (logDoc && Array.isArray(logDoc.inspection)) ? logDoc.inspection
         : (date === today ? (state.todayInspectionSaved || []) : []);
@@ -257,7 +257,7 @@ export async function onStdLogTabEnter(dateStr) {
         '급배수': '기계설비', '냉난방': '기계설비', '기계': '기계설비',
     };
     for (const k of Object.keys(alias)) if (byFac[k] && !byFac[alias[k]]) byFac[alias[k]] = byFac[k];
-    const supplement = meaning ? meaningInspections(meaning) : STD_FACILITIES.map(facility => ({ facility, status: '확인 필요', note: '기록의 시설 상태를 확인해 주세요.' }));
+    const supplement = meaning ? meaningInspections(meaning) : lines.length ? STD_FACILITIES.map(facility => ({ facility, status: '확인 필요', note: '자동 판정 전 기록입니다. 저장된 점검값과 업무 기록을 확인해 주세요.' })) : [];
     for (const slot of supplement) {
         const before = byFac[slot.facility];
         if (!before || before.status === '미기재') byFac[slot.facility] = slot; // 저장된 확인 필요는 재조회만으로 확정하지 않는다.
@@ -301,13 +301,13 @@ export async function onStdLogTabEnter(dateStr) {
     // ④ 지시·전달 — 두 부분이다: 위 = ②의 줄 중 '위에서 내려온 것'을 자동으로 가리킨 목록(stdlogDirective.js),
     //   아래 = 소장이 직접 쓰는 칸(위에서 이미 채웠다). ★둘은 섞지 않는다 — 자동 목록을 textarea 에 넣으면 blur 저장 때
     //   수기 directive 로 흘러 들어가 저장된다(그 뒤로는 ②를 고쳐도 ④에 옛 글자가 남는다).
-    //   자동 목록은 저장하지 않고 열 때마다 ②에서 다시 가린다 — 지난 일지에도 그대로 걸린다(2026-10-06).
+    //   본문에 맞춰 저장된 판정만 연결한다. 옛 기록의 본문·수기 지시는 그대로 남긴다.
     const autoEl = document.getElementById('stdlogDirectiveAuto');
     if (autoEl) {
         const auto = autoDirectives(logDoc && logDoc.content, meaning);
         const review = (meaning?.lines || []).filter(x => x.reviewDirective);
-        autoEl.innerHTML = html`${auto.map(t => html`<div>· ${t}</div>`)}${auto.length ? html`<div class="stdlog-dim">②의 업무 기록에서 자동 연결</div>` : ''}${review.map(x => html`<div>${x.processing?.failedScopes.includes('events') ? '자동 분류 재처리 필요(지시·통화)' : '정보 확인 전(지시·통화 여부)'}: ${x.quote}</div>`)}${meaning ? '' : '자동 분류를 확인하지 못했습니다. ② 업무 기록에서 지시·통화 항목을 확인해 주세요.'}`;
-        autoEl.style.display = auto.length || review.length || !meaning ? '' : 'none';
+        autoEl.innerHTML = html`${auto.map(t => html`<div>· ${t}</div>`)}${auto.length ? html`<div class="stdlog-dim">②의 업무 기록에서 자동 연결</div>` : ''}${review.map(x => html`<div>${x.processing?.failedScopes.includes('events') ? '자동 분류 재처리 필요(지시·통화)' : '정보 확인 전(지시·통화 여부)'}: ${x.quote}</div>`)}${meaning || !lines.length ? '' : '자동 판정 전 기록입니다. 지시·통화 내용은 ② 업무 기록에 그대로 남아 있습니다.'}`;
+        autoEl.style.display = auto.length || review.length || (!meaning && lines.length) ? '' : 'none';
     }
 
     // ⑤ 특이사항 — ①의 이상 + 민원 장기 미종결 자동 승격
@@ -329,7 +329,7 @@ export async function onStdLogTabEnter(dateStr) {
 
 // ② 실시 업무 — 그 날짜 workLogs 문서의 줄들을 "1. … 2. …"로
 // 한 문단으로 이으면 항목 경계가 사라진다(데스크톱 실측). 실물 양식은 전부 줄 단위 — ⑥과 같은 처리.
-// meaning 은 AI 판정이 끝난 뒤에만 넘어온다(그 전엔 null — 재처리 표시 없이 줄만 그린다).
+// meaning 은 본문·날짜가 일치하는 저장 판정이다. 없더라도 업무 줄은 모두 표시한다.
 function renderWork(lines, meaning) {
     document.getElementById('stdlogWork').innerHTML = lines.length
         ? html`${lines.map((s, i) => html`<div>${i + 1}. ${s}${meaning?.lines[i]?.processing?.failedScopes.includes('facilities') ? html`<span class="stdlog-dim"> (설비 분류 재처리 필요)</span>` : ''}</div>`)}`
@@ -521,8 +521,7 @@ function addDays(dateStr, n) {
 //   그래서 하루치 인쇄와 묶음 인쇄가 다를 수 없다(서식이 두 벌이면 한쪽만 고쳐진다).
 //   기록이 하나도 없는 날(주말·휴무)은 빼고, 뺀 날짜는 맨 끝에 적는다 — 종이만 보고도
 //   "빠진 쪽"이 아니라 "기록 없는 날"인 걸 알 수 있어야 한다.
-// ponytail: 하루씩 차례로 읽어 그린다(하루 = 서버 왕복 3번 · 한 달이면 수 초~십여 초).
-//   천장 = MAX_RANGE_DAYS. 더 길게 뽑아야 하면 조회를 where('date' 범위) 한 번으로 묶고 렌더를 떼어낼 것.
+// ponytail: 같은 서식을 하루씩 그린다(최대 31일). 저장 판정만 읽으므로 AI 병렬 처리·추가 호출이 없다.
 const MAX_RANGE_DAYS = 31;
 
 // <summary> 를 눌러 펼치는 순간 기본 기간 = 보고 있는 날짜의 그달 1일 ~ 그 날짜
@@ -559,6 +558,7 @@ export async function printStdLogRange() {
     const pages = [], blank = [];
     let failed = null;
     try {
+        // ponytail: 하루씩 같은 서식을 그린다. AI 선조회·병렬 작업이 더는 필요 없다.
         for (const day of days) {
             if (w.closed) break;   // 인쇄 창을 닫았다 = 그만두겠다
             const n = `${pages.length + blank.length + 1} / ${days.length}일`;

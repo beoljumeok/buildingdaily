@@ -16,7 +16,7 @@ import { openFakeApp } from './lib/fake-app.mjs';
 const MUTATE = process.argv.includes('--mutate');
 // 머테이션 — [이름, 파일, 고친 뒤 글자, 되돌린 글자, 빨개져야 할 검사 머리들]
 const MUTS = [
-    ['B11 의미 판정 연결', 'today.js', 'insp = [...(insp || []), ...symptomInspection(newDrafts, insp, ex.meaning)];', 'insp = insp || [];', ['B11']],
+    ['B11 의미 판정 연결', 'recordMeaning.js', 'result = await analyzeMeaning(content);', 'result = { lines: [] };', ['B11']],
     ['B11 미확인 보존', 'today.js', 'status: x.status,', "status: x.status === '확인 필요' ? '정상' : x.status,", ['B11']],
     ['③ 날짜 귀속', 'today.js', '(groups[entryDate(slot, drafts) || getTodayStr()] ||= []).push(x);', '(groups[getTodayStr()] ||= []).push(x);', ['B1', 'B3', 'B10']],
     ['① 이상 우선', 'today.js', "if (f && !(byFac[f] && byFac[f].status === '이상' && x.status !== '이상')) {", 'if (f) {', ['B9']],
@@ -186,7 +186,7 @@ async function run(browser, mut) {
         ['B10 한 입력 안 — 어제 승강기 정상 · 오늘 승강기 이상 따로', R.B10a.y1 === '승강기:정상' && R.B10a.t === '승강기:이상', R.B10a],
         ['B10 연속 입력 — 저장 전 두 날짜가 나란히 · 저장 후 각자 날짜에', R.B10b.pending === [Y4, T].sort().join(',') && R.B10b.asked && R.B10b.y4 === '승강기:정상' && R.B10b.t === '승강기:이상', R.B10b],
         ['B11 대상별 상태·부정·복구·미확인 저장', R.B11.every(x => x.expected === x.actual), R.B11],
-        ['B11 실패해도 원문 저장 · 미확인은 정상으로 바꾸지 않음', R.B11failure.status === '기계설비:확인 필요' && !!R.B11failure.content && R.B11failure.display.includes('확인 필요') && R.B11failure.summary.includes('확인 필요') && R.B11failure.auto.includes('확인하지 못했습니다'), R.B11failure],
+        ['B11 실패해도 원문 저장 · 미확인은 정상으로 바꾸지 않음', R.B11failure.status.includes('기계설비:확인 필요') && !!R.B11failure.content && R.B11failure.display.includes('확인 필요') && R.B11failure.summary.includes('확인 필요') && R.B11failure.auto.includes('자동 판정 전'), R.B11failure],
         ['페이지 예외 0', errs.length === 0, errs],
     ];
     return { checks, hit };

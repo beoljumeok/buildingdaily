@@ -1,4 +1,5 @@
 import { state } from '../store.js';
+import { persistLogMeaning } from './recordMeaning.js';
 import { db, auth, storage, aptCol, logChange, getAptName } from '../api/firebase.js';
 import { buildRecord, dualWriteRecords, softDeleteRecords, commitComplaintDelete } from '../api/records.js';
 import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
@@ -180,13 +181,15 @@ async function saveWorkLog() {
             timestamp: firebase.firestore.FieldValue.serverTimestamp()
         };
 
+        let savedRef;
         if(state.editingLogId) {
             // 덮어쓰기 전 원본을 이력에 남긴다 — state.logLoadedContent가 이 화면에서 마지막으로 읽은 서버본
             logChange(`workLogs/${state.editingLogId}`, state.logLoadedContent || '', content, { date, kind: '일지', op: 'update' });
             // 한 줄만 고쳤으면 그 줄의 시각·분류(meta)를 새 줄로 옮긴다 — today.js applyEdit 와 같은 규칙(2026-09-22).
             //   안 옮기면 모아보기가 줄 글자로 meta 를 못 찾아 고친 줄의 '09:14 · 관리비·수납'이 사라진다(2026-10-14 QA D03).
             const meta = cur && cur.exists ? carryLineMeta(cur.data().meta, cur.data().content, content) : null;
-            await aptCol("workLogs").doc(state.editingLogId).update(meta ? { ...logDataObj, meta } : logDataObj);
+            savedRef = aptCol("workLogs").doc(state.editingLogId);
+            await savedRef.update(meta ? { ...logDataObj, meta } : logDataObj);
             // ── P0-4 · 수정 동기화 ──────────────────────────────────
             // ★이 경로가 그동안 records 를 가장 크게 어긋나게 하던 자리다. 여기서는 하루치
             //   content 를 통째로 덮어쓰므로, 줄이 지워지거나 새로 생긴 것을 대조해야 안다.
@@ -196,7 +199,7 @@ async function saveWorkLog() {
                 .catch(e => console.error('records 수정 동기화 실패(일지 저장은 정상):', e));
             uiAlert('수정 내용이 저장되었습니다.');
         } else {
-            await aptCol("workLogs").add(logDataObj);
+            savedRef = await aptCol("workLogs").add(logDataObj);
             // ── P0-3 dual-write ──────────────────────────────────────
             // ★이 경로가 meta 없는 87% 의 출처다(2026-08-26 실측).
             //   여기를 빠뜨리면 입력의 대부분이 records 에 안 들어간다.
@@ -216,6 +219,8 @@ async function saveWorkLog() {
             uiAlert('새 일지가 저장되었습니다.');
         }
 
+        // 원문·records 저장 경로를 AI보다 먼저 끝내거나 시작한다. 판정 지연이 기록 동기화를 늦추지 않는다.
+        await persistLogMeaning(savedRef, content, date);
         // 오늘 적기(챗)와 같은 잣대로 재려고 '늘어난 줄 수'로 나눈다 — 수정만 했으면 1건으로 센다
         const before = (state.logLoadedContent || '').split(/\r?\n/).filter(l => l.trim()).length;
         const after = content.split(/\r?\n/).filter(l => l.trim()).length;

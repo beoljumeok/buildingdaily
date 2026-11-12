@@ -13,7 +13,7 @@ const MUTS = [
  ['A','stdlogDirective.js',"event.state === 'occurred'",'true'],
  ['A','stdlogDirective.js',"['from', 'with'].includes(event.direction)","['from', 'with', 'to'].includes(event.direction)"],
  ['B','stdlog.js','const auto = autoDirectives(logDoc && logDoc.content, meaning);','const auto = [];'],
- ['B','stdlog.js',"autoEl.style.display = auto.length || review.length || !meaning ? '' : 'none';","autoEl.style.display = 'none';"],
+ ['B','stdlog.js',"autoEl.style.display = auto.length || review.length || (!meaning && lines.length) ? '' : 'none';","autoEl.style.display = 'none';"],
 ];
 const ONLY = process.env.MUT ? MUTS[Number(process.env.MUT)-1] : null;
 async function runA(src) {
@@ -51,6 +51,9 @@ async function runB(browser, mut) {
         rows.push({ _id: 'wl-today', date: T, content: [N2, TD].join('\n') });
         const event = (quote, actor) => ({ verification: { facilities: [], directive: true }, facilities: [], events: [{ kind: 'instruction', actor, authority: true, direction: 'from', state: 'occurred', evidence: quote }] });
         window.__meaningFixtures = { [D1]: event(D1, '부회장님'), ['- ' + D1]: event('- ' + D1, '부회장님'), [D2]: event(D2, '소방서'), [TD]: event(TD, '회장님'), [XSS]: event(XSS, '회장님') };
+        const {persistLogMeaning} = await import('/js/features/recordMeaning.js');
+        const fb = await import('/js/api/firebase.js');
+        for (const row of rows) await persistLogMeaning(fb.aptCol('workLogs').doc(row._id), row.content, row.date);
         const autoEl = () => document.getElementById('stdlogDirectiveAuto');
         const ta = () => document.getElementById('stdlogDirective');
         const snap = () => ({

@@ -69,6 +69,7 @@ const { checkExistingLog, saveWorkLog } = new Function(
     'firebase', 'logChange', 'softDeleteRecords', 'dualWriteRecords', 'buildRecord', 'entryDone',
     'renderPhotos', 'setTags', 'loadLogs', 'refreshSiteSummary', 'escHtml', 'alerts', 'softDeletes',
     'uiToast', `
+    const persistLogMeaning = async () => true;
     ${cut(DATE, 'function withTimeout(')}
     ${/let logLoadSeq = \d+;/.exec(WORKLOG)[0]}
     ${/const LOG_LOAD_CAP_MS = \d+;/.exec(WORKLOG)[0]}

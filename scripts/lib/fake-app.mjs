@@ -74,7 +74,7 @@ export async function openFakeApp(browser, mut = null, ctxOpts = {}) {
         const rowsOf = (name) => (DB[name] ||= []);
         const snapOf = (name, rows) => {
             const docs = rows.map((r) => ({ id: r._id, data: () => r, get: (k) => r[k],
-                ref: { update: async (u) => { Object.assign(r, u); },
+                ref: { id: r._id, path: `apartments/${fb.APT_ID}/${name}/${r._id}`, get: async () => ({ exists: rowsOf(name).includes(r), data: () => r }), update: async (u) => { Object.assign(r, u); },
                        delete: async () => { const a = rowsOf(name); a.splice(a.indexOf(r), 1); } } }));
             return { empty: !docs.length, size: docs.length, docs, forEach: (cb) => docs.forEach(cb) };
         };
@@ -90,9 +90,9 @@ export async function openFakeApp(browser, mut = null, ctxOpts = {}) {
         let seq = 0;
         const colRef = (name) => ({
             ...query(name, []),
-            add: async (obj) => { const r = { _id: `${name}-${++seq}`, ...obj }; rowsOf(name).push(r); return { id: r._id }; },
+            add: async (obj) => { const r = { _id: `${name}-${++seq}`, ...obj }; rowsOf(name).push(r); return colRef(name).doc(r._id); },
             // ★update 를 실제로 반영한다 — 상태 전이(aiStatus)·닫기(supersededAt)가 update 라서, 비워 두면 그 결함이 영영 초록이다
-            doc: (id0) => { const id = id0 || `${name}-${++seq}`; return { id,
+            doc: (id0) => { const id = id0 || `${name}-${++seq}`; return { id, path: `apartments/${fb.APT_ID}/${name}/${id}`,
                 get: async () => { const r = rowsOf(name).find((x) => x._id === id); return { exists: !!r, data: () => r || {}, get: (k) => r?.[k] }; },
                 set: async (obj) => { rowsOf(name).push({ _id: id, ...obj }); },
                 update: async (u) => { const r = rowsOf(name).find((x) => x._id === id); if (r) Object.assign(r, u); },
@@ -102,6 +102,12 @@ export async function openFakeApp(browser, mut = null, ctxOpts = {}) {
         fb.db.collection = (top) => (top === 'apartments'
             ? { doc: () => ({ collection: colRef, get: async () => ({ exists: true, data: () => ({ name: '예시현장' }) }) }) }
             : colRef(top));
+        fb.db.runTransaction = async fn => {
+            const writes = [];
+            const result = await fn({ get: ref => ref.get(), update: (ref, patch) => writes.push(() => ref.update(patch)) });
+            for (const write of writes) await write();
+            return result;
+        };
         fb.db.batch = () => ({ set() {}, update() {}, delete() {}, commit: async () => {} });
         try { Object.defineProperty(fb.auth, 'currentUser', { configurable: true, get: () => ({ uid: 'test', getIdToken: async () => 'tok' }) }); }
         catch (e) { return String(e).slice(0, 80); }

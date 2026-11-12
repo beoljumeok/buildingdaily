@@ -348,6 +348,67 @@ export async function analyzeMeaning(content) {
     try { return await task; } catch (error) { cache.delete(key); throw error; }
 }
 
+// 판정을 본문·날짜에 묶는다. 조회·인쇄에서는 네트워크를 호출하지 않는다.
+export function readLogMeaning(log) {
+    const saved = log?.stdlogMeaning, content = String(log?.content || '');
+    const texts = content.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const lines = saved?.result?.lines;
+    if (saved?.version !== 1 || saved.content !== content || saved.date !== log.date
+        || !Array.isArray(lines) || lines.length !== texts.length) return null;
+    if (!lines.every((line, index) => line?.index === index && line.quote === texts[index]
+        && Array.isArray(line.events) && Array.isArray(line.facilities)
+        && line.events.every(event => event && typeof event === 'object')
+        && Array.isArray(line.checkedFacilities) && typeof line.reviewDirective === 'boolean'
+        && Array.isArray(line.processing?.failedScopes)
+        && line.checkedFacilities.every(f => f && FACILITIES.includes(f.facility)
+            && ['정상', '이상', '확인 필요'].includes(f.status) && typeof f.note === 'string'))) return null;
+    return saved.result;
+}
+
+export function mergeSavedInspections(inspection, meaning) {
+    const slots = new Map((Array.isArray(inspection) ? inspection : []).map(slot => [slot.facility, slot]));
+    for (const slot of meaningInspections(meaning)) {
+        const before = slots.get(slot.facility);
+        if (!before || before.status === '미기재') slots.set(slot.facility, slot);
+        else if (before.status === '정상' && slot.status !== '정상') slots.set(slot.facility,
+            { ...slot, status: '확인 필요', note: '저장된 분류와 원문 판정이 달라 확인이 필요합니다.' });
+    }
+    // ponytail: 출처가 구분되지 않은 옛 점검값은 보존한다. 자동·수기 분리 전에는 임의 삭제하지 않는다.
+    return [...slots.values()];
+}
+
+// ponytail: 기존 workLogs의 파생 필드 하나. 옛 기록은 다음 저장 때 보완한다.
+// 본문 저장 후에만 부른다. 판정 실패 때문에 저장된 원문까지 실패로 취급하지 않는다.
+export async function persistLogMeaning(ref, content, date) {
+    try {
+        const fb = await import('../api/firebase.js');
+        const uid = fb.auth.currentUser?.uid, aptId = fb.APT_ID;
+        const active = () => uid && fb.auth.currentUser?.uid === uid && fb.APT_ID === aptId;
+        if (!active() || (ref.path && !ref.path.startsWith(`apartments/${aptId}/workLogs/`))) return false;
+        const initial = await ref.get();
+        if (!initial.exists || initial.data().date !== date || String(initial.data().content || '') !== content) return false;
+        if (readLogMeaning(initial.data())) return true;
+        let result = null;
+        try { result = await analyzeMeaning(content); }
+        catch (error) { console.warn('기록은 저장됨 · 자동 판정 미완료:', error); }
+        if (!active()) return false;
+        // AI를 기다리는 동안 다른 저장·삭제·날짜 변경이 들어오면 옛 판정을 쓰지 않는다.
+        return await fb.db.runTransaction(async tx => {
+            const current = await tx.get(ref);
+            if (!active() || !current.exists || current.data().date !== date
+                || String(current.data().content || '') !== content) return false;
+            const inspectionMeaning = result || { lines: [{ checkedFacilities: FACILITIES.map(facility =>
+                ({ facility, status: '확인 필요', note: '자동 판정을 완료하지 못했습니다. 업무 기록을 확인해 주세요.' })), processing: { failedScopes: ['facilities'] } }] };
+            tx.update(ref, { stdlogMeaning: { version: 1, date, content, result },
+                inspection: mergeSavedInspections(current.data().inspection, inspectionMeaning) });
+            return true;
+        });
+    } catch (error) {
+        console.warn('기록은 저장됨 · 판정 결과 저장 실패:', error);
+        return false;
+    }
+}
+
 export function meaningInspections(result) {
     if (result.lines.every(x => Array.isArray(x.checkedFacilities))) {
         const slots = result.lines.flatMap(x => x.checkedFacilities);
