@@ -67,7 +67,7 @@ export function computeFacilityReviewCount(logsDescByDate) {
 }
 
 // summary = apartments/{aptId}/summary/main 문서 필드(없으면 null).
-// 반환: { level: '정상'|'주의'|'위험', reasons: string[] }
+// 반환: { level: '정상'|'주의'|'위험', reasons: string[], target?: { hqtab, status?, period? } }
 export function classifySummary(summary, todayStr) {
     if (!summary) return { level: '주의', reasons: ['아직 집계된 기록이 없어요'] };
 
@@ -75,24 +75,25 @@ export function classifySummary(summary, todayStr) {
     const danger = [];
     const warn = [];
 
-    if ((summary.staleComplaints || 0) > 0) danger.push(`${STALE_COMPLAINT_DAYS}일 이상 미종결 민원 ${summary.staleComplaints}건`);
-    else if ((summary.openComplaints || 0) > 0) warn.push(`미해결 민원 ${summary.openComplaints}건`);
+    if ((summary.staleComplaints || 0) > 0) danger.push([`${STALE_COMPLAINT_DAYS}일 이상 미종결 민원 ${summary.staleComplaints}건`, { hqtab: 'complaint', status: 'pending', period: 'stale' }]);
+    else if ((summary.openComplaints || 0) > 0) warn.push([`미해결 민원 ${summary.openComplaints}건`, { hqtab: 'complaint', status: 'pending' }]);
 
-    if ((summary.facilityBadDays || 0) >= FACILITY_BAD_DANGER_DAYS) danger.push(`설비 이상 ${summary.facilityBadDays}일째`);
-    else if ((summary.facilityBadDays || 0) > 0) warn.push(`설비 이상 ${summary.facilityBadDays}일째`);
+    if ((summary.facilityBadDays || 0) >= FACILITY_BAD_DANGER_DAYS) danger.push([`설비 이상 ${summary.facilityBadDays}일째`, { hqtab: 'log' }]);
+    else if ((summary.facilityBadDays || 0) > 0) warn.push([`설비 이상 ${summary.facilityBadDays}일째`, { hqtab: 'log' }]);
 
-    if ((summary.facilityReviewCount || 0) > 0) warn.push(`시설 상태 확인 필요 ${summary.facilityReviewCount}개`);
+    if ((summary.facilityReviewCount || 0) > 0) warn.push([`시설 상태 확인 필요 ${summary.facilityReviewCount}개`, { hqtab: 'log' }]);
 
-    if ((summary.legalOverdue || 0) > 0) danger.push(`법정점검 기한 경과 ${summary.legalOverdue}건`);
-    else if ((summary.legalDueSoon || 0) > 0) warn.push(`법정점검 임박 ${summary.legalDueSoon}건`);
+    if ((summary.legalOverdue || 0) > 0) danger.push([`법정점검 기한 경과 ${summary.legalOverdue}건`, { hqtab: 'log' }]);
+    else if ((summary.legalDueSoon || 0) > 0) warn.push([`법정점검 임박 ${summary.legalDueSoon}건`, { hqtab: 'log' }]);
 
-    if ((summary.approvalMaxWaitDays || 0) >= APPROVAL_WAIT_DANGER_DAYS) danger.push(`결재 대기 ${summary.approvalMaxWaitDays}일째`);
-    else if ((summary.approvalPending || 0) > 0) warn.push(`결재 대기 ${summary.approvalPending}건`);
+    if ((summary.approvalMaxWaitDays || 0) >= APPROVAL_WAIT_DANGER_DAYS) danger.push([`결재 대기 ${summary.approvalMaxWaitDays}일째`, { hqtab: 'approval', status: 'pending' }]);
+    else if ((summary.approvalPending || 0) > 0) warn.push([`결재 대기 ${summary.approvalPending}건`, { hqtab: 'approval', status: 'pending' }]);
 
-    if (logGap >= LOG_GAP_DANGER_DAYS) danger.push(`최근 기록 이후 평일 ${logGap}일간 일지 기록 없음`);
-    else if (logGap >= LOG_GAP_WARN_DAYS) warn.push(`최근 기록 이후 평일 ${logGap}일 경과`);
+    if (logGap >= LOG_GAP_DANGER_DAYS) danger.push([`최근 기록 이후 평일 ${logGap}일간 일지 기록 없음`, { hqtab: 'log' }]);
+    else if (logGap >= LOG_GAP_WARN_DAYS) warn.push([`최근 기록 이후 평일 ${logGap}일 경과`, { hqtab: 'log' }]);
 
-    if (danger.length) return { level: '위험', reasons: danger };
-    if (warn.length) return { level: '주의', reasons: warn };
+    // 여러 경고이면 화면에 먼저 표시한 경고를 연다. 문구를 다시 해석하지 않는다.
+    const issues = danger.length ? danger : warn;
+    if (issues.length) return { level: danger.length ? '위험' : '주의', reasons: issues.map(([reason]) => reason), target: issues[0][1] };
     return { level: '정상', reasons: ['최근 기록 정상'] };
 }

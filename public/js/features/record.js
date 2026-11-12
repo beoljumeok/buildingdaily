@@ -25,6 +25,8 @@ state.complaintSubjectType = state.complaintSubjectType || 'tenant';
 function setRecordDate(dateStr, opts = {}) {
     // 날짜 선택도 이전/다음과 같은 갱신 경로를 쓴다. 빈 값·잘못된 날짜는 현재 날짜를 유지한다.
     if (dateStr && (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !Number.isFinite(Date.parse(dateStr + 'T00:00:00Z')) || new Date(dateStr + 'T00:00:00Z').toISOString().slice(0, 10) !== dateStr)) return;
+    const scope = document.getElementById('recordAllComplaintDates');
+    if (scope) scope.checked = false;
     state.recordDate = dateStr || todayStr();
     const [y, m, d] = state.recordDate.split('-').map(Number);
     const dt = new Date(y, m - 1, d);
@@ -156,7 +158,8 @@ function renderRecordComplaintList() {
     const listEl = document.getElementById('recordComplaintList');
     if (!listEl) return;
     const date = state.recordDate;
-    const all = (state.complaintsData || []).filter(c => c.date === date);
+    const allDates = document.getElementById('recordAllComplaintDates')?.checked === true;
+    const all = (state.complaintsData || []).filter(c => allDates || c.date === date);
     const pending = all.filter(c => c.status !== '완료');
     const done    = all.filter(c => c.status === '완료');
 
@@ -165,7 +168,7 @@ function renderRecordComplaintList() {
     const totalEl = document.getElementById('recordComplaintTotal');
     if (pCount) pCount.textContent = pending.length;
     if (dCount) dCount.textContent = done.length;
-    if (totalEl) totalEl.textContent = `오늘 접수 ${all.length}건`;
+    if (totalEl) totalEl.textContent = `${allDates ? '전체 기간 접수' : '이 날짜 접수'} ${all.length}건`;
 
     const items = state.recordComplaintTab === '완료' ? done : pending;
     if (items.length === 0) {
@@ -183,6 +186,7 @@ function renderRecordComplaintList() {
         if (label) metaParts.push(label);
         if (main) metaParts.push(main);
         if (sub) metaParts.push(sub);
+        if (allDates) metaParts.push(c.date || '날짜 미기재');
         if (time) metaParts.push(time);
         const meta = metaParts.join(' · ');
         const title = ((c.content || c.title || '').split('\n')[0] || '').trim() || '(내용 없음)';

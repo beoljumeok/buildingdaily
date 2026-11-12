@@ -505,7 +505,7 @@
                 </div>
 
                 <div class="dash-metrics">
-                    <div class="dash-metric urgent" data-action="changeTab" data-tab="tab2">
+                    <div class="dash-metric urgent" data-action="changeTab" data-tab="tab2" data-complaint-scope="all">
                         <div class="dash-metric-label">미해결 민원</div>
                         <div class="dash-metric-value" id="dashPendingCount">0건</div>
                         <div class="dash-metric-sub" id="dashPendingSub">오늘 신규 없음</div>
@@ -520,7 +520,7 @@
                         <div class="dash-metric-value" id="dashMaintCost">0원</div>
                         <div class="dash-metric-sub">이번 달 누적</div>
                     </div>
-                    <div class="dash-metric" id="dashMetricApproval" data-action="changeTab" data-tab="tab6">
+                    <div class="dash-metric" id="dashMetricApproval" data-action="changeTab" data-tab="tab6" data-approval-tab="pending">
                         <div class="dash-metric-label">미결재 문서</div>
                         <div class="dash-metric-value" id="dashApprovalCount">0건</div>
                         <div class="dash-metric-sub">결재 대기</div>
@@ -574,14 +574,15 @@
                      ★모바일에선 이 등록 폼이 첫 화면을 통째로 먹어 목록이 안 보였다.
                        <details> 로 접어 '+ 일정'을 눌러야 펴지게 했다(2026-08-24).
                        데스크톱은 폭이 남으므로 CSS 가 항상 펼쳐 둔다 — 회귀 없음. -->
-                <details class="insp-add-fold">
-                <summary class="insp-add-hd">새 점검 일정 등록</summary>
+                <details class="insp-add-fold" id="safetyEditForm">
+                <summary class="insp-add-hd" id="safetyFormTitle">새 점검 일정 등록</summary>
                 <div class="safety-add-row" style="display:grid; grid-template-columns: 2fr 1fr 120px; gap:12px; margin-bottom:22px; align-items:stretch;">
                     <input type="text" id="safetyName" placeholder="점검명 (예: 승강기 정기검사)" style="height:46px; box-sizing:border-box; font-size:16px; font-family:inherit;">
                     <input type="date" id="safetyDate" style="height:46px; box-sizing:border-box; font-size:16px; font-weight:600; font-family:inherit;">
                     <button class="btn btn-accent" id="safetySubmitBtn" data-action="addSafetyCheck" style="height:46px; font-size:15px; font-weight:700; border-radius: var(--ds-radius-input);">등록</button>
                 </div>
                 <input type="hidden" id="editingSafetyId" value="">
+                <button type="button" class="btn outline" id="safetyCancelBtn" data-action="cancelSafetyEdit" hidden>수정 취소</button>
                 </details>
                 <div id="safetyListArea" class="insp-list"><p class="insp-empty" role="status">점검 일정을 불러오는 중…</p></div>
             </div>
@@ -1000,6 +1001,7 @@
                             <button type="button" class="record-complaint-tab" data-action="setRecordComplaintTab" data-tab="완료">
                                 완료 <span class="record-tab-count" id="recordTabCountDone">0</span>
                             </button>
+                            <label class="record-complaint-meta"><input type="checkbox" id="recordAllComplaintDates"> 전체 기간 보기</label>
                             <span class="record-complaint-meta" id="recordComplaintTotal">오늘 접수 0건</span>
                         </div>
 

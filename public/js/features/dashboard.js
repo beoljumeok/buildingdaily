@@ -313,17 +313,22 @@ async function addSafetyCheck() {
     } catch (e) { uiAlert('저장 오류: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
 
-function editSafetyCheck(id) {
-    aptCol('legalCheckups').doc(id).get().then(doc => {
+async function editSafetyCheck(id) {
+    try {
+        const doc = await aptCol('legalCheckups').doc(id).get();
         if (!doc.exists) return;
         const d = doc.data();
         document.getElementById('safetyName').value = d.name || '';
         document.getElementById('safetyDate').value = d.date || '';
         document.getElementById('editingSafetyId').value = id;
         document.getElementById('safetySubmitBtn').textContent = '수정';
+        document.getElementById('safetyEditForm').open = true;
+        document.getElementById('safetyFormTitle').textContent = '점검 일정 수정';
+        document.getElementById('safetyCancelBtn').hidden = false;
         changeTab('tabSafety');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
+        document.getElementById('safetyName').focus();
+        document.getElementById('safetyEditForm').scrollIntoView({ block: 'nearest' });
+    } catch (e) { uiAlert('점검 일정을 불러오지 못했습니다: ' + escHtml(e.message)); }
 }
 
 function cancelSafetyEdit() {
@@ -331,6 +336,8 @@ function cancelSafetyEdit() {
     document.getElementById('safetyDate').value = '';
     document.getElementById('editingSafetyId').value = '';
     document.getElementById('safetySubmitBtn').textContent = '등록';
+    document.getElementById('safetyFormTitle').textContent = '새 점검 일정 등록';
+    document.getElementById('safetyCancelBtn').hidden = true;
 }
 
 async function completeSafetyCheck(id) {

@@ -3,7 +3,7 @@ import { state } from '../store.js';
 import { html } from '../utils/dom.js';
 import { fetchHqSites, fetchHqSiteData, fetchHqFile } from '../api/hq.js';
 import { DEMO_ORG, demoSites, demoSiteData, todayISO as demoToday } from './hq-demo.js';
-import { classifySummary, isLogDay } from './hqJudge.js';
+import { classifySummary, isLogDay, STALE_COMPLAINT_DAYS } from './hqJudge.js';
 import { approvalStatus } from './approvalStatus.js';
 import { renderTableHtml } from './documentBlocks.js';
 import { buildOfficialDocHtml } from './docs.js';
@@ -119,6 +119,7 @@ export async function openHqSite(el) {
     state.hqTab = view;
     query = ''; status = 'all'; period = 'all'; page = 1;
     if (el.dataset.status === 'pending') status = 'pending';
+    if (['1', 'stale'].includes(el.dataset.period)) period = el.dataset.period;
     state.hqCurrent = { aptId: site.aptId, loading: true }; renderHq();
     try {
         const data = el.dataset.reload ? null : cache.get(site.aptId);
@@ -204,7 +205,7 @@ function filteredRecords() {
     return (state.hqCurrent?.[KEYS[view]] || []).filter(r => {
         const age = r.date ? Math.round((new Date(state.hqToday) - new Date(r.date)) / 86400000) : null;
         const textMatch = `${r.title || ''} ${r.content || ''} ${r.memo || ''} ${JSON.stringify(r.body || {})}`.toLowerCase().includes(term);
-        const periodMatch = period === 'all' || (age !== null && age >= 0 && age < Number(period));
+        const periodMatch = period === 'all' || (age !== null && (period === 'stale' ? age >= STALE_COMPLAINT_DAYS : age >= 0 && age < Number(period)));
         const statusMatch = status === 'all' || (view === 'complaint' ? status === 'done' ? r.status === '완료' : r.status !== '완료' :
             status === 'done' ? recordStatus(r) === '최종 승인' : status === 'returned' ? recordStatus(r) === '반려' : !approvalStatus(r, 'manager').done);
         return textMatch && periodMatch && statusMatch;
@@ -305,7 +306,7 @@ function menuSites() {
 function menuTable() {
     const m = SITE_MENUS[view];
     const sites = menuSites(), pagination = pager(sites.length), shown = sites.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-    const go = s => html`data-action="openHqSite" data-apt-id="${s.aptId}" data-hqtab="${m.go.hqtab}" data-status="${m.go.status}"`;
+    const go = (s, key) => html`data-action="openHqSite" data-apt-id="${s.aptId}" data-hqtab="${m.go.hqtab}" data-status="${view === 'complaint' && key === 'today' ? 'all' : m.go.status}" data-period="${view === 'complaint' ? key === 'today' ? '1' : key === 'stale' ? 'stale' : 'all' : 'all'}"`;
     const head = html`<div class="hqm-section-head"><h2>현장별 ${LABELS[view]} <span>${sites.length}곳</span></h2><div class="hqm-tools">
         <select data-hq-field="sort" aria-label="현장 정렬">${options([...Object.entries(m.sorts), ['name', ['현장명순']], ['updated', ['최근 집계순']]].map(([key, [label]]) => [key, label + (menuSort[view] === key && sortDirection[view] === -1 ? ' · 역순' : '')]), menuSort[view])}</select></div></div>
         <div class="hqm-filters"><div class="hqm-status-tabs">${[['all', '전체'], ...Object.entries(m.filters).map(([k, [label]]) => [k, label])].map(([value, label]) =>
@@ -313,7 +314,7 @@ function menuTable() {
     // 종합 현황의 비교표처럼 흰 패널 안에 둔다(메뉴마다 표가 회색 바닥에 그냥 놓여 있었다 · 2026-10-13)
     if (!shown.length) return html`<section class="hqm-panel">${head}${empty(state.hqSites.length ? '조건에 맞는 현장이 없습니다.' : '연결된 현장이 없습니다.')}</section>`;
     const rows = shown.map(s => html`<tr><td><button type="button" class="hqm-link" ${html.raw(go(s))}>${s.name}</button><small>${s.type}</small></td>
-        ${m.cells(s).map((text, i) => html`<td class="hqm-number" data-label="${m.cols[i]}"><button type="button" class="hqm-link" ${html.raw(go(s))}>${text}</button></td>`)}<td class="hqm-remarks${fresh(s) ? ' hqm-muted' : ''}" data-label="집계 기준">${basis(s)}</td></tr>`);
+        ${m.cells(s).map((text, i) => html`<td class="hqm-number" data-label="${m.cols[i]}"><button type="button" class="hqm-link" ${html.raw(go(s, m.keys[i]))}>${text}</button></td>`)}<td class="hqm-remarks${fresh(s) ? ' hqm-muted' : ''}" data-label="집계 기준">${basis(s)}</td></tr>`);
     return html`<section class="hqm-panel">${head}<div class="hqm-table-wrap"><table class="hqm-site-table hqm-menu-table"><caption>현장별 ${LABELS[view]} 집계</caption>
         <thead><tr>${sortHeader('현장', 'name')}${m.cols.map((c, i) => sortHeader(c, m.keys[i], true))}${sortHeader('집계 기준', 'updated')}</tr></thead><tbody>${rows}</tbody></table></div>${pagination}</section>`;
 }
@@ -334,7 +335,10 @@ function overview() {
     return html`<div class="hqm-metrics">${metrics.map(([label, value, unit, hint]) => html`<div><span>${label}</span><strong>${value}<small>${unit}</small></strong><small>${hint || (query.trim() ? '검색한 현장 기준' : '')}</small></div>`)}</div>
         ${unknown ? html`<p class="hqm-notice">${unknown}곳은 집계가 없어 합계에서 제외했습니다.</p>` : ''}
         <div class="hqm-overview"><section class="hqm-priority"><div class="hqm-section-head"><div><h2>우선 확인할 현장</h2>${flagged.length > attention.length ? html`<p class="hqm-muted">급한 순 ${attention.length}곳만 표시</p>` : ''}</div><span class="hqm-badge">${flagged.length}곳</span></div>
-        <div class="hqm-priority-list">${attention.length ? attention.map(s => html`<button type="button" class="hqm-priority-row" data-action="openHqSite" data-apt-id="${s.aptId}"><strong>${s.name}</strong><span>${judge(s).reasons.join(' · ')}</span>${icon('right')}</button>`) : empty('우선 확인할 현장이 없습니다.')}</div>
+        <div class="hqm-priority-list">${attention.length ? attention.map(s => {
+            const result = judge(s), target = result.target || { hqtab: 'log' };
+            return html`<button type="button" class="hqm-priority-row" data-action="openHqSite" data-apt-id="${s.aptId}" data-hqtab="${target.hqtab}" data-status="${target.status || 'all'}" data-period="${target.period || 'all'}" aria-label="${s.name} · ${result.reasons.join(' · ')} · ${LABELS[target.hqtab]} 보기"><strong>${s.name}</strong><span>${result.reasons.join(' · ')}</span>${icon('right')}</button>`;
+        }) : empty('우선 확인할 현장이 없습니다.')}</div>
         <div class="hqm-progress"><div><h3>${weekendNote ? '오늘 일지 기록' : '오늘 일지 작성'}</h3><strong>${written}<small> / ${sites.length}곳</small></strong></div><progress value="${written}" max="${sites.length || 1}" aria-label="오늘 일지 작성이 확인된 현장"></progress>${progressNote ? html`<p class="hqm-muted">${progressNote}</p>` : ''}</div></section>
         <section class="hqm-comparison" aria-label="현장 비교">${siteTable()}</section></div>`;
 }
@@ -353,7 +357,7 @@ function records() {
     const filters = view === 'log' ? [] : view === 'complaint' ? [['all', '전체'], ['pending', '미해결'], ['done', '완료']] : [['all', '전체'], ['pending', '결재 대기'], ['done', '최종 승인'], ['returned', '반려']];
     return html`<div class="hqm-record-tabs">${Object.keys(KEYS).map(tab => html`<button type="button" data-action="setHqTab" data-hqtab="${tab}" aria-pressed="${view === tab}">${LABELS[tab]}</button>`)}</div>
         <div class="hqm-filters"><div class="hqm-status-tabs">${filters.map(([value, label]) => html`<button type="button" data-action="hqControl" data-field="status" data-value="${value}" aria-pressed="${status === value}">${label}</button>`)}</div><div class="hqm-tools">
-        <select aria-label="기록 기간" data-hq-field="period">${options([['all', '전체 기간'], ['1', '오늘'], ['7', '최근 7일'], ['30', '최근 30일']], period)}</select>
+        <select aria-label="기록 기간" data-hq-field="period">${options([['all', '전체 기간'], ['1', '오늘'], ['7', '최근 7일'], ['30', '최근 30일'], ...(view === 'complaint' ? [['stale', '장기 미해결']] : [])], period)}</select>
         <select aria-label="기록 정렬" data-hq-field="sort">${options([['newest', '최근 날짜순'], ['oldest', '오래된 날짜순']], recordSort)}</select></div></div>
         <p class="hqm-range">${c.loadedAt || ''} 조회 · 불러온 ${LABELS[view]} ${(c[key] || []).length}건 중 ${rows.length}건${c.paging?.[key]?.hasMore ? ' · 이전/추가 기록 있음' : ''}</p>
         ${shown.length ? html`<div class="hqm-table-wrap"><table class="hqm-record-table"><caption>${currentSite()?.name} ${LABELS[view]} 목록</caption><thead><tr><th scope="col">날짜</th><th scope="col">내용</th><th scope="col">${view === 'log' ? '기록' : '상태'}</th></tr></thead><tbody>

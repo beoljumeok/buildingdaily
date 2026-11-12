@@ -249,6 +249,7 @@ registerActions({
     // --- dashboard ---
     resolveComplaintFromDash: (el) => dash.resolveComplaintFromDash(el.dataset.id),
     editSafetyCheck: (el) => dash.editSafetyCheck(el.dataset.id),
+    cancelSafetyEdit: () => dash.cancelSafetyEdit(),
     deleteSafetyCheck: (el) => dash.deleteSafetyCheck(el.dataset.id),
     completeSafetyCheck: (el) => dash.completeSafetyCheck(el.dataset.id),
     reopenSafetyCheck: (el) => dash.reopenSafetyCheck(el.dataset.id),
@@ -347,6 +348,15 @@ function changeTabAction(el) {
     const SB6_GROUP = { tab3: 'tab2', tabMaint: 'tab2', tabStdLog: 'tabToday', tab1: 'tabSafety',
         tab4: 'tab6', tab8: 'tab6', tab5: 'tab6', tab7: 'tab6', tabMonthly: 'tab6', tabNotice: 'tab6' };
     if (!navItem && SB6_GROUP[tabId]) navItem = document.querySelector(`.sb6-item[data-tab="${SB6_GROUP[tabId]}"]`);
+    if (tabId === 'tab2' && el.dataset.complaintScope === 'all') {
+        document.getElementById('recordAllComplaintDates').checked = true;
+        rec.setRecordComplaintTab('진행중');
+    }
+    if (tabId === 'tab6' && el.dataset.approvalTab === 'pending') {
+        appr.setApprovalTab('pending');
+        appr.setApprovalTypeFilter('all');
+        document.getElementById('approvalViewArea').style.display = 'none';
+    }
     dom.changeTab(tabId, navItem);
     usage.tabEnter(tabId);   // 화면별 체류 시간 — 어느 기능이 실제로 쓰이는지
 
@@ -584,6 +594,7 @@ function bindStaticEvents() {
     bind('searchMonth', 'change', () => wl.onMonthInputChange());
     bind('logSearchInput', 'input', () => wl.renderLogsFiltered());
     bind('onlyPendingComplaints', 'change', () => wl.renderLogsFiltered());
+    bind('recordAllComplaintDates', 'change', () => rec.renderRecordComplaintList());
     bind('docDrafter', 'change', () => docs.rememberDrafter());
     bindPhotoInput('docFiles', 'doc');
     bind('expPhotoInput', 'change', (event) => exp.addExpPhotos(event.currentTarget));
