@@ -36,7 +36,7 @@ async function run(browser, mut) {
         const printOnce = (val) => {
             let printed = '';
             const realOpen = window.open;
-            window.open = () => ({ document: { write: (s) => { printed += s; }, close() {} }, focus() {}, print() {}, set onload(f) {} });
+            window.open = () => ({ document: { open() {}, write: (s) => { printed += s; }, close() {} }, focus() {}, print() {}, set onload(f) {} });
             document.getElementById('stdlogDirective').value = val;
             stdlog.printStdLog();
             window.open = realOpen;

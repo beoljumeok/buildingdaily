@@ -8,14 +8,12 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reviewFixture } from './meaning-review-fixture.mjs';
 import { bootApp } from './boot-fake-app.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'public');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
-// ctxOpts — 브라우저 창 옵션 덮어쓰기(예: 영상용 고해상도 { deviceScaleFactor: 2 }). 검사는 안 넘긴다
-export async function openFakeApp(browser, mut = null, ctxOpts = {}) {
+export async function openFakeApp(browser, mut = null) {
     let hit = !mut;   // 머테이션 글자가 실제로 바뀌었는지 — 안 바뀌면 검사가 헛돈다
     const server = createServer(async (req, res) => {
         try {
@@ -25,16 +23,15 @@ export async function openFakeApp(browser, mut = null, ctxOpts = {}) {
             let body = await readFile(file);
             if (mut && file.endsWith(join('features', mut[0]))) {
                 const s = String(body);
-                if (s.includes(mut[1])) { body = Buffer.from(s.replace(mut[1], () => mut[2])); hit = true; }
+                if (s.includes(mut[1])) { body = Buffer.from(s.replace(mut[1], mut[2])); hit = true; }
             }
             res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }).end(body);
         } catch { res.writeHead(404).end(); }
     });
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, ...ctxOpts })).newPage();
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     const errs = [];
     page.on('pageerror', (e) => errs.push(String(e).slice(0, 160)));
-    await page.addInitScript({ content: `window.__reviewFixture = ${reviewFixture.toString()};` });
     await page.addInitScript(() => {
         const real = window.fetch;
         window.__model = null;
@@ -45,18 +42,6 @@ export async function openFakeApp(browser, mut = null, ctxOpts = {}) {
             if (!u.includes('geminiText')) return json({});
             let body = {};
             try { body = JSON.parse((opt && opt.body) || '{}'); } catch { /* 빈 몸통 */ }
-            if (body.prompt?.startsWith('건물 업무기록을 독립 검토')) {
-                if (window.__meaningFailure) return new Response('{}', { status: 503 });
-                const lines = JSON.parse(body.prompt.slice(body.prompt.lastIndexOf('입력 JSON: ') + '입력 JSON: '.length));
-                return json({ text: JSON.stringify({ lines: lines.map((quote, index) => window.__reviewFixture({ ...(window.__meaningFixtures?.[quote]?.verification || { facilities: [], directive: false }), index }, window.__meaningFixtures?.[quote], quote)) }) });
-            }
-            if (body.prompt?.startsWith('건물 업무기록의 사실 관계')) {
-                if (window.__meaningFailure) return new Response('{}', { status: 503 });
-                const lines = JSON.parse(body.prompt.slice(body.prompt.lastIndexOf('입력 JSON: ') + '입력 JSON: '.length));
-                // 이전 고정 fixture를 새 당사자 스키마로 변환하는 테스트 전용 어댑터.
-                const facts = lines.map((quote, index) => { const fact = { ...(window.__meaningFixtures?.[quote] || { facilities: [], events: [] }), index, quote }; return { ...fact, events: fact.events.map(e => ({ agent: e.direction === 'from' ? e.actor : '', agentType: e.direction === 'from' ? (e.authority ? 'hq' : 'contractor') : 'author', recipient: e.direction === 'from' ? '' : e.actor, recipientType: e.direction === 'from' ? 'author' : (e.authority ? 'hq' : 'contractor'), ...e })) }; });
-                return json({ text: JSON.stringify({ lines: facts }) });
-            }
             return body.warmup ? json({ warm: true }) : json({ text: JSON.stringify(window.__model || {}) });
         };
     });
@@ -74,7 +59,7 @@ export async function openFakeApp(browser, mut = null, ctxOpts = {}) {
         const rowsOf = (name) => (DB[name] ||= []);
         const snapOf = (name, rows) => {
             const docs = rows.map((r) => ({ id: r._id, data: () => r, get: (k) => r[k],
-                ref: { id: r._id, path: `apartments/${fb.APT_ID}/${name}/${r._id}`, get: async () => ({ exists: rowsOf(name).includes(r), data: () => r }), update: async (u) => { Object.assign(r, u); },
+                ref: { update: async (u) => { Object.assign(r, u); },
                        delete: async () => { const a = rowsOf(name); a.splice(a.indexOf(r), 1); } } }));
             return { empty: !docs.length, size: docs.length, docs, forEach: (cb) => docs.forEach(cb) };
         };
@@ -90,9 +75,9 @@ export async function openFakeApp(browser, mut = null, ctxOpts = {}) {
         let seq = 0;
         const colRef = (name) => ({
             ...query(name, []),
-            add: async (obj) => { const r = { _id: `${name}-${++seq}`, ...obj }; rowsOf(name).push(r); return colRef(name).doc(r._id); },
+            add: async (obj) => { const r = { _id: `${name}-${++seq}`, ...obj }; rowsOf(name).push(r); return { id: r._id }; },
             // ★update 를 실제로 반영한다 — 상태 전이(aiStatus)·닫기(supersededAt)가 update 라서, 비워 두면 그 결함이 영영 초록이다
-            doc: (id0) => { const id = id0 || `${name}-${++seq}`; return { id, path: `apartments/${fb.APT_ID}/${name}/${id}`,
+            doc: (id0) => { const id = id0 || `${name}-${++seq}`; return { id,
                 get: async () => { const r = rowsOf(name).find((x) => x._id === id); return { exists: !!r, data: () => r || {}, get: (k) => r?.[k] }; },
                 set: async (obj) => { rowsOf(name).push({ _id: id, ...obj }); },
                 update: async (u) => { const r = rowsOf(name).find((x) => x._id === id); if (r) Object.assign(r, u); },
@@ -102,12 +87,6 @@ export async function openFakeApp(browser, mut = null, ctxOpts = {}) {
         fb.db.collection = (top) => (top === 'apartments'
             ? { doc: () => ({ collection: colRef, get: async () => ({ exists: true, data: () => ({ name: '예시현장' }) }) }) }
             : colRef(top));
-        fb.db.runTransaction = async fn => {
-            const writes = [];
-            const result = await fn({ get: ref => ref.get(), update: (ref, patch) => writes.push(() => ref.update(patch)) });
-            for (const write of writes) await write();
-            return result;
-        };
         fb.db.batch = () => ({ set() {}, update() {}, delete() {}, commit: async () => {} });
         try { Object.defineProperty(fb.auth, 'currentUser', { configurable: true, get: () => ({ uid: 'test', getIdToken: async () => 'tok' }) }); }
         catch (e) { return String(e).slice(0, 80); }

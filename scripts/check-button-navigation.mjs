@@ -51,7 +51,7 @@ await check('HQ: primary warning target follows displayed severity, not an unrel
  const cases=[
   [{staleComplaints:1},'complaint','stale'],[{openComplaints:1,approvalPending:1},'complaint','all'],
   [{approvalPending:1},'approval','all'],[{openComplaints:1,approvalPending:1,approvalMaxWaitDays:7},'approval','all'],
-  [{facilityBadDays:3,openComplaints:1},'log','all'],[{facilityReviewCount:1},'log','all'],
+  [{facilityBadDays:3,openComplaints:1},'log','all'],
  ];
  for(const [fields,tab,period]of cases){state.hqSites=[{aptId:'site',name:'현장',hasSummary:true,lastLogDate:T,...fields}];ctx.hqNavigate({dataset:{hqtab:'overview'}});const link=buttons().find(s=>s.includes('hqm-priority-row'));assert(link);const target=attr(link);assert.equal(target.hqtab,tab);assert.equal(target.period||'all',period);await ctx.openHqSite({dataset:target});assert.equal(state.hqTab,tab);}
 });

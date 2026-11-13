@@ -39,7 +39,7 @@ export function logDaysSince(dateStr, todayStr) {
 // 최근 workLogs(최신순, {date, inspection:[{facility,status,note}]})에서
 // 설비별 '이상' 연속 스트릭 중 가장 긴 것(일수)을 구한다.
 // 그 설비가 언급 안 된 날은 스트릭을 끊지 않는다(매일 4설비를 다 적진 않으므로) —
-// 명시적으로 '정상' 또는 '조치 완료'가 찍힌 날이 나와야 스트릭이 끝난다.
+// 명시적으로 '정상'이 찍힌 날이 나와야 스트릭이 끝난다.
 // ponytail: 어느 설비가 몇 일째인지는 구분하지 않고 최댓값 하나만 돌려준다.
 //   여러 설비가 동시에 이상이면 화면에서 구분이 필요해질 때 {facility, days}[] 로 확장할 것.
 export function computeFacilityBadDays(logsDescByDate, todayStr) {
@@ -48,22 +48,16 @@ export function computeFacilityBadDays(logsDescByDate, todayStr) {
         let streakStart = null;
         for (const log of (logsDescByDate || [])) {
             const insp = Array.isArray(log.inspection) ? log.inspection : [];
-            const rec = insp.find(f => f && f.facility === facility && ['정상', '이상', '조치 완료'].includes(f.status));
+            const rec = insp.find(f => f && f.facility === facility && (f.status === '정상' || f.status === '이상'));
             if (!rec) continue;
             if (rec.status === '이상') { streakStart = log.date; continue; }
-            break; // 정상 확인 또는 조치 완료 — 그 이전의 미해결 경고는 끝난다.
+            break; // 명시적 '정상' 기록 — 그 이전은 볼 필요 없음
         }
         // 스트릭은 오늘을 포함해 센다 — 오늘 처음 '이상'이 찍혔으면 '1일째'다.
         // daysSince만 쓰면 0이 나와, 화면에 "설비 이상 0일째"로 뜨고 위험 문턱(3일)도 하루씩 늦게 걸린다.
         if (streakStart) worst = Math.max(worst, daysSince(streakStart, todayStr) + 1);
     }
     return worst;
-}
-
-// 최근 상태가 확인 필요인 설비 수. 미언급일은 넘기고 새 정상·이상 판단이 나오면 해제한다.
-export function computeFacilityReviewCount(logsDescByDate) {
-    const facts = (logsDescByDate || []).flatMap(log => Array.isArray(log.inspection) ? log.inspection : []);
-    return STD_FACILITIES.filter(facility => facts.find(x => x?.facility === facility && ['정상', '이상', '조치 완료', '확인 필요'].includes(x.status))?.status === '확인 필요').length;
 }
 
 // summary = apartments/{aptId}/summary/main 문서 필드(없으면 null).
@@ -80,8 +74,6 @@ export function classifySummary(summary, todayStr) {
 
     if ((summary.facilityBadDays || 0) >= FACILITY_BAD_DANGER_DAYS) danger.push([`설비 이상 ${summary.facilityBadDays}일째`, { hqtab: 'log' }]);
     else if ((summary.facilityBadDays || 0) > 0) warn.push([`설비 이상 ${summary.facilityBadDays}일째`, { hqtab: 'log' }]);
-
-    if ((summary.facilityReviewCount || 0) > 0) warn.push([`시설 상태 확인 필요 ${summary.facilityReviewCount}개`, { hqtab: 'log' }]);
 
     if ((summary.legalOverdue || 0) > 0) danger.push([`법정점검 기한 경과 ${summary.legalOverdue}건`, { hqtab: 'log' }]);
     else if ((summary.legalDueSoon || 0) > 0) warn.push([`법정점검 임박 ${summary.legalDueSoon}건`, { hqtab: 'log' }]);

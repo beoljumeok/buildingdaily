@@ -5,7 +5,6 @@
 //   저장 스키마는 기존 화면과 동일 (workLogs 날짜당 1문서 + 줄 append / complaints add)
 // ============================================
 import { state } from '../store.js';
-import { readLogMeaning, mergeSavedInspections, persistLogMeaning } from './recordMeaning.js';
 import { loadHqInbox, renderInboxNotice, pendingInbox } from './workflow.js';
 import { aptCol, logChange, auth, APT_ID } from '../api/firebase.js';
 import { entryStart, entryDone } from '../usage.js';
@@ -129,23 +128,22 @@ function allOkFromText(text) {
     if (/(전부|모두|다)\s*(정상|이상\s*없|이상무)/.test(t)) return true;
     return /이상\s*없(음|었|고|습니다)|특이사항\s*없/.test(t) && !FACILITY_WORD_RE.test(t);
 }
-export function normalizeInspection(arr) {
+function normalizeInspection(arr) {
     if (!Array.isArray(arr) || !arr.length) return null;
-    const priority = { '이상': 3, '확인 필요': 2, '조치 완료': 1, '정상': 0 };
     const byFac = {};
     for (const x of arr) {
-        if (!x || typeof x.facility !== 'string' || !['이상', '정상', '조치 완료', '확인 필요'].includes(x.status)) continue;
+        if (!x || typeof x.facility !== 'string') continue;
         // 정식 명칭이 그대로 오면 그걸 쓰고, 아니면 별칭으로 접는다("소방"→"소방설비", "펌프"→"기계설비")
         const f = deviceFacility(x.note)
             || STD_FACILITIES.find(s => x.facility.includes(s))
             || (FACILITY_ALIAS.find(([, words]) => words.some(w => x.facility.includes(w))) || [])[0];
         // ★이상 우선(①, 2026-09-22) — 같은 날짜 안에서 한 설비에 이상·정상이 같이 오면 이상을 남긴다.
         //   예전엔 뒤에 온 값이 덮어 "에러 확인 → 리셋 후 이상 없음"이 정상 하나로 남았다. 날짜는 inspectionByDate 가 먼저 가른다.
-        if (f && (!byFac[f] || priority[x.status] >= priority[byFac[f].status])) {
+        if (f && !(byFac[f] && byFac[f].status === '이상' && x.status !== '이상')) {
             // ★한 설비에 이상이 둘이면 비고를 잇는다 — 뒤의 것이 앞의 것을 지우면 "3층 유도등"이 사라진다(2026-11-09)
-            const prev = byFac[f]?.status === x.status ? byFac[f].note : '';
+            const prev = byFac[f]?.status === '이상' && x.status === '이상' ? byFac[f].note : '';
             const note = String(x.note || '').trim();
-            byFac[f] = { status: x.status, note: prev && note && !prev.includes(note) ? `${prev}, ${note}` : (prev || note) };
+            byFac[f] = { status: x.status === '이상' ? '이상' : '정상', note: prev && note && !prev.includes(note) ? `${prev}, ${note}` : (prev || note) };
         }
     }
     if (!Object.keys(byFac).length) return null;
@@ -177,6 +175,28 @@ function entryDate(slot, drafts) {
     for (const p of pools) { const ds = datesOf(p.filter(says)); if (ds.length === 1) return ds[0]; }
     const pool = pools.find(p => p.length);
     return pool && datesOf(pool).length === 1 ? pool[0].date : null;
+}
+// ★증상을 적었는데 모델이 그 설비 칸을 안 줬으면 '이상'으로 채운다 (2026-11-10 대표 결정 · check-extract-hard #33).
+//   "급수펌프 소음으로 업체 호출"만 있고 점검 칸이 비면 표준일지가 기계설비를 '이상 무'로 찍는다 — 같은 종이에 서로 다른 말.
+//   전부 맞을 때만 채운다: ①일지 줄(민원은 세입자 전용부 일이 많아 뺀다) ②분류가 네 설비 중 하나 ③요약에 증상어
+//   ④부정·정상 말이 없음("누수 없음"·"고장 아님"·"정상") ⑤모델이 그 설비를 아직 말하지 않음(정상이라 했으면 뒤집지 않는다).
+//   '정지'는 증상으로 안 본다 — 청소·작업 때문에 세운 것(단수·정전)도 정지다.
+//   비고는 요약에서 증상어까지(앞 쉼표 뒤부터) — "기계실 급수펌프 소음". 날짜는 entryDate 가 증상 말한 초안으로 정한다.
+// ponytail: 부정 판정은 낱말(아니·아님·없) 하나라도 있으면 비켜서는 거친 규칙이다. 놓치면 예전처럼 칸이 빌 뿐이다.
+//   검사: node scripts/check-inspection-date.mjs (B11)
+function symptomInspection(items, insp) {
+    const said = new Set((normalizeInspection(insp) || []).filter(s => s.status !== '미기재').map(s => s.facility));
+    const out = [];
+    for (const x of items || []) {
+        const f = STD_FACILITIES.find(s => s === x.category);
+        const s = String(x.summary || '');
+        const m = s.replace(/정지/g, '  ').match(SYMPTOM_RE);   // 같은 길이로 지워 위치를 지킨다
+        if (x.kind === '민원' || !f || said.has(f) || !m || NORMAL_RE.test(s) || /아니|아님|없/.test(s)) continue;
+        const note = s.slice(s.lastIndexOf(',', m.index) + 1, m.index + m[0].length).trim().slice(-40);
+        out.push({ facility: f, status: '이상', note });
+        said.add(f);
+    }
+    return out;
 }
 function inspectionByDate(arr, drafts) {
     if (!Array.isArray(arr) || !arr.length) return null;
@@ -899,7 +919,7 @@ function addDrafts(ex, text, inputRecId, base) {
     if ((!insp || !insp.length) && hasInspectionItem && allOkFromText(text)) {
         insp = STD_FACILITIES.map(f => ({ facility: f, status: '정상', note: '' }));
     }
-    // 추가 의미 판정은 본문 저장 후 persistLogMeaning에서 한 번만 수행한다.
+    insp = [...(insp || []), ...symptomInspection(newDrafts, insp)];
     // 설비 상태도 병합 — 새 메시지가 말한 설비만 갱신, 안 말한 설비는 이전 미저장 상태 유지.
     // ★같은 날짜끼리만 합친다(B10) — 날짜가 다른 같은 설비는 서로 덮지 않는다.
     const newInsp = inspectionByDate(insp, newDrafts);
@@ -1119,9 +1139,7 @@ async function persistInspection(date, insp) {
     } else {
         const doc0 = snap.docs[0];
         const cur = doc0.data().inspection;
-        let next = mergeInspection(cur, insp, date === getTodayStr());
-        const meaning = readLogMeaning(doc0.data());
-        if (meaning) next = mergeSavedInspections(next, meaning);   // 지난 날짜는 합친다 — 함수 주석 참고
+        const next = mergeInspection(cur, insp, date === getTodayStr());   // 지난 날짜는 합친다 — 함수 주석 참고
         // 점검도 표준일지(6b)에 인쇄되는 기록 — 같은 날 두 번째 점검 서술이 이전 결과를 덮기 전에
         // 원본을 이력에 남긴다(일지 본문과 같은 기준). 내용이 같으면 logChange가 알아서 건너뛴다.
         logChange(`workLogs/${doc0.id}`, JSON.stringify(cur || ''), JSON.stringify(next), { date, kind: '점검', op: 'update' });
@@ -1165,17 +1183,14 @@ async function appendLogLines(date, items) {
     const at = timeLabel();
     const meta = items.flatMap(x => String(x.line).split('\n').map(s => s.trim()).filter(Boolean)
         .map(line => ({ line, cat: x.category || '', loc: (x.src && x.src.location) || '', at })));
-    let savedRef, content = joined;
     const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
     if (snap.empty) {
-        savedRef = await aptCol('workLogs').add({ date, content: joined, meta, workPhotos: [], tags: [], timestamp: sv() });
+        await aptCol('workLogs').add({ date, content: joined, meta, workPhotos: [], tags: [], timestamp: sv() });
     } else {
         const cur = snap.docs[0].data();
         const prev = (cur.content || '').trim();
-        content = prev ? prev + '\n' + joined : joined;
-        savedRef = snap.docs[0].ref;
         await snap.docs[0].ref.update({
-            content,
+            content: prev ? prev + '\n' + joined : joined,
             meta: [...(Array.isArray(cur.meta) ? cur.meta : []), ...meta],
             timestamp: sv(),
         });
@@ -1205,9 +1220,6 @@ async function appendLogLines(date, items) {
                 legacyCategory: it.category || '',
             }));
     }));
-    // ★판정은 기다리지 않는다(2026-11-13) — 기다리면 사진 업로드·설비 점검 저장이 그 뒤로 밀려
-    //   그사이 창을 닫으면 사라진다. 판정은 뒤에서 저장되고 본문이 바뀌면 버려진다(throw 안 함).
-    persistLogMeaning(savedRef, content, date);
 }
 
 // 연속 입력 대응: "저장할까요?"에 답 안 하고 계속 입력하는 흐름 — 새 입력이 오거나
@@ -1302,7 +1314,7 @@ async function doSaveCore() {
                 const today = getTodayStr();
                 if (state.todayInspection[today]) state.todayInspectionSaved = state.todayInspection[today];
                 for (const [date, slots] of Object.entries(state.todayInspection)) {
-                    await persistInspection(date, slots)
+                    persistInspection(date, slots)
                         .catch(e => console.error('설비 점검 영속화 실패(화면 표시는 유지):', e));
                 }
             }
@@ -1431,10 +1443,8 @@ async function applyEdit(a, newText, confirmFirst) {
                 //   meta 는 줄 글자로 짝을 찾으므로(모아보기·오늘 적기), 안 옮기면 고친 줄의 분류·위치가 조용히 떨어진다.
                 const meta = Array.isArray(data.meta)
                     ? { meta: data.meta.map(m => (m && m.line === wasLine.trim() ? { ...m, line: newText.trim() } : m)) } : {};
-                const content = lines.join('\n');
-                await doc.ref.update({ content, ...meta, timestamp: svNow() });
+                await doc.ref.update({ content: lines.join('\n'), ...meta, timestamp: svNow() });
                 updateRecordText({ date: a.logDate || a.date || '', oldText: wasLine, newText, kind: '일지' });
-                persistLogMeaning(doc.ref, content, data.date);   // 기다리지 않는다 — appendLogLines 참고
             }
             a.line = newText;
             state.todayMsgs.push({ role: 'ai', content: '고쳤어요.' });
@@ -1470,16 +1480,10 @@ async function removeStored(a) {
     softDeleteRecords({ date: a.logDate || a.date || '', text: lines[idx], reason: '원본 일지 줄 삭제', kind: '일지' });
     lines.splice(idx, 1);
     const rest = lines.join('\n');
-    if (rest.trim()) {
-        await doc.ref.update({ content: rest, timestamp: svNow() });
-        persistLogMeaning(doc.ref, rest, data.date);
-    }
+    if (rest.trim()) await doc.ref.update({ content: rest, timestamp: svNow() });
     // 마지막 줄이어도 사진·태그·설비점검·수기 지시(④)가 있으면 문서는 남긴다 (동반 소실 방지 — 점검·지시는 표준일지에 인쇄되는 기록)
     // ★directive 는 2026-09-22 추가 — 수기 ④만 적어 둔 날 마지막 줄을 지우면 ④까지 문서째 사라졌다.
-    else if ((data.workPhotos || []).length || (data.tags || []).length || data.inspection || data.directive) {
-        await doc.ref.update({ content: '', timestamp: svNow() });
-        persistLogMeaning(doc.ref, '', data.date);
-    }
+    else if ((data.workPhotos || []).length || (data.tags || []).length || data.inspection || data.directive) await doc.ref.update({ content: '', timestamp: svNow() });
     else await doc.ref.delete();
 }
 

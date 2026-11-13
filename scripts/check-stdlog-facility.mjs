@@ -44,8 +44,6 @@ check('★status 미기재 + 보유       → 이상 무 (모델이 못 채운 �
 //   기록이 있든 없든 이상이 아니면 '이상 무'다. '기록 N건'은 facilityLogged 가 따로 센다.
 //   (이 두 줄이 옛 라벨('정상')을 기대한 채 남아 있어 검사가 오래 빨간불이었다 — 2026-08-22 정정)
 check('정상 기록 + 보유            → 이상 무', facilityState(OK, false), '이상 무');
-check('조치 완료는 정상 확인과 구분', facilityState({status:'조치 완료'},false), '조치 완료');
-check('조치 완료도 실제 기록으로 집계', facilityLogged({status:'조치 완료'}), true);
 check('★정상 기록 + 미보유         → 이상 무 (기록이 설정을 이긴다 — 해당없음이 아니다)', facilityState(OK, true), '이상 무');
 check('★정상 기록은 "기록 있음"으로 센다', facilityLogged(OK), true);
 check('★미기재는 기록으로 세지 않는다', facilityLogged(NA), false);

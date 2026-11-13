@@ -43,20 +43,12 @@ const CASES = [
         return (slot(out, '기계설비').status === '이상' && slot(out, '승강기').status === '이상'
             && slot(out, '소방설비').note === '비상콘센트 전원 미투입' && slot(out, '전기설비').status === '미기재') || JSON.stringify(out);
     }],
-    ['G 미확인 상태를 다른 정상·조치 완료가 지우지 않음', ({ normalizeInspection: n }) => {
-        return ['정상','조치 완료'].every(status => slot(n([ins('소방설비','확인 필요','유도등 상태 미확인'),ins('기계설비',status,'기계실 유도등')]),'소방설비').status === '확인 필요');
-    }],
-    ['H 소방으로 합친 교체 완료 두 위치를 모두 보존', ({ normalizeInspection: n }) => {
-        const fire=slot(n([ins('소방설비','조치 완료','3층 유도등 교체'),ins('기계설비','조치 완료','기계실 출입문 유도등 교체')]),'소방설비');
-        return fire.status==='조치 완료'&&fire.note.includes('3층')&&fire.note.includes('기계실 출입문');
-    }],
 ];
 
 // [이름, 고친 뒤 글자, 되돌린 글자, 빨개져야 할 케이스 머리]
 const MUTS = [
-    ['장치로 가르기', 'const f = deviceFacility(x.note)\n            || ', 'const f = ', ['A', 'H']],
-    ['비고 잇기', 'note: prev && note && !prev.includes(note) ? `${prev}, ${note}` : (prev || note)', 'note', ['A', 'B', 'H']],
-    ['미확인 보존', "'확인 필요': 2", "'확인 필요': -1", ['G']],
+    ['장치로 가르기', 'const f = deviceFacility(x.note)\n            || ', 'const f = ', ['A']],
+    ['비고 잇기', 'note: prev && note && !prev.includes(note) ? `${prev}, ${note}` : (prev || note)', 'note', ['A', 'B']],
 ];
 
 function run(src) {
