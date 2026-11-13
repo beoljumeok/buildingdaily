@@ -1,5 +1,5 @@
 // 실제 앱 + 가짜 Firestore/모델. 저장·재조회·인쇄 전체 경로와 오래된 판정 쓰기 방어를 검사한다.
-// node scripts/check-stdlog-saved-meaning.mjs [--mutation read|binding|race|write|legacy]
+// node scripts/check-stdlog-saved-meaning.mjs [--mutation read|binding|race|write|legacy|version|upgrade]
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
@@ -11,6 +11,8 @@ const mutations={
  race:['recordMeaning.js',"String(current.data().content || '') !== content",'false'],
  write:['recordMeaning.js','result = await analyzeMeaning(content);','result = { lines: [] };'],
  legacy:['stdlog.js','const supplement = meaning ? meaningInspections(meaning) : [];',"const supplement = meaning ? meaningInspections(meaning) : [{facility:'소방설비',status:'확인 필요',note:'자동 판정 전'}];"],
+ version:['recordMeaning.js','![1, 2].includes(saved?.version)','saved?.version !== 2'],
+ upgrade:['recordMeaning.js','initial.data().stdlogMeaning?.version === 2 && readLogMeaning(initial.data())','readLogMeaning(initial.data())'],
 };
 const browser=await chromium.launch({channel:'msedge',headless:true});let app;
 try{
@@ -92,6 +94,16 @@ try{
   check(statuses()[2]==='확인 필요'&&document.getElementById('stdlogInsp').textContent.includes('저장된 분류와 원문 판정이 달라'),'실제 저장 판정 불일치 경고 유지');
   check(opened.at(-1).html.includes('저장된 분류와 원문 판정이 달라')&&calls===beforeRead,'실제 불일치 인쇄 경고·조회 AI 0회');
   out.legacyNormal=true;
+  // 판정판1도 본문·날짜가 맞으면 기존 지시를 재사용한다. 새 판정은 저장할 때만 갱신한다.
+  saved.stdlogMeaning.version=1;const version1Json=JSON.stringify(saved),callsBeforeV1=calls;
+  await stdlog.onStdLogTabEnter(T);
+  check(document.getElementById('stdlogDirectiveAuto').textContent.includes('점검을 지시함'),'판정판1의 기존 지시 자동 연결 유지');
+  stdlog.printStdLog();
+  document.getElementById('stdlogFrom').value=T;document.getElementById('stdlogTo').value=T;await stdlog.printStdLogRange();
+  check(opened.slice(-2).every(w=>w.html.includes('②의 업무 기록에서 자동 연결')),'판정판1 지시를 하루·묶음 인쇄에도 연결');
+  check(calls===callsBeforeV1&&JSON.stringify(saved)===version1Json,'판정판1 조회·인쇄는 AI·저장 0회');
+  fail=false;await meaning.persistLogMeaning(fb.aptCol('workLogs').doc(saved._id),saved.content,T);
+  check(saved.stdlogMeaning.version===2&&saved.content===body,'다음 저장 때만 판정판2로 갱신');out.version1=true;
   // 옛 3개 이상 + 미기재 승강기: 저장 시 장치 분류를 보정하고, 완료 조치를 원문과 묶어 보관한다.
   const repairs=['소방 3층 유도등 미점등, 새것으로 바꿈','기계실 출입문 유도등 미점등, 새것으로 바꿈','복도등 미점등, 새것으로 바꿈'];
   legacy.content=repairs.join('\n');delete legacy.stdlogMeaning;
@@ -110,6 +122,16 @@ try{
   check(!document.getElementById('stdlogNote').textContent.includes('미점등'),'마친 조치를 미해결 이상으로 승격하지 않음');
   check(opened.at(-1).html.includes('조치 완료')&&opened.at(-1).html.includes('3층 유도등'),'조치 완료 인쇄');
   check(calls===callsAfterRepair&&JSON.stringify(legacy)===repairSaved,'조치 완료 조회·인쇄는 AI·저장 0회');out.repair=true;
+  // 정상 판정으로 되돌아와도 당일 발견 이상과 비고·특이사항은 남긴다.
+  const resetText='승강기 에러 발생 후 리셋하여 정상 작동 확인';
+  legacy.content=resetText;delete legacy.stdlogMeaning;legacy.inspection=[{facility:'승강기',status:'이상',note:'승강기 에러 발생'}];
+  window.__meaningFixtures[resetText]={facilities:[{facility:'승강기',subject:'승강기',role:'state',state:'normal',evidence:'정상 작동 확인',note:'정상 작동 확인'}],events:[],verification:{facilities:[{facility:'승강기',state:'normal'}],directive:false}};
+  await meaning.persistLogMeaning(fb.aptCol('workLogs').doc(legacy._id),resetText,day);
+  const resetSaved=JSON.stringify(legacy),callsAfterReset=calls;
+  await stdlog.onStdLogTabEnter(day);stdlog.printStdLog();
+  check(statuses()[0]==='이상'&&document.getElementById('stdlogInsp').textContent.includes('승강기 에러 발생'),'정상 재판정 뒤에도 당일 이상·비고 유지');
+  check(document.getElementById('stdlogNote').textContent.includes('승강기 에러 발생')&&opened.at(-1).html.includes('승강기 — 승강기 에러 발생'),'당일 발견 이상은 특이사항·인쇄에도 보존');
+  check(calls===callsAfterReset&&JSON.stringify(legacy)===resetSaved,'당일 이상 조회·인쇄는 AI·저장 0회');out.sameDayAbnormal=true;
   // 수정 저장: 이전에 자동 연결한 줄을 제거한 뒤 새 내용에 맞춘 판정을 사용한다.
   fail=false;Object.assign(state,{editingLogId:saved._id,logLoadedContent:body,logLoadedDate:T,currentWorkPhotos:[],selectedLogTags:[]});
   const edited='복도등 교체 완료';document.getElementById('logDate').value=T;document.getElementById('logContent').value=edited;

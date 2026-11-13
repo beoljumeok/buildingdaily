@@ -355,7 +355,7 @@ export function readLogMeaning(log) {
     const saved = log?.stdlogMeaning, content = String(log?.content || '');
     const texts = content.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
     const lines = saved?.result?.lines;
-    if (saved?.version !== 2 || saved.content !== content || saved.date !== log.date
+    if (![1, 2].includes(saved?.version) || saved.content !== content || saved.date !== log.date
         || !Array.isArray(lines) || lines.length !== texts.length) return null;
     if (!lines.every((line, index) => line?.index === index && line.quote === texts[index]
         && Array.isArray(line.events) && Array.isArray(line.facilities)
@@ -374,7 +374,7 @@ export function mergeSavedInspections(inspection, meaning) {
         const grounded = before?.note && before.note.split(', ').every(note => meaning.lines.some(line => line.quote?.includes(note)));
         if (!before || before.status === '미기재' || before.status === '조치 완료'
             || (before.status === '정상' && slot.status === '조치 완료')
-            || (grounded && ['정상', '조치 완료'].includes(slot.status))) slots.set(slot.facility, slot);
+            || (grounded && slot.status === '조치 완료')) slots.set(slot.facility, slot);
         else if (before.status === '정상' && slot.status !== '정상') slots.set(slot.facility,
             { ...slot, status: '확인 필요', note: '저장된 분류와 원문 판정이 달라 확인이 필요합니다.' });
     }
@@ -393,7 +393,8 @@ export async function persistLogMeaning(ref, content, date) {
         if (!active() || (ref.path && !ref.path.startsWith(`apartments/${aptId}/workLogs/`))) return false;
         const initial = await ref.get();
         if (!initial.exists || initial.data().date !== date || String(initial.data().content || '') !== content) return false;
-        if (readLogMeaning(initial.data())) return true;
+        // 판정판1은 조회에 재사용하되, 다음 저장 때만 새 판정판으로 갱신한다.
+        if (initial.data().stdlogMeaning?.version === 2 && readLogMeaning(initial.data())) return true;
         let result = null;
         try { result = await analyzeMeaning(content); }
         catch (error) { console.warn('기록은 저장됨 · 자동 판정 미완료:', error); }
