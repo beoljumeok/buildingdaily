@@ -9,7 +9,7 @@ const repo=existsSync(resolve('public/index.html'))?resolve('.'):fileURLToPath(n
 const before=process.argv.includes('--before')?process.argv[process.argv.indexOf('--before')+1]:null;
 const mutation=process.argv[process.argv.indexOf('--mutation')+1];
 const read=p=>readFileSync(before&&existsSync(resolve(before,p))?resolve(before,p):resolve(repo,'public',p),'utf8');
-const source=p=>read(p).replace(/^import .*;\r?$/gm,'').replace(/^export /gm,'').replace(/^export \{[^]*?\};?\s*$/gm,'');
+const source=p=>read(p).replace(/^import [^\r\n]*;[ \t]*(?:\/\/[^\r\n]*)?\r?$/gm,'').replace(/^export /gm,'').replace(/^export \{[^]*?\};?\s*$/gm,'');
 const checks=[];
 const unhandled=[];process.on('unhandledRejection',e=>unhandled.push(e.message));
 async function check(name,fn){try{await fn();checks.push({name,pass:true});console.log('PASS '+name);}catch(e){checks.push({name,pass:false,error:e.message});console.error('FAIL '+name+': '+e.message);}}
