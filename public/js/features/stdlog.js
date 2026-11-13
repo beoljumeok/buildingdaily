@@ -67,6 +67,7 @@ const STALE_COMPLAINT_DAYS = 7;
 //   ⑤가 아니라 ②·①만 본다 — 민원 접수만 있는 날도 설비를 봤다는 근거는 아니다.
 export function facilityState(f, isExcluded, noRecord) {
     if (f && f.status === '이상') return '이상';
+    if (f && f.status === '조치 완료') return '조치 완료';
     if (f && f.status === '확인 필요') return '확인 필요';
     if (f && f.status && f.status !== '미기재') return '이상 무';
     if (isExcluded) return '해당없음';
@@ -74,7 +75,7 @@ export function facilityState(f, isExcluded, noRecord) {
 }
 // 그날 실제로 기록을 남긴 설비인가 — 요약의 "기록 N건"이 쓰는 값.
 // 표시 라벨에서 '정상'이 사라졌으므로 이걸로 따로 센다.
-export const facilityLogged = (f) => !!(f && ['정상', '이상'].includes(f.status));
+export const facilityLogged = (f) => !!(f && ['정상', '이상', '조치 완료'].includes(f.status));
 
 // ⑤ 특이사항 승격 규칙. '이상'만 올리면 장기 미처리 민원이 새어 나간다.
 //   승격 대상은 넷 — ①의 이상 · 민원 7일 이상 미종결 · 안전사고 · 관리단 보고 필요.
@@ -245,8 +246,10 @@ export async function onStdLogTabEnter(dateStr) {
     //   없으면 전부 미기재(추측 금지 — 법정 증거)
     const meaning = readLogMeaning(logDoc);
     if (seq !== stdlogLoadSeq) return;
-    let insp = (logDoc && Array.isArray(logDoc.inspection)) ? logDoc.inspection
-        : (date === today ? (state.todayInspectionSaved || []) : []);
+    const { normalizeInspection } = await import('./today.js');
+    if (seq !== stdlogLoadSeq) return;
+    let insp = normalizeInspection((logDoc && Array.isArray(logDoc.inspection)) ? logDoc.inspection
+        : (date === today ? (state.todayInspectionSaved || []) : [])) || [];
     const byFac = {};
     for (const f of insp) byFac[f.facility] = f;
     // 6a 추출명 → 서식 표기. today.js가 이미 4분야로 접어서 저장하지만, 2026-08-11 이전에
@@ -284,7 +287,7 @@ export async function onStdLogTabEnter(dateStr) {
         const f = byFac[fac];
         const law = STD_LAWS[fac] || '';
         const st = facilityState(f, excluded.includes(fac), noRecord);
-        if (st === '확인 필요') return html`<div class="stdlog-tr"><div class="c-fac">${fac}</div><div class="c-law">${law}</div><div class="c-st">확인 필요</div><div class="c-note">${f.note}</div></div>`;
+        if (st === '확인 필요' || st === '조치 완료') return html`<div class="stdlog-tr"><div class="c-fac">${fac}</div><div class="c-law">${law}</div><div class="c-st">${st}</div><div class="c-note">${f.note}</div></div>`;
         if (st === '이상') return html`<div class="stdlog-tr bad"><div class="c-fac">${fac}</div><div class="c-law">${law}</div><div class="c-st st-bad">이상</div><div class="c-note">${f.note}</div></div>`;
         // '이상 무'는 이제 확정 상태다(기록이 없을 뿐 확인은 했다는 뜻) — 흐릿하게 두지 않는다.
         // 토글은 '해당없음'(그 설비를 보유하지 않음) 전환용으로만 남긴다.
@@ -378,6 +381,7 @@ function renderSummary(date, insp, excluded, comps, workCount, plans, baseMs, no
     const logged = STD_FACILITIES.filter(f => facilityLogged(insp.find(x => x.facility === f))).length;
     const inScope = states.filter(st => st !== '해당없음').length;
     const bad = insp.filter(f => f.status === '이상').length;
+    const resolved = insp.filter(f => f.status === '조치 완료').length;
     const review = states.filter(st => st === '확인 필요').length;
     const open = comps.filter(c => c.status !== '완료');
     const stale = open.filter(c => c.date &&
@@ -385,7 +389,7 @@ function renderSummary(date, insp, excluded, comps, workCount, plans, baseMs, no
     const newToday = comps.filter(c => c.date === date).length;
     const next = plans[0];
     el.innerHTML = html`
-        <div class="sl-sum-k">시설 점검</div><div class="sl-sum-v">${review ? `확인 필요 ${review}건` : noRecord ? '-' : html`${inScope}분야 확인${logged ? ` · 기록 ${logged}건` : ''}${bad ? html` · <b class="bad">이상 ${bad}건</b>` : ' · 이상 없음'}`}</div>
+        <div class="sl-sum-k">시설 점검</div><div class="sl-sum-v">${review ? `확인 필요 ${review}건` : noRecord ? '-' : html`${inScope}분야 확인${logged ? ` · 기록 ${logged}건` : ''}${bad ? html` · <b class="bad">이상 ${bad}건</b>` : resolved ? '' : ' · 이상 없음'}${resolved ? ` · 조치 완료 ${resolved}건` : ''}`}</div>
         <div class="sl-sum-k">민원</div><div class="sl-sum-v">신규 ${newToday} · 처리중 ${open.length}${stale ? html` (<b class="bad">${STALE_COMPLAINT_DAYS}일 이상 ${stale}건</b>)` : ''}</div>
         <div class="sl-sum-k">금일 업무</div><div class="sl-sum-v">${workCount}건 기록</div>
         <div class="sl-sum-k">법정 예정</div><div class="sl-sum-v">${next ? `${ddayFrom(next.date, date)} ${next.name}` : '예정 없음'}</div>`;

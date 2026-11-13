@@ -72,7 +72,7 @@ try{
   const legacy={_id:'legacy-normal',date:day,content:'시설물 점검 결과 이상 없음',inspection:['승강기','소방','급배수','전기'].map(facility=>({facility,status:'정상',note:''}))};
   rows.splice(rows.indexOf(old),1,legacy);const legacyJson=JSON.stringify(legacy);
   const statuses=()=>[...document.querySelectorAll('#stdlogInsp .stdlog-tr:not(.stdlog-th) .c-st')].map(el=>el.textContent.trim());
-  for(const stdlogMeaning of [undefined,{version:1,date:day,content:legacy.content,result:null},{...saved.stdlogMeaning,date:day}]){
+  for(const stdlogMeaning of [undefined,{version:2,date:day,content:legacy.content,result:null},{...saved.stdlogMeaning,date:day}]){
    if(stdlogMeaning)legacy.stdlogMeaning=stdlogMeaning;else delete legacy.stdlogMeaning;
    await stdlog.onStdLogTabEnter(day);stdlog.printStdLog();
    check(statuses().length===4&&statuses().every(status=>status==='이상 무'),'저장 판정 없는 옛 정상 점검 유지 '+JSON.stringify(statuses()));
@@ -92,6 +92,24 @@ try{
   check(statuses()[2]==='확인 필요'&&document.getElementById('stdlogInsp').textContent.includes('저장된 분류와 원문 판정이 달라'),'실제 저장 판정 불일치 경고 유지');
   check(opened.at(-1).html.includes('저장된 분류와 원문 판정이 달라')&&calls===beforeRead,'실제 불일치 인쇄 경고·조회 AI 0회');
   out.legacyNormal=true;
+  // 옛 3개 이상 + 미기재 승강기: 저장 시 장치 분류를 보정하고, 완료 조치를 원문과 묶어 보관한다.
+  const repairs=['소방 3층 유도등 미점등, 새것으로 바꿈','기계실 출입문 유도등 미점등, 새것으로 바꿈','복도등 미점등, 새것으로 바꿈'];
+  legacy.content=repairs.join('\n');delete legacy.stdlogMeaning;
+  legacy.inspection=[{facility:'승강기',status:'미기재',note:''},{facility:'소방설비',status:'이상',note:'3층 유도등 미점등'},{facility:'기계설비',status:'이상',note:'출입문 유도등 미점등'},{facility:'전기설비',status:'이상',note:'복도등 미점등'}];
+  const beforeView=JSON.stringify(legacy),callsBeforeView=calls;
+  await stdlog.onStdLogTabEnter(day);
+  check(JSON.stringify(statuses())===JSON.stringify(['이상 무','이상','이상 무','이상']),'옛 기록 조회에서도 유도등은 소방으로 합침');
+  check(document.getElementById('stdlogInsp').textContent.includes('3층')&&document.getElementById('stdlogInsp').textContent.includes('출입문'),'합친 두 위치 모두 표시');
+  check(JSON.stringify(legacy)===beforeView&&calls===callsBeforeView,'옛 분류 표시는 원문·저장값 변경/AI 호출 없음');
+  for(const [i,quote] of repairs.entries())window.__meaningFixtures[quote]={facilities:[{facility:i===2?'전기설비':'소방설비',subject:i===2?'복도등':'유도등',role:'state',state:'resolved',evidence:quote,note:'교체'}],events:[],verification:{facilities:[{facility:i===2?'전기설비':'소방설비',state:'resolved'}],directive:false}};
+  fail=false;await meaning.persistLogMeaning(fb.aptCol('workLogs').doc(legacy._id),legacy.content,day);
+  const callsAfterRepair=calls,repairSaved=JSON.stringify(legacy);
+  await stdlog.onStdLogTabEnter(day);stdlog.printStdLog();
+  check(JSON.stringify(statuses())===JSON.stringify(['이상 무','조치 완료','이상 무','조치 완료']),'옛 승강기 경고 제거·유도등 소방 분류·교체 조치 완료 표시 '+JSON.stringify(statuses()));
+  check(document.getElementById('stdlogInsp').textContent.includes('기계실 출입문 유도등')&&document.getElementById('stdlogSummary').textContent.includes('조치 완료 2건'),'조치 대상·요약 보존');
+  check(!document.getElementById('stdlogNote').textContent.includes('미점등'),'마친 조치를 미해결 이상으로 승격하지 않음');
+  check(opened.at(-1).html.includes('조치 완료')&&opened.at(-1).html.includes('3층 유도등'),'조치 완료 인쇄');
+  check(calls===callsAfterRepair&&JSON.stringify(legacy)===repairSaved,'조치 완료 조회·인쇄는 AI·저장 0회');out.repair=true;
   // 수정 저장: 이전에 자동 연결한 줄을 제거한 뒤 새 내용에 맞춘 판정을 사용한다.
   fail=false;Object.assign(state,{editingLogId:saved._id,logLoadedContent:body,logLoadedDate:T,currentWorkPhotos:[],selectedLogTags:[]});
   const edited='복도등 교체 완료';document.getElementById('logDate').value=T;document.getElementById('logContent').value=edited;

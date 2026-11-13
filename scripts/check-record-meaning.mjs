@@ -8,6 +8,7 @@ const mutations=[
  ["status: agreed ? (a?.status || '확인 필요') : '확인 필요'","status: '정상'"],
  ["fact.reviewDirective = v.directive === null || directiveFact(fact) !== v.directive;","fact.reviewDirective = false;"],
  ["return { index: x.index, quote: line, facilities, events };","return { ...x, index: x.index, quote: line, facilities, events };"],
+ ["|| (grounded && ['정상', '조치 완료'].includes(slot.status))",''],
 ];
 if(process.env.MUT){const [before,after]=mutations[Number(process.env.MUT)-1];assert(src.includes(before));src=src.replace(before,after);}
 const m=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
@@ -38,4 +39,13 @@ test('지시 판정 불일치는 확인 필요',()=>{const p=check(parse(base())
 test('독립 판정의 줄 번호 중복·가짜 상태 거부',()=>{assert.throws(()=>check(parse(base()),{lines:[{index:0,facilities:[{facility:'기계설비',role:'state',state:'아마'}],directive:false}]},[line]));assert.throws(()=>check(parse(base()),{lines:[{index:0,facilities:[],directive:'yes'}]},[line]));});
 test('다른 줄의 정상은 확인 필요를 지우지 않음',()=>{const p={lines:[{checkedFacilities:[{facility:'기계설비',status:'확인 필요',note:'확인'}]},{checkedFacilities:[{facility:'기계설비',status:'정상',note:'정상'}]}]};assert.equal(m.meaningInspections(p)[0].status,'확인 필요');});
 test('확인된 이상은 다른 미확인보다 우선',()=>{const p={lines:[{checkedFacilities:[{facility:'기계설비',status:'확인 필요',note:'확인'}]},{checkedFacilities:[{facility:'기계설비',status:'이상',note:'누수'}]}]};assert.equal(m.meaningInspections(p)[0].status,'이상');});
+const repairText='기계실 출입문 유도등 미점등, 새것으로 바꿈';
+const repair=m.parseMeaning(JSON.stringify({lines:[{index:0,quote:repairText,facilities:[{facility:'소방설비',subject:'유도등',role:'state',state:'resolved',evidence:repairText,note:'교체'}],events:[]}]}),[repairText]);
+const repairVerdict=state=>({lines:[{index:0,facilities:[{facility:'소방설비',role:'state',state,evidence:repairText}],events:[]}]});
+test('교체 조치는 정상 확인과 구분하고 원문 전체를 비고에 보존',()=>{const p=m.checkMeaning(structuredClone(repair),repairVerdict('resolved'),[repairText]);assert.equal(m.meaningInspections(p)[0].status,'조치 완료');assert.equal(m.meaningInspections(p)[0].note,repairText);});
+test('완료 여부가 독립 판정과 다르면 확인 필요',()=>{const p=m.checkMeaning(structuredClone(repair),repairVerdict('abnormal'),[repairText]);assert.equal(m.meaningInspections(p)[0].status,'확인 필요');});
+test('같은 분야에 남은 이상이나 미확인은 다른 조치 완료로 지우지 않음',()=>{for(const status of ['이상','확인 필요'])assert.equal(m.meaningInspections({lines:[{checkedFacilities:[{facility:'소방설비',status:'조치 완료',note:repairText}]},{checkedFacilities:[{facility:'소방설비',status,note:'남은 다른 설비'}]}]})[0].status,status);});
+test('현재 본문에 근거가 있는 옛 이상만 완료 판정으로 갱신',()=>{const p=m.checkMeaning(structuredClone(repair),repairVerdict('resolved'),[repairText]);const merge=note=>m.mergeSavedInspections([{facility:'소방설비',status:'이상',note}],p)[0];assert.equal(merge('출입문 유도등 미점등').status,'조치 완료');assert.equal(merge('별도 수기 이상').status,'이상');});
+test('정상 기록과 조치 완료는 서로 반대되는 이상 주장이 아님',()=>{const p=m.checkMeaning(structuredClone(repair),repairVerdict('resolved'),[repairText]);assert.equal(m.mergeSavedInspections([{facility:'소방설비',status:'정상',note:''}],p)[0].status,'조치 완료');});
+test('완료 뒤 새 이상은 다시 이상으로 표시',()=>{const p={lines:[{quote:'유도등 다시 미점등',checkedFacilities:[{facility:'소방설비',status:'이상',note:'다시 미점등'}]}]};assert.equal(m.mergeSavedInspections([{facility:'소방설비',status:'조치 완료',note:repairText}],p)[0].status,'이상');});
 console.log(`${count} checks passed`);

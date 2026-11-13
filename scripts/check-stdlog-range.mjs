@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { loadInspection } from './lib/today-app.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const mutation = process.argv.includes('--mutation') ? process.argv[process.argv.indexOf('--mutation') + 1] : null;
@@ -22,6 +23,9 @@ const TODAY = day(0);
 
 function load(logs, hooks) {
     let src = read('js/features/stdlog.js').replace(/^import .*;\r?$/gm, '').replace(/^export /gm, '');
+    const normalizerImport = "const { normalizeInspection } = await import('./today.js');";
+    assert(src.includes(normalizerImport));
+    src = src.replace(normalizerImport, ''); // 모듈 로드만 대체하고 실제 정규화 함수를 아래에 주입한다.
     const swap = (from, to) => { assert(src.includes(from), `머테이션 대상 없음: ${from}`); src = src.replace(from, to); };
     if (mutation === 'read') swap('const meaning = readLogMeaning(logDoc);', "const meaning = await analyzeMeaning(logDoc?.content || '');");
     if (mutation === 'nostop') swap('if (w.closed) break;', 'if (false) break;');
@@ -51,6 +55,7 @@ function load(logs, hooks) {
         showLoading: () => { m.loading++; hooks.onLoading?.(m); }, hideLoading() {},
         getTodayStr: () => TODAY, fetchWithTimeout() { throw new Error('unused'); },
         autoDirectives: () => [], meaningInspections: () => [], readLogMeaning: () => null,
+        normalizeInspection: loadInspection().normalizeInspection,
         analyzeMeaning: async content => {
             const lines = String(content || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
             if (!lines.length) return { lines: [] };

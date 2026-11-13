@@ -129,20 +129,21 @@ function allOkFromText(text) {
     if (/(전부|모두|다)\s*(정상|이상\s*없|이상무)/.test(t)) return true;
     return /이상\s*없(음|었|고|습니다)|특이사항\s*없/.test(t) && !FACILITY_WORD_RE.test(t);
 }
-function normalizeInspection(arr) {
+export function normalizeInspection(arr) {
     if (!Array.isArray(arr) || !arr.length) return null;
+    const priority = { '이상': 3, '확인 필요': 2, '조치 완료': 1, '정상': 0 };
     const byFac = {};
     for (const x of arr) {
-        if (!x || typeof x.facility !== 'string' || !['이상', '정상', '확인 필요'].includes(x.status)) continue;
+        if (!x || typeof x.facility !== 'string' || !['이상', '정상', '조치 완료', '확인 필요'].includes(x.status)) continue;
         // 정식 명칭이 그대로 오면 그걸 쓰고, 아니면 별칭으로 접는다("소방"→"소방설비", "펌프"→"기계설비")
         const f = deviceFacility(x.note)
             || STD_FACILITIES.find(s => x.facility.includes(s))
             || (FACILITY_ALIAS.find(([, words]) => words.some(w => x.facility.includes(w))) || [])[0];
         // ★이상 우선(①, 2026-09-22) — 같은 날짜 안에서 한 설비에 이상·정상이 같이 오면 이상을 남긴다.
         //   예전엔 뒤에 온 값이 덮어 "에러 확인 → 리셋 후 이상 없음"이 정상 하나로 남았다. 날짜는 inspectionByDate 가 먼저 가른다.
-        if (f && !(byFac[f] && byFac[f].status === '이상' && x.status !== '이상')) {
+        if (f && (!byFac[f] || priority[x.status] >= priority[byFac[f].status])) {
             // ★한 설비에 이상이 둘이면 비고를 잇는다 — 뒤의 것이 앞의 것을 지우면 "3층 유도등"이 사라진다(2026-11-09)
-            const prev = byFac[f]?.status === '이상' && x.status === '이상' ? byFac[f].note : '';
+            const prev = byFac[f]?.status === x.status ? byFac[f].note : '';
             const note = String(x.note || '').trim();
             byFac[f] = { status: x.status, note: prev && note && !prev.includes(note) ? `${prev}, ${note}` : (prev || note) };
         }
