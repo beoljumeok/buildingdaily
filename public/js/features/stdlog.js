@@ -111,12 +111,28 @@ export function extractVendors(lines) {
 
 // ── 화면 ──────────────────────────────────────────────────────────────
 
+// ★날짜 전환 보호 셋 — 2026-11-11 판에 있다가 11/13 의미 판정 철회 때 같이 빠져서 다시 넣었다.
+//   ①동기 비우기: 날짜를 바꾸는 순간 옛 날짜 내용이 새 날짜 제목 아래 남지 않는다.
+//   ②순번 검증: 늦게 온 옛 날짜 응답이 지금 화면을 덮지 않는다(await 마다 stale()).
+//   ③인쇄 가드: 다 그리기 전·읽기 실패 시 printStdLog 가 이 화면을 베끼지 않는다(stdlogLoading).
+//   ①과 ②는 서로를 못 대신한다 — ①을 빼도 결국 새 응답이 덮어 주므로 ②의 검사는 초록이다.
+//   검사: node scripts/check-stdlog-date-race.mjs (--mutation clear|seq|print 로 각각 빨개지는지)
+let stdlogLoadSeq = 0;
 export async function onStdLogTabEnter(dateStr) {
+    const seq = ++stdlogLoadSeq;
+    const stale = () => seq !== stdlogLoadSeq;
+    state.stdlogLoading = true;
     // 인자 없이(탭 진입) 열면 항상 오늘 — 지난 조회 날짜가 눌어붙지 않게
     const today = getTodayStr();
     const date = dateStr || today;
     state.stdlogDate = date;
     state.stdlogLoadFailed = false;   // 여러 날 인쇄가 본다 — 못 읽은 날을 '기록 없는 날'로 빼면 안 된다
+    for (const id of ['stdlogInsp', 'stdlogWork', 'stdlogComp', 'stdlogNote', 'stdlogPlan', 'stdlogSummary', 'stdlogEvidence']) document.getElementById(id).textContent = '기록을 확인하는 중입니다.';
+    const auto0 = document.getElementById('stdlogDirectiveAuto');
+    if (auto0) { auto0.innerHTML = ''; auto0.style.display = 'none'; }
+    const dv0 = document.getElementById('stdlogDirective');
+    if (dv0) { dv0.value = ''; dv0.readOnly = true; dv0.dataset.date = ''; }
+    renderWeather(null);
     const d = new Date(date + 'T00:00:00');
     const site = document.getElementById('sbLogoSub');
     document.getElementById('stdlogSite').textContent = site ? site.textContent : '';
@@ -135,7 +151,8 @@ export async function onStdLogTabEnter(dateStr) {
     try {
         const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
         if (!snap.empty) { logDoc = snap.docs[0].data(); logRef = snap.docs[0].ref; }
-    } catch (e) { state.stdlogLoadFailed = true; console.error('표준일지 로드 실패:', e); }
+    } catch (e) { if (!stale()) state.stdlogLoadFailed = true; console.error('표준일지 로드 실패:', e); }
+    if (stale()) return;
 
     // ① 시설물 점검 — 문서의 inspection 필드(영속). 오늘 것이 아직 저장 전이면 세션 메모리 폴백.
     //   없으면 전부 미기재(추측 금지 — 법정 증거)
@@ -159,7 +176,8 @@ export async function onStdLogTabEnter(dateStr) {
     try {
         const s = await aptCol('settings').doc('stdlog').get();
         if (s.exists && Array.isArray(s.data().excludedFacilities)) excluded = s.data().excludedFacilities;
-    } catch (e) { state.stdlogLoadFailed = true; console.error('설비 보유 설정 로드 실패:', e); }
+    } catch (e) { if (!stale()) state.stdlogLoadFailed = true; console.error('설비 보유 설정 로드 실패:', e); }
+    if (stale()) return;
     state.stdlogExcluded = excluded;
 
     // 사진은 분쟁·보험에서 실제로 힘을 쓰는 증빙이다. 데이터가 이미 있으므로 세기만 하면 된다.
@@ -284,7 +302,9 @@ export async function onStdLogTabEnter(dateStr) {
             if (ws.exists) w = ws.data();
         } catch (e) { console.error('날씨 캐시 읽기 실패:', e); }
     }
+    if (stale()) return;
     renderWeather(w);
+    state.stdlogLoading = false;   // 날씨까지 그린 뒤에 인쇄를 연다
     if (!w && date < today && !weatherTried.has(date)) {
         weatherTried.add(date);   // 자료가 없는 날짜를 탭 열 때마다 다시 부르지 않는다
         fetchWeather(date);
@@ -404,6 +424,8 @@ function ddayFrom(target, base) {
 // 통짜 window.print() 대신 새 창 인쇄로 우회 — 서식 DOM + styles.css만 실은 깨끗한 문서.
 // (monthlyReport 인쇄와 같은 패턴. @media print 보정은 Ctrl+P 대비로 유지)
 export function printStdLog() {
+    if (state.stdlogLoading) return uiAlert('기록을 확인하는 중입니다. 확인이 끝난 뒤 인쇄해 주세요.');
+    if (state.stdlogLoadFailed) return uiAlert('일지를 읽지 못했습니다. 다시 조회한 뒤 인쇄해 주세요.');
     const docEl = document.querySelector('.stdlog-doc');
     if (!docEl) return;
     const w = window.open('', '_blank');
@@ -519,7 +541,8 @@ export async function printStdLogRange() {
             if (m) m.textContent = `일지를 모으는 중이에요… ${n}`;
             await onStdLogTabEnter(day);
             // ★못 읽은 날을 '기록 없는 날'로 빼면 그날 기록이 인쇄본에서 조용히 사라진다 — 멈추고 알린다
-            if (state.stdlogLoadFailed) { failed = day; break; }
+            // 그 사이 다른 날짜 조회가 끼어들었으면(stdlogDate 가 다르다) 이 화면은 그날 것이 아니다 — 같이 멈춘다
+            if (state.stdlogLoadFailed || state.stdlogDate !== day) { failed = day; break; }
             if (state.stdlogBlank) blank.push(day);
             else pages.push(printCopy(docEl));
         }
