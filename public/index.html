@@ -416,17 +416,21 @@
                         <input type="date" class="stdlog-jump" id="stdlogJump" aria-label="일지 날짜 선택">
                         <button type="button" class="stdlog-back" id="stdlogNextBtn" data-action="shiftStdLog" data-delta="1" style="visibility:hidden;">다음 ›</button>
                     </div>
-                    <button type="button" class="stdlog-print" data-action="printStdLog">인쇄 / PDF 저장</button>
-                    <!-- 여러 날 묶어 인쇄(2026-11-09) — 매일 쓰는 기능이 아니라 평소엔 접어 둔다. 하루 = 한 쪽, 기록 없는 날은 뺀다 -->
-                    <details class="stdlog-range">
-                        <summary data-action="openStdLogRange">여러 날 묶어 인쇄</summary>
-                        <div class="stdlog-range-row">
-                            <input type="date" class="stdlog-jump" id="stdlogFrom" aria-label="묶어 인쇄할 시작 날짜">
-                            <span>~</span>
-                            <input type="date" class="stdlog-jump" id="stdlogTo" aria-label="묶어 인쇄할 끝 날짜">
-                            <button type="button" class="stdlog-print" data-action="printStdLogRange">묶어서 인쇄</button>
-                        </div>
-                    </details>
+                    <!-- 출력 두 버튼은 한 덩어리 — 좁은 폭에서 줄이 접혀도 둘이 같이 움직인다(2026-11-13 시안) -->
+                    <div class="stdlog-out">
+                        <!-- 기간 인쇄(2026-11-09 '여러 날 묶어 인쇄') — summary 를 보조 버튼처럼. 펼친 칸은 조작부 아래에 뜬다.
+                             하루 = 한 쪽, 기록 없는 날은 뺀다 -->
+                        <details class="stdlog-range">
+                            <summary data-action="openStdLogRange">기간 인쇄</summary>
+                            <div class="stdlog-range-row">
+                                <input type="date" class="stdlog-jump" id="stdlogFrom" aria-label="기간 인쇄 시작 날짜">
+                                <span>~</span>
+                                <input type="date" class="stdlog-jump" id="stdlogTo" aria-label="기간 인쇄 끝 날짜">
+                                <button type="button" class="stdlog-print" data-action="printStdLogRange">선택 기간 인쇄</button>
+                            </div>
+                        </details>
+                        <button type="button" class="stdlog-print" data-action="printStdLog">인쇄 / PDF 저장</button>
+                    </div>
                 </div>
                 <div class="stdlog-doc">
                     <div class="stdlog-title">관리일지</div>
@@ -435,7 +439,7 @@
                     <div class="stdlog-meta"><div><b>현장</b> <span id="stdlogSite">—</span></div><div><b>일자</b> <span id="stdlogDate">—</span></div><div><b>날씨</b> <span id="stdlogWeather"></span></div><div class="ml-auto stdlog-signonly"><b>작성</b> 관리소장 (인)</div></div>
                     <!-- 오늘 요약 — 사건이 없는 날에도 "무엇을 확인했고 이상이 없었다"가 첫 줄에서 성립해야 한다.
                          기존 데이터 재구성이라 수기 부담 0. 블록 순서를 바꾸지 않고 같은 문제를 푼다. -->
-                    <div class="stdlog-summary"><div class="sl-sum-lab">오늘 요약<span>AI 자동</span></div><div class="sl-sum-grid" id="stdlogSummary"></div></div>
+                    <div class="stdlog-summary"><div class="sl-sum-lab">기록 요약</div><div class="sl-sum-grid" id="stdlogSummary"></div></div>
                     <!-- ① 점검 표에 '근거 법령' 열 — 5설비가 각각 다른 법 소관임을 서식에 남긴다(모델 v3 §4-1).
                          감사·분쟁 시 "법정 항목을 매일 봤다"가 서식 자체로 성립한다. -->
                     <div class="stdlog-sec"><div class="stdlog-h">① 시설 점검</div><div class="stdlog-tbl" id="stdlogInsp"></div>
@@ -505,7 +509,7 @@
                 </div>
 
                 <div class="dash-metrics">
-                    <div class="dash-metric urgent" data-action="changeTab" data-tab="tab2" data-complaint-scope="all">
+                    <div class="dash-metric" id="dashMetricComplaint" data-action="changeTab" data-tab="tab2" data-complaint-scope="all">
                         <div class="dash-metric-label">미해결 민원</div>
                         <div class="dash-metric-value" id="dashPendingCount">0건</div>
                         <div class="dash-metric-sub" id="dashPendingSub">오늘 신규 없음</div>

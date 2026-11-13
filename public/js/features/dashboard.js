@@ -74,6 +74,9 @@ function initDashboardListeners() {
         // 메트릭 카드
         const pc = document.getElementById('dashPendingCount');
         if (pc) pc.innerText = pending + "건";
+        // 큰 숫자는 '급한 것'이라는 뜻 — 결재·법정점검 카드와 같은 규칙. 예전엔 HTML 에 urgent 가 박혀 0건도 크게 보였다.
+        const pcCard = document.getElementById('dashMetricComplaint');
+        if (pcCard) pcCard.classList.toggle('urgent', pending > 0);
         const pb = document.getElementById('dashPendingBadge');
         if (pb) pb.textContent = pending + "건";
         const ph = document.getElementById('dashHeaderPendingCount');

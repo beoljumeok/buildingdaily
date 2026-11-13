@@ -70,7 +70,7 @@ main=main.slice(begin,end);if(mutation==='approval')main=main.replace("appr.setA
 const calls=[];const nav={dom:{changeTab:id=>{ctx.tab=id}},usage:{tabEnter(){}},monthly:{},habit:{},workflow:{},stdlog:{},today:{autoCommitPending:()=>Promise.resolve()},wl:{refreshLogIfUntouched(){}},LIVE_PREVIEW:{},SB6_GROUP:{},rec:ctx,appr:{setApprovalTab:v=>calls.push(['tab',v]),setApprovalTypeFilter:v=>calls.push(['type',v])}};
 Object.assign(ctx,nav);runInNewContext(main,ctx);
 await check('manager: actual dashboard complaint markup invokes full scope and resets completed tab',()=>{
- const tag=index.match(/<div class="dash-metric urgent"[^>]+>/)?.[0];assert(tag);get('recordAllComplaintDates').checked=false;ctx.changeTabAction({dataset:attr(tag),classList:{contains:()=>false}});assert.equal(get('recordAllComplaintDates').checked,true);assert.equal(state.recordComplaintTab,'진행중');
+ const tag=index.match(/<div[^>]*id="dashMetricComplaint"[^>]+>/)?.[0];assert(tag);get('recordAllComplaintDates').checked=false;ctx.changeTabAction({dataset:attr(tag),classList:{contains:()=>false}});assert.equal(get('recordAllComplaintDates').checked,true);assert.equal(state.recordComplaintTab,'진행중');
 });
 await check('manager: actual dashboard approval markup resets status, type and stale detail',()=>{
  const tag=index.match(/<div[^>]*id="dashMetricApproval"[^>]+>/)?.[0];assert(tag);get('approvalViewArea').style.display='block';ctx.changeTabAction({dataset:attr(tag),classList:{contains:()=>false}});assert.deepEqual(calls,[['tab','pending'],['type','all']]);assert.equal(get('approvalViewArea').style.display,'none');
