@@ -1205,7 +1205,9 @@ async function appendLogLines(date, items) {
                 legacyCategory: it.category || '',
             }));
     }));
-    await persistLogMeaning(savedRef, content, date);
+    // ★판정은 기다리지 않는다(2026-11-13) — 기다리면 사진 업로드·설비 점검 저장이 그 뒤로 밀려
+    //   그사이 창을 닫으면 사라진다. 판정은 뒤에서 저장되고 본문이 바뀌면 버려진다(throw 안 함).
+    persistLogMeaning(savedRef, content, date);
 }
 
 // 연속 입력 대응: "저장할까요?"에 답 안 하고 계속 입력하는 흐름 — 새 입력이 오거나
@@ -1432,7 +1434,7 @@ async function applyEdit(a, newText, confirmFirst) {
                 const content = lines.join('\n');
                 await doc.ref.update({ content, ...meta, timestamp: svNow() });
                 updateRecordText({ date: a.logDate || a.date || '', oldText: wasLine, newText, kind: '일지' });
-                await persistLogMeaning(doc.ref, content, data.date);
+                persistLogMeaning(doc.ref, content, data.date);   // 기다리지 않는다 — appendLogLines 참고
             }
             a.line = newText;
             state.todayMsgs.push({ role: 'ai', content: '고쳤어요.' });
@@ -1470,13 +1472,13 @@ async function removeStored(a) {
     const rest = lines.join('\n');
     if (rest.trim()) {
         await doc.ref.update({ content: rest, timestamp: svNow() });
-        await persistLogMeaning(doc.ref, rest, data.date);
+        persistLogMeaning(doc.ref, rest, data.date);
     }
     // 마지막 줄이어도 사진·태그·설비점검·수기 지시(④)가 있으면 문서는 남긴다 (동반 소실 방지 — 점검·지시는 표준일지에 인쇄되는 기록)
     // ★directive 는 2026-09-22 추가 — 수기 ④만 적어 둔 날 마지막 줄을 지우면 ④까지 문서째 사라졌다.
     else if ((data.workPhotos || []).length || (data.tags || []).length || data.inspection || data.directive) {
         await doc.ref.update({ content: '', timestamp: svNow() });
-        await persistLogMeaning(doc.ref, '', data.date);
+        persistLogMeaning(doc.ref, '', data.date);
     }
     else await doc.ref.delete();
 }

@@ -218,8 +218,9 @@ async function saveWorkLog() {
             uiAlert('새 일지가 저장되었습니다.');
         }
 
-        // 원문·records 저장 경로를 AI보다 먼저 끝내거나 시작한다. 판정 지연이 기록 동기화를 늦추지 않는다.
-        await persistLogMeaning(savedRef, content, date);
+        // ★판정은 기다리지 않는다(2026-11-13) — 기다리면 저장마다 4~10초 늘어진다. 뒤에서 끝나 저장되고,
+        //   그사이 본문이 바뀌면 persistLogMeaning 이 옛 판정을 버린다. 절대 throw 하지 않는다.
+        persistLogMeaning(savedRef, content, date);
         // 오늘 적기(챗)와 같은 잣대로 재려고 '늘어난 줄 수'로 나눈다 — 수정만 했으면 1건으로 센다
         const before = (state.logLoadedContent || '').split(/\r?\n/).filter(l => l.trim()).length;
         const after = content.split(/\r?\n/).filter(l => l.trim()).length;

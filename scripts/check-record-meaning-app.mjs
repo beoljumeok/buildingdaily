@@ -55,7 +55,9 @@ try{
   for(const name of ['workLogs','records','recordRaw','history','complaints'])window.__rows(name).length=0;
   Object.assign(state,{todayDrafts:[],todayInspection:null,todayInspectionSaved:null,todayMsgs:[],todayPendingRecIds:[],todayRecent:[]});
   await window.__say(conflict,{op:'add',items:[{kind:'일지',summary:conflict,category:'기계설비',location:'',dateOffset:0,dateISO:null}],inspection:[{facility:'기계설비',status:'정상',note:''}]});
-  await today.autoCommitPending();out.primaryConflict=window.__doc(T)?.inspection?.find(x=>x.facility==='기계설비')?.status==='확인 필요';
+  // 저장은 판정을 기다리지 않는다 — 판정이 뒤에서 점검값에 들어올 때까지만 기다린다.
+  await today.autoCommitPending();const conflictOf=()=>window.__doc(T)?.inspection?.find(x=>x.facility==='기계설비')?.status==='확인 필요';
+  for(let i=0;i<150&&!conflictOf();i++)await new Promise(r=>setTimeout(r,20));out.primaryConflict=conflictOf();
   await stdlog.onStdLogTabEnter(T);out.storedConflict=document.getElementById('stdlogInsp').textContent.includes('확인 필요');
   const summary=await import('/js/features/summary.js'),judge=await import('/js/features/hqJudge.js');
   await summary.refreshSiteSummary();const savedSummary=window.__rows('summary').at(-1);

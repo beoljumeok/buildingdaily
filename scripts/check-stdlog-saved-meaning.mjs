@@ -1,5 +1,5 @@
 // 실제 앱 + 가짜 Firestore/모델. 저장·재조회·인쇄 전체 경로와 오래된 판정 쓰기 방어를 검사한다.
-// node scripts/check-stdlog-saved-meaning.mjs [--mutation read|binding|race|write|legacy|version|upgrade]
+// node scripts/check-stdlog-saved-meaning.mjs [--mutation read|binding|race|write|legacy|version|upgrade|wait|todaywait|failstamp|failstick]
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
@@ -13,6 +13,10 @@ const mutations={
  legacy:['stdlog.js','const supplement = meaning ? meaningInspections(meaning) : [];',"const supplement = meaning ? meaningInspections(meaning) : [{facility:'소방설비',status:'확인 필요',note:'자동 판정 전'}];"],
  version:['recordMeaning.js','![1, 2].includes(saved?.version)','saved?.version !== 2'],
  upgrade:['recordMeaning.js','initial.data().stdlogMeaning?.version === 2 && readLogMeaning(initial.data())','readLogMeaning(initial.data())'],
+ wait:['worklog.js','        persistLogMeaning(savedRef, content, date);','        await persistLogMeaning(savedRef, content, date);'],
+ todaywait:['today.js','    persistLogMeaning(savedRef, content, date);','    await persistLogMeaning(savedRef, content, date);'],
+ failstamp:['recordMeaning.js',"const stamped = [...cats].filter(f => !insp.some(x => x.facility === f && x.status !== '미기재'));",'const stamped = FACILITIES;'],
+ failstick:['recordMeaning.js','.filter(x => x.note !== FAIL_NOTE)',''],
 };
 const browser=await chromium.launch({channel:'msedge',headless:true});let app;
 try{
@@ -23,6 +27,8 @@ try{
   const fb=await import('/js/api/firebase.js'),{state}=await import('/js/store.js');
   const sleep=ms=>new Promise(r=>setTimeout(r,ms)),T=window.__T;
   const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+  // 저장은 판정을 기다리지 않는다 — 판정은 뒤에서 저장되므로 결과를 볼 때만 기다린다.
+  const until=async(f,ms=3000)=>{for(const end=performance.now()+ms;!f()&&performance.now()<end;)await sleep(20);return f();};
   let calls=0,delay=0,fail=false;const fetch0=window.fetch,recordCounts=[];
   window.fetch=async(u,o)=>{if(o?.body?.includes('건물 업무기록')){calls++;recordCounts.push(window.__rows('records').length);if(delay)await sleep(delay);if(fail)return new Response('{}',{status:503});}return fetch0(u,o)};
   const body='지하 펌프에서 누수 확인\n본사 담당자가 펌프 점검을 지시함';
@@ -35,7 +41,7 @@ try{
   document.getElementById('logDate').value=T;document.getElementById('logContent').value=body;
   await worklog.saveWorkLog();const saved=window.__doc(T);
   check(saved?.content===body,'직접 입력 원문 저장');
-  check(meaning.readLogMeaning(saved)?.lines.length===2,'직접 입력 판정 저장');
+  check(await until(()=>meaning.readLogMeaning(saved)?.lines.length===2),'직접 입력 판정 저장');
   check(calls===2,'저장 때 2개 판정 호출');
   check(recordCounts.slice(0,2).every(n=>n>=2),'AI를 기다리기 전에 원문·records 동기화');
   const savedJson=JSON.stringify(saved),beforeRead=calls;let opened=[];
@@ -135,23 +141,27 @@ try{
   // 수정 저장: 이전에 자동 연결한 줄을 제거한 뒤 새 내용에 맞춘 판정을 사용한다.
   fail=false;Object.assign(state,{editingLogId:saved._id,logLoadedContent:body,logLoadedDate:T,currentWorkPhotos:[],selectedLogTags:[]});
   const edited='복도등 교체 완료';document.getElementById('logDate').value=T;document.getElementById('logContent').value=edited;
-  await worklog.saveWorkLog();check(saved.content===edited&&meaning.readLogMeaning(saved)?.lines[0].quote===edited,'수정 본문·새 판정 연결');
+  delay=1500;let t0=performance.now();await worklog.saveWorkLog();const saveMs=performance.now()-t0;
+  check(saved.content===edited&&saveMs<1000,'업무 기록 저장은 판정을 기다리지 않음 '+Math.round(saveMs)+'ms');
+  check(await until(()=>meaning.readLogMeaning(saved)?.lines[0].quote===edited),'수정 본문·새 판정 연결(뒤에서 저장)');delay=0;
   await stdlog.onStdLogTabEnter(T);check(!document.getElementById('stdlogDirectiveAuto').textContent.includes('점검을 지시함'),'삭제된 지시를 다시 표시하지 않음');out.edit=true;
   // 오늘 적기 저장은 기존 줄까지 포함한 본문 판정을 저장한다. 이전 줄을 빠뜨리지 않는다.
   Object.assign(state,{todayDrafts:[],todayBusy:false,todayInspection:null,todayPendingRecIds:[],todayRecent:[],todayMsgs:[]});
   const beforeInput=calls;
   await window.__say('본사 담당자가 펌프 점검을 지시함',{op:'add',items:[{kind:'일지',dateOffset:0,dateISO:null,summary:'본사 담당자가 펌프 점검을 지시함',location:'',category:'관리단·회의'}]});
   check(calls===beforeInput,'입력 단계에는 추가 의미 판정 없음');
-  await today.autoCommitPending();check(meaning.readLogMeaning(saved)?.lines.length===2,'오늘 적기 붙이기 판정');
+  delay=1500;t0=performance.now();await today.autoCommitPending();const commitMs=performance.now()-t0;
+  check(commitMs<1000,'오늘 적기 저장(사진·설비 점검 포함)은 판정을 기다리지 않음 '+Math.round(commitMs)+'ms');
+  check(await until(()=>meaning.readLogMeaning(saved)?.lines.length===2),'오늘 적기 붙이기 판정');delay=0;
   check(saved.content.includes(edited)&&saved.content.includes('점검을 지시함'),'기존 본문과 새 본문 모두 보존');out.append=true;out.inputDefersMeaning=true;
   // 오늘 적기 저장한 줄의 수정·삭제도 새 본문 판정을 남긴다.
   const anchor=state.todayRecent.find(a=>a.kind==='일지');check(anchor,'저장한 줄 앵커');
   today.editSavedItem({dataset:{k:anchor.k}});
   await window.__say('수정된 본사 점검 요청',{});
   for(let i=0;i<100&&state.todayBusy;i++)await sleep(30);
-  check(saved.content.includes('수정된 본사 점검 요청')&&meaning.readLogMeaning(saved)?.lines.some(l=>l.quote==='수정된 본사 점검 요청'),'오늘 적기 줄 수정 판정 '+JSON.stringify({content:saved.content,pending:state.todayPending,msgs:state.todayMsgs.slice(-2)}));
+  check(saved.content.includes('수정된 본사 점검 요청')&&await until(()=>meaning.readLogMeaning(saved)?.lines.some(l=>l.quote==='수정된 본사 점검 요청')),'오늘 적기 줄 수정 판정 '+JSON.stringify({content:saved.content,pending:state.todayPending,msgs:state.todayMsgs.slice(-2)}));
   today.deleteSavedItem({dataset:{k:anchor.k}});await window.__confirm();
-  check(!saved.content.includes('수정된 본사 점검 요청')&&meaning.readLogMeaning(saved)?.lines.length===1,'오늘 적기 줄 삭제 판정');out.lineEditDelete=true;
+  check(!saved.content.includes('수정된 본사 점검 요청')&&await until(()=>meaning.readLogMeaning(saved)?.lines.length===1),'오늘 적기 줄 삭제 판정');out.lineEditDelete=true;
   // 판정 중 동시 수정·삭제·현장 전환: 원문과 다른 판정을 뒤늦게 저장하지 않는다.
   const ref=fb.aptCol('workLogs').doc(saved._id);saved.content='동시 수정 전 고유 문장';delete saved.stdlogMeaning;delay=70;
   const pending=meaning.persistLogMeaning(ref,saved.content,T);await sleep(20);saved.content='다른 창에서 바꾼 내용';
@@ -161,9 +171,14 @@ try{
   saved.content='현장 변경 전 고유 문장';const apt=fb.APT_ID;const moving=meaning.persistLogMeaning(ref,saved.content,T);await sleep(20);fb.setAptId('other-building');await moving;fb.setAptId(apt);
   check(!saved.stdlogMeaning,'현장 전환 뒤 판정 쓰기 금지');out.context=true;
   // 모델 실패와 파생 필드 쓰기 실패 모두 이미 저장한 원문을 손대지 않는다.
-  delay=0;fail=true;saved.content='실패해도 남아야 하는 본문';await meaning.persistLogMeaning(ref,saved.content,T);
+  // AI 실패는 그 줄이 분류된 설비의 빈 칸만 '확인 필요'다. 11/12~13 판은 4칸 모두(정상 칸까지 '판정이 달라') 적었고 다음 판정이 성공해도 안 지워졌다.
+  delay=0;fail=true;saved.content='실패해도 남아야 하는 본문';saved.meta=[{line:saved.content,cat:'기계설비'}];saved.inspection=[{facility:'승강기',status:'정상',note:''}];
+  await meaning.persistLogMeaning(ref,saved.content,T);const st=f=>saved.inspection.find(x=>x.facility===f)?.status;
+  check(st('승강기')==='정상'&&st('기계설비')==='확인 필요'&&!['소방설비','전기설비'].some(f=>st(f)==='확인 필요'),'AI 실패는 그 줄의 설비 빈 칸만 확인 필요 '+JSON.stringify(saved.inspection));
   check(saved.stdlogMeaning?.result===null&&saved.content==='실패해도 남아야 하는 본문','실패 기록도 원문 보존');
   const n=calls;await stdlog.onStdLogTabEnter(T);check(calls===n,'실패 판정도 조회 때 재호출 금지');
+  fail=false;await meaning.persistLogMeaning(ref,saved.content,T);
+  check(!saved.inspection.some(x=>x.status==='확인 필요')&&st('승강기')==='정상','다음 판정이 성공하면 실패 표시 제거 '+JSON.stringify(saved.inspection));
   const tx0=fb.db.runTransaction;fb.db.runTransaction=async()=>{throw Error('offline write')};fail=false;saved.content='파생 필드 쓰기 실패 원문';
   check(await meaning.persistLogMeaning(ref,saved.content,T)===false&&saved.content==='파생 필드 쓰기 실패 원문','파생 필드 쓰기 실패 원문 보존');fb.db.runTransaction=tx0;
   out.failure=true;window.open=open0;window.fetch=fetch0;return out;

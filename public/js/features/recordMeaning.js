@@ -382,6 +382,7 @@ export function mergeSavedInspections(inspection, meaning) {
     return [...slots.values()];
 }
 
+const FAIL_NOTE = '자동 판정을 완료하지 못했습니다. 업무 기록을 확인해 주세요.';
 // ponytail: 기존 workLogs의 파생 필드 하나. 옛 기록은 다음 저장 때 보완한다.
 // 본문 저장 후에만 부른다. 판정 실패 때문에 저장된 원문까지 실패로 취급하지 않는다.
 export async function persistLogMeaning(ref, content, date) {
@@ -400,16 +401,29 @@ export async function persistLogMeaning(ref, content, date) {
         catch (error) { console.warn('기록은 저장됨 · 자동 판정 미완료:', error); }
         if (!active()) return false;
         // AI를 기다리는 동안 다른 저장·삭제·날짜 변경이 들어오면 옛 판정을 쓰지 않는다.
-        return await fb.db.runTransaction(async tx => {
+        const wrote = await fb.db.runTransaction(async tx => {
             const current = await tx.get(ref);
             if (!active() || !current.exists || current.data().date !== date
                 || String(current.data().content || '') !== content) return false;
-            const inspectionMeaning = result || { lines: [{ checkedFacilities: FACILITIES.map(facility =>
-                ({ facility, status: '확인 필요', note: '자동 판정을 완료하지 못했습니다. 업무 기록을 확인해 주세요.' })), processing: { failedScopes: ['facilities'] } }] };
-            tx.update(ref, { stdlogMeaning: { version: 2, date, content, result },
-                inspection: mergeSavedInspections(normalizeInspection(current.data().inspection) || [], inspectionMeaning) });
+            const stdlogMeaning = { version: 2, date, content, result };
+            // 앞선 실패 표시는 이번 결과로 갈아 끼운다 — 남겨 두면 mergeSavedInspections 가 '확인 필요'를 덮지 않아 영영 남는다.
+            const insp = (normalizeInspection(current.data().inspection) || []).filter(x => x.note !== FAIL_NOTE);
+            if (!result) {
+                // ★AI 실패: 그 줄이 분류된 설비(meta.cat)의 빈 칸만 '확인 필요'로 둔다(3614dcb 설계).
+                //   11/12~13 판은 4칸 전부, 정상 칸까지 '판정이 달라'로 바꿨다(2026-11-13 수정).
+                const texts = new Set(content.split(/\r?\n/).map(x => x.trim()).filter(Boolean));
+                const cats = new Set((current.data().meta || []).filter(m => texts.has(m?.line)).map(m => m.cat).filter(c => FACILITIES.includes(c)));
+                const stamped = [...cats].filter(f => !insp.some(x => x.facility === f && x.status !== '미기재'));
+                tx.update(ref, stamped.length ? { stdlogMeaning, inspection: [...insp.filter(x => !stamped.includes(x.facility)),
+                    ...stamped.map(facility => ({ facility, status: '확인 필요', note: FAIL_NOTE }))] } : { stdlogMeaning });
+                return true;
+            }
+            tx.update(ref, { stdlogMeaning, inspection: mergeSavedInspections(insp, result) });
             return true;
         });
+        // 저장 화면은 판정을 기다리지 않는다. 판정이 점검값을 바꿨으면 본사 요약을 다시 계산한다.
+        if (wrote && result) import('./summary.js').then(m => m.refreshSiteSummary()).catch(() => {});
+        return wrote;
     } catch (error) {
         console.warn('기록은 저장됨 · 판정 결과 저장 실패:', error);
         return false;
