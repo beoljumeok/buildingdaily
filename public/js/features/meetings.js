@@ -1,10 +1,9 @@
 import { state } from '../store.js';
-import { db, auth, storage, aptCol, getAptName, APT_ID } from '../api/firebase.js';
-import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, dateKo } from '../utils/date.js';
-import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
-import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { aptCol, getAptName, APT_ID } from '../api/firebase.js';
+import { escHtml, html, uiAlert, uiConfirm, showLoading, hideLoading, changeTab, uiToast } from '../utils/dom.js';
+import { getTodayStr, formatNumber, dateKo } from '../utils/date.js';
+import { formatIndent } from '../utils/text.js';
+import { uploadPhotosToStorage, renderPhotos } from './photos.js';
 import { clearLocalStorageDraft } from './drafts.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText } from '../api/gemini.js';
@@ -13,7 +12,7 @@ import { markPageBreaks, printHtml } from './print.js';
 // ============================================
 // 회의 유형 토글
 // ============================================
-// 첨부 사진 배치 — 한 쪽에 몇 장(10-19 사용자 "크게 한 장 / 쪼개서 여러 장 내가 고르게"). 'auto' = 사진 수에 맞춰 한 쪽에 모으기
+// 첨부 사진 배치 — 한 쪽에 몇 장(10-19). 'auto' = 사진 수에 맞춰 한 쪽에 모으기
 //   rawData.photoPerPage 로 저장해 '문서 수정'에서 되살린다. 폼 초기화는 'auto' 로(§4.10 체크리스트).
 let _meetPhotoPerPage = 'auto';
 function setMeetPhotoPerPage(v) {
@@ -245,7 +244,7 @@ function generateMeetDoc() {
     const eCurTotal = ec1+ec2+ec3+ec4+ec5+ec6;
     const eAccTotal = ea1+ea2+ea3+ea4+ea5+ea6;
 
-    // 첨부 사진 — 사진 수에 맞춰 한 쪽에 모은다(10-19 사용자 "사진도 한 페이지에 다 넣든지 쪼개 넣든지").
+    // 첨부 사진 — 사진 수에 맞춰 한 쪽에 모은다(10-19).
     //   1장 = 크게 · 2장 = 위아래 · 3~4장 = 2×2 · 5~6장 = 2×3 · 7장 이상 = 2×4(쪽마다 8장, 넘치면 다음 쪽).
     //   예전엔 사진마다 종이 폭으로 한 쪽씩 차지했다(7장 = 7쪽).
     //   표로 짠다 — 인쇄에서 flex 는 쪽을 못 나누고(§4.9), 표는 줄 단위로 넘어간다. 높이 상한(mm)은 A4 인쇄 칸 277mm 에서
@@ -266,10 +265,10 @@ function generateMeetDoc() {
             <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">${photoRows}</table></div>`;
     }
 
-    // 참석자란 호수 — 한빛만 고정(10-19 사용자 결정 "한빛은 고정해도 되는데 다른 계정은 빼야지"). 다른 현장은 직함만.
+    // 참석자란 호수 — 한빛만 고정(10-19). 다른 현장은 직함만.
     // ponytail: 현장 하나라 하드코딩. 현장마다 호수를 넣게 되면 apartments 문서(또는 users title)에 두고 읽는다
     const room = APT_ID === 'sample-site-1' ? { chair: ' (209호)', vice: ' (707호)' } : { chair: '', vice: '' };
-    // 맨 끝 현장명 줄 — 위 간격 40→20px(10-19 "아래 여백도 위 여백처럼"): 40px 이면 보통 분량에서 이 줄만 2쪽으로 밀려
+    // 맨 끝 현장명 줄 — 위 간격 40→20px(10-19 · 아래 여백을 위 여백에 맞춤): 40px 이면 보통 분량에서 이 줄만 2쪽으로 밀려
     //   1쪽 아래가 28mm 비었다(위는 10mm). break-before:avoid — 그래도 안 들어가면 혼자 넘어가지 말고 앞 칸(회계보고)과 같이 간다.
     //   approvals.js viewApproval 이 옛 저장본에도 같은 값을 건다(한 쌍)
 
@@ -421,7 +420,7 @@ function generateMeetDoc() {
     fitMeetOnePage(document.querySelector('#meetPreviewArea #meetDocInner'));
 }
 
-// 본문 한 장 맞추기(10-19 사용자 "엥간해선 한 장") — 인쇄 한 쪽(190×277mm)을 넘으면 본문 전체를 zoom 으로 줄여 한 장에 넣는다.
+// 본문 한 장 맞추기(10-19) — 인쇄 한 쪽(190×277mm)을 넘으면 본문 전체를 zoom 으로 줄여 한 장에 넣는다.
 //   2%씩 내려 가며 들어가는 가장 큰 배율을 고른다. 80% 아래로는 안 줄인다(12pt → 9.6pt — 더 작으면 회장님들이 못 읽는다):
 //   그보다 길면 줄이지 않고 지금처럼 다음 쪽으로 넘긴다.
 //   zoom 은 문서(#meetDocInner) 안에 인라인으로 남아 저장·인쇄·쪽 경계 재기에 그대로 간다.
@@ -650,7 +649,7 @@ function editMeeting(id) {
         document.getElementById('exp6_cur').value = doc.rawData.exp6_cur || ''; document.getElementById('exp6_acc').value = doc.rawData.exp6_acc || '';
         clearAccCarry(); // 13c: 남아 있던 이월이 불러온 누적값을 덮어쓰지 않게
         calcAcc();
-        // ★회계표는 이제 항상 펼쳐져 있다(2026-08-26 실사용 요청).
+        // ★회계표는 이제 항상 펼쳐져 있다(2026-08-26).
         //   예전엔 여기서 accDetails.open 을 켰다. <details> 가 <div> 로 바뀌어 죽은 줄이라 지웠다.
         
         state.currentMeetPhotos = doc.rawData.meetPhotos || [];

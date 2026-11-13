@@ -1,12 +1,11 @@
 import { state } from '../store.js';
 import { persistLogMeaning } from './recordMeaning.js';
-import { db, auth, storage, aptCol, logChange, getAptName } from '../api/firebase.js';
+import { aptCol, logChange, getAptName } from '../api/firebase.js';
 import { buildRecord, dualWriteRecords, softDeleteRecords, commitComplaintDelete } from '../api/records.js';
-import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, withTimeout, dateKo } from '../utils/date.js';
-import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
-import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { escHtml, html, uiAlert, uiConfirm, showLoading, hideLoading, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
+import { getTodayStr, withTimeout, dateKo } from '../utils/date.js';
+import { setTags } from './tags.js';
+import { uploadPhotosToStorage, renderPhotos } from './photos.js';
 
 import { renderComplaintCard, splitComplaintContent } from './complaints.js';
 import { setSubscription } from '../subscriptions.js';

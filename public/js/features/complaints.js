@@ -1,10 +1,9 @@
 import { state } from '../store.js';
-import { db, auth, storage, aptCol, logChange } from '../api/firebase.js';
-import { escHtml, html, nl2br, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
-import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
-import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { db, aptCol, logChange } from '../api/firebase.js';
+import { escHtml, html, nl2br, uiAlert, uiConfirm, showLoading, hideLoading, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
+import { getTodayStr } from '../utils/date.js';
+import { renderTagSelector, setTags, renderTagChipsReadonly } from './tags.js';
+import { uploadPhotosToStorage, renderPhotos } from './photos.js';
 // NOTE: worklog.js 를 직접 import 하면 worklog ↔ complaints 순환 참조 발생.
 // 모아보기 리렌더는 CustomEvent 로 느슨하게 통지 (worklog.js 에서 리스너 등록).
 import { setSubscription } from '../subscriptions.js';

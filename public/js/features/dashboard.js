@@ -1,10 +1,9 @@
 import { state } from '../store.js';
-import { db, auth, storage, aptCol } from '../api/firebase.js';
-import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, withTimeout, dateKo } from '../utils/date.js';
-import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
-import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { aptCol } from '../api/firebase.js';
+import { escHtml, html, uiAlert, uiConfirm, showLoading, hideLoading, changeTab, uiToast } from '../utils/dom.js';
+import { getTodayStr, getMonthStr, formatNumber, withTimeout, dateKo } from '../utils/date.js';
+import './tags.js'; // 지우면 drafts·print·meetings 모듈의 평가 순서가 바뀐다.
+import { compressImage, uploadPhotosToStorage, uploadFilesToStorage } from './photos.js';
 import { parseAccValue } from './meetings.js';
 import { setSubscription } from '../subscriptions.js';
 import { isVisibleMaint, removeMaintRecord } from './maintAutogen.js';

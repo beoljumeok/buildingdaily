@@ -1,11 +1,5 @@
-import { state } from '../store.js';
 import { fitExpensePaper } from './expensePaper.js';
-import { db, auth, storage } from '../api/firebase.js';
-import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
-import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
-import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { uiAlert } from '../utils/dom.js';
 
 // ============================================
 // 인쇄
@@ -43,7 +37,7 @@ function printDoc(areaId) {
     };
 }
 
-// 미리보기에 쪽 경계를 긋는다(기안 — 2026-10-09 사용자 요청 "A4를 넘으면 구분선이든 2페이지든").
+// 미리보기에 쪽 경계를 긋는다(기안 — 2026-10-09).
 //   ★printDoc 의 @page(A4, 여백 10mm)와 한 쌍이다. 한 쪽 = 190mm × 277mm.
 //   쪽 나누기를 흉내 내지 않고 크롬에게 시킨다: 인쇄 창과 같은 문서를 화면 밖 iframe 의 다단(칸 하나 = 190×277mm)에 붙이면
 //   인쇄와 같은 조각내기 엔진이 칸을 나눈다 — 각 글줄·표 줄·사진이 몇 번째 칸에 떨어졌는지가 곧 몇 쪽인지다.

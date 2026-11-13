@@ -9,7 +9,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
    ============================================ */
 
 :root {
-    /* 2026-10-12 사용자 선택: 검정(#1B1F27, 10-11)에서 파랑으로 되돌림 — "블루가 더 이쁘다".
+    /* 주 색상은 파랑 — 2026-10-11 검정(#1B1F27)으로 바꿨다가 10-12 되돌렸다.
        ★파랑은 하나다 — #2563eb. 흰 글자 대비 5.17:1(WCAG AA 통과). #3182F6 은 3.71:1 이라 미달이다.
        ★토큰 이름은 그대로 둔다. --ds-accent 가 var(--primary) 라 ds 계열 버튼도 같이 바뀐다. */
     --primary: #2563eb;        /* 주 버튼·활성 탭 밑줄·사이드바 활성·로고 */
@@ -1057,7 +1057,7 @@ textarea { resize: vertical; line-height: 1.6; }
     height: 100px; 
     object-fit: cover; 
     /* ★부모(.photo-wrap)의 grab 을 덮어쓰지 않는다 — 타일 전체가 이 img라, pointer로 두면
-       끌어서 순서를 바꿀 수 있다는 신호가 화면에서 완전히 사라진다(실사용자 "되게 불편해").
+       끌어서 순서를 바꿀 수 있다는 신호가 화면에서 완전히 사라진다(실사용 불편 신고).
        끌기 임계값이 8px이라 짧게 누르면 여전히 크게 보기가 열린다. */
     cursor: grab;
     transition: 0.2s;
@@ -3519,7 +3519,7 @@ textarea { resize: vertical; line-height: 1.6; }
     }
     /* 토스트는 탭바 위에 — 바닥 28px 이면 탭바와 겹쳐 글자도 가리고 탭도 가렸다(10-19) */
     #toastContainer { left: 16px; right: 16px; bottom: calc(var(--mtab-space) + 12px); align-items: center; }
-    /* 바닥에 붙은 탭바 — 아이콘 위 · 글자 아래 (Claude Design 5a).
+    /* 바닥에 붙은 탭바 — 아이콘 위 · 글자 아래 (시안 5a).
        ★예전엔 14px 띄운 둥근 바였다(되돌리려면 --mtab-gap 14px · 둥근 모서리 · 그림자).
        홈바(아이폰)는 아래 안쪽 여백으로 피한다 — 바닥에 붙어 있으니 바가 그만큼 늘어나도 된다. */
     .m-tabbar {
@@ -3599,7 +3599,7 @@ textarea { resize: vertical; line-height: 1.6; }
     .btn,
     .record-btn-ghost, .record-btn-primary, .record-attach-btn,
     .record-complaint-tab,
-    .month-nav-btn { min-height: 44px; } /* dash-card-action(전체보기)·날짜바 방향키·오늘 버튼은 원래 크기 유지 — 사용자 요청 */
+    .month-nav-btn { min-height: 44px; } /* dash-card-action(전체보기)·날짜바 방향키·오늘 버튼은 원래 크기 유지(의도한 예외) */
     /* 사이드바 서랍 메뉴 항목 (실측 34px) */
     .sidebar .nav-item { min-height: 48px; display: flex; align-items: center; }
 
@@ -4595,7 +4595,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* 섹션이 전부 같은 간격이면 화면을 내려가며 한 덩어리로 읽힌다 — 사이를 벌린다 */
 .tdy-sec + .tdy-sec { margin-top: 22px; }
 /* ★섹션 제목은 회색이 아니라 진한 글자다 — 회색으로 두면 오른쪽 상태 글자, 안내 문구와
-   같은 무게로 읽혀 화면이 온통 회색이 된다(실사용 지적: "회색 글자가 너무 많아 산만").
+   같은 무게로 읽혀 화면이 온통 회색이 된다(실사용에서 회색 글자가 많아 산만하다는 지적).
    지금 회색은 한 단계뿐이다: 오른쪽 상태(.tdy-r-m). 제목은 진하고, 값은 회색이다. */
 .tdy-sec-hd {
     display: flex; align-items: center; gap: 7px;
@@ -5034,7 +5034,7 @@ input.lp-user-input {
 }
 
 /* ============================================
-   휴대폰 '오늘' — 홈 → 적기 → 분류 확인 → 저장 완료 (Claude Design 5a~5c · 2026-10-02)
+   휴대폰 '오늘' — 홈 → 적기 → 분류 확인 → 저장 완료 (시안 5a~5c · 2026-10-02)
    ============================================
    ★화면 단계는 #tabToday 의 data-mscreen 하나다(today.js setMScreen). 데스크톱은 이 값을 안 보고
      .tdm-* 를 통째로 숨긴다 — 바로 아래 한 줄이 그 경계다.
@@ -5075,8 +5075,8 @@ input.lp-user-input {
     .tdm-empty { padding: 8px 0 6px; font-size: 16px; color: var(--text-sub); }
     .tdm-link { border: 0; background: none; padding: 6px 0; font: inherit; font-size: 16px; font-weight: 700; color: var(--primary); cursor: pointer; }
 
-    /* 한 줄 = 내용 + 보조 한 줄 + ›  (시안 5a "줄 모양은 하나로").
-       ★일지·민원 아이콘 상자는 뺐다(2026-10-02 사용자) — 줄이 묶음 제목과 같은 왼쪽 선에서 시작한다 */
+    /* 한 줄 = 내용 + 보조 한 줄 + › (시안 5a: 줄 모양은 하나로).
+       ★일지·민원 아이콘 상자는 뺐다(2026-10-02) — 줄이 묶음 제목과 같은 왼쪽 선에서 시작한다 */
     .tdm-row {
         width: 100%; display: flex; align-items: flex-start; gap: 12px;
         padding: 10px 0; border: 0; background: none; text-align: left;
@@ -5291,7 +5291,7 @@ input.lp-user-input {
 }
 /* css-tokens:예외 끝 */
 
-/* 2-30 · 오늘 적기 PC 대화 (2026-10-07 사용자) — 왼쪽 말풍선에 앱 아이콘 · 저장 말풍선 폭 · × 는 글 옆 제 칸 · 예시는 맨 위 인사 말풍선 */
+/* 2-30 · 오늘 적기 PC 대화 (2026-10-07) — 왼쪽 말풍선에 앱 아이콘 · 저장 말풍선 폭 · × 는 글 옆 제 칸 · 예시는 맨 위 인사 말풍선 */
 .tdy6-saved { padding-right: 10px; min-width: min(340px, 100%); }
 .tdy6-saved-top { display: flex; align-items: flex-start; gap: 8px; }
 .tdy6-saved-top .tdy6-saved-line { flex: 1; min-width: 0; }

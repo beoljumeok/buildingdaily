@@ -7,12 +7,10 @@ import { loadLogs, checkExistingLog, refreshRepeatHints } from './worklog.js';
 import { loadApprovals } from './approvals.js';
 import { loadMeetings } from './meetings.js';
 import { state } from '../store.js';
-import { db, auth, storage, setAptId, setAptName } from '../api/firebase.js';
-import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, withTimeout } from '../utils/date.js';
-import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
-import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { db, auth, setAptId, setAptName } from '../api/firebase.js';
+import { html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, changeTab, uiToast } from '../utils/dom.js';
+import { fetchWithTimeout, withTimeout } from '../utils/date.js';
+import { renderTagSelector, renderLogTagFilter } from './tags.js';
 import { clearAllDrafts } from './drafts.js';
 import { onHqEnter } from './hq.js';
 import * as usage from '../usage.js';
@@ -382,7 +380,7 @@ let entered = false;
 let manualLogin = false;
 
 // ── 자동 로그인 알림 배너 ──────────────────────────────────
-// ★2026-08-27 사고에서 나왔다: 현장 PC에 남아 있던 관리단 세션이 자동 진입했는데
+// ★2026-08-27 사고에서 나왔다: 소장 PC에 남아 있던 관리단 세션이 자동 진입했는데
 //   '누구로 들어왔는지'를 들어간 뒤에야 알았다. 탑바에 역할명이 이미 떠 있었지만
 //   아무도 안 봤다 — 그래서 상시 표시가 아니라 **진입 순간의 알림**이어야 한다.
 // 진입을 막지 않는다: 자동 로그인의 목적이 매일 비번을 안 치는 것이라, 확인 단계를 두면

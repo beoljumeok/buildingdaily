@@ -194,7 +194,7 @@ const NOTICE_CSS = `
 const or = (v, ph) => (v ? v : html`<span class="ph">${ph}</span>`);
 const bigClass = (t) => ((t || '').length > 12 ? 's' : (t || '').length > 7 ? 'm' : '');
 
-// 표준형(f.style 'a') — 현장 공고문 4건(2026-10-10 사용자 제공 HWP)을 렌더해 뽑은 공통 뼈대:
+// 표준형(f.style 'a') — 현장 공고문 4건(2026-10-10 제공받은 HWP)을 렌더해 뽑은 공통 뼈대:
 //   위 좌우에 공고번호·게시기간 칸 → 테두리 상자 안 제목 칸(로고가 있으면 왼쪽 칸) → 본문(알림말 · '- 아 래 -' · □ 항목 ·
 //   표·사진 · 협조사항) → 맨 아래 가운데 날짜와 'OO 관리사무소장(직인생략)'. 기안용지(docs.js)와 같은 '테두리 + 바닥 맺음' 문법.
 //   ★맺음은 상자 바닥에 absolute 로 앉고 본문 padding-bottom 이 그 자리를 비워 둔다(기안과 같은 한 쌍 — 46mm).
@@ -283,7 +283,7 @@ function syncControls() {
     lbl('noticeWhatLabel', n.sk === 'ask' ? '한 줄 요약' : n.sk === 'meeting' ? '알리는 말' : '무슨 일인가요');
     lbl('noticeAsksLabel', n.sk === 'meeting' ? '덧붙일 말(한 줄에 하나)' : '당부(한 줄에 하나)');
     lbl('noticeStartLabel', n.sk === 'meeting' ? '시각' : '시작');
-    // 명의와 상관없이 바로 인쇄한다(2026-10-10 사용자 — 소규모 현장은 회장 명의 공고도 결재 없이 붙인다).
+    // 명의와 상관없이 바로 인쇄한다(2026-10-10: 소규모 현장은 회장 명의 공고도 결재 없이 붙인다).
     //   관리단 회장 명의일 때만 '결재 올리기'를 덧붙여 둔다 — 결재를 받는 현장은 그걸 누른다(고르는 사람 몫).
     const president = n.signer === '관리단 회장';
     const sb = $('noticeSubmitBtn'), hint = $('noticeSignerHint');
@@ -493,7 +493,7 @@ export function restoreNoticeFromRawData(raw) {
 }
 
 // ── 회사 로고(현장 설정) ──────────────────────────────
-// 위탁관리 회사가 맡은 현장은 공고문에 회사 로고를 넣고 싶어 한다(2026-10-10 사용자). 현장마다 한 번 올리면 계속 쓴다 —
+// 위탁관리 회사가 맡은 현장은 공고문에 회사 로고를 넣고 싶어 한다(2026-10-10). 현장마다 한 번 올리면 계속 쓴다 —
 //   apartments/{aptId}/settings/notice.logoUrl · 그림은 Storage notices/logo/ (둘 다 기존 규칙: 소장 쓰기 · 단지 멤버 읽기).
 //   제목 칸 왼쪽과 서명 앞에 찍힌다(현장 샘플 '주택관리공단' 공고문과 같은 자리).
 // ponytail: 본사가 산하 현장에 한꺼번에 넣는 길은 없다(현장마다 한 번). 필요해지면 본사 쪽에서 settings/notice 를 일괄로 쓰면 된다.

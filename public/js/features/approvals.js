@@ -1,10 +1,7 @@
 import { state } from '../store.js';
-import { db, auth, storage, aptCol } from '../api/firebase.js';
-import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, dateKo } from '../utils/date.js';
-import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
-import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { db, aptCol } from '../api/firebase.js';
+import { escHtml, html, uiAlert, uiConfirm, showLoading, hideLoading, uiToast } from '../utils/dom.js';
+import { dateKo } from '../utils/date.js';
 import { restoreExpenseFromRawData } from './expenses.js';
 import { fitExpensePaper } from './expensePaper.js';
 import { restoreDocFromRawData } from './docs.js';

@@ -1,11 +1,10 @@
 import { state } from '../store.js';
 import { saveDocumentBlocks, checkedDocument, restoreDocumentBlocks, renderDocumentBlocks } from './documentBlocks.js';
-import { db, auth, storage, aptCol, getAptName } from '../api/firebase.js';
-import { escHtml, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, uiToast } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout, withTimeout } from '../utils/date.js';
-import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
-import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos, readQuoteFromPhoto } from './photos.js';
+import { db, auth, aptCol, getAptName } from '../api/firebase.js';
+import { escHtml, uiAlert, uiConfirm, showLoading, hideLoading, changeTab, uiToast } from '../utils/dom.js';
+import { getTodayStr, formatNumber, withTimeout } from '../utils/date.js';
+import { numToKorean } from '../utils/text.js';
+import { uploadPhotosToStorage, renderPhotos, readQuoteFromPhoto } from './photos.js';
 import { clearLocalStorageDraft } from './drafts.js';
 import { framePages } from './print.js';
 import { snapshotApproval, logApprovalChange, editedMark, finishDraftReplace } from '../api/approvalRevisions.js';

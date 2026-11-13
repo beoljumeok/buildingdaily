@@ -64,7 +64,7 @@
 .hqm-table-wrap { width: 100%; overflow-x: auto; }
 #hqScreen table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 15px; }
 #hqScreen caption { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-/* 머리줄 높이 = 정렬 단추 44px 하나(위아래 여백 0) — 2026-10-13 사용자 "세로 크기 줄여 줘" (68px → 44px) */
+/* 머리줄 높이 = 정렬 단추 44px 하나(위아래 여백 0) — 2026-10-13: 68px → 44px */
 #hqScreen th { padding: 0 14px; height: 44px; vertical-align: middle; background: var(--hq-hover); color: var(--hq-text); font-weight: 700; font-size: 14px; text-align: left; }
 #hqScreen .hqm-sort { min-width: 44px; min-height: 44px; width: 100%; padding: 0; color: inherit; font: inherit; text-align: inherit; line-height: 1.5; }
 #hqScreen .hqm-sort span { display: inline-block; width: 1em; margin-right: 3px; }
@@ -257,12 +257,12 @@
 #hqScreen .hqm-document h5 { margin: 16px 0 6px; font-size: 15px; font-weight: 650; }
 #hqScreen .hqm-document :is(ol, ul) { margin: 0; padding-left: 22px; line-height: 1.8; }
 
-/* 2026-10-08 user decision: supporting text 14px/600, names and headings 700, long original text 400. */
+/* 2026-10-08: supporting text 14px/600, names and headings 700, long original text 400. */
 #hqScreen { font-weight: 600; }
 #hqScreen :is(.hqm-crumb,.hqm-company span,.hqm-sidebar-foot,.hqm-page-head p,.hqm-metrics span,.hqm-section-head h2 span,.hqm-remarks,.hqm-pagination,.hqm-muted,.hqm-range,.hqm-preview,.hqm-notice,.hqm-footnote,th,small,nav button,.hqm-status-tabs button,.hqm-record-tabs button,.hqm-tools select,.hqm-quiet,.hqm-link,td) { font-size: 14px; font-weight: 600; }
 #hqScreen :is(h1,h2,h3,.hqm-brand,.hqm-company strong,.hqm-metrics strong,td:first-child .hqm-link,.hqm-record-link,.hqm-priority-row strong) { font-weight: 700; }
 #hqScreen td:first-child .hqm-link, #hqScreen .hqm-record-link { font-size: 16px; }
 #hqScreen .hqm-raw { font-weight: 400; }
 
-/* 2026-10-13 사용자 — 표 머리줄은 굵게(700). 위 10-08 블록이 th 를 600 으로 내리므로 그 뒤에서 더 센 선택자로 덮는다 */
+/* 2026-10-13: 표 머리줄은 굵게(700). 위 10-08 블록이 th 를 600 으로 내리므로 그 뒤에서 더 센 선택자로 덮는다 */
 #hqScreen thead :is(th, .hqm-sort) { font-weight: 700; color: var(--hq-text); }

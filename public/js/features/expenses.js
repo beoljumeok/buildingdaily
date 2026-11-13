@@ -1,12 +1,11 @@
 import { state } from '../store.js';
 import { checkedDocument, clipboardImageFiles, readClipboard, imageFileToJpeg } from './documentBlocks.js';
 import { excelClipboardImage, fitExpensePaper } from './expensePaper.js';
-import { db, auth, storage, aptCol, getAptName } from '../api/firebase.js';
-import { escHtml, html, nl2br, uiAlert, uiConfirm, uiToast, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, loadPdfLib } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
-import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
-import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
-import { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos } from './photos.js';
+import { aptCol, getAptName } from '../api/firebase.js';
+import { escHtml, html, nl2br, uiAlert, uiConfirm, showLoading, hideLoading, changeTab, loadPdfLib } from '../utils/dom.js';
+import { getTodayStr, formatNumber } from '../utils/date.js';
+import { numToKorean } from '../utils/text.js';
+import { compressImage, uploadPhotosToStorage, renderPhotos, removePhoto } from './photos.js';
 import { snapshotApproval, logApprovalChange, editedMark, finishDraftReplace } from '../api/approvalRevisions.js';
 
 // ============================================

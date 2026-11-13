@@ -1,9 +1,6 @@
 import { state } from '../store.js';
-import { db, auth, storage, aptStorageRef } from '../api/firebase.js';
-import { escHtml, html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, openImageViewer, closeImageViewer, changeTab, loadPdfLib } from '../utils/dom.js';
-import { getKstDate, formatDt, getTodayStr, getMonthStr, formatNumber, fetchWithTimeout } from '../utils/date.js';
-import { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean } from '../utils/text.js';
-import { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter } from './tags.js';
+import { aptStorageRef } from '../api/firebase.js';
+import { html, uiAlert, showLoading, hideLoading, loadPdfLib } from '../utils/dom.js';
 import { geminiText } from '../api/gemini.js';
 
 // ============================================
@@ -204,7 +201,7 @@ function scrollParentOf(el) {
 }
 
 // 끌고 있는 동안 화면 끝에 닿으면 스크롤 — 손가락이 멈춰 있어도 굴러가야 하므로 rAF 루프.
-// "사진이 화면 밖에 있어서 못 옮긴다"가 실사용자 요청의 본체다.
+// 화면 밖 사진까지 옮길 수 있도록 자동 스크롤한다 — 실사용에서 화면 밖 사진을 옮길 수 없다는 불편이 있었다.
 function edgeScrollLoop() {
     if (!_drag || !_drag.moving) return;
     const box = _drag.scroller;
@@ -222,7 +219,7 @@ function onDragMove(e) {
     // ★지출품의서(exp)는 '집어서 가져다 놓는' 방식이라 아래 공통 경로를 아예 안 탄다(2026-08-31).
     //   공통 경로는 손가락이 지나가는 즉시 배열을 밀어 다시 그리고 .dragging 강조를 붙이는데,
     //   exp 에서는 강조를 그리는 대신 **배치 자체가 놓을 자리를 알려 준다.**
-    //   나머지 화면(업무일지·공문·회의록·오늘)은 기존 UX 그대로다 — 요청 범위가 exp 다.
+    //   나머지 화면(업무일지·공문·회의록·오늘)은 기존 UX 그대로다 — 변경 범위는 exp 다.
     if (_drag.type === 'exp') { liftMove(e); return; }
     if (!_drag.moving) {
         if (Math.abs(e.clientX - _drag.x) < DRAG_START_PX && Math.abs(e.clientY - _drag.y) < DRAG_START_PX) return;

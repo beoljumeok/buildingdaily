@@ -99,7 +99,7 @@ export function todayChipsHtml(texts) {
  *      이미 채워져 있거나 저장 판단을 기다리는 중이다. 그 옆에 '입력창을 덮어쓰는 버튼'을
  *      두면 오조작이 된다. 메시지 유무로 끊으면 이 두 경우가 한꺼번에 걸러진다.
  * 새로고침하면 todayMsgs가 비므로 칩이 다시 뜬다 — 새 세션의 빈 입력창이라 의도한 동작.
- * off = 몇 번 써 본 사람(today.js examplesOff) — 그때는 아예 안 띄운다(2026-10-07 사용자).
+ * off = 몇 번 써 본 사람(today.js examplesOff) — 그때는 아예 안 띄운다(2026-10-07).
  * 자리는 둘이다: PC = 대화 맨 위 인사 말풍선 안(#todayIntroEx) · 휴대폰 적기 화면 = 입력칸 위 줄(#todaySuggest).
  *   PC 에서 #todaySuggest 는 CSS 가 숨긴다(styles.css 2-30 블록).
  */

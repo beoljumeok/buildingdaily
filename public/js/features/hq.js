@@ -43,7 +43,7 @@ const fresh = s => !!s.summaryUpdatedAt && kstDate(s.summaryUpdatedAt) === state
 const writtenToday = s => s.lastLogDate === state.hqToday || (fresh(s) && s.todayLogLines > 0);
 const judge = s => classifySummary(s.hasSummary === false ? null : s, state.hqToday);
 const logLabel = s => s.hasSummary === false ? '집계 없음' : writtenToday(s) ? '작성됨' : !isLogDay(state.hqToday) ? '작성 대상 아님' : !fresh(s) ? '확인 필요' : '미작성';
-// ↑ 주말 판단이 '확인 필요'보다 먼저다(2026-10-11 사용자 결정). summary 는 소장이 앱을 쓸 때만 갱신돼(summary.js)
+// ↑ 주말 판단이 '확인 필요'보다 먼저다(2026-10-11). summary 는 소장이 앱을 쓸 때만 갱신돼(summary.js)
 //   주말엔 대부분 오래된 집계다 — 순서를 뒤집으면 주말 표가 '확인 필요'로 도배된다. 작성일이 아니면 물을 것도 없다.
 const empty = msg => html`<div class="hqm-empty" role="status">${msg}</div>`;
 const options = (items, selected) => items.map(([value, label]) => html`<option value="${value}" ${html.raw(value === selected ? 'selected' : '')}>${label}</option>`);
@@ -241,7 +241,7 @@ function siteTable() {
         <thead><tr>${sortHeader('현장', 'name')}${sortHeader('오늘 일지', 'log')}${sortHeader('미해결 민원', 'complaints', true)}${sortHeader('대기 결재', 'approvals', true)}${sortHeader('확인 사항 · 집계 기준', 'priority')}</tr></thead><tbody>${rows}</tbody></table></div>`}${pagination}`;
 }
 // 2026-10-08 — 메뉴별 현장 표. 종합 현황(overview)은 그대로 두고, 민원·업무일지·결재 현황은 그 일에 맞는
-//   칸·정렬·거르기·누른 뒤 갈 곳을 따로 갖는다(예전엔 셋 다 같은 비교표에 제목만 달랐다 — 사용자 지적).
+//   칸·정렬·거르기·누른 뒤 갈 곳을 따로 갖는다(예전엔 셋 다 같은 비교표에 제목만 달랐다).
 // ★오늘 갱신되지 않은 집계의 0 은 '없음'이 아니다(집계가 안 돌았을 수 있다) → '확인 필요'로 두고,
 //   정렬도 '있음'과 '확실한 0' 사이에 둔다. 숫자가 있으면(오래돼도) 그 숫자는 보여 준다 — 기준일과 함께.
 const basis = s => s.hasSummary === false ? '집계 없음' : fresh(s) ? '오늘 집계' : s.summaryUpdatedAt ? `${shortDate(kstDate(s.summaryUpdatedAt))} 집계` : '집계 시각 미확인';
