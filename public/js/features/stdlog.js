@@ -257,7 +257,7 @@ export async function onStdLogTabEnter(dateStr) {
         '급배수': '기계설비', '냉난방': '기계설비', '기계': '기계설비',
     };
     for (const k of Object.keys(alias)) if (byFac[k] && !byFac[alias[k]]) byFac[alias[k]] = byFac[k];
-    const supplement = meaning ? meaningInspections(meaning) : lines.length ? STD_FACILITIES.map(facility => ({ facility, status: '확인 필요', note: '자동 판정 전 기록입니다. 저장된 점검값과 업무 기록을 확인해 주세요.' })) : [];
+    const supplement = meaning ? meaningInspections(meaning) : [];
     for (const slot of supplement) {
         const before = byFac[slot.facility];
         if (!before || before.status === '미기재') byFac[slot.facility] = slot; // 저장된 확인 필요는 재조회만으로 확정하지 않는다.

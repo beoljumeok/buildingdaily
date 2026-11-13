@@ -10,7 +10,7 @@ const mutations={
  binding:['recordMeaning.js','saved.content !== content','false'],
  race:['recordMeaning.js',"String(current.data().content || '') !== content",'false'],
  write:['recordMeaning.js','result = await analyzeMeaning(content);','result = { lines: [] };'],
- legacy:['stdlog.js',"meaning && before.status === '정상'", "before.status === '정상'"],
+ legacy:['stdlog.js','const supplement = meaning ? meaningInspections(meaning) : [];',"const supplement = meaning ? meaningInspections(meaning) : [{facility:'소방설비',status:'확인 필요',note:'자동 판정 전'}];"],
 };
 const browser=await chromium.launch({channel:'msedge',headless:true});let app;
 try{
@@ -81,10 +81,10 @@ try{
   delete legacy.stdlogMeaning;
   check(JSON.stringify(legacy)===legacyJson&&calls===beforeRead,'옛 정상 기록 무변경·AI 0회');
   legacy.inspection.splice(1,1);await stdlog.onStdLogTabEnter(day);
-  check(JSON.stringify(statuses())===JSON.stringify(['이상 무','확인 필요','이상 무','이상 무']),'없는 점검값만 자동 판정 전 표시');
+  check(JSON.stringify(statuses())===JSON.stringify(['이상 무','이상 무','이상 무','이상 무']),'판정 없는 옛 기록에 가짜 확인 필요 안내 없음');
   legacy.inspection[0].status='이상';legacy.inspection[0].note='기존 승강기 이상 비고';legacy.inspection[2].status='확인 필요';legacy.inspection[2].note='기존 전기 확인 비고';
   await stdlog.onStdLogTabEnter(day);
-  check(JSON.stringify(statuses())===JSON.stringify(['이상','확인 필요','이상 무','확인 필요']),'옛 이상·확인 필요 상태 보존');
+  check(JSON.stringify(statuses())===JSON.stringify(['이상','이상 무','이상 무','확인 필요']),'실제로 저장된 이상·확인 필요 상태만 보존');
   check(document.getElementById('stdlogInsp').textContent.includes('기존 승강기 이상 비고')&&document.getElementById('stdlogInsp').textContent.includes('기존 전기 확인 비고'),'옛 이상·확인 필요 비고 보존');
   const conflict=JSON.parse(savedJson);legacy.content=conflict.content;legacy.stdlogMeaning={...conflict.stdlogMeaning,date:day};
   legacy.inspection=['승강기','소방설비','기계설비','전기설비'].map(facility=>({facility,status:'정상',note:''}));
