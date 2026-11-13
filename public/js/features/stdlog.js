@@ -261,7 +261,7 @@ export async function onStdLogTabEnter(dateStr) {
     for (const slot of supplement) {
         const before = byFac[slot.facility];
         if (!before || before.status === '미기재') byFac[slot.facility] = slot; // 저장된 확인 필요는 재조회만으로 확정하지 않는다.
-        else if (before.status === '정상' && slot.status !== '정상') byFac[slot.facility] = { ...slot, status: '확인 필요', note: '저장된 분류와 원문 판정이 달라 확인이 필요합니다.' };
+        else if (meaning && before.status === '정상' && slot.status !== '정상') byFac[slot.facility] = { ...slot, status: '확인 필요', note: '저장된 분류와 원문 판정이 달라 확인이 필요합니다.' };
     }
     insp = STD_FACILITIES.flatMap(facility => byFac[facility] ? [{ ...byFac[facility], facility }] : []);
 

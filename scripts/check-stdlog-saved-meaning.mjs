@@ -1,5 +1,5 @@
 // 실제 앱 + 가짜 Firestore/모델. 저장·재조회·인쇄 전체 경로와 오래된 판정 쓰기 방어를 검사한다.
-// node scripts/check-stdlog-saved-meaning.mjs [--mutation read|binding|race|write]
+// node scripts/check-stdlog-saved-meaning.mjs [--mutation read|binding|race|write|legacy]
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
@@ -10,6 +10,7 @@ const mutations={
  binding:['recordMeaning.js','saved.content !== content','false'],
  race:['recordMeaning.js',"String(current.data().content || '') !== content",'false'],
  write:['recordMeaning.js','result = await analyzeMeaning(content);','result = { lines: [] };'],
+ legacy:['stdlog.js',"meaning && before.status === '정상'", "before.status === '정상'"],
 };
 const browser=await chromium.launch({channel:'msedge',headless:true});let app;
 try{
@@ -67,6 +68,30 @@ try{
   check(document.getElementById('stdlogDirectiveAuto').textContent.includes('자동 판정 전'),'옛 미판정을 숨기지 않음');
   check(opened.at(-1).html.includes('예전 수기 지시')&&opened.at(-1).html.includes('예전 업무 둘'),'옛 기록 인쇄');
   check(JSON.stringify(old)===oldJson&&calls===beforeRead,'옛 기록 무변경·AI 0회');out.legacy=true;
+  // 판정이 없는 것과 판정이 다른 것은 다르다. 옛 정상 점검값을 가짜 충돌로 내리지 않는다.
+  const legacy={_id:'legacy-normal',date:day,content:'시설물 점검 결과 이상 없음',inspection:['승강기','소방','급배수','전기'].map(facility=>({facility,status:'정상',note:''}))};
+  rows.splice(rows.indexOf(old),1,legacy);const legacyJson=JSON.stringify(legacy);
+  const statuses=()=>[...document.querySelectorAll('#stdlogInsp .stdlog-tr:not(.stdlog-th) .c-st')].map(el=>el.textContent.trim());
+  for(const stdlogMeaning of [undefined,{version:1,date:day,content:legacy.content,result:null},{...saved.stdlogMeaning,date:day}]){
+   if(stdlogMeaning)legacy.stdlogMeaning=stdlogMeaning;else delete legacy.stdlogMeaning;
+   await stdlog.onStdLogTabEnter(day);stdlog.printStdLog();
+   check(statuses().length===4&&statuses().every(status=>status==='이상 무'),'저장 판정 없는 옛 정상 점검 유지 '+JSON.stringify(statuses()));
+   check(!opened.at(-1).html.includes('저장된 분류와 원문 판정이 달라'),'옛 정상 점검 인쇄에 가짜 충돌 없음');
+  }
+  delete legacy.stdlogMeaning;
+  check(JSON.stringify(legacy)===legacyJson&&calls===beforeRead,'옛 정상 기록 무변경·AI 0회');
+  legacy.inspection.splice(1,1);await stdlog.onStdLogTabEnter(day);
+  check(JSON.stringify(statuses())===JSON.stringify(['이상 무','확인 필요','이상 무','이상 무']),'없는 점검값만 자동 판정 전 표시');
+  legacy.inspection[0].status='이상';legacy.inspection[0].note='기존 승강기 이상 비고';legacy.inspection[2].status='확인 필요';legacy.inspection[2].note='기존 전기 확인 비고';
+  await stdlog.onStdLogTabEnter(day);
+  check(JSON.stringify(statuses())===JSON.stringify(['이상','확인 필요','이상 무','확인 필요']),'옛 이상·확인 필요 상태 보존');
+  check(document.getElementById('stdlogInsp').textContent.includes('기존 승강기 이상 비고')&&document.getElementById('stdlogInsp').textContent.includes('기존 전기 확인 비고'),'옛 이상·확인 필요 비고 보존');
+  const conflict=JSON.parse(savedJson);legacy.content=conflict.content;legacy.stdlogMeaning={...conflict.stdlogMeaning,date:day};
+  legacy.inspection=['승강기','소방설비','기계설비','전기설비'].map(facility=>({facility,status:'정상',note:''}));
+  await stdlog.onStdLogTabEnter(day);stdlog.printStdLog();
+  check(statuses()[2]==='확인 필요'&&document.getElementById('stdlogInsp').textContent.includes('저장된 분류와 원문 판정이 달라'),'실제 저장 판정 불일치 경고 유지');
+  check(opened.at(-1).html.includes('저장된 분류와 원문 판정이 달라')&&calls===beforeRead,'실제 불일치 인쇄 경고·조회 AI 0회');
+  out.legacyNormal=true;
   // 수정 저장: 이전에 자동 연결한 줄을 제거한 뒤 새 내용에 맞춘 판정을 사용한다.
   fail=false;Object.assign(state,{editingLogId:saved._id,logLoadedContent:body,logLoadedDate:T,currentWorkPhotos:[],selectedLogTags:[]});
   const edited='복도등 교체 완료';document.getElementById('logDate').value=T;document.getElementById('logContent').value=edited;
