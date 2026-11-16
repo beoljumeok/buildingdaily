@@ -14,6 +14,8 @@
 //   S3 첨부: 소속 현장·올린 문서·이 현장 폴더 안 파일만 바이트로 준다(주소 아님)
 //   S4 ★대리 열람 방지: 남의 현장 폴더·다른 버킷·외부 주소를 문서에 적어 넣어도 안 열린다(다운로드 시도도 안 한다)
 //   S5 형식: 이미지·PDF 말고(예: text/html)는 415 · 임시저장 문서의 첨부는 404 · 번호가 엉뚱하면 400
+//   S6 일지·민원 사진(2026-11-16): { kind, id } 로 같은 관문을 지난다 · 목록 photoCount 와 번호가 같은 자 ·
+//      남의 현장 폴더 사진·소속 아닌 현장은 막힌다 · ★모르는 종류('constructor' 등)는 400
 import { readFileSync } from 'node:fs';
 
 const SRC = readFileSync(new URL('../functions/hq.js', import.meta.url), 'utf8');
@@ -33,6 +35,8 @@ const MUTS = [
     ['hqFile 소속 확인 빠짐', '    if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId))) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqFile" });',
         '    if (false) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqFile" });', ['S2']],
     ['형식 확인 빠짐', '    if (!/^image\\//.test(type) && type !== "application/pdf") return res.status(415)', '    if (false) return res.status(415)', ['S5']],
+    ['종류를 hasOwn 없이 고름', 'Object.hasOwn(FILE_SOURCES, kind) ? FILE_SOURCES[kind] : null', 'FILE_SOURCES[kind]', ['S6']],
+    ['일지 사진을 엉뚱한 칸에서 읽음', 'urls: d => list(d.workPhotos)', 'urls: d => list(d.photos)', ['S6']],
 ];
 
 // ── 가짜 의존성 ─────────────────────────────────────────
@@ -65,7 +69,13 @@ function world() {
         'apartments/apt-a/approvals/expense/3.html': { type: 'text/html', bytes: Buffer.from('<script>alert(1)</script>') },
         'apartments/apt-b/approvals/expense/secret.jpg': { type: 'image/jpeg', bytes: Buffer.from('SECRET') },
         'apartments/apt-a/approvals/expense/9.jpg': { type: 'image/jpeg', bytes: Buffer.from('DRAFT') },
+        'apartments/apt-a/workLogs/a.jpg': { type: 'image/jpeg', bytes: Buffer.from([0xff, 0xd8, 0xff, 9]) },
+        'apartments/apt-b/workLogs/secret.jpg': { type: 'image/jpeg', bytes: Buffer.from('SECRET') },
+        'apartments/apt-a/complaints/c.png': { type: 'image/png', bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47]) },
     };
+    // 일지 사진 = workLogs.workPhotos(평평한 다운로드 주소 배열) · 민원 사진 = complaints.photos — 운영 저장 모양 그대로
+    const logs = { 'log-1': { date: '2026-11-14', content: '4층 복도 천장 누수 흔적', workPhotos: [dl('apartments/apt-a/workLogs/a.jpg'), dl('apartments/apt-b/workLogs/secret.jpg')] } };
+    const comps = { 'cp-1': { date: '2026-11-12', title: '402호 누수', content: '402호 누수', status: '처리중', photos: [dl('apartments/apt-a/complaints/c.png')] } };
     const downloads = [];
     const owned = { 'org-1': ['apt-a'] };
     const snapOf = (id, d) => ({ id, exists: !!d, data: () => d, get: (k) => (d ? d[k] : undefined) });
@@ -81,6 +91,7 @@ function world() {
             async get() {
                 let rows = [];
                 if (parts[0] === 'apartments' && parts[1] === 'apt-a' && parts[2] === 'approvals') rows = Object.entries(appr);
+                if (parts[0] === 'apartments' && parts[1] === 'apt-a' && parts[2] === 'workLogs') rows = Object.entries(logs);
                 if (this.orderField) rows = rows.filter(([, d]) => d[this.orderField] !== undefined);   // ★실서버: 정렬 필드가 없는 문서는 빠진다
                 if (this.orderField === 'timestamp') rows.sort((a, b) => b[1].timestamp.toMillis() - a[1].timestamp.toMillis());
                 if (this.after) rows = rows.slice(rows.findIndex(([id]) => id === this.after) + 1);
@@ -91,6 +102,8 @@ function world() {
                     async get() {
                         if (parts[0] === 'orgs' && parts[2] === 'buildings') return snapOf(id, (owned[parts[1]] || []).includes(id) ? { name: id } : null);
                         if (parts[0] === 'apartments' && parts[2] === 'approvals') return snapOf(id, parts[1] === 'apt-a' ? appr[id] : null);
+                        if (parts[0] === 'apartments' && parts[2] === 'workLogs') return snapOf(id, parts[1] === 'apt-a' ? logs[id] : null);
+                        if (parts[0] === 'apartments' && parts[2] === 'complaints') return snapOf(id, parts[1] === 'apt-a' ? comps[id] : null);
                         if (parts[0] === 'orgs') return snapOf(id, { name: '본사' });
                         return snapOf(id, null);
                     } };
@@ -185,6 +198,24 @@ async function run(src) {
     ok('S5 이미지·PDF 말고(text/html)는 415', h.code === 415, h.code);
     ok('S5 임시저장 문서의 첨부는 404', dr.code === 404, dr.code);
     ok('S5 번호가 엉뚱하면 400 · 없는 번호면 404', bad.code === 400 && miss.code === 404, [bad.code, miss.code]);
+
+    // S6 — 일지·민원 사진
+    const lr = await call(m.hqSiteData, 'hq', { aptId: 'apt-a', kind: 'logs' });
+    const lc = ((lr.body && lr.body.logs) || []).find((x) => x.id === 'log-1') || {};
+    downloads.length = 0;
+    const l0 = await call(m.hqFile, 'hq', { aptId: 'apt-a', kind: 'logs', id: 'log-1', idx: 0 });
+    const l1 = await call(m.hqFile, 'hq', { aptId: 'apt-a', kind: 'logs', id: 'log-1', idx: 1 });
+    const l2 = await call(m.hqFile, 'hq', { aptId: 'apt-a', kind: 'logs', id: 'log-1', idx: lc.photoCount ?? 2 });
+    const c0 = await call(m.hqFile, 'hq', { aptId: 'apt-a', kind: 'complaints', id: 'cp-1', idx: 0 });
+    const lb = await call(m.hqFile, 'hq', { aptId: 'apt-b', kind: 'logs', id: 'log-1', idx: 0 });
+    const odd = [];
+    for (const k of ['constructor', '__proto__', 'users', 'toString', '']) odd.push((await call(m.hqFile, 'hq', { aptId: 'apt-a', kind: k, id: 'log-1', idx: 0 })).code);
+    ok('S6 일지 사진은 바이트로 · 형식 그대로 · 캐시 금지', l0.code === 200 && Buffer.isBuffer(l0.sent) && l0.sent[3] === 9 && l0.headers['content-type'] === 'image/jpeg' && /no-store/.test(l0.headers['cache-control'] || ''), { code: l0.code, h: l0.headers });
+    ok('S6 민원 사진도 같은 길로 연다', c0.code === 200 && c0.headers['content-type'] === 'image/png', c0.code);
+    ok('S6 목록 photoCount 와 번호가 같은 자(2장 → 2번은 없음)', lc.photoCount === 2 && l2.code === 404, { photoCount: lc.photoCount, last: l2.code });
+    ok('S6 ★일지에 적힌 남의 현장 사진 → 404 · 다운로드 시도 없음', l1.code === 404 && !downloads.includes('apartments/apt-b/workLogs/secret.jpg'), { code: l1.code, downloads });
+    ok('S6 ★소속 아닌 현장의 일지 사진 → 403', lb.code === 403, lb.code);
+    ok("S6 ★모르는 종류('constructor'·'__proto__'·'users'·빈칸)는 400", odd.every((c) => c === 400), odd);
     return checks;
 }
 

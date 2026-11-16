@@ -13,6 +13,7 @@
 //   U4 ★상세창을 닫으면 받은 첨부(blob:)를 모두 풀고, 닫은 뒤 늦게 도착한 첨부는 주소로 만들지 않는다
 //   U5 상세창 본문: 금액 없음 '적지 않음' · 공고문 일시·장소·안건·당부·명의 · 승인 후 수정(날짜·횟수)
 //   U6 데모 화면은 첨부를 받으려 하지 않는다(서버 호출 0)
+//   U7 일지·민원 상세도 사진을 hqFile 로 받는다(2026-11-16) — { kind, id, idx } · '현장에 요청' 안내 대신 사진 · 데모는 안내만
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -24,15 +25,20 @@ const MUTS = [
     ['제목을 이스케이프 없이', 'hq.js', "'업무일지' : r.title ||", "'업무일지' : html.raw(r.title) ||", ['U2']],
     ['닫을 때 첨부 안 풂', 'hq.js', '    drawerFiles.forEach(url => URL.revokeObjectURL(url));', '', ['U4']],
     ['늦게 온 첨부도 주소로 만듦', 'hq.js', 'if (ticket !== drawerTicket) return;' + EOL + '            const url', 'const url', ['U4']],
-    ['상세창을 열어도 첨부를 안 받음', 'hq.js', "    if (view === 'approval') loadDrawerFiles(state.hqCurrent?.aptId, r);", '', ['U3']],
+    ['상세창을 열어도 첨부를 안 받음', 'hq.js', "    if (view === 'approval') loadDrawerFiles(aptId, r.fileCount", "    if (view === 'approval') void (aptId, r.fileCount", ['U3']],
     ['목록에 금액을 안 보임', 'hq.js', 'won(r.body?.amount), r.editedAfterApproval', 'r.editedAfterApproval', ['U1']],
-    ['데모에서도 첨부를 받으려 함', 'hq.js', 'if (!aptId || !r.fileCount || state.hqDemo) return;', 'if (!aptId || !r.fileCount) return;', ['U6']],
+    // 11-16 이전엔 되돌릴 글자가 코드와 달라 이 머테이션이 놓치고 있었다(조건식이 r.fileCount → total 로 바뀐 뒤)
+    ['데모에서도 첨부를 받으려 함', 'hq.js', 'if (!aptId || !total || state.hqDemo) return;', 'if (!aptId || !total) return;', ['U6', 'U7']],
+    ['일지 상세에서 사진을 안 받음', 'hq.js', '    else loadDrawerFiles(aptId, r.photoCount,', '    else void (aptId, r.photoCount,', ['U7']],
+    ['일지 사진을 민원 칸으로 부름', 'hq.js', "view === 'log' ? 'logs' : 'complaints'", "'complaints'", ['U7']],
 ];
 const ONLY = process.env.MUT ? MUTS[Number(process.env.MUT) - 1] || null : null;
 
 const T = '2026-10-07T01:00:00.000Z';
 const DATA = {
-    aptId: 'apt-a', logs: [], complaints: [], paging: {},
+    aptId: 'apt-a', paging: {},
+    logs: [{ id: 'log-1', date: '2026-10-06', content: '4층 복도 천장 누수 흔적 확인', photoCount: 2, inspection: [] }],
+    complaints: [{ id: 'cp-1', date: '2026-10-05', title: '402호 누수', content: '402호 천장 누수', status: '처리중', memo: '', photoCount: 1 }],
     approvals: [
         { id: 'ap-exp', kind: 'expense', title: '[지출품의] 배수펌프 교체<img src=x onerror="window.__xss=1">', date: '2026-10-06', status: '대기', vpStatus: '승인', presStatus: '대기',
           submittedAt: T, editedAfterApproval: false, lastEditedAt: null, editCount: 0, fileCount: 3, hasBody: true,
@@ -52,8 +58,8 @@ const DATA = {
 };
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
-async function openHq(page, demo = false) {
-    await page.evaluate(async ({ data, png, demo, T }) => {
+async function openHq(page, demo = false, tab = 'approval') {
+    await page.evaluate(async ({ data, png, demo, T, tab }) => {
         // 서버 대역 — hqSiteData 는 DATA, hqFile 은 0=PNG · 1=PDF · 2=415. __slow 면 0번을 __release() 때까지 붙잡는다
         window.__calls = []; window.__created = []; window.__revoked = []; window.__slow = false;
         const before = window.fetch;
@@ -83,13 +89,13 @@ async function openHq(page, demo = false) {
         if (demo) {
             store.state.hqDemo = true;
             await hq.onHqEnter();
-            await hq.openHqSite({ dataset: { aptId: 'demo-0', hqtab: 'approval' } });
+            await hq.openHqSite({ dataset: { aptId: 'demo-0', hqtab: tab } });
             return;
         }
         Object.assign(store.state, { hqDemo: false, hqOrg: { id: 'org-1', name: '본사' }, hqToday: '2026-10-07', hqBusy: false, hqError: '',
             hqSites: [{ aptId: 'apt-a', name: '한빛프라자', type: '상가', lastLogDate: '2026-10-07', hasSummary: true, summaryUpdatedAt: T }] });
-        await hq.openHqSite({ dataset: { aptId: 'apt-a', hqtab: 'approval' } });
-    }, { data: DATA, png: PNG, demo, T });
+        await hq.openHqSite({ dataset: { aptId: 'apt-a', hqtab: tab } });
+    }, { data: DATA, png: PNG, demo, T, tab });
 }
 const click = (page, sel) => page.evaluate((s) => { const el = document.querySelector(s); if (el) el.click(); return !!el; }, sel);
 const openRec = (page, id) => click(page, `#hqView .hqm-record-link[data-id="${id}"]`);
@@ -194,6 +200,31 @@ const TESTS = {
         await page.waitForFunction(() => document.querySelector('#hqmDrawer iframe')?.contentDocument?.body?.textContent.includes('지출품의서'));
         const r = await page.evaluate(() => ({ t: (document.getElementById('hqmDrawer') || {}).textContent || '', doc: document.querySelector('#hqmDrawer iframe').contentDocument.body.textContent, calls: window.__calls.filter((c) => c.fn === 'hqFile').length }));
         return [['U6 데모: 첨부는 받지 않고 안내만 · 현행 양식에 금액은 보인다', r.calls === 0 && r.t.includes('예시 화면이라 첨부를 열지 않습니다') && r.doc.includes('지출품의서') && r.doc.includes('￦1,980,000'), r]];
+    },
+    async U7(app) {
+        const { page } = app;
+        const fileCalls = () => page.evaluate(() => window.__calls.filter((c) => c.fn === 'hqFile').map((c) => c.body));
+        await openHq(page, false, 'log');
+        await openRec(page, 'log-1');
+        const done = await until(page, () => document.querySelector('#hqmFile0 img') && document.querySelector('#hqmFile1 a'));
+        const lg = await page.evaluate(() => ({ img: (document.querySelector('#hqmFile0 img') || {}).getAttribute?.('src') || '', t: (document.getElementById('hqmDrawer') || {}).textContent || '' }));
+        const lc = await fileCalls();
+        await closeRec(page);
+        await openHq(page, false, 'complaint');
+        await openRec(page, 'cp-1');
+        const cdone = await until(page, () => document.querySelector('#hqmFile0 img'));
+        const cc = await fileCalls();
+        await closeRec(page);
+        await openHq(page, true, 'log');
+        await openRec(page, 'log-0-2');   // 데모 예시빌딩 — photoFor(0+2+1) 이라 사진 1장
+        await page.waitForTimeout(300);
+        const demo = await page.evaluate(() => ({ t: (document.getElementById('hqmDrawer') || {}).textContent || '', calls: window.__calls.filter((c) => c.fn === 'hqFile').length }));
+        return [
+            ['U7 일지 상세를 열면 사진 2장을 hqFile 로 받는다(kind logs · 그 일지 · 0,1번)', done && lc.length === 2 && lc.every((c) => c.aptId === 'apt-a' && c.kind === 'logs' && c.id === 'log-1' && !('approvalId' in c)) && lc.map((c) => c.idx).join() === '0,1', lc],
+            ["U7 ★사진은 blob: 으로 그린다 · '현장에 요청' 안내는 없다", lg.img.startsWith('blob:') && lg.t.includes('첨부 사진 2장') && !lg.t.includes('현장에 요청'), lg],
+            ['U7 민원 상세는 kind complaints 로 받는다', cdone && cc.length === 1 && cc[0].kind === 'complaints' && cc[0].id === 'cp-1', cc],
+            ['U7 데모: 일지 사진은 받지 않고 안내만', demo.calls === 0 && demo.t.includes('예시 화면이라 사진을 열지 않습니다'), demo],
+        ];
     },
 };
 

@@ -1,7 +1,7 @@
 // HQ reads only through its authenticated API; site-manager screens are untouched.
 import { state } from '../store.js';
 import { html } from '../utils/dom.js';
-import { fetchHqSites, fetchHqSiteData, fetchHqFile } from '../api/hq.js';
+import { fetchHqSites, fetchHqSiteData, fetchHqFile, fetchHqRecordFile } from '../api/hq.js';
 import { DEMO_ORG, demoSites, demoSiteData, todayISO as demoToday } from './hq-demo.js';
 import { classifySummary, isLogDay, STALE_COMPLAINT_DAYS } from './hqJudge.js';
 import { approvalStatus } from './approvalStatus.js';
@@ -59,31 +59,33 @@ function closeDrawerFiles() {
     drawerFiles.forEach(url => URL.revokeObjectURL(url));
     drawerFiles = [];
 }
-function attachSection(r) {
-    if (!r.fileCount) return '';
-    return html`<section class="hqm-files-sec"><h3>첨부 ${r.fileCount}건</h3>${state.hqDemo ? html`<p class="hqm-muted">예시 화면이라 첨부를 열지 않습니다.</p>`
-        : html`<div class="hqm-files">${Array.from({ length: r.fileCount }, (_, i) => html`<div class="hqm-file" id="hqmFile${i}"><p class="hqm-muted">첨부 ${i + 1} 불러오는 중…</p></div>`)}</div>`}
-        <p class="hqm-muted">첨부는 본사 화면 안에서만 열립니다.</p></section>`;
+// 결재 첨부와 일지·민원 사진이 같은 칸·같은 길(hqFile 바이트)을 쓴다 — 칸 번호(hqmFile{i}) = hqFile idx
+const hasFinal = w => (w.charCodeAt(w.length - 1) - 0xac00) % 28 > 0;   // 받침 — '사진을' / '첨부를'
+function attachSection(count, noun = '첨부', title = `첨부 ${count}건`) {
+    if (!count) return '';
+    const [obj, top] = hasFinal(noun) ? ['을', '은'] : ['를', '는'];
+    return html`<section class="hqm-files-sec"><h3>${title}</h3>${state.hqDemo ? html`<p class="hqm-muted">예시 화면이라 ${noun}${obj} 열지 않습니다.</p>`
+        : html`<div class="hqm-files">${Array.from({ length: count }, (_, i) => html`<div class="hqm-file" id="hqmFile${i}"><p class="hqm-muted">${noun} ${i + 1} 불러오는 중…</p></div>`)}</div>`}
+        <p class="hqm-muted">${noun}${top} 본사 화면 안에서만 열립니다.</p></section>`;
 }
 // 한 장씩 받는다. ★받는 사이 창을 닫았거나 다른 문서를 열었으면 받은 것을 주소로 만들지 않고 버린다.
-async function loadDrawerFiles(aptId, r) {
-    // 본문 사진(공문 본문 블록)은 첨부 뒤 번호(fileIdx)로 같은 길을 탄다 — 첨부 건수(fileCount)에는 안 들어간다
-    const total = r.fileCount + (r.body?.blocks || []).filter(b => b.type === 'image').length;
+// fetchOne(i) = 그 번호의 Blob
+async function loadDrawerFiles(aptId, total, fetchOne, noun = '첨부') {
     if (!aptId || !total || state.hqDemo) return;
     const ticket = drawerTicket;
     for (let i = 0; i < total; i++) {
         let cell;
         try {
-            const blob = await fetchHqFile(aptId, r.id, i);
+            const blob = await fetchOne(i);
             if (ticket !== drawerTicket) return;
             const url = URL.createObjectURL(blob);
             drawerFiles.push(url);
             cell = blob.type === 'application/pdf'
-                ? html`<a class="hqm-file-pdf" href="${url}" target="_blank" rel="noopener">PDF 첨부 ${i + 1} 새 창에서 열기</a>`
-                : html`<img src="${url}" alt="결재 첨부 ${i + 1}">`;
+                ? html`<a class="hqm-file-pdf" href="${url}" target="_blank" rel="noopener">PDF ${noun} ${i + 1} 새 창에서 열기</a>`
+                : html`<img src="${url}" alt="${noun} ${i + 1}">`;
         } catch (e) {
             if (ticket !== drawerTicket) return;
-            cell = html`<p class="hqm-muted">첨부 ${i + 1}을(를) 열지 못했습니다. ${e.message || ''}</p>`;
+            cell = html`<p class="hqm-muted">${noun} ${i + 1}을(를) 열지 못했습니다. ${e.message || ''}</p>`;
         }
         const slot = document.getElementById('hqmFile' + i);
         if (slot) slot.innerHTML = cell;
@@ -468,10 +470,10 @@ export function openHqRecord(el) {
     if (!r) return;
     const dialog = document.getElementById('hqmDrawer'), opener = el;
     closeDrawerFiles();
-    const detail = view === 'approval' ? html`<section><h3>현재 결재 상태</h3><dl><dt>부회장</dt><dd>${r.vpStatus}</dd><dt>회장</dt><dd>${r.presStatus}</dd></dl>${editedNote(r)}</section>${approvalBody(r)}${attachSection(r)}` : html`
+    const detail = view === 'approval' ? html`<section><h3>현재 결재 상태</h3><dl><dt>부회장</dt><dd>${r.vpStatus}</dd><dt>회장</dt><dd>${r.presStatus}</dd></dl>${editedNote(r)}</section>${approvalBody(r)}${attachSection(r.fileCount)}` : html`
         <section><h3>${view === 'log' ? '일지 원문' : '접수 내용'}</h3><div class="hqm-raw">${r.content || '본문 미기재'}</div></section>
         ${r.inspection?.length ? html`<section><h3>시설물 점검</h3><dl>${r.inspection.map(i => html`<dt>${i.facility}</dt><dd>${i.status}${i.note ? ' · ' + i.note : ''}</dd>`)}</dl></section>` : ''}
-        ${r.memo ? html`<section><h3>처리 메모</h3><div class="hqm-raw">${r.memo}</div></section>` : ''}${r.photoCount ? html`<p class="hqm-muted">첨부 사진 ${r.photoCount}장 · 원본은 현장에 요청해 주세요.</p>` : ''}`;
+        ${r.memo ? html`<section><h3>처리 메모</h3><div class="hqm-raw">${r.memo}</div></section>` : ''}${attachSection(r.photoCount, '사진', `첨부 사진 ${r.photoCount}장`)}`;
     dialog.innerHTML = html`<div class="hqm-drawer-shell"><header><div><span>${currentSite()?.name} · ${LABELS[view]}</span><h2 id="hqmDrawerTitle">${view === 'log' ? shortDate(r.date) + ' 업무일지' : r.title || '민원 내용'}</h2></div><button type="button" class="hqm-icon-btn" aria-label="상세 닫기" title="상세 닫기" data-action="closeHqRecord">${icon('close')}</button></header>
         <div class="hqm-drawer-body"><dl><dt>${view === 'complaint' ? '접수일' : '작성일'}</dt><dd>${shortDate(r.date)}</dd>${view !== 'log' ? html`<dt>상태</dt><dd>${recordStatus(r)}</dd>` : ''}${r.submittedAt ? html`<dt>최근 상신</dt><dd>${shortDate(kstDate(r.submittedAt))}</dd>` : ''}</dl>${detail}</div></div>`;
     dialog.addEventListener('close', () => { closeDrawerFiles(); if (opener.isConnected) opener.focus(); if (renderPending) renderHq(); }, { once: true });
@@ -505,7 +507,10 @@ export function openHqRecord(el) {
         dialog.addEventListener('close', () => observer.disconnect(), { once: true });
         fit();
     }
-    if (view === 'approval') loadDrawerFiles(state.hqCurrent?.aptId, r);
+    const aptId = state.hqCurrent?.aptId;
+    // 본문 사진(공문 본문 블록)은 첨부 뒤 번호(fileIdx)로 같은 길을 탄다 — 첨부 건수(fileCount)에는 안 들어간다
+    if (view === 'approval') loadDrawerFiles(aptId, r.fileCount + (r.body?.blocks || []).filter(b => b.type === 'image').length, i => fetchHqFile(aptId, r.id, i));
+    else loadDrawerFiles(aptId, r.photoCount, i => fetchHqRecordFile(aptId, view === 'log' ? 'logs' : 'complaints', r.id, i), '사진');
 }
 // 닫기 버튼은 첨부를 **바로** 푼다 — dialog 의 close 이벤트는 한 박자 늦게 와서, 그 사이 도착한 첨부가 주소로 만들어질 수 있다(Escape 는 close 이벤트가 받는다)
 export function closeHqRecord() { closeDrawerFiles(); document.getElementById('hqmDrawer')?.close(); }

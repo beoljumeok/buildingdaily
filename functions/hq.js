@@ -308,8 +308,14 @@ function storagePathOf(url, bucketName, aptId) {
   return path;
 }
 
-// ── 3) 결재 첨부 한 장 (읽기 전용) — 2-30 ──────────────
-// 주소 대신 바이트를 돌려준다(원칙 5). 같은 관문(verifyHq + 소속 확인)을 매번 지난다.
+// ── 3) 첨부·사진 한 장 (읽기 전용) — 결재 2-30 · 일지·민원 사진 2026-11-16 ──────────────
+// 주소 대신 바이트를 돌려준다(원칙 5). 같은 관문(verifyHq + 소속 확인 + 현장 폴더 확인)을 매번 지난다.
+// 번호(idx)는 아래 배열의 순서 — 목록 DTO 의 fileCount(결재)·photoCount(일지·민원)와 같은 자다.
+const FILE_SOURCES = {
+  approvals: { collection: "approvals", urls: d => [...attachList(d), ...bodyImages(d.rawData || {})] },
+  logs: { collection: "workLogs", urls: d => list(d.workPhotos) },
+  complaints: { collection: "complaints", urls: d => list(d.photos) },
+};
 // ★invoker 를 직접 적는다(운영 가이드 §3.6 — 새 함수는 전역 상속을 믿지 않는다).
 exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
@@ -321,10 +327,14 @@ exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256
 
   const body = req.body || {};
   const aptId = String(body.aptId || "");
-  const approvalId = String(body.approvalId || "");
+  // 옛 요청 모양 { approvalId } 는 결재 첨부로 읽는다 — 운영 본사 화면이 아직 이 모양으로 부른다
+  const kind = body.approvalId !== undefined ? "approvals" : String(body.kind || "");
+  const recordId = String(body.approvalId ?? body.id ?? "");
+  // ★hasOwn — 'constructor' 같은 이름으로 Object 의 것을 집어 오지 않게
+  const source = Object.hasOwn(FILE_SOURCES, kind) ? FILE_SOURCES[kind] : null;
   const idx = Number(body.idx);
   // 첨부 + 본문 사진(최대 30) — 번호 상한을 그만큼 넓혔다
-  if (!ID_RE.test(aptId) || !ID_RE.test(approvalId) || !Number.isInteger(idx) || idx < 0 || idx > 99) {
+  if (!source || !ID_RE.test(aptId) || !ID_RE.test(recordId) || !Number.isInteger(idx) || idx < 0 || idx > 99) {
     return res.status(400).json({ error: "요청이 올바르지 않습니다." });
   }
   const NOT_FOUND = "첨부를 찾을 수 없습니다.";
@@ -335,15 +345,15 @@ exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256
       logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqFile" });
       return res.status(403).json({ error: "열람 권한이 없는 현장입니다." });
     }
-    const snap = await db.collection("apartments").doc(aptId).collection("approvals").doc(approvalId).get();
-    if (!snap.exists || snap.get("status") === "임시저장") return res.status(404).json({ error: NOT_FOUND });
-    const url = [...attachList(snap.data()), ...bodyImages(snap.data().rawData || {})][idx];
+    const snap = await db.collection("apartments").doc(aptId).collection(source.collection).doc(recordId).get();
+    if (!snap.exists || (kind === "approvals" && snap.get("status") === "임시저장")) return res.status(404).json({ error: NOT_FOUND });
+    const url = source.urls(snap.data())[idx];
     if (!url) return res.status(404).json({ error: NOT_FOUND });
 
     const bucket = getStorage().bucket();
     const path = storagePathOf(url, bucket.name, aptId);
     if (!path) {
-      logger.warn("hq_file_foreign", { uid: me.uid, aptId, approvalId, idx });
+      logger.warn("hq_file_foreign", { uid: me.uid, aptId, kind, recordId, idx });
       return res.status(404).json({ error: NOT_FOUND });
     }
     const file = bucket.file(path);
@@ -353,7 +363,7 @@ exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256
     if (Number(meta.size) > MAX_FILE_BYTES) return res.status(413).json({ error: "파일이 너무 큽니다." });
     const [buf] = await file.download();
 
-    logger.info("hq_file", { uid: me.uid, orgId: me.orgId, aptId, approvalId, idx, bytes: buf.length });
+    logger.info("hq_file", { uid: me.uid, orgId: me.orgId, aptId, kind, recordId, idx, bytes: buf.length });
     res.set("Content-Type", type);
     res.set("Cache-Control", "private, no-store");
     res.set("X-Content-Type-Options", "nosniff");

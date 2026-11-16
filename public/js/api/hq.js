@@ -51,3 +51,5 @@ export const fetchHqSites = () => callHq('hqSites');
 export const fetchHqSiteData = (aptId, options = {}) => callHq('hqSiteData', { aptId, ...options });
 // 결재 첨부 한 장 — Blob. 화면은 URL.createObjectURL 로 그리고 상세창을 닫을 때 revoke 한다.
 export const fetchHqFile = (aptId, approvalId, idx) => callHq('hqFile', { aptId, approvalId, idx }, { blob: true });
+// 일지·민원 사진 한 장 — kind = 'logs' | 'complaints' · 번호는 목록 photoCount 와 같은 자 (2026-11-16)
+export const fetchHqRecordFile = (aptId, kind, id, idx) => callHq('hqFile', { aptId, kind, id, idx }, { blob: true });
