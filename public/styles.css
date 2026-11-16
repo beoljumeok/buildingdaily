@@ -3577,11 +3577,24 @@ textarea { resize: vertical; line-height: 1.6; }
 
     /* 탭바에 가리지 않게 본문 들어올림 + 상단바가 화면 최상단에 붙도록 상단 패딩 0.
        떠 있는 바 + 아래 여백 + 숨 쉴 틈 */
-    .main-content { padding: 0 14px calc(var(--mtab-space) + 14px); }
+    /* 아래 여백 = 탭바 + '맨 위로' 버튼(10px 띄움 + 44px) 자리 — 14px 이었을 때 버튼이 목록 끝 줄 버튼을 덮었다(11-16 점검).
+       scroll-padding = 포커스·scrollIntoView 가 상단바(sticky)·탭바(fixed) 밑으로 대상을 넣지 않게(11-16 점검 — 일지 칸 윗부분이 상단바 밑) */
+    .main-content {
+        padding: 0 14px calc(var(--mtab-space) + 64px);
+        scroll-padding: calc(var(--mtab-top) + 8px) 0 calc(var(--mtab-space) + 8px);
+    }
     /* tab-pane 자체 좌우 32px 패딩 제거 — main-content 14px만 단일 여백으로 (좌우 46px→14px)
        #mainDashboard 접두 = #tab2.active 같은 ID 규칙(특이도 1-1-0)을 이기기 위함 */
     #mainDashboard .tab-pane.active { padding: 12px 0 24px; }
     #scrollTopBtn { bottom: calc(var(--mtab-space) + 10px); }
+
+    /* 보수 이력 서랍(index.html #tabMaint .maint-drawer, z-index 101)이 열리면 탭바(z-index 950)를 숨긴다 —
+       탭바가 서랍 맨 아래 '다음 단계'·'저장' 줄을 덮어 누를 수 없었다(2-21 별건 · 11-16 점검). '오늘 적기' 전체 화면과 같은 방식.
+       #tabMaint.active 로 묶어 다른 화면에선 탭바가 사라지지 않게 한다. */
+    body:has(#tabMaint.active .maint-drawer.active) .m-tabbar { display: none; }
+    /* 서랍 폭 상한을 % 로 — 인라인의 calc(100vw - 24px) 는 글자 확대 zoom 만큼 커져 서랍 왼쪽이 잘렸다
+       (크게 21.6px · 아주 크게 63.7px). % 는 배율을 타지 않는다. #mainDashboard 접두 = index.html 인라인 <style>(1-1-0)을 이기려고 */
+    #mainDashboard #tabMaint .maint-drawer { max-width: calc(100% - 24px); }
 
     /* 탭바의 "전체"가 햄버거를 대체 → 플로팅 햄버거 숨김 */
     .hamburger-btn { display: none; }
@@ -3737,7 +3750,9 @@ html[data-fontsize="xlarge"] .dsp-panel { --dsp-fs: 19px; }
 @media (max-width: 640px) {
     /* FAB는 하단 탭바(56px+홈바) 위로 */
     .dsp-fab { right: 16px; bottom: calc(var(--mtab-space) + 10px); }
-    button#scrollTopBtn { bottom: calc(var(--mtab-space) + 78px); } /* FAB(56) 위 */
+    /* 예전엔 '+78px(FAB 위)'였다 — 그 FAB(.dsp-fab)는 분쟁 도우미가 화면이 되면서 없어졌고, 버튼만 목록 끝 줄 위에 떠 있었다(11-16).
+       위의 button#scrollTopBtn { bottom: 92px } 를 이기려고 같은 선택자로 둔다 */
+    button#scrollTopBtn { bottom: calc(var(--mtab-space) + 10px); }
     /* 패널은 풀스크린 (탭바까지 덮음 — 닫기는 우상단 X) */
     .dsp-panel { inset: 0; width: 100%; height: 100%; border-radius: 0; border: none; }
 }
@@ -4351,6 +4366,17 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .doc-form input:focus, .doc-form textarea:focus { border-color: var(--primary); }
 .doc-form textarea { line-height: 1.6; resize: vertical; }
 .df-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* 회의록 작성 '회의 일자·시간·장소' 줄 (index.html — 예전엔 인라인 1fr×3) */
+.df-grid2.meet-when-row { grid-template-columns: 1fr 1fr 1fr; }
+@media (max-width: 640px) {
+    /* 세 칸이면 날짜·시간 칸의 최소 폭에 밀려 장소 칸이 26px 로 찌그러지거나(보통) 화면 밖으로 나갔다(크게부터 · 11-16 점검)
+       → 일자·시간 두 칸 + 장소 한 줄 */
+    .df-grid2.meet-when-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .df-grid2.meet-when-row > * { min-width: 0; }   /* 1fr 만이면 '아주 크게'에서 시간 칸 최소 폭이 두 칸도 넘쳤다 */
+    .df-grid2.meet-when-row > :last-child { grid-column: 1 / -1; }
+    /* '아주 크게'는 두 칸이어도 시간 글자가 시계 아이콘에 잘린다('06:0') → 한 줄에 하나씩 */
+    html[data-fontsize="xlarge"] .df-grid2.meet-when-row { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* 19: 공문 폼 접이식 — 처음 보이는 건 제목·사유 둘뿐. 상세와 문서정보는 필요할 때 편다.
    <details>는 접혀도 DOM에 남아, 저장·미리보기 코드는 열림 여부를 몰라도 된다.
@@ -5541,6 +5567,15 @@ input.lp-user-input {
 .mr-row { display: grid; grid-template-columns: 1fr auto; gap: 16px; padding: 16px; border-bottom: 1px solid var(--ds-divider); }
 .mr-row-ttl { font-size: 15px; font-weight: 600; color: var(--ds-text); line-height: 1.4; }
 .mr-meta { font-size: 12px; color: var(--ds-text-muted); margin-top: 4px; }
+/* 월별 보고서 숫자 카드 줄 (index.html #monthlyReportSummary — 예전엔 인라인 repeat(5)).
+   ★화면용이다. 인쇄본은 monthlyReport.js 가 새 창에 따로 그린다(.summary) — 여기를 바꿔도 인쇄는 그대로 */
+#monthlyReportSummary { grid-template-columns: repeat(5, 1fr); }
+@media (max-width: 640px) {
+    /* 다섯 칸이면 칸 폭이 55px 라 제목이 한 자씩 세로로, '340,000원'이 '34/0,0/00/원'으로 쌓였다(11-16 점검)
+       → 두 칸, 다섯째는 한 줄 */
+    #monthlyReportSummary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #monthlyReportSummary > :last-child { grid-column: 1 / -1; }
+}
 .mr-row-note { font-size: 13px; color: var(--ds-text-sub); margin-top: 6px; line-height: 1.5; white-space: pre-wrap; }
 .mr-thumbs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 260px; }
 .mr-thumbs-none { font-size: 12px; color: var(--ds-text-muted); align-self: center; }
