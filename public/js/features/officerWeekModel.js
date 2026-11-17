@@ -31,9 +31,13 @@ export function buildWeek({ today, role, approvals = [], complaints = [], maint 
     const inWeek = (d) => isDate(d) && d >= start && d <= end;
     const comps = complaints.filter(Boolean);
 
+    // 종류 판정은 결재함(approvals.js loadApprovals)과 같은 기준
+    const kindOf = (a) => (a.rawData && a.rawData.expTitle) || a.type === 'expense' ? '지출'
+        : a.type === 'notice' || (a.rawData && a.rawData.type === 'notice') ? '공고' : '기안';
     const ask = approvals
         .filter((a) => a && a.status !== '임시저장' && approvalStatus(a, role).myTurn)
-        .map((a) => ({ id: a.id, title: cut(a.title, '(제목 없음)'), date: a.date || '' }));
+        .map((a) => ({ id: a.id, title: cut(a.title, '(제목 없음)'), date: isDate(a.date) ? a.date : '',
+                       kind: kindOf(a), days: isDate(a.date) ? daysBetween(a.date, today) : null }));
 
     const issues = [
         ...comps.filter((c) => inWeek(c.date))
@@ -70,8 +74,29 @@ export function buildWeek({ today, role, approvals = [], complaints = [], maint 
     }
     const weekComps = comps.filter((c) => inWeek(c.date));
 
+    // 주간 스트립 — 요일 칸 7개. done(쓴 날) · miss(지난 평일 미작성) · today · off(주말) · future
+    const days = Array.from({ length: 7 }, (_, i) => {
+        const date = fmt(toUtc(start) + i * DAY);
+        const state = written.has(date) ? 'done' : date > today ? 'future' : date === today ? 'today'
+            : i >= 5 ? 'off' : 'miss';
+        return { date, dow: '월화수목금토일'[i], state };
+    });
+
+    // 법정 점검 타일 — 30일 안쪽 제한 없이, 지난 것(음수) 먼저 그다음 가까운 순
+    const legalNext = legal.filter((s) => s && s.completed !== true && isDate(s.date))
+        .map((s) => ({ title: cut(s.name, '법정 점검'), dday: daysBetween(today, s.date) }))
+        .sort((a, b) => a.dday - b.dday)[0] || null;
+
     return {
-        start, end, ask, issues, carry, upcoming,
+        start, end, ask, issues, carry, upcoming, days,
+        kpi: {
+            pending: ask.length,
+            oldest: ask.reduce((m, a) => (a.days != null && a.days > m ? a.days : m), 0),
+            received: weekComps.length,
+            resolved: weekComps.filter((c) => c.status === '완료').length,
+            open: comps.filter((c) => c.status !== '완료' && !(isDate(c.date) && c.date > end)).length,
+            legalNext,
+        },
         routine: {
             writtenDays: [...written].filter(inWeek).length,
             missingDays,

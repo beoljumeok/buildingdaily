@@ -23,7 +23,7 @@ async function main() {
 
     const TODAY = '2026-11-19';   // 목요일
     const approvals = [
-        { id: 'a1', title: '옥상 방수 지출품의', date: '2026-11-18', vpStatus: '승인', presStatus: '대기' },
+        { id: 'a1', title: '옥상 방수 지출품의', date: '2026-11-18', vpStatus: '승인', presStatus: '대기', rawData: { expTitle: '옥상 방수' } },
         { id: 'a2', title: '임시', status: '임시저장', vpStatus: '대기', presStatus: '대기' },
         { id: 'a3', title: '끝난 결재', vpStatus: '승인', presStatus: '승인' },
         { id: 'a4', title: '반려된 결재', vpStatus: '반려', presStatus: '대기' },
@@ -96,18 +96,30 @@ async function main() {
         // ⑥ 평소 업무 — 내용 빈 일지는 쓴 날이 아니다. 오늘·지난주는 '기록 없는 날'에서 빠진다
         assert.deepStrictEqual(w.routine, { writtenDays: 2, missingDays: ['2026-11-17', '2026-11-18'], received: 3, resolved: 1 },
             `${role}: 평소 업무`);
+
+        // ⑦ 주간 스트립 — 내용 빈 일지(17일)는 '미작성', 오늘 쓴 날은 '작성', 앞날은 future
+        assert.deepStrictEqual(w.days.map((d) => d.state), ['done', 'miss', 'miss', 'done', 'future', 'future', 'future'], `${role}: 주간 스트립`);
+        // ⑧ 타일 — 진행 중 민원은 상태 없는·날짜 빈·깨진 것을 다 세고 미래 날짜는 뺀다. 법정 점검은 지난 것이 먼저
+        assert.strictEqual(w.kpi.open, 6, `${role}: 진행 중 민원 수`);
+        assert.strictEqual(w.kpi.pending, w.ask.length, '결재 대기 타일 = 목록 수');
+        assert.deepStrictEqual(w.kpi.legalNext, { title: '놓친 점검', dday: -100 }, '법정 점검 타일');
     }
+    // ⑨ 결재 종류·경과일 — 종류 판정은 결재함과 같은 기준(rawData.expTitle → 지출)
+    const pres = buildWeek({ today: TODAY, role: 'president', approvals });
+    assert.deepStrictEqual(pres.ask.map((a) => [a.id, a.kind, a.days]), [['a1', '지출', 1], ['a5', '기안', null]], '결재 종류·경과일');
+    assert.strictEqual(pres.kpi.oldest, 1, '최장 경과일(날짜 없는 건 제외)');
 
     // ⑦ 토·일은 '기록 없는 날'로 세지 않는다(일요일에 보면 월~금만)
     const sun = buildWeek({ today: '2026-11-22', role: 'vp' });
     assert.deepStrictEqual(sun.routine.missingDays, ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20'], '주말 제외');
+    assert.deepStrictEqual(sun.days.map((d) => d.state), ['miss', 'miss', 'miss', 'miss', 'miss', 'off', 'today'], '일요일 스트립');
     // ⑧ 월요일 아침엔 아직 지난 날이 없다
     assert.deepStrictEqual(buildWeek({ today: '2026-11-16', role: 'vp' }).routine.missingDays, [], '월요일');
     // ⑨ 아무 데이터도 없을 때 깨지지 않는다
     const empty = buildWeek({ today: TODAY, role: 'president' });
     assert.deepStrictEqual([empty.ask, empty.issues, empty.carry, empty.upcoming].map((a) => a.length), [0, 0, 0, 0], '빈 데이터');
 
-    console.log('PASS check-officer-week — 9묶음 (주 경계 · 확인 부탁=결재함 · 특이사항 · 이어지는 일 · 일정 · 평소 업무 · 주말 · 월요일 · 빈 데이터)');
+    console.log('PASS check-officer-week — 12묶음 (주 경계 · 결재 대기=결재함 · 민원·보수 · 진행 중 · 일정 · 평소 업무 · 주간 스트립 · 타일 · 결재 종류 · 주말 · 월요일 · 빈 데이터)');
 }
 
 main().catch((e) => { console.error('FAIL', e.message); process.exitCode = 1; });
