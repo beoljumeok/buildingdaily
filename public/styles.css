@@ -3561,7 +3561,8 @@ textarea { resize: vertical; line-height: 1.6; }
     body:has(#tab7.tab-pane.active)       .m-tabbar [data-tab="tab6"],
     body:has(#tab8.tab-pane.active)       .m-tabbar [data-tab="tab6"],
     body:has(#tabNotice.tab-pane.active)  .m-tabbar [data-tab="tab6"],
-    body:has(#tabMonthly.tab-pane.active) .m-tabbar [data-tab="tab6"] {
+    body:has(#tabMonthly.tab-pane.active) .m-tabbar [data-tab="tab6"],
+    body:has(#tabWeek.tab-pane.active)    .m-tabbar [data-tab="tabWeek"] {
         /* 시안 5a — 지금 화면은 진한 글자·굵게. 바탕색 알약은 뺐다(토스·카톡의 탭바 문법) */
         color: var(--text-main);
         font-weight: 800;

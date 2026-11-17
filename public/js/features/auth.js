@@ -13,6 +13,7 @@ import { fetchWithTimeout, withTimeout } from '../utils/date.js';
 import { renderTagSelector, renderLogTagFilter } from './tags.js';
 import { clearAllDrafts } from './drafts.js';
 import { onHqEnter } from './hq.js';
+import { onWeekTabEnter } from './officerWeek.js';
 import * as usage from '../usage.js';
 
 // 로그인 화면 — 프로필 카드 선택 (한빛 카드 + 데모 카드 공용)
@@ -603,7 +604,11 @@ async function enterApp(user) {
             // 접근 경로: 결재함(사이드바) + 그 안 탭바의 '회의록'(2-30 전엔 '회의록 조회')
             const fold = document.getElementById('navFold');
             if (fold) fold.style.display = 'none';
-            changeTab('tab6', document.getElementById('navApproval'));
+            // 관리단 첫 화면 = '이번 주'(2026-11-18 · 1단계). 결재함은 사이드바·하단 탭에 그대로 있다.
+            // 되돌리기 = 아래 세 줄을 예전 한 줄 changeTab('tab6', document.getElementById('navApproval')) 로.
+            document.querySelectorAll('.officer-only').forEach(t => t.style.display = '');
+            changeTab('tabWeek');
+            onWeekTabEnter();   // auth 는 dom.changeTab 을 직접 불러 main.js 탭 진입 훅을 안 거친다(§4.14)
         }
         
         // 데이터 병렬 로드 (백그라운드)

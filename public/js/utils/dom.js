@@ -74,7 +74,8 @@ const TAB_LABELS = {
     tabDash: '현황판', tab1: '캘린더', tab2: '업무 기록', tab9: '업무 기록',
     tab3: '기록 모아보기', tabSafety: '법정 점검', tabMaint: '보수 이력',
     tab4: '기안', tab8: '지출품의', tab5: '회의록 작성', tabNotice: '공고문',
-    tab6: '결재함', tab7: '회의록', tabMonthly: '월별 보고서'
+    tab6: '결재함', tab7: '회의록', tabMonthly: '월별 보고서',
+    tabWeek: '이번 주'
 };
 
 function changeTab(tabId, el) {

@@ -32,6 +32,7 @@ import * as rec from './features/record.js';
 import * as dispute from './features/dispute.js';
 import * as today from './features/today.js';
 import * as stdlog from './features/stdlog.js';
+import * as officerWeek from './features/officerWeek.js';
 import * as hq from './features/hq.js';
 import * as workflow from './features/workflow.js';
 import { blockEdit, initDocumentBlocks } from './features/documentBlocks.js';
@@ -374,6 +375,8 @@ function changeTabAction(el) {
         habit.onPlanTabEnter();
         workflow.loadInspectionProfile();   // 설비 정보로 점검 일정 만들기(접힌 서랍)
     }
+    // 관리단 '이번 주' — 들어올 때마다 다시 읽는다(실시간 구독 아님 · officerWeek.js)
+    if (tabId === 'tabWeek') officerWeek.onWeekTabEnter();
     // 표준 관리일지(6b) 진입 시 그날 데이터로 채움
     if (tabId === 'tabStdLog') {
         stdlog.onStdLogTabEnter();
