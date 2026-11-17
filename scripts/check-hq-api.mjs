@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { createRequire } from 'node:module';
 
 const ts = day => ({ toDate: () => new Date(`2026-10-${String(day).padStart(2, '0')}T01:00:00Z`) });
 const records = {
@@ -65,6 +66,8 @@ const ctx = { exports, console, require: name => {
         if (token === 'expired') throw new Error('expired');
         return { uid: token, role: token, orgId: token === 'hq' || token === 'staff' ? 'org-a' : undefined };
     } }) };
+    // 주간 취합 계산(2026-11-17) — 파이어베이스 의존 없는 순수 모듈이라 진짜를 넘긴다. 판정은 check-weekly · check-hq-approvals S7
+    if (name === './weekly') return createRequire(import.meta.url)('../functions/weekly.js');
     throw new Error('Unexpected import: ' + name);
 } };
 let source = readFileSync(new URL('../functions/hq.js', import.meta.url), 'utf8');

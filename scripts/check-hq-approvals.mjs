@@ -16,6 +16,9 @@
 //   S5 형식: 이미지·PDF 말고(예: text/html)는 415 · 임시저장 문서의 첨부는 404 · 번호가 엉뚱하면 400
 //   S6 일지·민원 사진(2026-11-16): { kind, id } 로 같은 관문을 지난다 · 목록 photoCount 와 번호가 같은 자 ·
 //      남의 현장 폴더 사진·소속 아닌 현장은 막힌다 · ★모르는 종류('constructor' 등)는 400
+//   S7 주간 취합 hqWeekly(2026-11-17): 소속·월요일 확인 · ★일지·민원을 '주 + 앞 21일' 날짜 범위로만 읽는다
+//      (가짜도 where 를 실제로 거른다 — 결과는 주로 다시 걸러져서 범위가 틀려도 결과만 봐선 안 보인다 §8-4)
+//      · 반복은 앞 주 기록까지 본다 · 주소는 안 나간다
 import { readFileSync } from 'node:fs';
 
 const SRC = readFileSync(new URL('../functions/hq.js', import.meta.url), 'utf8');
@@ -43,6 +46,10 @@ const MUTS = [
     ['사진 배열을 걸러 번호가 밀림', 'urls: d => list(d.workPhotos)', 'urls: d => list(d.workPhotos).filter(u => String(u).includes("apt-a"))', ['S6']],
     ['민원 목록 photoCount 를 0 으로', 'photoCount: list(d.get("photos")).length', 'photoCount: 0', ['S6']],
     ['민원 projection 에서 photos 를 뺌', '"status", "memo", "photos"]', '"status", "memo"]', ['S6']],
+    ['hqWeekly 소속 확인 빠짐', '    if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId))) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqWeekly" });',
+        '    if (false) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqWeekly" });', ['S7']],
+    ['앞 3주를 안 읽음', 'const from = day(-WEEKLY_LOOKBACK_DAYS), to = day(6);', 'const from = day(0), to = day(6);', ['S7']],
+    ['월요일 확인 빠짐', '|| new Date(t).getUTCDay() !== 1) {', ') {', ['S7']],
 ];
 
 // ── 가짜 의존성 ─────────────────────────────────────────
@@ -83,9 +90,13 @@ function world() {
     };
     // 일지 사진 = workLogs.workPhotos(평평한 다운로드 주소 배열) · 민원 사진 = complaints.photos — 운영 저장 모양 그대로
     // ★남의 것을 **앞**에 둔다 — hqFile 이 배열을 걸러 번호가 밀리면 1번이 우리 사진이 아니게 된다(목록 photoCount ↔ idx 한 쌍)
-    const logs = { 'log-1': { date: '2026-11-14', content: '4층 복도 천장 누수 흔적', workPhotos: [dl('apartments/apt-b/workLogs/secret.jpg'), dl('apartments/apt-a/workLogs/a.jpg')] } };
+    const logs = { 'log-1': { date: '2026-11-14', content: '4층 복도 천장 누수 흔적', workPhotos: [dl('apartments/apt-b/workLogs/secret.jpg'), dl('apartments/apt-a/workLogs/a.jpg')] },
+        // S7 — 앞 주(10/28)는 반복에 쓰이고, 9/1 은 범위 밖이라 읽히면 안 된다
+        'log-prev': { date: '2026-10-28', content: '4층 복도 천장 누수 흔적 처음 확인', workPhotos: [] },
+        'log-old': { date: '2026-09-01', content: '아주 옛 일지', workPhotos: [] } };
     const comps = { 'cp-1': { date: '2026-11-12', title: '402호 누수', content: '402호 누수', status: '처리중', photos: [dl('apartments/apt-a/complaints/c.png'), dl('apartments/apt-a/complaints/x.svg')] } };
     const downloads = [];
+    const queries = [];   // S7 — 목록 조회마다 경로·where·돌려준 문서 id 를 남긴다
     const owned = { 'org-1': ['apt-a'] };
     const snapOf = (id, d) => ({ id, exists: !!d, data: () => d, get: (k) => (d ? d[k] : undefined) });
     // ★projection — select 로 고른 칸만 남긴다(실서버). 안 하면 select 에서 빠진 칸을 읽는 결함이 초록으로 숨는다
@@ -93,8 +104,10 @@ function world() {
     const listOf = (rows, fields) => ({ docs: rows.map(([id, d]) => snapOf(id, pick(d, fields))), size: rows.length });
     const coll = (path) => {
         const parts = path.split('/');
-        const q = { orderField: null, n: Infinity, fields: null, after: null,
+        const q = { orderField: null, n: Infinity, fields: null, after: null, filters: [],
             orderBy(f) { this.orderField = f; return this; }, limit(n) { this.n = n; return this; },
+            // ★실서버처럼 실제로 거른다 — 그 필드가 없는 문서도 빠진다
+            where(f, op, v) { this.filters.push([f, op, v]); return this; },
             select(...f) { if (f.includes('html')) throw new Error('html 을 select 함'); this.fields = f; return this; },
             startAfter(b) { this.after = b.id; return this; },
             async get() {
@@ -106,8 +119,11 @@ function world() {
                 if (this.orderField === '__name__') rows.sort(([a], [b]) => a.localeCompare(b));
                 else if (this.orderField) rows = rows.filter(([, d]) => d[this.orderField] !== undefined);
                 if (this.orderField === 'timestamp') rows.sort((a, b) => b[1].timestamp.toMillis() - a[1].timestamp.toMillis());
+                rows = rows.filter(([, d]) => this.filters.every(([f, op, v]) => d[f] !== undefined && (op === '>=' ? d[f] >= v : op === '<=' ? d[f] <= v : op === '==' ? d[f] === v : false)));
                 if (this.after) rows = rows.slice(rows.findIndex(([id]) => id === this.after) + 1);
-                return listOf(rows.slice(0, this.n), this.fields);
+                rows = rows.slice(0, this.n);
+                queries.push({ path, filters: this.filters.map((x) => x.join(' ')), ids: rows.map(([id]) => id) });
+                return listOf(rows, this.fields);
             },
             doc(id) {
                 return { collection: (n) => coll(`${path}/${id}/${n}`),
@@ -129,12 +145,13 @@ function world() {
         'firebase-functions/logger': { info() {}, warn() {}, error() {} },
         'firebase-admin/auth': { getAuth: () => ({ async verifyIdToken(t) { if (!tokens[t]) throw new Error('bad'); return tokens[t]; } }) },
         'firebase-admin/firestore': { getFirestore: () => db, FieldPath: { documentId: () => '__name__' } },
+        './weekly': load(readFileSync(new URL('../functions/weekly.js', import.meta.url), 'utf8'), {}),   // 순수 계산 — 진짜를 쓴다
         'firebase-admin/storage': { getStorage: () => ({ bucket: () => ({ name: BUCKET, file: (p) => ({
             async getMetadata() { const f = files[p]; if (!f) throw new Error('No such object'); return [{ contentType: f.type, size: String(f.bytes.length) }]; },
             async download() { downloads.push(p); const f = files[p]; if (!f) throw new Error('No such object'); return [f.bytes]; },
         }) }) }) },
     };
-    return { fakes, downloads };
+    return { fakes, downloads, queries };
 }
 
 function load(src, fakes) {
@@ -151,7 +168,7 @@ async function call(handler, token, body) {
 }
 
 async function run(src) {
-    const { fakes, downloads } = world();
+    const { fakes, downloads, queries } = world();
     const m = load(src, fakes);
     const checks = [];
     const ok = (name, cond, detail) => checks.push([name, !!cond, detail]);
@@ -236,6 +253,23 @@ async function run(src) {
     ok('S6 ★일지에 적힌 남의 현장 사진 → 404 · 다운로드 시도 없음', l0.code === 404 && !downloads.includes('apartments/apt-b/workLogs/secret.jpg'), { code: l0.code, downloads });
     ok('S6 ★소속 아닌 현장의 일지 사진 → 403', lb.code === 403, lb.code);
     ok("S6 ★모르는 종류('constructor'·'__proto__'·'users'·빈칸)는 400", odd.every((c) => c === 400), odd);
+
+    // S7 — 주간 취합
+    queries.length = 0;
+    const wk = await call(m.hqWeekly, 'hq', { aptId: 'apt-a', start: '2026-11-09' });
+    const wb = wk.body || {};
+    const qLog = queries.find((q) => q.path === 'apartments/apt-a/workLogs') || {};
+    const qCmp = queries.find((q) => q.path === 'apartments/apt-a/complaints') || {};
+    ok('S7 200 · 주 11/09~11/15 · 일지 줄·민원이 업무표에', wk.code === 200 && wb.week?.end === '2026-11-15' && wb.rows?.some((r) => r.source.id === 'log-1') && wb.rows?.some((r) => r.source.id === 'cp-1'), { code: wk.code, rows: wb.rows });
+    ok('S7 ★일지·민원 모두 date 10/19~11/15 범위로만 읽는다(9/1 일지는 안 읽힘)', ['date >= 2026-10-19', 'date <= 2026-11-15'].every((f) => qLog.filters?.includes(f) && qCmp.filters?.includes(f)) && !qLog.ids?.includes('log-old'), { qLog, qCmp });
+    ok("S7 반복은 앞 주까지 본다 — '4층 누수' 10/28 · 11/14", wb.repeats?.some((r) => r.key === '4층 누수' && r.dates.join() === '2026-10-28,2026-11-14'), wb.repeats);
+    ok('S7 사진은 개수만 · 주소는 안 나간다', wb.counts?.photos === 2 && !/firebasestorage/.test(JSON.stringify(wb)), wb.counts);
+    const wTue = await call(m.hqWeekly, 'hq', { aptId: 'apt-a', start: '2026-11-10' });
+    const wBad = await call(m.hqWeekly, 'hq', { aptId: '../apt-b', start: '2026-11-09' });
+    const wOther = await call(m.hqWeekly, 'hq', { aptId: 'apt-b', start: '2026-11-09' });
+    const wStaff = await call(m.hqWeekly, 'staff', { aptId: 'apt-a', start: '2026-11-09' });
+    ok('S7 주 시작이 월요일이 아니면 400 JSON(서버가 막는다) · 엉뚱한 현장 id 400', wTue.code === 400 && wTue.body?.error && wBad.code === 400, [wTue.code, wBad.code]);
+    ok('S7 ★소속 아닌 현장 403 · 소장 계정 403', wOther.code === 403 && wStaff.code === 403, [wOther.code, wStaff.code]);
     return checks;
 }
 

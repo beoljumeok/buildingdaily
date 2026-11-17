@@ -22,6 +22,9 @@
  *
  * 5) 첨부(사진·PDF)는 주소를 내려보내지 않는다 — 저장된 다운로드 URL 은 토큰 내장이라 한 번 나가면
  *    영구 유효하다. hqFile 이 소속을 확인한 뒤 **바이트로** 돌려준다(본사 화면 안에서만 열린다 · 2-30).
+ *
+ * 6) hqWeekly(주간 취합 · 2026-11-17)는 읽은 일지·민원을 functions/weekly.js 로 **계산만** 한다.
+ *    저장하지 않는다(원칙 3 그대로). 사진은 개수만 — 주소는 여기서도 안 나간다.
  */
 
 const { onRequest } = require("firebase-functions/https");
@@ -377,5 +380,54 @@ exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256
   } catch (e) {
     logger.error("hq_file 오류", e);
     return res.status(500).json({ error: "첨부를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." });
+  }
+});
+
+// ── 4) 주간 취합 (읽기 전용 계산) — 본사 청사진 2단계 · 2026-11-17 ──────────────
+// 한 현장 · 한 주(월~일)의 일지·민원을 날짜 범위로 읽어 weekly.js 로 업무표·다음 주 확인·반복을 계산한다.
+// ponytail: 부를 때마다 계산하고 저장하지 않는다. 200곳 월요일 자동 실행과 스냅샷 저장은 청사진 §9-4 —
+//   그때 이 계산(buildWeekly)을 그대로 쓴다. 반복을 보려고 앞 3주(21일)를 같이 읽는다.
+const { buildWeekly } = require("./weekly");
+const WEEKLY_LOOKBACK_DAYS = 21;
+const MAX_WEEKLY_LOGS = 120;        // 날짜당 1문서라 28일치면 28 — 넉넉한 상한
+const MAX_WEEKLY_COMPLAINTS = 300;
+exports.hqWeekly = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
+  cors(req, res);
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+
+  const me = await verifyHq(req, res);
+  if (!me) return;
+
+  const body = req.body || {};
+  const aptId = String(body.aptId || "");
+  const start = String(body.start || "");
+  const t = Date.parse(start + "T00:00:00Z");
+  if (!ID_RE.test(aptId) || !/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(t) || new Date(t).getUTCDay() !== 1) {
+    return res.status(400).json({ error: "현장이나 주(월요일)가 올바르지 않습니다." });
+  }
+  const day = n => new Date(t + n * 864e5).toISOString().slice(0, 10);
+  const from = day(-WEEKLY_LOOKBACK_DAYS), to = day(6);
+
+  try {
+    const db = getFirestore();
+    if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId))) {
+      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqWeekly" });
+      return res.status(403).json({ error: "열람 권한이 없는 현장입니다." });
+    }
+    const apt = db.collection("apartments").doc(aptId);
+    // date 는 'YYYY-MM-DD' 글자라 글자 순서 = 날짜 순서. date 가 없는 옛 문서는 범위 조회에서 빠진다(실서버 동작)
+    const [ls, cs] = await Promise.all([
+      apt.collection("workLogs").where("date", ">=", from).where("date", "<=", to).select("date", "content", "workPhotos").limit(MAX_WEEKLY_LOGS).get(),
+      apt.collection("complaints").where("date", ">=", from).where("date", "<=", to).select("date", "title", "content", "status").limit(MAX_WEEKLY_COMPLAINTS).get(),
+    ]);
+    const logs = ls.docs.map(d => ({ id: d.id, date: text(d.get("date")), content: text(d.get("content")), photoCount: list(d.get("workPhotos")).length }));
+    const complaints = cs.docs.map(d => ({ id: d.id, date: text(d.get("date")), title: text(d.get("title")), content: text(d.get("content")), status: text(d.get("status")) }));
+    logger.info("hq_weekly", { uid: me.uid, orgId: me.orgId, aptId, start, logs: logs.length, complaints: complaints.length });
+    // 상한에 걸렸으면 알린다 — 조용히 잘린 취합을 온전한 것처럼 보이지 않게
+    res.json({ aptId, ...buildWeekly({ start }, logs, complaints), truncated: ls.size >= MAX_WEEKLY_LOGS || cs.size >= MAX_WEEKLY_COMPLAINTS });
+  } catch (e) {
+    logger.error("hq_weekly 오류", e);
+    res.status(500).json({ error: "주간 취합을 만들지 못했습니다. 잠시 후 다시 시도해 주세요." });
   }
 });
