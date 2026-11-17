@@ -2,7 +2,7 @@
 //
 //   node scripts/check-hq-approvals-ui.mjs            정상 검사 (전부 PASS 여야 exit 0)
 //   node scripts/check-hq-approvals-ui.mjs --mutate   지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
-//   MUT=1..6 node scripts/check-hq-approvals-ui.mjs  그 머테이션 하나를 정상 모드처럼
+//   MUT=1..N node scripts/check-hq-approvals-ui.mjs  그 머테이션 하나를 정상 모드처럼(N = 아래 MUTS 개수)
 //
 // 실제 앱(lib/fake-app.mjs · Edge)을 띄워 본사 화면으로 바꾸고, 서버 응답(hqSiteData·hqFile)만 페이지 안에서 대신한다.
 // 서버 쪽 판정은 check-hq-approvals.mjs 가 본다 — 여기는 그 응답을 화면이 어떻게 쓰는지.
@@ -24,20 +24,26 @@ const EOL = readFileSync(new URL('../public/js/features/hq.js', import.meta.url)
 const MUTS = [
     ['제목을 이스케이프 없이', 'hq.js', "'업무일지' : r.title ||", "'업무일지' : html.raw(r.title) ||", ['U2']],
     ['닫을 때 첨부 안 풂', 'hq.js', '    drawerFiles.forEach(url => URL.revokeObjectURL(url));', '', ['U4']],
-    ['늦게 온 첨부도 주소로 만듦', 'hq.js', 'if (ticket !== drawerTicket) return;' + EOL + '            const url', 'const url', ['U4']],
+    // 11-17: 사이에 SVG 확인 줄이 들어와 대상 글자를 그 줄까지 잡는다
+    ['늦게 온 첨부도 주소로 만듦', 'hq.js', 'if (ticket !== drawerTicket) return;' + EOL + '            if (!SAFE_FILE.test(', 'if (!SAFE_FILE.test(', ['U4']],
     ['상세창을 열어도 첨부를 안 받음', 'hq.js', "    if (view === 'approval') loadDrawerFiles(aptId, r.fileCount", "    if (view === 'approval') void (aptId, r.fileCount", ['U3']],
     ['목록에 금액을 안 보임', 'hq.js', 'won(r.body?.amount), r.editedAfterApproval', 'r.editedAfterApproval', ['U1']],
     // 11-16 이전엔 되돌릴 글자가 코드와 달라 이 머테이션이 놓치고 있었다(조건식이 r.fileCount → total 로 바뀐 뒤)
     ['데모에서도 첨부를 받으려 함', 'hq.js', 'if (!aptId || !total || state.hqDemo) return;', 'if (!aptId || !total) return;', ['U6', 'U7']],
     ['일지 상세에서 사진을 안 받음', 'hq.js', '    else loadDrawerFiles(aptId, r.photoCount,', '    else void (aptId, r.photoCount,', ['U7']],
-    ['일지 사진을 민원 칸으로 부름', 'hq.js', "view === 'log' ? 'logs' : 'complaints'", "'complaints'", ['U7']],
+    ['일지 사진을 민원 칸으로 부름', 'hq.js', 'fetchHqRecordFile(aptId, KEYS[view],', "fetchHqRecordFile(aptId, 'complaints',", ['U7']],
+    ['★서버가 SVG 를 줘도 그대로 그림', 'hq.js', 'if (!SAFE_FILE.test(', 'if (false && !SAFE_FILE.test(', ['U7']],
+    ['100개 상한 빠짐', 'hq.js', 'for (let i = 0; i < Math.min(total, MAX_FILES); i++)', 'for (let i = 0; i < total; i++)', ['U7']],
+    ['늦은 close 이벤트를 안 거름', 'hq.js', "const onClose = () => { if (dialog.open) return; dialog.removeEventListener('close', onClose);", "const onClose = () => { dialog.removeEventListener('close', onClose);", ['U7']],
 ];
 const ONLY = process.env.MUT ? MUTS[Number(process.env.MUT) - 1] || null : null;
 
 const T = '2026-10-07T01:00:00.000Z';
 const DATA = {
     aptId: 'apt-a', paging: {},
-    logs: [{ id: 'log-1', date: '2026-10-06', content: '4층 복도 천장 누수 흔적 확인', photoCount: 2, inspection: [] }],
+    logs: [{ id: 'log-1', date: '2026-10-06', content: '4층 복도 천장 누수 흔적 확인', photoCount: 2, inspection: [] },
+        { id: 'log-2', date: '2026-10-05', content: 'SVG 가 섞인 일지', photoCount: 1, inspection: [] },
+        { id: 'log-3', date: '2026-10-04', content: '사진 주소를 150개 넣은 일지', photoCount: 150, inspection: [] }],
     complaints: [{ id: 'cp-1', date: '2026-10-05', title: '402호 누수', content: '402호 천장 누수', status: '처리중', memo: '', photoCount: 1 }],
     approvals: [
         { id: 'ap-exp', kind: 'expense', title: '[지출품의] 배수펌프 교체<img src=x onerror="window.__xss=1">', date: '2026-10-06', status: '대기', vpStatus: '승인', presStatus: '대기',
@@ -70,6 +76,8 @@ async function openHq(page, demo = false, tab = 'approval') {
             const body = JSON.parse((opt && opt.body) || '{}');
             window.__calls.push({ fn: m[1], body });
             if (m[1] === 'hqFile') {
+                // 서버 방어가 뚫렸다고 치고 SVG 를 그대로 준다 — 화면이 한 번 더 막아야 한다
+                if (body.id === 'log-2') return new Response('<svg xmlns="http://www.w3.org/2000/svg"><script>window.__svg=1</script></svg>', { status: 200, headers: { 'Content-Type': 'image/svg+xml' } });
                 if (body.idx === 0 && window.__slow) await new Promise((r) => { window.__release = r; });
                 if (body.idx === 0) return new Response(Uint8Array.from(atob(png), (c) => c.charCodeAt(0)), { status: 200, headers: { 'Content-Type': 'image/png' } });
                 if (body.idx === 1) return new Response('%PDF-1.4', { status: 200, headers: { 'Content-Type': 'application/pdf' } });
@@ -208,7 +216,20 @@ const TESTS = {
         await openRec(page, 'log-1');
         const done = await until(page, () => document.querySelector('#hqmFile0 img') && document.querySelector('#hqmFile1 a'));
         const lg = await page.evaluate(() => ({ img: (document.querySelector('#hqmFile0 img') || {}).getAttribute?.('src') || '', t: (document.getElementById('hqmDrawer') || {}).textContent || '' }));
-        const lc = await fileCalls();
+        const lc = (await fileCalls()).filter((c) => c.id === 'log-1');
+        // ★닫기와 다음 열기를 한 작업 안에서 — 앞 창의 늦은 close 이벤트가 새 창 위에서 터지는 경쟁을 일부러 만든다
+        await page.evaluate(() => { document.querySelector('#hqmDrawer [data-action="closeHqRecord"]').click(); document.querySelector('#hqView .hqm-record-link[data-id="log-2"]').click(); });
+        await until(page, () => /열지 못했습니다/.test((document.getElementById('hqmFile0') || {}).textContent || ''));
+        const svg = await page.evaluate(() => ({ t: (document.getElementById('hqmFile0') || {}).textContent || '', img: !!document.querySelector('#hqmFile0 img'), made: window.__created.length,
+            calls: window.__calls.filter((c) => c.fn === 'hqFile').map((c) => c.body.id + ':' + c.body.idx), open: !!document.getElementById('hqmDrawer')?.open }));
+        await closeRec(page);
+        await openRec(page, 'log-3');
+        // ★'불러오는 중'이 없어질 때만 보면 열린 직후 한순간을 잡아 곧장 통과한다 — 호출 수와 같이 본다
+        await until(page, () => window.__calls.filter((c) => c.fn === 'hqFile' && c.body.id === 'log-3').length >= 100
+            && !/불러오는 중/.test((document.getElementById('hqmDrawer') || {}).textContent || ''), null, 30000);
+        await page.waitForTimeout(300);   // 상한이 빠졌다면 101번째 호출이 이 사이에 나간다(머테이션이 잡도록)
+        const many = await page.evaluate(() => ({ slots: document.querySelectorAll('#hqmDrawer .hqm-file').length, t: (document.getElementById('hqmDrawer') || {}).textContent || '',
+            calls: window.__calls.filter((c) => c.fn === 'hqFile' && c.body.id === 'log-3').length }));
         await closeRec(page);
         await openHq(page, false, 'complaint');
         await openRec(page, 'cp-1');
@@ -222,6 +243,8 @@ const TESTS = {
         return [
             ['U7 일지 상세를 열면 사진 2장을 hqFile 로 받는다(kind logs · 그 일지 · 0,1번)', done && lc.length === 2 && lc.every((c) => c.aptId === 'apt-a' && c.kind === 'logs' && c.id === 'log-1' && !('approvalId' in c)) && lc.map((c) => c.idx).join() === '0,1', lc],
             ["U7 ★사진은 blob: 으로 그린다 · '현장에 요청' 안내는 없다", lg.img.startsWith('blob:') && lg.t.includes('첨부 사진 2장') && !lg.t.includes('현장에 요청'), lg],
+            ['U7 ★서버가 SVG 를 줘도 그리지 않는다(blob 주소도 안 만듦) · 닫자마자 연 창도 끝까지 받는다', /열 수 없는 형식입니다/.test(svg.t) && !svg.img && svg.made === lc.length, svg],
+            ['U7 사진이 150개여도 칸·호출은 100개까지 · 안내', many.slots === 100 && many.calls === 100 && many.t.includes('앞의 100개만 보입니다'), { slots: many.slots, calls: many.calls }],
             ['U7 민원 상세는 kind complaints 로 받는다', cdone && cc.length === 1 && cc[0].kind === 'complaints' && cc[0].id === 'cp-1', cc],
             ['U7 데모: 일지 사진은 받지 않고 안내만', demo.calls === 0 && demo.t.includes('예시 화면이라 사진을 열지 않습니다'), demo],
         ];

@@ -34,9 +34,15 @@ const MUTS = [
     ['첨부 버킷 확인 빠짐', '  if (bucket !== bucketName) return null;', '', ['S4']],
     ['hqFile 소속 확인 빠짐', '    if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId))) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqFile" });',
         '    if (false) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqFile" });', ['S2']],
-    ['형식 확인 빠짐', '    if (!/^image\\//.test(type) && type !== "application/pdf") return res.status(415)', '    if (false) return res.status(415)', ['S5']],
+    ['형식 확인 빠짐', '    if (!FILE_TYPES.test(type)) return res.status(415)', '    if (false) return res.status(415)', ['S5']],
+    ['★SVG 허용으로 되돌림(image/* 전부)', 'const FILE_TYPES = /^(?:image\\/(?:jpe?g|png|gif|webp|heic|heif|avif|bmp)|application\\/pdf)$/;', 'const FILE_TYPES = /^(?:image\\/.+|application\\/pdf)$/;', ['S5']],
+    ['approvalId: null 이면 id 로 넘어감', 'String(legacy ? body.approvalId : body.id ?? "")', 'String(body.approvalId ?? body.id ?? "")', ['S5']],
+    ['임시저장 차단 빠짐', 'hidden: d => d.status === "임시저장"', 'hidden: () => false', ['S5']],
     ['종류를 hasOwn 없이 고름', 'Object.hasOwn(FILE_SOURCES, kind) ? FILE_SOURCES[kind] : null', 'FILE_SOURCES[kind]', ['S6']],
     ['일지 사진을 엉뚱한 칸에서 읽음', 'urls: d => list(d.workPhotos)', 'urls: d => list(d.photos)', ['S6']],
+    ['사진 배열을 걸러 번호가 밀림', 'urls: d => list(d.workPhotos)', 'urls: d => list(d.workPhotos).filter(u => String(u).includes("apt-a"))', ['S6']],
+    ['민원 목록 photoCount 를 0 으로', 'photoCount: list(d.get("photos")).length', 'photoCount: 0', ['S6']],
+    ['민원 projection 에서 photos 를 뺌', '"status", "memo", "photos"]', '"status", "memo"]', ['S6']],
 ];
 
 // ── 가짜 의존성 ─────────────────────────────────────────
@@ -72,10 +78,13 @@ function world() {
         'apartments/apt-a/workLogs/a.jpg': { type: 'image/jpeg', bytes: Buffer.from([0xff, 0xd8, 0xff, 9]) },
         'apartments/apt-b/workLogs/secret.jpg': { type: 'image/jpeg', bytes: Buffer.from('SECRET') },
         'apartments/apt-a/complaints/c.png': { type: 'image/png', bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47]) },
+        // 소장이 SDK 로 올린 스크립트 든 SVG(Storage 규칙은 형식을 안 막는다)
+        'apartments/apt-a/complaints/x.svg': { type: 'image/svg+xml', bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>') },
     };
     // 일지 사진 = workLogs.workPhotos(평평한 다운로드 주소 배열) · 민원 사진 = complaints.photos — 운영 저장 모양 그대로
-    const logs = { 'log-1': { date: '2026-11-14', content: '4층 복도 천장 누수 흔적', workPhotos: [dl('apartments/apt-a/workLogs/a.jpg'), dl('apartments/apt-b/workLogs/secret.jpg')] } };
-    const comps = { 'cp-1': { date: '2026-11-12', title: '402호 누수', content: '402호 누수', status: '처리중', photos: [dl('apartments/apt-a/complaints/c.png')] } };
+    // ★남의 것을 **앞**에 둔다 — hqFile 이 배열을 걸러 번호가 밀리면 1번이 우리 사진이 아니게 된다(목록 photoCount ↔ idx 한 쌍)
+    const logs = { 'log-1': { date: '2026-11-14', content: '4층 복도 천장 누수 흔적', workPhotos: [dl('apartments/apt-b/workLogs/secret.jpg'), dl('apartments/apt-a/workLogs/a.jpg')] } };
+    const comps = { 'cp-1': { date: '2026-11-12', title: '402호 누수', content: '402호 누수', status: '처리중', photos: [dl('apartments/apt-a/complaints/c.png'), dl('apartments/apt-a/complaints/x.svg')] } };
     const downloads = [];
     const owned = { 'org-1': ['apt-a'] };
     const snapOf = (id, d) => ({ id, exists: !!d, data: () => d, get: (k) => (d ? d[k] : undefined) });
@@ -92,7 +101,10 @@ function world() {
                 let rows = [];
                 if (parts[0] === 'apartments' && parts[1] === 'apt-a' && parts[2] === 'approvals') rows = Object.entries(appr);
                 if (parts[0] === 'apartments' && parts[1] === 'apt-a' && parts[2] === 'workLogs') rows = Object.entries(logs);
-                if (this.orderField) rows = rows.filter(([, d]) => d[this.orderField] !== undefined);   // ★실서버: 정렬 필드가 없는 문서는 빠진다
+                if (parts[0] === 'apartments' && parts[1] === 'apt-a' && parts[2] === 'complaints') rows = Object.entries(comps);
+                // ★실서버: 정렬 필드가 없는 문서는 빠진다 — 단 문서 ID(__name__) 정렬은 모든 문서가 가진다
+                if (this.orderField === '__name__') rows.sort(([a], [b]) => a.localeCompare(b));
+                else if (this.orderField) rows = rows.filter(([, d]) => d[this.orderField] !== undefined);
                 if (this.orderField === 'timestamp') rows.sort((a, b) => b[1].timestamp.toMillis() - a[1].timestamp.toMillis());
                 if (this.after) rows = rows.slice(rows.findIndex(([id]) => id === this.after) + 1);
                 return listOf(rows.slice(0, this.n), this.fields);
@@ -198,22 +210,30 @@ async function run(src) {
     ok('S5 이미지·PDF 말고(text/html)는 415', h.code === 415, h.code);
     ok('S5 임시저장 문서의 첨부는 404', dr.code === 404, dr.code);
     ok('S5 번호가 엉뚱하면 400 · 없는 번호면 404', bad.code === 400 && miss.code === 404, [bad.code, miss.code]);
+    downloads.length = 0;
+    const sv = await call(m.hqFile, 'hq', { aptId: 'apt-a', kind: 'complaints', id: 'cp-1', idx: 1 });
+    ok('S5 ★SVG 는 415 · 다운로드 시도도 없다(앱 주소 blob 에서 스크립트로 돈다 — 11-17 감사)', sv.code === 415 && !downloads.some((p) => p.endsWith('.svg')), { code: sv.code, downloads });
+    const nul = await call(m.hqFile, 'hq', { aptId: 'apt-a', approvalId: null, id: 'ap-exp', idx: 0 });
+    ok('S5 approvalId 키가 있으면 그 값만 쓴다(null 이면 id 로 넘어가지 않음)', nul.code === 404, nul.code);
 
     // S6 — 일지·민원 사진
     const lr = await call(m.hqSiteData, 'hq', { aptId: 'apt-a', kind: 'logs' });
     const lc = ((lr.body && lr.body.logs) || []).find((x) => x.id === 'log-1') || {};
+    const cr = await call(m.hqSiteData, 'hq', { aptId: 'apt-a', kind: 'complaints' });
+    const cc = ((cr.body && cr.body.complaints) || []).find((x) => x.id === 'cp-1') || {};
     downloads.length = 0;
-    const l0 = await call(m.hqFile, 'hq', { aptId: 'apt-a', kind: 'logs', id: 'log-1', idx: 0 });
     const l1 = await call(m.hqFile, 'hq', { aptId: 'apt-a', kind: 'logs', id: 'log-1', idx: 1 });
+    const l0 = await call(m.hqFile, 'hq', { aptId: 'apt-a', kind: 'logs', id: 'log-1', idx: 0 });
     const l2 = await call(m.hqFile, 'hq', { aptId: 'apt-a', kind: 'logs', id: 'log-1', idx: lc.photoCount ?? 2 });
     const c0 = await call(m.hqFile, 'hq', { aptId: 'apt-a', kind: 'complaints', id: 'cp-1', idx: 0 });
     const lb = await call(m.hqFile, 'hq', { aptId: 'apt-b', kind: 'logs', id: 'log-1', idx: 0 });
     const odd = [];
     for (const k of ['constructor', '__proto__', 'users', 'toString', '']) odd.push((await call(m.hqFile, 'hq', { aptId: 'apt-a', kind: k, id: 'log-1', idx: 0 })).code);
-    ok('S6 일지 사진은 바이트로 · 형식 그대로 · 캐시 금지', l0.code === 200 && Buffer.isBuffer(l0.sent) && l0.sent[3] === 9 && l0.headers['content-type'] === 'image/jpeg' && /no-store/.test(l0.headers['cache-control'] || ''), { code: l0.code, h: l0.headers });
+    ok('S6 일지 사진은 바이트로 · 형식 그대로 · 캐시 금지 · ★1번 = 배열 1번(앞의 남의 것을 걸러 당기지 않음)', l1.code === 200 && Buffer.isBuffer(l1.sent) && l1.sent[3] === 9 && l1.headers['content-type'] === 'image/jpeg' && /no-store/.test(l1.headers['cache-control'] || ''), { code: l1.code, h: l1.headers });
     ok('S6 민원 사진도 같은 길로 연다', c0.code === 200 && c0.headers['content-type'] === 'image/png', c0.code);
     ok('S6 목록 photoCount 와 번호가 같은 자(2장 → 2번은 없음)', lc.photoCount === 2 && l2.code === 404, { photoCount: lc.photoCount, last: l2.code });
-    ok('S6 ★일지에 적힌 남의 현장 사진 → 404 · 다운로드 시도 없음', l1.code === 404 && !downloads.includes('apartments/apt-b/workLogs/secret.jpg'), { code: l1.code, downloads });
+    ok('S6 민원 목록 photoCount = photos 배열 길이 · 주소는 안 나간다', cr.code === 200 && cc.photoCount === 2 && !/firebasestorage/.test(JSON.stringify(cr.body || {})), { code: cr.code, cc });
+    ok('S6 ★일지에 적힌 남의 현장 사진 → 404 · 다운로드 시도 없음', l0.code === 404 && !downloads.includes('apartments/apt-b/workLogs/secret.jpg'), { code: l0.code, downloads });
     ok('S6 ★소속 아닌 현장의 일지 사진 → 403', lb.code === 403, lb.code);
     ok("S6 ★모르는 종류('constructor'·'__proto__'·'users'·빈칸)는 400", odd.every((c) => c === 400), odd);
     return checks;

@@ -311,11 +311,15 @@ function storagePathOf(url, bucketName, aptId) {
 // ── 3) 첨부·사진 한 장 (읽기 전용) — 결재 2-30 · 일지·민원 사진 2026-11-16 ──────────────
 // 주소 대신 바이트를 돌려준다(원칙 5). 같은 관문(verifyHq + 소속 확인 + 현장 폴더 확인)을 매번 지난다.
 // 번호(idx)는 아래 배열의 순서 — 목록 DTO 의 fileCount(결재)·photoCount(일지·민원)와 같은 자다.
+// hidden(d) 가 참인 문서는 없는 것으로 친다(임시저장 결재) — 종류를 더해도 차단이 같은 자리에 따라온다.
 const FILE_SOURCES = {
-  approvals: { collection: "approvals", urls: d => [...attachList(d), ...bodyImages(d.rawData || {})] },
+  approvals: { collection: "approvals", urls: d => [...attachList(d), ...bodyImages(d.rawData || {})], hidden: d => d.status === "임시저장" },
   logs: { collection: "workLogs", urls: d => list(d.workPhotos) },
   complaints: { collection: "complaints", urls: d => list(d.photos) },
 };
+// ★SVG·HTML 은 안 된다 — 바이트가 본사 앱 주소의 blob 이 되면, 새 탭으로 열 때 그 속 스크립트가 앱 권한으로 돈다
+//   (2026-11-17 보안 감사가 Edge 로 재현). 화면(features/hq.js SAFE_FILE)도 같은 목록으로 한 번 더 본다 — 한 쌍.
+const FILE_TYPES = /^(?:image\/(?:jpe?g|png|gif|webp|heic|heif|avif|bmp)|application\/pdf)$/;
 // ★invoker 를 직접 적는다(운영 가이드 §3.6 — 새 함수는 전역 상속을 믿지 않는다).
 exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
@@ -327,9 +331,11 @@ exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256
 
   const body = req.body || {};
   const aptId = String(body.aptId || "");
-  // 옛 요청 모양 { approvalId } 는 결재 첨부로 읽는다 — 운영 본사 화면이 아직 이 모양으로 부른다
-  const kind = body.approvalId !== undefined ? "approvals" : String(body.kind || "");
-  const recordId = String(body.approvalId ?? body.id ?? "");
+  // 옛 요청 모양 { approvalId } 는 결재 첨부로 읽는다 — 운영 본사 화면이 아직 이 모양으로 부른다.
+  //   키가 있으면 그 값만 쓴다(null 이어도 id 로 넘어가지 않는다 — 해석 규칙을 한 갈래로)
+  const legacy = Object.hasOwn(body, "approvalId");
+  const kind = legacy ? "approvals" : String(body.kind || "");
+  const recordId = String(legacy ? body.approvalId : body.id ?? "");
   // ★hasOwn — 'constructor' 같은 이름으로 Object 의 것을 집어 오지 않게
   const source = Object.hasOwn(FILE_SOURCES, kind) ? FILE_SOURCES[kind] : null;
   const idx = Number(body.idx);
@@ -337,7 +343,7 @@ exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256
   if (!source || !ID_RE.test(aptId) || !ID_RE.test(recordId) || !Number.isInteger(idx) || idx < 0 || idx > 99) {
     return res.status(400).json({ error: "요청이 올바르지 않습니다." });
   }
-  const NOT_FOUND = "첨부를 찾을 수 없습니다.";
+  const NOT_FOUND = "파일을 찾을 수 없습니다.";   // 결재 첨부·일지 사진 칸에 같이 붙는다
 
   try {
     const db = getFirestore();
@@ -346,7 +352,7 @@ exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256
       return res.status(403).json({ error: "열람 권한이 없는 현장입니다." });
     }
     const snap = await db.collection("apartments").doc(aptId).collection(source.collection).doc(recordId).get();
-    if (!snap.exists || (kind === "approvals" && snap.get("status") === "임시저장")) return res.status(404).json({ error: NOT_FOUND });
+    if (!snap.exists || source.hidden?.(snap.data())) return res.status(404).json({ error: NOT_FOUND });
     const url = source.urls(snap.data())[idx];
     if (!url) return res.status(404).json({ error: NOT_FOUND });
 
@@ -356,12 +362,12 @@ exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256
       logger.warn("hq_file_foreign", { uid: me.uid, aptId, kind, recordId, idx });
       return res.status(404).json({ error: NOT_FOUND });
     }
-    const file = bucket.file(path);
-    const [meta] = await file.getMetadata();
-    const type = String(meta.contentType || "");
-    if (!/^image\//.test(type) && type !== "application/pdf") return res.status(415).json({ error: "열 수 없는 형식입니다." });
+    const [meta] = await bucket.file(path).getMetadata();
+    const type = String(meta.contentType || "").split(";")[0].trim().toLowerCase();
+    if (!FILE_TYPES.test(type)) return res.status(415).json({ error: "열 수 없는 형식입니다." });
     if (Number(meta.size) > MAX_FILE_BYTES) return res.status(413).json({ error: "파일이 너무 큽니다." });
-    const [buf] = await file.download();
+    // 형식·크기를 확인한 그 판본(generation)만 받는다 — 사이에 덮어써도 확인 안 된 바이트가 나가지 않게
+    const [buf] = await bucket.file(path, { generation: meta.generation }).download();
 
     logger.info("hq_file", { uid: me.uid, orgId: me.orgId, aptId, kind, recordId, idx, bytes: buf.length });
     res.set("Content-Type", type);
