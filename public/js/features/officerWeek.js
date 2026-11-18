@@ -15,6 +15,8 @@ import { buildWeek, weekRange } from './officerWeekModel.js';
 
 const LOAD_CAP_MS = 15000;   // Firestore get()도 오프라인이면 오래 매달린다(§4.13) — 천장
 const ASK_SHOW = 3;          // 결재 대기는 최근 3건만 — 나머지는 결재함(11-18)
+const ASK_STALE_DAYS = 30;   // 결재 경과일은 30일부터 빨강 — 7일로 두면 밀린 현장은 목록 전체가 경고색(11-18 시안 검토)
+                             // ponytail: 민원은 본사와 같은 7일(STALE_COMPLAINT_DAYS)을 그대로 쓴다 — 둘을 하나로 묶지 말 것
 const CARRY_SHOW = 8;
 let loadSeq = 0;             // 다시 눌러 겹친 조회는 마지막 것만 그린다
 
@@ -43,7 +45,11 @@ export async function onWeekTabEnter() {
     try {
         const data = await withTimeout(fetchWeek(today, weekRange(today).start), LOAD_CAP_MS, '이번 주 현황 조회 시간 초과');
         if (my !== loadSeq) return;
-        box.innerHTML = renderWeek(buildWeek({ today, role: state.currentUserRole, ...data }));
+        const m = buildWeek({ today, role: state.currentUserRole, ...data });
+        box.innerHTML = renderWeek(m);
+        // 주간 범위는 상단바 오른쪽 칩 — 이 탭에서만 보인다(index.html #tabWeek 스타일의 :has 규칙)
+        const range = document.getElementById('topbarWeekRange');
+        if (range) range.textContent = `${md(m.start)} – ${md(m.end)}`;
     } catch (e) {
         if (my !== loadSeq) return;
         console.error('이번 주 불러오기 실패:', e);
@@ -79,17 +85,18 @@ function renderWeek(m) {
     const legalValue = !ln ? '—' : ln.dday < 0 ? `D+${-ln.dday}` : ln.dday === 0 ? 'D-day' : `D-${ln.dday}`;
 
     const askRows = m.ask.slice(0, ASK_SHOW).map((a) =>
-        item(tag(a.kind, ' kind'), a.title, '', a.days == null ? '' : tag(`${a.days}일`, a.days > 7 ? ' warn' : '')));
+        item(tag(a.kind, ' kind'), a.title, '', a.days == null ? '' : tag(`${a.days}일`, a.days >= ASK_STALE_DAYS ? ' warn' : '')));
+    // 민원·보수 — 상태 태그는 '완료'만. 처리중·신규는 붙이지 않는다(11-18 사용자) — 진행 중인 건 '진행 중' 칸이 따로 보여 준다
     const issueRows = m.issues.map((i) =>
-        item(tag(i.kind, ' kind'), i.title, '', html`<span class="ow-date">${md(i.date)}</span>${i.kind === '민원' ? tag(i.status, i.status === '완료' ? '' : ' strong') : ''}`));
+        item(tag(i.kind, ' kind'), i.title, '', html`<span class="ow-date">${md(i.date)}</span>${i.status === '완료' ? tag('완료') : ''}`));
     const carryRows = m.carry.slice(0, CARRY_SHOW).map((c) =>
         item('', c.title, c.date ? `${md(c.date)} 접수` : '접수일 없음', html`${c.days == null ? '' : tag(`${c.days}일`, c.days > 7 ? ' warn' : '')}${tag(c.status)}`));
     const schedRows = m.upcoming.map((u) =>
         item(html`<span class="ow-dblk"><b>${md(u.date)}</b><small>${u.kind}</small></span>`, u.title, '', dday(u.dday)));
     const written = m.days.filter((d) => d.state === 'done').length;
 
+    // 페이지 제목 줄은 두지 않는다 — 상단바가 이미 '이번 주'라 두 번 나왔다(11-18 시안 검토)
     return html`<div class="ow">
-        <div class="ow-top"><h2>이번 주</h2><span class="ow-range">${md(m.start)} – ${md(m.end)}</span></div>
         <div class="ow-kpis">
             ${kpi('결재 대기', k.pending, k.pending ? `최장 ${k.oldest}일` : '—', true)}
             ${kpi('이번 주 민원', k.received, `완료 ${k.resolved}`)}
@@ -100,14 +107,14 @@ function renderWeek(m) {
             <div class="ow-col">
                 ${card(2, '민원·보수', m.issues.length, list(issueRows))}
                 ${card(3, '진행 중', m.carry.length, html`${list(carryRows)}${m.carry.length > CARRY_SHOW ? html`<p class="ow-none">+${m.carry.length - CARRY_SHOW}</p>` : ''}`)}
+                ${card(5, '업무일지', null, html`<div class="ow-week">${m.days.map((d) => html`
+                    <div class="ow-day ${d.state}"><span>${d.dow}</span><b>${Number(d.date.slice(8, 10))}</b><i>${DAY_LABEL[d.state]}</i></div>`)}</div>`,
+                    html`<span class="ow-card-r">작성 ${written}일</span>`)}
             </div>
             <div class="ow-col">
                 ${card(1, '결재 대기', m.ask.length, list(askRows),
                     html`<button type="button" class="ow-more" ${toAppr}>결재함 ›</button>`)}
                 ${card(4, '일정', m.upcoming.length, list(schedRows))}
-                ${card(5, '업무일지', null, html`<div class="ow-week">${m.days.map((d) => html`
-                    <div class="ow-day ${d.state}"><span>${d.dow}</span><b>${Number(d.date.slice(8, 10))}</b><i>${DAY_LABEL[d.state]}</i></div>`)}</div>`,
-                    html`<span class="ow-card-r">작성 ${written}일</span>`)}
             </div>
         </div>
     </div>`;

@@ -286,6 +286,7 @@
             <div class="app-topbar" id="appTopbar">
                 <span class="topbar-label" id="topbarLabel">오늘 적기</span>
                 <span class="topbar-date" id="topbarDate"></span>
+                <span class="topbar-date topbar-week" id="topbarWeekRange"></span><!-- 관리단 '이번 주'에서만 보인다(#tabWeek 스타일) -->
                 <!-- L1: 기능 없는 종 버튼 — 준비될 때까지 숨김 (눌러도 무반응이 신뢰를 깎음) -->
                 <button type="button" class="topbar-icon-btn" id="topbarBellBtn" aria-label="알림" title="알림 (준비 중)" style="display:none;">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
@@ -1489,9 +1490,11 @@
                 <style>
                     /* SaaS 그룹웨어 대시보드 문법(11-18): 숫자 타일 + 위젯 카드 + 태그. 타일 치수는 현황판(#tabDash .dash-metric)과 같다 */
                     #tabWeek .ow { max-width: 1120px; display: flex; flex-direction: column; gap: 16px; }
-                    #tabWeek .ow-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-                    #tabWeek .ow-top h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.4px; color: var(--text-main); }
-                    #tabWeek .ow-range { padding: 3px 8px; border-radius: var(--ds-radius-pill); background: var(--chip-neutral); font-size: 13px; font-weight: 600; color: var(--text-sub); font-variant-numeric: tabular-nums; }
+                    /* 주간 범위 칩 — 상단바 오늘 날짜 자리를 이 탭에서만 대신한다(다른 탭은 그대로) */
+                    .topbar-week { display: none; }
+                    body:has(#tabWeek.tab-pane.active) #topbarDate { display: none; }
+                    body:has(#tabWeek.tab-pane.active) .topbar-week { display: inline-flex; padding: 2px 8px; border-radius: var(--ds-radius-pill);
+                        background: var(--chip-neutral); font-weight: 600; color: var(--text-sub); font-variant-numeric: tabular-nums; }
                     #tabWeek .ow-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
                     #tabWeek .ow-kpi { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 16px 18px; text-align: left; font: inherit;
                         background: var(--surface); border: 1px solid var(--border); border-radius: var(--ds-radius-card); }
