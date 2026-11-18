@@ -3574,6 +3574,10 @@ textarea { resize: vertical; line-height: 1.6; }
         min-width: 18px; height: 18px; padding: 0 5px; margin: 0; box-sizing: border-box;
         border-radius: 999px; background: var(--danger); color: #fff;
         font-size: 12px; font-weight: 800; line-height: 1;
+        /* ★nowrap 필수 — 아이콘 상자(26px)의 17px 지점에서 시작해 남는 폭이 9px 뿐이라,
+           두 자리부터 숫자가 '1' 위에 '9' 로 세로로 쪼개졌다(11-18 실측). 막으면 숫자만큼 옆으로 늘어난다.
+           ponytail: 세 자리는 없다 — 결재 구독이 limit(50) 이라 최대 50 */
+        white-space: nowrap;
     }
 
     /* 탭바에 가리지 않게 본문 들어올림 + 상단바가 화면 최상단에 붙도록 상단 패딩 0.
