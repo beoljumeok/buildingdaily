@@ -12,7 +12,18 @@ import { refreshSiteSummary } from './summary.js';
 import { renderTableHtml } from './documentBlocks.js';
 
 let dialog, list = [], cursor = null, current = null, hqMode = false, busy = false;
-let inboxFor = null, inboxAt = 0, inboxLoading = null, refreshFeed = null, sessionSeq = 0, linkCheckedAt = 0;
+let inboxFor = null, inboxAt = 0, inboxLoading = null, refreshFeed = null, sessionSeq = 0, linkCheckedAt = 0, inboxHasStandards = false;
+// 본사는 팝업이 아니라 본사 화면 안 페이지로 연다(11-19 · "탭이 아니고 팝업인 이유가 뭐임"). 현장 화면은 그대로 팝업.
+//   host = hq.js 가 다시 그릴 때마다 제자리에 붙이는 같은 노드 · onView = 목록 종류가 바뀌면 본사 메뉴·제목을 맞춘다
+//   ★host.open = '화면에 붙어 있나' — 아래 곳곳의 '응답이 오는 사이 창이 닫혔나(dialog.open)' 확인을 그대로 쓴다
+let hqPage = null;
+export function mountHqPage(host, onView) {
+    hqPage = { onView };
+    if (dialog === host) return;
+    Object.defineProperty(host, 'open', { configurable: true, get: () => host.isConnected });
+    host.close = () => { current = null; viewSeq++; };
+    dialog = host;
+}
 let composeId = null, replyId = null, viewSeq = 0;
 const STATUS = { pending: '처리 전', progress: '진행 중', done: '완료' };
 // 회사 기준(standard · 11-18) — 본사 규정·양식의 한 판. 처리할 일이 아니라 지킬 기준이라 '읽음'과 질문만 있다
@@ -41,6 +52,11 @@ const error = message => { const nodes = [...(dialog?.querySelectorAll('.wf-erro
 // lead = 제목 줄 위에 놓을 것('목록' 돌아가기). sheet = 본사 소통 화면 틀(위 막대에 목록·닫기 · 휴대폰은 화면 전체 — workflow.css .wf-sheet)
 // kicker = 제목 위 작은 회색 종류 줄(골조 ②)
 function show(title, body, lead = '', sheet = false, kicker = '') {
+    if (hqPage) {   // 본사 페이지 — 위 막대는 '목록'이 있을 때만 · 목록 화면의 제목은 본사 페이지 머리가 이미 말한다
+        dialog.setAttribute('aria-labelledby', lead ? 'workflowTitle' : 'hqmPageTitle');
+        dialog.innerHTML = html`${lead ? html`<div class="wf-bar">${lead}</div>` : ''}<div class="wf-sheet-body">${kicker ? html`<p class="wf-kind">${kicker}</p>` : ''}${lead ? html`<h2 id="workflowTitle" class="wf-title">${title}</h2>` : ''}${body}<p class="wf-error" role="alert"></p></div>`;
+        return;
+    }
     if (!dialog) {
         dialog = document.createElement('dialog'); dialog.id = 'workflowDialog'; dialog.className = 'wf-dialog';
         dialog.setAttribute('aria-labelledby', 'workflowTitle'); document.body.append(dialog);
@@ -69,7 +85,7 @@ export function loadHqInbox(callback) {
     refreshFeed = callback || refreshFeed;
     if (!auth.currentUser || state.currentUserRole !== 'manager' || !APT_ID) return;
     const owner = auth.currentUser.uid + ':' + APT_ID;
-    if (inboxFor !== owner) { sessionSeq++; inboxFor = owner; inboxAt = 0; linkCheckedAt = 0; state.hqLinked = false; state.hqInbox = []; state.hqInboxError = ''; inboxLoading = null; }
+    if (inboxFor !== owner) { sessionSeq++; inboxFor = owner; inboxAt = 0; linkCheckedAt = 0; state.hqLinked = false; state.hqInbox = []; state.hqInboxError = ''; inboxLoading = null; inboxHasStandards = false; }
     if (inboxLoading || Date.now() - inboxAt < 30000) return inboxLoading;
     const seq = sessionSeq, user = auth.currentUser;
     inboxLoading = (async () => {
@@ -79,6 +95,7 @@ export function loadHqInbox(callback) {
             const data = await request({ action: 'list' });
             if (seq !== sessionSeq || auth.currentUser !== user) return;
             state.hqInbox = data.messages; state.hqInboxMore = !!data.cursor; state.hqInboxError = ''; inboxAt = Date.now();
+            inboxHasStandards = data.hasStandards ?? hasStandard(data.messages);
         } catch (e) {
             // 소속 확인 단계의 실패(오프라인 등)는 조용히 넘긴다 — 본사 없는 현장에 오류 상자를 띄우지 않는다
             if (seq === sessionSeq && auth.currentUser === user && state.hqLinked) state.hqInboxError = e.message;
@@ -96,11 +113,11 @@ export function pendingInbox() {
 // 오늘 챙길 일의 본사 묶음. 처리할 것이 없어도 소속 현장이면 지난 공지로 가는 길을 남긴다.
 export function renderInboxNotice() {
     if (!state.hqLinked) return '';
-    if (state.hqInboxError) return html`<div class="tdy-sec"><div class="tdy-sec-hd"><span>본사 공지·업무지시</span></div><p class="wf-meta">${state.hqInboxError}</p>${button('messages', '다시 불러오기')}</div>`;
+    // 받은 회사 기준 여부는 최근 공지 30건과 별개다.
+    const std = inboxHasStandards ? button('standards', '회사 기준 보기') : '';
+    if (state.hqInboxError) return html`<div class="tdy-sec"><div class="tdy-sec-hd"><span>본사 공지·업무지시</span></div><p class="wf-meta">${state.hqInboxError}</p>${button('messages', '다시 불러오기')}${std}</div>`;
     const pending = pendingInbox();
-    // 받은 회사 기준이 있는 현장에만 '회사 기준 보기' — 본사가 안 쓰면 이 버튼도 없다
-    const std = hasStandard(state.hqInbox) ? button('standards', '회사 기준 보기') : '';
-    if (!pending.length) return state.hqInbox?.length ? html`<div class="tdy-sec"><div class="tdy-sec-hd"><span>본사 공지·업무지시</span></div><p class="wf-meta">새로 확인할 본사 알림이 없습니다.</p>${button('messages', '지난 본사 알림 보기')}${std}</div>` : '';
+    if (!pending.length) return state.hqInbox?.length || inboxHasStandards ? html`<div class="tdy-sec"><div class="tdy-sec-hd"><span>본사 공지·업무지시</span></div><p class="wf-meta">새로 확인할 본사 알림이 없습니다.</p>${button('messages', '지난 본사 알림 보기')}${std}</div>` : '';
     return html`<div class="tdy-sec"><div class="tdy-sec-hd"><span>본사 공지·업무지시</span><span class="tdy-sec-n">${pending.length}${state.hqInboxMore ? '+' : ''}건</span></div>${pending.slice(0, 3).map(m => html`<button type="button" class="wf-msg" data-action="workflowAction" data-op="detail" data-id="${m.id}"><strong>${m.title}</strong><span class="wf-meta">${kindText(m)} · ${!m.receipts?.[APT_ID]?.readAt ? '미확인' : m.kind === 'standard' ? '확인함' : STATUS[m.receipts[APT_ID].status]}${dueText(m, m.receipts?.[APT_ID])}</span></button>`)}${button('messages', '본사 알림 전체 보기')}${std}</div>`;
 }
 
@@ -114,6 +131,7 @@ async function openMessages(more = false) {
         const data = await request({ action: 'list', ...(more && cursor ? { cursor } : {}) });
         if (auth.currentUser !== user || !dialog.open || ticket !== viewSeq) return;
         list = [...new Map([...list, ...data.messages].map(m => [m.id, m])).values()]; cursor = data.cursor;
+        if (!hqMode && !more) inboxHasStandards = data.hasStandards ?? hasStandard(list);
         showList();
     } catch (e) { error(e.message); }
 }
@@ -154,11 +172,13 @@ function showList() {
         return html`<div class="wf-card"><button type="button" class="wf-card-open" data-action="workflowAction" data-op="detail" data-id="${m.id}"><span class="wf-card-title">${m.title}</span>
             <span class="wf-card-sub"><span class="wf-chip">${kindText(m)}</span>${m.kind === 'task' ? dueLine(m, hqMode ? null : rs[0]) : html`<span class="wf-meta">${dayOnly(m.createdAt)}</span>`}</span></button>${side}</div>`;
     };
-    const todo = hqMode ? [] : items.filter(isOpenForMe), rest = hqMode ? items : items.filter(m => !isOpenForMe(m));
-    show('공지·업무지시', html`${hqMode || hasStandard(list) ? html`<div class="wf-card-actions">${hqMode ? button('compose', '새로 보내기', 'class="wf-primary"') : ''}${hasStandard(list) ? button('standards', '회사 기준 보기') : ''}</div>` : ''}
+    const needsAttention = hqMode ? m => Object.values(m.receipts || {}).some(r => overdue(m, r)) : isOpenForMe;
+    const todo = items.filter(needsAttention), rest = items.filter(m => !needsAttention(m));
+    const showStandards = hqMode ? hasStandard(list) : inboxHasStandards || hasStandard(list);
+    show('공지·업무지시', html`${hqMode || showStandards ? html`<div class="wf-card-actions">${hqMode ? button('compose', '새로 보내기', 'class="wf-primary"') : ''}${showStandards ? button('standards', '회사 기준 보기') : ''}</div>` : ''}
         ${!items.length ? html`<p class="wf-std-empty">${hqMode ? '보낸 공지·업무지시 없음' : '받은 공지·업무지시 없음'}</p>` : ''}
-        ${todo.length ? html`<h3 class="wf-group">처리할 것 <span>${todo.length}</span></h3><div class="wf-cards">${todo.map(card)}</div>` : ''}
-        ${rest.length ? html`${hqMode ? '' : html`<h3 class="wf-group">${todo.length ? '지난 알림' : '모두 처리함'}</h3>`}<div class="wf-cards">${rest.map(card)}</div>` : ''}
+        ${todo.length ? html`${hqMode ? html`<h2 class="wf-group">기한 지난 업무지시 <span>${todo.length}</span></h2>` : html`<h3 class="wf-group">처리할 것 <span>${todo.length}</span></h3>`}<div class="wf-cards">${todo.map(card)}</div>` : ''}
+        ${rest.length ? html`${hqMode ? (todo.length ? html`<h2 class="wf-group">최근 공지·업무지시</h2>` : '') : html`<h3 class="wf-group">${todo.length ? '지난 알림' : '모두 처리함'}</h3>`}<div class="wf-cards">${rest.map(card)}</div>` : ''}
         ${cursor ? html`<div class="wf-more">${button('more', '이전 알림 더 보기')}</div>` : ''}`, '', true);
 }
 
@@ -166,15 +186,15 @@ function showList() {
 function compose(std = null) {
     composeId = crypto.randomUUID();
     const kindField = std ? html`<input type="hidden" id="wfKind" value="standard">${std.key ? html`<input type="hidden" id="wfKey" value="${std.key}">` : ''}`
-        : html`<div class="wf-seg" role="radiogroup" aria-label="구분"><label><input type="radio" name="wfKind" value="notice" checked>공지<small>읽으면 끝</small></label><label><input type="radio" name="wfKind" value="task">업무지시<small>처리 결과 받음</small></label></div>
-            <label class="wf-due-field">처리 기한 · 선택<input type="date" id="wfDue"></label>`;
+        : html`<div class="wf-seg" role="radiogroup" aria-label="구분"><label><input type="radio" name="wfKind" value="notice" checked>공지</label><label><input type="radio" name="wfKind" value="task">업무지시</label></div>
+            <label class="wf-due-field">처리 기한<input type="date" id="wfDue"></label>`;
     const sites = state.hqSites || [];
-    show(std ? (std.key ? '새 판 올리기' : '회사 기준 올리기') : '공지·업무지시 보내기', html`${kindField}${std?.key ? html`<p class="wf-note">이전 판은 보존 · 현장에는 이 판이 지금 기준</p>` : ''}
+    show(std ? (std.key ? '새 판 올리기' : '회사 기준 올리기') : '공지·업무지시 보내기', html`${kindField}
         <label>제목<input id="wfTitle" type="text" maxlength="200" value="${std?.title || ''}" placeholder="${std ? '예: 관리사무소 복무 규정' : '예: 소화기 점검표 제출'}"></label><label>${std ? (std.key ? '이번 판에서 바뀐 점' : '설명') : '내용'}<textarea id="wfBody" rows="5" maxlength="6000"></textarea></label>
-        <label>첨부 · 선택 · 5개 · 6MB까지 · PDF·엑셀·워드·한글·사진<input id="wfFiles" type="file" accept="${ACCEPT}" multiple></label>
+        <label>첨부<input id="wfFiles" type="file" accept="${ACCEPT}" multiple></label>
         <div class="wf-sites-hd"><p class="wf-field-label">보낼 현장 · ${sites.length}곳</p>${button('selectAll', '전체 선택 / 해제', 'class="wf-text-btn"')}</div>
         <div class="wf-sites">${sites.map(s => html`<label class="wf-site"><input type="checkbox" name="wfSite" value="${s.aptId}" ${html.raw(std ? 'checked' : '')}>${s.name}</label>`)}</div>
-        <div class="wf-actbar"><p class="wf-error" role="alert"></p>${button('send', '선택한 현장에 보내기', 'class="wf-primary"')}<p class="wf-meta">보낸 뒤 수정 불가 · ${std ? '바뀌면 새 판으로' : '바뀐 내용은 새로 전송'}</p></div>`,
+        <div class="wf-actbar"><p class="wf-error" role="alert"></p>${button('send', '선택한 현장에 보내기', 'class="wf-primary"')}</div>`,
         std ? button('standards', '회사 기준', 'class="wf-back"') : button('messages', '목록', 'class="wf-back"'), true);
 }
 
@@ -189,7 +209,7 @@ async function openStandards() {
         if (auth.currentUser !== user || !dialog.open || ticket !== viewSeq) return;
         standards.forEach(s => stdCounts.set(s.key, s.count));
         // 한 기준 = 카드 한 장. 현장은 제목·등록일·확인 여부만, 본사는 판 수·열람 수와 '새 판 올리기'
-        show('회사 기준', html`<p class="wf-note">${hqMode ? '규정·양식을 판으로 보관 · 현장에는 최신 판만 · 현장별 열람 기록' : '본사 규정·양식 · 최신 판만 표시'}</p>
+        show('회사 기준', html`${hqMode ? '' : html`<p class="wf-note">본사 규정·양식 · 최신 판만 표시</p>`}
             ${canPublish ? html`<div class="wf-card-actions">${button('compose', '새 기준 올리기', 'class="wf-primary" data-std="1"')}</div>` : ''}
             ${standards.length ? html`<div class="wf-cards">${standards.map(s => {
                 const m = s.latest, rs = Object.values(m.receipts || {}), read = rs.filter(r => r.readAt).length;
@@ -228,6 +248,12 @@ function dueFact(m, r, lateAny = null) {
     const days = daysTo(m.due), late = lateAny ?? overdue(m, r), done = m.kind === 'task' && r?.status === 'done';
     return { l: '기한', v: dateKo(m.due), s: done ? '' : days < 0 ? (m.preview ? `${-days}일 지남` : '') : days ? `${days}일 남음` : '오늘까지', hot: !!late };
 }
+// 본사 상세(11-19 · Codex 웹 시안 전체 상세 p110 를 옮김) — 제목 아래 상태 칩·메타 한 줄, 본문 오른쪽에 '세부 정보'(같은 사실 칸을 이름–값으로)
+const stateLine = (b, meta) => html`<div class="wf-meta-line"><span class="wf-badge ${b[1]}">${b[0]}</span><span class="wf-meta">${meta}</span></div>`;
+// 열람 표시(사용자 11-19 "안읽음 읽음 보다 아이콘으로") — 읽음 = 초록 체크, 안 읽음 = 빈 원. 시각은 마우스를 올리면(title)
+const READ_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.7L16 9.5"/></svg>', UNREAD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>';
+const readMark = r => r.readAt ? html`<span class="wf-read is-read" role="img" title="${stamp(r.readAt)} 읽음" aria-label="${stamp(r.readAt)} 읽음">${html.raw(READ_ICON)}</span>` : html`<span class="wf-read" role="img" title="안 읽음" aria-label="안 읽음">${html.raw(UNREAD_ICON)}</span>`;
+const detailGrid = (main, cells) => html`<div class="wf-detail"><div class="wf-detail-main">${main}</div><aside class="wf-props" aria-label="세부 정보"><h3>세부 정보</h3>${facts(cells)}</aside></div>`;
 const fileRow = (f, i) => html`<button type="button" class="wf-doc-file" data-action="workflowAction" data-op="file" data-index="${i}"><span>${f.name}</span><span class="wf-meta">${Math.ceil(f.size / 1024)}KB · 내려받기</span></button>`;
 const logList = (title, items) => items.length ? html`<h3 class="wf-group">${title} <span>${items.length}</span></h3><ol class="wf-log">${items}</ol>` : '';
 
@@ -253,10 +279,12 @@ function renderDetail() {
         const cells = task ? [dueFact(m, null, late > 0) || { l: '기한', v: '없음' }, { l: '완료', v: `${done} / ${n}곳`, bar: n ? done / n : 0 },
             m.preview ? { l: '기한 지남', v: `${late}곳`, s: checkable && done ? `완료 중 본사 확인 ${count(r => r.checkedAt)}/${done}` : '' } : { l: '열람', v: `${read} / ${n}곳` }]   // 빨강은 '지남' 날짜 줄에만(골조 규칙) : { l: '열람', v: `${read} / ${n}곳` }]
             : [{ l: '보낸 날', v: dayOnly(m.createdAt) }, { l: '확인', v: `${read} / ${n}곳`, bar: n ? read / n : 0 }];
-        show(m.title, html`${facts(cells)}${doc}
-            <h3 class="wf-group">현장별 현황</h3>
-            <div class="wf-table-scroll"><table class="wf-receipts"><thead><tr><th>현장</th><th>상태</th><th>열람</th><th>마지막 소식</th>${checkable ? html`<th>본사 확인</th>` : ''}</tr></thead><tbody>${rows.map(({ aptId, r, b, last }) => html`<tr><td><strong>${m.recipientNames?.[aptId] || aptId}</strong></td><td><span class="wf-badge ${b[1]}">${b[0] === '본사 확인' ? '완료' : b[0]}</span></td><td>${r.readAt ? stamp(r.readAt) : '안 읽음'}</td><td class="wf-last">${last ? last.text : '-'}</td>${checkable ? html`<td>${r.checkedAt ? stamp(r.checkedAt) : r.status === 'done' ? button('check', '확인', html`class="wf-check" data-apt-id="${aptId}"`) : ''}</td>` : ''}</tr>`)}</tbody></table></div>
-            ${logList('현장 회신', replies.map(r => reply(r, m.recipientNames?.[r.aptId] || r.aptId)))}`, back, true, task ? `${kindText(m)} · ${dayOnly(m.createdAt)} 보냄` : kindText(m));
+        // 제목 아래 칩 = 이 지시 전체의 상태 하나(지남이 하나라도 있으면 지남) — 현장별 상태는 아래 표에
+        const chip = task ? (late ? ['기한 지남', 'is-new'] : n && done === n ? ['완료', 'is-ok'] : ['진행 중', 'is-doing']) : (n && read === n ? ['모두 확인', 'is-ok'] : ['확인 중', '']);
+        show(m.title, html`${stateLine(chip, `${dayOnly(m.createdAt)} 보냄 · 대상 ${n}곳`)}${detailGrid(html`<h3 class="wf-group">${task ? '요청한 일' : '공지 내용'}</h3>${doc}
+            <h3 class="wf-group">현장별 진행</h3>
+            <div class="wf-table-scroll"><table class="wf-receipts"><thead><tr><th>현장</th><th>상태</th><th>열람</th><th>마지막 소식</th>${checkable ? html`<th>본사 확인</th>` : ''}</tr></thead><tbody>${rows.map(({ aptId, r, b, last }) => html`<tr><td><strong>${m.recipientNames?.[aptId] || aptId}</strong></td><td><span class="wf-badge ${b[1]}">${b[0] === '본사 확인' ? '완료' : b[0]}</span></td><td>${readMark(r)}</td><td class="wf-last">${last ? last.text : ''}</td>${checkable ? html`<td>${r.checkedAt ? stamp(r.checkedAt) : r.status === 'done' ? button('check', '확인', html`class="wf-check" data-apt-id="${aptId}"`) : ''}</td>` : ''}</tr>`)}</tbody></table></div>
+            ${logList('처리 기록', replies.map(r => reply(r, m.recipientNames?.[r.aptId] || r.aptId)))}`, cells)}`, back, true, kindText(m));
         current = m;
         return;
     }
@@ -299,9 +327,11 @@ function renderStandard(m) {
     const back = button('standards', '회사 기준 목록', 'class="wf-back"');
     if (hqMode) {
         const rs = Object.entries(m.receipts || {}), read = rs.filter(([, r]) => r.readAt).length;
-        show(m.title, html`${facts([dateCell, { l: '확인', v: `${read} / ${rs.length}곳`, bar: rs.length ? read / rs.length : 0 }, verCell])}${doc}
-            <h3 class="wf-group">현장별 열람</h3><div class="wf-table-scroll"><table class="wf-receipts"><thead><tr><th>현장</th><th>열람 시각</th></tr></thead><tbody>${rs.map(([aptId, r]) => html`<tr><td><strong>${m.recipientNames?.[aptId] || aptId}</strong></td><td>${r.readAt ? stamp(r.readAt) : '안 읽음'}</td></tr>`)}</tbody></table></div>
-            ${logList('현장 질문', replies.map(r => html`<li class="wf-log-item"><div class="wf-log-hd"><strong>${m.recipientNames?.[r.aptId] || r.aptId}</strong><span class="wf-meta">${stamp(r.at)}</span></div><p class="wf-copy">${r.text}</p></li>`))}`, back, true, '회사 기준');
+        const chip = rs.length && read === rs.length ? ['모두 확인', 'is-ok'] : ['확인 중', ''];
+        show(m.title, html`${stateLine(chip, `${known ? `${count}판 · ` : ''}${dayOnly(m.createdAt)} ${revised ? '개정' : '등록'} · 대상 ${rs.length}곳`)}${detailGrid(html`<h3 class="wf-group">${revised ? '이번에 바뀐 점' : '기준 본문'}</h3>${doc}
+            <h3 class="wf-group">현장별 열람</h3><div class="wf-table-scroll"><table class="wf-receipts"><thead><tr><th>현장</th><th>열람</th></tr></thead><tbody>${rs.map(([aptId, r]) => html`<tr><td><strong>${m.recipientNames?.[aptId] || aptId}</strong></td><td>${readMark(r)}</td></tr>`)}</tbody></table></div>
+            ${logList('현장 질문', replies.map(r => html`<li class="wf-log-item"><div class="wf-log-hd"><strong>${m.recipientNames?.[r.aptId] || r.aptId}</strong><span class="wf-meta">${stamp(r.at)}</span></div><p class="wf-copy">${r.text}</p></li>`))}`,
+            [dateCell, { l: '확인', v: `${read} / ${rs.length}곳`, bar: rs.length ? read / rs.length : 0 }, verCell])}`, back, true, '회사 기준');
         current = m;
         return;
     }
@@ -377,11 +407,10 @@ async function openDuties() {
             const side = allDone ? html`<span class="wf-badge is-ok">모두 완료</span>` : days < 0 ? html`<span class="wf-badge is-new">${-days}일 지남</span>`
                 : html`<span class="wf-badge ${days <= 30 ? 'is-doing' : ''}">${days ? days + '일 남음' : '오늘까지'}</span>`;
             return html`<div class="wf-card wf-duty"><div class="wf-duty-main"><span class="wf-card-title">${d.title}</span>
-                <span class="wf-card-sub"><span class="wf-chip">${(DUTY_CYCLES.find(([v]) => v === d.cycleMonths) || [, ''])[1]}</span><span class="wf-due">기한 ${dateKo(d.nextDue)}</span><span class="wf-meta">${d.aptIds.length}곳</span></span>
-                <span class="wf-meta">${d.sent ? `업무지시 보냄 · 완료 ${done}/${rs.length}` : '미전송'}</span></div>${side}
+                <span class="wf-card-sub"><span class="wf-chip">${(DUTY_CYCLES.find(([v]) => v === d.cycleMonths) || [, ''])[1]}</span><span class="wf-due">기한 ${dateKo(d.nextDue)}</span><span class="wf-meta">${d.aptIds.length}곳</span><span class="wf-meta">${d.sent ? `완료 ${done}/${rs.length}` : '미전송'}</span></span></div>${side}
                 <div class="wf-duty-acts">${d.sent ? button('dutyMsg', '보낸 업무지시 보기', html`data-id="${d.sent.id}"`) : button('dutySend', '현장에 보내기', html`class="wf-primary" data-id="${d.id}"`)}${d.sent ? button('dutyNext', d.cycleMonths ? '다음 회차로' : '끝내기', html`data-id="${d.id}"`) : ''}${button('dutyEdit', '고치기', html`class="wf-text-btn" data-id="${d.id}"`)}</div></div>`;
         };
-        show('교육·자격 기한', html`<p class="wf-note">협회·관청 교육·자격·신고 기한 등록 → 기한 전 업무지시로 현장 전송 → 완료 확인</p>
+        show('교육·자격 기한', html`
             <div class="wf-card-actions">${button('dutyEdit', '기한 등록', 'class="wf-primary"')}</div>
             ${duties.length ? html`<div class="wf-cards">${duties.map(card)}</div>` : html`<p class="wf-std-empty">등록한 기한 없음</p>`}`, '', true);
     } catch (e) { error(e.message); }
@@ -393,7 +422,7 @@ function dutyForm(id) {
     show(d ? '기한 고치기' : '기한 등록', html`<label>이름<input id="wfDutyTitle" type="text" maxlength="100" value="${d?.title || ''}" placeholder="예: 소방안전관리자 실무교육"></label>
         <p class="wf-field-label">주기</p><div class="wf-seg" role="radiogroup" aria-label="주기">${DUTY_CYCLES.map(([v, l]) => html`<label><input type="radio" name="wfDutyCycle" value="${v}" ${html.raw((d ? d.cycleMonths === v : v === 24) ? 'checked' : '')}>${l}</label>`)}</div>
         <label>다음 기한<input id="wfDutyDue" type="date" value="${d?.nextDue || ''}"></label>
-        <label>현장에 보낼 말 · 선택<textarea id="wfDutyNote" rows="3" maxlength="2000" placeholder="비워 두면 기본 문구로 전송">${d?.note || ''}</textarea></label>
+        <label>현장에 보낼 말<textarea id="wfDutyNote" rows="3" maxlength="2000" placeholder="비워 두면 기본 문구로 전송">${d?.note || ''}</textarea></label>
         <div class="wf-sites-hd"><p class="wf-field-label">대상 현장 · ${sites.length}곳</p>${button('selectAll', '전체 선택 / 해제', 'class="wf-text-btn"')}</div>
         <div class="wf-sites">${sites.map(s => html`<label class="wf-site"><input type="checkbox" name="wfSite" value="${s.aptId}" ${html.raw(chosen.has(s.aptId) ? 'checked' : '')}>${s.name}</label>`)}</div>
         <div class="wf-actbar"><p class="wf-error" role="alert"></p>${button('dutySave', '저장', 'class="wf-primary"')}${d ? button('dutyStop', '챙기기 중단', html`class="wf-text-btn" data-id="${d.id}"`) : ''}</div>`,
@@ -583,14 +612,16 @@ export function initWorkflow() {
         if (e.target.classList?.contains('cal-cell') && ['Enter', ' '].includes(e.key)) { e.preventDefault(); e.target.click(); }
     });
     auth.onAuthStateChanged?.(user => {
-        sessionSeq++; viewSeq++; inboxLoading = null; inboxFor = null; linkCheckedAt = 0; state.hqLinked = false; state.hqInbox = []; state.hqInboxError = ''; inboxAt = 0;
+        sessionSeq++; viewSeq++; inboxLoading = null; inboxFor = null; linkCheckedAt = 0; state.hqLinked = false; state.hqInbox = []; state.hqInboxError = ''; inboxAt = 0; inboxHasStandards = false;
         if (!user && dialog?.open) dialog.close();
+        if (!user && hqPage) { hqPage = null; dialog = null; }   // 다음 로그인이 현장이면 다시 팝업으로
     });
 }
 
 export async function workflowAction(el) {
     const op = el.dataset.op;
     if (op === 'close') { if (!busy) { viewSeq++; dialog.close(); } return; }
+    if (hqPage && ['messages', 'standards', 'duties'].includes(op)) hqPage.onView(op);   // 본사 메뉴·머리를 그 페이지로
     if (op === 'messages') return openMessages();
     if (op === 'more') return openMessages(true);
     if (op === 'detail') return detail(el.dataset.id);

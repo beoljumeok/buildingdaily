@@ -10,7 +10,7 @@
  * 사용처: ai.js(공문 다듬기), meetings.js(회의 안건), today.js(간편기록 추출·말로 적기)
  * 계약: POST { prompt, system?, temperature?, json?, maxOutputTokens?, quality?, image?, audio? } → { text }
  *       quality:'high' → 문체 품질용 상위 모델. 생략하면 lite.
- * 인증: Firebase ID 토큰 + aptId claim (disputeChat과 동일)
+ * 인증: Firebase ID 토큰 + aptId claim (disputeChat과 동일) · 또는 본사(role hq + orgId · 하루 상한은 회사 단위 org_{orgId})
  */
 const { onRequest } = require("firebase-functions/https");
 const { defineSecret } = require("firebase-functions/params");
@@ -72,14 +72,16 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
   // 상세(모델·할당량·업스트림 JSON)는 console에만 — 소장님 화면에 영문 원문이 뜨면 안 됨.
   const AUTH_MSG = "로그인이 만료되었습니다. 새로고침 후 다시 로그인해 주세요.";
 
-  // 🔒 앱 로그인 사용자만 (aptId claim 필수)
+  // 🔒 앱 로그인 사용자만 — 현장(aptId claim) 또는 본사(role hq + orgId · 11-19 본사 주간 취합 요약)
+  //   aptId = 하루 상한을 세는 단위(테넌트). 본사는 회사 단위로 따로 센다(org_ 접두 — 현장 id 와 섞이지 않게)
   let aptId;
   try {
     const idToken = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
     // 보안(F-2): checkRevoked=true — 계정 차단(revoke) 즉시 반영 (hq.js와 동일 수준, +50~100ms 허용)
     const decoded = await admin.auth().verifyIdToken(idToken, true);
-    if (!decoded.aptId) return res.status(403).json({ error: AUTH_MSG });
-    aptId = decoded.aptId;
+    const hq = !decoded.aptId && decoded.role === "hq" && !decoded.mustChangePw && /^[a-zA-Z0-9_-]{1,64}$/.test(decoded.orgId || "");
+    if (!decoded.aptId && !hq) return res.status(403).json({ error: AUTH_MSG });
+    aptId = decoded.aptId || `org_${decoded.orgId}`;
   } catch (e) {
     return res.status(401).json({ error: AUTH_MSG });
   }

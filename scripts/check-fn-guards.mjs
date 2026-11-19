@@ -25,7 +25,7 @@ process.env.DATA_GO_KEY = 'test-datago';
 let aptData = {};
 const writes = [];   // [path, data]
 function docRef(p) {
-    return {
+    return { path: p,
         get: async () => (p === 'apartments/apt1'
             ? { exists: true, data: () => aptData }
             : { exists: false, data: () => undefined, get: () => undefined }),
@@ -35,12 +35,13 @@ function docRef(p) {
 }
 const fakeDb = {
     collection: (c) => ({ doc: (id) => docRef(`${c}/${id}`) }),
-    runTransaction: async (fn) => fn({ get: async () => ({ exists: false }), set: () => {} }),
+    runTransaction: async (fn) => fn({ get: async () => ({ exists: false }), set: (ref, data) => { writes.push([ref.path, data]); } }),
 };
 const fs = () => fakeDb;
 fs.FieldValue = { serverTimestamp: () => 'TS' };
 Object.defineProperty(admin, 'firestore', { value: fs, configurable: true });
-Object.defineProperty(admin, 'auth', { value: () => ({ verifyIdToken: async () => ({ aptId: 'apt1' }) }), configurable: true });
+let claims = { aptId: 'apt1' };   // ⑥ 에서 본사·권한 없음으로 바꿔 본다
+Object.defineProperty(admin, 'auth', { value: () => ({ verifyIdToken: async () => claims }), configurable: true });
 
 const { geminiText } = req('./gemini.js');
 const { syncElevatorCheckups } = req('./elevator.js');
@@ -168,10 +169,23 @@ async function main() {
         assert.equal(bodies.length, count);
     }));
 
+    await t('⑥ 본사 계정(role hq + orgId)도 AI 를 쓴다 · 하루 상한은 회사 단위 · aptId 도 본사도 아니면 403', silence(async () => {
+        globalThis.fetch = async () => json({ candidates: [{ content: { parts: [{ text: '요약' }] } }] });
+        const day = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+        try {
+            writes.length = 0; claims = { role: 'hq', orgId: 'org-1' };
+            assert.equal((await call(geminiText, { prompt: '본사 요약' })).code, 200);
+            assert(writes.some(([p]) => p === `aiUsage/org_org-1__${day}`), `회사 단위로 안 셌다: ${JSON.stringify(writes.map((w) => w[0]))}`);
+            for (const bad of [{ role: 'officer' }, { role: 'hq' }, { role: 'hq', orgId: '../x' }, { role: 'hq', orgId: 'org-1', mustChangePw: true }, { role: 'staff' }]) {
+                claims = bad; assert.equal((await call(geminiText, { prompt: '막혀야 함' })).code, 403, JSON.stringify(bad));
+            }
+        } finally { claims = { aptId: 'apt1' }; }
+    }));
+
     globalThis.fetch = realFetch;
     Date.now = realNow;
     AbortSignal.timeout = realTimeout;
-    console.log(`\n  ${fail.length ? '★' + fail.length + '건 실패' : '전부 통과'} (5묶음 · ${FN_DIR})`);
+    console.log(`\n  ${fail.length ? '★' + fail.length + '건 실패' : '전부 통과'} (6묶음 · ${FN_DIR})`);
     process.exitCode = fail.length ? 1 : 0;
 }
 main().catch((e) => { console.error(e); process.exitCode = 1; });

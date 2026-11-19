@@ -27,6 +27,8 @@ try {
     const ids=async()=>p.locator('.hqm-site-table tbody tr td:first-child button').evaluateAll(es=>es.map(e=>e.dataset.aptId).join(''));
     const header=key=>p.locator(`.hqm-site-table [data-field="columnSort"][data-value="${key}"]`);
     const nav=async tab=>p.locator(`.hqm-sidebar [data-hqtab="${tab}"]`).click();
+    // PC 웹 테마에선 정렬 선택칸을 숨긴다(표 머리와 같은 기능 · 11-19) — 휴대폰 카드 보기에선 그대로 쓴다. 숨겨졌으면 값을 넣고 change 를 낸다(같은 처리 길)
+    const pick=async v=>{const sel=p.locator('[data-hq-field="sort"]');if(await sel.isVisible())return sel.selectOption(v);await sel.evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));},v);};
     // 11 must sort numerically above 3; absent data is not a proven zero.
     await header('complaints').click();assert.equal(await ids(),'badc');
     assert.equal(await header('complaints').evaluate(e=>e.closest('th').getAttribute('aria-sort')),'descending');
@@ -37,7 +39,7 @@ try {
     await header('name').focus();await p.keyboard.press('Enter');assert.equal(await ids(),'bcad');
     assert.ok(await header('name').evaluate(e=>e===document.activeElement),'keyboard focus survives rerender');
     await p.keyboard.press('Space');assert.equal(await ids(),'dacb');
-    await p.locator('[data-hq-field="sort"]').selectOption('name');assert.equal(await ids(),'bcad','select resets default direction');
+    await pick('name');assert.equal(await ids(),'bcad','select resets default direction');
     await header('log').click();assert.equal(await ids(),'bdca');
     await header('approvals').click();assert.equal(await ids(),'badc');
     const queue=await p.locator('.hqm-priority-row strong').allTextContents();
@@ -47,7 +49,7 @@ try {
         ['log','missing','bdca','acdb'],['log','oldest','dcba','abcd'],
         ['approval','pending','badc','cdab'],['approval','wait','abdc','cdba'],
     ]) {
-        await nav(tab);await p.locator('[data-hq-field="sort"]').selectOption('name');
+        await nav(tab);await pick('name');
         await header(key).click();assert.equal(await ids(),forward,`${tab}/${key} first click`);
         await header(key).click();assert.equal(await ids(),reverse,`${tab}/${key} second click`);
         await header('name').click();assert.equal(await ids(),'bcad');
@@ -74,7 +76,7 @@ try {
         assert.ok(await p.locator('#hqView').evaluate(e=>e.scrollWidth<=e.clientWidth+1),`overflow ${width}`);
         if(width<761) {
             assert.equal(await header('name').isVisible(),false,'hidden mobile headers have no focusable controls');
-            await p.locator('[data-hq-field="sort"]').selectOption('name');
+            await pick('name');
             assert.equal((await ids()).split('p').filter(Boolean)[0],'0','mobile select still sorts');
         }
     }

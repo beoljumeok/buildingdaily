@@ -17,7 +17,7 @@
 //   A8 업무지시 마무리(11-18) — 목록 '기한 지남 n곳'(완료한 곳 빼고 · 화면 계산) · 상세 '본사 확인' 칸 · 완료한 현장에만 확인 단추 → 누르면 시각
 //      · ★파일럿 본사엔 확인 칸도 기한 지남도 없다(서버 preview 로만 켠다)
 //   A9 교육·자격 기한(11-18) — 데모 본사 메뉴 · 등록 → 남은 날 · 현장에 보내기 = 정해진 id 업무지시 · 현장 완료 → 완료 n/m · 다음 회차 · ★파일럿 막힘
-//   A6 Graphite(#1C1D1F)+Glacier(#CFE3F5) 테마 — 데모·QA 본사에만 · ★파일럿은 기본 파랑 그대로(실제 계산된 색으로 본다)
+//   A6 웹 테마(11-19 · Codex 웹 시안) — 파란 위 막대 · 흰 메뉴·본문 · 파랑 강조 하나 — 데모·QA 본사에만 · ★파일럿은 기본 그대로(실제 계산된 색으로 본다)
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -31,11 +31,16 @@ const MUTS = [
     ['도는 중에도 또 실행', 'hq.js', '|| agent.tasks.some(t => t.busy)) return;', ') return;', ['A2']],
     ['★업무표 글자를 그대로 넣음', 'hq.js', '<td>${x.text}${x.status', '<td>${html.raw(x.text)}${x.status', ['A3']],
     ['원문을 늘 민원으로 엶', 'hq.js', "kind === 'logs' ? 'log' : 'complaint'", "'complaint'", ['A4']],
-    ['테마를 안 켬', 'hq.js', "classList?.toggle('hq-theme-graphite', agentOn());", "classList?.toggle('hq-theme-graphite', false);", ['A6']],
-    ['★테마가 파일럿에도 샘', 'hq.js', "classList?.toggle('hq-theme-graphite', agentOn());", "classList?.toggle('hq-theme-graphite', true);", ['A6']],
-    ['회사 기준 메뉴가 모든 본사에', 'hq.js', "${state.currentUserRole === 'hq' && agentOn() ? html`<button type=\"button\" data-action=\"workflowAction\" data-op=\"standards\">", "${state.currentUserRole === 'hq' ? html`<button type=\"button\" data-action=\"workflowAction\" data-op=\"standards\">", ['A7']],
+    ['테마를 안 켬', 'hq.js', "classList?.toggle('hq-theme-web', agentOn());", "classList?.toggle('hq-theme-web', false);", ['A6']],
+    ['★테마가 파일럿에도 샘', 'hq.js', "classList?.toggle('hq-theme-web', agentOn());", "classList?.toggle('hq-theme-web', true);", ['A6']],
+    ['회사 기준·기한 메뉴가 모든 본사에', 'hq.js', "state.currentUserRole === 'hq' && (v === 'messages' || agentOn());", "state.currentUserRole === 'hq' && (v === 'messages' || true);", ['A7', 'A9']],
+    ['★본사 업무가 다시 팝업(페이지 자리에 안 붙임)', 'hq.js', "if (wfOn(view)) root.querySelector('.hqm-wf-slot')?.replaceWith(wfHost());", '', ['A7', 'A8', 'A9', 'A10']],
+    ['요약을 안 부름', 'hq.js', '    if (task.result?.rows?.length) summarize(task);', '', ['A11']],
+    ['★모델 답을 근거 검사 없이 그대로 실음', 'hq.js', 'task.summary = { lines: groundSummary(raw, items) };', 'task.summary = { lines: (JSON.parse(raw).lines || []).map((l) => ({ text: l.text, refs: (l.refs || []).map((n) => items[n - 1]).filter(Boolean) })) };', ['A11']],
+    ['열람을 다시 글자로', 'workflow.js', '<td>${readMark(r)}</td><td class="wf-last">', "<td>${r.readAt ? stamp(r.readAt) : '안 읽음'}</td><td class=\"wf-last\">", ['A10']],
+    ['상세 오른쪽 세부 정보가 빠짐', 'workflow.js', '<aside class="wf-props" aria-label="세부 정보"><h3>세부 정보</h3>${facts(cells)}</aside>', '', ['A10']],
+    ['다른 목록으로 가도 메뉴·머리가 그대로', 'workflow.js', "if (hqPage && ['messages', 'standards', 'duties'].includes(op)) hqPage.onView(op);", '', ['A10']],
     ['★새 판에 key 를 안 보냄(기준이 하나 더 생김)', 'workflow.js', "key: document.getElementById('wfKey')?.value || undefined,", '', ['A7']],
-    ['올리기 버튼을 서버 허락 없이', 'workflow.js', "${canPublish ? html`<div class=\"wf-card-actions\">", "${true ? html`<div class=\"wf-card-actions\">", ['A7']],
     ['기준 상세를 공지 틀로 그림(처리 상태 칸)', 'workflow.js', "    if (m.kind === 'standard') return renderStandard(m);", '', ['A7']],
     ['★본사 확인 칸이 파일럿에도', 'workflow.js', "checkable = m.preview && task;", "checkable = task;", ['A8']],
     ['★기한 지남이 파일럿에도', 'workflow.js', "!!(m.preview && m.kind === 'task' && m.due", "!!(m.kind === 'task' && m.due", ['A8']],
@@ -62,14 +67,16 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwA
 
 async function openHq(page, orgId, { demo = false, fail = false } = {}) {
     await page.evaluate(async ({ orgId, demo, fail, weekly, siteData, png }) => {
-        window.__calls = []; window.__hold = false;
+        window.__calls = []; window.__hold = false; window.__gem = null;
         const before = window.fetch;
         window.fetch = async (url, opt) => {
-            const m = String((url && url.url) || url).match(/\/(hqSites|hqSiteData|hqFile|hqWeekly)$/);
+            const m = String((url && url.url) || url).match(/\/(hqSites|hqSiteData|hqFile|hqWeekly|geminiText)$/);
             if (!m) return before(url, opt);
             const body = JSON.parse((opt && opt.body) || '{}');
             window.__calls.push({ fn: m[1], body });
             const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
+            // 주간 취합 요약(AI) — 실제 모델 대신 검사가 정한 답(window.__gem). 기본은 빈 요약
+            if (m[1] === 'geminiText') return json((window.__gem || {}).body || { text: '{"lines":[]}' }, (window.__gem || {}).status || 200);
             if (m[1] === 'hqWeekly') {
                 if (window.__hold) await new Promise((r) => { window.__release = r; });
                 return fail ? json({ error: '주간 취합을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.' }, 500) : json(weekly);
@@ -178,22 +185,23 @@ const TESTS = {
         // 실제로 계산된 색 — 클래스 이름이 아니라 화면에 칠해진 값을 본다
         const colors = () => page.evaluate(() => {
             const nav = document.querySelector('#hqView nav [aria-current="page"]');
-            return { theme: document.getElementById('hqScreen').classList.contains('hq-theme-graphite'),
+            return { theme: document.getElementById('hqScreen').classList.contains('hq-theme-web'),
                 navBg: nav ? getComputedStyle(nav).backgroundColor : '', navText: nav ? getComputedStyle(nav).color : '',
                 run: (() => { const b = document.querySelector('#hqView .hqa-run'); return b ? getComputedStyle(b).backgroundColor : ''; })(),
                 runText: (() => { const b = document.querySelector('#hqView .hqa-run'); return b ? getComputedStyle(b).color : ''; })(),
                 side: (() => { const sb = document.querySelector('#hqView .hqm-sidebar'); return sb ? getComputedStyle(sb).backgroundColor : ''; })(),
                 sideText: (() => { const sb = document.querySelector('#hqView .hqm-sidebar'); return sb ? getComputedStyle(sb).color : ''; })(),
-                canvas: getComputedStyle(document.getElementById('hqScreen')).backgroundColor };
+                canvas: getComputedStyle(document.getElementById('hqScreen')).backgroundColor,
+                bar: (() => { const b = document.querySelector('#hqView .hqm-appbar'); return b ? getComputedStyle(b).display + ' ' + getComputedStyle(b).backgroundColor : 'none'; })() };
         });
         await openHq(page, 'demo-hq'); await goAgent(page);
         const demo = await colors();
         await openHq(page, 'sample-hq');
         const pilot = await colors();
         return [
-            ['A6 데모 본사: 활성 메뉴 = Glacier 바탕 · Graphite 글자 · 만들기 버튼 = Graphite', demo.theme && demo.navBg === 'rgb(207, 227, 245)' && demo.navText === 'rgb(28, 29, 31)' && demo.run === 'rgb(28, 29, 31)', demo],
-            ['A6 ★두 색이 화면의 주인 — 메뉴 = Graphite 바탕·Glacier 글자 · 본문 바탕 = Glacier · 버튼 글자 = Glacier', demo.side === 'rgb(28, 29, 31)' && demo.sideText === 'rgb(207, 227, 245)' && demo.canvas === 'rgb(207, 227, 245)' && demo.runText === 'rgb(207, 227, 245)', demo],
-            ['A6 ★파일럿(sample-hq)은 테마가 안 켜지고 기본 파랑 그대로(활성 메뉴 #eef3fe) · 에이전트 화면도 안 남는다', !pilot.theme && pilot.navBg === 'rgb(238, 243, 254)' && pilot.side === 'rgb(255, 255, 255)' && !pilot.run, pilot],
+            ['A6 데모 본사: 파란 위 막대(#123fa6) · 활성 메뉴 = 옅은 파랑 바탕·파랑 글자 · 만들기 버튼 = 파랑·흰 글자(강조 한 색)', demo.theme && demo.bar === 'flex rgb(18, 63, 166)' && demo.navBg === 'rgb(230, 238, 250)' && demo.navText === 'rgb(18, 63, 166)' && demo.run === 'rgb(18, 63, 166)' && demo.runText === 'rgb(255, 255, 255)', demo],
+            ['A6 ★메뉴·본문 바탕 = 흰색(Codex 웹 시안 · 옛 Graphite·Glacier 걷음)', demo.side === 'rgb(255, 255, 255)' && demo.canvas === 'rgb(255, 255, 255)', demo],
+            ['A6 ★파일럿(sample-hq)은 테마가 안 켜지고 위 막대도 없이 기본 파랑 그대로(활성 메뉴 #eef3fe) · 에이전트 화면도 안 남는다', !pilot.theme && pilot.bar === 'none' && pilot.navBg === 'rgb(238, 243, 254)' && pilot.side === 'rgb(255, 255, 255)' && !pilot.run, pilot],
         ];
     },
     async A7(app) {
@@ -218,8 +226,8 @@ const TESTS = {
         });
         const dlgHas = (re) => page.waitForFunction((src) => new RegExp(src).test(document.getElementById('workflowDialog')?.textContent || ''), re.source, { timeout: 8000 }).then(() => true, () => false);
         await openHq(page, 'demo-hq'); await wire();
-        const nav = await page.evaluate(() => !!document.querySelector('#hqView nav [data-op="standards"]'));
-        await page.click('#hqView nav [data-op="standards"]');
+        const nav = await page.evaluate(() => !!document.querySelector('#hqView nav [data-hqtab="standards"]'));
+        await page.click('#hqView nav [data-hqtab="standards"]');
         await dlgHas(/올린 회사 기준 없음/);
         await page.click('#workflowDialog [data-op="compose"][data-std]');
         const form = await page.evaluate(() => ({ kind: document.getElementById('wfKind')?.value, due: !!document.getElementById('wfDue'), checked: [...document.querySelectorAll('[name=wfSite]')].map((n) => n.checked) }));
@@ -242,17 +250,17 @@ const TESTS = {
         token = 'hq';
         await page.evaluate(() => document.getElementById('workflowDialog')?.close());
         await openHq(page, 'sample-hq'); await wire();
-        const pilotNav = await page.evaluate(() => !!document.querySelector('#hqView nav [data-op="standards"]'));
-        await page.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'standards' } }));
-        await dlgHas(/올린 회사 기준 없음/);
-        const pilotPublish = await page.evaluate(() => !!document.querySelector('#workflowDialog [data-op="compose"]'));
+        const pilotNav = await page.evaluate(() => !!document.querySelector('#hqView nav [data-hqtab="standards"]'));
+        await page.evaluate(() => window.__hq.hqNavigate({ dataset: { hqtab: 'standards' } }));
+        const forced = await page.evaluate(() => !!document.querySelector('#hqView #workflowDialog') || /회사 기준/.test(document.querySelector('#hqView h1')?.textContent || ''));
+        const pilotPublish = (await page.evaluate(() => window.__hqMsg({ action: 'standards' }))).body?.canPublish;
         return [
             ["A7 데모 본사엔 '회사 기준' 메뉴", nav, nav],
             ['A7 새 기준 = 종류 회사 기준 · 기한 칸 없음 · 현장 전부 골라 둠', form.kind === 'standard' && !form.due && form.checked.length === 2 && form.checked.every(Boolean), form],
-            ['A7 올린 뒤 상세: 회사 기준 · 현장별 열람만(처리 상태 칸 없음) · 제목 글자는 글자로', first.meta.includes('회사 기준') && first.head.join() === '현장,열람 시각' && first.title.includes('<img') && !first.xss, first],
+            ['A7 올린 뒤 상세: 회사 기준 · 현장별 열람만(처리 상태 칸 없음) · 제목 글자는 글자로', first.meta.includes('회사 기준') && first.head.join() === '현장,열람' && first.title.includes('<img') && !first.xss, first],
             ['A7 목록: 1판 · 최근 판 열람 0/2', /1판 · 최근 판 열람 0\/2/.test(listed), listed],
             ['A7 ★새 판 = 제목 그대로 · 같은 key → 기준은 하나, 2판', prefilled.title.includes('복무 규정') && !!prefilled.key && after.length === 1 && /2판 ·/.test(after[0]), { prefilled, after }],
-            ['A7 ★파일럿(sample-hq)은 메뉴 없음 · 억지로 열어도 올리기 버튼 없음', !pilotNav && !pilotPublish, { pilotNav, pilotPublish }],
+            ['A7 ★파일럿(sample-hq)은 메뉴 없음 · 억지로 가도 페이지가 안 열림 · 서버도 올리기 권한 없음(canPublish false)', !pilotNav && !forced && pilotPublish === false, { pilotNav, forced, pilotPublish }],
         ];
     },
     async A8(app) {
@@ -282,7 +290,7 @@ const TESTS = {
         });
         const rows = () => page.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-receipts tbody tr')].map((tr) => [...tr.children].map((td) => td.textContent.trim())));
         await openHq(page, 'demo-hq'); await wire();
-        await page.click('#hqView nav [data-op="messages"]');
+        await page.click('#hqView nav [data-hqtab="messages"]');
         await until(page, () => !!document.querySelector('#workflowDialog .wf-card'));
         const listed = await text(page, '#workflowDialog .wf-card');
         await page.click('#workflowDialog .wf-card-open');
@@ -291,12 +299,15 @@ const TESTS = {
         const before = await rows();
         const btns = await page.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-check')].map((b) => b.dataset.aptId));
         await page.click('#workflowDialog .wf-check');
-        await until(page, () => !document.querySelector('#workflowDialog .wf-check'));
+        // 확인 뒤 상세를 다시 읽는다 — 중간의 '불러오는 중'(표 없음)을 결과로 읽지 않게, 표가 다시 그려질 때까지
+        await until(page, () => !!document.querySelector('#workflowDialog .wf-receipts') && !document.querySelector('#workflowDialog .wf-check'));
         const after = await rows();
         const saved = fixtureData.get('orgs/demo-hq/messages/a8-task').receipts;
         token = 'hq';
         await page.evaluate(() => document.getElementById('workflowDialog')?.close());
         await openHq(page, 'sample-hq'); await wire();
+        await page.evaluate(() => window.__hq.hqNavigate({ dataset: { hqtab: 'messages' } }));
+        await until(page, () => !!document.querySelector('#workflowDialog .wf-card'));
         await page.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'detail', id: 'a8-pilot' } }));
         await until(page, () => !!document.querySelector('#workflowDialog .wf-receipts'));
         const pilot = await page.evaluate(() => ({ head: [...document.querySelectorAll('#workflowDialog .wf-receipts th')].map((t) => t.textContent), text: document.getElementById('workflowDialog').textContent }));
@@ -332,8 +343,8 @@ const TESTS = {
         const card = () => text(page, '#workflowDialog .wf-duty');
         const due10 = new Date(Date.now() + 10 * 864e5).toLocaleDateString('sv-SE');   // §8-11 — 실행일 기준 열흘 뒤
         await openHq(page, 'demo-hq'); await wire();
-        const nav = await page.evaluate(() => !!document.querySelector('#hqView nav [data-op="duties"]'));
-        await page.click('#hqView nav [data-op="duties"]');
+        const nav = await page.evaluate(() => !!document.querySelector('#hqView nav [data-hqtab="duties"]'));
+        await page.click('#hqView nav [data-hqtab="duties"]');
         await until(page, () => /등록한 기한 없음/.test(document.getElementById('workflowDialog')?.textContent || ''));
         await page.click('#workflowDialog [data-op="dutyEdit"]');
         await page.fill('#wfDutyTitle', '소방안전관리자 실무교육'); await page.fill('#wfDutyDue', due10);
@@ -342,7 +353,7 @@ const TESTS = {
         await until(page, () => !!document.querySelector('#workflowDialog .wf-duty'));
         const saved = await card();
         await page.click('#workflowDialog [data-op="dutySend"]');
-        await until(page, () => /업무지시 보냄/.test(document.querySelector('#workflowDialog .wf-duty')?.textContent || ''));
+        await until(page, () => /완료 0\/2/.test(document.querySelector('#workflowDialog .wf-duty')?.textContent || ''));   // 보낸 기한 = 진행 수가 붙는다(11-19 '업무지시 보냄' 글 뺌)
         const sent = await card();
         const dutyId = [...fixtureData.keys()].find((k) => k.startsWith('orgs/demo-hq/duties/'))?.split('/').at(-1);
         const msg = fixtureData.get(`orgs/demo-hq/messages/duty_${dutyId}_${due10}`);
@@ -356,17 +367,17 @@ const TESTS = {
         token = 'hq';
         await page.evaluate(() => document.getElementById('workflowDialog')?.close());
         await openHq(page, 'sample-hq'); await wire();
-        const pilotNav = await page.evaluate(() => !!document.querySelector('#hqView nav [data-op="duties"]'));
-        await page.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'duties' } }));
-        await until(page, () => /아직 열리지 않았습니다/.test(document.getElementById('workflowDialog')?.textContent || ''));
-        const pilotText = await text(page, '#workflowDialog');
+        const pilotNav = await page.evaluate(() => !!document.querySelector('#hqView nav [data-hqtab="duties"]'));
+        await page.evaluate(() => window.__hq.hqNavigate({ dataset: { hqtab: 'duties' } }));
+        const forced = await page.evaluate(() => !!document.querySelector('#hqView #workflowDialog') || /교육·자격 기한/.test(document.querySelector('#hqView h1')?.textContent || ''));
+        const pilotRes = await page.evaluate(() => window.__hqMsg9({ action: 'duties' }));
         return [
             ["A9 데모 본사엔 '교육·자격 기한' 메뉴 · 주기 기본은 2년", nav && cycle === '24', { nav, cycle }],
             ['A9 등록하면 카드에 남은 날(10일 남음)·미전송', /10일 남음/.test(saved) && /미전송/.test(saved), saved],
             ['A9 ★현장에 보내기 = 정해진 id 의 업무지시(기한 그대로·두 현장) → 카드에 보냄·완료 0/2', msg?.kind === 'task' && msg.due === due10 && Object.keys(msg.receipts).length === 2 && /완료 0\/2/.test(sent), { sent, msg: msg && { kind: msg.kind, due: msg.due } }],
             ['A9 현장이 완료하면 카드가 완료 1/2', /완료 1\/2/.test(half), half],
             ['A9 다음 회차로 → 기한이 2년 뒤 · 새 회차는 아직 안 보냄', next !== due10 && next.startsWith(String(Number(due10.slice(0, 4)) + 2)), next],
-            ['A9 ★파일럿 본사는 메뉴 없음 · 억지로 열어도 서버가 막는다', !pilotNav && /아직 열리지 않았습니다/.test(pilotText), { pilotNav }],
+            ['A9 ★파일럿 본사는 메뉴 없음 · 억지로 가도 페이지가 안 열림 · 서버도 403', !pilotNav && !forced && pilotRes.code === 403, { pilotNav, forced, code: pilotRes.code }],
         ];
     },
     // A10 데모 본사 계정(예시 데이터 모드 · 11-19) — 실제 로그인과 같은 길(state.hqDemo → onHqEnter). 서버 hqMessages 를 한 번도 안 부르고
@@ -393,17 +404,26 @@ const TESTS = {
         });
         const nav = await page.evaluate(() => ['agent', 'messages', 'standards', 'duties'].filter((k) => document.querySelector(`#hqView nav [data-hqtab="${k}"], #hqView nav [data-op="${k}"]`)));
         const dlg = () => text(page, '#workflowDialog');
-        await page.click('#hqView nav [data-op="messages"]');
+        await page.click('#hqView nav [data-hqtab="messages"]');
         await until(page, () => /12월 소방시설 자체점검/.test(document.getElementById('workflowDialog')?.textContent || ''));
         const list = await dlg();
         await page.click('#workflowDialog .wf-card-open[data-id="demo-task-fire"]');
         await until(page, () => !!document.querySelector('#workflowDialog .wf-receipts'));
         const checks0 = await page.evaluate(() => document.querySelectorAll('#workflowDialog .wf-check').length);
+        const layout = await page.evaluate(() => ({ chip: document.querySelector('#workflowDialog .wf-meta-line .wf-badge')?.textContent || '', meta: document.querySelector('#workflowDialog .wf-meta-line .wf-meta')?.textContent || '', props: document.querySelector('#workflowDialog .wf-detail > .wf-props')?.textContent || '', reads: [...document.querySelectorAll('#workflowDialog .wf-receipts tbody .wf-read')].map((e) => e.getAttribute('aria-label')), readText: [...document.querySelectorAll('#workflowDialog .wf-receipts tbody td:nth-child(3)')].map((td) => td.textContent.trim()).join('') }));
         await page.click('#workflowDialog .wf-check');
         await until(page, () => document.querySelectorAll('#workflowDialog .wf-check').length === 0);
         await page.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'standards' } }));
         await until(page, () => /민원 처리 절차/.test(document.getElementById('workflowDialog')?.textContent || ''));
         const stds = await dlg();
+        const stdPage = await page.evaluate(() => ({ inPage: !!document.querySelector('#hqView #workflowDialog'), title: document.querySelector('#hqView h1')?.textContent || '', current: document.querySelector('#hqView nav [aria-current="page"]')?.dataset.hqtab }));
+        const desktopViewport = page.viewportSize();
+        await page.setViewportSize({ width: 390, height: 844 });
+        const mobileStandards = await page.locator('#workflowDialog').evaluate(el => ({
+            height: el.getBoundingClientRect().height, contentHeight: el.firstElementChild.getBoundingClientRect().height,
+            heading: document.getElementById(el.getAttribute('aria-labelledby'))?.textContent,
+        }));
+        await page.setViewportSize(desktopViewport);
         await page.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'duties' } }));
         await until(page, () => !!document.querySelector('#workflowDialog .wf-duty'));
         const duties = await page.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-duty')].map((d) => d.textContent));
@@ -418,12 +438,43 @@ const TESTS = {
         await page.evaluate(() => document.getElementById('hqmDrawer')?.close?.());
         return [
             ['A10 데모 본사 계정 메뉴 = 에이전트 · 공지·업무지시 · 회사 기준 · 교육·자격 기한', nav.length === 4, nav],
-            ['A10 예시 공지·업무지시 목록(기한 지남 포함) · 서버 hqMessages 호출 0', /동절기 배관 동파 예방 점검/.test(list) && /기한 지남/.test(list) && calls.msg === 0, { list: list.slice(0, 200), calls }],
+            ['A10 예시 공지·업무지시 목록(기한 지남을 먼저 표시) · 서버 hqMessages 호출 0', /기한 지난 업무지시/.test(list) && /기한 지남/.test(list) && list.includes('동절기 배관 동파 예방 점검') && list.indexOf('동절기 배관 동파 예방 점검') < list.indexOf('최근 공지·업무지시') && calls.msg === 0, { list: list.slice(0, 200), calls }],
             ['A10 완료한 현장에만 확인 단추(예시 1곳) → 누르면 사라진다', checks0 === 1, checks0],
+            ['A10 상세(웹 시안 p110) — 제목 아래 상태 칩 하나·보낸 날·대상 수 · 오른쪽 세부 정보(기한·완료·기한 지남)', layout.chip === '진행 중' && /보냄 · 대상 8곳/.test(layout.meta) && ['세부 정보', '기한', '완료', '기한 지남'].every((t) => layout.props.includes(t)), layout],
+            ['A10 열람 = 글자 대신 표시(사용자 11-19) — 8곳 모두 표시 · 읽음·안 읽음은 aria-label 로 · 칸에 글자 없음', layout.reads.length === 8 && layout.reads.filter((x) => x === '안 읽음').length === 3 && layout.reads.some((x) => /읽음$/.test(x) && x !== '안 읽음') && layout.readText === '', { reads: layout.reads, readText: layout.readText }],
+            ['A10 ★본사 업무는 본사 화면 안 페이지(팝업 아님) — 다른 목록으로 가면 메뉴·제목도 따라간다', stdPage.inPage && stdPage.title === '회사 기준' && stdPage.current === 'standards', stdPage],
             ['A10 회사 기준 = 예시 둘(업무일지 기준 2판 · 민원 처리 절차)', /현장 업무일지 작성 기준/.test(stds) && /민원 처리 절차/.test(stds), stds.slice(0, 200)],
+            ['A10 모바일 회사 기준 목록 높이는 내용에 맞고 페이지 제목으로 읽힌다', mobileStandards.height <= mobileStandards.contentHeight + 3 && mobileStandards.heading === '회사 기준', mobileStandards],
             ['A10 교육·자격 기한 = 예시 둘 · 보낸 회차는 완료 3/8', duties.length === 2 && duties.some((d) => /완료 3\/8/.test(d)), duties],
             ['A10 ★에이전트 = 예시 일지를 보내(demo-0) 진짜 계산 · 업무표가 찬다', agent.body?.aptId === 'demo-0' && agent.body?.demo?.logs?.length > 0 && agent.rows > 0, { rows: agent.rows, apt: agent.body?.aptId, logs: agent.body?.demo?.logs?.length }],
             ['A10 원문은 예시 기록에서 연다(hqSiteData 호출 0)', source && calls.siteData === 0, { source, calls }],
+        ];
+    },
+    // A11 이번 주 핵심(AI 요약 · 11-19) — 근거 있고 원문 숫자만 쓴 줄만 · 번호 = 원문 · AI 가 실패해도 업무표는 그대로
+    async A11(app) {
+        const { page } = app;
+        await openHq(page, 'demo-hq'); await goAgent(page);
+        await page.evaluate(() => { window.__gem = { body: { text: JSON.stringify({ lines: [
+            { text: '1층 화장실 급수관 누수 · 업체 호출함', refs: [1] },
+            { text: '1층 누수 견적 30만원 받음', refs: [1] },
+            { text: '순찰 이상 없음', refs: [] },
+        ] }) } }; window.__hq.hqAgentRun(); });
+        await until(page, () => !!document.querySelector('#hqView .hqa-summary li'));
+        const s = await page.evaluate(() => { const call = window.__calls.find((c) => c.fn === 'geminiText') || {};
+            return { lines: [...document.querySelectorAll('#hqView .hqa-summary li > span:first-child')].map((x) => x.textContent), refs: [...document.querySelectorAll('#hqView .hqa-summary .hqa-ref')].map((b) => b.dataset.kind + ':' + b.dataset.id),
+                prompt: call.body?.prompt || '', json: call.body?.json, above: !!document.querySelector('#hqView .hqa-summary ~ .hqm-table-wrap .hqa-table') }; });
+        await page.evaluate(() => document.querySelector('#hqView .hqa-summary .hqa-ref').click());
+        const opened = await until(page, () => document.getElementById('hqmDrawer')?.open);
+        const title = await text(page, '#hqmDrawerTitle');
+        await page.evaluate(() => document.getElementById('hqmDrawer')?.close?.());
+        await page.evaluate(() => { window.__gem = { status: 500, body: { error: 'AI 처리에 실패했습니다.' } }; window.__hq.hqAgentRun(); });
+        await until(page, () => /요약을 만들지 못했습니다/.test(document.querySelector('#hqView .hqa-summary')?.textContent || ''));
+        const failed = await page.evaluate(() => ({ summary: document.querySelector('#hqView .hqa-summary')?.textContent || '', table: !!document.querySelector('#hqView .hqa-table') }));
+        return [
+            ['A11 이번 주 핵심 — 근거 있고 원문 숫자만 쓴 줄만 싣는다(지어낸 30만원·근거 없는 줄 버림) · 업무표 위', s.lines.join('|') === '1층 화장실 급수관 누수 · 업체 호출함' && s.above, s],
+            ['A11 프롬프트 = 번호 붙은 근거 · 지어내지 말 것 · JSON', /\[1\] /.test(s.prompt) && s.prompt.includes('새로 지어내지 않는다') && s.json === true, s.prompt.slice(0, 160)],
+            ['A11 근거 번호를 누르면 그 원문(11/09 업무일지)', s.refs.join() === 'logs:l-1109' && opened && title.includes('2026.11.09 업무일지'), { refs: s.refs, title }],
+            ['A11 AI 가 실패해도 업무표는 그대로 · 요약 칸에 실패 문구', failed.table && failed.summary.includes('AI 처리에 실패했습니다'), failed],
         ];
     },
 };
