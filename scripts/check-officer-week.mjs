@@ -119,7 +119,27 @@ async function main() {
     const empty = buildWeek({ today: TODAY, role: 'president' });
     assert.deepStrictEqual([empty.ask, empty.issues, empty.carry, empty.upcoming].map((a) => a.length), [0, 0, 0, 0], '빈 데이터');
 
-    console.log('PASS check-officer-week — 12묶음 (주 경계 · 결재 대기=결재함 · 민원·보수 · 진행 중 · 일정 · 평소 업무 · 주간 스트립 · 타일 · 결재 종류 · 주말 · 월요일 · 빈 데이터)');
+    // ⑬ 지난주(weekOf) — 그 주에 있었던 일만. today 는 진짜 오늘이라 요일 칸에 '오늘·앞날'이 없다
+    const past = buildWeek({ today: TODAY, weekOf: '2026-11-12', role: 'president', complaints, legal, events,
+        approvals: [
+            { id: 'p1', title: '지난주 지출', date: '2026-11-10', vpStatus: '승인', presStatus: '승인', rawData: { expTitle: 'x' } },
+            { id: 'p2', title: '지난주 기안', date: '2026-11-14', vpStatus: '승인', presStatus: '대기' },
+            { id: 'p3', title: '지난주 임시', date: '2026-11-11', status: '임시저장' },
+            { id: 'p4', title: '이번 주 결재', date: '2026-11-17' },
+            { id: 'p5', title: '날짜 없는 옛 결재' },
+        ],
+        maint: [...maint, { id: 'm4', date: '2026-11-13', name: '지난주 배수펌프' }],
+        logs: [...logs, { date: '2026-11-10', content: '화요일' }] });
+    assert.deepStrictEqual([past.start, past.end], ['2026-11-09', '2026-11-15'], '지난주 범위');
+    assert.deepStrictEqual(past.submitted.map((a) => [a.id, a.kind, a.statusText, a.done]),
+        [['p2', '기안', '결재 요청', false], ['p1', '지출', '최종 승인', true]], '올라온 결재 — 그 주·임시저장 제외·최신순');
+    assert.deepStrictEqual(past.issues.map((i) => i.title), ['지난주 배수펌프', 'x'.repeat(40) + '…'], '지난주 민원·보수');
+    assert.deepStrictEqual(past.days.map((d) => d.state), ['miss', 'done', 'miss', 'miss', 'miss', 'off', 'done'], '지난주 스트립');
+    assert.deepStrictEqual(past.routine, { writtenDays: 2, missingDays: ['2026-11-09', '2026-11-11', '2026-11-12', '2026-11-13'], received: 1, resolved: 0 },
+        '지난주 평소 업무');
+    assert.strictEqual(buildWeek({ today: TODAY, role: 'vp' }).start, '2026-11-16', 'weekOf 생략 = 이번 주');
+
+    console.log('PASS check-officer-week — 13묶음 (주 경계 · 결재 대기=결재함 · 민원·보수 · 진행 중 · 일정 · 평소 업무 · 주간 스트립 · 타일 · 결재 종류 · 주말 · 월요일 · 빈 데이터 · 지난주)');
 }
 
 main().catch((e) => { console.error('FAIL', e.message); process.exitCode = 1; });

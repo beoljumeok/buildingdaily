@@ -26,8 +26,10 @@ const cut = (s, fallback) => {
     return line ? (line.length > TITLE_MAX ? line.slice(0, TITLE_MAX) + '…' : line) : fallback;
 };
 
-export function buildWeek({ today, role, approvals = [], complaints = [], maint = [], logs = [], legal = [], events = [] }) {
-    const { start, end } = weekRange(today);
+// weekOf = 보고 싶은 주의 아무 날(기본 오늘). 지난주를 볼 때도 today 는 진짜 오늘이다 —
+//   요일 칸의 '오늘·앞날'과 경과일은 오늘 기준이라야 맞다. 지난주 화면은 issues·submitted·days·routine 만 쓴다.
+export function buildWeek({ today, weekOf = today, role, approvals = [], complaints = [], maint = [], logs = [], legal = [], events = [] }) {
+    const { start, end } = weekRange(weekOf);
     const inWeek = (d) => isDate(d) && d >= start && d <= end;
     const comps = complaints.filter(Boolean);
 
@@ -38,6 +40,12 @@ export function buildWeek({ today, role, approvals = [], complaints = [], maint 
         .filter((a) => a && a.status !== '임시저장' && approvalStatus(a, role).myTurn)
         .map((a) => ({ id: a.id, title: cut(a.title, '(제목 없음)'), date: isDate(a.date) ? a.date : '',
                        kind: kindOf(a), days: isDate(a.date) ? daysBetween(a.date, today) : null }));
+
+    // 그 주에 올라온 결재(기안일 기준) — 상태 글자는 결재함과 같은 approvalStatus
+    const submitted = approvals
+        .filter((a) => a && a.status !== '임시저장' && inWeek(a.date))
+        .map((a) => ({ id: a.id, title: cut(a.title, '(제목 없음)'), date: a.date, kind: kindOf(a), ...approvalStatus(a, role) }))
+        .sort((a, b) => b.date.localeCompare(a.date));
 
     const issues = [
         ...comps.filter((c) => inWeek(c.date))
@@ -88,7 +96,7 @@ export function buildWeek({ today, role, approvals = [], complaints = [], maint 
         .sort((a, b) => a.dday - b.dday)[0] || null;
 
     return {
-        start, end, ask, issues, carry, upcoming, days,
+        start, end, ask, submitted, issues, carry, upcoming, days,
         kpi: {
             pending: ask.length,
             oldest: ask.reduce((m, a) => (a.days != null && a.days > m ? a.days : m), 0),

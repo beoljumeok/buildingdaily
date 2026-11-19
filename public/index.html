@@ -286,7 +286,11 @@
             <div class="app-topbar" id="appTopbar">
                 <span class="topbar-label" id="topbarLabel">오늘 적기</span>
                 <span class="topbar-date" id="topbarDate"></span>
-                <span class="topbar-date topbar-week" id="topbarWeekRange"></span><!-- 관리단 '이번 주'에서만 보인다(#tabWeek 스타일) -->
+                <span class="topbar-week"><!-- 관리단 '이번 주'에서만 보인다(#tabWeek 스타일) · ‹ › = 주 넘기기(officerWeek.js weekShift) -->
+                    <button type="button" class="topbar-icon-btn" data-action="weekShift" data-shift="-1" aria-label="이전 주">‹</button>
+                    <span class="topbar-date" id="topbarWeekRange"></span>
+                    <button type="button" class="topbar-icon-btn" id="weekNextBtn" data-action="weekShift" data-shift="1" aria-label="다음 주" style="visibility:hidden">›</button>
+                </span>
                 <!-- L1: 기능 없는 종 버튼 — 준비될 때까지 숨김 (눌러도 무반응이 신뢰를 깎음) -->
                 <button type="button" class="topbar-icon-btn" id="topbarBellBtn" aria-label="알림" title="알림 (준비 중)" style="display:none;">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
@@ -1493,7 +1497,9 @@
                     /* 주간 범위 칩 — 상단바 오늘 날짜 자리를 이 탭에서만 대신한다(다른 탭은 그대로) */
                     .topbar-week { display: none; }
                     body:has(#tabWeek.tab-pane.active) #topbarDate { display: none; }
-                    body:has(#tabWeek.tab-pane.active) .topbar-week { display: inline-flex; padding: 2px 8px; border-radius: var(--ds-radius-pill);
+                    body:has(#tabWeek.tab-pane.active) .topbar-week { display: inline-flex; align-items: center; gap: 6px; }
+                    .topbar-week .topbar-icon-btn { font-size: 18px; line-height: 1; color: var(--text-sub); }
+                    .topbar-week #topbarWeekRange { padding: 2px 8px; border-radius: var(--ds-radius-pill);
                         background: var(--chip-neutral); font-weight: 600; color: var(--text-sub); font-variant-numeric: tabular-nums; }
                     #tabWeek .ow-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
                     #tabWeek .ow-kpi { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 16px 18px; text-align: left; font: inherit;

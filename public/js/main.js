@@ -85,6 +85,7 @@ registerActions({
         if (w) w.style.display = mode === 'work' ? '' : 'none';
         if (c) c.style.display = mode === 'comp' ? '' : 'none';
     },
+    weekShift: (el) => officerWeek.shiftWeek(el),   // 관리단 '이번 주' 상단바 ‹ › (2026-11-19)
     loginPickCard: (el) => authMod.loginPickCard(el),
     loginToggleEye: (el) => authMod.loginToggleEye(el),
     loginUseCustomEmail: () => authMod.loginUseCustomEmail(),
