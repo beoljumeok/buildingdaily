@@ -46,6 +46,13 @@ export async function openFakeApp(browser, mut = null) {
         };
     });
     await page.goto(`http://127.0.0.1:${server.address().port}/index.html`, { waitUntil: 'load', timeout: 120000 });
+    await installLocalStubs(page);
+    return { page, errs, hit: () => hit,
+        reload: async () => { await page.reload({ waitUntil: 'load' }); await installLocalStubs(page); },
+        close: async () => { await page.close(); server.close(); } };
+}
+
+async function installLocalStubs(page) {
     await bootApp(page);
     await page.waitForTimeout(300);
     const stub = await page.evaluate(async () => {
@@ -115,5 +122,4 @@ export async function openFakeApp(browser, mut = null) {
         return null;
     });
     if (stub) throw new Error('인증 스텁 실패: ' + stub);
-    return { page, errs, hit: () => hit, close: async () => { await page.close(); server.close(); } };
 }
