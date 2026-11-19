@@ -1525,6 +1525,22 @@
                     #tabWeek .ow-item-t { font-size: 15px; font-weight: 600; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
                     #tabWeek .ow-item-s { margin-top: 2px; font-size: 13px; color: var(--text-sub); }
                     #tabWeek .ow-item-r { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+                    /* 한 건 보기(11-19) — 줄을 누르면 그 자리에서 펼친다(<details>) */
+                    #tabWeek .ow-li { border-top: 1px solid var(--border); }
+                    #tabWeek .ow-li:first-child { border-top: 0; }
+                    #tabWeek .ow-li > details > summary { list-style: none; cursor: pointer; border-top: 0; }
+                    #tabWeek .ow-li > details > summary::-webkit-details-marker { display: none; }
+                    #tabWeek .ow-chev { flex-shrink: 0; width: 16px; text-align: center; font-size: 18px; color: var(--text-sub); transition: transform .15s; }
+                    #tabWeek .ow-li > details[open] .ow-chev { transform: rotate(90deg); }
+                    #tabWeek .ow-li > details[open] .ow-item-t { white-space: normal; display: block; overflow: visible; -webkit-line-clamp: unset; overflow-wrap: anywhere; }
+                    #tabWeek .ow-detail { padding: 0 0 14px; font-size: 14px; color: var(--text-main); }
+                    #tabWeek .ow-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; }
+                    #tabWeek .ow-dl dt { color: var(--text-sub); }
+                    #tabWeek .ow-dl dd { margin: 0; overflow-wrap: anywhere; }
+                    #tabWeek .ow-body { margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--chip-neutral); line-height: 1.6; overflow-wrap: anywhere; }
+                    #tabWeek .ow-ph { margin-top: 10px; font-size: 13px; color: var(--text-sub); }
+                    #tabWeek .ow-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; margin-top: 4px; }
+                    #tabWeek .ow-photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; cursor: zoom-in; }
                     #tabWeek .ow-date { font-size: 13px; color: var(--text-sub); font-variant-numeric: tabular-nums; }
                     #tabWeek .ow-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--ds-radius-pill); white-space: nowrap;
                         background: var(--chip-neutral); font-size: 12px; font-weight: 700; color: var(--text-sub); }

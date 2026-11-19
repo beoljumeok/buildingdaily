@@ -139,7 +139,12 @@ async function main() {
         '지난주 평소 업무');
     assert.strictEqual(buildWeek({ today: TODAY, role: 'vp' }).start, '2026-11-16', 'weekOf 생략 = 이번 주');
 
-    console.log('PASS check-officer-week — 13묶음 (주 경계 · 결재 대기=결재함 · 민원·보수 · 진행 중 · 일정 · 평소 업무 · 주간 스트립 · 타일 · 결재 종류 · 주말 · 월요일 · 빈 데이터 · 지난주)');
+    // ⑭ 한 건 보기 — 줄마다 원본 문서 id 가 실려야 펼쳤을 때 그 문서를 찾는다(종류+id 로 찾는다)
+    const w14 = buildWeek({ today: TODAY, role: 'vp', complaints, maint });
+    assert.deepStrictEqual(w14.issues.map((i) => `${i.kind}:${i.id}`), ['보수:m1', '민원:c1', '민원:c2', '보수:m2', '민원:c3'], '특이사항 줄의 종류·id');
+    assert.deepStrictEqual(w14.carry.map((c) => c.id), ['c4', 'c9', 'c6', 'c7'], '진행 중 줄의 id');
+
+    console.log('PASS check-officer-week — 14묶음 (주 경계 · 결재 대기=결재함 · 민원·보수 · 진행 중 · 일정 · 평소 업무 · 주간 스트립 · 타일 · 결재 종류 · 주말 · 월요일 · 빈 데이터 · 지난주 · 한 건 보기 id)');
 }
 
 main().catch((e) => { console.error('FAIL', e.message); process.exitCode = 1; });

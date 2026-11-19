@@ -49,16 +49,16 @@ export function buildWeek({ today, weekOf = today, role, approvals = [], complai
 
     const issues = [
         ...comps.filter((c) => inWeek(c.date))
-            .map((c) => ({ kind: '민원', title: cut(c.title || c.content, '(제목 없음)'), date: c.date, status: c.status || '신규' })),
+            .map((c) => ({ id: c.id, kind: '민원', title: cut(c.title || c.content, '(제목 없음)'), date: c.date, status: c.status || '신규' })),
         ...maint.filter((m) => isVisibleMaint(m) && inWeek(m.date))
-            .map((m) => ({ kind: '보수', title: cut(m.name, '보수 작업'), date: m.date, status: '보수 기록' })),
+            .map((m) => ({ id: m.id, kind: '보수', title: cut(m.name, '보수 작업'), date: m.date, status: '보수 기록' })),
     ].sort((a, b) => b.date.localeCompare(a.date));
 
     // 상태가 비어 있는 옛 민원도 '끝나지 않은 일'로 본다 — '완료'라고 적힌 것만 끝난 것이다.
     // 날짜가 없거나 깨진 민원은 언제 들어왔는지 몰라도 빠뜨리지 않는다(맨 뒤에 '접수일 없음').
     const carry = comps
         .filter((c) => c.status !== '완료' && !inWeek(c.date) && !(isDate(c.date) && c.date > end))
-        .map((c) => ({ title: cut(c.title || c.content, '(제목 없음)'), date: isDate(c.date) ? c.date : '',
+        .map((c) => ({ id: c.id, title: cut(c.title || c.content, '(제목 없음)'), date: isDate(c.date) ? c.date : '',
                        days: isDate(c.date) ? daysBetween(c.date, today) : null, status: c.status || '신규' }))
         .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
 

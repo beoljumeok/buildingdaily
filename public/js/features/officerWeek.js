@@ -9,8 +9,8 @@
 // ============================================
 import { aptCol } from '../api/firebase.js';
 import { state } from '../store.js';
-import { html } from '../utils/dom.js';
-import { withTimeout, getTodayStr } from '../utils/date.js';
+import { html, nl2br } from '../utils/dom.js';
+import { withTimeout, getTodayStr, formatNumber } from '../utils/date.js';
 import { buildWeek, weekRange } from './officerWeekModel.js';
 
 const LOAD_CAP_MS = 15000;   // Firestore get()도 오프라인이면 오래 매달린다(§4.13) — 천장
@@ -82,6 +82,7 @@ async function loadWeek() {
             LOAD_CAP_MS, '주간 현황 조회 시간 초과');
         if (my !== loadSeq) return;
         const m = buildWeek({ today, weekOf, role: state.currentUserRole, ...data });
+        lookup = new Map([...data.complaints.map((c) => [`민원:${c.id}`, c]), ...data.maint.map((x) => [`보수:${x.id}`, x])]);
         box.innerHTML = offset === 0 ? renderWeek(m) : renderPast(m);
     } catch (e) {
         if (my !== loadSeq) return;
@@ -102,9 +103,42 @@ const card = (order, title, count, body, right = '') => html`
     <section class="ow-card" style="order:${order}">
         <header class="ow-card-h"><h3>${title}</h3>${count == null ? '' : html`<span class="ow-count">${count}</span>`}${right}</header>
         ${body}</section>`;
-const item = (lead, title, sub, right) => html`
-    <li class="ow-item">${lead}<div class="ow-item-main"><div class="ow-item-t">${title}</div>${sub ? html`<div class="ow-item-s">${sub}</div>` : ''}</div>
-    <div class="ow-item-r">${right}</div></li>`;
+const rowInner = (lead, title, sub, right) => html`${lead}<div class="ow-item-main"><div class="ow-item-t">${title}</div>${sub ? html`<div class="ow-item-s">${sub}</div>` : ''}</div>
+    <div class="ow-item-r">${right}</div>`;
+const item = (...a) => html`<li class="ow-item">${rowInner(...a)}</li>`;
+// 누르면 그 자리에서 펼쳐지는 줄 — 네이티브 <details>. 겹쳐 뜨는 판을 쓰지 않는 이유: .main-content 의 글자 확대(zoom)
+//   안에서 position:fixed + vh 는 화면 밖으로 밀린다(운영 가이드 §9 보수 이력 서랍). 펼침은 그 함정이 없다.
+const itemX = (detail, ...a) => html`<li class="ow-li"><details><summary class="ow-item">${rowInner(...a)}<span class="ow-chev" aria-hidden="true">›</span></summary>
+    <div class="ow-detail" data-viewer-group>${detail}</div></details></li>`;   // 사진 보기에서 전·후를 한 묶음으로 넘긴다
+
+// ── 한 건 보기(11-19) — 읽기 전용. 이미 적힌 칸만 보여 준다 ──
+//   ★메모(소장이 적은 처리 메모·보수 메모)는 넣지 않는다 — 관리단에게 보일지 사용자 결정 전(윗선 지시·통화가 섞일 수 있다)
+let lookup = new Map();   // '민원:id' · '보수:id' → 원본 문서. 그릴 때 채운다
+const SUBJECT = { tenant: '임차인', visitor: '건물이용자', agency: '외부기관' };   // complaints.js SUBJECT_LABELS 와 같은 글자
+const str = (v) => String(v ?? '').trim();
+const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+// https 주소만 — 옛 문서의 빈 값·base64 는 빼고, 다른 스킴은 img 에 넣지 않는다
+const photoUrls = (a) => (Array.isArray(a) ? a : []).filter((u) => typeof u === 'string' && u.startsWith('https://'));
+const photoGrid = (label, urls) => (urls.length ? html`<div class="ow-ph"><span>${label} 사진 ${urls.length}</span><div class="ow-photos">${urls.map((u) =>
+    html`<img src="${u}" alt="${label} 사진" loading="lazy" data-action="openImageViewer">`)}</div></div>` : '');
+const dl = (pairs) => html`<dl class="ow-dl">${pairs.filter(([, v]) => v).map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>`;
+
+function detailOf(kind, id, shownTitle) {
+    const d = lookup.get(`${kind}:${id}`);
+    if (!d) return none;
+    if (kind === '민원') {
+        const body = str(d.content);
+        // ★subjectSub(민원인 성명)는 넣지 않는다 — 입주민 개인정보. 유형·호수까지만
+        return html`${dl([['위치', [SUBJECT[d.subjectType], str(d.subjectMain)].filter(Boolean).join(' · ')],
+                          ['접수', isDay(d.date) ? md(d.date) : '날짜 없음'], ['상태', d.status || '신규']])}
+            ${body && body !== shownTitle ? html`<p class="ow-body">${nl2br(body)}</p>` : ''}${photoGrid('현장', photoUrls(d.photos))}`;
+    }
+    const amt = Number(d.amount) || 0;
+    return html`${dl([['날짜', isDay(d.date) ? md(d.date) : '날짜 없음'], ['업체', str(d.company)],
+                      ['금액', amt ? `${formatNumber(amt)}원 · ${d.vatIncluded === false ? 'VAT 별도' : 'VAT 포함'}` : ''],
+                      ['선정 이유', Array.isArray(d.reasonTags) ? d.reasonTags.filter(Boolean).join(' · ') : '']])}
+        ${photoGrid('전', photoUrls(d.beforePhotos))}${photoGrid('후', photoUrls(d.afterPhotos))}`;
+}
 const list = (rows) => (rows.length ? html`<ul class="ow-list">${rows}</ul>` : none);
 const kpi = (label, value, foot, link) => (link
     ? html`<button type="button" class="ow-kpi" ${toAppr}><span class="ow-kpi-l">${label}</span><span class="ow-kpi-v">${value}</span><span class="ow-kpi-f">${foot}</span></button>`
@@ -112,7 +146,7 @@ const kpi = (label, value, foot, link) => (link
 
 const DAY_LABEL = { done: '작성', miss: '미작성', today: '오늘', off: '—', future: '' };
 
-const issueRow = (i) => item(tag(i.kind, ' kind'), i.title, '', html`<span class="ow-date">${md(i.date)}</span>${i.status === '완료' ? tag('완료') : ''}`);
+const issueRow = (i) => itemX(detailOf(i.kind, i.id, i.title), tag(i.kind, ' kind'), i.title, '', html`<span class="ow-date">${md(i.date)}</span>${i.status === '완료' ? tag('완료') : ''}`);
 const weekStrip = (m) => card(5, '업무일지', null, html`<div class="ow-week">${m.days.map((d) => html`
     <div class="ow-day ${d.state}"><span>${d.dow}</span><b>${Number(d.date.slice(8, 10))}</b><i>${DAY_LABEL[d.state]}</i></div>`)}</div>`,
     html`<span class="ow-card-r">작성 ${m.days.filter((d) => d.state === 'done').length}일</span>`);
@@ -152,7 +186,7 @@ function renderWeek(m) {
     // 민원·보수 — 상태 태그는 '완료'만. 처리중·신규는 붙이지 않는다(11-18 사용자) — 진행 중인 건 '진행 중' 칸이 따로 보여 준다
     const issueRows = m.issues.map(issueRow);
     const carryRows = m.carry.slice(0, CARRY_SHOW).map((c) =>
-        item('', c.title, c.date ? `${md(c.date)} 접수` : '접수일 없음', html`${c.days == null ? '' : tag(`${c.days}일`, c.days > 7 ? ' warn' : '')}${tag(c.status)}`));
+        itemX(detailOf('민원', c.id, c.title), '', c.title, c.date ? `${md(c.date)} 접수` : '접수일 없음', html`${c.days == null ? '' : tag(`${c.days}일`, c.days > 7 ? ' warn' : '')}${tag(c.status)}`));
     const schedRows = m.upcoming.map((u) =>
         item(html`<span class="ow-dblk"><b>${md(u.date)}</b><small>${u.kind}</small></span>`, u.title, '', dday(u.dday)));
 
