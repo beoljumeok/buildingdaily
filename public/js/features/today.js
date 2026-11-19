@@ -2105,13 +2105,13 @@ function renderMobile() {
 //   누르기 쉬운데, 그대로 두면 브라우저가 앱을 떠나 입력칸의 글과 저장 전 초안이 같이 사라진다.
 //   그래서 홈을 벗어나 있는 동안 기록 한 칸을 넣어 두고, 뒤로가 오면 앱 안에서 한 단계만 돌아간다.
 // ponytail: 홈으로 돌아올 때 그 칸을 지우지(history.back) 않는다 — 비동기라 곧이어 넣는 칸을 대신 지우는
-//   경합이 생긴다. 남은 칸은 홈에서 뒤로 한 번이 아무 일 없이 먹는 것으로 끝난다.
+//   경합이 생긴다. 남은 칸은 메뉴 이동에 쓰거나, 홈에서 뒤로 한 번 누르면 지나간다.
 function syncBackKey() {
-    if (!isPhone() || (mScreen === 'home' && !mSheet)) return;
-    if (!(history.state && history.state.tdm)) history.pushState({ tdm: 1 }, '');
+    if (!isPhone() || !document.querySelector('#tabToday.active')?.getClientRects().length || (mScreen === 'home' && !mSheet)) return;
+    if (!history.state?.tdm) history.pushState({ ...history.state, tdm: 1 }, '');
 }
 window.addEventListener('popstate', () => {
-    if (!isPhone() || (mScreen === 'home' && !mSheet)) return;
+    if (!isPhone() || !document.querySelector('#tabToday.active')?.getClientRects().length || (mScreen === 'home' && !mSheet)) return;
     if (mSheet) closeTodaySheet();
     else if (mScreen === 'write') closeTodayWrite();
     else if (mScreen === 'review') todayReviewBack();   // 처리 중이면 그냥 돌아간다 — 아래에서 칸을 다시 넣는다

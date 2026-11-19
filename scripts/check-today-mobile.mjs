@@ -28,7 +28,7 @@ const moved = '    mobileSent();' + EOL + span.replace(B, '    state.todayBusy =
 const MUTS = [
     ['mobileSent 를 자동 확정 앞으로', 'today.js', span, moved, ['T2']],
     ['고치기 창 → 앱 전환 때 반영', 'today.js', "document.visibilityState === 'hidden' && mSheet && mSheet.type === 'draft'", 'false', ['T4']],
-    ['뒤로 키 기록 한 칸', 'today.js', "history.pushState({ tdm: 1 }, '');", ';', ['T3']],
+    ['뒤로 키 기록 한 칸', 'today.js', "history.pushState({ ...history.state, tdm: 1 }, '');", ';', ['T3']],
     ['휴대폰 폭에서만', 'today.js', "const isPhone = () => window.matchMedia('(max-width: 640px)').matches;", 'const isPhone = () => true;', ['T5']],
     ['저장이 끝나면 완료 화면', 'today.js', "            mScreen = 'done';", '', ['T1']],
 ];

@@ -287,6 +287,7 @@ export function closeHqSite() {
     state.hqCurrent = null; query = ''; status = 'all'; page = 1; renderHq();
 }
 export function setHqTab(el) { hqNavigate(el); }
+export function currentHqMenu() { return view; }
 export function hqNavigate(el) {
     const next = el.dataset.hqtab;
     if (!Object.hasOwn(LABELS, next) && !(next === 'agent' && agentOn()) && !wfOn(next)) return;

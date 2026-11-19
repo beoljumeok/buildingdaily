@@ -2,7 +2,7 @@
 // (because index.html inline onclick="fn(...)" attributes look up fn on window).
 
 import { state } from './store.js';
-import { db, auth, storage } from './api/firebase.js';
+import { db, auth, storage, APT_ID } from './api/firebase.js';
 
 import * as dom from './utils/dom.js';
 // toggleSidebar는 HTML onclick에서 직접 호출되므로 개별 노출
@@ -306,9 +306,9 @@ registerActions({
     // 본사(HQ) 화면
     openHqSite: (el) => hq.openHqSite(el),
     closeHqSite: () => hq.closeHqSite(),
-    setHqTab: (el) => hq.setHqTab(el),
+    setHqTab: changeHqMenuAction,
     onHqEnter: () => hq.onHqEnter(),
-    hqNavigate: (el) => hq.hqNavigate(el),
+    hqNavigate: changeHqMenuAction,
     hqControl: (el) => hq.hqControl(el),
     hqMore: () => hq.hqMore(),
     hqAgentRun: () => hq.hqAgentRun(),          // 2026-11-17 본사 에이전트 — 주간 취합(데모·QA 본사만)
@@ -335,6 +335,62 @@ registerActions({
     newDisputeChat: () => dispute.newDisputeChat(),
   });
 
+// 브라우저 기록은 현재 로그인과 화면이 일치할 때만 복원한다.
+let menuSession;
+function activeMenuSession(mode) {
+    const user = auth.currentUser;
+    const role = state.currentUserRole;
+    const aptId = APT_ID;
+    const screen = document.getElementById(mode === 'hq' ? 'hqScreen' : 'mainDashboard');
+    if (!user || !role || !screen?.getClientRects().length) return null;
+    if (menuSession?.user !== user || menuSession.role !== role || menuSession.aptId !== aptId || menuSession.mode !== mode) {
+        menuSession = { user, role, aptId, mode, id: crypto.randomUUID() };
+    }
+    return menuSession.id;
+}
+
+function recordMenuMove(mode, previous, next) {
+    if (!previous || previous === next) return;
+    const session = activeMenuSession(mode);
+    if (!session) return;
+    const current = history.state;
+    const destination = { bdMenu: { mode, session, menu: next } };
+    if (current?.bdMenu?.session !== session || current.bdMenu.menu !== previous) {
+        history.replaceState({ ...current, bdMenu: { mode, session, menu: previous } }, '');
+    } else if (current.tdm && previous === 'tabToday') {
+        // 앱의 닫기 버튼으로 적기를 닫고 이동하면, '오늘' 위의 빈 뒤로가기 칸을 메뉴로 사용한다.
+        history.replaceState(destination, '');
+        return;
+    }
+    history.pushState(destination, '');
+}
+
+function activeSiteMenu() {
+    return document.querySelector('#mainDashboard .tab-pane.active')?.id;
+}
+
+function changeHqMenuAction(el) {
+    const previous = hq.currentHqMenu();
+    const result = hq.hqNavigate(el);
+    recordMenuMove('hq', previous, hq.currentHqMenu());
+    return result;
+}
+
+window.addEventListener('popstate', (event) => {
+    const route = event.state?.bdMenu;
+    if (!route?.session || activeMenuSession(route.mode) !== route.session) return;
+    if (route.mode === 'hq') {
+        if (route.menu === hq.currentHqMenu()) return;
+        hq.closeHqRecord();
+        hq.hqNavigate({ dataset: { hqtab: route.menu } });
+        return;
+    }
+    const pane = document.getElementById(route.menu);
+    if (pane?.matches('#mainDashboard .tab-pane') && pane.style.display !== 'none' && pane.id !== activeSiteMenu()) {
+        enterAppTab(pane.id);
+    }
+});
+
 registerAction('changeTab', changeTabAction);
 // '새 회의록 쓰기' — 고치던 회의록이 폼에 남아 있으면 그만둘지 묻고 비운 뒤 연다(10-19 · meetings.js newMeeting)
 registerAction('newMeeting', (el) => meet.newMeeting(() => changeTabAction(el)));
@@ -344,20 +400,25 @@ function changeTabAction(el) {
         console.warn('[changeTab] data-tab 속성이 없습니다.', el);
         return;
     }
+    recordMenuMove('site', activeSiteMenu(), tabId);
+    enterAppTab(tabId, el);
+}
+
+function enterAppTab(tabId, el) {
     // nav-item(드로어)·sb6-item(4목적지) 자체가 클릭된 경우 그대로 사용,
     // 다른 곳(예: 대시보드 카드)에서 호출된 경우 해당 항목을 찾아서 활성화.
-    let navItem = (el.classList.contains('nav-item') || el.classList.contains('sb6-item'))
+    let navItem = el?.matches('.nav-item, .sb6-item')
         ? el
         : document.querySelector(`.sb6-item[data-tab="${tabId}"], .nav-item[data-tab="${tabId}"]`);
     // 허브 안 탭(페이지 안 탭)은 소속 4목적지를 켠다 — 모아보기·보수이력=기록 찾기, 표준일지=오늘 적기
     const SB6_GROUP = { tab3: 'tab2', tabMaint: 'tab2', tabStdLog: 'tabToday', tab1: 'tabSafety',
         tab4: 'tab6', tab8: 'tab6', tab5: 'tab6', tab7: 'tab6', tabMonthly: 'tab6', tabNotice: 'tab6' };
     if (!navItem && SB6_GROUP[tabId]) navItem = document.querySelector(`.sb6-item[data-tab="${SB6_GROUP[tabId]}"]`);
-    if (tabId === 'tab2' && el.dataset.complaintScope === 'all') {
+    if (tabId === 'tab2' && el?.dataset.complaintScope === 'all') {
         document.getElementById('recordAllComplaintDates').checked = true;
         rec.setRecordComplaintTab('진행중');
     }
-    if (tabId === 'tab6' && el.dataset.approvalTab === 'pending') {
+    if (tabId === 'tab6' && el?.dataset.approvalTab === 'pending') {
         appr.setApprovalTab('pending');
         appr.setApprovalTypeFilter('all');
         document.getElementById('approvalViewArea').style.display = 'none';
