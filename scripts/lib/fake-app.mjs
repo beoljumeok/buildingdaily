@@ -88,7 +88,10 @@ export async function openFakeApp(browser, mut = null) {
             ? { doc: () => ({ collection: colRef, get: async () => ({ exists: true, data: () => ({ name: '예시현장' }) }) }) }
             : colRef(top));
         fb.db.batch = () => ({ set() {}, update() {}, delete() {}, commit: async () => {} });
-        try { Object.defineProperty(fb.auth, 'currentUser', { configurable: true, get: () => ({ uid: 'test', getIdToken: async () => 'tok' }) }); }
+        // ★같은 객체를 돌려준다 — 실제 Firebase 의 currentUser 는 로그인 동안 같은 객체다. 매번 새로 만들면
+        //   '응답이 오는 사이 사용자가 바뀌었나'(workflow.js 등) 확인이 늘 참이 돼 화면이 조용히 안 그려진다(11-18 실측)
+        const testUser = { uid: 'test', getIdToken: async () => 'tok' };
+        try { Object.defineProperty(fb.auth, 'currentUser', { configurable: true, get: () => testUser }); }
         catch (e) { return String(e).slice(0, 80); }
         dom.changeTab('tabToday', null);
         await today.onTodayTabEnter();
