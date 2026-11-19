@@ -54,4 +54,5 @@ export const fetchHqFile = (aptId, approvalId, idx) => callHq('hqFile', { aptId,
 // 일지·민원 사진 한 장 — kind = 'logs' | 'complaints' · 번호는 목록 photoCount 와 같은 자 (2026-11-16)
 export const fetchHqRecordFile = (aptId, kind, id, idx) => callHq('hqFile', { aptId, kind, id, idx }, { blob: true });
 // 주간 취합(2026-11-17) — 한 현장 · 한 주(start = 월요일 'YYYY-MM-DD'). 서버가 계산만 하고 저장하지 않는다
-export const fetchHqWeekly = (aptId, start) => callHq('hqWeekly', { aptId, start });
+// demo = 데모 본사의 예시 일지·민원({logs, complaints}) — 서버가 DB 대신 이걸로 계산만 한다(demo-hq 만 · 11-19)
+export const fetchHqWeekly = (aptId, start, demo = null) => callHq('hqWeekly', { aptId, start, ...(demo ? { demo: { logs: demo.logs, complaints: demo.complaints } } : {}) });

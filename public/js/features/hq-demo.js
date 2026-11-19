@@ -311,3 +311,104 @@ export function demoSiteData(aptId) {
 }
 
 export const DEMO_ORG = { id: 'demo-hq', name: '위탁관리 본사' };
+
+// ── 공지·업무지시 · 회사 기준 · 교육·자격 기한 (2026-11-19) ──────────────
+// 데모 본사는 백엔드를 부르지 않는다(auth.js · 시연 안정성). 서버 hqMessages 의 '본사 쪽' 응답을 메모리로 흉내 낸다 —
+//   모양은 functions/messages.js dto 와 같다(summary 면 body·files·replies 를 뺀다). 현장 이름은 위 예시 8현장 그대로.
+// ponytail: 새로고침하면 처음 예시로 돌아간다(저장 안 함). 현장 쪽(read·reply)·첨부 열기·연결 기록은 없다.
+let demoBox = null;
+const demoAt = (days, hour = 9) => { const t = new Date(Date.now() + days * 864e5); t.setHours(hour, 0, 0, 0); return t.toISOString(); };
+function seedDemoBox(dutyMessageId) {
+    const sites = demoSites(), names = Object.fromEntries(sites.map(s => [s.aptId, s.name])), ids = sites.map(s => s.aptId);
+    const reply = (aptId, status, text, days) => ({ id: `r-${aptId}-${days}`, aptId, status, text, at: demoAt(days, 15), link: null, files: [] });
+    const msg = (id, kind, title, body, days, rs = {}, replies = [], extra = {}) => ({
+        id, orgId: DEMO_ORG.id, title, body, kind, due: '', preview: true, createdAt: demoAt(days), files: [], recipientNames: names, replies, ...extra,
+        receipts: Object.fromEntries(ids.map(a => [a, { readAt: null, status: 'pending', checkedAt: null, ...rs[a] }])) });
+    const read = (days) => ({ readAt: demoAt(days, 11) });
+    const fireDue = isoFromOffset(20);
+    const msgs = [
+        msg('demo-task-fire', 'task', '12월 소방시설 자체점검 결과 제출', '- 대상: 전 현장\n- 내용: 12월 소방시설 자체점검 실시 후 결과 회신\n- 지적 사항은 조치 계획 함께 기재', -4,
+            { 'demo-0': { ...read(-4), status: 'done', checkedAt: demoAt(-1, 10) }, 'demo-1': { ...read(-3), status: 'done' }, 'demo-2': { ...read(-3), status: 'progress' }, 'demo-3': read(-2), 'demo-4': read(-2) },
+            [reply('demo-0', 'done', '자체점검 완료. 지적 사항 없음', -2), reply('demo-1', 'done', '점검 완료. 3층 감지기 1개 교체함', -1), reply('demo-2', 'progress', '점검 업체 목요일 방문 예정', -1)],
+            { due: isoFromOffset(5) }),
+        msg('demo-task-pipe', 'task', '동절기 배관 동파 예방 점검', '- 옥상·지하 노출 배관 보온재 상태 확인\n- 결과 회신(사진 있으면 첨부)', -9,
+            { 'demo-4': { ...read(-8), status: 'done' }, 'demo-5': { ...read(-7), status: 'progress' }, 'demo-0': read(-8), 'demo-1': read(-8), 'demo-6': read(-6) },
+            [reply('demo-4', 'done', '보온재 교체 2곳 완료', -5), reply('demo-5', 'progress', '지하 배관 보온재 견적 받는 중', -4)],
+            { due: isoFromOffset(-2) }),
+        msg('demo-notice-edu', 'notice', '12월 본사 정기 교육 안내', '- 일시: 12월 둘째 주 화요일 14시\n- 장소: 본사 3층 교육장\n- 대상: 현장 소장 전원', -3,
+            Object.fromEntries(ids.slice(0, 6).map((a, i) => [a, read(-3 + (i % 2))]))),
+        msg('demo-std-log-1', 'standard', '현장 업무일지 작성 기준', '- 하루 한 번 이상 작성\n- 설비 점검은 승강기·소방·기계·전기로 나눠 적기', -40,
+            Object.fromEntries(ids.map(a => [a, read(-39)])), [], { key: 'demo-std-log' }),
+        msg('demo-std-log-2', 'standard', '현장 업무일지 작성 기준', '- 하루 한 번 이상 작성\n- 설비 점검은 승강기·소방·기계·전기로 나눠 적기\n- 보수 작업은 사진 1장 이상 첨부', -6,
+            Object.fromEntries(ids.slice(0, 5).map(a => [a, read(-5)])), [reply('demo-2', 'comment', '사진은 작업 전·후 두 장이면 될까요?', -4)], { key: 'demo-std-log' }),
+        msg('demo-std-cmp', 'standard', '민원 처리 절차', '- 접수 당일 기록\n- 3일 안에 1차 회신\n- 처리 완료 후 결과 기록', -20,
+            Object.fromEntries(ids.slice(0, 6).map(a => [a, read(-19)])), [], { key: 'demo-std-cmp' }),
+        msg(dutyMessageId('demo-duty-fire', fireDue), 'task', '소방안전관리자 실무교육', '- 2년마다 받는 실무교육\n- 수료증 사진 회신', -2,
+            { 'demo-0': { ...read(-2), status: 'done' }, 'demo-1': { ...read(-2), status: 'done' }, 'demo-3': { ...read(-1), status: 'done' }, 'demo-2': read(-1) },
+            [reply('demo-0', 'done', '수료 완료', -1), reply('demo-1', 'done', '수료 완료', -1), reply('demo-3', 'done', '11월 교육 수료', -1)], { due: fireDue }),
+    ];
+    const duties = [
+        { id: 'demo-duty-fire', title: '소방안전관리자 실무교육', note: '수료증 사진 회신', cycleMonths: 24, nextDue: fireDue, aptIds: ids, archived: false },
+        { id: 'demo-duty-mech', title: '기계설비 유지관리자 보수교육', note: '', cycleMonths: 36, nextDue: isoFromOffset(45), aptIds: ids.slice(0, 4), archived: false },
+    ];
+    return { msgs, duties };
+}
+// helpers = workflow.js 의 addMonths·dutyMessageId 를 받아 쓴다(같은 셈을 한 곳에서만 — 서버 messages.js 와 한 쌍)
+export function demoMessages(input, { addMonths, dutyMessageId }) {
+    if (!demoBox) demoBox = seedDemoBox(dutyMessageId);
+    const { msgs, duties } = demoBox;
+    const summary = ({ body, files, replies, ...m }) => structuredClone(m);
+    const find = (id) => { const m = msgs.find(x => x.id === id); if (!m) throw new Error('메시지를 찾을 수 없습니다.'); return m; };
+    const newest = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt));
+    const filled = (v) => typeof v === 'string' && v.trim();
+    const targets = (v) => [...new Set(Array.isArray(v) ? v : [])];
+    switch (input.action) {
+    case 'list': return { messages: msgs.slice().sort(newest).map(summary), cursor: null };
+    case 'detail': return { message: structuredClone(find(input.id)) };
+    case 'standards': {
+        const groups = new Map();
+        for (const m of msgs.filter(x => x.kind === 'standard').sort(newest)) groups.set(m.key, [...(groups.get(m.key) || []), summary(m)]);
+        const standards = [...groups.values()].map(v => ({ key: v[0].key, latest: v[0], count: v.length, versions: v.map(x => ({ id: x.id, title: x.title, createdAt: x.createdAt })) }));
+        return { standards: standards.sort((a, b) => newest(a.latest, b.latest)), canPublish: true };
+    }
+    case 'create': {
+        if (msgs.some(m => m.id === input.requestId)) return { id: input.requestId };   // 같은 요청 두 번 = 하나(서버와 같다)
+        const aptIds = targets(input.aptIds), standard = input.kind === 'standard';
+        if (!filled(input.title) || !filled(input.body)) throw new Error('입력 내용과 길이를 확인해 주세요.');
+        if (!aptIds.length) throw new Error('발송 대상을 선택해 주세요.');
+        if (standard && input.key && !msgs.some(m => m.key === input.key)) throw new Error('새 판을 올릴 기준을 찾을 수 없습니다.');
+        msgs.push({ id: input.requestId, orgId: DEMO_ORG.id, title: input.title.trim(), body: input.body.trim(), kind: input.kind, due: standard ? '' : input.due || '', preview: true,
+            createdAt: new Date().toISOString(), files: (input.files || []).map(f => ({ name: f.name, mime: '', size: 0 })), replies: [],
+            recipientNames: Object.fromEntries(demoSites().map(s => [s.aptId, s.name])), ...(standard ? { key: input.key || input.requestId } : {}),
+            receipts: Object.fromEntries(aptIds.map(a => [a, { readAt: null, status: 'pending', checkedAt: null }])) });
+        return { id: input.requestId };
+    }
+    case 'check': {
+        const r = find(input.id).receipts[input.aptId];
+        if (!r || r.status !== 'done') throw new Error('현장이 처리 완료로 회신한 뒤에 확인할 수 있습니다.');
+        r.checkedAt = r.checkedAt || new Date().toISOString();
+        return { ok: true };
+    }
+    case 'duties': return { duties: duties.filter(d => !d.archived).map(({ archived, ...d }) => {
+        const sent = msgs.find(m => m.id === dutyMessageId(d.id, d.nextDue));
+        return { ...structuredClone(d), sent: sent ? summary(sent) : null };
+    }).sort((a, b) => a.nextDue.localeCompare(b.nextDue)) };
+    case 'dutySave': {
+        const aptIds = targets(input.aptIds);
+        if (!filled(input.title)) throw new Error('입력 내용과 길이를 확인해 주세요.');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(input.nextDue || '') || addMonths(input.nextDue, 0) !== input.nextDue) throw new Error('다음 기한을 확인해 주세요.');
+        if (!aptIds.length) throw new Error('대상 현장을 골라 주세요.');
+        const v = { id: input.id, title: input.title.trim(), note: String(input.note || '').trim(), cycleMonths: input.cycleMonths, nextDue: input.nextDue, aptIds, archived: false };
+        const old = duties.find(d => d.id === input.id);
+        if (old) Object.assign(old, v); else duties.push(v);
+        return { id: input.id };
+    }
+    case 'dutyNext': case 'dutyStop': {
+        const d = duties.find(x => x.id === input.id && !x.archived);
+        if (!d) throw new Error('기한을 찾을 수 없습니다.');
+        if (input.action === 'dutyNext' && d.cycleMonths) d.nextDue = addMonths(d.nextDue, d.cycleMonths); else d.archived = true;
+        return { ok: true };
+    }
+    default: throw new Error('예시 화면이라 열지 않습니다.');
+    }
+}

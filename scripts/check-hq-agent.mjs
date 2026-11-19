@@ -26,7 +26,7 @@ import { handlers as msgHandlers, fixtureData, fixtureTokens } from './check-bui
 const MUTATE = process.argv.includes('--mutate');
 const { buildWeekly } = createRequire(import.meta.url)('../functions/weekly.js');
 const MUTS = [
-    ['조직 확인 빠짐(모든 본사에 보임)', 'hq.js', 'const agentOn = () => !state.hqDemo && AGENT_ORGS.has(state.hqOrg?.id);', 'const agentOn = () => !state.hqDemo;', ['A1']],
+    ['조직 확인 빠짐(모든 본사에 보임)', 'hq.js', 'const agentOn = () => AGENT_ORGS.has(state.hqOrg?.id);', 'const agentOn = () => true;', ['A1']],
     ['기본 주를 이번 주로', 'hq.js', "return [[dayISO(m, -7), '지난주'], [m, '이번 주'],", "return [[m, '지난주'], [dayISO(m, -7), '이번 주'],", ['A2']],
     ['도는 중에도 또 실행', 'hq.js', '|| agent.tasks.some(t => t.busy)) return;', ') return;', ['A2']],
     ['★업무표 글자를 그대로 넣음', 'hq.js', '<td>${x.text}${x.status', '<td>${html.raw(x.text)}${x.status', ['A3']],
@@ -43,6 +43,10 @@ const MUTS = [
     ['확인 단추가 현장을 안 보냄', 'workflow.js', "...(op === 'check' ? { aptId: el?.dataset.aptId } : {})", '', ['A8']],
     ['★기한 보내기 id 가 매번 달라짐(목록이 보낸 걸 못 찾음 · 두 번 보내면 두 건)', 'workflow.js', 'requestId: dutyMessageId(d.id, d.nextDue),', 'requestId: crypto.randomUUID(),', ['A9']],
     ['남은 날을 거꾸로 셈', 'workflow.js', 'Math.round((Date.parse(date) - Date.parse(getTodayStr())) / 864e5)', 'Math.round((Date.parse(getTodayStr()) - Date.parse(date)) / 864e5)', ['A9']],
+    ['★예시 화면이 서버를 부름', 'workflow.js', 'const request = payload => state.hqDemo ? import(', 'const request = payload => false ? import(', ['A10']],
+    ['예시 주간 취합에 예시 일지를 안 보냄', 'hq.js', 'fetchHqWeekly(aptId, start, state.hqDemo ? demoSiteData(aptId) : null)', 'fetchHqWeekly(aptId, start)', ['A10']],
+    ['예시 원문을 서버에서 찾음', 'hq.js', '...(state.hqDemo ? demoSiteData(aptId) : await fetchHqSiteData(aptId))', '...await fetchHqSiteData(aptId)', ['A10']],
+    ['★예시 화면에서 에이전트를 끔(11-19 실제 사고)', 'hq.js', 'const agentOn = () => AGENT_ORGS.has(state.hqOrg?.id);', 'const agentOn = () => !state.hqDemo && AGENT_ORGS.has(state.hqOrg?.id);', ['A1', 'A10']],
     ['★본사가 바뀌어도 에이전트 화면이 남음', 'hq.js', "if (view === 'agent' && !agentOn()) view = 'overview';", '', ['A6']],
 ];
 
@@ -103,7 +107,8 @@ const TESTS = {
         return [
             ['A1 데모 본사(demo-hq)엔 에이전트 메뉴가 있다', demoHq, demoHq],
             ['A1 ★파일럿(sample-hq)엔 없고, 억지로 가도 에이전트 화면이 안 열린다', !pilot && !forced, { pilot, forced }],
-            ['A1 예시 화면(로그인 전 데모)엔 없다', !example, example],
+            // ★예시 데이터 모드(state.hqDemo) = 데모 본사 계정 그 자체다(auth.js · orgId demo-hq). 여기서 빠지면 '데모 본사에 배포'가 안 보인다(11-19 실제)
+            ['A1 ★데모 본사 계정(예시 데이터 모드)에도 있다', example, example],
         ];
     },
     async A2(app) {
@@ -362,6 +367,63 @@ const TESTS = {
             ['A9 현장이 완료하면 카드가 완료 1/2', /완료 1\/2/.test(half), half],
             ['A9 다음 회차로 → 기한이 2년 뒤 · 새 회차는 아직 안 보냄', next !== due10 && next.startsWith(String(Number(due10.slice(0, 4)) + 2)), next],
             ['A9 ★파일럿 본사는 메뉴 없음 · 억지로 열어도 서버가 막는다', !pilotNav && /아직 열리지 않았습니다/.test(pilotText), { pilotNav }],
+        ];
+    },
+    // A10 데모 본사 계정(예시 데이터 모드 · 11-19) — 실제 로그인과 같은 길(state.hqDemo → onHqEnter). 서버 hqMessages 를 한 번도 안 부르고
+    //   예시 공지·업무지시·회사 기준·교육 기한이 뜨며 확인이 된다 · 에이전트는 예시 일지를 보내 진짜 계산(weekly.js)으로 · 원문도 예시에서
+    async A10(app) {
+        const { page } = app;
+        await page.exposeFunction('__weekly10', (start, logs, complaints) => buildWeekly({ start }, logs, complaints));
+        await openHq(page, 'x', { demo: true }); await until(page, () => !!document.querySelector('#hqView nav'));
+        await page.evaluate(async () => {
+            window.__msgCalls = 0; window.__siteDataCalls = 0; window.__weeklyBody = null;
+            const before = window.fetch;
+            window.fetch = async (url, opt) => {
+                const u = String((url && url.url) || url);
+                if (/\/hqMessages$/.test(u)) { window.__msgCalls++; return new Response('{"error":"x"}', { status: 500 }); }
+                if (/\/hqSiteData$/.test(u)) window.__siteDataCalls++;
+                if (/\/hqWeekly$/.test(u)) {
+                    const b = JSON.parse(opt.body); window.__weeklyBody = b;
+                    const r = await window.__weekly10(b.start, b.demo?.logs || [], b.demo?.complaints || []);
+                    return new Response(JSON.stringify({ aptId: b.aptId, ...r, truncated: false }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+                }
+                return before(url, opt);
+            };
+            (await import('/js/store.js')).state.currentUserRole = 'hq'; window.__hq.renderHq();
+        });
+        const nav = await page.evaluate(() => ['agent', 'messages', 'standards', 'duties'].filter((k) => document.querySelector(`#hqView nav [data-hqtab="${k}"], #hqView nav [data-op="${k}"]`)));
+        const dlg = () => text(page, '#workflowDialog');
+        await page.click('#hqView nav [data-op="messages"]');
+        await until(page, () => /12월 소방시설 자체점검/.test(document.getElementById('workflowDialog')?.textContent || ''));
+        const list = await dlg();
+        await page.click('#workflowDialog .wf-card-open[data-id="demo-task-fire"]');
+        await until(page, () => !!document.querySelector('#workflowDialog .wf-receipts'));
+        const checks0 = await page.evaluate(() => document.querySelectorAll('#workflowDialog .wf-check').length);
+        await page.click('#workflowDialog .wf-check');
+        await until(page, () => document.querySelectorAll('#workflowDialog .wf-check').length === 0);
+        await page.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'standards' } }));
+        await until(page, () => /민원 처리 절차/.test(document.getElementById('workflowDialog')?.textContent || ''));
+        const stds = await dlg();
+        await page.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'duties' } }));
+        await until(page, () => !!document.querySelector('#workflowDialog .wf-duty'));
+        const duties = await page.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-duty')].map((d) => d.textContent));
+        await page.evaluate(() => document.getElementById('workflowDialog')?.close());
+        await goAgent(page);
+        await page.evaluate(() => window.__hq.hqAgentRun());
+        await until(page, () => !!document.querySelector('#hqView .hqa-table'));
+        const agent = await page.evaluate(() => ({ rows: document.querySelectorAll('#hqView .hqa-table tbody tr').length, body: window.__weeklyBody }));
+        await page.evaluate(() => document.querySelector('#hqView [data-action="hqAgentSource"]')?.click());
+        const source = await until(page, () => !!document.querySelector('#hqmDrawer[open]'), 4000);
+        const calls = await page.evaluate(() => ({ msg: window.__msgCalls, siteData: window.__siteDataCalls }));
+        await page.evaluate(() => document.getElementById('hqmDrawer')?.close?.());
+        return [
+            ['A10 데모 본사 계정 메뉴 = 에이전트 · 공지·업무지시 · 회사 기준 · 교육·자격 기한', nav.length === 4, nav],
+            ['A10 예시 공지·업무지시 목록(기한 지남 포함) · 서버 hqMessages 호출 0', /동절기 배관 동파 예방 점검/.test(list) && /기한 지남/.test(list) && calls.msg === 0, { list: list.slice(0, 200), calls }],
+            ['A10 완료한 현장에만 확인 단추(예시 1곳) → 누르면 사라진다', checks0 === 1, checks0],
+            ['A10 회사 기준 = 예시 둘(업무일지 기준 2판 · 민원 처리 절차)', /현장 업무일지 작성 기준/.test(stds) && /민원 처리 절차/.test(stds), stds.slice(0, 200)],
+            ['A10 교육·자격 기한 = 예시 둘 · 보낸 회차는 완료 3/8', duties.length === 2 && duties.some((d) => /완료 3\/8/.test(d)), duties],
+            ['A10 ★에이전트 = 예시 일지를 보내(demo-0) 진짜 계산 · 업무표가 찬다', agent.body?.aptId === 'demo-0' && agent.body?.demo?.logs?.length > 0 && agent.rows > 0, { rows: agent.rows, apt: agent.body?.aptId, logs: agent.body?.demo?.logs?.length }],
+            ['A10 원문은 예시 기록에서 연다(hqSiteData 호출 0)', source && calls.siteData === 0, { source, calls }],
         ];
     },
 };

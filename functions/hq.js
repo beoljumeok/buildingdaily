@@ -410,6 +410,14 @@ exports.hqWeekly = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "2
   const from = day(-WEEKLY_LOOKBACK_DAYS), to = day(6);
 
   try {
+    // 데모 본사(demo-hq)는 현장이 앱 안 예시(demo-0…)라 DB 에 없다 — 화면이 보낸 예시 일지·민원으로 계산만 한다
+    //   (DB 읽기·저장 없음 · 11-19). 다른 본사는 demo 를 보내도 무시하고 아래 실제 경로(소속 확인 → DB)로 간다.
+    if (me.role === "hq" && me.orgId === "demo-hq" && body.demo) {
+      const cut = (v, n) => text(v).slice(0, n), inRange = r => r.date >= from && r.date <= to;
+      const logs = list(body.demo.logs).slice(0, MAX_WEEKLY_LOGS).map(l => ({ id: cut(l?.id, 64), date: cut(l?.date, 10), content: cut(l?.content, 4000), photoCount: Math.min(Number(l?.photoCount) || 0, 20) })).filter(inRange);
+      const complaints = list(body.demo.complaints).slice(0, MAX_WEEKLY_COMPLAINTS).map(c => ({ id: cut(c?.id, 64), date: cut(c?.date, 10), title: cut(c?.title, 200), content: cut(c?.content, 4000), status: cut(c?.status, 20) })).filter(inRange);
+      return res.json({ aptId, ...buildWeekly({ start }, logs, complaints), truncated: false });
+    }
     const db = getFirestore();
     if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId))) {
       logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqWeekly" });

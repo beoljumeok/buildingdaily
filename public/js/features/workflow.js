@@ -33,7 +33,8 @@ const stamp = value => {
 const overdue = (m, r) => !!(m.preview && m.kind === 'task' && m.due && r && r.status !== 'done' && m.due < getTodayStr());
 const dueText = (m, r = null) => !m.due ? '' : overdue(m, r) ? html` · <span class="wf-late">기한 지남(${dateKo(m.due)})</span>` : ' · 기한 ' + dateKo(m.due);
 const dayOnly = value => stamp(value).replace(/ \d{2}:\d{2}$/, '');   // 규정·양식엔 시각이 군더더기 — '11월 18일'
-const request = payload => callHq('hqMessages', payload);
+// 데모 본사(state.hqDemo)는 백엔드를 안 부른다 — hq-demo.js 의 메모리 저장소가 서버 응답 모양으로 대신한다(11-19)
+const request = payload => state.hqDemo ? import('./hq-demo.js').then(m => m.demoMessages(payload, { addMonths, dutyMessageId })) : callHq('hqMessages', payload);
 const button = (op, text, extra = '') => html`<button type="button" data-action="workflowAction" data-op="${op}" ${html.raw(extra)}>${text}</button>`;
 const error = message => { const nodes = [...(dialog?.querySelectorAll('.wf-error') || [])], node = nodes.find(n => n.offsetParent !== null) || nodes[0]; if (node) node.textContent = message; };   // 보이는 오류 줄에
 
@@ -343,6 +344,7 @@ async function mutate(op, el = null) {
 async function download(index) {
     const id = current?.id, files = [...(current?.files || []), ...(current?.replies || []).flatMap(r => r.files || [])];
     const f = files[index]; if (!id || !f) return;
+    if (state.hqDemo) return error('예시 화면이라 첨부를 열지 않습니다.');
     try {
         const blob = await callHq('hqMessages', { action: 'file', id, index }, { blob: true });
         const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = f.name; a.click();

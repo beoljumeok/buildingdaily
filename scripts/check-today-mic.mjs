@@ -14,7 +14,7 @@ import { openFakeApp } from './lib/fake-app.mjs';
 const MUTATE = process.argv.includes('--mutate');
 // [이름, 파일, 고친 뒤 글자, 되돌린 글자, 빨개져야 할 검사 머리들]
 const MUTS = [
-    ['실패 시 같은 녹음으로 다시', 'today.js', "uiConfirm('받아 적지 못했어요. 같은 녹음으로 다시 해 볼까요?', () => { micSendAfter = sendAfter; transcribe(blob, ms); });", "uiToast('받아 적지 못했어요.', 'error');", ['M6']],
+    ['실패 시 같은 녹음으로 다시', 'today.js', "uiConfirm({ ok: '다시 하기', msg: '받아 적지 못했어요. 같은 녹음으로 다시 해 볼까요?' }, () => { micSendAfter = sendAfter; transcribe(blob, ms); });", "uiToast('받아 적지 못했어요.', 'error');", ['M6']],
     ['듣는 중 적기 → 받아 적고 보내기', 'today.js', 'if (micTakeSend()) return;', '', ['M5']],
     ['공백으로 이어 붙이기', 'today.js', "input.value = base ? base + ' ' + text : text;", 'input.value = text;', ['M4']],
     ['지어낸 긴 글 버리기', 'today.js', ' || text.length > ms / 1000 * 15 + 20', '', ['M9']],
@@ -82,7 +82,8 @@ async function run(browser, mut) {
         out.M2 = { state: r1 && r1.state, bps: r1 && r1.opts && r1.opts.audioBitsPerSecond, on: btn.classList.contains('on'), pressed: btn.getAttribute('aria-pressed'), ph: input.placeholder };
         window.__stt = 'GATE'; window.__sttGateText = '승강기 점검 했음';
         await today.toggleTodayMic();
-        await sleep(30);
+        // 고정 30ms 는 PC 가 바쁘면 모자란다(11-19 전체 회귀 중 exit 124) — 서버 호출이 올 때까지(최대 2초)
+        for (let i = 0; i < 80 && typeof window.__gate !== 'function'; i++) await sleep(25);
         const call = window.__sttCalls[0] || {};
         out.M3 = { busy: btn.classList.contains('busy'), phBusy: input.placeholder, mime: call.audio && call.audio.mimeType, hasData: !!(call.audio && call.audio.data), guard: String(call.prompt || '').includes('[무음]'), temp: call.temperature };
         window.__gate();

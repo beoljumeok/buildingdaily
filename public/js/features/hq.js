@@ -107,7 +107,8 @@ async function loadDrawerFiles(aptId, total, fetchOne, noun = '첨부') {
 // ponytail: 조직 id 를 코드에 박았다 — 회사가 늘면 orgs 문서의 설정 칸으로 옮길 것.
 // '회사 기준' 메뉴도 이 목록으로 보인다(본사 계정만) — 올리기 권한은 서버 messages.js PREVIEW_ORGS 가 정한다(한 쌍 · dev 제외)
 const AGENT_ORGS = new Set(['demo-hq', 'qa-hq', 'dev']);
-const agentOn = () => !state.hqDemo && AGENT_ORGS.has(state.hqOrg?.id);
+// 데모 본사는 예시 데이터(state.hqDemo)로도 연다 — 그 계정이 바로 데모 본사다(11-19 · 메뉴가 안 보여 "화면 그대로")
+const agentOn = () => AGENT_ORGS.has(state.hqOrg?.id);
 const AGENT_LABEL = '에이전트';
 const labelOf = v => v === 'agent' ? AGENT_LABEL : LABELS[v];
 const freshAgent = () => ({ aptId: '', start: '', tasks: [], openIdx: 0, note: '' });
@@ -173,7 +174,7 @@ export async function hqAgentRun() {
     const task = { aptId, start, busy: true, at: new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) };
     agent.tasks = [task, ...agent.tasks].slice(0, 10); agent.openIdx = 0; agent.note = '';
     renderHq();
-    try { task.result = await fetchHqWeekly(aptId, start); } catch (e) { task.error = e.message || '주간 취합을 만들지 못했습니다.'; }
+    try { task.result = await fetchHqWeekly(aptId, start, state.hqDemo ? demoSiteData(aptId) : null); } catch (e) { task.error = e.message || '주간 취합을 만들지 못했습니다.'; }
     task.busy = false;
     if (view === 'agent') renderHq();
 }
@@ -189,7 +190,7 @@ export async function hqAgentSource(el) {
     let data = cache.get(aptId);
     if (!data) {
         try {
-            data = { ...await fetchHqSiteData(aptId), aptId, loadingMore: false, moreError: '', loadedAt: new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) };
+            data = { ...(state.hqDemo ? demoSiteData(aptId) : await fetchHqSiteData(aptId)), aptId, loadingMore: false, moreError: '', loadedAt: new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) };
             cache.set(aptId, data);
         } catch (e) { agent.note = e.message || '원문을 불러오지 못했습니다.'; renderHq(); return; }
     }
@@ -494,7 +495,7 @@ export function renderHq() {
     lastScreen = screen;
     root.innerHTML = html`<div class="hqm-shell"><button type="button" class="hqm-menu-scrim" aria-label="메뉴 배경 닫기" data-action="hqControl" data-field="menu"></button><aside class="hqm-sidebar"><div class="hqm-mobile-close"><button type="button" class="hqm-icon-btn" title="메뉴 닫기" aria-label="메뉴 닫기" data-action="hqControl" data-field="menu">${icon('close')}</button></div>
         <div class="hqm-brand">건물데일리</div><div class="hqm-company"><strong>${state.hqOrg?.name || '본사'}</strong><span>${state.hqDemo ? '데모 데이터 · ' : ''}관리 현장 ${state.hqSites.length}곳</span></div>
-        <nav aria-label="본사 메뉴">${agentOn() ? html`<button type="button" data-action="hqNavigate" data-hqtab="agent" aria-current="${view === 'agent' ? 'page' : 'false'}">${icon('agent')}${AGENT_LABEL}</button>` : ''}${state.currentUserRole === 'hq' && !state.hqDemo ? html`<button type="button" data-action="workflowAction" data-op="messages">${icon('messages')}공지·업무지시</button>` : ''}${state.currentUserRole === 'hq' && agentOn() ? html`<button type="button" data-action="workflowAction" data-op="standards">${icon('standards')}회사 기준</button><button type="button" data-action="workflowAction" data-op="duties">${icon('duties')}교육·자격 기한</button>` : ''}${Object.entries(LABELS).map(([tab, label]) => html`<button type="button" data-action="hqNavigate" data-hqtab="${tab}" aria-current="${view === tab ? 'page' : 'false'}">${icon(tab)}${label}</button>`)}</nav>
+        <nav aria-label="본사 메뉴">${agentOn() ? html`<button type="button" data-action="hqNavigate" data-hqtab="agent" aria-current="${view === 'agent' ? 'page' : 'false'}">${icon('agent')}${AGENT_LABEL}</button>` : ''}${state.currentUserRole === 'hq' ? html`<button type="button" data-action="workflowAction" data-op="messages">${icon('messages')}공지·업무지시</button>` : ''}${state.currentUserRole === 'hq' && agentOn() ? html`<button type="button" data-action="workflowAction" data-op="standards">${icon('standards')}회사 기준</button><button type="button" data-action="workflowAction" data-op="duties">${icon('duties')}교육·자격 기한</button>` : ''}${Object.entries(LABELS).map(([tab, label]) => html`<button type="button" data-action="hqNavigate" data-hqtab="${tab}" aria-current="${view === tab ? 'page' : 'false'}">${icon(tab)}${label}</button>`)}</nav>
         <div class="hqm-sidebar-foot"><span>현장 자료 · 읽기 전용</span><button type="button" data-action="doLogout">로그아웃</button></div></aside>
         <div class="hqm-workarea"><header class="hqm-topbar"><div class="hqm-crumb"><button type="button" class="hqm-icon-btn hqm-menu" title="메뉴 열기" aria-label="메뉴 열기" data-action="hqControl" data-field="menu">${icon('menu')}</button>본사 <span>/</span> ${labelOf(view)}</div>
         <div class="hqm-scope"><select data-hq-field="site" aria-label="조회할 현장"><option value="">전체 현장</option>${state.hqSites.map(s => html`<option value="${s.aptId}" ${html.raw(scoped && c.aptId === s.aptId ? 'selected' : '')}>${s.name}</option>`)}</select>

@@ -50,6 +50,8 @@ const MUTS = [
         '    if (false) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqWeekly" });', ['S7']],
     ['앞 3주를 안 읽음', 'const from = day(-WEEKLY_LOOKBACK_DAYS), to = day(6);', 'const from = day(0), to = day(6);', ['S7']],
     ['월요일 확인 빠짐', '|| new Date(t).getUTCDay() !== 1) {', ') {', ['S7']],
+    ['★예시 계산이 모든 본사에(남의 현장 id 로 아무 일지나 계산)', 'if (me.role === "hq" && me.orgId === "demo-hq" && body.demo) {', 'if (body.demo) {', ['S8']],
+    ['예시 일지를 날짜 범위로 안 거름', '.filter(inRange);' + EOL + '      return res.json({ aptId, ...buildWeekly', ';' + EOL + '      return res.json({ aptId, ...buildWeekly', ['S8']],
 ];
 
 // ── 가짜 의존성 ─────────────────────────────────────────
@@ -139,7 +141,7 @@ function world() {
         return q;
     };
     const db = { collection: (n) => coll(n) };
-    const tokens = { hq: { uid: 'u-hq', role: 'hq', orgId: 'org-1' }, dev: { uid: 'u-dev', role: 'dev' }, staff: { uid: 'u-st', role: 'staff', aptId: 'apt-a', orgId: 'org-1' } };
+    const tokens = { hq: { uid: 'u-hq', role: 'hq', orgId: 'org-1' }, dev: { uid: 'u-dev', role: 'dev' }, staff: { uid: 'u-st', role: 'staff', aptId: 'apt-a', orgId: 'org-1' }, demohq: { uid: 'u-dhq', role: 'hq', orgId: 'demo-hq' } };
     const fakes = {
         'firebase-functions/https': { onRequest: (_o, h) => h },
         'firebase-functions/logger': { info() {}, warn() {}, error() {} },
@@ -270,6 +272,15 @@ async function run(src) {
     const wStaff = await call(m.hqWeekly, 'staff', { aptId: 'apt-a', start: '2026-11-09' });
     ok('S7 주 시작이 월요일이 아니면 400 JSON(서버가 막는다) · 엉뚱한 현장 id 400', wTue.code === 400 && wTue.body?.error && wBad.code === 400, [wTue.code, wBad.code]);
     ok('S7 ★소속 아닌 현장 403 · 소장 계정 403', wOther.code === 403 && wStaff.code === 403, [wOther.code, wStaff.code]);
+    // S8 — 데모 본사(demo-hq)의 예시 계산(11-19): 화면이 보낸 예시 일지·민원으로만 · DB 를 안 읽는다 · 다른 본사엔 안 통한다
+    const demo = { logs: [{ id: 'd-1', date: '2026-11-10', content: '4층 복도 누수 확인', photoCount: 1 }, { id: 'd-old', date: '2026-09-01', content: '4층 복도 누수 재발' }, null, 5], complaints: [{ id: 'dc-1', date: '2026-11-11', title: '주차장 소음', content: '주차장 소음', status: '처리중' }, { id: 'dc-old', date: '2026-09-01', title: '지하 배수 냄새', content: '', status: '처리중' }] };
+    queries.length = 0;
+    const dk = await call(m.hqWeekly, 'demohq', { aptId: 'demo-0', start: '2026-11-09', demo });
+    const dRows = (dk.body?.rows || []).map((r) => r.source.id);
+    ok('S8 데모 본사 + 예시 일지 → 200 · 그 일지·민원으로 업무표 · DB 조회 0', dk.code === 200 && dRows.includes('d-1') && dRows.includes('dc-1') && queries.length === 0, { code: dk.code, dRows, queries: queries.length });
+    ok('S8 예시도 주+앞 3주 범위로만(9/1 미처리 민원은 다음 주 확인에 안 오른다 — DB 경로와 같다) · 이상한 항목(null·숫자)에 안 멎는다', !(dk.body?.followUps || []).some((x) => x.source.id === 'dc-old') && !JSON.stringify(dk.body?.repeats || []).includes('2026-09-01') && dk.body?.counts?.photos === 1, { followUps: dk.body?.followUps, counts: dk.body?.counts });
+    const dOther = await call(m.hqWeekly, 'hq', { aptId: 'demo-0', start: '2026-11-09', demo });
+    ok('S8 ★다른 본사가 예시를 보내도 무시 → 실제 경로(소속 아닌 현장 403)', dOther.code === 403, dOther.code);
     return checks;
 }
 
