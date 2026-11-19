@@ -26,12 +26,12 @@ const MUTS = [
     ['닫을 때 첨부 안 풂', 'hq.js', '    drawerFiles.forEach(url => URL.revokeObjectURL(url));', '', ['U4']],
     // 11-17: 사이에 SVG 확인 줄이 들어와 대상 글자를 그 줄까지 잡는다
     ['늦게 온 첨부도 주소로 만듦', 'hq.js', 'if (ticket !== drawerTicket) return;' + EOL + '            if (!SAFE_FILE.test(', 'if (!SAFE_FILE.test(', ['U4']],
-    ['상세창을 열어도 첨부를 안 받음', 'hq.js', "    if (view === 'approval') loadDrawerFiles(aptId, r.fileCount", "    if (view === 'approval') void (aptId, r.fileCount", ['U3']],
+    ['상세창을 열어도 첨부를 안 받음', 'hq.js', "    if (as === 'approval') loadDrawerFiles(aptId, r.fileCount", "    if (as === 'approval') void (aptId, r.fileCount", ['U3']],
     ['목록에 금액을 안 보임', 'hq.js', 'won(r.body?.amount), r.editedAfterApproval', 'r.editedAfterApproval', ['U1']],
     // 11-16 이전엔 되돌릴 글자가 코드와 달라 이 머테이션이 놓치고 있었다(조건식이 r.fileCount → total 로 바뀐 뒤)
     ['데모에서도 첨부를 받으려 함', 'hq.js', 'if (!aptId || !total || state.hqDemo) return;', 'if (!aptId || !total) return;', ['U6', 'U7']],
     ['일지 상세에서 사진을 안 받음', 'hq.js', '    else loadDrawerFiles(aptId, r.photoCount,', '    else void (aptId, r.photoCount,', ['U7']],
-    ['일지 사진을 민원 칸으로 부름', 'hq.js', 'fetchHqRecordFile(aptId, KEYS[view],', "fetchHqRecordFile(aptId, 'complaints',", ['U7']],
+    ['일지 사진을 민원 칸으로 부름', 'hq.js', 'fetchHqRecordFile(aptId, KEYS[as],', "fetchHqRecordFile(aptId, 'complaints',", ['U7']],
     ['★서버가 SVG 를 줘도 그대로 그림', 'hq.js', 'if (!SAFE_FILE.test(', 'if (false && !SAFE_FILE.test(', ['U7']],
     ['100개 상한 빠짐', 'hq.js', 'for (let i = 0; i < Math.min(total, MAX_FILES); i++)', 'for (let i = 0; i < total; i++)', ['U7']],
     ['늦은 close 이벤트를 안 거름', 'hq.js', "const onClose = () => { if (dialog.open) return; dialog.removeEventListener('close', onClose);", "const onClose = () => { dialog.removeEventListener('close', onClose);", ['U7']],

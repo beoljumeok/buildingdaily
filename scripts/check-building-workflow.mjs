@@ -12,22 +12,31 @@ const pass = name => { checks++; console.log('PASS ' + name); };
 const data = new Map([
     ['orgs/org-a/buildings/site-a', { name: '현장 A' }], ['orgs/org-a/buildings/site-c', { name: '현장 C' }],
     ['orgs/org-b/buildings/site-b', { name: '현장 B' }],
+    // 11-18 회사 기준 — 데모 본사(demo-hq)만 올릴 수 있다. site-a 는 두 본사에 다 속한다
+    ['orgs/demo-hq/buildings/site-a', { name: '현장 A' }], ['orgs/demo-hq/buildings/site-d', { name: '현장 D' }],
     ['apartments/site-a/workLogs/log-1', { date: new Date().toISOString().slice(0, 10), content: '첫 줄\n두 번째 줄' }],
     ['apartments/site-a/approvals/draft', { status: '임시저장' }],
 ]);
 let clock = 0;
 const timestamp = () => { const time = Date.now() + clock++; return { toDate: () => new Date(time) }; };
-const doc = path => ({ path, id: path.split('/').at(-1), get: async () => snap(path) });
+const doc = path => ({ path, id: path.split('/').at(-1), get: async () => snap(path),
+    // ★실서버처럼 — set 은 merge 면 합치고 아니면 통째로, update 는 없는 문서면 실패(§8-4)
+    async set(value, opt) { data.set(path, opt?.merge ? { ...(data.get(path) || {}), ...value } : value); },
+    async update(value) { if (!data.has(path)) throw Object.assign(Error('NOT_FOUND'), { code: 5 }); data.set(path, { ...data.get(path), ...value }); } });
 const snap = path => ({ id: path.split('/').at(-1), exists: data.has(path), data: () => data.get(path) });
 const col = (path, cfg = {}) => ({
     doc: id => doc(path + '/' + id), orderBy: (field, dir) => col(path, { ...cfg, field, dir }),
+    // ★실서버처럼 실제로 거른다 — 그 필드가 없는 문서도 빠진다(§8-4). 같음(==)만 쓴다
+    where: (field, op, value) => { assert.equal(op, '=='); return col(path, { ...cfg, filters: [...(cfg.filters || []), [field, value]] }); },
     startAfter: after => col(path, { ...cfg, after: after.id }), limit: limit => col(path, { ...cfg, limit }),
     async get() {
         let docs = [...data.keys()].filter(p => p.startsWith(path + '/') && !p.slice(path.length + 1).includes('/')).map(snap);
         docs = docs.filter(s => !cfg.field || s.data()[cfg.field] !== undefined);
+        docs = docs.filter(s => (cfg.filters || []).every(([field, value]) => s.data()[field] === value));
         docs.sort((a, b) => ((a.data().createdAt?.toDate().getTime() || 0) - (b.data().createdAt?.toDate().getTime() || 0) || a.id.localeCompare(b.id)) * (cfg.dir === 'desc' ? -1 : 1));
         if (cfg.after) docs = docs.slice(docs.findIndex(d => d.id === cfg.after) + 1);
-        return { docs: docs.slice(0, cfg.limit || docs.length) };
+        const page = docs.slice(0, cfg.limit || docs.length);
+        return { docs: page, empty: !page.length, size: page.length };   // ★실서버 QuerySnapshot 처럼 empty·size 도 — 없으면 "없음" 판정이 늘 통과한다
     },
 });
 const db = { doc, collection: col, async runTransaction(fn) {
@@ -43,6 +52,7 @@ const tokens = {
     hq: { uid: 'hq-a', role: 'hq', orgId: 'org-a' }, other: { uid: 'hq-b', role: 'hq', orgId: 'org-b' },
     staff: { uid: 'staff-a', role: 'staff', aptId: 'site-a' }, staffC: { uid: 'staff-c', role: 'staff', aptId: 'site-c' },
     staffB: { uid: 'staff-b', role: 'staff', aptId: 'site-b' }, officer: { uid: 'officer', role: 'officer', aptId: 'site-a' },
+    hqDemo: { uid: 'hq-d', role: 'hq', orgId: 'demo-hq' }, staffD: { uid: 'staff-d', role: 'staff', aptId: 'site-d' },
     dev: { uid: 'dev', role: 'dev' }, password: { uid: 'p', role: 'hq', orgId: 'org-a', mustChangePw: true },
 };
 const exports = {}, context = { exports, Buffer, Date, console, require: name => {
@@ -56,6 +66,14 @@ const exports = {}, context = { exports, Buffer, Date, console, require: name =>
 } };
 let backend = read('functions/messages.js');
 if (process.argv.includes('--mutate-tenant')) backend = backend.replace('if (!memberDoc.exists)', 'if (false)');
+// 회사 기준 머테이션 — 하나씩 걸면 빨개져야 한다(node scripts/check-building-workflow.mjs --mutate-std-org 등)
+const STD_MUT = { '--mutate-std-org': ['if (standard && !PREVIEW_ORGS.has(me.orgId))', 'if (false)'], '--mutate-std-key': ["if (standard && key !== input.requestId && (await db", 'if (false && (await db'],
+    '--mutate-std-inbox': ["...(standard ? { kind: 'standard' } : {}) });", '});'], '--mutate-std-member': ['if (!orgs.get(orgId)) continue;', ''], '--mutate-duty-org': ["if (me.role !== 'hq' || !PREVIEW_ORGS.has(me.orgId)) throw fail(403, '교육·자격", "if (me.role !== 'hq') throw fail(403, '교육·자격"], '--mutate-duty-member': ['for (const id of ids) if (!await member(db, me.orgId, id))', 'for (const id of ids) if (false)'],
+    '--mutate-duty-month': ['t.setUTCDate(Math.min(d, new Date', 't.setUTCDate(d || Math.min(d, new Date'],
+    '--mutate-check-org': ["if (me.role !== 'hq' || !PREVIEW_ORGS.has(orgId))", "if (me.role !== 'hq')"], '--mutate-check-done': ["if (r.status !== 'done') throw", 'if (false) throw'],
+    '--mutate-check-once': ['if (r.checkedAt) return;', ''], '--mutate-check-reset': ['{ receipt.status = input.status; delete receipt.checkedAt; delete receipt.checkedBy; }', '{ receipt.status = input.status; }'],
+    '--mutate-std-reply': ["if (snap.data().kind === 'standard' && input.status !== 'comment')", 'if (false)'] };
+for (const [flag, [from, to]] of Object.entries(STD_MUT)) if (process.argv.includes(flag)) { assert.ok(backend.includes(from), flag); backend = backend.replace(from, to); }
 runInNewContext(backend, context);
 async function call(token, body, extra = {}) {
     const response = { code: 200, headers: {}, set(k, v) { this.headers[k] = v; return this; }, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; }, send(body) { this.body = body; return this; } };
@@ -105,6 +123,88 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) try {
     const ids = new Set(); let cursor;
     do { const page = (await call('hq', { action: 'list', cursor })).body; for (const m of page.messages) { assert.ok(!ids.has(m.id)); ids.add(m.id); } cursor = page.cursor; } while (cursor);
     assert.equal(ids.size, 34); pass('34개 메시지 페이지 조회 누락·중복 없음');
+    // 11-18 회사 기준 — 한 판 = 메시지 하나, 같은 key 가 한 기준. 데모 본사만 · 현장은 자기가 받은 최근 판 하나
+    const hwp = Buffer.from('d0cf11e0a1b11ae1' + '00'.repeat(8), 'hex').toString('base64');
+    const std = { action: 'create', requestId: 'std-1', kind: 'standard', title: '관리사무소 복무 규정', body: '1판', aptIds: ['site-a', 'site-d'], files: [{ name: '복무규정.hwp', data: hwp }] };
+    assert.equal((await call('hq', { ...std, aptIds: ['site-a'] })).code, 403, '파일럿 본사는 아직 못 올린다');
+    assert.equal((await call('hqDemo', { ...std, due: '2026-12-01' })).code, 400, '기준엔 기한이 없다');
+    assert.equal((await call('hqDemo', { ...std, files: [{ name: '위장.hwp', data: Buffer.from('%PDF-1.4 위장').toString('base64') }] })).code, 400, '확장자만 hwp');
+    assert.equal((await call('hqDemo', std)).code, 200);
+    assert.equal(data.get('hqInbox/site-a/messages/std-1').kind, 'standard'); assert.equal(data.get('hqInbox/site-a/messages/message-1').kind, undefined);
+    assert.equal(data.get('orgs/demo-hq/messages/std-1').key, 'std-1'); assert.equal(data.get('orgs/org-a/messages/message-1').key, undefined);
+    pass('회사 기준 첫 판 — 데모 본사만 · 기한 없음 · 한글 파일 서명 검사 · 수신함에 종류 표시(공지·업무지시는 그대로)');
+    assert.equal((await call('hqDemo', { ...std, requestId: 'std-x', key: 'nope', body: '없는 기준' })).code, 400);
+    assert.equal((await call('hqDemo', { ...std, requestId: 'std-y', key: 'message-1', body: '남의 본사 메시지' })).code, 400);
+    assert.equal((await call('hqDemo', { ...std, requestId: 'std-2', key: 'std-1', body: '2판 — 휴게시간 조정', aptIds: ['site-a'], files: [] })).code, 200);
+    pass('새 판은 같은 본사에 실제로 있는 기준에만 — 없는 key·남의 본사 id 거부');
+    const hqStd = (await call('hqDemo', { action: 'standards' })).body.standards;
+    assert.equal(hqStd.length, 1); assert.equal(hqStd[0].count, 2); assert.equal(hqStd[0].latest.id, 'std-2'); assert.equal(hqStd[0].versions.map(v => v.id).join(), 'std-2,std-1');
+    const aStd = (await call('staff', { action: 'standards' })).body.standards;
+    assert.equal(aStd.length, 1); assert.equal(aStd[0].latest.id, 'std-2'); assert.equal(aStd[0].versions, undefined); assert.equal(Object.keys(aStd[0].latest.receipts).join(), 'site-a');
+    assert.equal((await call('staffD', { action: 'standards' })).body.standards[0].latest.id, 'std-1', '2판을 안 받은 현장은 받은 판 중 최근');
+    assert.equal((await call('hq', { action: 'standards' })).body.standards.length, 0, '다른 본사 기준은 안 보인다');
+    pass('기준 목록 — 본사는 판 수·판 목록, 현장은 받은 최근 판 하나 · 열람은 자기 것만 · 본사끼리 격리');
+    assert.equal((await call('staff', { action: 'reply', id: 'std-2', requestId: 'q-1', text: '휴게시간 질문', status: 'done' })).code, 400);
+    assert.equal((await call('staff', { action: 'reply', id: 'std-2', requestId: 'q-2', text: '휴게시간 질문', status: 'comment' })).code, 200);
+    assert.ok(data.get('orgs/demo-hq/messages/std-2').receipts['site-a'].readAt); assert.equal(data.get('orgs/demo-hq/messages/std-2').receipts['site-a'].status, 'pending');
+    pass('회사 기준엔 질문만(처리 완료 회신 거부) · 질문하면 읽음이 남는다');
+    data.delete('orgs/demo-hq/buildings/site-a');
+    assert.equal((await call('staff', { action: 'standards' })).body.standards.length, 0);
+    data.set('orgs/demo-hq/buildings/site-a', { name: '현장 A' });
+    assert.equal((await call('staffB', { action: 'standards' })).body.standards.length, 0);
+    pass('소속 끊긴 현장·받지 않은 현장엔 기준이 안 보인다');
+    // 11-18 업무지시 마무리 — 본사 '확인 완료'(데모 본사만 · 완료 회신 뒤에만 · 반려 없음) · 새 상태 보고면 옛 확인 무효
+    const pastDue = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);   // §8-11 — 날짜를 박지 않는다
+    assert.equal((await call('hqDemo', { action: 'create', requestId: 'task-d', kind: 'task', title: '소화기 점검표 제출', body: '이번 주까지', due: pastDue, aptIds: ['site-a', 'site-d'] })).code, 200);
+    assert.equal((await call('hqDemo', { action: 'check', id: 'task-d', aptId: 'site-a' })).code, 409, '완료 회신 전엔 확인 못 함');
+    assert.equal((await call('staff', { action: 'reply', id: 'task-d', requestId: 'r-d1', text: '제출했습니다', status: 'done' })).code, 200);
+    assert.equal((await call('staff', { action: 'check', id: 'task-d', aptId: 'site-a' })).code, 403, '현장은 확인 못 함');
+    assert.equal((await call('hqDemo', { action: 'check', id: 'task-d', aptId: 'site-a' })).code, 200);
+    const c1 = data.get('orgs/demo-hq/messages/task-d').receipts['site-a'].checkedAt;
+    assert.ok(c1); assert.equal(data.get('orgs/demo-hq/messages/task-d').receipts['site-a'].checkedBy, 'hq-d');
+    assert.equal((await call('hqDemo', { action: 'check', id: 'task-d', aptId: 'site-a' })).code, 200);
+    assert.equal(data.get('orgs/demo-hq/messages/task-d').receipts['site-a'].checkedAt, c1, '두 번 눌러도 처음 시각');
+    assert.equal((await call('hqDemo', { action: 'check', id: 'task-d', aptId: 'site-b' })).code, 400, '받지 않은 현장');
+    assert.equal((await call('hqDemo', { action: 'check', id: 'std-2', aptId: 'site-a' })).code, 400, '회사 기준은 확인 대상 아님');
+    pass('본사 확인 완료 — 완료 회신 뒤에만 · 본사만 · 두 번 눌러도 한 번 · 받은 현장·업무지시만');
+    assert.equal((await call('hq', { action: 'check', id: 'message-1', aptId: 'site-a' })).code, 403, '파일럿 본사는 아직 못 씀(message-1 은 site-a 가 완료로 회신해 둔 상태)');
+    const dD = (await call('staff', { action: 'detail', id: 'task-d' })).body.message, dA = (await call('staff', { action: 'detail', id: 'message-1' })).body.message;
+    assert.ok(dD.preview === true && !!dD.receipts['site-a'].checkedAt && dA.preview === undefined, JSON.stringify([dD.preview, dA.preview]));
+    pass('파일럿 본사는 확인 못 함 · 데모 본사 메시지에만 preview 표시 · 현장도 본사 확인 시각을 본다');
+    assert.equal((await call('staff', { action: 'reply', id: 'task-d', requestId: 'r-d2', text: '추가 보완 중', status: 'progress' })).code, 200);
+    assert.equal(data.get('orgs/demo-hq/messages/task-d').receipts['site-a'].checkedAt, undefined, '새 상태 보고 = 옛 확인 무효');
+    pass('현장이 상태를 다시 보내면 옛 본사 확인은 지워진다(새 보고는 새로 확인)');
+    // 11-18 교육·자격 기한 — 데모 본사만 · 등록 검사 · 보낸 지시를 정해진 id 로 붙임 · 다음 회차(월말 보정) · 그만 챙김(숨김)
+    assert.equal((await call('hq', { action: 'duties' })).code, 403, '파일럿 본사는 아직');
+    assert.equal((await call('staff', { action: 'duties' })).code, 403, '현장은 못 봄');
+    const duty = { action: 'dutySave', id: 'duty-1', title: '소방안전관리자 실무교육', note: '', cycleMonths: 24, nextDue: '2027-01-31', aptIds: ['site-a', 'site-d'] };
+    assert.equal((await call('hqDemo', { ...duty, cycleMonths: 7 })).code, 400, '주기는 정해진 것만');
+    assert.equal((await call('hqDemo', { ...duty, nextDue: '2027-02-30' })).code, 400, '없는 날짜');
+    assert.equal((await call('hqDemo', { ...duty, aptIds: ['site-b'] })).code, 403, '남의 본사 현장');
+    assert.equal((await call('hqDemo', { ...duty, aptIds: [] })).code, 400, '대상 현장 없음');
+    assert.equal((await call('hqDemo', duty)).code, 200);
+    let ds = (await call('hqDemo', { action: 'duties' })).body.duties;
+    assert.ok(ds.length === 1 && ds[0].sent === null && ds[0].nextDue === '2027-01-31', JSON.stringify(ds));
+    const send = { action: 'create', requestId: 'duty_duty-1_2027-01-31', kind: 'task', title: duty.title, body: '기한 안에 마쳐 주세요', due: '2027-01-31', aptIds: duty.aptIds };
+    assert.equal((await call('hqDemo', send)).code, 200); assert.equal((await call('hqDemo', send)).code, 200);
+    ds = (await call('hqDemo', { action: 'duties' })).body.duties;
+    assert.ok(ds[0].sent?.id === 'duty_duty-1_2027-01-31' && Object.keys(ds[0].sent.receipts).length === 2, JSON.stringify(ds[0].sent));
+    pass('교육·자격 기한 — 데모 본사만 · 주기·날짜·현장 검사 · 보낸 업무지시가 목록에 붙는다(두 번 보내도 하나)');
+    assert.equal((await call('hqDemo', { action: 'dutyNext', id: 'duty-1' })).code, 200);
+    ds = (await call('hqDemo', { action: 'duties' })).body.duties;
+    assert.ok(ds[0].nextDue === '2029-01-31' && ds[0].sent === null, '2년 뒤 · 새 회차는 아직 안 보냄 ' + JSON.stringify(ds[0]));
+    assert.ok(data.has('orgs/demo-hq/messages/duty_duty-1_2027-01-31'), '보낸 지시는 남는다');
+    assert.equal((await call('hqDemo', { ...duty, id: 'duty-2', title: '승강기 안전관리자 교육', cycleMonths: 6, nextDue: '2027-08-31' })).code, 200);
+    await call('hqDemo', { action: 'dutyNext', id: 'duty-2' });
+    assert.equal(data.get('orgs/demo-hq/duties/duty-2').nextDue, '2028-02-29', '월말 보정(윤년)');
+    assert.equal((await call('hqDemo', { ...duty, id: 'duty-3', title: '한 번만 하는 신고', cycleMonths: 0 })).code, 200);
+    await call('hqDemo', { action: 'dutyNext', id: 'duty-3' });
+    await call('hqDemo', { action: 'dutyStop', id: 'duty-2' });
+    ds = (await call('hqDemo', { action: 'duties' })).body.duties;
+    assert.equal(ds.map(d => d.id).join(), 'duty-1', '한 번짜리는 끝나고 그만 챙긴 것은 숨는다');
+    assert.ok(data.has('orgs/demo-hq/duties/duty-2') && data.get('orgs/demo-hq/duties/duty-3').archived === true, '문서는 지우지 않는다');
+    assert.equal((await call('hqDemo', { action: 'dutyNext', id: 'duty-3' })).code, 404, '끝난 것은 다시 못 넘긴다');
+    pass('다음 회차 — 주기만큼(월말 보정) · 한 번짜리는 끝 · 그만 챙김은 숨김(지우지 않음)');
     const uploads = [];
     const view = { state: {currentDocPhotos: []}, TextEncoder, console, document: { getElementById: () => null }, uiAlert() {},
         uploadPhotosToStorage: async (list, folder) => { uploads.push([folder, [...list]]); return list.map((_, i) => `https://storage.example/${folder}/${i}`); } };

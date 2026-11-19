@@ -12,6 +12,8 @@
 //   I 설비 프로필: 공단 동기화 현장 승강기 입력 없음 · 기한 변경 시 옛 일정 정리 · 완료 일정 보존
 //   J 휴대폰 폭: '기록한 날' 달력 표시 · 입력칸 16px
 //   K 본사 소속 현장(hqInboxAt): hqMessages 호출 · 본사 상자 · 기한 날짜 dateKo
+//   M 업무지시 마무리(11-18): 기한 지난 지시 '기한 지남'(화면 계산) · 본사 확인 뒤 현장 상세 '본사 확인'
+//   L 회사 기준(11-18): 오늘 챙길 일에서 열기 · 받은 최근 판 하나 · 처리 상태 없이 확인 · 회신은 질문만 · 읽음은 판마다
 // ★날짜는 실행일 기준 상대값(정오 고정 · §8-11). 표시 데이터는 전부 예시 — 실사용 현장 내용 없음.
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -529,6 +531,119 @@ async function main() {
         });
         await linked.page.screenshot({ path: join(OUT, '09-웹-오늘챙길일-본사업무지시.png') });
         await linked.context.close();
+        // ── L 회사 기준(11-18) — 현장은 받은 최근 판 하나 · 처리 상태 없이 '확인'과 질문만 ──
+        fixtureData.set('orgs/demo-hq/buildings/sample-site', { name: '한빛프라자' });
+        const asDemo = async body => {
+            const o = { set() { return this; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+            await handlers.hqMessages({ method: 'POST', headers: { authorization: 'Bearer hqDemo', origin: 'http://localhost:5599' }, body }, o);
+            assert.equal(o.code ?? 200, 200, JSON.stringify(o.body));
+        };
+        await asDemo({ action: 'create', requestId: 'e2e-std-1', kind: 'standard', title: '관리사무소 복무 규정', body: '1판', aptIds: ['sample-site'] });
+        await asDemo({ action: 'create', requestId: 'e2e-std-2', kind: 'standard', key: 'e2e-std-1', title: '관리사무소 복무 규정', body: '2판 — 휴게시간 12시~13시', aptIds: ['sample-site'] });
+        const stdApp = await openApp(browser, { apartment: { hqInboxAt: { seconds: 1 } } });
+        await check("L 회사 기준 — 오늘 챙길 일에 '회사 기준' · 목록은 최근 판 하나 · 처리 상태 없이 확인만 · 회신은 질문만 · 읽음은 판마다", async () => {
+            const p = stdApp.page;
+            await p.waitForFunction(() => !!document.querySelector('#todayFeed [data-op="standards"]'), null, { timeout: 8000 });
+            await p.click('#todayFeed [data-op="standards"]');
+            await p.waitForSelector('#workflowDialog .wf-std', { timeout: 8000 });
+            const rows = await p.$$eval('#workflowDialog .wf-std', els => els.map(e => e.textContent));
+            assert.equal(rows.length, 1, rows.join(' | ')); assert.ok(rows[0].includes('미확인'), rows[0]);
+            await p.screenshot({ path: join(OUT, '10a-웹-회사기준-목록.png') });
+            await p.click('#workflowDialog .wf-std [data-op="detail"]');
+            await p.waitForFunction(() => /2판 — 휴게시간/.test(document.getElementById('workflowDialog').textContent), null, { timeout: 8000 });
+            const d = await p.evaluate(() => ({ meta: document.querySelector('#workflowDialog .wf-kind').textContent, text: document.getElementById('workflowDialog').textContent,
+                status: document.getElementById('wfReplyStatus')?.value, extra: ['wfLink', 'wfReplyFiles'].filter(id => document.getElementById(id)) }));
+            // 기준은 읽고 묻는 자리 — 처리 상태·회신 상태·기록 연결·증빙 첨부 없이 질문 칸 하나
+            assert.ok(d.meta.includes('회사 기준') && !/처리 전|회신 상태|증빙/.test(d.text) && d.status === 'comment' && !d.extra.length, JSON.stringify(d).slice(0, 300));
+            await p.screenshot({ path: join(OUT, '10b-웹-회사기준-상세.png') });
+            // 확인 전: 확인·질문 같은 크기 둘이 한 줄(사용자 "같은 위계로")
+            const pre = await p.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-std-acts > *')].map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(r.width), Math.round(r.height), Math.round(r.top)]; }));
+            assert.ok(pre.length === 2 && pre[0][1] === pre[1][1] && pre[0][2] === pre[1][2] && pre[0][3] === pre[1][3] && pre[0][0] === '내용 확인' && pre[1][0] === '본사에 질문', JSON.stringify(pre));
+            await p.click('#workflowDialog [data-op="read"]');
+            await p.waitForFunction(() => !document.querySelector('#workflowDialog [data-op="read"]') && /확인함/.test(document.querySelector('#workflowDialog .wf-facts')?.textContent || ''), null, { timeout: 8000 });
+            assert.ok(fixtureData.get('orgs/demo-hq/messages/e2e-std-2').receipts['sample-site'].readAt, '2판 읽음이 남아야 한다');
+            assert.equal(fixtureData.get('orgs/demo-hq/messages/e2e-std-1').receipts['sample-site'].readAt, null, '1판은 안 읽음 — 읽음은 판마다');
+            // 확인과 질문은 같은 크기 두 단추로 나란히 — 질문 칸은 누르면 열린다
+            const acts = await p.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-std-acts > *')].map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(r.width), Math.round(r.height), Math.round(r.top)]; }));
+            assert.ok(acts.length === 1 && acts[0][0] === '본사에 질문', '확인한 뒤엔 상태가 사실 칸에 남고 질문 단추 하나 ' + JSON.stringify(acts));
+            assert.ok(await p.evaluate(() => document.getElementById('wfAskForm').hidden), '질문 칸은 처음엔 닫혀 있다');
+            await p.click('#workflowDialog [data-op="ask"]');
+            await p.screenshot({ path: join(OUT, '10c-웹-회사기준-질문열기.png') });
+            await p.fill('#wfReply', '휴게시간에 경비 교대도 같이 바뀌나요?'); await p.click('#workflowDialog [data-op="reply"]');
+            await p.waitForFunction(() => /경비 교대도/.test(document.getElementById('workflowDialog').textContent), null, { timeout: 8000 });
+            const q = fixtureData.get('orgs/demo-hq/messages/e2e-std-2').replies;
+            assert.ok(q.length === 1 && q[0].status === 'comment' && !q[0].link, JSON.stringify(q).slice(0, 200));
+        });
+        await stdApp.page.screenshot({ path: join(OUT, '10-웹-회사기준-현장.png') });
+        await stdApp.context.close();
+        // 휴대폰 — 같은 기준을 목록 → 상세로(확인한 뒤 모습). 캡처로 본다
+        const stdPhone = await openApp(browser, { width: 390, height: 844, apartment: { hqInboxAt: { seconds: 1 } } });
+        await check('L 휴대폰 — 회사 기준 목록·상세가 화면 폭 안에(가로 넘침 없음)', async () => {
+            const p = stdPhone.page;
+            await p.waitForSelector('#todayFeed [data-op="standards"]', { timeout: 8000 });
+            // 본사 상자 아래 글자 단추 둘(본사 알림 · 회사 기준)이 붙어 보이지 않는다 — 같은 줄이면 12px 이상 띄운다
+            const gap = await p.evaluate(() => { const b = document.querySelector('#todayFeed [data-op="standards"]'), a = b.previousElementSibling.getBoundingClientRect(), r = b.getBoundingClientRect(); b.scrollIntoView({ block: 'center' }); return Math.abs(a.top - r.top) < 4 ? r.left - a.right : 99; });
+            assert.ok(gap >= 12, '본사 알림·회사 기준 단추 간격 ' + gap + 'px');
+            await p.screenshot({ path: join(OUT, '11-폰-오늘-본사상자.png') });
+            await p.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'standards' } }));
+            await p.waitForSelector('#workflowDialog .wf-std', { timeout: 8000 });
+            await p.screenshot({ path: join(OUT, '11a-폰-회사기준-목록.png') });
+            await p.click('#workflowDialog .wf-std [data-op="detail"]');
+            await p.waitForSelector('#workflowDialog .wf-doc', { timeout: 8000 });
+            const over = await p.evaluate(() => { const d = document.getElementById('workflowDialog'); return d.scrollWidth - d.clientWidth; });
+            assert.ok(over <= 1, '가로로 ' + over + 'px 넘친다');
+            await p.screenshot({ path: join(OUT, '11b-폰-회사기준-상세.png') });
+        });
+        await stdPhone.context.close();
+        // ── M 업무지시 마무리(11-18) — 기한 지난 지시는 '기한 지남'(화면 계산) · 회신은 화면에서(처리 상태는 큰 선택 단추) · 본사가 확인하면 '본사 확인' ──
+        await asDemo({ action: 'create', requestId: 'e2e-late', kind: 'task', title: '소화기 점검표 제출', body: '이번 주까지 올려 주세요', due: day(-3), aptIds: ['sample-site'] });
+        const lateApp = await openApp(browser, { apartment: { hqInboxAt: { seconds: 1 } } });
+        await check("M 업무지시 — 오늘 화면 '기한 지남' · 상세: 제목 위 '3일 지남' · 큰 단추는 '처리 완료 보고' 하나 · 누르면 회신 칸(완료 골라 둠) · 비워 보내도 정해진 말로 저장 · 본사가 확인하면 결과 한 줄", async () => {
+            const p = lateApp.page;
+            await p.waitForFunction(() => /소화기 점검표 제출/.test(document.getElementById('todayFeed').textContent), null, { timeout: 8000 });
+            const feed = await p.textContent('#todayFeed');
+            assert.ok(/기한 지남/.test(feed), feed.slice(0, 300));
+            await p.screenshot({ path: join(OUT, '12-웹-오늘-기한지남.png') });
+            await p.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'detail', id: 'e2e-late' } }));
+            await p.waitForSelector('#workflowDialog .wf-main-act', { timeout: 8000 });
+            const first = await p.evaluate(() => ({ due: document.querySelector('#workflowDialog .wf-facts')?.textContent || '',
+                primary: [...document.querySelectorAll('#workflowDialog .wf-main-act .wf-primary')].map(b => b.textContent.trim()), formHidden: document.getElementById('wfAskForm').hidden }));
+            assert.ok(/3일 지남/.test(first.due) && first.primary.join() === '처리 완료 보고' && first.formHidden, JSON.stringify(first));
+            await p.screenshot({ path: join(OUT, '12a-웹-업무지시-상세.png') });
+            await p.click('#workflowDialog [data-op="ask"][data-preset="done"]');
+            const opened = await p.evaluate(() => ({ checked: document.querySelector('#workflowDialog input[name="wfReplyStatus"]:checked')?.value,
+                barHidden: getComputedStyle(document.querySelector('#workflowDialog .wf-main-act')).display === 'none' }));
+            assert.ok(opened.checked === 'done' && opened.barHidden, '누른 단추가 처리 완료를 골라 두고 아래 막대는 회신 칸 보내기로 바뀐다 ' + JSON.stringify(opened));
+            await p.screenshot({ path: join(OUT, '12a2-웹-업무지시-회신칸.png') });
+            await p.click('#workflowDialog .wf-ask-form [data-op="reply"]');
+            await p.waitForFunction(() => /주고받은 기록/.test(document.getElementById('workflowDialog').textContent), null, { timeout: 8000 });
+            const saved = fixtureData.get('orgs/demo-hq/messages/e2e-late');
+            assert.ok(saved.receipts['sample-site'].status === 'done' && saved.replies[0].text === '처리 완료', JSON.stringify(saved.replies));
+            const o = { set() { return this; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+            await handlers.hqMessages({ method: 'POST', headers: { authorization: 'Bearer hqDemo', origin: 'http://localhost:5599' }, body: { action: 'check', id: 'e2e-late', aptId: 'sample-site' } }, o);
+            assert.equal(o.code ?? 200, 200, JSON.stringify(o.body));
+            await p.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'detail', id: 'e2e-late' } }));
+            await p.waitForFunction(() => /본사 확인/.test(document.querySelector('#workflowDialog .wf-facts')?.textContent || ''), null, { timeout: 8000 });
+            const t = await p.textContent('#workflowDialog');
+            assert.ok(!/지남/.test(t), t.slice(0, 300));
+            await p.screenshot({ path: join(OUT, '12b-웹-업무지시-본사확인.png') });
+        });
+        await lateApp.context.close();
+        // 휴대폰 — 같은 업무지시 상세(본사 확인 뒤)와 공지·업무지시 목록
+        const latePhone = await openApp(browser, { width: 390, height: 844, apartment: { hqInboxAt: { seconds: 1 } } });
+        await check('M 휴대폰 — 공지·업무지시 목록·상세가 화면 폭 안에(가로 넘침 없음)', async () => {
+            const p = latePhone.page;
+            await p.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'messages' } }));
+            await p.waitForSelector('#workflowDialog .wf-card', { timeout: 8000 });
+            await p.screenshot({ path: join(OUT, '13a-폰-공지업무지시-목록.png') });
+            await p.click('#workflowDialog .wf-card-open');
+            await p.waitForSelector('#workflowDialog .wf-doc', { timeout: 8000 });
+            const over = await p.evaluate(() => { const d = document.getElementById('workflowDialog'); return d.scrollWidth - d.clientWidth; });
+            const full = await p.evaluate(() => Math.round(document.getElementById('workflowDialog').getBoundingClientRect().width));
+            assert.ok(over <= 1 && full >= 389, '가로 넘침 ' + over + 'px · 창 폭 ' + full + 'px(휴대폰은 화면 전체)');
+            await p.screenshot({ path: join(OUT, '13b-폰-업무지시-상세.png') });
+        });
+        await latePhone.context.close();
     } finally {
         await browser.close(); server.close();
     }

@@ -3,6 +3,9 @@
 // ★발송 때 수신 현장의 apartments/{aptId}.hqInboxAt 을 남긴다 — 소장 화면은 이 값이 있을 때만 이 함수를 부른다
 //   (본사 없는 현장에 호출·오류 상자 0). 힌트일 뿐 권한이 아니다: 매 요청 orgs/{orgId}/buildings 로 다시 본다.
 //   apartments/{aptId} 문서는 클라이언트 쓰기 규칙이 없어 서버(admin)만 쓴다.
+// ★회사 기준(kind 'standard' · 2026-11-18) — 본사 규정·양식을 '판'으로 쌓는다. 한 판 = 메시지 하나(보낸 뒤 안 고친다),
+//   같은 key 의 판들이 한 기준이고 가장 최근 판이 지금 기준이다. 현장별 열람 시각이 '기준이 현장까지 갔나'의 증거다.
+//   ponytail: 판은 보낼 때 현장에 퍼진다 — 나중에 본사에 붙은 현장은 그 뒤 판부터 받는다(필요하면 새 판으로 다시 보낸다).
 const { onRequest } = require('firebase-functions/https');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
@@ -11,6 +14,20 @@ const { createHash } = require('node:crypto');
 const logger = require('firebase-functions/logger');
 const ID = /^[a-zA-Z0-9_-]{1,64}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// 새 본사 기능(회사 기준 올리기 · 지시 '본사 확인' · 기한 지남 표시)을 먼저 여는 본사 — 데모·QA 먼저(청사진 §9).
+// 화면은 이 목록을 들고 있지 않고 서버 응답(canPublish · 메시지의 preview)으로만 안다. 운영 본사로 넓히는 건 따로 승인
+const PREVIEW_ORGS = new Set(['demo-hq', 'qa-hq']);
+// 교육·자격 기한 — 주기(개월). 0 = 한 번만
+const DUTY_CYCLES = [0, 6, 12, 24, 36, 60];
+// 기한이 보낸 업무지시의 정해진 id — 같은 회차를 두 번 보내도 하나(create 의 멱등성). ★public/js/features/workflow.js dutyMessageId 와 한 쌍
+const dutyMessageId = (dutyId, due) => `duty_${dutyId}_${due}`;
+// 'YYYY-MM-DD' 에 k개월 — 월말 보정(1월 31일 + 1개월 = 2월 28/29일). workflow.js addMonths 와 같은 셈
+function addMonths(date, k) {
+    const [y, m, d] = date.split('-').map(Number);
+    const t = new Date(Date.UTC(y, m - 1 + k, 1));
+    t.setUTCDate(Math.min(d, new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate()));
+    return t.toISOString().slice(0, 10);
+}
 const ORIGINS = new Set(['https://buildingdaily-app.web.app', 'https://buildingdaily-app.firebaseapp.com', 'https://buildingdaily.co.kr', 'https://www.buildingdaily.co.kr', 'http://localhost:5000', 'http://localhost:5599']);
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const iso = value => value?.toDate?.().toISOString() || null;
@@ -27,9 +44,9 @@ async function member(db, orgId, aptId) {
 
 function dto(snap, aptId, summary = false) {
     const d = snap.data(), receipts = d.receipts || {};
-    return { id: snap.id, orgId: d.orgId, title: d.title, ...(summary ? {} : { body: d.body }), kind: d.kind, due: d.due,
+    return { id: snap.id, orgId: d.orgId, title: d.title, ...(summary ? {} : { body: d.body }), kind: d.kind, due: d.due, ...(d.key ? { key: d.key } : {}), ...(PREVIEW_ORGS.has(d.orgId) ? { preview: true } : {}),
         createdAt: iso(d.createdAt), ...(summary ? {} : { files: d.files || [] }),
-        receipts: Object.fromEntries(Object.entries(receipts).filter(([id]) => !aptId || id === aptId).map(([id, r]) => [id, { readAt: iso(r.readAt), status: r.status }])),
+        receipts: Object.fromEntries(Object.entries(receipts).filter(([id]) => !aptId || id === aptId).map(([id, r]) => [id, { readAt: iso(r.readAt), status: r.status, checkedAt: iso(r.checkedAt) }])),
         ...(summary ? {} : { replies: (d.replies || []).filter(r => !aptId || r.aptId === aptId) }),
         recipientNames: aptId ? { [aptId]: d.recipientNames?.[aptId] || aptId } : d.recipientNames };
 }
@@ -53,7 +70,10 @@ function decodeFiles(values) {
         if (['xlsx', 'docx'].includes(ext) && magic[0] === 0x50 && magic[1] === 0x4b) mime = ext === 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
         if (['jpg', 'jpeg'].includes(ext) && magic[0] === 0xff && magic[1] === 0xd8 && magic[2] === 0xff) mime = 'image/jpeg';
         if (ext === 'png' && magic.toString('hex') === '89504e470d0a1a0a') mime = 'image/png';
-        if (!mime) throw fail(400, 'PDF·XLSX·DOCX·JPG·PNG 파일만 첨부할 수 있습니다.');
+        // 한글 문서 — 회사 규정·양식이 대개 이것이다(회사 기준 11-18). 받기만 하고 브라우저에서 열지 않는다(첨부로 내려받기)
+        if (ext === 'hwpx' && magic[0] === 0x50 && magic[1] === 0x4b) mime = 'application/hwp+zip';
+        if (ext === 'hwp' && magic.toString('hex') === 'd0cf11e0a1b11ae1') mime = 'application/x-hwp';
+        if (!mime) throw fail(400, 'PDF·XLSX·DOCX·HWP·HWPX·JPG·PNG 파일만 첨부할 수 있습니다.');
         return { name, mime, size: bytes.length, digest: hash(bytes), bytes };
     });
 }
@@ -118,11 +138,87 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
             }
             return res.json({ messages, cursor: page.docs.length > 30 ? page.docs[29].id : null });
         }
+        if (input.action === 'standards') {
+            // 기준마다 가장 최근 판. 현장은 자기에게 온 판 중 최근 것만, 본사는 판 수와 판 목록까지
+            let snaps = [];
+            if (me.role === 'hq') snaps = (await db.collection(`orgs/${me.orgId}/messages`).where('kind', '==', 'standard').limit(500).get()).docs;
+            else {
+                const orgs = new Map();
+                for (const entry of (await db.collection(`hqInbox/${me.aptId}/messages`).where('kind', '==', 'standard').limit(500).get()).docs) {
+                    const orgId = entry.data().orgId;
+                    if (!orgs.has(orgId)) orgs.set(orgId, await member(db, orgId, me.aptId));
+                    if (!orgs.get(orgId)) continue;
+                    const snap = await db.doc(`orgs/${orgId}/messages/${entry.id}`).get();
+                    if (snap.exists && snap.data().receipts?.[me.aptId]) snaps.push(snap);
+                }
+            }
+            const groups = new Map();
+            for (const snap of snaps) {
+                const m = dto(snap, me.role === 'staff' ? me.aptId : null, true);
+                if (!m.key) continue;
+                if (!groups.has(m.key)) groups.set(m.key, []);
+                groups.get(m.key).push(m);
+            }
+            const newest = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt));
+            const standards = [...groups.values()].map(v => v.sort(newest))
+                .map(v => ({ key: v[0].key, latest: v[0], count: v.length, ...(me.role === 'hq' ? { versions: v.map(x => ({ id: x.id, title: x.title, createdAt: x.createdAt })) } : {}) }))
+                .sort((a, b) => newest(a.latest, b.latest));
+            // 올리기 버튼은 이 값으로만 뜬다 — 화면이 본사 목록을 따로 들고 있지 않게
+            return res.json({ standards, canPublish: me.role === 'hq' && PREVIEW_ORGS.has(me.orgId) });
+        }
+        if (['duties', 'dutySave', 'dutyNext', 'dutyStop'].includes(input.action)) {
+            // 교육·자격 기한(11-18) — 본사가 반복 기한을 적어 두고, 기한 전에 업무지시로 현장에 내려보낸다.
+            //   보낸 지시는 정해진 id(duty_{기한id}_{기한일})라 두 번 눌러도 하나이고, 목록은 그 id 로 지시의 처리 상태를 붙인다.
+            //   사람 이름·자격번호는 받지 않는다(개인정보 — 청사진 §7-5). 자동 발송(예약 함수)은 아직 — 본사가 '보내기'를 누른다.
+            if (me.role !== 'hq' || !PREVIEW_ORGS.has(me.orgId)) throw fail(403, '교육·자격 기한은 아직 열리지 않았습니다.');
+            const col = db.collection(`orgs/${me.orgId}/duties`);
+            if (input.action === 'duties') {
+                const docs = (await col.where('archived', '==', false).limit(200).get()).docs;
+                const duties = [];
+                for (const d of docs) {
+                    const v = d.data(), msg = await db.doc(`orgs/${me.orgId}/messages/${dutyMessageId(d.id, v.nextDue)}`).get();
+                    duties.push({ id: d.id, title: v.title, note: v.note || '', cycleMonths: v.cycleMonths, nextDue: v.nextDue, aptIds: v.aptIds || [], sent: msg.exists ? dto(msg, null, true) : null });
+                }
+                duties.sort((a, b) => a.nextDue.localeCompare(b.nextDue));
+                return res.json({ duties });
+            }
+            if (!ID.test(input.id || '')) throw fail(400, '기한 정보가 올바르지 않습니다.');
+            const ref = col.doc(input.id);
+            if (input.action === 'dutySave') {
+                const title = str(input.title, 100, true), note = str(input.note || '', 2000), nextDue = str(input.nextDue || '', 10);
+                if (!DATE.test(nextDue) || addMonths(nextDue, 0) !== nextDue) throw fail(400, '다음 기한을 확인해 주세요.');
+                if (!DUTY_CYCLES.includes(input.cycleMonths)) throw fail(400, '주기를 골라 주세요.');
+                const ids = [...new Set(Array.isArray(input.aptIds) ? input.aptIds : [])];
+                if (!ids.length || ids.length > 60 || ids.some(id => !ID.test(id))) throw fail(400, '대상 현장을 골라 주세요.');
+                for (const id of ids) if (!await member(db, me.orgId, id)) throw fail(403, '소속 현장만 고를 수 있습니다.');
+                const old = await ref.get();
+                await ref.set({ title, note, nextDue, cycleMonths: input.cycleMonths, aptIds: ids, archived: false, uid: me.uid, updatedAt: FieldValue.serverTimestamp(),
+                    ...(old.exists ? {} : { createdAt: FieldValue.serverTimestamp() }) }, { merge: true });
+                return res.json({ id: ref.id });
+            }
+            const snap = await ref.get();
+            if (!snap.exists || snap.data().archived) throw fail(404, '기한을 찾을 수 없습니다.');
+            // 다음 회차 — 주기만큼 넘긴다(월말 보정). 한 번짜리는 끝낸다. 보낸 지시는 그대로 남는다(기록은 지우지 않는다)
+            if (input.action === 'dutyNext') {
+                const v = snap.data();
+                await ref.update(v.cycleMonths ? { nextDue: addMonths(v.nextDue, v.cycleMonths), updatedAt: FieldValue.serverTimestamp() } : { archived: true, updatedAt: FieldValue.serverTimestamp() });
+                return res.json({ ok: true });
+            }
+            await ref.update({ archived: true, updatedAt: FieldValue.serverTimestamp() });   // dutyStop — 그만 챙김(지우지 않고 숨김)
+            return res.json({ ok: true });
+        }
         if (input.action === 'create') {
             if (me.role !== 'hq') throw fail(403, '본사만 발송할 수 있습니다.');
-            if (!ID.test(input.requestId || '') || !['notice', 'task'].includes(input.kind)) throw fail(400, '발송 정보가 올바르지 않습니다.');
+            if (!ID.test(input.requestId || '') || !['notice', 'task', 'standard'].includes(input.kind)) throw fail(400, '발송 정보가 올바르지 않습니다.');
+            const standard = input.kind === 'standard';
+            if (standard && !PREVIEW_ORGS.has(me.orgId)) throw fail(403, '회사 기준은 아직 열리지 않았습니다.');
             const title = str(input.title, 200, true), body = str(input.body, 6000, true), due = str(input.due || '', 10);
             if (due && (!DATE.test(due) || !Number.isFinite(Date.parse(due)) || new Date(due).toISOString().slice(0, 10) !== due)) throw fail(400, '기한이 올바르지 않습니다.');
+            if (standard && due) throw fail(400, '회사 기준에는 기한을 두지 않습니다.');
+            // 새 기준이면 key = 이 요청 id, 새 판이면 그 기준의 key — 같은 본사에 실제로 있는 기준이어야 한다
+            const key = standard ? String(input.key || input.requestId) : '';
+            if (standard && !ID.test(key)) throw fail(400, '발송 정보가 올바르지 않습니다.');
+            if (standard && key !== input.requestId && (await db.collection(`orgs/${me.orgId}/messages`).where('key', '==', key).limit(1).get()).empty) throw fail(400, '새 판을 올릴 기준을 찾을 수 없습니다.');
             if (!Array.isArray(input.aptIds) || input.aptIds.length > 60) throw fail(400, '발송 대상은 60곳까지 선택할 수 있습니다.');
             const ids = [...new Set(input.aptIds)];
             if (!ids.length || ids.some(id => !ID.test(id))) throw fail(400, '발송 대상을 선택해 주세요.');
@@ -133,7 +229,8 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
                 names[id] = String(memberDoc.data()?.name || id).slice(0, 200);
             }
             const decoded = decodeFiles(input.files), ref = db.doc(`orgs/${me.orgId}/messages/${input.requestId}`);
-            const fingerprint = hash(JSON.stringify({ title, body, due, kind: input.kind, ids: ids.sort(), files: decoded.map(f => [f.name, f.digest]) }));
+            // 공지·업무지시의 지문은 예전 그대로(key 없음) — 배포를 넘는 재시도가 409 로 바뀌지 않게
+            const fingerprint = hash(JSON.stringify({ title, body, due, kind: input.kind, ids: ids.sort(), files: decoded.map(f => [f.name, f.digest]), ...(standard ? { key } : {}) }));
             const old = await ref.get();
             if (old.exists) {
                 if (old.data().uid !== me.uid || old.data().fingerprint !== fingerprint) throw fail(409, '동일 요청의 내용이 변경되었습니다. 새 요청으로 보내 주세요.');
@@ -146,12 +243,13 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
                     if (current.data().uid !== me.uid || current.data().fingerprint !== fingerprint) throw fail(409, '발송 요청이 충돌했습니다.');
                     return;
                 }
-                const data = { orgId: me.orgId, uid: me.uid, fingerprint, title, body, kind: input.kind, due, files,
+                const data = { orgId: me.orgId, uid: me.uid, fingerprint, title, body, kind: input.kind, due, files, ...(standard ? { key } : {}),
                     createdAt: FieldValue.serverTimestamp(), recipientNames: names,
                     receipts: Object.fromEntries(ids.map(id => [id, { readAt: null, status: 'pending' }])), replies: [] };
                 tx.set(ref, data);
                 ids.forEach(aptId => {
-                    tx.set(db.doc(`hqInbox/${aptId}/messages/${ref.id}`), { orgId: me.orgId, createdAt: FieldValue.serverTimestamp() });
+                    // 회사 기준만 kind 를 남긴다 — 현장이 기준 목록을 수신함 전체를 훑지 않고 찾게(옛 항목은 kind 가 없어 저절로 빠진다)
+                    tx.set(db.doc(`hqInbox/${aptId}/messages/${ref.id}`), { orgId: me.orgId, createdAt: FieldValue.serverTimestamp(), ...(standard ? { kind: 'standard' } : {}) });
                     tx.set(db.doc(`apartments/${aptId}`), { hqInboxAt: FieldValue.serverTimestamp() }, { merge: true });
                 });
             });
@@ -184,10 +282,25 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
             res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`);
             return res.send(bytes);
         }
+        if (input.action === 'check') {
+            // 본사 '확인 완료' — 현장이 '처리 완료'로 회신한 업무지시를 본사가 봤다는 표시. 반려·재제출은 없다(청사진 원칙 2 — 감독이 아니라 지원)
+            if (me.role !== 'hq' || !PREVIEW_ORGS.has(orgId)) throw fail(403, '허용되지 않은 작업입니다.');
+            if (!ID.test(input.aptId || '')) throw fail(400, '현장 정보가 올바르지 않습니다.');
+            await db.runTransaction(async tx => {
+                const d = (await tx.get(ref)).data(), r = d?.receipts?.[input.aptId];
+                if (d?.kind !== 'task' || !r) throw fail(400, '확인할 업무지시가 아닙니다.');
+                if (r.status !== 'done') throw fail(409, '현장이 처리 완료로 회신한 뒤에 확인할 수 있습니다.');
+                if (r.checkedAt) return;   // 두 번 눌러도 처음 시각 그대로
+                tx.update(ref, { receipts: { ...d.receipts, [input.aptId]: { ...r, checkedAt: FieldValue.serverTimestamp(), checkedBy: me.uid } } });
+            });
+            return res.json({ ok: true });
+        }
         if (!['read', 'reply'].includes(input.action) || me.role !== 'staff') throw fail(403, '허용되지 않은 작업입니다.');
         let reply;
         if (input.action === 'reply') {
             if (!ID.test(input.requestId || '') || !['comment', 'progress', 'done'].includes(input.status)) throw fail(400, '회신 상태가 올바르지 않습니다.');
+            // 회사 기준은 처리할 일이 아니라 지킬 기준이다 — 질문(댓글)만 받는다. 확인은 '읽음'으로 남는다
+            if (snap.data().kind === 'standard' && input.status !== 'comment') throw fail(400, '회사 기준에는 질문만 남길 수 있습니다.');
             const text = str(input.text, 4000, true);
             // 받은 객체를 통째로 저장하지 않는다 — 검사한 두 칸만 남긴다
             const link = input.link ? { collection: input.link.collection, id: input.link.id } : null;
@@ -215,7 +328,7 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
                 if (!old) {
                     if (replies.length >= 100) throw fail(400, '회신은 메시지당 100개까지 가능합니다. 새 업무지시를 요청해 주세요.');
                     replies.push(reply);
-                    if (input.status !== 'comment') receipt.status = input.status;
+                    if (input.status !== 'comment') { receipt.status = input.status; delete receipt.checkedAt; delete receipt.checkedBy; }   // 새 상태 보고 = 옛 본사 확인 무효
                 }
             }
             receipts[me.aptId] = receipt;

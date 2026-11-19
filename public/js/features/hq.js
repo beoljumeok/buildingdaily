@@ -1,7 +1,7 @@
 // HQ reads only through its authenticated API; site-manager screens are untouched.
 import { state } from '../store.js';
 import { html } from '../utils/dom.js';
-import { fetchHqSites, fetchHqSiteData, fetchHqFile, fetchHqRecordFile } from '../api/hq.js';
+import { fetchHqSites, fetchHqSiteData, fetchHqFile, fetchHqRecordFile, fetchHqWeekly } from '../api/hq.js';
 import { DEMO_ORG, demoSites, demoSiteData, todayISO as demoToday } from './hq-demo.js';
 import { classifySummary, isLogDay, STALE_COMPLAINT_DAYS } from './hqJudge.js';
 import { approvalStatus } from './approvalStatus.js';
@@ -33,6 +33,10 @@ const ICONS = {
     refresh: '<path d="M3 11a9 9 0 0 1 15.5-6.5L21 7M21 3v4h-4M21 13a9 9 0 0 1-15.5 6.5L3 17M3 21v-4h4"/>',
     table: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    messages: '<path d="M4 5h16v11H8l-4 4z"/>',   // 공지·업무지시 — 메뉴 칸 맞춤(11-18 · 아이콘 없이 글자가 왼쪽으로 붙어 있었다)
+    duties: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/>',
+    standards: '<path d="M6 3h9l3 3v15H6z"/><path d="M9 13l2 2 4-4"/>',
+    agent: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
 };
 const icon = name => html`<svg class="hqm-icon" viewBox="0 0 24 24" aria-hidden="true">${html.raw(ICONS[name] || '')}</svg>`;
 const shortDate = value => value ? String(value).replaceAll('-', '.') : '날짜 미기재';
@@ -98,9 +102,108 @@ async function loadDrawerFiles(aptId, total, fetchOne, noun = '첨부') {
     }
 }
 
+// ── 에이전트(주간 취합) — 본사 청사진 3단계 · 2026-11-17 ──────────────────────
+// ★데모·QA 본사에만 보인다. 운영 파일럿(샘플위탁사) 화면은 그대로 두고 여기서 먼저 써 본다(청사진 §9).
+// ponytail: 조직 id 를 코드에 박았다 — 회사가 늘면 orgs 문서의 설정 칸으로 옮길 것.
+// '회사 기준' 메뉴도 이 목록으로 보인다(본사 계정만) — 올리기 권한은 서버 messages.js PREVIEW_ORGS 가 정한다(한 쌍 · dev 제외)
+const AGENT_ORGS = new Set(['demo-hq', 'qa-hq', 'dev']);
+const agentOn = () => !state.hqDemo && AGENT_ORGS.has(state.hqOrg?.id);
+const AGENT_LABEL = '에이전트';
+const labelOf = v => v === 'agent' ? AGENT_LABEL : LABELS[v];
+const freshAgent = () => ({ aptId: '', start: '', tasks: [], openIdx: 0, note: '' });
+let agent = freshAgent();
+const WEEKDAY = '일월화수목금토';
+const dayISO = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const mondayISO = iso => dayISO(iso, -((new Date(Date.parse(iso + 'T00:00:00Z')).getUTCDay() + 6) % 7));
+const md = iso => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+const mdw = iso => `${md(iso)}(${WEEKDAY[new Date(Date.parse(iso + 'T00:00:00Z')).getUTCDay()]})`;
+const siteName = id => state.hqSites.find(s => s.aptId === id)?.name || id;
+// 기본은 지난주(월~일) — 월요일 아침에 보는 것이 지난주 취합이다
+function agentWeeks() {
+    const m = mondayISO(state.hqToday || new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10));
+    return [[dayISO(m, -7), '지난주'], [m, '이번 주'], [dayISO(m, -14), '2주 전'], [dayISO(m, -21), '3주 전']];
+}
+// 정해진 말로만 요약한다(AI 아님) — 원문에 없는 말을 보태지 않는다
+function agentSummary(r) {
+    const parts = [r.followUps.length ? `다음 주에 확인할 일 ${r.followUps.length}건` : '다음 주로 이어지는 일은 기록에 없습니다'];
+    if (r.repeats.length) parts.push(`반복 문제 ${r.repeats.length}건(${r.repeats[0].key} ${r.repeats[0].weeks}주째)`);
+    if (r.counts.emptyWeekdays) parts.push(`평일 ${r.counts.emptyWeekdays}일은 일지가 비어 있습니다`);
+    return parts.join(' · ') + '.';
+}
+const srcButton = (aptId, s) => html`<button type="button" class="hqa-src" data-action="hqAgentSource" data-apt-id="${aptId}" data-kind="${s.kind}" data-id="${s.id}">원문</button>`;
+function agentTask(t, i) {
+    const r = t.result, open = i === agent.openIdx;
+    const head = html`<p class="hqa-req">${siteName(t.aptId)} · ${md(t.start)}~${md(dayISO(t.start, 6))} 주간 취합<small>${t.at}</small></p>`;
+    if (t.busy) return html`<article class="hqa-task">${head}<ol class="hqa-steps"><li class="is-busy">일지·민원을 모으는 중…</li></ol></article>`;
+    if (t.error) return html`<article class="hqa-task">${head}<p class="hqm-notice" role="alert">${t.error}</p></article>`;
+    return html`<article class="hqa-task${open ? ' is-open' : ''}">${head}
+        <ol class="hqa-steps"><li>일지·민원 모으기<span>일지 ${r.counts.lines}줄 · 민원 ${r.counts.complaints}건</span></li>
+        <li>날짜별 업무표<span>분야 ${new Set(r.rows.map(x => x.field)).size}개</span></li>
+        <li>이어질 일·반복 찾기<span>다음 주 확인 ${r.followUps.length} · 반복 ${r.repeats.length}</span></li></ol>
+        <p class="hqa-say">${agentSummary(r)}</p>
+        <button type="button" class="hqa-card" data-action="hqAgentOpen" data-i="${i}" aria-pressed="${open}">주간보고 · ${siteName(t.aptId)}<small>결과물 열기</small></button></article>`;
+}
+function agentResult(t) {
+    const r = t.result;
+    return html`<header class="hqa-res-head"><h2>주간보고 · ${siteName(t.aptId)}</h2><p class="hqm-muted">${mdw(r.week.start)}~${mdw(r.week.end)} · ${t.at} 계산 · 사진 ${r.counts.photos}장</p></header>
+        ${r.truncated ? html`<p class="hqm-notice" role="alert">기록이 많아 일부만 읽었습니다. 다른 주로 나눠 다시 만들어 주세요.</p>` : ''}
+        ${r.rows.length ? html`<div class="hqm-table-wrap"><table class="hqa-table"><caption>날짜별 업무표</caption><thead><tr><th scope="col">날짜</th><th scope="col">분야</th><th scope="col">기록</th><th scope="col">근거</th></tr></thead><tbody>
+        ${r.rows.map(x => html`<tr><td>${mdw(x.date)}</td><td>${x.field}</td><td>${x.text}${x.status ? ' · ' + x.status : ''}${x.open ? html`<span class="hqa-tag">이어질 일</span>` : ''}</td><td>${srcButton(t.aptId, x.source)}</td></tr>`)}</tbody></table></div>`
+            : empty('이 주에 적힌 일지·민원이 없습니다.')}
+        <section class="hqa-box"><h3>다음 주 확인<small>자동으로 찾음 · 낱말 규칙</small></h3>${r.followUps.length
+            ? html`<ul>${r.followUps.map(f => html`<li>${md(f.date)} ${f.text}${f.ageDays ? ` (${f.ageDays}일째 ${f.status || '미완료'})` : ''} ${srcButton(t.aptId, f.source)}</li>`)}</ul>` : html`<p class="hqm-muted">기록에 이어지는 일이 없습니다.</p>`}</section>
+        <section class="hqa-box"><h3>반복<small>같은 곳·같은 증상이 두 주 이상</small></h3>${r.repeats.length
+            ? html`<ul>${r.repeats.map(p => html`<li>${p.key} — ${p.weeks}주째 · ${p.dates.map(md).join(', ')} ${p.sources.map(s => srcButton(t.aptId, s))}</li>`)}</ul>` : html`<p class="hqm-muted">반복으로 볼 기록이 없습니다.</p>`}</section>`;
+}
+function agentView() {
+    const weeks = agentWeeks(), aptId = agent.aptId || state.hqSites[0]?.aptId || '', start = agent.start || weeks[0][0];
+    const busy = agent.tasks.some(t => t.busy), t = agent.tasks[agent.openIdx];
+    return html`<div class="hqa-grid"><section class="hqa-work" aria-label="작업">
+        <div class="hqa-ask"><label>현장<select data-hq-field="agentSite">${options(state.hqSites.map(s => [s.aptId, s.name]), aptId)}</select></label>
+        <label>주<select data-hq-field="agentWeek">${options(weeks.map(([v, l]) => [v, `${l} · ${md(v)}~${md(dayISO(v, 6))}`]), start)}</select></label>
+        <button type="button" class="hqa-run" data-action="hqAgentRun" ${html.raw(busy || !aptId ? 'disabled' : '')}>주간 취합 만들기</button></div>
+        ${agent.note ? html`<p class="hqm-notice" role="status">${agent.note}</p>` : ''}
+        <div class="hqa-log" aria-live="polite">${agent.tasks.length ? agent.tasks.map(agentTask)
+            : html`<p class="hqm-muted">현장과 주를 고르고 '주간 취합 만들기'를 누르세요. 일지·민원 원문을 날짜별로 모으고, 다음 주에 확인할 일과 반복되는 문제를 찾습니다.</p>`}</div></section>
+        <section class="hqa-result" aria-label="결과물">${t?.result ? agentResult(t) : empty(t?.busy ? '취합을 만드는 중입니다.' : t?.error ? t.error : '만든 결과물이 여기에 열립니다.')}</section></div>`;
+}
+export async function hqAgentRun() {
+    const aptId = agent.aptId || state.hqSites[0]?.aptId, start = agent.start || agentWeeks()[0][0];
+    if (!aptId || !agentOn() || agent.tasks.some(t => t.busy)) return;
+    const task = { aptId, start, busy: true, at: new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) };
+    agent.tasks = [task, ...agent.tasks].slice(0, 10); agent.openIdx = 0; agent.note = '';
+    renderHq();
+    try { task.result = await fetchHqWeekly(aptId, start); } catch (e) { task.error = e.message || '주간 취합을 만들지 못했습니다.'; }
+    task.busy = false;
+    if (view === 'agent') renderHq();
+}
+export function hqAgentOpen(el) {
+    const i = Number(el.dataset.i);
+    if (!agent.tasks[i]?.result) return;
+    agent.openIdx = i; renderHq();
+}
+// 원문 = 현장 기록 목록과 같은 상세창(사진·첨부도 같은 검사된 길). 현장 기록은 목록 조회로 받아 둔다(캐시 공유)
+export async function hqAgentSource(el) {
+    const { aptId, kind, id } = el.dataset;
+    if (!Object.hasOwn({ logs: 1, complaints: 1 }, kind)) return;
+    let data = cache.get(aptId);
+    if (!data) {
+        try {
+            data = { ...await fetchHqSiteData(aptId), aptId, loadingMore: false, moreError: '', loadedAt: new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) };
+            cache.set(aptId, data);
+        } catch (e) { agent.note = e.message || '원문을 불러오지 못했습니다.'; renderHq(); return; }
+    }
+    const r = (data[kind] || []).find(x => x.id === id);
+    // ponytail: 목록 조회는 최근 일지 60건·민원 80건까지다. 그 밖이면 현장 기록 화면에서 '추가 기록 불러오기'로
+    if (!r) { agent.note = '원문을 최근 불러온 범위에서 찾지 못했습니다. 현장 기록 화면에서 추가 기록을 불러와 주세요.'; renderHq(); return; }
+    agent.note = '';
+    showRecord(r, el, kind === 'logs' ? 'log' : 'complaint', aptId, siteName(aptId));
+}
+
 export async function onHqEnter() {
     const ticket = ++request;
     cache = new Map();
+    agent = freshAgent();
     Object.assign(state, { hqOrg: null, hqSites: [], hqToday: '', hqCurrent: null, hqBusy: true, hqError: '' });
     view = 'overview'; query = ''; status = 'all'; period = 'all'; sort = 'priority'; recordSort = 'newest'; layout = 'table'; page = 1;
     menuSort = { ...MENU_SORT }; siteFilter = 'all';
@@ -149,9 +252,9 @@ export function closeHqSite() {
 export function setHqTab(el) { hqNavigate(el); }
 export function hqNavigate(el) {
     const next = el.dataset.hqtab;
-    if (!Object.hasOwn(LABELS, next)) return;
+    if (!Object.hasOwn(LABELS, next) && !(next === 'agent' && agentOn())) return;
     view = next; state.hqTab = next; query = ''; status = 'all'; period = 'all'; page = 1; siteFilter = 'all';
-    if (next === 'overview') { if (!state.hqBusy) ++request; state.hqCurrent = null; }
+    if (next === 'overview' || next === 'agent') { if (!state.hqBusy) ++request; state.hqCurrent = null; }
     renderHq();
 }
 export async function hqMore() {
@@ -377,25 +480,29 @@ function records() {
 export function renderHq() {
     const root = document.getElementById('hqView');
     if (!root) return;
+    // Graphite + Glacier 테마(2026-11-17) — 에이전트와 같은 범위(데모·QA 본사)에만. 파일럿은 기본 파랑 그대로
+    document.getElementById('hqScreen')?.classList?.toggle('hq-theme-graphite', agentOn());   // ?. — 가벼운 가짜 DOM(check-hq-view·menus)엔 classList 가 없다
+    // 에이전트가 안 되는 본사로 바뀌었는데 화면이 에이전트에 남아 있으면 종합 현황으로(검사 A6 에서 드러남 — 메뉴만 숨고 화면은 남았다)
+    if (view === 'agent' && !agentOn()) view = 'overview';
     if (root.querySelector?.('#hqmDrawer')?.open) { renderPending = true; return; }
     renderPending = false;
     const active = document.activeElement, selection = active?.id === 'hqmSearch' ? [active.selectionStart, active.selectionEnd] : null;
     const focusData = active?.dataset && root.contains?.(active) ? { ...active.dataset } : null;
-    const c = state.hqCurrent, scoped = !!c && view !== 'overview';
+    const c = state.hqCurrent, scoped = !!c && view !== 'overview' && view !== 'agent';
     const screen = `${view}/${scoped ? c.aptId : 'all'}/${state.hqBusy || c?.loading ? 'loading' : 'ready'}`;
     const entering = screen !== lastScreen;
     lastScreen = screen;
     root.innerHTML = html`<div class="hqm-shell"><button type="button" class="hqm-menu-scrim" aria-label="메뉴 배경 닫기" data-action="hqControl" data-field="menu"></button><aside class="hqm-sidebar"><div class="hqm-mobile-close"><button type="button" class="hqm-icon-btn" title="메뉴 닫기" aria-label="메뉴 닫기" data-action="hqControl" data-field="menu">${icon('close')}</button></div>
         <div class="hqm-brand">건물데일리</div><div class="hqm-company"><strong>${state.hqOrg?.name || '본사'}</strong><span>${state.hqDemo ? '데모 데이터 · ' : ''}관리 현장 ${state.hqSites.length}곳</span></div>
-        <nav aria-label="본사 메뉴">${state.currentUserRole === 'hq' && !state.hqDemo ? html`<button type="button" data-action="workflowAction" data-op="messages">공지·업무지시</button>` : ''}${Object.entries(LABELS).map(([tab, label]) => html`<button type="button" data-action="hqNavigate" data-hqtab="${tab}" aria-current="${view === tab ? 'page' : 'false'}">${icon(tab)}${label}</button>`)}</nav>
+        <nav aria-label="본사 메뉴">${agentOn() ? html`<button type="button" data-action="hqNavigate" data-hqtab="agent" aria-current="${view === 'agent' ? 'page' : 'false'}">${icon('agent')}${AGENT_LABEL}</button>` : ''}${state.currentUserRole === 'hq' && !state.hqDemo ? html`<button type="button" data-action="workflowAction" data-op="messages">${icon('messages')}공지·업무지시</button>` : ''}${state.currentUserRole === 'hq' && agentOn() ? html`<button type="button" data-action="workflowAction" data-op="standards">${icon('standards')}회사 기준</button><button type="button" data-action="workflowAction" data-op="duties">${icon('duties')}교육·자격 기한</button>` : ''}${Object.entries(LABELS).map(([tab, label]) => html`<button type="button" data-action="hqNavigate" data-hqtab="${tab}" aria-current="${view === tab ? 'page' : 'false'}">${icon(tab)}${label}</button>`)}</nav>
         <div class="hqm-sidebar-foot"><span>현장 자료 · 읽기 전용</span><button type="button" data-action="doLogout">로그아웃</button></div></aside>
-        <div class="hqm-workarea"><header class="hqm-topbar"><div class="hqm-crumb"><button type="button" class="hqm-icon-btn hqm-menu" title="메뉴 열기" aria-label="메뉴 열기" data-action="hqControl" data-field="menu">${icon('menu')}</button>본사 <span>/</span> ${LABELS[view]}</div>
+        <div class="hqm-workarea"><header class="hqm-topbar"><div class="hqm-crumb"><button type="button" class="hqm-icon-btn hqm-menu" title="메뉴 열기" aria-label="메뉴 열기" data-action="hqControl" data-field="menu">${icon('menu')}</button>본사 <span>/</span> ${labelOf(view)}</div>
         <div class="hqm-scope"><select data-hq-field="site" aria-label="조회할 현장"><option value="">전체 현장</option>${state.hqSites.map(s => html`<option value="${s.aptId}" ${html.raw(scoped && c.aptId === s.aptId ? 'selected' : '')}>${s.name}</option>`)}</select>
         <label class="hqm-search">${icon('search')}<input id="hqmSearch" data-hq-field="query" value="${query}" placeholder="${scoped ? '불러온 기록 검색' : '현장 검색'}" aria-label="${scoped ? '불러온 기록 검색' : '현장 검색'}" type="search"></label></div></header>
-        <main class="hqm-content${scoped ? ' hqm-detail-content' : ''}${entering ? ' hqm-enter' : ''}"><div class="hqm-page-head"><div><h1 tabindex="-1">${scoped ? currentSite()?.name || '' : LABELS[view]}</h1><p>${scoped ? currentSite()?.type || '현장 기록' : shortDate(state.hqToday)} · ${scoped ? '일지 · 민원 · 관리단 결재' : '현장별 최근 집계'}</p></div><div class="hqm-tools">
+        <main class="hqm-content${scoped ? ' hqm-detail-content' : ''}${entering ? ' hqm-enter' : ''}"><div class="hqm-page-head"><div><h1 tabindex="-1">${scoped ? currentSite()?.name || '' : labelOf(view)}</h1><p>${scoped ? currentSite()?.type || '현장 기록' : shortDate(state.hqToday)} · ${scoped ? '일지 · 민원 · 관리단 결재' : view === 'agent' ? '일지·민원 원문으로 만드는 주간 취합' : '현장별 최근 집계'}</p></div><div class="hqm-tools">
         ${scoped ? html`<button type="button" class="hqm-quiet" data-action="closeHqSite">${icon('left')}현장 목록</button>` : ''}<button type="button" class="hqm-icon-btn" title="새로고침" aria-label="새로고침" data-action="${scoped ? 'openHqSite' : 'onHqEnter'}" data-apt-id="${c?.aptId || ''}" data-reload="1" ${html.raw(state.hqBusy || c?.loading ? 'disabled' : '')}>${icon('refresh')}</button></div></div>
-        ${state.hqBusy ? empty('현장 목록을 불러오는 중입니다.') : state.hqError ? html`${empty(state.hqError)}<button type="button" class="hqm-quiet" data-action="onHqEnter">다시 불러오기</button>` : scoped ? records() : view === 'overview' ? overview() : menuTable()}
-        <p class="hqm-footnote">${scoped ? '정렬·기간·검색은 불러온 기록에 적용됩니다. 사진·첨부는 각 기록의 상세에서 열립니다.' : '현장의 마지막 갱신 기준 · 현장당 미해결 민원 최대 220건, 최근 결재 100건 집계'}</p></main></div></div><dialog id="hqmDrawer" class="hqm-drawer" aria-labelledby="hqmDrawerTitle"></dialog>`;
+        ${state.hqBusy ? empty('현장 목록을 불러오는 중입니다.') : state.hqError ? html`${empty(state.hqError)}<button type="button" class="hqm-quiet" data-action="onHqEnter">다시 불러오기</button>` : scoped ? records() : view === 'agent' ? agentView() : view === 'overview' ? overview() : menuTable()}
+        <p class="hqm-footnote">${scoped ? '정렬·기간·검색은 불러온 기록에 적용됩니다. 사진·첨부는 각 기록의 상세에서 열립니다.' : view === 'agent' ? '업무표는 일지·민원 원문을 그대로 옮긴 것입니다. 분야·다음 주 확인·반복은 낱말 규칙으로 찾았습니다(AI 아님) · 결과는 저장되지 않습니다.' : '현장의 마지막 갱신 기준 · 현장당 미해결 민원 최대 220건, 최근 결재 100건 집계'}</p></main></div></div><dialog id="hqmDrawer" class="hqm-drawer" aria-labelledby="hqmDrawerTitle"></dialog>`;
     if (!root.dataset.hqBound) {
         root.dataset.hqBound = '1';
         const updateSearch = e => { query = e.target.value; page = 1; renderHq(); };
@@ -404,6 +511,8 @@ export function renderHq() {
         root.addEventListener('change', e => {
             const field = e.target.dataset.hqField;
             if (field === 'site') { if (e.target.value) openHqSite({ dataset: { aptId: e.target.value } }); else closeHqSite(); return; }
+            if (field === 'agentSite') { agent.aptId = e.target.value; return; }
+            if (field === 'agentWeek') { agent.start = e.target.value; return; }
             if (field === 'period') period = e.target.value;
             else if (field === 'sort') { if (state.hqCurrent) recordSort = e.target.value; else { sortDirection[view] = 1; if (view === 'overview') sort = e.target.value; else menuSort[view] = e.target.value; } }
             else return;
@@ -474,14 +583,18 @@ function approvalBody(r) {
 export function openHqRecord(el) {
     const r = filteredRecords().find(item => item.id === el.dataset.id);
     if (!r) return;
-    const dialog = document.getElementById('hqmDrawer'), opener = el;
+    showRecord(r, el, view, state.hqCurrent?.aptId, currentSite()?.name);
+}
+// 상세창 — 현장 기록 목록과 에이전트 '원문' 버튼이 같이 쓴다(2026-11-17). as = 'log' | 'complaint' | 'approval'
+function showRecord(r, opener, as, aptId, siteName) {
+    const dialog = document.getElementById('hqmDrawer');
     closeDrawerFiles();
-    const detail = view === 'approval' ? html`<section><h3>현재 결재 상태</h3><dl><dt>부회장</dt><dd>${r.vpStatus}</dd><dt>회장</dt><dd>${r.presStatus}</dd></dl>${editedNote(r)}</section>${approvalBody(r)}${attachSection(r.fileCount)}` : html`
-        <section><h3>${view === 'log' ? '일지 원문' : '접수 내용'}</h3><div class="hqm-raw">${r.content || '본문 미기재'}</div></section>
+    const detail = as === 'approval' ? html`<section><h3>현재 결재 상태</h3><dl><dt>부회장</dt><dd>${r.vpStatus}</dd><dt>회장</dt><dd>${r.presStatus}</dd></dl>${editedNote(r)}</section>${approvalBody(r)}${attachSection(r.fileCount)}` : html`
+        <section><h3>${as === 'log' ? '일지 원문' : '접수 내용'}</h3><div class="hqm-raw">${r.content || '본문 미기재'}</div></section>
         ${r.inspection?.length ? html`<section><h3>시설물 점검</h3><dl>${r.inspection.map(i => html`<dt>${i.facility}</dt><dd>${i.status}${i.note ? ' · ' + i.note : ''}</dd>`)}</dl></section>` : ''}
         ${r.memo ? html`<section><h3>처리 메모</h3><div class="hqm-raw">${r.memo}</div></section>` : ''}${attachSection(r.photoCount, '사진', `첨부 사진 ${r.photoCount}장`)}`;
-    dialog.innerHTML = html`<div class="hqm-drawer-shell"><header><div><span>${currentSite()?.name} · ${LABELS[view]}</span><h2 id="hqmDrawerTitle">${view === 'log' ? shortDate(r.date) + ' 업무일지' : r.title || '민원 내용'}</h2></div><button type="button" class="hqm-icon-btn" aria-label="상세 닫기" title="상세 닫기" data-action="closeHqRecord">${icon('close')}</button></header>
-        <div class="hqm-drawer-body"><dl><dt>${view === 'complaint' ? '접수일' : '작성일'}</dt><dd>${shortDate(r.date)}</dd>${view !== 'log' ? html`<dt>상태</dt><dd>${recordStatus(r)}</dd>` : ''}${r.submittedAt ? html`<dt>최근 상신</dt><dd>${shortDate(kstDate(r.submittedAt))}</dd>` : ''}</dl>${detail}</div></div>`;
+    dialog.innerHTML = html`<div class="hqm-drawer-shell"><header><div><span>${siteName} · ${LABELS[as]}</span><h2 id="hqmDrawerTitle">${as === 'log' ? shortDate(r.date) + ' 업무일지' : r.title || '민원 내용'}</h2></div><button type="button" class="hqm-icon-btn" aria-label="상세 닫기" title="상세 닫기" data-action="closeHqRecord">${icon('close')}</button></header>
+        <div class="hqm-drawer-body"><dl><dt>${as === 'complaint' ? '접수일' : '작성일'}</dt><dd>${shortDate(r.date)}</dd>${as !== 'log' ? html`<dt>상태</dt><dd>${as === 'approval' ? recordStatus(r) : r.status || '상태 미기재'}</dd>` : ''}${r.submittedAt ? html`<dt>최근 상신</dt><dd>${shortDate(kstDate(r.submittedAt))}</dd>` : ''}</dl>${detail}</div></div>`;
     // ★close 이벤트는 한 박자 늦게 온다 — 닫자마자 다른 기록을 열면, 앞 창의 늦은 close 가 새 창 위에서 터져
     //   새 창의 사진 받기를 조용히 끊었다(2026-11-17 검사 U7 에서 재현 · 결재 첨부도 같았다). 다시 열려 있으면 무시한다.
     const onClose = () => { if (dialog.open) return; dialog.removeEventListener('close', onClose); closeDrawerFiles(); if (opener.isConnected) opener.focus(); if (renderPending) renderHq(); };
@@ -517,10 +630,9 @@ export function openHqRecord(el) {
         dialog.addEventListener('close', stop);
         fit();
     }
-    const aptId = state.hqCurrent?.aptId;
     // 본문 사진(공문 본문 블록)은 첨부 뒤 번호(fileIdx)로 같은 길을 탄다 — 첨부 건수(fileCount)에는 안 들어간다
-    if (view === 'approval') loadDrawerFiles(aptId, r.fileCount + (r.body?.blocks || []).filter(b => b.type === 'image').length, i => fetchHqFile(aptId, r.id, i));
-    else loadDrawerFiles(aptId, r.photoCount, i => fetchHqRecordFile(aptId, KEYS[view], r.id, i), '사진');
+    if (as === 'approval') loadDrawerFiles(aptId, r.fileCount + (r.body?.blocks || []).filter(b => b.type === 'image').length, i => fetchHqFile(aptId, r.id, i));
+    else loadDrawerFiles(aptId, r.photoCount, i => fetchHqRecordFile(aptId, KEYS[as], r.id, i), '사진');
 }
 // 닫기 버튼은 첨부를 **바로** 푼다 — dialog 의 close 이벤트는 한 박자 늦게 와서, 그 사이 도착한 첨부가 주소로 만들어질 수 있다(Escape 는 close 이벤트가 받는다)
 export function closeHqRecord() { closeDrawerFiles(); document.getElementById('hqmDrawer')?.close(); }

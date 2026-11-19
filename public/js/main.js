@@ -311,6 +311,9 @@ registerActions({
     hqNavigate: (el) => hq.hqNavigate(el),
     hqControl: (el) => hq.hqControl(el),
     hqMore: () => hq.hqMore(),
+    hqAgentRun: () => hq.hqAgentRun(),          // 2026-11-17 본사 에이전트 — 주간 취합(데모·QA 본사만)
+    hqAgentOpen: (el) => hq.hqAgentOpen(el),
+    hqAgentSource: (el) => hq.hqAgentSource(el),
     openHqRecord: (el) => hq.openHqRecord(el),
     closeHqRecord: () => hq.closeHqRecord(),
     // 2-30 공고문

@@ -266,3 +266,67 @@
 
 /* 2026-10-13: 표 머리줄은 굵게(700). 위 10-08 블록이 th 를 600 으로 내리므로 그 뒤에서 더 센 선택자로 덮는다 */
 #hqScreen thead :is(th, .hqm-sort) { font-weight: 700; color: var(--hq-text); }
+
+/* 2026-11-17 에이전트(주간 취합) — 데모·QA 본사만(hq.js AGENT_ORGS). 가운데 작업 · 오른쪽 결과물(청사진 와이어 1) */
+#hqScreen .hqa-grid { display: grid; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 20px; align-items: start; }
+#hqScreen .hqa-work, #hqScreen .hqa-result { background: var(--hq-surface); border: 1px solid var(--hq-line); border-radius: 10px; padding: 18px 20px; box-shadow: var(--hq-shadow); }
+#hqScreen .hqa-result { position: sticky; top: 0; max-height: calc(100dvh - 150px); overflow: auto; }
+#hqScreen .hqa-ask { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; padding-bottom: 16px; border-bottom: 1px solid var(--hq-line); }
+#hqScreen .hqa-ask label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--hq-muted); }
+#hqScreen .hqa-run { background: var(--hq-blue); color: var(--hq-surface); padding: 0 18px; font-weight: 700; }
+#hqScreen .hqa-run:hover:not(:disabled) { background: var(--hq-blue); filter: brightness(.94); }
+#hqScreen .hqa-log { display: flex; flex-direction: column; gap: 14px; padding-top: 16px; }
+#hqScreen .hqa-task { border: 1px solid var(--hq-line); border-radius: 10px; padding: 14px 16px; }
+#hqScreen .hqa-task.is-open { border-color: var(--hq-blue); }
+#hqScreen .hqa-req { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
+#hqScreen .hqa-req small { flex-shrink: 0; }
+#hqScreen .hqa-steps { list-style: none; margin: 10px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+#hqScreen .hqa-steps li { position: relative; display: flex; justify-content: space-between; gap: 12px; padding-left: 18px; }
+#hqScreen .hqa-steps li::before { content: ''; position: absolute; left: 0; top: .5em; width: 9px; height: 9px; border-radius: 50%; background: var(--hq-text); }
+#hqScreen .hqa-steps li.is-busy::before { background: var(--hq-field-line); animation: hqaPulse 1.2s ease-in-out infinite; }
+#hqScreen .hqa-steps span { color: var(--hq-muted); text-align: right; }
+@keyframes hqaPulse { 50% { opacity: .3; } }
+@media(prefers-reduced-motion:reduce) { #hqScreen .hqa-steps li.is-busy::before { animation: none; } }
+#hqScreen .hqa-say { margin: 8px 0 12px; font-weight: 400; }
+#hqScreen .hqa-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; border: 1px solid var(--hq-field-line); padding: 10px 14px; text-align: left; font-weight: 700; }
+#hqScreen .hqa-card[aria-pressed=true] { border-color: var(--hq-blue); background: var(--hq-accent-soft); }
+#hqScreen .hqa-card small { display: inline; }
+#hqScreen .hqa-res-head { margin-bottom: 14px; }
+#hqScreen .hqa-res-head p { margin-top: 4px; }
+#hqScreen .hqa-table { width: 100%; border-collapse: collapse; font-size: 15px; table-layout: auto; }   /* ★본사 표 공통은 fixed(65행) — 여기선 칸을 내용만큼 쓰려고 auto */
+#hqScreen .hqa-table caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
+#hqScreen .hqa-table th { text-align: left; border-bottom: 1px solid var(--hq-line); padding: 6px 8px; font-size: 14px; }
+#hqScreen .hqa-table td { border-bottom: 1px solid var(--hq-line); padding: 8px; vertical-align: top; font-weight: 400; }
+#hqScreen .hqa-table td:is(:first-child, :nth-child(2)) { white-space: nowrap; font-weight: 600; }
+/* 날짜·분야·근거 칸은 내용만큼만 — 기록 칸이 남는 폭을 다 쓴다(처음 판은 기록 칸이 좁게 눌렸다) */
+#hqScreen .hqa-table :is(td, th):is(:first-child, :nth-child(2), :last-child) { width: 1%; white-space: nowrap; }
+#hqScreen .hqa-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 12px; background: var(--hq-accent-soft); color: var(--hq-blue); }
+#hqScreen .hqa-src { min-height: 40px; min-width: 0; padding: 2px 10px; border: 1px solid var(--hq-field-line); font-size: 13px; }
+#hqScreen .hqa-box { margin-top: 18px; }
+#hqScreen .hqa-box h3 { display: flex; align-items: baseline; gap: 8px; }
+#hqScreen .hqa-box h3 small { display: inline; font-size: 13px; }
+#hqScreen .hqa-box ul { margin: 6px 0 0; padding-left: 18px; font-weight: 400; }
+#hqScreen .hqa-box li { margin: 6px 0; }
+@media(max-width:1100px) { #hqScreen .hqa-grid { grid-template-columns: minmax(0, 1fr); } #hqScreen .hqa-result { position: static; max-height: none; } }
+
+/* 2026-11-17 Graphite + Glacier 테마 — 데모·QA 본사만(hq.js 가 agentOn() 일 때 #hqScreen 에 클래스). 파일럿(샘플위탁사)은 위 기본 파랑 그대로.
+   Graphite #1C1D1F ↔ Glacier #CFE3F5 = 명도 대비 12.8:1(WCAG 상대휘도로 계산 확인) — 글래시어 바탕 위 그래파이트 글자도 또렷하다.
+   ★색은 변수만 바꾼다. 본사 스타일은 전부 --hq-* 변수로 칠해져 있어 여기 네 줄로 화면 전체가 같이 바뀐다(위험 빨강 등 의미 색은 그대로). */
+/* 두 색이 화면의 주인이다 — 메뉴 = Graphite 바탕·Glacier 글자, 본문 바탕 = Glacier, 표·카드는 흰 바탕에 Graphite 글자.
+   두 색끼리 명도 대비 12.8:1(작은 글자도 읽힌다). 흰 카드 = 길게 읽는 표가 바탕색에 묻히지 않게. */
+#hqScreen.hq-theme-graphite {
+    --hq-graphite: #1C1D1F; --hq-glacier: #CFE3F5;
+    --hq-blue: var(--hq-graphite); --hq-accent-soft: var(--hq-glacier); --hq-text: var(--hq-graphite);
+    --hq-bg: var(--hq-glacier); --hq-hover: color-mix(in srgb, var(--hq-glacier) 45%, #fff);
+}
+#hqScreen.hq-theme-graphite .hqm-topbar { background: transparent; border-bottom-color: color-mix(in srgb, var(--hq-graphite) 14%, var(--hq-glacier)); }
+/* 메뉴 안에서만 토큰을 뒤집는다 — 기존 규칙(글자·구분선·hover·포커스 링)이 그대로 따라온다 */
+#hqScreen.hq-theme-graphite .hqm-sidebar {
+    --hq-surface: var(--hq-graphite); --hq-text: var(--hq-glacier); --hq-blue: var(--hq-glacier);
+    --hq-muted: color-mix(in srgb, var(--hq-glacier) 72%, var(--hq-graphite));
+    --hq-line: color-mix(in srgb, var(--hq-glacier) 18%, var(--hq-graphite));
+    --hq-hover: color-mix(in srgb, var(--hq-glacier) 14%, var(--hq-graphite));
+    border-right-color: var(--hq-graphite);
+}
+#hqScreen.hq-theme-graphite .hqm-sidebar nav button[aria-current=page] { color: var(--hq-graphite); background: var(--hq-glacier); }
+#hqScreen.hq-theme-graphite .hqa-run { color: var(--hq-glacier); }

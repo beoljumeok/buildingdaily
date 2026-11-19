@@ -35,8 +35,138 @@
 .wf-error:empty { display:none; }
 .wf-msg { display:block; width:100%; text-align:left; background:transparent; color:var(--text-main); font:inherit; cursor:pointer; border-color:var(--border); border-width:0 0 1px !important; border-radius:0 !important; padding:16px 0 !important; }
 .wf-msg strong { display:block; font-size:16px; margin-bottom:6px; }
+/* 본사 소통 화면(공지·업무지시·회사 기준) — '시트' 틀(11-18 · 사용자 "정보위계 이게 맞아?"로 다시 짬)
+   위계: ① 무엇을 · 언제까지(종류 칩 + 기한 한 줄 → 큰 제목) ② 본문 ③ 지금 할 일 하나(아래 고정 막대) ④ 주고받은 기록.
+   같은 사실을 두 번 말하지 않는다. 테두리로 덩어리를 나누지 않고 여백·바탕색으로 나눈다(테두리는 카드·입력칸만).
+   휴대폰에선 화면 전체를 쓰고, 행동 막대는 엄지가 닿는 아래에 붙는다. */
+.wf-dialog.wf-sheet { width:min(760px, calc(100vw - 28px)); padding:0; }
+.wf-sheet .wf-bar { position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:56px; padding:6px 16px 6px 20px; background:var(--surface); border-bottom:1px solid var(--border); }
+.wf-dialog .wf-bar .wf-bar-close { border:0; background:none; color:var(--text-sub); font-weight:600; }
+.wf-sheet-body { padding:20px 24px 0; }
+/* 내용이 짧아도 행동 막대는 맨 아래(휴대폰 전체 화면에서 엄지 자리) — 열린 창만 flex(닫힌 dialog 의 display:none 을 덮지 않게) */
+.wf-dialog.wf-sheet[open] { display:flex; flex-direction:column; }
+.wf-sheet .wf-bar { flex-shrink:0; }
+.wf-sheet-body { flex:1 0 auto; display:flex; flex-direction:column; }
+.wf-sheet-body > * { flex-shrink:0; }
+.wf-sheet-body > .wf-main-act { margin-top:auto; }
+.wf-sheet-body > .wf-error:last-child:empty { display:none; }
+.wf-sheet-body > .wf-main-act + .wf-error:last-child { margin:0; }
+.wf-dialog .wf-back { border:0; background:none; color:var(--primary); padding:0 4px; min-height:44px; font-size:16px; font-weight:600; }
+.wf-dialog h2.wf-title { margin:6px 0 4px; font-size:24px; line-height:1.4; font-weight:700; overflow-wrap:anywhere; }
+.wf-kicker { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
+/* 골조(11-19 · docs/모달_와이어프레임_20261119) — ② 종류 줄 · ③ 사실 칸. 판단할 사실은 ③에만 */
+.wf-kind { margin:0 0 2px; font-size:14px; font-weight:600; color:var(--text-sub); }
+.wf-dialog .wf-kind + h2.wf-title { margin-top:0; }
+.wf-facts { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); margin:16px 0 20px; border:1px solid var(--border); border-radius:var(--ds-radius-card); }
+.wf-fact { display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0; padding:12px 16px; border-left:1px solid var(--border); }
+.wf-fact:first-child { border-left:0; }
+.wf-fact .l { font-size:14px; color:var(--text-sub); }
+.wf-fact .v { font-size:18px; font-weight:700; line-height:1.35; overflow-wrap:anywhere; }
+.wf-fact .wf-badge { margin-top:2px; font-size:15px; }
+.wf-fact .s { font-size:14px; color:var(--text-sub); }
+.wf-fact .s.is-hot { color:var(--danger); font-weight:700; }
+.wf-meter { display:block; width:100%; height:6px; margin-top:6px; border-radius:99px; background:var(--chip-neutral); overflow:hidden; }
+.wf-meter i { display:block; height:100%; background:var(--primary); }
+.wf-receipts .wf-last { color:var(--text-sub); max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wf-chip { display:inline-flex; align-items:center; padding:3px 10px; border-radius:var(--ds-radius-pill); background:var(--chip-neutral); color:var(--text-sub); font-size:14px; font-weight:600; white-space:nowrap; }
+.wf-due { font-size:16px; font-weight:600; color:var(--text-main); }
+.wf-due.is-late { color:var(--danger); }
+.wf-from { margin:0 0 16px; }
+.wf-doc { padding:18px 20px; border-radius:var(--ds-radius-card); background:var(--bg); }
+.wf-doc .wf-copy { margin:0; font-size:17px; line-height:1.75; }
+.wf-doc-files { display:flex; flex-direction:column; gap:8px; margin-top:16px; }
+.wf-dialog .wf-doc-file { display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; margin:8px 0 0; text-align:left; background:var(--surface); }
+.wf-doc-files .wf-doc-file { margin:0; }
+.wf-doc-file > span:first-child { font-weight:600; overflow-wrap:anywhere; }
+.wf-doc-file .wf-meta { flex-shrink:0; }
+.wf-note { margin:0 0 16px; color:var(--text-sub); font-size:15px; line-height:1.6; }
+/* 묶음 제목 — '처리할 것 3' 처럼 수를 옆에 */
+.wf-dialog h3.wf-group { display:flex; align-items:center; gap:8px; margin:28px 0 10px; font-size:17px; }
+.wf-group > span { color:var(--primary); }
+.wf-summary { margin:0 0 10px; font-size:17px; font-weight:700; }
+.wf-summary.is-late { color:var(--danger); }
+/* 아래 고정 행동 막대 — 지금 할 일 하나(파란 큰 단추) + 덜 중요한 것(작은 단추) */
+.wf-actbar { position:sticky; bottom:0; z-index:2; display:flex; flex-direction:column; gap:8px; margin:24px -24px 0; padding:12px 24px 16px; background:var(--surface); border-top:1px solid var(--border); }
+.wf-dialog .wf-actbar > button.wf-primary { width:100%; min-height:54px; font-size:18px; }
+.wf-act2 { display:flex; gap:8px; }
+.wf-dialog .wf-act2 > button { flex:1; min-height:48px; font-size:16px; font-weight:600; }
+.wf-dialog .wf-text-btn { align-self:center; border:0; background:none; color:var(--text-sub); font-size:15px; text-decoration:underline; text-underline-offset:3px; min-height:40px; }
+.wf-actbar .wf-error:empty { display:none; }
+.wf-actbar .wf-error { margin:0; color:var(--danger); font-weight:600; }
+.wf-result { margin:0; padding:12px 16px; border-radius:var(--ds-radius-input); background:var(--bg); font-weight:600; text-align:center; }
+.wf-result.is-ok { background:color-mix(in srgb, var(--success) 12%, #fff); color:var(--success); }
+/* 회신 칸이 열리면 아래 막대는 회신 칸의 '보내기'로 바뀐다(막대가 둘 겹치지 않게) */
+.wf-sheet:has(#wfAskForm:not([hidden])) .wf-main-act { display:none; }
+.wf-ask-form { margin-top:24px; }
+.wf-ask-form > .wf-actbar { margin-top:16px; }
+.wf-more-fields { margin-top:12px; }
+.wf-more-fields summary { min-height:44px; display:flex; align-items:center; color:var(--primary); font-weight:600; cursor:pointer; }
+/* 기록 — 시간순 목록, 테두리 없이 줄로 */
+.wf-log { list-style:none; margin:0; padding:0; }
+.wf-log-item { padding:14px 0; border-top:1px solid var(--border); }
+.wf-log-item:first-child { border-top:0; padding-top:4px; }
+.wf-log-hd { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-bottom:6px; }
+.wf-log-item .wf-copy { margin:0; }
+/* 목록 카드 */
+.wf-card-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 20px; }
+.wf-dialog h2.wf-title + .wf-seg, .wf-dialog h2.wf-title + .wf-note { margin-top:16px; }
+.wf-cards { display:flex; flex-direction:column; gap:10px; }
+.wf-card { display:flex; align-items:center; gap:12px; padding:16px; border:1px solid var(--border); border-radius:var(--ds-radius-card); background:var(--surface); }
+.wf-dialog .wf-card-open { flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:6px; border:0; background:none; padding:0; text-align:left; }
+.wf-card-title { font-size:18px; font-weight:700; line-height:1.45; color:var(--text-main); overflow-wrap:anywhere; }
+.wf-card-sub { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+.wf-card-sub .wf-due { font-size:15px; }
+.wf-card > button:not(.wf-card-open) { flex-shrink:0; }
+.wf-more { margin-top:12px; text-align:center; }
+/* 교육·자격 기한 카드 — 위: 이름·주기·기한·대상 / 오른쪽: 남은 날 / 아래: 할 일 단추 */
+.wf-duty { flex-wrap:wrap; }
+.wf-duty-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
+.wf-duty-acts { flex-basis:100%; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.wf-std-empty { padding:32px 0; text-align:center; color:var(--text-sub); }
+.wf-badge { display:inline-flex; align-items:center; flex-shrink:0; padding:4px 12px; border-radius:var(--ds-radius-pill); font-size:14px; font-weight:600; background:var(--chip-neutral); color:var(--text-sub); white-space:nowrap; }
+.wf-badge.is-new { background:var(--ds-urgent-soft); color:var(--ds-urgent); }
+.wf-badge.is-ok { background:color-mix(in srgb, var(--success) 12%, #fff); color:var(--success); }
+.wf-badge.is-doing { background:var(--primary-light); color:var(--primary); }
+.wf-doc-meta { color:var(--text-sub); }
+/* 회사 기준 — 확인·질문 같은 크기 두 단추(사용자 "같은 위계로") */
+.wf-std-acts { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; }
+.wf-dialog .wf-std-acts button, .wf-std-ok { width:100%; min-height:54px; margin:0; font-size:17px; font-weight:600; }
+.wf-dialog .wf-std-ask { border-color:var(--primary); color:var(--primary); }
+.wf-std-ok { display:flex; align-items:center; justify-content:center; box-sizing:border-box; padding:0 16px; border-radius:var(--ds-radius-input); background:color-mix(in srgb, var(--success) 12%, #fff); color:var(--success); }
+.wf-std-label { margin:0 0 6px; font-size:14px; font-weight:600; color:var(--text-sub); }
+/* 큰 선택 단추(radio) — 공지/업무지시 · 처리 완료/진행 중/질문 */
+.wf-field-label { margin:14px 0 6px; font-weight:600; }
+.wf-seg { display:flex; flex-wrap:wrap; gap:8px; }
+.wf-dialog .wf-seg label { position:relative; flex:1 1 110px; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:52px; margin:0; padding:8px 12px; border:1px solid var(--border); border-radius:var(--ds-radius-input); background:var(--surface); font-weight:600; text-align:center; cursor:pointer; }
+.wf-dialog .wf-seg input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.wf-dialog .wf-seg label:has(input:checked) { border-color:var(--primary); background:var(--primary-light); color:var(--primary); }
+.wf-dialog .wf-seg label:has(input:focus-visible) { outline:2px solid var(--primary); outline-offset:2px; }
+.wf-seg small { display:block; margin-top:2px; font-size:13px; font-weight:400; color:var(--text-sub); }
+.wf-dialog:has(input[name=wfKind][value=notice]:checked) .wf-due-field { display:none; }   /* 공지엔 처리 기한이 없다 */
+/* 작성 — 보낼 현장은 칩 */
+.wf-sites-hd { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:16px; }
+.wf-sites-hd .wf-field-label { margin:0; }
+.wf-sites { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:8px; margin-top:8px; }
+.wf-dialog .wf-sites .wf-site { margin:0; padding:10px 12px; border:1px solid var(--border); border-radius:var(--ds-radius-input); }
+.wf-dialog .wf-sites .wf-site:has(input:checked) { border-color:var(--primary); background:var(--primary-light); }
+/* 휴대폰 — 화면 전체, 위·아래 막대 고정 */
+@media (max-width: 600px) {
+    .wf-dialog.wf-sheet { width:100vw; max-width:100vw; height:100dvh; max-height:100dvh; margin:0; border:0; border-radius:0; }
+    .wf-sheet-body { padding:16px 16px 0; }
+    .wf-actbar { margin:24px -16px 0; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
+    .wf-dialog h2.wf-title { font-size:22px; }
+    .wf-facts { grid-auto-flow:row; grid-template-columns:1fr 1fr; }
+    .wf-fact:nth-child(3) { grid-column:1 / -1; border-left:0; border-top:1px solid var(--border); flex-direction:row; align-items:baseline; gap:8px; }
+    .wf-fact .v { font-size:16px; }
+    .wf-card { padding:14px; }
+    .wf-doc { padding:16px; }
+    .wf-dialog .wf-doc-file { flex-direction:column; align-items:flex-start; gap:2px; padding:10px 14px; }
+}
 .wf-receipts { width:100%; border-collapse:collapse; }
 .wf-receipts th,.wf-receipts td { padding:10px; text-align:left; border-bottom:1px solid var(--border); }
+/* 업무지시 마무리(11-18) — 기한 지남(화면 계산)은 빨간 글자, 본사 확인은 표 안의 작은 단추 */
+.wf-late { color:var(--danger); font-weight:600; }
+.wf-dialog .wf-receipts .wf-check { min-height:40px; padding:0 16px; border-color:var(--primary); color:var(--primary); font-weight:600; }
 .wf-reply { border-top:1px solid var(--border); padding:14px 0; }
 .wf-file { display:block; margin:8px 0; }
 .wf-table-scroll { max-width:100%; overflow:auto; margin-top:10px; }
@@ -165,6 +295,8 @@ button.viewer-close { border:0; background:none; padding:0 10px; font:inherit; f
 .wf-feed-group h3 { margin:0 0 8px; font-size:16px; }
 .wf-feed-group.wf-overdue h3 { color:var(--danger); }
 .tdy-sec > button[data-action=workflowAction]:not(.wf-msg) { background:none; color:var(--primary); font:inherit; font-size:14px; border:0; cursor:pointer; padding:8px 0; min-height:40px; }
+/* 본사 상자 아래 글자 단추가 둘(본사 알림 · 회사 기준)일 때 붙어 보이지 않게 */
+.tdy-sec > button[data-action=workflowAction]:not(.wf-msg) + button[data-action=workflowAction]:not(.wf-msg) { margin-left:20px; }
 #todayFeed .wf-feed-group { margin:0 0 16px; }
 #todayFeed .wf-feed-group h3 { padding:0 0 8px; margin:0; font-size:16px; line-height:1.4; font-weight:700; border-bottom:1px solid var(--border); }
 #todayFeed details.wf-feed-group { border-top:1px solid var(--border); margin:0; }
