@@ -111,8 +111,11 @@ function enterAppTab(tabId, el) {
     //   대신 저장이 끝난 뒤 '업무 기록'을 보고 있으면 그 화면을 다시 읽는다. 안 그러면
     //   방금 저장된 줄이 화면에 없어서 "저장이 안 됐다"고 오해하고 같은 내용을 또 친다
     //   (2026-08-26 실사용: 그래서 중복 저장까지 났다).
+    //   표준일지도 같다 — 저장이 끝나면 다시 그리고 그 전엔 인쇄를 막는다(stdlog.holdForTodaySave).
     if (tabId !== 'tabToday') {
-        today.autoCommitPending()
+        const saving = today.autoCommitPending();
+        stdlog.holdForTodaySave(saving);
+        saving
             .then(() => {
                 if (document.getElementById('tab2')?.classList.contains('active')) wl.refreshLogIfUntouched();
             })

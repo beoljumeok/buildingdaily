@@ -1292,6 +1292,7 @@ export async function autoCommitPending({ waitForSend = true } = {}) {
         return;
     }
     await doSaveCore();
+    return true;   // 저장을 시도했다 — 표준일지가 이걸 보고 다시 읽는다(stdlog.holdForTodaySave)
 }
 
 // 초안 일괄 저장 본문 — saveTodayDraft(수동)와 autoCommitPending(자동 확정)이 공유

@@ -37,7 +37,31 @@ const WEATHER_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/get
 // 특이사항이 소음이 된다.
 const STALE_COMPLAINT_DAYS = 7;
 
-// ── 순수 함수 3종 (scripts/check-stdlog-facility.mjs가 직접 호출해 검증한다) ────────
+// ── 순수 함수 (scripts/check-stdlog-facility.mjs가 직접 호출해 검증한다) ────────
+
+// ⓪ 그날 점검 기록 → 서식 4분야. today.js가 이미 4분야로 접어서 저장하지만, 2026-08-11 이전에
+//   저장된 옛 기록(급배수·냉난방·소방·전기 등 6분야 시절 명칭)이 그대로 남아 있으므로
+//   과거 일지를 열 때도 표에 뜨도록 여기서 흡수한다. 지우면 옛 기록이 조용히 사라진다.
+// ★여럿이 한 칸으로 모이면 '이상'이 이긴다(2026-11-25). 예전엔 먼저 온 것 하나만 넣어서
+//   '급배수 정상 + 냉난방 이상'인 날이 기계설비 '이상 무'로 찍혔다 — 있었던 이상을 서식이 지웠다.
+//   둘 다 이상이면 비고를 잇는다(한쪽 비고를 버리지 않는다). 저장된 값은 건드리지 않는다 — 표시만.
+const FACILITY_ALIAS = {
+    '소방': '소방설비', '전기': '전기설비',
+    '급배수': '기계설비', '냉난방': '기계설비', '기계': '기계설비',
+};
+export function mergeFacilities(insp) {
+    const byFac = {};
+    for (const f of insp) byFac[f.facility] = f;
+    for (const [k, to] of Object.entries(FACILITY_ALIAS)) {
+        const f = byFac[k], cur = byFac[to];
+        if (!f) continue;
+        if (!cur || (f.status === '이상' && cur.status !== '이상')) byFac[to] = f;
+        else if (f.status === '이상' && cur.status === '이상' && f.note && f.note !== cur.note) {
+            byFac[to] = { ...cur, note: [cur.note, f.note].filter(Boolean).join(' · ') };
+        }
+    }
+    return byFac;
+}
 
 // ① 한 설비 줄의 표시 상태. 순서가 곧 규칙이다 — **기록 > 보유설정 > 이상 무**.
 //   '해당없음'으로 꺼둔 설비라도 그날 실제로 본 기록이 있으면 기록이 이긴다
@@ -118,10 +142,37 @@ export function extractVendors(lines) {
 //   ①과 ②는 서로를 못 대신한다 — ①을 빼도 결국 새 응답이 덮어 주므로 ②의 검사는 초록이다.
 //   검사: node scripts/check-stdlog-date-race.mjs (--mutation clear|seq|print 로 각각 빨개지는지)
 let stdlogLoadSeq = 0;
+
+// ── 오늘 적기 자동 저장과의 경합 (2026-11-25) ──
+//   '오늘'에서 적기만 누르고 이 탭으로 오면 자동 저장은 배경에서 돌고(navigation.js), 이 화면은
+//   저장 전 DB 를 읽어 방금 쓴 줄이 빠진 채 그려졌다. 하루 인쇄는 그 화면을 베끼니 같이 빠졌다
+//   (11-21 Codex 실측: 첫 화면·하루 인쇄 0/7). 8-26 에 '업무 기록'만 다시 읽게 고치면서 여기가 빠졌었다.
+//   → 저장이 끝나면 다시 그리고, 끝나기 전엔 인쇄를 막는다.
+//   ★④ 지시 칸을 쓰는 중이면 다시 그리지 않는다 — 다시 그리면 칸이 비워진다. 대신 인쇄를 막고 다시 열라고 한다.
+let pendingTodaySave = null;
+let stdlogMissesSave = false;
+let rangePrinting = false;
+export function holdForTodaySave(saving) {
+    pendingTodaySave = saving;
+    saving.then((saved) => {
+        if (pendingTodaySave !== saving) return;   // 그새 새 저장이 시작됐다 — 그쪽이 끝날 때 다시 그린다
+        pendingTodaySave = null;
+        if (!saved || !document.getElementById('tabStdLog')?.classList.contains('active')) return;
+        if (rangePrinting || document.activeElement === document.getElementById('stdlogDirective')) { stdlogMissesSave = true; return; }
+        onStdLogTabEnter(state.stdlogDate).catch(e => console.error('표준일지 다시 읽기 실패:', e));
+    }, () => { if (pendingTodaySave === saving) pendingTodaySave = null; });
+}
+function todaySaveBlocksPrint() {
+    if (pendingTodaySave) { uiAlert('방금 적은 기록을 저장하는 중입니다. 잠시 뒤 인쇄해 주세요.'); return true; }
+    if (stdlogMissesSave) { uiAlert('방금 저장된 기록이 아직 화면에 없어요. 표준 관리일지를 다시 연 뒤 인쇄해 주세요.'); return true; }
+    return false;
+}
+
 export async function onStdLogTabEnter(dateStr) {
     const seq = ++stdlogLoadSeq;
     const stale = () => seq !== stdlogLoadSeq;
     state.stdlogLoading = true;
+    stdlogMissesSave = false;   // 지금부터 읽는 것은 저장된 뒤의 DB 다
     // 인자 없이(탭 진입) 열면 항상 오늘 — 지난 조회 날짜가 눌어붙지 않게
     const today = getTodayStr();
     const date = dateStr || today;
@@ -158,16 +209,7 @@ export async function onStdLogTabEnter(dateStr) {
     //   없으면 전부 미기재(추측 금지 — 법정 증거)
     const insp = (logDoc && Array.isArray(logDoc.inspection)) ? logDoc.inspection
         : (date === today ? (state.todayInspectionSaved || []) : []);
-    const byFac = {};
-    for (const f of insp) byFac[f.facility] = f;
-    // 6a 추출명 → 서식 표기. today.js가 이미 4분야로 접어서 저장하지만, 2026-08-11 이전에
-    // 저장된 옛 기록(급배수·냉난방·소방·전기 등 6분야 시절 명칭)이 그대로 남아 있으므로
-    // 과거 일지를 열 때도 표에 뜨도록 여기서 흡수한다. 지우면 옛 기록이 조용히 사라진다.
-    const alias = {
-        '소방': '소방설비', '전기': '전기설비',
-        '급배수': '기계설비', '냉난방': '기계설비', '기계': '기계설비',
-    };
-    for (const k of Object.keys(alias)) if (byFac[k] && !byFac[alias[k]]) byFac[alias[k]] = byFac[k];
+    const byFac = mergeFacilities(insp);
 
     // 건물이 안 가진 설비를 매일 '이상 무'로 두면 없는 설비를 확인했다고 진술하는 셈이 된다.
     // 없는 것은 '해당없음'이어야 한다.
@@ -426,6 +468,7 @@ function ddayFrom(target, base) {
 export function printStdLog() {
     if (state.stdlogLoading) return uiAlert('기록을 확인하는 중입니다. 확인이 끝난 뒤 인쇄해 주세요.');
     if (state.stdlogLoadFailed) return uiAlert('일지를 읽지 못했습니다. 다시 조회한 뒤 인쇄해 주세요.');
+    if (todaySaveBlocksPrint()) return;
     const docEl = document.querySelector('.stdlog-doc');
     if (!docEl) return;
     const w = window.open('', '_blank');
@@ -521,6 +564,7 @@ export async function printStdLogRange() {
     const days = [];
     for (let d = from; d <= to && days.length <= MAX_RANGE_DAYS; d = addDays(d, 1)) days.push(d);
     if (days.length > MAX_RANGE_DAYS) return uiAlert(`한 번에 ${MAX_RANGE_DAYS}일까지 묶을 수 있어요. 기간을 나눠서 뽑아 주세요.`);
+    if (pendingTodaySave) return uiAlert('방금 적은 기록을 저장하는 중입니다. 잠시 뒤 인쇄해 주세요.');   // 날마다 다시 읽으니 저장만 끝나면 된다
 
     // ★창은 누른 그 순간에 연다 — await 뒤에 열면 브라우저가 팝업으로 막는다
     const w = window.open('', '_blank');
@@ -532,6 +576,7 @@ export async function printStdLogRange() {
     const docEl = document.querySelector('.stdlog-doc');
     const pages = [], blank = [];
     let failed = null;
+    rangePrinting = true;   // 날짜를 넘기는 중에 저장 후 다시 그리기가 끼어들면 그날 화면이 덜 그려진 채 베껴진다
     try {
         for (const day of days) {
             if (w.closed) break;   // 인쇄 창을 닫았다 = 그만두겠다
@@ -550,6 +595,7 @@ export async function printStdLogRange() {
         console.error('여러 날 인쇄 실패:', e);
         failed = failed || '일부 날짜의';
     } finally {
+        rangePrinting = false;
         hideLoading();
         onStdLogTabEnter(back).catch(e => console.error('표준일지 복귀 실패:', e));   // 보던 날짜로 되돌린다
     }

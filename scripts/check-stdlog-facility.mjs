@@ -100,5 +100,22 @@ check('여러 줄에서 중복 제거',
 check('빈 입력', extractVendors([]), []);
 check('null 안전', extractVendors(null), []);
 
+console.log('\n[⓪ mergeFacilities — 옛 6분야 이름이 한 칸으로 모일 때 이상이 이긴다]');
+const mech = (insp) => { const f = m.mergeFacilities(insp)['기계설비']; return f && { status: f.status, note: f.note }; };
+check('급배수 정상 + 냉난방 이상 → 이상',
+    mech([{ facility: '급배수', status: '정상' }, { facility: '냉난방', status: '이상', note: '송풍기 소음' }]),
+    { status: '이상', note: '송풍기 소음' });
+check('냉난방 이상 + 급배수 정상(순서 반대) → 이상',
+    mech([{ facility: '냉난방', status: '이상', note: '송풍기 소음' }, { facility: '급배수', status: '정상' }]),
+    { status: '이상', note: '송풍기 소음' });
+check('둘 다 이상 → 비고를 잇는다',
+    mech([{ facility: '급배수', status: '이상', note: '누수' }, { facility: '냉난방', status: '이상', note: '송풍기 소음' }]),
+    { status: '이상', note: '누수 · 송풍기 소음' });
+check('둘 다 정상 → 정상',
+    mech([{ facility: '급배수', status: '정상' }, { facility: '냉난방', status: '정상' }]), { status: '정상' });
+check('새 4분야 기계설비만 → 그대로',
+    mech([{ facility: '기계설비', status: '정상', note: '' }]), { status: '정상', note: '' });
+check('기록 없음 → 칸 없음(이상 무는 facilityState 가 정한다)', mech([]), undefined);
+
 assert.equal(fail, 0, `${fail}건 실패`);
 console.log('\n전부 통과');
