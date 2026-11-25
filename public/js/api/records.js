@@ -176,16 +176,17 @@ export async function dualWriteRecords(items) {
  *   그 목록이 없으면 `kind: null` 은 개선이 아니라 새로운 유실 경로다.
  * @returns {Promise<string|null>} 기록 ID. 실패하면 null(호출부는 그대로 진행)
  */
-export async function openPendingRecord({ date, rawText, source = 'today' }) {
+export async function openPendingRecord({ date, rawText, source = 'today', attempt }) {
     const text = String(rawText || '').trim();
     if (!text || !date) return null;
     // ★ID 를 try 밖에서 만든다 — 천장에 걸려도 이 ID 를 돌려주기 위해서다(아래 catch 참고).
     let id;
     try {
-        id = aptCol('records').doc().id;
-        // ① 원문 먼저 — dualWriteRecords 와 같은 순서. 뒤집으면 원문 없는 기록이 남는다.
-        await cap(rawCol().doc(id).set({ rawText: text, date, source, schema: SCHEMA, createdAt: sv() }), 'openPending raw');
-        await cap(aptCol('records').doc(id).set({
+        id = attempt?.id || aptCol('records').doc().id;
+        const origin = rawCol().doc(id);
+        const record = aptCol('records').doc(id);
+        const original = { rawText: text, date, source, schema: SCHEMA, createdAt: sv() };
+        const pending = {
             date,
             text,                    // ★분류 전이라 text = 원문 그대로. 이게 '원본 보존'의 실체다
             kind: null,              // 아직 일지인지 민원인지 모른다. '일지'로 채우지 않는다
@@ -195,9 +196,39 @@ export async function openPendingRecord({ date, rawText, source = 'today' }) {
             rawRef: `recordRaw/${id}`,
             schema: SCHEMA,
             createdAt: sv(),
-        }), 'openPending rec');
+        };
+        if (!attempt) {
+            // ① 원문 먼저 — dualWriteRecords 와 같은 순서. 뒤집으면 원문 없는 기록이 남는다.
+            await cap(origin.set(original), 'openPending raw');
+            await cap(record.set(pending), 'openPending rec');
+        } else if (!attempt.retry) {
+            // 모바일은 두 문서를 한 번에 확정한다. 이전 창의 쓰기가 늦게 도착해도 원문은 생성만 가능하다.
+            const batch = db.batch();
+            batch.set(origin, original);
+            batch.set(record, pending);
+            await cap(batch.commit(), 'openPending mobile');
+        } else {
+            return await cap(db.runTransaction(async tx => {
+                const current = await tx.get(record);
+                if (current.exists) {
+                    const saved = current.data();
+                    if (saved.inputId !== id || saved.source !== source) throw new Error('저장된 기록의 식별자가 달라요.');
+                    return false;
+                }
+                const raw = await tx.get(origin);
+                if (raw.exists && raw.data().rawText !== text) throw new Error('저장된 원문과 기기의 글이 달라요.');
+                if (!raw.exists) tx.set(origin, original);
+                tx.set(record, pending);
+                return id;
+            }), 'openPending retry');
+        }
         return id;
     } catch (e) {
+        // 모바일은 서버 저장이 불확실하면 기기 초안과 ID를 유지하고, 분류는 다시 누를 때까지 기다린다.
+        if (attempt) {
+            console.warn('오늘 적기 원문 저장 확인 실패:', e.message);
+            return null;
+        }
         // ★천장에 걸린 것은 '실패'가 아니다 — 기다리기를 그만뒀을 뿐, 쓰기는 로컬 큐에 남아
         //   연결이 돌아오면 그대로 반영된다. 그래서 **ID 를 돌려준다.**
         //   여기서 null 을 돌려주면 나중에 그 문서를 닫을 길이 없어져, 저장은 정상적으로 됐는데

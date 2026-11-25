@@ -5109,7 +5109,8 @@ input.lp-user-input {
    ★색은 둘만 — 일지 = 파랑(--primary) · 민원 = 주황. 나머지는 회색 단계와 흰 카드(시안 5a "색 두 가지만").
    ★크기는 시안의 em(16px 기준)을 px 로 옮겼다. 앱의 가/가/가(zoom)가 그대로 키운다. */
 .tdm-head, .tdm-start, .tdm-saved, .tdm-write-hd, .tdm-write-hint,
-.tdm-review, .tdm-done, .tdm-sheet, .tdy6-send-m { display: none; }
+.tdm-review, .tdm-done, .tdm-sheet, .tdy6-send-m, .tdm-home-heading, .tdm-write-title,
+.tdm-mobile-label, .tdm-field-label, .tdm-voice-card, .tdm-notice-heading, .tdm-notice-link { display: none; }
 
 /* css-tokens:예외 시작 — 휴대폰 '오늘': Claude Design 5a~5c(2026-10-02) 시안의 큰 글자(17)와 둥근 모서리(10~22)를 그대로 둔다.
    5060 가독성이 목적이라 앱 단계로 접지 않는다(진단 문서 9절 2a·2b, DESIGN.md 토큰과 단계). 색은 예외가 아니다. */
@@ -5170,43 +5171,53 @@ input.lp-user-input {
     .tdm-foot:empty { display: none; }   /* 정리하는 중엔 단추가 없다 — 빈 흰 띠를 남기지 않는다 */
     .tdm-foot { position: relative; flex-shrink: 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--border); }
 
-    /* ── 홈 (5a) ── */
+    /* ── 소장 홈 ── */
     #mainDashboard #tabToday.tab-pane.active[data-mscreen="home"] { display: block; height: auto; min-height: 0; padding: 0 0 8px; }
     #tabToday[data-mscreen="home"] .today-grid { display: block; }
     #tabToday[data-mscreen="home"] .today-rec { display: none; }
     #tabToday[data-mscreen="home"] .tdm-start,
-    #tabToday[data-mscreen="home"] .tdm-saved { display: block; }
-    /* 머리줄은 위에 붙어 있다 — 아래로 내려도 메뉴가 늘 닿는다 */
+    #tabToday[data-mscreen="home"] .tdm-saved,
+    #tabToday[data-mscreen="home"] .tdm-home-heading { display: block; }
     #tabToday[data-mscreen="home"] .tdm-head {
-        display: flex; align-items: center; gap: 4px;
+        display: flex; align-items: center; justify-content: space-between;
         position: sticky; top: 0; z-index: 5;
-        min-height: 56px; margin: 0 -14px; padding: 0 6px 0 20px;
-        background: #F1F5F9;   /* .main-content 바탕과 같은 값 — 머리줄이 떠 보이지 않게 */
+        min-height: 56px; margin: 0 -14px; padding: 0 14px 0 20px;
+        border-bottom: 1px solid var(--border); background: var(--surface);
     }
-    .tdm-site { flex: 1; min-width: 0; font-size: 18px; font-weight: 700; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .tdm-date { font-size: 16px; font-weight: 500; color: var(--text-sub); }
-    .tdm-title { margin-top: 3px; font-size: 22px; font-weight: 700; line-height: 1.35; color: var(--text-main); }
-    .tdm-pill { margin-top: 16px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 16px; background: var(--chip-neutral); }
-    .tdm-pill-btn {
-        flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none;
-        text-align: left; font-family: inherit; font-size: 17px; color: var(--text-sub); cursor: pointer;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    .tdm-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 800; color: var(--text-main); }
+    .tdm-brand svg { width: 22px; height: 22px; }
+    .tdm-menu { width: auto; gap: 4px; padding: 0 8px; border-radius: 8px; font-family: inherit; font-weight: 700; font-size: 15px; }
+    .tdm-menu svg { width: 20px; height: 20px; }
+    .tdm-home-heading { padding: 20px 4px 16px; }
+    .tdm-date { font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--text-label); }
+    .tdm-title { margin: 3px 0 0; font-size: 26px; font-weight: 800; line-height: 1.3; letter-spacing: -.03em; color: var(--text-main); }
+    .tdm-start { padding: 14px; border-radius: 14px; background: var(--primary-bg); }
+    .tdm-resume { margin: 6px 0 0; color: var(--text-sub); overflow-wrap: anywhere; white-space: pre-wrap; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    .tdm-resume[hidden], .tdm-done-records[hidden] { display: none; }
+    .tdm-pill { display: grid; gap: 8px; margin-top: 12px; }
+    .tdm-pill button {
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        min-height: 44px; padding: 8px 12px; border-radius: 8px;
+        border: 1px solid var(--line-input); background: var(--surface); color: var(--primary-text);
+        font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
     }
-    .tdm-pill-btn.has { color: var(--text-main); }
-    .tdm-pill-mic {
-        flex: none; width: 44px; height: 44px; border: 0; border-radius: 12px;
-        background: var(--primary); color: #fff; cursor: pointer;
-        display: flex; align-items: center; justify-content: center;
-    }
-    .tdm-pill-mic[hidden] { display: none; }
-    .tdm-pill-mic svg { width: 24px; height: 24px; }
+    .tdm-pill .tdm-pill-mic { min-height: 53px; border-color: var(--primary); background: var(--primary); color: var(--surface); }
+    .tdm-pill .tdm-pill-mic[hidden] { display: none; }
+    .tdm-pill svg { width: 19px; height: 19px; }
 
     /* '오늘 챙길 일' — 내용은 그대로(renderTodayFeed), 옷만 카드로 갈아입힌다.
        섹션 제목 = 아이콘 상자 + 이름 + 건수, 그 아래 줄들은 이름과 같은 세로선에서 시작한다(52px = 상자 40 + 틈 12). */
-    #tabToday[data-mscreen="home"] .today-not { display: block; margin-bottom: 12px; border: 0; border-radius: 20px; background: var(--surface); }
-    #tabToday .today-not .today-panel-hd { display: flex; padding: 18px 20px 6px; border: 0; font-size: 18px; font-weight: 700; color: var(--text-main); }
-    #tabToday .today-not .today-panel-hd .today-count { font-size: 18px; font-weight: 700; }
-    #tabToday .today-not .today-panel-hd .tdy-hd-link { font-size: 15px; }
+    #tabToday[data-mscreen="home"] .today-not {
+        display: block; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface);
+    }
+    #tabToday[data-mscreen="home"] .today-panel-hd { display: none; }
+    .tdm-notice-heading { display: flex; justify-content: space-between; align-items: center; padding: 13px 16px 9px; }
+    .tdm-notice-heading h2 { margin: 0; font-size: 19px; font-weight: 800; color: var(--text-main); }
+    .tdm-notice-heading span {
+        padding: 2px 7px; border-radius: 8px; background: var(--chip-neutral); color: var(--text-label); font-size: 14px; font-weight: 700;
+    }
+    .tdm-notice-heading span:empty { display: none; }
+    .tdm-notice-link { display: block; margin: 0 12px 0 auto; min-height: 44px; font-size: 14px; }
     #tabToday .today-feed { min-height: 0; overflow: visible; padding: 2px 20px 12px; }
     #tabToday .tdy-sec + .tdy-sec { margin-top: 4px; }
     #tabToday .tdy-sec-hd { gap: 12px; padding: 8px 0; border: 0; font-size: 17px; font-weight: 600; }
@@ -5226,55 +5237,113 @@ input.lp-user-input {
     #tabToday .tdy-more { padding: 4px 0 4px 52px; font-size: 14px; }
     #tabToday .tdy-sec.ref { margin: 8px -10px 0; padding: 2px 10px 6px; border-radius: 16px; }
 
-    /* ── 적기 (5b) — 기존 입력칸·사진·말로 적기를 그대로 쓰고 자리만 바꾼다 ── */
+    /* ── 글로 적기 · 말로 적기 ── */
     #mainDashboard #tabToday.tab-pane.active:not([data-mscreen="home"]) {
         position: fixed; inset: 0; z-index: 960;
         display: flex; flex-direction: column;
         height: auto; min-height: 0; max-width: none; margin: 0; padding: 0;
-        background: var(--chip-neutral);
+        background: var(--bg);
     }
+    #tabToday .tdm-bar {
+        justify-content: space-between; min-height: 56px; padding: 0 12px;
+        background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    #tabToday .tdm-mobile-label { display: inline; }
+    #tabToday :is(.tdm-transcript-label, .tdm-voice-label) { display: none; }
+    #tabToday[data-mvoice="review"] .tdm-transcript-label,
+    #tabToday:is([data-mvoice="on"], [data-mvoice="busy"]) .tdm-voice-label { display: inline; }
+    #tabToday[data-mvoice="review"] :is(.tdm-typing-label, .tdm-normal-mic-label),
+    #tabToday:is([data-mvoice="on"], [data-mvoice="busy"]) .tdm-typing-label { display: none; }
     #tabToday[data-mscreen="write"] .today-grid { display: flex; flex: 1; min-height: 0; }
-    #tabToday[data-mscreen="write"] .today-not,
-    #tabToday[data-mscreen="write"] .tdm-saved,
-    #tabToday[data-mscreen="write"] .tdy6-hd,
-    #tabToday[data-mscreen="write"] #todayThread { display: none; }
-    #tabToday[data-mscreen="write"] .today-rec { flex: 1; min-width: 0; border: 0; border-radius: 0; background: var(--surface); }
-    #tabToday[data-mscreen="write"] .tdm-write-hd { display: flex; }
-    #tabToday[data-mscreen="write"] .tdm-write-hint { display: block; padding: 4px 20px 8px; font-size: 16px; line-height: 1.5; color: var(--text-sub); }
-    /* 입력칸·도구 줄을 이 칸(.today-rec)의 직접 자식처럼 놓아 순서를 다시 짠다: 입력칸 → 칩 → 사진 → 도구 */
-    #tabToday[data-mscreen="write"] .tdy6-inbar { display: contents; }
+    #tabToday[data-mscreen="write"] :is(.today-not, .tdm-saved, .tdy6-hd, #todayThread) { display: none; }
+    #tabToday[data-mscreen="write"] .today-rec {
+        flex: 1; min-width: 0; border: 0; border-radius: 0; background: var(--bg);
+        padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); overflow-y: auto;
+    }
+    #tabToday[data-mscreen="write"] .today-rec::after {
+        content: ''; position: absolute; inset: auto 0 0; z-index: 1;
+        height: calc(76px + env(safe-area-inset-bottom, 0px));
+        background: var(--surface); border-top: 1px solid var(--border);
+    }
+    #tabToday[data-mscreen="write"] .tdm-write-hd { display: flex; position: sticky; top: 0; z-index: 3; }
+    #tabToday[data-mscreen="write"] .tdm-write-title { display: block; padding: 20px 18px 0; }
+    #tabToday[data-mscreen="write"] .tdm-write-hint {
+        display: block; padding: 10px 18px 14px; font-size: 15px; line-height: 1.45; color: var(--text-sub);
+    }
+    #tabToday[data-mscreen="write"] #todaySuggest {
+        flex-wrap: wrap; overflow: visible; padding: 0 18px 10px; background: transparent;
+    }
+    #tabToday[data-mscreen="write"] .tdy6-sug { min-height: 44px; white-space: normal; }
+    #tabToday[data-mscreen="write"] #todayPhotoPreview:not(:empty) { padding: 0 18px 8px; background: transparent; }
+    #tabToday[data-mscreen="write"] .tdy6-inbar {
+        margin: 0 18px 12px; padding: 12px; gap: 8px; border: 1px solid var(--border);
+        border-radius: 12px; background: var(--surface);
+    }
+    #tabToday[data-mscreen="write"] .tdm-field-label {
+        display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px;
+        margin: 0; color: var(--text-label); font-size: 15px; font-weight: 700;
+    }
+    #tdmDraftStatus { font-size: 13px; color: var(--text-sub); }
     #tabToday[data-mscreen="write"] #todayInput {
-        order: 1; flex: 1 1 0; min-height: 0; max-height: none;
-        margin: 0; padding: 4px 20px 12px; border: 0; border-radius: 0; background: var(--surface);
-        font-size: 19px !important; line-height: 1.7;   /* !important — 위 '입력 16px' 규칙(iOS 확대 방지)을 넘는다. 16 이상이라 확대는 안 생긴다 */
-        box-shadow: none;   /* 전역 textarea:focus 의 3px 파란 테두리 — 화면 끝까지 닿는 칸이라 위아래 줄로만 보였다 */
-        outline: none;      /* 같은 까닭 — 10-19 의 :focus-visible 검은 테두리(2943행)가 위아래 검은 줄로 되살아났다(11-17). 화면 전체가 입력칸이라 커서로 충분 */
+        box-sizing: border-box; margin: 0; padding: 12px; min-height: min(45dvh, 380px); max-height: 420px;
+        border: 1px solid var(--line-input); border-radius: 8px; background: var(--surface);
+        font-size: 18px !important; line-height: 1.55; box-shadow: none;
     }
-    /* 예시 칩은 입력칸 위 — 자판이 올라와도 보이는 자리다(아래에 두면 자판에 가린다) */
-    #tabToday[data-mscreen="write"] #todaySuggest { order: 0; flex-wrap: wrap; overflow: visible; padding: 0 16px 10px; background: var(--surface); }
-    #tabToday[data-mscreen="write"] .tdy6-sug { white-space: normal; }
-    #tabToday[data-mscreen="write"] #todayPhotoPreview { order: 2; }
-    #tabToday[data-mscreen="write"] .tdy6-tools {
-        order: 4; gap: 8px; flex-shrink: 0; flex-wrap: wrap;   /* 글자가 아주 크면 '다 적었어요'가 아래 줄로(시안 5d) */
-        padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-        border-top: 1px solid var(--line-row); background: var(--surface);
-    }
-    #tabToday[data-mscreen="write"] .tdy6-tool { height: 56px; border: 0; border-radius: 16px; font-size: 17px; font-weight: 700; }
-    /* 사진은 머리줄 오른쪽으로 — 아래 줄은 시안대로 '말로 적기 · 다 적었어요' 둘만(셋이면 '말로…'로 잘렸다, 390px·크게) */
-    #tabToday[data-mscreen="write"] .tdy6-clip {
-        position: absolute; top: 6px; right: 8px; width: auto; height: 44px; margin: 0; padding: 0 12px; gap: 6px;
-        border-radius: 12px; background: transparent; color: var(--text-label); font-size: 16px; font-weight: 600;
+    #tabToday[data-mscreen="write"][data-mvoice="review"] #todayInput { min-height: min(34dvh, 288px); max-height: 360px; }
+    #tabToday[data-mscreen="write"] #todayInput:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+    #tabToday[data-mscreen="write"] .tdy6-tools { gap: 8px; }
+    #tabToday[data-mscreen="write"] .tdy6-tools .tdy6-tool {
+        flex: 1 1 0; justify-content: center; max-width: none; min-width: 0; min-height: 44px;
+        padding: 6px; gap: 6px; height: auto; border: 1px solid var(--line-input); border-radius: 8px;
+        background: var(--surface); color: var(--text-label); font-size: 15px; font-weight: 700; white-space: normal;
     }
     #tabToday[data-mscreen="write"] .tdy6-clip-lbl { display: inline; }
-    #tabToday[data-mscreen="write"] .tdy6-clip svg { width: 22px; height: 22px; }
-    #tabToday[data-mscreen="write"] .tdy6-mic { flex: 1 1 auto; justify-content: center; padding: 0 14px; background: var(--primary-bg); color: var(--primary); }
-    #tabToday[data-mscreen="write"] .tdy6-mic.on { background: var(--danger-light); color: var(--danger); }
-    #tabToday[data-mscreen="write"] .tdy6-send { flex: 2 1 auto; height: 56px; margin: 0; padding: 0 16px; border-radius: 16px; font-size: 17px; font-weight: 700; }
-    #tabToday[data-mscreen="write"] .tdy6-send svg,
-    #tabToday[data-mscreen="write"] .tdy6-send-d { display: none; }
-    #tabToday[data-mscreen="write"] .tdy6-send-m { display: inline; }
-    /* 아무것도 안 적었으면 '다 적었어요'를 회색으로(시안 5b). 사진만 붙였으면 그대로 파랑 — 사진만 저장도 된다 */
-    #tabToday[data-mscreen="write"] .today-rec:has(#todayInput:placeholder-shown):not(:has(.photo-wrap)) .tdy6-send:not(:disabled) { background: var(--border); color: var(--text-sub); }
+    #tabToday[data-mscreen="write"]:not([data-mvoice="review"]) .tdy6-mic:not(.on, .busy) { border-color: var(--primary); color: var(--primary-text); }
+    #tabToday[data-mscreen="write"] :is(.tdy6-send, .tdy6-mic.on, .tdy6-mic.busy) {
+        position: absolute; inset: auto 16px calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 2;
+        display: flex; align-items: center; justify-content: center; min-height: 48px; margin: 0;
+        border-radius: 8px; background: var(--primary); color: var(--surface); font-size: 17px; font-weight: 700;
+    }
+    #tabToday[data-mscreen="write"] .tdy6-send:disabled,
+    #tabToday[data-mscreen="write"] .tdy6-mic.busy,
+    #tabToday[data-mscreen="write"] .today-rec:has(#todayInput:placeholder-shown):not(:has(.photo-wrap)) .tdy6-send {
+        background: var(--border); color: var(--text-label); opacity: 1;
+    }
+    #tabToday[data-mscreen="write"] :is(.tdy6-send svg, .tdy6-send-d) { display: none; }
+    #tabToday[data-mscreen="write"] .tdy6-send-m,
+    #tabToday[data-mscreen="write"] .tdy6-mic.on svg { display: inline; }
+    #tabToday[data-mscreen="write"] .tdy6-mic.on .tdy6-mic-bars { display: none; }
+    #tabToday[data-mscreen="write"] .tdy6-mic[hidden] { display: none; }
+    #tabToday[data-mscreen="write"]:is([data-mvoice="on"], [data-mvoice="busy"]) :is(
+        .tdm-write-hint, #todaySuggest, #todayPhotoPreview, .tdm-field-label, #todayInput, .tdy6-clip, .tdy6-send
+    ) { display: none !important; }
+    #tabToday[data-mscreen="write"]:is([data-mvoice="on"], [data-mvoice="busy"]) .tdy6-inbar {
+        display: contents; /* 녹음 단추 하나를 그대로 하단에 두고 입력 카드만 감춘다. */
+    }
+    #tabToday[data-mscreen="write"]:is([data-mvoice="on"], [data-mvoice="busy"]) .tdm-voice-card { display: block; }
+    .tdm-voice-card { margin: 18px; border: 1px solid var(--border); text-align: center; }
+    .tdm-voice-card :is(.tdm-recording, .tdm-transcribing) { display: none; }
+    #tabToday[data-mvoice="on"] .tdm-recording, #tabToday[data-mvoice="busy"] .tdm-transcribing {
+        display: flex; flex-direction: column; align-items: center; gap: 8px;
+    }
+    .tdm-voice-card strong { font-size: 19px; color: var(--text-main); }
+    .tdm-voice-card div > span:last-child { font-size: 15px; line-height: 1.4; color: var(--text-sub); }
+    .tdm-recording-badge { padding: 4px 10px; border-radius: 20px; background: var(--danger-light); color: var(--danger); font-size: 14px; font-weight: 700; }
+    .tdm-recording time { color: var(--text-main); font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .tdm-voice-meter { display: flex; align-items: center; gap: 10px; height: 58px; margin-bottom: 4px; }
+    .tdm-voice-meter i {
+        width: 5px; height: 53px; border-radius: 4px; background: var(--primary);
+        transform: scaleY(calc(.15 + var(--voice-level, .15) * .85)); transition: transform .08s linear;
+    }
+    .tdm-voice-meter i:nth-child(even) { height: 42px; }
+    .tdm-voice-meter i:is(:first-child, :last-child) { height: 27px; }
+    .tdm-spinner {
+        box-sizing: border-box; width: 44px; height: 44px; margin: 20px 0 12px; border-radius: 50%;
+        border: 3px solid var(--border); border-top-color: var(--primary); animation: spin 1s linear infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .tdm-voice-meter i, .tdm-spinner { animation: none; transition: none; }
+    }
     /* 수정 대기 — 무엇을 고치는지 */
     .tdm-pend { padding: 12px 14px; border-radius: 14px; background: var(--primary-bg); }
     .tdm-pend-t { font-size: 16px; font-weight: 700; color: var(--primary); }
@@ -5285,7 +5354,27 @@ input.lp-user-input {
     #tabToday[data-mscreen="review"] .today-grid,
     #tabToday[data-mscreen="done"] .today-grid { display: none; }
     #tabToday[data-mscreen="review"] .tdm-review { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .tdm-review-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 20px; }
+    .tdm-review-heading { padding: 20px 18px 0; }
+    .tdm-review-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 18px 20px; }
+    .tdm-review-intro { margin-bottom: 16px; }
+    .tdm-review-intro .tdm-src { border: 1px solid var(--border); background: var(--surface); }
+    .tdm-review-card { padding: 0; background: transparent; }
+    .tdm-review-card .tdm-card-hd { justify-content: space-between; font-size: 17px; }
+    .tdm-review-card .tdm-n {
+        padding: 3px 8px; border-radius: 8px; background: var(--primary-bg); color: var(--primary-text); font-size: 13px;
+    }
+    .tdm-review-card .tdm-row, .tdm-done-records .tdm-row {
+        min-height: 52px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+    }
+    :is(.tdm-review-card, .tdm-done-records) .tdm-row + .tdm-row { margin-top: 6px; }
+    .tdm-review-card .tdm-row svg { fill: none; stroke: currentColor; stroke-width: 2; }
+    .tdm-review .tdm-foot:not(:empty) { display: flex; gap: 8px; }
+    .tdm-review .tdm-foot .sub {
+        width: auto; flex-shrink: 0; padding: 0 12px; border: 1px solid var(--primary);
+        background: var(--surface); color: var(--primary-text);
+    }
+    .tdm-review .tdm-foot .sub:disabled { border-color: var(--line-input); color: var(--text-sub); }
+    #tabToday .tdm-foot .tdm-btn { min-height: 48px; border-radius: 8px; }
     .tdm-note { font-size: 17px; line-height: 1.55; color: var(--text-main); }
     .tdm-wait .tdm-skel { display: block; height: 40px; margin-top: 12px; border-radius: 12px; background: var(--chip-neutral); }
     .tdm-wait .tdm-skel:first-of-type { margin-top: 20px; }
@@ -5321,15 +5410,21 @@ input.lp-user-input {
     .tdm-undo button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: #9EC2FF; font: inherit; font-weight: 700; cursor: pointer; }
 
     /* ── 저장 완료 ── */
-    #mainDashboard #tabToday.tab-pane.active[data-mscreen="done"] { background: var(--surface); }
     #tabToday[data-mscreen="done"] .tdm-done { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .tdm-done-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 20px; text-align: center; }
-    .tdm-done-ic { width: 56px; height: 56px; margin-bottom: 12px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; }
-    .tdm-done-ic svg { width: 32px; height: 32px; stroke-width: 2.6; }
-    .tdm-done-title { font-size: 24px; font-weight: 700; color: var(--text-main); }
-    .tdm-done-sub { font-size: 17px; color: var(--text-sub); }
-    .tdm-done .tdm-foot { border-top: 0; }
-
+    .tdm-done-body { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 18px; }
+    .tdm-done-card {
+        display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 12px;
+        border: 1px solid var(--border); border-radius: 12px; text-align: center;
+    }
+    .tdm-done-ic {
+        width: 54px; height: 54px; margin-bottom: 8px; border-radius: 50%;
+        background: var(--primary-bg); color: var(--primary); display: flex; align-items: center; justify-content: center;
+    }
+    .tdm-done-ic svg { width: 29px; height: 29px; stroke-width: 2.6; }
+    .tdm-done-title { margin: 0; font-size: 25px; font-weight: 800; color: var(--text-main); }
+    .tdm-done-sub { font-size: 16px; color: var(--text-sub); }
+    .tdm-done-records .tdm-card-hd { margin: 16px 0 8px; }
+    .tdm-done-records .tdm-chev svg { fill: none; stroke: currentColor; stroke-width: 2; }
     /* ── 아래에서 올라오는 창 ── */
     .tdm-sheet:not([hidden]) { display: flex; align-items: flex-end; position: fixed; inset: 0; z-index: 970; }
     .tdm-sheet-bg { position: absolute; inset: 0; background: rgba(0, 0, 0, .4); }

@@ -23,6 +23,7 @@ import { geminiText, warmGemini } from '../api/gemini.js';
 import { uploadPhotosToStorage, renderPhotos } from './photos.js';
 import { renderTodayChips } from './todayChips.js';
 import { refreshSiteSummary } from './summary.js';
+import { clearTodayDeviceDraft, readTodayDeviceDraft, writeTodayDeviceDraft } from './drafts.js';
 // main.js의 import 블록을 건드리지 않으려고 여기서 재수출한다 — data-action 등록은
 // today.applyTodayChip으로 잡힌다(main.js에 이미 today 모듈이 import돼 있음).
 export { applyTodayChip } from './todayChips.js';
@@ -75,6 +76,8 @@ state.todayDraftEditIdx = null; // 초안 항목 인라인 편집 중인 인덱�
 // 휴대폰 화면 단계(home → write → review → done) — 아래 '휴대폰 화면' 절 참고. 맨 위에 두는 건
 //   renderThread 가 어디서 먼저 불려도 이 값들이 이미 있게 하려고다.
 let mScreen = 'home';
+let mDeviceDraft = null;
+let mDeviceSnapshot = null;
 let mFrom = 0;        // '분류 확인'에 들어온 때의 todayMsgs 길이 — 그 뒤 메시지만 이 화면 몫이다
 let mSheet = null;    // 아래에서 올라오는 창 { type:'draft', idx, kind } | { type:'saved', k }
 let mUndo = null;     // 방금 뺀 초안 { idx, item, timer } — 4초 동안 되돌릴 수 있다
@@ -802,9 +805,12 @@ async function _sendTodayMsg() {
         }
         return;
     }
+    const mobile = state.todayPending ? null : beginMobileDraftAttempt(input, text);
+    if (mobile) input.readOnly = true;
     input.value = '';
     autoGrow();
-    state.todayMsgs.push({ role: 'user', content: text, t: timeLabel() });
+    const message = { role: 'user', content: text, t: timeLabel() };
+    state.todayMsgs.push(message);
 
     // ① 수정 대기 중이면 이 입력은 교체 내용 (취소어면 취소) — 추출 안 거침
     if (state.todayPending) {
@@ -843,7 +849,23 @@ async function _sendTodayMsg() {
     //   실패해도(null) 흐름은 그대로 간다 — 이건 안전망이지 관문이 아니다.
     //   날짜는 오늘로 둔다: 진짜 날짜는 AI 가 정하는데 아직 안 불렀다. 분류가 끝나면
     //   갈라져 나온 기록이 제 날짜를 갖고, 이 문서는 supersededAt 으로 닫힌다.
-    const inputRecId = await openPendingRecord({ date: getTodayStr(), rawText: text, source: 'today' });
+    const base = mobile?.attempt.date;
+    if (mobile) {
+        state.todayBusyMsg = '원문을 저장하는 중';
+        renderThread();
+    }
+    const inputRecId = await openPendingRecord({ date: base || getTodayStr(), rawText: text, source: 'today', attempt: mobile?.attempt });
+    if (mobile) {
+        input.readOnly = false;
+        state.todayBusyMsg = '';
+        if (auth.currentUser?.uid !== mobile.uid || APT_ID !== mobile.aptId) return;
+        if (!inputRecId) {
+            resumeMobileDraftAttempt(input, mobile, message, inputRecId === false);
+            return;
+        }
+        finishMobileDraft(mobile.snapshot);
+        renderThread();
+    }
     if (inputRecId) state.todayPendingRecIds.push(inputRecId);
 
     const t0 = Date.now();
@@ -854,7 +876,7 @@ async function _sendTodayMsg() {
             //   돌아가므로, 여기서 보는 모양·실패(throw)는 extractDraft 와 똑같다.
             //   근거: 같은 조건 30케이스 26→29(한 덩어리) · 28→29(줄바꿈), 11케이스 11/11 유지,
             //   신고 사례 '뒤집힘→보존'(scripts/measure-batch-interference.mjs ⑦).
-            ex = await extractItems(text);
+            ex = await extractItems(text, base);
             markRecordAi(inputRecId, 'ok');
         } catch (e) {
             // 추출 실패 → 원문 그대로 한 건 (무중단 강등: AI가 죽어도 기록은 남는다. 파괴 동작은 절대 안 함)
@@ -901,7 +923,7 @@ async function _sendTodayMsg() {
         return;
     }
 
-    addDrafts(ex, text, inputRecId);
+    addDrafts(ex, text, inputRecId, base);
 }
 
 // 추출 결과(op:add)를 초안에 쌓는다 — 오늘 적기(_sendTodayMsg)와 카톡 정리(classifyKakaoInbox)가 **같이** 쓴다.
@@ -1935,6 +1957,8 @@ export function renderTodayFeed() {
         + overdue.length + todayChecks.length + (state.todayApprovalCount > 0 ? state.todayApprovalCount : 0);
     const cnt = document.getElementById('todayFeedCount');
     if (cnt) cnt.textContent = count > 0 ? `${count}건` : '';
+    const mobileCount = document.getElementById('tdmFeedCount');
+    if (mobileCount) mobileCount.textContent = cnt?.textContent || '';
     const dot = document.getElementById('todayNoticeDot');
     if (dot) dot.style.display = count > 0 ? '' : 'none';
     renderTodayChips(examplesOff()); // 민원·점검·일지 구독이 늦게 도착해도 칩이 상황을 반영하도록
@@ -2005,6 +2029,7 @@ async function restoreTodayThread() {
 }
 
 export function onTodayTabEnter() {
+    restoreMobileDraft();
     loadHqInbox(renderTodayFeed);
     // AI 함수 예열 — 소장이 글을 다 칠 때쯤엔 컨테이너가 살아 있게. 기다리지 않는다.
     // (Gen2 는 유휴 뒤 첫 호출에서 컨테이너를 새로 띄우느라 수십 초가 든다 — 2026-08-26 신고)
@@ -2034,6 +2059,88 @@ export function onTodayTabEnter() {
 //   분류는 줄 아래 회색 글자로만 보여 준다) · 질문 답 칸(답을 본문 끝에 붙이는 건 새 규칙이라 내용 칸을
 //   고치게 둔다 — 데스크톱과 같다).
 const isPhone = () => window.matchMedia('(max-width: 640px)').matches;
+
+function rememberMobileInput(input) {
+    if (!isPhone() || state.todayPending || input.readOnly || !auth.currentUser?.uid || !APT_ID || state.currentUserRole !== 'manager') return;
+    if (!input.value.trim()) {
+        if (mDeviceDraft) finishMobileDraft(mDeviceSnapshot);
+        return;
+    }
+    mDeviceDraft = {
+        id: mDeviceDraft?.id || aptCol('records').doc().id,
+        text: input.value,
+        voice: document.getElementById('tabToday')?.dataset.mvoice === 'review',
+        attempt: mDeviceDraft?.attempt,
+    };
+    mDeviceSnapshot = writeTodayDeviceDraft(mDeviceDraft) || mDeviceSnapshot;
+}
+
+function restoreMobileDraft() {
+    const input = document.getElementById('todayInput');
+    if (!isPhone() || !input || input.value || mDeviceDraft || state.todayBusy || state.todayPending || state.todayDrafts.length) return;
+    const saved = readTodayDeviceDraft();
+    if (typeof saved?.data.text !== 'string' || !saved.data.text.trim()) return;
+    const a = saved.data.attempt;
+    const id = typeof saved.data.id === 'string' && /^[a-zA-Z0-9_-]+$/.test(saved.data.id) ? saved.data.id : undefined;
+    const attempt = id && a?.id === id && /^\d{4}-\d{2}-\d{2}$/.test(a.date) && typeof a.text === 'string' ? a : undefined;
+    mDeviceDraft = { id, text: saved.data.text, voice: saved.data.voice === true, attempt };
+    mDeviceSnapshot = saved;
+    input.value = mDeviceDraft.text;
+    renderMobileVoice(mDeviceDraft.voice ? 'review' : '');
+    autoGrow();
+    const hint = document.getElementById('tdmDraftStatus');
+    if (hint) { hint.textContent = '이 기기에 임시저장됨'; hint.style.display = ''; }
+}
+
+function beginMobileDraftAttempt(input, text) {
+    const uid = auth.currentUser?.uid;
+    if ((!isPhone() && !mDeviceDraft?.attempt) || !uid || !APT_ID || state.currentUserRole !== 'manager') return null;
+    const previous = mDeviceDraft?.attempt;
+    const attempt = previous || { id: mDeviceDraft?.id || aptCol('records').doc().id, date: getTodayStr(), text };
+    mDeviceDraft = { id: attempt.id, text: input.value, voice: document.getElementById('tabToday')?.dataset.mvoice === 'review', attempt };
+    const snapshot = writeTodayDeviceDraft(mDeviceDraft);
+    if (!snapshot && !previous) {
+        mDeviceDraft = null;
+        mDeviceSnapshot = null;
+        return null;  // 브라우저 기기 저장소가 막혀도 기존 원문 저장은 가능하다.
+    }
+    mDeviceSnapshot = snapshot || mDeviceSnapshot;
+    return { draft: mDeviceDraft, attempt: { ...attempt, retry: !!previous }, snapshot: mDeviceSnapshot, uid, aptId: APT_ID };
+}
+
+function finishMobileDraft(snapshot) {
+    mDeviceDraft = null;
+    mDeviceSnapshot = null;
+    if (snapshot) clearTodayDeviceDraft(snapshot);
+}
+
+function resumeMobileDraftAttempt(input, submission, message, alreadyStored) {
+    state.todayBusy = false;
+    state.todayMsgs = state.todayMsgs.filter(item => item !== message);
+    const { draft, attempt, snapshot } = submission;
+    if (alreadyStored && draft.text.trim() === attempt.text) {
+        finishMobileDraft(snapshot);
+        setMScreen('home');
+        renderThread();
+        uiToast('이미 서버에 남은 글이에요. 오늘 적기의 기록을 확인해 주세요.', 'info', 5000);
+        return;
+    }
+    input.value = draft.text;
+    renderMobileVoice(draft.voice ? 'review' : '');
+    autoGrow();
+    setMScreen('write');
+    renderThread();
+    if (!alreadyStored) {
+        uiToast('원문 저장을 확인하지 못했어요. 글은 남아 있으니 다시 눌러 주세요.', 'info', 5000);
+        return;
+    }
+    uiConfirm({ ok: '새 기록으로 정리', msg: '앞서 보낸 글이 이미 서버에 남아 있어요. 이어 쓴 글을 새 기록으로 정리할까요?' }, () => {
+        if (mDeviceDraft?.attempt !== draft.attempt || input.value !== draft.text) return;
+        mDeviceDraft.id = undefined;
+        mDeviceDraft.attempt = undefined;
+        sendTodayMsg();
+    });
+}
 // 일지·민원 줄 앞 아이콘 상자는 뺐다(2026-10-02) — 구분은 묶음 제목('일지 2')·회색 줄 첫 낱말이 말한다
 const tdmChev = html.raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>');
 
@@ -2062,7 +2169,8 @@ function renderMobile() {
             const c = saved.counts || {};
             const n = (c.log || 0) + (c.comp || 0);
             mDone = { title: n ? `${n}건 저장했어요` : '저장했어요',
-                      sub: [c.log && `일지 ${c.log}건`, c.comp && `민원 ${c.comp}건`, c.photo && `사진 ${c.photo}장`].filter(Boolean).join(', ') };
+                      sub: [c.log && `일지 ${c.log}건`, c.comp && `민원 ${c.comp}건`, c.photo && `사진 ${c.photo}장`].filter(Boolean).join(' · '),
+                      keys: saved.keys };
             mScreen = 'done';
         }
     }
@@ -2073,18 +2181,18 @@ function renderMobile() {
     // ── 홈 ──
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     set('tdmSite', (document.getElementById('sbLogoSub')?.textContent || '').trim());
-    set('tdmDate', dayTitle());
+    const day = dayTitle();
+    pane.querySelectorAll('[data-tdm-date]').forEach(el => { el.textContent = day; });
     const typed = (document.getElementById('todayInput')?.value || '').trim();
-    const pill = document.getElementById('tdmPillText');
-    // 적다 말고 닫았으면 그 글을 보여 준다 — 사라진 줄 알고 다시 치지 않게
-    if (pill) { pill.textContent = typed || '눌러서 적기'; pill.classList.toggle('has', !!typed); }
+    const resume = document.getElementById('tdmResume');
+    if (resume) { resume.textContent = typed; resume.hidden = !typed; }
     const recs = state.todayRecent.filter(a => !a.deleted);
+    set('tdmStartTitle', recs.length || typed ? '오늘 한 일 적기' : '아직 오늘 기록이 없어요');
+    set('tdmPillTextLabel', typed && mDeviceSnapshot ? '이어서 쓰기' : '글로 적기');
     set('tdmSavedCount', recs.length ? String(recs.length) : '');
     const list = document.getElementById('tdmSavedList');
     if (list) list.innerHTML = recs.length
-        ? html`${recs.map(a => html`<button type="button" class="tdm-row" data-action="openSavedSheet" data-k="${a.k}">
-            <span class="tdm-row-txt"><span class="tdm-row-t">${a.line}</span><span class="tdm-row-m">${savedMeta(a)}</span></span>
-            <span class="tdm-chev">${tdmChev}</span></button>`)}`
+        ? mobileSavedRows(recs)
         : html`<div class="tdm-empty">아직 적은 기록이 없어요</div>`;
 
     // ── 적기 — 수정 대기면 무엇을 고치는지 위에 붙인다 ──
@@ -2094,10 +2202,20 @@ function renderMobile() {
             <div class="tdm-pend-l">${state.todayPending.line}</div>
             <div class="tdm-pend-h">아래 칸을 고친 뒤 [다 적었어요]를 누르면 바뀌어요.</div>
             <button type="button" class="tdm-link" data-action="cancelTodayPending">고치지 않기</button></div>`
-        : html`한꺼번에 적으면 일지·민원으로 나눠 드려요`;
+        : html`<span class="tdm-typing-label">한꺼번에 적으면 업무일지와 민원으로 나뉘어요.</span><span class="tdm-transcript-label">받아쓴 내용 중 틀린 곳을 고쳐 주세요.</span>`;
 
     if (mScreen === 'review') renderMReview(body);
-    if (mScreen === 'done') { set('tdmDoneTitle', mDone ? mDone.title : ''); set('tdmDoneSub', mDone ? mDone.sub : ''); }
+    if (mScreen === 'done') {
+        set('tdmDoneTitle', mDone?.title || '');
+        set('tdmDoneSub', mDone?.sub || '');
+        const records = (mDone?.keys || []).map(findAnchor).filter(a => a && !a.deleted);
+        const doneRecords = document.getElementById('tdmDoneRecords');
+        const doneList = document.getElementById('tdmDoneList');
+        if (doneRecords && doneList) {
+            doneRecords.hidden = !records.length;
+            doneList.innerHTML = mobileSavedRows(records);
+        }
+    }
     syncBackKey();
 }
 
@@ -2132,6 +2250,12 @@ function savedMeta(a) {
         a.kind === '민원' ? (a.status === '완료' ? '완료' : '접수') : '', a.at].filter(Boolean).join(' · ');
 }
 
+function mobileSavedRows(records) {
+    return html`${records.map(a => html`<button type="button" class="tdm-row" data-action="openSavedSheet" data-k="${a.k}">
+        <span class="tdm-row-txt"><span class="tdm-row-t">${a.line}</span><span class="tdm-row-m">${savedMeta(a)}</span></span>
+        <span class="tdm-chev">${tdmChev}</span></button>`)}`;
+}
+
 function renderMReview(body) {
     const drafts = state.todayDrafts;
     const busy = state.todayBusy;
@@ -2141,7 +2265,7 @@ function renderMReview(body) {
     if (busy && !drafts.length) {
         const photo = /사진/.test(state.todayBusyMsg || '');
         parts.push(html`<div class="tdm-card tdm-wait" role="status">
-            <div class="tdm-big">${photo ? '사진을 올리고 있어요' : '정리하고 있어요'}</div>
+            <div class="tdm-big">${state.todayBusyMsg === '원문을 저장하는 중' ? '원문을 저장하고 있어요' : photo ? '사진을 올리고 있어요' : '정리하고 있어요'}</div>
             <div class="tdm-sub">잠시만 기다려 주세요</div>
             <span class="tdm-skel"></span><span class="tdm-skel" style="width:80%"></span><span class="tdm-skel" style="width:60%"></span></div>`);
     }
@@ -2155,14 +2279,13 @@ function renderMReview(body) {
     }
     if (drafts.length) {
         const n = drafts.length;
-        parts.push(html`<div class="tdm-card">
-            <div class="tdm-big">${n > 1 ? `${n}건으로 나눴어요` : '이렇게 정리했어요'}</div>
-            <div class="tdm-sub">틀린 곳만 눌러서 고쳐 주세요</div>
+        parts.push(html`<div class="tdm-review-intro">
+            <div class="tdm-sub">${n}건으로 나눴어요. 항목을 눌러 내용을 고칠 수 있어요.</div>
             ${state.todayDraftRaw ? html`<details class="tdm-src" ${srcOpen ? html.raw('open') : ''}><summary>내가 적은 말</summary><div>${state.todayDraftRaw}</div></details>` : ''}</div>`);
         for (const kind of ['일지', '민원']) {
             const rows = drafts.map((d, i) => [d, i]).filter(([d]) => d.kind === kind);
             if (!rows.length) continue;
-            parts.push(html`<div class="tdm-card"><div class="tdm-card-hd">${kind} <span class="tdm-n${kind === '민원' ? ' c' : ''}">${rows.length}</span></div>
+            parts.push(html`<div class="tdm-card tdm-review-card"><div class="tdm-card-hd">${kind === '일지' ? '업무일지' : kind} <span class="tdm-n${kind === '민원' ? ' c' : ''}">${rows.length}건</span></div>
                 ${rows.map(([d, i]) => {
                     // 오늘이 아닌 날짜는 진하게 앞에 — '어제'로 잘못 알아들은 것을 여기서 잡는다(dateLabel 주석)
                     const past = diffFromToday(d.date) !== 0;
@@ -2192,18 +2315,23 @@ function renderMReview(body) {
     if (!foot) return;
     const undo = mUndo ? html`<div class="tdm-undo" role="status"><span>1건을 뺐어요</span><button type="button" data-action="undoDraftRemove">되돌리기</button></div>` : '';
     foot.innerHTML = drafts.length
-        ? html`${undo}<button type="button" class="tdm-btn" data-action="saveTodayDraft" ${busy ? html.raw('disabled') : ''}>${busy ? '저장하는 중…' : `${drafts.length}건 저장하기`}</button>`
+        ? html`${undo}${drafts.length ? html`<button type="button" class="tdm-btn sub" data-action="todayReviewBack" ${busy ? html.raw('disabled') : ''}>글 고치기</button>` : ''}
+        <button type="button" class="tdm-btn" data-action="saveTodayDraft" ${busy ? html.raw('disabled') : ''}>${busy ? '저장하는 중…' : `${drafts.length}건 저장하기`}</button>`
         : busy ? '' : html`<button type="button" class="tdm-btn" data-action="todayDoneOk">확인</button>`;
 }
 
 // ── 화면 옮기기 ──
 export function openTodayWrite() {
+    restoreMobileDraft();
+    if (!micRec && !micBusy) renderMobileVoice(mDeviceDraft?.voice ? 'review' : '');
     setMScreen('write');
     // 누른 그 손길 안에서 포커스해야 휴대폰 자판이 올라온다(사파리는 비동기 포커스를 무시한다)
     const t = document.getElementById('todayInput');
     if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
 }
 export function openTodayVoice() {
+    restoreMobileDraft();
+    if (!micRec && !micBusy) renderMobileVoice(mDeviceDraft?.voice ? 'review' : '');
     setMScreen('write');
     if (!micRec && !micBusy) toggleTodayMic();   // 누른 손길 안에서 — 마이크 허락·소리 재기가 이걸 요구한다
 }
@@ -2342,6 +2470,7 @@ function autoGrow() {
 const _todayInput = document.getElementById('todayInput');
 if (_todayInput) {
     _todayInput.addEventListener('input', autoGrow);
+    _todayInput.addEventListener('input', () => rememberMobileInput(_todayInput));
     // 첫 글자를 친 순간이 '기록 시작'. 저장 완료까지의 실시간을 잰다(AI 대기 포함 — 그게 실제 체감이다)
     _todayInput.addEventListener('input', () => entryStart('today'));
     // 휴대폰 홈 카드는 입력칸의 글을 보여 준다 — 닫은 뒤에 받아쓰기가 끝나 글이 붙는 경우도 여기서 따라온다
@@ -2371,7 +2500,17 @@ let micBusy = false;        // 받아 적는 중
 let micSendAfter = false;   // 듣는 중에 '적기'를 눌렀다 — 받아 적은 뒤 보낸다
 const micOk = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
 
+function renderMobileVoice(mode) {
+    const pane = document.getElementById('tabToday');
+    if (pane) pane.dataset.mvoice = mode;
+    if (mode === 'on') {
+        const time = document.getElementById('tdmRecordingTime');
+        if (time) time.textContent = '00:00';
+    }
+}
+
 function micUi(mode) {   // 'off' | 'on' | 'busy' — 버튼 문구는 CSS 가 바꾼다(.on · .busy)
+    renderMobileVoice(mode === 'off' ? '' : mode);
     const b = document.getElementById('todayMicBtn');
     const t = document.getElementById('todayInput');
     if (b) { b.classList.toggle('on', mode === 'on'); b.classList.toggle('busy', mode === 'busy'); b.setAttribute('aria-pressed', String(mode === 'on')); }
@@ -2398,14 +2537,26 @@ function meterStart(ctx, stream) {
         if (ctx.state === 'suspended') ctx.resume().catch(() => {});
         const bins = new Uint8Array(an.frequencyBinCount);
         const bars = document.querySelectorAll('#todayMicBtn .tdy6-mic-bars i');
+        const mobileBars = document.querySelectorAll('.tdm-voice-meter i');
+        const time = document.getElementById('tdmRecordingTime');
         const input = document.getElementById('todayInput');
         const t0 = Date.now();
         let shown = -1;
         const frame = () => {
             an.getByteFrequencyData(bins);
-            bars.forEach((b, i) => { b.style.transform = `scaleY(${Math.max(0.15, Math.min(1, (bins[METER_BINS[i]] - METER_FLOOR) / METER_SPAN))})`; });
+            bars.forEach((b, i) => {
+                const scale = Math.max(0.15, Math.min(1, (bins[METER_BINS[i]] - METER_FLOOR) / METER_SPAN));
+                b.style.transform = `scaleY(${scale})`;
+                mobileBars[i]?.style.setProperty('--voice-level', scale);
+            });
             const s = Math.floor((Date.now() - t0) / 1000);
-            if (s !== shown && input) { shown = s; input.placeholder = `● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} 듣고 있어요`; }
+            if (s !== shown) {
+                shown = s;
+                const minutes = String(Math.floor(s / 60));
+                const seconds = String(s % 60).padStart(2, '0');
+                if (input) input.placeholder = `● ${minutes}:${seconds} 듣고 있어요`;
+                if (time) time.textContent = `${minutes.padStart(2, '0')}:${seconds}`;
+            }
             micMeter.raf = requestAnimationFrame(frame);
         };
         micMeter = { ctx, raf: requestAnimationFrame(frame) };
@@ -2495,6 +2646,7 @@ async function transcribe(blob, ms) {
     if (!input) return;
     const base = input.value.trimEnd();
     input.value = base ? base + ' ' + text : text;
+    renderMobileVoice('review');
     input.dispatchEvent(new Event('input'));   // 높이 맞춤(autoGrow) + '기록 시작' 계측
     if (micSendAfter) { micSendAfter = false; sendTodayMsg(); }
 }

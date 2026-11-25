@@ -1,5 +1,63 @@
 import { state } from '../store.js';
+import { auth, APT_ID } from '../api/firebase.js';
 import { uiAlert, uiConfirm } from '../utils/dom.js';
+
+
+const todayDraftPrefix = 'danji-draft:v2:';
+const todayDraftMaxAge = 24 * 60 * 60 * 1000;
+
+function todayDeviceDraftKey() {
+    const uid = auth.currentUser?.uid;
+    return uid && APT_ID && state.currentUserRole === 'manager'
+        ? todayDraftPrefix + encodeURIComponent(uid) + ':' + encodeURIComponent(APT_ID) + ':today'
+        : '';
+}
+
+function readTodayDraftByKey(key) {
+    try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        const item = JSON.parse(raw);
+        const age = Date.now() - item?.savedAt;
+        if (Number.isFinite(age) && age >= 0 && age < todayDraftMaxAge && typeof item.data?.text === 'string') {
+            return { ...item, key, raw };
+        }
+        localStorage.removeItem(key);
+    } catch { /* 기기 저장소 제한 또는 손상된 초안 */ }
+    return null;
+}
+
+export function readTodayDeviceDraft() {
+    const key = todayDeviceDraftKey();
+    return key ? readTodayDraftByKey(key) : null;
+}
+
+export function writeTodayDeviceDraft(draft) {
+    const key = todayDeviceDraftKey();
+    if (!key) return null;
+    const hint = document.getElementById('tdmDraftStatus');
+    if (hint) hint.style.display = '';
+    try {
+        const raw = JSON.stringify({ savedAt: Date.now(), data: draft });
+        localStorage.setItem(key, raw);
+        if (hint) hint.textContent = '이 기기에 임시저장됨';
+        return { key, raw };
+    } catch {
+        if (hint) hint.textContent = '이 기기에 저장하지 못했어요';
+        return null;
+    }
+}
+
+export function clearTodayDeviceDraft(snapshot) {
+    const key = todayDeviceDraftKey();
+    if (!key) return;
+    try {
+        if (snapshot && (snapshot.key !== key || localStorage.getItem(key) !== snapshot.raw)) return;
+        localStorage.removeItem(key);
+        const hint = document.getElementById('tdmDraftStatus');
+        if (hint) hint.style.display = 'none';
+    } catch { /* 이미 끝난 서버 저장에는 영향이 없다 */ }
+}
 
 // 13a·c 탭줄의 자동 저장 표시 갱신 — 저장 주기가 60초라 '방금'이 항상 참
 function markAutosaved(hintId) {
@@ -90,6 +148,11 @@ function restoreFromLocalStorage() {
 function purgeExpiredDrafts() {
     const keys = ['sample_meet_draft', 'sample_doc_draft', 'sample_log_draft'];
     const now = Date.now();
+    try {
+        for (const key of Object.keys(localStorage)) {
+            if (key.startsWith(todayDraftPrefix) && key.endsWith(':today')) readTodayDraftByKey(key);
+        }
+    } catch { /* 기기 저장소 제한 */ }
     keys.forEach((key) => {
         const raw = localStorage.getItem(key);
         if (!raw) return;
@@ -108,6 +171,7 @@ function purgeExpiredDrafts() {
 
 // 로그아웃 시 모든 초안 삭제 (다른 사용자/공용 PC 보호)
 function clearAllDrafts() {
+    clearTodayDeviceDraft();
     localStorage.removeItem('sample_meet_draft');
     localStorage.removeItem('sample_doc_draft');
     localStorage.removeItem('sample_log_draft');
