@@ -56,7 +56,7 @@ function makeDb(failOn = null) {   // failOn: 이 정규식에 맞는 경로에 
     });
     return {
         docs, collection: col,
-        async runTransaction(fn) { return fn({ async get(r) { return r.get(); }, set(r, d, o) { r.set(d, o); } }); },
+        async runTransaction(fn) { return fn({ async get(r) { return r.get(); }, set(r, d, o) { r.set(d, o); }, update(r, d) { r.update(d); } }); },
     };
 }
 

@@ -10,18 +10,14 @@
 //   오늘 적기와 같은 분류기·확인 화면으로 정리된다(openPendingRecord · today.js classifyKakaoInbox).
 //   콜백(아래)으로 5초 제한은 풀렸지만, 서버에서 분류하지 않는 건 시간이 아니라 **프롬프트를 하나로 두려고**다.
 //
-// ★ 신원 확인이 이 기능의 전부다.
-//   카카오는 요청에 서명을 하지 않는다. 즉 이 주소는 누구나 POST 할 수 있다.
-//   그래서 **미리 연결된 botUserKey 만** 글을 쓸 수 있게 한다. 연결은 앱에서 코드를 받아
-//   카톡에 그 6자리를 보내는 방식이다(초대코드 §4.16 과 같은 결).
-//   한계: botUserKey 를 알아낸 사람은 그 현장에 글을 쓸 수 있다. 카카오가 주는 불투명한 긴
-//   문자열이라 추측은 비현실적이지만, 서명 검증이 아니라는 점은 분명히 안다.
-//   서명이 필요해지면 카카오 채널 관리자에서 IP 허용목록을 쓰거나, 발화에 매번 코드를 요구할 것.
+// ★ 스킬 헤더로 호출을 인증하고 미리 연결한 botUserKey로 사용자의 현장을 찾는다.
+//   연결은 앱에서 받은 6자리 코드를 카톡에 보내는 방식이다(초대코드 §4.16 과 같은 결).
 //
 // 저장 스키마는 앱과 동일하다 — 글은 records(오늘 적기의 원본 즉시 저장과 같은 모양),
 //   사진은 workLogs 의 그 날짜 문서 `workPhotos`(날짜당 1문서 유지). 새 컬렉션을 만들지 않는다.
 
 const { onRequest } = require("firebase-functions/https");
+const { defineSecret, defineString } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
@@ -36,22 +32,33 @@ const LINK_CODE_TTL_MS = 10 * 60 * 1000;
 // ★botUserKey 로 세는 이유: 공격은 '공격자의 botUserKey 를 피해자 현장에 잇는' 것이라 공격자
 //   키 하나에 시도가 몰린다. 성공은 세지 않아 정상 사용자는 영향이 없다.
 // ponytail: kakaoUsage(하루 상한)와 같은 패턴 — botUserKey+기간 카운터 문서 하나.
-//   ★천장: botUserKey 를 바꿔 가며 치면 우회된다(직접 POST 라 값은 공격자 통제). 그때의 실질
-//   방어는 10분 TTL·1회용·crypto 난수다. 서명 검증이 필요해지면 아래 KAKAO_SKILL_SECRET 을 쓸 것.
+//   짧은 코드는 인증 헤더, 10분 TTL, 1회용과 함께 지킨다.
 const LINK_FAIL_PER_HOUR = 5;
 
-// 카카오 요청 인증 (선택적 비밀 헤더) — ★기본은 완전히 무력하다(동작 변화 0).
-//   카카오는 요청에 서명을 안 해 이 주소는 누구나 POST 할 수 있다(위 §신원확인 주석).
-//   오픈빌더 '스킬 설정'에서 고정 헤더를 실을 수 있으면, 그 값을 KAKAO_SKILL_SECRET 환경변수로
-//   넣는 순간부터 그 헤더가 맞지 않는 요청을 막는다. 값이 비어 있으면(기본) 지금처럼 전부 통과한다.
-//   ★이렇게 두는 이유(callbackUrl 과 같은 결): 코드만 올려도 아무것도 안 깨지고, 되돌리기는
-//   환경변수를 비우는 것으로 끝난다. ★켜기 전에 **오픈빌더가 실제로 고정 헤더를 보낼 수 있는지**를
-//   콘솔에서 확인할 것 — 못 보내면 설정하는 순간 전부 401 이 되어 카톡 기록이 통째로 막힌다.
-const KAKAO_SKILL_SECRET = process.env.KAKAO_SKILL_SECRET || "";
-function skillSecretOk(req) {
-  const got = String(req.headers["x-kakao-skill-secret"] || "");
-  if (!got || got.length !== KAKAO_SKILL_SECRET.length) return false;   // 길이 자체는 비밀이 아니다
-  try { return timingSafeEqual(Buffer.from(got), Buffer.from(KAKAO_SKILL_SECRET)); } catch { return false; }
+// 배포 전 오픈빌더 스킬 헤더와 Secret Manager 값을 맞추고 확인한 콜백 출처를 등록한다.
+const kakaoSkillSecret = defineSecret("KAKAO_SKILL_SECRET");
+const kakaoCallbackOrigin = defineString("KAKAO_CALLBACK_ORIGIN", {
+  description: "운영 카카오 스킬이 발급하는 콜백의 HTTPS 출처. 경로와 토큰 제외.",
+});
+
+function skillSecretOk(req, secret) {
+  const header = req.headers["x-kakao-skill-secret"];
+  if (typeof header !== "string" || !header) return false;
+  const got = Buffer.from(header), expected = Buffer.from(secret);
+  return got.length === expected.length && timingSafeEqual(got, expected);
+}
+
+function allowedCallbackUrl(value) {
+  try {
+    const allowed = new URL(kakaoCallbackOrigin.value());
+    const url = new URL(value);
+    if (allowed.protocol !== "https:" || allowed.port || allowed.username || allowed.password ||
+        allowed.pathname !== "/" || allowed.search || allowed.hash) return null;
+    if (url.protocol !== "https:" || url.origin !== allowed.origin || url.username || url.password || url.hash) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
 }
 const SCHEMA = "v0.3";          // ★public/js/api/records.js 의 SCHEMA 와 같은 값이어야 한다
 const MAX_UTTERANCE = 500;      // 한 줄 기록용. 넘으면 잘라 저장하고 알린다
@@ -161,13 +168,17 @@ const CALLBACK_CAP_MS = 5000;   // 콜백 POST 자체의 천장(2회 시도 = �
 //   ★옵션 객체와 `onRequest(` 사이에 주석을 끼우지 말 것 — 검사 정규식이
 //     `onRequest\(\s*\{` 로 잡아서 값을 못 찾고 "검사가 낡았다"로 빨개진다(실제로 걸렸다).
 exports.kakaoSkill = onRequest(
-  { invoker: "public", timeoutSeconds: 60, memory: "512MiB" },
+  { invoker: "public", timeoutSeconds: 60, memory: "512MiB", secrets: [kakaoSkillSecret] },
   async (req, res) => {
     // 카카오는 항상 POST 한다. 그 밖의 메서드는 조용히 물린다(주소 탐색에 정보를 주지 않는다).
     if (req.method !== "POST") return res.status(405).json(reply("잘못된 요청입니다."));
 
-    // 선택적 비밀 헤더 — KAKAO_SKILL_SECRET 이 설정돼 있을 때만 검사한다(기본은 통과, 위 주석).
-    if (KAKAO_SKILL_SECRET && !skillSecretOk(req)) {
+    const secret = kakaoSkillSecret.value();
+    if (!secret) {
+      logger.error("kakao_skill_secret_missing");
+      return res.status(503).json({ error: "unavailable" });
+    }
+    if (!skillSecretOk(req, secret)) {
       logger.warn("kakao_skill_unauthorized");
       return res.status(401).json({ error: "unauthorized" });
     }
@@ -175,7 +186,12 @@ exports.kakaoSkill = onRequest(
     const body = req.body || {};
     const utterance = String(body.userRequest?.utterance ?? "").trim();
     const botUserKey = String(body.userRequest?.user?.id ?? "").trim();
-    const callbackUrl = String(body.userRequest?.callbackUrl ?? "").trim();
+    const rawCallbackUrl = String(body.userRequest?.callbackUrl ?? "").trim();
+    const callbackUrl = rawCallbackUrl ? allowedCallbackUrl(rawCallbackUrl) : null;
+    if (rawCallbackUrl && !callbackUrl) {
+      logger.warn("kakao_callback_rejected");
+      return res.status(400).json({ error: "invalid_callback" });
+    }
 
     if (!botUserKey) return res.json(reply("사용자를 확인하지 못했어요."));
 
@@ -282,12 +298,13 @@ async function postCallback(url, text, doFetch = fetch, log = logger) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(reply(text)),
+        redirect: "error",
         signal: AbortSignal.timeout(CALLBACK_CAP_MS),
       });
       if (r && r.ok) return true;
       log.error("kakao_callback_failed", { attempt, status: r && r.status });
     } catch (e) {
-      log.error("kakao_callback_failed", { attempt, err: String(e) });
+      log.error("kakao_callback_failed", { attempt, err: e?.name || "Error" });
     }
   }
   return false;
@@ -296,8 +313,7 @@ async function postCallback(url, text, doFetch = fetch, log = logger) {
 // 연결코드 검증 → botUserKey ↔ 현장 매핑 생성
 async function linkAccount(db, code, botUserKey) {
   // ── 무차별 대입 상한 (같은 botUserKey · 시간당 실패 5회) ──
-  //   카카오는 서명을 안 해 이 주소는 누구나 POST 할 수 있다. 상한이 없으면 1백만 코드 공간을
-  //   훑어 소장이 코드를 받은 10분 사이에 공격자 키를 그 현장에 이을 수 있다.
+  //   스킬을 거쳐 들어온 카톡 사용자에게도 짧은 코드의 실패 상한을 적용한다.
   //   장애로 연결을 막지 않는다(fail-open, §4.11) — 카운터가 죽어도 정상 연결은 되게 한다.
   const hour = new Date().toISOString().slice(0, 13).replace(/[-T:]/g, "");   // yyyymmddhh
   const failRef = db.collection("kakaoLinkFails").doc(`${botUserKey}__${hour}`);
@@ -352,15 +368,25 @@ async function linkAccount(db, code, botUserKey) {
 //     네 화면의 스키마를 다 바꿔야 한다.
 async function appendWorkPhotos(db, aptId, date, urls) {
   const col = db.collection("apartments").doc(aptId).collection("workLogs");
-  const snap = await col.where("date", "==", date).limit(1).get();
-  if (snap.empty) {
-    // 그날 첫 입력이 사진이면 본문 없는 문서를 연다 — 앱 flushTodayPhotos 와 같은 모양
-    await col.add({ date, content: "", workPhotos: urls, tags: [], timestamp: FieldValue.serverTimestamp() });
-    return;
-  }
-  const doc = snap.docs[0];
-  const cur = Array.isArray(doc.data().workPhotos) ? doc.data().workPhotos : [];
-  await doc.ref.update({ workPhotos: [...cur, ...urls] });
+  // 웹 writeWorkLogDay와 같은 문서 선택 규칙. 기존 ID는 보존하고 첫 저장은 날짜 ID에 모인다.
+  const daily = col.doc(date);
+  const old = (await col.where("date", "==", date).limit(1).get()).docs[0]?.ref;
+  await db.runTransaction(async (tx) => {
+    let ref = old || daily;
+    let snap = await tx.get(ref);
+    if (!snap.exists && ref.id !== daily.id) {
+      ref = daily;
+      snap = await tx.get(ref);
+    }
+    if (!snap.exists) {
+      tx.set(ref, { date, content: "", workPhotos: urls, tags: [], timestamp: FieldValue.serverTimestamp() });
+      return;
+    }
+    const before = snap.data();
+    if (before.date !== date) throw new Error("work log date mismatch");
+    const photos = before.workPhotos || before.photos;
+    tx.update(ref, { workPhotos: [...(Array.isArray(photos) ? photos : []), ...urls] });
+  });
 }
 
 // ══════════════════════════════════════════════════════════════════════

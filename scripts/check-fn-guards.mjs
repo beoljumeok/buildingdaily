@@ -24,6 +24,7 @@ process.env.DATA_GO_KEY = 'test-datago';
 // ── 가짜 Firebase ────────────────────────────────────────────────────────
 let aptData = {};
 const writes = [];   // [path, data]
+let firestoreCalls = 0;
 function docRef(p) {
     return { path: p,
         get: async () => (p === 'apartments/apt1'
@@ -37,10 +38,10 @@ const fakeDb = {
     collection: (c) => ({ doc: (id) => docRef(`${c}/${id}`) }),
     runTransaction: async (fn) => fn({ get: async () => ({ exists: false }), set: (ref, data) => { writes.push([ref.path, data]); } }),
 };
-const fs = () => fakeDb;
+const fs = () => { firestoreCalls++; return fakeDb; };
 fs.FieldValue = { serverTimestamp: () => 'TS' };
 Object.defineProperty(admin, 'firestore', { value: fs, configurable: true });
-let claims = { aptId: 'apt1' };   // ⑥ 에서 본사·권한 없음으로 바꿔 본다
+let claims = { role: 'staff', aptId: 'apt1' };
 Object.defineProperty(admin, 'auth', { value: () => ({ verifyIdToken: async () => claims }), configurable: true });
 
 const { geminiText } = req('./gemini.js');
@@ -113,6 +114,26 @@ async function main() {
         assert.equal(r.body.text, '좋음');
         assert.ok(fetched.includes('gemini-3.5-flash'), `503 인데 상위 모델로 안 갔다: ${fetched.join(', ')}`);
     }));
+
+    await t('승강기 쓰기는 자기 현장 소장만 허용하고 거부는 DB 접근 전에 끝난다', async () => {
+        const before = firestoreCalls;
+        const savedClaims = claims;
+        try {
+            for (const account of [
+                { role: 'officer', aptId: 'apt1' },
+                { role: 'viewer', aptId: 'apt1' },
+                { role: 'staff', aptId: 'apt1', mustChangePw: true },
+                { role: 'hq', orgId: 'company' },
+                { role: 'staff' },
+            ]) {
+                claims = account;
+                assert.equal((await call(syncElevatorCheckups)).code, 403);
+            }
+            assert.equal(firestoreCalls, before);
+        } finally {
+            claims = savedClaims;
+        }
+    });
 
     // ② 번호 형식 오류는 실패로 센다
     await t('② 틀린 번호 → partial · 동기화 시각 안 찍음 · 맞는 번호는 그대로 갱신', silence(async () => {

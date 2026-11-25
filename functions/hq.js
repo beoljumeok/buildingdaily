@@ -4,15 +4,11 @@
  * 설계 원칙 (건드리기 전에 반드시 읽을 것):
  *
  * 1) 본사 계정에는 aptId claim을 주지 않는다.
- *    → 보안규칙(token.aptId == aptId)이 본사에게 아무것도 열지 않는다.
- *    → 본사는 Firestore SDK를 단 한 번도 호출하지 않고, 오직 이 함수만 부른다.
- *    → 이 함수가 죽거나 버그가 나도 최악은 "화면이 빔"이지 데이터 유출이 아니다.
- *    → 그래서 firestore.rules / storage.rules 를 한 글자도 안 바꾼다.
+ *    본사 화면은 이 API를 경유해 현장 데이터를 읽는다. 서버의 Admin SDK는
+ *    Firestore 규칙을 우회하므로 API에서 계정 역할과 현장 소속을 확인한다.
  *
- * 2) 소속의 진실원본은 orgs/{orgId}/buildings/{aptId} "문서 존재" 하나뿐이다.
- *    apartments/{aptId} 문서에 orgId 필드를 두지 않는다 — 소장(staff)이 자기 건물
- *    문서에 쓰기 권한이 있어서, 필드 방식이면 orgId를 임의로 써넣어 남의 본사에
- *    편입되는 공격이 성립한다. orgs/ 는 규칙에 match 블록이 없어 클라이언트 default-deny.
+ * 2) 소속의 원본은 orgs/{orgId}/buildings/{aptId} 연결 문서다.
+ *    이 경로는 서버에서만 접근하며 집계, 수신함, 현장 메타데이터와 분리한다.
  *
  * 3) 읽기 전용. 쓰기 경로를 여기에 추가하지 말 것.
  *
@@ -32,6 +28,8 @@ const logger = require("firebase-functions/logger");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldPath } = require("firebase-admin/firestore");
 const { getStorage } = require("firebase-admin/storage");
+const { isDocumentId, verifyRequestUser, isOrgAccount, isReadOnlyDeveloper, orgSites, authorizedHqSite } = require("./appAccess");
+const { approvalWaitDays, readApprovalTotals } = require("./approvalTotals");
 
 const ALLOWED_ORIGINS = new Set([
   "https://buildingdaily-app.web.app",
@@ -44,7 +42,6 @@ const ALLOWED_ORIGINS = new Set([
 
 // 사용자 화면에 그대로 뜨는 문구만. 상세는 logger로만 남긴다.
 const AUTH_MSG = "로그인이 만료되었습니다. 다시 로그인해 주세요.";
-const ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 const MAX_LOGS = 60;      // 현장당 최근 일지 문서 수 (날짜당 1문서라 약 2개월치)
 const MAX_COMPLAINTS = 80;
 const MAX_APPROVALS = 50;
@@ -114,7 +111,51 @@ function approvalDto(d) {
   };
 }
 
+// 현장 상세 조회에서 컬렉션·정렬·필드·응답을 함께 정의한다.
+const SITE_RECORDS = {
+  logs: {
+    collection: "workLogs", order: "date", direction: "desc", limit: MAX_LOGS,
+    fields: ["date", "content", "workPhotos", "inspection"],
+    dto: d => ({
+      id: d.id, date: text(d.get("date")), content: text(d.get("content")), photoCount: list(d.get("workPhotos")).length,
+      inspection: list(d.get("inspection")).map(i => ({ facility: text(i?.facility), status: text(i?.status), note: text(i?.note) })),
+    }),
+  },
+  complaints: {
+    // 날짜 없는 옛 민원도 누락하지 않도록 문서 ID로 읽는다. 화면에서 날짜순으로 정렬한다.
+    collection: "complaints", order: FieldPath.documentId(), direction: "asc", limit: MAX_COMPLAINTS,
+    fields: ["date", "title", "content", "status", "memo", "photos"],
+    dto: d => ({
+      id: d.id, date: text(d.get("date")), title: text(d.get("title")), content: text(d.get("content")),
+      status: text(d.get("status")), memo: text(d.get("memo")), photoCount: list(d.get("photos")).length,
+    }),
+  },
+  approvals: {
+    collection: "approvals", order: "timestamp", direction: "desc", limit: MAX_APPROVALS,
+    fields: ["title", "date", "status", "vpStatus", "presStatus", "timestamp", "type", "rawData", "editedAfterApproval", "lastEditedAt", "editCount"],
+    visible: d => d.get("status") !== "임시저장",
+    dto: approvalDto,
+  },
+};
+
+async function readSiteRecordPage(apt, { collection, order, direction, limit, fields, visible, dto }, cursor) {
+  const records = apt.collection(collection);
+  let query = records.orderBy(order, direction).select(...fields);
+  if (cursor) {
+    const boundary = await records.doc(cursor).get();
+    if (!boundary.exists) return null;
+    query = query.startAfter(boundary);
+  }
+  const snap = await query.limit(limit + 1).get();
+  const docs = snap.docs.slice(0, limit);
+  return {
+    rows: (visible ? docs.filter(visible) : docs).map(dto),
+    paging: { hasMore: snap.size > limit, cursor: docs.at(-1)?.id ?? null },
+  };
+}
+
 function cors(req, res) {
+  res.set("Cache-Control", "private, no-store");
   const origin = req.headers.origin;
   if (origin && ALLOWED_ORIGINS.has(origin)) {
     res.set("Access-Control-Allow-Origin", origin);
@@ -124,40 +165,20 @@ function cors(req, res) {
 }
 
 /**
- * ★유일한 보안 관문. role 과 orgId 를 반드시 AND 로 본다.
- * 어느 한쪽만 검사하는 코드를 만들지 말 것 — 소장 계정(role:'staff')이
- * orgId를 어쩌다 갖게 되어도 통과하면 안 되고, 그 반대도 안 된다.
- * @returns 검증된 토큰 payload, 실패 시 null (응답은 이미 보냄)
+ * 본사 관제에 필요한 계정만 허용한다. 개별 현장은 DB에서 다시 확인한다.
  */
 async function verifyHq(req, res) {
-  const idToken = (req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
-  if (!idToken) { res.status(401).json({ error: AUTH_MSG }); return null; }
-  let decoded;
-  try {
-    // checkRevoked=true — 퇴사자 계정을 즉시 끊을 수 있어야 한다(revokeRefreshTokens).
-    decoded = await getAuth().verifyIdToken(idToken, true);
-  } catch (e) {
+  const decoded = await verifyRequestUser(req, getAuth());
+  if (!decoded) {
     res.status(401).json({ error: AUTH_MSG });
     return null;
   }
-  // ★개발자(role:'dev')는 소속(orgId) 없이 전 현장을 본다 — 어느 현장에서 문제가 터져도
-  //   그 현장 계정을 빌리지 않고 확인할 수 있어야 한다. 권한은 여전히 **읽기 전용**이다
-  //   (이 파일에 쓰기 경로 자체가 없다). dev claim은 ADMIN_SECRET 함수로만 붙는다.
-  if (decoded.role === "dev") return decoded;
-  if (decoded.role !== "hq" || typeof decoded.orgId !== "string" || !ID_RE.test(decoded.orgId)) {
+  if (!isOrgAccount(decoded) && !isReadOnlyDeveloper(decoded)) {
     logger.warn("hq_denied", { uid: decoded.uid, role: decoded.role, hasOrg: !!decoded.orgId });
     res.status(403).json({ error: AUTH_MSG });
     return null;
   }
   return decoded;
-}
-
-/** 이 본사가 이 건물을 볼 수 있나 — 문서 존재 여부가 유일한 판정 */
-async function isOwnedByOrg(db, orgId, aptId) {
-  if (orgId === "*") return true;   // 개발자 — 소속 개념 없음
-  const snap = await db.collection("orgs").doc(orgId)
-    .collection("buildings").doc(aptId).get();
-  return snap.exists;
 }
 
 /** 서버는 UTC라 KST 기준 오늘 날짜를 직접 만든다 (앱이 저장하는 date 형식과 맞춤) */
@@ -170,7 +191,7 @@ function kstToday() {
 //
 // 2026-08-14: 현장당 쿼리 3개를 던지던 구조(현장 수 × 3 쿼리)를
 //   apartments/{aptId}/summary/main 문서 1개 읽기로 바꿨다. 그 문서는 소장 세션이 저장할 때마다
-//   다시 계산해 쓴다(public/js/features/summary.js) — 여기는 그걸 그대로 읽어 내려줄 뿐, 집계 로직이 없다.
+//   다시 계산해 쓴다(public/js/features/summary.js). 결재는 서버가 변경 시 갱신하고, 옛 요약만 원자료로 보완한다.
 // ponytail: summary 문서가 아직 없는 현장(계정만 만들고 한 번도 저장 안 한 경우)은 null로 내려간다.
 //   클라이언트(hqJudge.js classifySummary)가 그 경우를 "주의 — 아직 집계된 기록이 없어요"로 처리한다.
 exports.hqSites = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
@@ -190,12 +211,15 @@ exports.hqSites = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "25
       ? [null, await db.collection("apartments").get()]
       : await (async () => {
           const orgRef = db.collection("orgs").doc(me.orgId);
-          return Promise.all([orgRef.get(), orgRef.collection("buildings").get()]);
+          return Promise.all([orgRef.get(), orgSites(db, me.orgId).get()]);
         })();
 
     const sites = await Promise.all(bldgSnap.docs.map(async (b) => {
-      const sumSnap = await db.collection("apartments").doc(b.id).collection("summary").doc("main").get();
+      const apt = db.collection("apartments").doc(b.id);
+      const sumSnap = await apt.collection("summary").doc("main").get();
       const s = sumSnap.exists ? sumSnap.data() : null;
+      const cachedApproval = s && Object.hasOwn(s, "approvalOldestAt");
+      const approval = cachedApproval ? s : s ? await readApprovalTotals(apt) : null;
       return {
         aptId: b.id,
         name: b.get("name") || b.id,
@@ -211,8 +235,9 @@ exports.hqSites = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "25
           ? s.todayComplaintTitles.slice(0, 3).map((t) => String(t).slice(0, 40)) : [],
         legalDueSoon: s ? (s.legalDueSoon || 0) : 0,
         legalOverdue: s ? (s.legalOverdue || 0) : 0,
-        approvalPending: s ? (s.approvalPending || 0) : 0,
-        approvalMaxWaitDays: s ? (s.approvalMaxWaitDays || 0) : 0,
+        approvalPending: approval?.approvalPending || 0,
+        approvalMaxWaitDays: approvalWaitDays(approval?.approvalOldestAt),
+        approvalUpdatedAt: cachedApproval ? isoTimestamp(s.approvalUpdatedAt) : approval ? new Date().toISOString() : null,
         facilityBadDays: s ? (s.facilityBadDays || 0) : 0,
         facilityReviewCount: s ? Math.max(0, Math.min(4, Number(s.facilityReviewCount) || 0)) : 0,
         hasSummary: !!s,
@@ -241,11 +266,11 @@ exports.hqSiteData = onRequest({ invoker: "public", timeoutSeconds: 60, memory: 
   const me = await verifyHq(req, res);
   if (!me) return;
 
-  const aptId = String((req.body || {}).aptId || "");
-  if (!ID_RE.test(aptId)) return res.status(400).json({ error: "현장 정보가 올바르지 않습니다." });
+  const aptId = req.body?.aptId;
+  if (!isDocumentId(aptId)) return res.status(400).json({ error: "현장 정보가 올바르지 않습니다." });
   const kind = (req.body || {}).kind;
   const cursor = (req.body || {}).cursor;
-  if ((kind !== undefined && !["logs", "complaints", "approvals"].includes(kind)) ||
+  if ((kind !== undefined && (typeof kind !== "string" || !Object.hasOwn(SITE_RECORDS, kind))) ||
       (cursor !== undefined && (typeof cursor !== "string" || !/^[^/]{1,1500}$/.test(cursor) || !kind))) {
     return res.status(400).json({ error: "조회 범위가 올바르지 않습니다." });
   }
@@ -253,40 +278,18 @@ exports.hqSiteData = onRequest({ invoker: "public", timeoutSeconds: 60, memory: 
   try {
     const db = getFirestore();
     // ★IDOR 방어 — 클라이언트가 보낸 aptId를 믿지 않고 소속을 매번 확인한다.
-    if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId))) {
+    const apt = await authorizedHqSite(db, me, aptId);
+    if (!apt) {
       logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId });
       return res.status(403).json({ error: "열람 권한이 없는 현장입니다." });
     }
 
-    const apt = db.collection("apartments").doc(aptId);
-    const specs = {
-      logs: ["workLogs", "date", "desc", MAX_LOGS, d => ({
-        id: d.id, date: text(d.get("date")), content: text(d.get("content")), photoCount: list(d.get("workPhotos")).length,
-        inspection: list(d.get("inspection")).map(i => ({ facility: text(i?.facility), status: text(i?.status), note: text(i?.note) })),
-      })],
-      // 문서 ID 순으로 읽어 date가 없는 옛 민원도 누락하지 않는다. 화면 정렬은 불러온 범위에만 적용.
-      complaints: ["complaints", FieldPath.documentId(), "asc", MAX_COMPLAINTS, d => ({
-        id: d.id, date: text(d.get("date")), title: text(d.get("title")), content: text(d.get("content")),
-        status: text(d.get("status")), memo: text(d.get("memo")), photoCount: list(d.get("photos")).length,
-      })],
-      approvals: ["approvals", "timestamp", "desc", MAX_APPROVALS, approvalDto],
-    };
     const result = { aptId, paging: {} };
-    for (const key of kind ? [kind] : Object.keys(specs)) {
-      const [collection, field, direction, limit, dto] = specs[key];
-      let query = apt.collection(collection).orderBy(field, direction);
-      // Stored HTML and unrelated fields are not needed even inside this read-only process.
-      query = query.select(...(key === "approvals" ? ["title", "date", "status", "vpStatus", "presStatus", "timestamp", "type", "rawData", "editedAfterApproval", "lastEditedAt", "editCount"] :
-        key === "logs" ? ["date", "content", "workPhotos", "inspection"] : ["date", "title", "content", "status", "memo", "photos"]));
-      if (cursor) {
-        const boundary = await apt.collection(collection).doc(cursor).get();
-        if (!boundary.exists) return res.status(409).json({ error: "조회 기준이 변경됐습니다. 새로고침해 주세요." });
-        query = query.startAfter(boundary);
-      }
-      const snap = await query.limit(limit + 1).get();
-      const docs = snap.docs.slice(0, limit);
-      result[key] = docs.filter(d => key !== "approvals" || d.get("status") !== "임시저장").map(dto);
-      result.paging[key] = { hasMore: snap.size > limit, cursor: docs.length ? docs[docs.length - 1].id : null };
+    for (const key of kind ? [kind] : Object.keys(SITE_RECORDS)) {
+      const page = await readSiteRecordPage(apt, SITE_RECORDS[key], cursor);
+      if (!page) return res.status(409).json({ error: "조회 기준이 변경됐습니다. 새로고침해 주세요." });
+      result[key] = page.rows;
+      result.paging[key] = page.paging;
     }
     logger.info("hq_site_data", { uid: me.uid, orgId: me.orgId, aptId, kind: kind || "all" });
     res.json(result);
@@ -333,7 +336,7 @@ exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256
   if (!me) return;
 
   const body = req.body || {};
-  const aptId = String(body.aptId || "");
+  const aptId = body.aptId;
   // 옛 요청 모양 { approvalId } 는 결재 첨부로 읽는다 — 운영 본사 화면이 아직 이 모양으로 부른다.
   //   키가 있으면 그 값만 쓴다(null 이어도 id 로 넘어가지 않는다 — 해석 규칙을 한 갈래로)
   const legacy = Object.hasOwn(body, "approvalId");
@@ -343,18 +346,19 @@ exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256
   const source = Object.hasOwn(FILE_SOURCES, kind) ? FILE_SOURCES[kind] : null;
   const idx = Number(body.idx);
   // 첨부 + 본문 사진(최대 30) — 번호 상한을 그만큼 넓혔다
-  if (!source || !ID_RE.test(aptId) || !ID_RE.test(recordId) || !Number.isInteger(idx) || idx < 0 || idx > 99) {
+  if (!source || !isDocumentId(aptId) || !isDocumentId(recordId) || !Number.isInteger(idx) || idx < 0 || idx > 99) {
     return res.status(400).json({ error: "요청이 올바르지 않습니다." });
   }
   const NOT_FOUND = "파일을 찾을 수 없습니다.";   // 결재 첨부·일지 사진 칸에 같이 붙는다
 
   try {
     const db = getFirestore();
-    if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId))) {
+    const apt = await authorizedHqSite(db, me, aptId);
+    if (!apt) {
       logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqFile" });
       return res.status(403).json({ error: "열람 권한이 없는 현장입니다." });
     }
-    const snap = await db.collection("apartments").doc(aptId).collection(source.collection).doc(recordId).get();
+    const snap = await apt.collection(source.collection).doc(recordId).get();
     if (!snap.exists || source.hidden?.(snap.data())) return res.status(404).json({ error: NOT_FOUND });
     const url = source.urls(snap.data())[idx];
     if (!url) return res.status(404).json({ error: NOT_FOUND });
@@ -374,7 +378,6 @@ exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256
 
     logger.info("hq_file", { uid: me.uid, orgId: me.orgId, aptId, kind, recordId, idx, bytes: buf.length });
     res.set("Content-Type", type);
-    res.set("Cache-Control", "private, no-store");
     res.set("X-Content-Type-Options", "nosniff");
     return res.status(200).send(buf);
   } catch (e) {
@@ -400,10 +403,10 @@ exports.hqWeekly = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "2
   if (!me) return;
 
   const body = req.body || {};
-  const aptId = String(body.aptId || "");
+  const aptId = body.aptId;
   const start = String(body.start || "");
   const t = Date.parse(start + "T00:00:00Z");
-  if (!ID_RE.test(aptId) || !/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(t) || new Date(t).getUTCDay() !== 1) {
+  if (!isDocumentId(aptId) || !/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(t) || new Date(t).getUTCDay() !== 1) {
     return res.status(400).json({ error: "현장이나 주(월요일)가 올바르지 않습니다." });
   }
   const day = n => new Date(t + n * 864e5).toISOString().slice(0, 10);
@@ -419,11 +422,11 @@ exports.hqWeekly = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "2
       return res.json({ aptId, ...buildWeekly({ start }, logs, complaints), truncated: false });
     }
     const db = getFirestore();
-    if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId))) {
+    const apt = await authorizedHqSite(db, me, aptId);
+    if (!apt) {
       logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqWeekly" });
       return res.status(403).json({ error: "열람 권한이 없는 현장입니다." });
     }
-    const apt = db.collection("apartments").doc(aptId);
     // date 는 'YYYY-MM-DD' 글자라 글자 순서 = 날짜 순서. date 가 없는 옛 문서는 범위 조회에서 빠진다(실서버 동작)
     const [ls, cs] = await Promise.all([
       apt.collection("workLogs").where("date", ">=", from).where("date", "<=", to).select("date", "content", "workPhotos").limit(MAX_WEEKLY_LOGS).get(),

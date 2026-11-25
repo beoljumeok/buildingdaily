@@ -686,6 +686,7 @@ exports.geminiText = require("./gemini").geminiText;
 // 본사(HQ) 읽기 전용 뷰 — 규칙 변경 없이 함수가 유일 관문 (functions/hq.js)
 exports.hqMessages = require("./messages").hqMessages;
 exports.hqSites = require("./hq").hqSites;
+exports.refreshApprovalSummary = require("./approvalSummary").refreshApprovalSummary;
 exports.hqSiteData = require("./hq").hqSiteData;
 exports.hqFile = require("./hq").hqFile;   // 2-30 결재 첨부 — 주소 대신 바이트(본사 화면 안에서만)
 exports.hqWeekly = require("./hq").hqWeekly;   // 2026-11-17 주간 취합 — 읽기 전용 계산(저장 안 함)

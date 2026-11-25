@@ -10,7 +10,7 @@ const records = {
     'orgs/org-a/buildings/site-a': { name: 'Site A' },
     'orgs/org-b/buildings/site-b': { name: 'Site B' },
     'apartments/site-a': {}, 'apartments/site-b': {},
-    'apartments/site-a/summary/main': { openComplaints: 2, updatedAt: ts(7) },
+    'apartments/site-a/summary/main': { openComplaints: 2, updatedAt: ts(7), approvalPending: 1, approvalOldestAt: '2026-10-07T01:00:00.000Z', approvalUpdatedAt: ts(7) },
     'apartments/site-a/workLogs/l1': { date: '2026-10-07', content: 'Line one\nLine two', workPhotos: ['PRIVATE_URL'], inspection: [{ facility: '승강기', status: '정상', note: '' }] },
     'apartments/site-a/complaints/c1': { content: 'No date, still visible', status: '처리중', memo: '업체 확인 중', photos: ['PRIVATE_URL'] },
     'apartments/site-a/complaints/c2': { date: '2026-10-07', title: '누수', content: '301호 누수', status: '완료' },
@@ -55,6 +55,9 @@ function ref(path, settings = {}) {
     };
 }
 const exports = {};
+const requireModule = createRequire(import.meta.url);
+const access = requireModule('../functions/appAccess.js');
+if (process.argv.includes('--mutation-idor')) access.authorizedHqSite = async (db, _user, aptId) => db.collection('apartments').doc(aptId);
 const ctx = { exports, console, require: name => {
     if (name === 'firebase-functions/https') return { onRequest: (opts, handler) => { assert.equal(opts.invoker, 'public'); return handler; } };
     if (name === 'firebase-functions/logger') return { info() {}, warn() {}, error() {} };
@@ -64,34 +67,56 @@ const ctx = { exports, console, require: name => {
     if (name === 'firebase-admin/auth') return { getAuth: () => ({ verifyIdToken: async (token, revoked) => {
         assert.equal(revoked, true);
         if (token === 'expired') throw new Error('expired');
+        if (token === 'password' || token === 'mixed') return {
+            uid: token, role: 'hq', orgId: 'org-a',
+            ...(token === 'password' ? { mustChangePw: true } : { aptId: 'site-a' }),
+        };
+        if (token === 'dev-password') return { uid: token, role: 'dev', mustChangePw: true };
         return { uid: token, role: token, orgId: token === 'hq' || token === 'staff' ? 'org-a' : undefined };
     } }) };
     // 주간 취합 계산(2026-11-17) — 파이어베이스 의존 없는 순수 모듈이라 진짜를 넘긴다. 판정은 check-weekly · check-hq-approvals S7
-    if (name === './weekly') return createRequire(import.meta.url)('../functions/weekly.js');
+    if (name === './weekly') return requireModule('../functions/weekly.js');
+    if (name === './appAccess') return access;
+    if (name === './approvalTotals') return requireModule('../functions/approvalTotals.js');
     throw new Error('Unexpected import: ' + name);
 } };
-let source = readFileSync(new URL('../functions/hq.js', import.meta.url), 'utf8');
-if (process.argv.includes('--mutation-idor')) source = source.replace('if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId)))', 'if (false)');
+const source = readFileSync(new URL('../functions/hq.js', import.meta.url), 'utf8');
 runInNewContext(source, ctx);
-async function call(fn, token, body = {}, method = 'POST') {
-    const res = { code: 200, body: null, set() {}, status(code) { this.code = code; return this; }, json(data) { this.body = data; return this; }, send(data) { this.body = data; return this; } };
+async function call(fn, token, body = {}, method = 'POST', authorization = token && 'Bearer ' + token) {
+    const res = { code: 200, body: null, headers: {}, set(k, v) { this.headers[k] = v; }, status(code) { this.code = code; return this; }, json(data) { this.body = data; return this; }, send(data) { this.body = data; return this; } };
     calls.length = 0;
-    await exports[fn]({ method, headers: token ? { authorization: 'Bearer ' + token } : {}, body }, res);
+    await exports[fn]({ method, headers: { authorization }, body }, res);
     return res;
 }
 for (const token of [null, 'expired', 'staff', 'officer', 'not-hq']) {
     const res = await call('hqSiteData', token, { aptId: 'site-a' });
     assert.ok([401, 403].includes(res.code)); assert.equal(calls.length, 0, 'denied auth never queries data');
 }
+for (const token of ['password', 'mixed', 'dev-password']) {
+    for (const fn of ['hqSites', 'hqSiteData', 'hqFile', 'hqWeekly']) {
+        assert.equal((await call(fn, token, { aptId: 'site-a' })).code, 403, fn + ': account scope');
+        assert.equal(calls.length, 0, 'denial occurs before data reads');
+    }
+}
+assert.equal((await call('hqSites', 'hq', {}, 'POST', 'hq')).code, 401, 'raw token is not a bearer header');
 let res = await call('hqSiteData', 'hq', { aptId: 'site-b' });
 assert.equal(res.code, 403); assert.ok(!calls.some(path => path.startsWith('apartments/')), 'cross-org site blocked before content reads');
-for (const body of [{ aptId: '../site' }, { aptId: 'site-a', kind: 'users' }, { aptId: 'site-a', cursor: 'a1' }, { aptId: 'site-a', kind: 'logs', cursor: '../x' }]) {
+for (const body of [{ aptId: '../site' }, { aptId: ['site-a'] }, { aptId: 'site-a', kind: 'users' }, { aptId: 'site-a', kind: ['logs'] }, { aptId: 'site-a', cursor: 'a1' }, { aptId: 'site-a', kind: 'logs', cursor: '../x' }]) {
     assert.equal((await call('hqSiteData', 'hq', body)).code, 400);
 }
 res = await call('hqSites', 'hq');
 assert.equal(res.code, 200); assert.equal(res.body.sites.length, 1); assert.equal(res.body.sites[0].aptId, 'site-a');
+assert.equal(res.headers['Cache-Control'], 'private, no-store');
 assert.equal(res.body.sites[0].summaryUpdatedAt, '2026-10-07T01:00:00.000Z');
+assert.equal(res.body.sites[0].approvalPending, 1);
 assert.ok(!calls.some(path => /workLogs|complaints|approvals/.test(path)), 'overview reads summaries, not every record');
+const cached = records['apartments/site-a/summary/main'];
+records['apartments/site-a/summary/main'] = { openComplaints: 2, updatedAt: ts(7), approvalPending: 0 };
+res = await call('hqSites', 'hq');
+assert.equal(res.code, 200);
+assert.equal(res.body.sites[0].approvalPending, 52, 'legacy cache recovered from approval records instead of the old count');
+assert.ok(calls.includes('apartments/site-a/approvals') && !calls.includes('apartments/site-b/approvals'));
+records['apartments/site-a/summary/main'] = cached;
 res = await call('hqSiteData', 'hq', { aptId: 'site-a' });
 assert.equal(res.code, 200); assert.equal(res.body.logs[0].content, 'Line one\nLine two');
 assert.equal(res.body.complaints.length, 2); assert.ok(res.body.complaints.some(c => c.date === '' && c.memo));

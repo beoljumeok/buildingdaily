@@ -12,7 +12,7 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getStorage } = require('firebase-admin/storage');
 const { createHash } = require('node:crypto');
 const logger = require('firebase-functions/logger');
-const ID = /^[a-zA-Z0-9_-]{1,64}$/;
+const { isDocumentId, verifyRequestUser, isOrgAccount, isSiteStaff, readSiteMembership } = require('./appAccess');
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // 새 본사 기능(회사 기준 올리기 · 지시 '본사 확인' · 기한 지남 표시)을 먼저 여는 본사 — 데모·QA 먼저(청사진 §9).
 // 화면은 이 목록을 들고 있지 않고 서버 응답(canPublish · 메시지의 preview)으로만 안다. 운영 본사로 넓히는 건 따로 승인
@@ -36,11 +36,6 @@ const str = (value, max, required = false) => {
     if (typeof value !== 'string' || value.length > max || (required && !value.trim())) throw fail(400, '입력 내용과 길이를 확인해 주세요.');
     return value.trim();
 };
-
-async function member(db, orgId, aptId) {
-    if (!ID.test(orgId) || !ID.test(aptId)) return false;
-    return (await db.doc(`orgs/${orgId}/buildings/${aptId}`).get()).exists;
-}
 
 function dto(snap, aptId, summary = false) {
     const d = snap.data(), receipts = d.receipts || {};
@@ -88,18 +83,42 @@ async function storeFiles(files, orgId, id, requestId) {
 }
 
 async function loadMessage(db, me, input) {
-    if (!ID.test(input.id || '')) throw fail(400, '메시지 정보가 올바르지 않습니다.');
+    if (!isDocumentId(input.id)) throw fail(400, '메시지 정보가 올바르지 않습니다.');
     let orgId = me.orgId;
     if (me.role === 'staff') {
         const entry = await db.doc(`hqInbox/${me.aptId}/messages/${input.id}`).get();
         if (!entry.exists) throw fail(404, '메시지를 찾을 수 없습니다.');
         orgId = entry.data().orgId;
     }
-    if (!ID.test(orgId || '')) throw fail(403, '접근 권한이 없습니다.');
+    if (!isDocumentId(orgId)) throw fail(403, '접근 권한이 없습니다.');
+    if (me.role === 'staff' && !await readSiteMembership(db, orgId, me.aptId)) throw fail(403, '현장 소속을 확인할 수 없습니다.');
     const ref = db.doc(`orgs/${orgId}/messages/${input.id}`), snap = await ref.get();
     if (!snap.exists) throw fail(404, '메시지를 찾을 수 없습니다.');
-    if (me.role === 'staff' && (!snap.data().receipts?.[me.aptId] || !await member(db, orgId, me.aptId))) throw fail(403, '현장 소속을 확인할 수 없습니다.');
+    if (me.role === 'staff' && !snap.data().receipts?.[me.aptId]) throw fail(403, '현장 소속을 확인할 수 없습니다.');
     return { ref, snap, orgId };
+}
+
+async function* receivedStandards(db, aptId, pageSize = 100) {
+    const orgs = new Map();
+    // 기준만 문서 ID 순서로 이어 읽는다. createdAt 복합 인덱스 없이 옛 판도 모두 확인한다.
+    const query = db.collection(`hqInbox/${aptId}/messages`).where('kind', '==', 'standard').limit(pageSize);
+    let page = await query.get();
+    while (page.docs.length) {
+        const refs = [];
+        for (const entry of page.docs) {
+            const orgId = entry.data().orgId;
+            if (!orgs.has(orgId)) orgs.set(orgId, Boolean(await readSiteMembership(db, orgId, aptId)));
+            if (orgs.get(orgId)) refs.push(db.doc(`orgs/${orgId}/messages/${entry.id}`));
+        }
+        if (refs.length) {
+            for (const snap of await db.getAll(...refs)) {
+                const d = snap.data();
+                if (d?.kind === 'standard' && d.key && d.receipts?.[aptId]) yield snap;
+            }
+        }
+        if (page.docs.length < pageSize) return;
+        page = await query.startAfter(page.docs.at(-1)).get();
+    }
 }
 
 exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: '256MiB' }, async (req, res) => {
@@ -111,17 +130,16 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
     res.set('Access-Control-Allow-Methods', 'POST');
     if (req.method === 'OPTIONS') return res.status(204).send('');
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST만 허용됩니다.' });
-    let me;
-    try { me = await getAuth().verifyIdToken((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), true); }
-    catch { return res.status(401).json({ error: '로그인이 만료되었습니다. 다시 로그인해 주세요.' }); }
-    if (me.mustChangePw || !((me.role === 'hq' && ID.test(me.orgId || '')) || (me.role === 'staff' && ID.test(me.aptId || '')))) return res.status(403).json({ error: '공지·업무지시 접근 권한이 없습니다.' });
+    const me = await verifyRequestUser(req, getAuth());
+    if (!me) return res.status(401).json({ error: '로그인이 만료되었습니다. 다시 로그인해 주세요.' });
+    if (!isOrgAccount(me) && !isSiteStaff(me)) return res.status(403).json({ error: '공지·업무지시 접근 권한이 없습니다.' });
     const input = req.body || {}, db = getFirestore();
     try {
         if (input.action === 'list') {
             const col = me.role === 'hq' ? db.collection(`orgs/${me.orgId}/messages`) : db.collection(`hqInbox/${me.aptId}/messages`);
             let query = col.orderBy('createdAt', 'desc');
             if (input.cursor) {
-                if (!ID.test(input.cursor)) throw fail(400, '조회 범위가 올바르지 않습니다.');
+                if (!isDocumentId(input.cursor)) throw fail(400, '조회 범위가 올바르지 않습니다.');
                 const cursor = await col.doc(input.cursor).get();
                 if (!cursor.exists) throw fail(409, '목록이 변경되었습니다. 새로고침해 주세요.');
                 query = query.startAfter(cursor);
@@ -131,29 +149,26 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
                 if (me.role === 'hq') messages.push(dto(entry, null, true));
                 else {
                     const orgId = entry.data().orgId;
-                    if (!await member(db, orgId, me.aptId)) continue;
+                    if (!await readSiteMembership(db, orgId, me.aptId)) continue;
                     const snap = await db.doc(`orgs/${orgId}/messages/${entry.id}`).get();
                     if (snap.exists && snap.data().receipts?.[me.aptId]) messages.push(dto(snap, me.aptId, true));
                 }
             }
-            return res.json({ messages, cursor: page.docs.length > 30 ? page.docs[29].id : null });
+            const result = { messages, cursor: page.docs.length > 30 ? page.docs[29].id : null };
+            if (me.role === 'staff' && !input.cursor) {
+                // 최근 알림에 없으면 기준 전용 조회에서 현재 소속에 받은 판이 있는지만 확인한다.
+                result.hasStandards = messages.some(m => m.kind === 'standard' && m.key) ||
+                    !(await receivedStandards(db, me.aptId, 20).next()).done;
+            }
+            return res.json(result);
         }
         if (input.action === 'standards') {
             // 기준마다 가장 최근 판. 현장은 자기에게 온 판 중 최근 것만, 본사는 판 수와 판 목록까지
-            let snaps = [];
-            if (me.role === 'hq') snaps = (await db.collection(`orgs/${me.orgId}/messages`).where('kind', '==', 'standard').limit(500).get()).docs;
-            else {
-                const orgs = new Map();
-                for (const entry of (await db.collection(`hqInbox/${me.aptId}/messages`).where('kind', '==', 'standard').limit(500).get()).docs) {
-                    const orgId = entry.data().orgId;
-                    if (!orgs.has(orgId)) orgs.set(orgId, await member(db, orgId, me.aptId));
-                    if (!orgs.get(orgId)) continue;
-                    const snap = await db.doc(`orgs/${orgId}/messages/${entry.id}`).get();
-                    if (snap.exists && snap.data().receipts?.[me.aptId]) snaps.push(snap);
-                }
-            }
+            const snaps = me.role === 'hq'
+                ? (await db.collection(`orgs/${me.orgId}/messages`).where('kind', '==', 'standard').get()).docs
+                : receivedStandards(db, me.aptId);
             const groups = new Map();
-            for (const snap of snaps) {
+            for await (const snap of snaps) {
                 const m = dto(snap, me.role === 'staff' ? me.aptId : null, true);
                 if (!m.key) continue;
                 if (!groups.has(m.key)) groups.set(m.key, []);
@@ -182,15 +197,15 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
                 duties.sort((a, b) => a.nextDue.localeCompare(b.nextDue));
                 return res.json({ duties });
             }
-            if (!ID.test(input.id || '')) throw fail(400, '기한 정보가 올바르지 않습니다.');
+            if (!isDocumentId(input.id)) throw fail(400, '기한 정보가 올바르지 않습니다.');
             const ref = col.doc(input.id);
             if (input.action === 'dutySave') {
                 const title = str(input.title, 100, true), note = str(input.note || '', 2000), nextDue = str(input.nextDue || '', 10);
                 if (!DATE.test(nextDue) || addMonths(nextDue, 0) !== nextDue) throw fail(400, '다음 기한을 확인해 주세요.');
                 if (!DUTY_CYCLES.includes(input.cycleMonths)) throw fail(400, '주기를 골라 주세요.');
                 const ids = [...new Set(Array.isArray(input.aptIds) ? input.aptIds : [])];
-                if (!ids.length || ids.length > 60 || ids.some(id => !ID.test(id))) throw fail(400, '대상 현장을 골라 주세요.');
-                for (const id of ids) if (!await member(db, me.orgId, id)) throw fail(403, '소속 현장만 고를 수 있습니다.');
+                if (!ids.length || ids.length > 60 || ids.some(id => !isDocumentId(id))) throw fail(400, '대상 현장을 골라 주세요.');
+                for (const id of ids) if (!await readSiteMembership(db, me.orgId, id)) throw fail(403, '소속 현장만 고를 수 있습니다.');
                 const old = await ref.get();
                 await ref.set({ title, note, nextDue, cycleMonths: input.cycleMonths, aptIds: ids, archived: false, uid: me.uid, updatedAt: FieldValue.serverTimestamp(),
                     ...(old.exists ? {} : { createdAt: FieldValue.serverTimestamp() }) }, { merge: true });
@@ -209,7 +224,7 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
         }
         if (input.action === 'create') {
             if (me.role !== 'hq') throw fail(403, '본사만 발송할 수 있습니다.');
-            if (!ID.test(input.requestId || '') || !['notice', 'task', 'standard'].includes(input.kind)) throw fail(400, '발송 정보가 올바르지 않습니다.');
+            if (!isDocumentId(input.requestId) || !['notice', 'task', 'standard'].includes(input.kind)) throw fail(400, '발송 정보가 올바르지 않습니다.');
             const standard = input.kind === 'standard';
             if (standard && !PREVIEW_ORGS.has(me.orgId)) throw fail(403, '회사 기준은 아직 열리지 않았습니다.');
             const title = str(input.title, 200, true), body = str(input.body, 6000, true), due = str(input.due || '', 10);
@@ -217,15 +232,15 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
             if (standard && due) throw fail(400, '회사 기준에는 기한을 두지 않습니다.');
             // 새 기준이면 key = 이 요청 id, 새 판이면 그 기준의 key — 같은 본사에 실제로 있는 기준이어야 한다
             const key = standard ? String(input.key || input.requestId) : '';
-            if (standard && !ID.test(key)) throw fail(400, '발송 정보가 올바르지 않습니다.');
+            if (standard && !isDocumentId(key)) throw fail(400, '발송 정보가 올바르지 않습니다.');
             if (standard && key !== input.requestId && (await db.collection(`orgs/${me.orgId}/messages`).where('key', '==', key).limit(1).get()).empty) throw fail(400, '새 판을 올릴 기준을 찾을 수 없습니다.');
             if (!Array.isArray(input.aptIds) || input.aptIds.length > 60) throw fail(400, '발송 대상은 60곳까지 선택할 수 있습니다.');
             const ids = [...new Set(input.aptIds)];
-            if (!ids.length || ids.some(id => !ID.test(id))) throw fail(400, '발송 대상을 선택해 주세요.');
+            if (!ids.length || ids.some(id => !isDocumentId(id))) throw fail(400, '발송 대상을 선택해 주세요.');
             const names = {};
             for (const id of ids) {
-                const memberDoc = await db.doc(`orgs/${me.orgId}/buildings/${id}`).get();
-                if (!memberDoc.exists) throw fail(403, '소속 현장에만 발송할 수 있습니다.');
+                const memberDoc = await readSiteMembership(db, me.orgId, id);
+                if (!memberDoc) throw fail(403, '소속 현장에만 발송할 수 있습니다.');
                 names[id] = String(memberDoc.data()?.name || id).slice(0, 200);
             }
             const decoded = decodeFiles(input.files), ref = db.doc(`orgs/${me.orgId}/messages/${input.requestId}`);
@@ -259,9 +274,9 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
         if (input.action === 'detail') return res.json({ message: dto(snap, me.role === 'staff' ? me.aptId : null) });
         if (input.action === 'linked') {
             const reply = (snap.data().replies || []).find(r => r.id === input.replyId && (me.role === 'hq' || r.aptId === me.aptId));
-            if (!reply?.link || !await member(db, orgId, reply.aptId)) throw fail(403, '연결 기록의 현장 소속을 확인할 수 없습니다.');
+            if (!reply?.link || !await readSiteMembership(db, orgId, reply.aptId)) throw fail(403, '연결 기록의 현장 소속을 확인할 수 없습니다.');
             const { collection, id } = reply.link;
-            if (!['workLogs', 'approvals'].includes(collection) || !ID.test(id)) throw fail(400, '연결 기록이 올바르지 않습니다.');
+            if (!['workLogs', 'approvals'].includes(collection) || !isDocumentId(id)) throw fail(400, '연결 기록이 올바르지 않습니다.');
             const linked = await db.doc(`apartments/${reply.aptId}/${collection}/${id}`).get();
             if (!linked.exists || (collection === 'approvals' && linked.data().status === '임시저장')) throw fail(404, '연결 기록을 찾을 수 없습니다.');
             const d = linked.data(), raw = d.rawData || {};
@@ -285,7 +300,7 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
         if (input.action === 'check') {
             // 본사 '확인 완료' — 현장이 '처리 완료'로 회신한 업무지시를 본사가 봤다는 표시. 반려·재제출은 없다(청사진 원칙 2 — 감독이 아니라 지원)
             if (me.role !== 'hq' || !PREVIEW_ORGS.has(orgId)) throw fail(403, '허용되지 않은 작업입니다.');
-            if (!ID.test(input.aptId || '')) throw fail(400, '현장 정보가 올바르지 않습니다.');
+            if (!isDocumentId(input.aptId)) throw fail(400, '현장 정보가 올바르지 않습니다.');
             await db.runTransaction(async tx => {
                 const d = (await tx.get(ref)).data(), r = d?.receipts?.[input.aptId];
                 if (d?.kind !== 'task' || !r) throw fail(400, '확인할 업무지시가 아닙니다.');
@@ -298,14 +313,14 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
         if (!['read', 'reply'].includes(input.action) || me.role !== 'staff') throw fail(403, '허용되지 않은 작업입니다.');
         let reply;
         if (input.action === 'reply') {
-            if (!ID.test(input.requestId || '') || !['comment', 'progress', 'done'].includes(input.status)) throw fail(400, '회신 상태가 올바르지 않습니다.');
+            if (!isDocumentId(input.requestId) || !['comment', 'progress', 'done'].includes(input.status)) throw fail(400, '회신 상태가 올바르지 않습니다.');
             // 회사 기준은 처리할 일이 아니라 지킬 기준이다 — 질문(댓글)만 받는다. 확인은 '읽음'으로 남는다
             if (snap.data().kind === 'standard' && input.status !== 'comment') throw fail(400, '회사 기준에는 질문만 남길 수 있습니다.');
             const text = str(input.text, 4000, true);
             // 받은 객체를 통째로 저장하지 않는다 — 검사한 두 칸만 남긴다
             const link = input.link ? { collection: input.link.collection, id: input.link.id } : null;
             if (link) {
-                if (!['workLogs', 'approvals'].includes(link.collection) || !ID.test(link.id || '')) throw fail(400, '연결할 기록이 올바르지 않습니다.');
+                if (!['workLogs', 'approvals'].includes(link.collection) || !isDocumentId(link.id)) throw fail(400, '연결할 기록이 올바르지 않습니다.');
                 const record = await db.doc(`apartments/${me.aptId}/${link.collection}/${link.id}`).get();
                 if (!record.exists || (link.collection === 'approvals' && record.data().status === '임시저장')) throw fail(400, '공유 가능한 기록을 확인해 주세요.');
             }

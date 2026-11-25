@@ -1,8 +1,7 @@
 // 카카오 스킬 서버 계약 검사 — 실행: node scripts/check-kakao.mjs
 //   실호출까지 하려면: KAKAO_LIVE=1 node scripts/check-kakao.mjs
 //
-// 왜 필요한가: 이 주소는 **인증이 없다**. 카카오는 요청에 서명을 하지 않으므로
-//   "연결된 사용자만 쓸 수 있다"가 유일한 방어선이다. 그 방어선이 코드에 살아 있는지를 본다.
+// 스킬 헤더의 인증과 카톡 사용자의 현장 연결을 확인하고 카카오에 돌려주는 응답 형식을 지킨다.
 //   그리고 스킬 응답은 형식이 조금만 틀려도 카카오가 "오류가 발생했습니다"만 띄운다 —
 //   version/template/outputs 는 눈으로 못 보고 지나가기 쉬워 여기서 고정한다.
 //
@@ -10,6 +9,7 @@
 //   ★이 저장소는 CRLF다(§8-9). 줄바꿈에 기대지 않게 짰다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
+import { timingSafeEqual } from 'node:crypto';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const src = read('functions/kakao.js');
@@ -25,7 +25,7 @@ assert.strictEqual((src.match(/invoker: "public"/g) || []).length, 2,
     'invoker:"public"을 두 함수에 직접 적지 않았다 — Google IAM 401(우리 JSON이 아닌 HTML)로 막힌다');
 
 // ── ② ★신원 확인이 이 기능의 전부다 ───────────────────────────
-//   카카오는 서명을 안 한다. 연결 안 된 botUserKey가 글을 쓸 수 있으면 아무나 남의 현장에 쓴다.
+// 스킬 인증 뒤에도 연결되지 않은 사용자는 현장에 글을 쓰지 못한다.
 const skill = src.slice(src.indexOf('exports.kakaoSkill'));
 assert.ok(/kakaoLinks"\)\.doc\(botUserKey\)/.test(skill),
     '발화 처리에서 kakaoLinks 매핑을 조회하지 않는다');
@@ -186,7 +186,7 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
     const bodyCode = body.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 
     // 분기: callbackUrl 이 있을 때만 콜백. 없으면 예전처럼 동기 — 콘솔 설정과 배포 순서를 푼다
-    assert.ok(/callbackUrl = String\(body\.userRequest\?\.callbackUrl/.test(bodyCode),
+    assert.ok(/rawCallbackUrl = String\(body\.userRequest\?\.callbackUrl/.test(bodyCode),
         '★요청에서 callbackUrl 을 읽지 않는다 — 콜백으로 갈 수가 없다');
     assert.ok(/if \(!callbackUrl\) return res\.json/.test(bodyCode),
         '★callbackUrl 이 없을 때 동기로 떨어지는 길이 없다 — 콘솔을 끄면 되돌릴 수 없게 된다');
@@ -426,14 +426,81 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
     console.log('  ⑫ 발급 권한 OK — staff 200 · officer/viewer/hq/role없음 403(문서 미기록) · 잘못된 토큰 401 · 버튼 admin-only');
 }
 
+// 실제 웹훅을 호출하고 SDK와 발신만 모의 처리한다. 로컬에서 외부 네트워크 요청은 발생하지 않는다.
+{
+    let secret = '', approvedOrigin = 'https://callback.example.test', reads = 0, linked = false;
+    const events = [];
+    const document = (path, id) => ({
+        id,
+        get: async () => ({ exists: linked && path === 'kakaoLinks', data: () => ({ aptId: 'fixture-site' }) }),
+        set: async data => events.push({ write: path, data }),
+        collection: name => collection(path + '/' + id + '/' + name),
+    });
+    const collection = name => ({ doc: (id = 'fixture-record') => document(name, id) });
+    const modules = {
+        'firebase-functions/https': { onRequest: (_, handler) => handler },
+        'firebase-functions/params': {
+            defineSecret: () => ({ value: () => secret }),
+            defineString: () => ({ value: () => approvedOrigin }),
+        },
+        'firebase-functions/logger': { error() {}, warn() {}, info() {} },
+        'firebase-admin/firestore': { FieldValue: { serverTimestamp: () => 'fixture-time' }, getFirestore() {
+            reads++;
+            return { collection, runTransaction: fn => fn({ get: ref => ref.get(), set() {} }) };
+        } },
+        'firebase-admin/auth': {},
+        'firebase-admin/storage': {},
+        'node:crypto': { timingSafeEqual },
+    };
+    const handler = new Function('require', 'exports', 'fetch', src + '\nreturn exports.kakaoSkill;')(
+        name => modules[name], {}, async (url, options) => {
+            events.push({ url, options });
+            return { ok: true };
+        });
+    const validUrl = 'https://callback.example.test/reply/local-test';
+    const simulate = (header, callbackUrl) => {
+        const res = { code: 200, status(code) { this.code = code; return this; }, json(body) { events.push(body); this.body = body; } };
+        return handler({ method: 'POST', headers: { 'x-kakao-skill-secret': header }, body: {
+            userRequest: { user: { id: 'local-test-user' }, utterance: '시설 점검', callbackUrl },
+        } }, res).then(() => res);
+    };
+    assert.equal((await simulate(undefined, '')).code, 503, '비밀값이 없으면 열리지 않는다');
+    secret = 'local-only-fixture';
+    assert.equal((await simulate(undefined, '')).code, 401);
+    assert.equal((await simulate('different-value', '')).code, 401);
+    assert.equal((await simulate(secret, 'https://other.example.test/reply')).code, 400);
+    approvedOrigin = '';
+    assert.equal((await simulate(secret, validUrl)).code, 400);
+    assert.equal(reads, 0);
+    assert.ok(events.every(event => !event.options), '거부 요청은 발신하지 않는다');
+
+    approvedOrigin = 'https://callback.example.test';
+    events.length = 0;
+    const sync = await simulate(secret, '');
+    assert.equal(sync.code, 200);
+    assert.match(sync.body.template.outputs[0].simpleText.text, /아직 연결되지/);
+    assert.equal(events.length, 1);
+    events.length = 0;
+    linked = true;
+    assert.equal((await simulate(secret, validUrl)).body.useCallback, true);
+    assert.deepEqual(events.slice(1, 3).map(e => e.write), ['recordRaw/fixture-site/items', 'apartments/fixture-site/records']);
+    assert.equal(events[2].data.text, '시설 점검');
+    assert.equal(events[3].url, validUrl);
+    assert.equal(events[3].options.redirect, 'error');
+    assert.match(JSON.parse(events[3].options.body).template.outputs[0].simpleText.text, /적었습니다/);
+    console.log('  ⑬ 웹훅 인증·콜백 출처 OK — 설정 누락·잘못된 인증·다른 출처는 저장/발신 전에 거부 · 인증된 동기와 콜백 응답 확인');
+}
+
 console.log('check-kakao OK — 배선 · 신원확인 선행 · AI 미호출(5초) · 응답형식 · 1회용 코드 · 상한 · 동일 스키마 · 분류 전 기록(앱과 같은 모양·앱이 집음·실패 전달) · 콜백 구조 · 연결코드 대입 방어 · 발급은 소장만');
 
 // ── (선택) 실호출 ─────────────────────────────────────────────
 if (process.env.KAKAO_LIVE === '1') {
+    const secret = process.env.KAKAO_SKILL_SECRET;
+    assert.ok(secret, '실호출에는 카카오 스킬 헤더의 비밀값 설정이 필요합니다.');
     const URL_ = 'https://us-central1-buildingdaily-app.cloudfunctions.net/kakaoSkill';
     const post = async (utterance, userId) => {
         const r = await fetch(URL_, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Kakao-Skill-Secret': secret },
             body: JSON.stringify({ userRequest: { utterance, user: { id: userId, type: 'botUserKey' } } }),
         });
         return { status: r.status, body: await r.json() };

@@ -7,7 +7,7 @@
  *   → 알림 카드·점검 화면은 기존 컬렉션을 그대로 읽으므로 화면 코드 변경이 0이다.
  *
  * 계약: POST (본문 없음) → { ok, updated, skipped?, reason? }
- * 인증: Firebase ID 토큰 + aptId claim (geminiText와 동일)
+ * 인증: Firebase ID 토큰 + 자기 현장의 소장(staff) 권한
  * 전제: apartments/{aptId}.elevators = [{no:"9000001", label:"1호기"}, ...]
  *       이 배열은 신규 단지 온보딩 때 `node scripts/find-elevators.mjs <건물명>`으로 한 번 채운다
  *       (승강기 API는 주소 검색이 안 되고 elevator_no가 필수라 색인이 따로 필요하다).
@@ -21,6 +21,7 @@ const { onRequest } = require("firebase-functions/https");
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 const { readEnvelope, pickExpiry, shouldWrite, expiryUrl } = require("./elevator-parse");
+const { verifyRequestUser, isSiteStaff } = require("./appAccess");
 
 const dataGoKey = defineSecret("DATA_GO_KEY");
 
@@ -79,16 +80,11 @@ exports.syncElevatorCheckups = onRequest(
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
 
     const AUTH_MSG = "로그인이 만료되었습니다. 새로고침 후 다시 로그인해 주세요.";
-    let aptId;
-    try {
-      const idToken = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-      const decoded = await admin.auth().verifyIdToken(idToken, true);
-      if (!decoded.aptId) return res.status(403).json({ error: AUTH_MSG });
-      aptId = decoded.aptId;
-    } catch (e) {
-      return res.status(401).json({ error: AUTH_MSG });
-    }
+    const user = await verifyRequestUser(req, admin.auth());
+    if (!user) return res.status(401).json({ error: AUTH_MSG });
+    if (!isSiteStaff(user)) return res.status(403).json({ error: "관리소장만 검사일을 동기화할 수 있습니다." });
 
+    const { aptId } = user;
     const db = admin.firestore();
     const aptRef = db.collection("apartments").doc(aptId);
     const aptSnap = await aptRef.get();

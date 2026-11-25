@@ -30,13 +30,13 @@ const dl = (path) => `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/${
 // [이름, 고친 뒤 글자, 되돌린 글자, 빨개져야 할 검사 머리들]
 const MUTS = [
     ['원자료(rawData)를 통째로 내려보냄', '    id: d.id, date: text(a.date), title: text(a.title),', '    rawData: r, id: d.id, date: text(a.date), title: text(a.title),', ['S1']],
-    ['임시저장도 내려보냄', 'docs.filter(d => key !== "approvals" || d.get("status") !== "임시저장")', 'docs.filter(() => true)', ['S1']],
+    ['임시저장도 내려보냄', 'visible: d => d.get("status") !== "임시저장"', 'visible: () => true', ['S1']],
     ['수정 표시 칸을 projection 에서 뺌', ', "editedAfterApproval", "lastEditedAt", "editCount"]', ']', ['S1']],
     ['공고문을 공문으로', 'const notice = !expense && (a.type === "notice" || r.type === "notice");', 'const notice = false;', ['S1']],
     ['첨부 경로의 현장 폴더 확인 빠짐', '  if (!path.startsWith(`apartments/${aptId}/`) || path.split("/").includes("..")) return null;', '', ['S4']],
     ['첨부 버킷 확인 빠짐', '  if (bucket !== bucketName) return null;', '', ['S4']],
-    ['hqFile 소속 확인 빠짐', '    if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId))) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqFile" });',
-        '    if (false) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqFile" });', ['S2']],
+    ['hqFile 소속 확인 빠짐', '    const apt = await authorizedHqSite(db, me, aptId);' + EOL + '    if (!apt) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqFile" });',
+        '    const apt = db.collection("apartments").doc(aptId);' + EOL + '    if (!apt) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqFile" });', ['S2']],
     ['형식 확인 빠짐', '    if (!FILE_TYPES.test(type)) return res.status(415)', '    if (false) return res.status(415)', ['S5']],
     ['★SVG 허용으로 되돌림(image/* 전부)', 'const FILE_TYPES = /^(?:image\\/(?:jpe?g|png|gif|webp|heic|heif|avif|bmp)|application\\/pdf)$/;', 'const FILE_TYPES = /^(?:image\\/.+|application\\/pdf)$/;', ['S5']],
     ['approvalId: null 이면 id 로 넘어감', 'String(legacy ? body.approvalId : body.id ?? "")', 'String(body.approvalId ?? body.id ?? "")', ['S5']],
@@ -46,8 +46,8 @@ const MUTS = [
     ['사진 배열을 걸러 번호가 밀림', 'urls: d => list(d.workPhotos)', 'urls: d => list(d.workPhotos).filter(u => String(u).includes("apt-a"))', ['S6']],
     ['민원 목록 photoCount 를 0 으로', 'photoCount: list(d.get("photos")).length', 'photoCount: 0', ['S6']],
     ['민원 projection 에서 photos 를 뺌', '"status", "memo", "photos"]', '"status", "memo"]', ['S6']],
-    ['hqWeekly 소속 확인 빠짐', '    if (!(await isOwnedByOrg(db, me.role === "dev" ? "*" : me.orgId, aptId))) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqWeekly" });',
-        '    if (false) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqWeekly" });', ['S7']],
+    ['hqWeekly 소속 확인 빠짐', '    const apt = await authorizedHqSite(db, me, aptId);' + EOL + '    if (!apt) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqWeekly" });',
+        '    const apt = db.collection("apartments").doc(aptId);' + EOL + '    if (!apt) {' + EOL + '      logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId, fn: "hqWeekly" });', ['S7']],
     ['앞 3주를 안 읽음', 'const from = day(-WEEKLY_LOOKBACK_DAYS), to = day(6);', 'const from = day(0), to = day(6);', ['S7']],
     ['월요일 확인 빠짐', '|| new Date(t).getUTCDay() !== 1) {', ') {', ['S7']],
     ['★예시 계산이 모든 본사에(남의 현장 id 로 아무 일지나 계산)', 'if (me.role === "hq" && me.orgId === "demo-hq" && body.demo) {', 'if (body.demo) {', ['S8']],
@@ -148,6 +148,8 @@ function world() {
         'firebase-admin/auth': { getAuth: () => ({ async verifyIdToken(t) { if (!tokens[t]) throw new Error('bad'); return tokens[t]; } }) },
         'firebase-admin/firestore': { getFirestore: () => db, FieldPath: { documentId: () => '__name__' } },
         './weekly': load(readFileSync(new URL('../functions/weekly.js', import.meta.url), 'utf8'), {}),   // 순수 계산 — 진짜를 쓴다
+        './appAccess': load(readFileSync(new URL('../functions/appAccess.js', import.meta.url), 'utf8'), {}),
+        './approvalTotals': load(readFileSync(new URL('../functions/approvalTotals.js', import.meta.url), 'utf8'), {}),
         'firebase-admin/storage': { getStorage: () => ({ bucket: () => ({ name: BUCKET, file: (p) => ({
             async getMetadata() { const f = files[p]; if (!f) throw new Error('No such object'); return [{ contentType: f.type, size: String(f.bytes.length) }]; },
             async download() { downloads.push(p); const f = files[p]; if (!f) throw new Error('No such object'); return [f.bytes]; },
