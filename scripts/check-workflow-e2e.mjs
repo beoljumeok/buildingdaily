@@ -13,7 +13,7 @@
 //   J 휴대폰 폭: '기록한 날' 달력 표시 · 입력칸 16px
 //   K 본사 소속 현장(hqInboxAt): hqMessages 호출 · 본사 상자 · 기한 날짜 dateKo
 //   M 업무지시 마무리(11-18): 기한 지난 지시 '기한 지남'(화면 계산) · 본사 확인 뒤 현장 상세 '본사 확인'
-//   L 회사 기준(11-18): 오늘 챙길 일에서 열기 · 받은 최근 판 하나 · 처리 상태 없이 확인 · 회신은 질문만 · 읽음은 판마다
+//   L 회사 기준: 공지 30건 뒤여도 오늘·공지 목록에서 열기 · 받은 최근 판 하나 · 질문과 읽음 유지
 // ★날짜는 실행일 기준 상대값(정오 고정 · §8-11). 표시 데이터는 전부 예시 — 실사용 현장 내용 없음.
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -446,7 +446,7 @@ async function main() {
         // ── H 달력 ──
         await check('H 달력 — 날짜 고른 뒤 다음 달·이전 달로 넘겨도 안내문 날짜 = 저장 날짜', async () => {
             await go(page, 'tab1');
-            await page.evaluate(async d => (await import('/js/features/calendar.js?v=4')).selectDate(d), day(5));
+            await page.evaluate(async d => (await import('/js/features/calendar.js')).selectDate(d), day(5));
             await page.click('#tab1 [data-action="moveMonth"][data-delta="1"]');
             await page.click('#tab1 [data-action="moveMonth"][data-delta="-1"]');
             const shown = await page.getAttribute('#eventInput', 'placeholder');
@@ -528,6 +528,7 @@ async function main() {
             const ko = await linked.page.evaluate(async d => (await import('/js/utils/date.js')).dateKo(d), day(3));
             const t = await linked.page.textContent('#todayFeed');
             assert.ok(t.includes('기한 ' + ko) && !t.includes(day(3)), t.slice(0, 200));
+            assert.equal(await linked.page.getByRole('button', { name: '회사 기준 보기', exact: true }).count(), 0, '받은 기준이 없으면 바로가기가 없어야 한다');
         });
         await linked.page.screenshot({ path: join(OUT, '09-웹-오늘챙길일-본사업무지시.png') });
         await linked.context.close();
@@ -540,11 +541,33 @@ async function main() {
         };
         await asDemo({ action: 'create', requestId: 'e2e-std-1', kind: 'standard', title: '관리사무소 복무 규정', body: '1판', aptIds: ['sample-site'] });
         await asDemo({ action: 'create', requestId: 'e2e-std-2', kind: 'standard', key: 'e2e-std-1', title: '관리사무소 복무 규정', body: '2판 — 휴게시간 12시~13시', aptIds: ['sample-site'] });
+        for (let i = 1; i <= 30; i++) {
+            await asDemo({ action: 'create', requestId: 'e2e-notice-' + i, kind: 'notice', title: '최근 공지 ' + i, body: '공지 본문', aptIds: ['sample-site'] });
+        }
         const stdApp = await openApp(browser, { apartment: { hqInboxAt: { seconds: 1 } } });
-        await check("L 회사 기준 — 오늘 챙길 일에 '회사 기준' · 목록은 최근 판 하나 · 처리 상태 없이 확인만 · 회신은 질문만 · 읽음은 판마다", async () => {
+        await check("L 회사 기준 — 공지 30건 뒤에서 실제 바로가기 · 최신 2판만 표시 · 질문과 읽음 유지", async () => {
             const p = stdApp.page;
-            await p.waitForFunction(() => !!document.querySelector('#todayFeed [data-op="standards"]'), null, { timeout: 8000 });
-            await p.click('#todayFeed [data-op="standards"]');
+            await p.locator('#todayFeed').getByRole('button', { name: '본사 알림 전체 보기', exact: true }).click();
+            const popup = p.locator('#workflowDialog');
+            await popup.locator('.wf-card').last().waitFor({ state: 'visible' });
+            assert.equal(await popup.locator('.wf-card').count(), 30);
+            assert.equal(await popup.getByText('관리사무소 복무 규정').count(), 0);
+            await popup.getByRole('button', { name: '이전 알림 더 보기', exact: true }).waitFor({ state: 'visible' });
+            const listButton = popup.getByRole('button', { name: '회사 기준 보기', exact: true });
+            const listShortcut = await listButton.count();
+            if (listShortcut) {
+                await listButton.click();
+                const latest = popup.locator('.wf-std .wf-card-open');
+                await latest.waitFor({ state: 'visible' });
+                assert.equal(await latest.getAttribute('data-id'), 'e2e-std-2');
+            }
+            await popup.getByRole('button', { name: '닫기', exact: true }).click();
+            const shortcut = p.locator('#todayFeed').getByRole('button', { name: '회사 기준 보기', exact: true });
+            const todayShortcut = await shortcut.count();
+            console.log('    공지 30건 뒤 회사 기준 보기 · 오늘 ' + todayShortcut + '개 · 공지 목록 ' + listShortcut + '개');
+            assert.equal(todayShortcut, 1);
+            assert.equal(listShortcut, 1);
+            await shortcut.click();
             await p.waitForSelector('#workflowDialog .wf-std', { timeout: 8000 });
             const rows = await p.$$eval('#workflowDialog .wf-std', els => els.map(e => e.textContent));
             assert.equal(rows.length, 1, rows.join(' | ')); assert.ok(rows[0].includes('미확인'), rows[0]);
@@ -585,7 +608,7 @@ async function main() {
             const gap = await p.evaluate(() => { const b = document.querySelector('#todayFeed [data-op="standards"]'), a = b.previousElementSibling.getBoundingClientRect(), r = b.getBoundingClientRect(); b.scrollIntoView({ block: 'center' }); return Math.abs(a.top - r.top) < 4 ? r.left - a.right : 99; });
             assert.ok(gap >= 12, '본사 알림·회사 기준 단추 간격 ' + gap + 'px');
             await p.screenshot({ path: join(OUT, '11-폰-오늘-본사상자.png') });
-            await p.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'standards' } }));
+            await p.locator('#todayFeed').getByRole('button', { name: '회사 기준 보기', exact: true }).click();
             await p.waitForSelector('#workflowDialog .wf-std', { timeout: 8000 });
             await p.screenshot({ path: join(OUT, '11a-폰-회사기준-목록.png') });
             await p.click('#workflowDialog .wf-std [data-op="detail"]');

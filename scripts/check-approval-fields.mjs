@@ -40,12 +40,15 @@ assert.ok(usersBlock.includes("hasOnly(['name'])"),
     + '  isPresident() 가 통째로 무의미해진다(스스로 회장이 될 수 있다)');
 
 // ── ② 클라이언트도 자기 칸만 쓰는가 ──────────────────────────────────
-assert.ok(/currentUserRole === 'vp'\)\s*updateObj\.vpStatus/.test(appr),
-    'approvals.js 에서 부회장이 vpStatus 만 쓰는 분기가 사라졌다');
-assert.ok(/currentUserRole === 'president'\)\s*updateObj\.presStatus/.test(appr),
-    'approvals.js 에서 회장이 presStatus 만 쓰는 분기가 사라졌다');
-assert.ok(!/updateObj\.presStatus[\s\S]{0,60}currentUserRole === 'vp'/.test(appr),
-    '부회장 분기가 presStatus 를 건드린다');
+const changeStatus = appr.slice(appr.indexOf('function updateApprovalStatus('));
+assert.ok(changeStatus.includes("ownField = role === 'vp' ? 'vpStatus' : role === 'president' ? 'presStatus' : null"),
+    '회장·부회장 역할은 자기 결재칸 하나에만 대응한다');
+assert.ok(changeStatus.includes('updateObj = { status, [ownField]: actionType };'),
+    '관리단 승인·반려는 자기 결재칸과 합산 상태만 쓸 수 있다');
+
+const expense = read('public/js/features/expenses.js');
+assert.ok(/\.\.\.next,\s+approvalRound: firebase\.firestore\.FieldValue\.increment\(1\)/.test(expense),
+    '같은 ID로 지출품의서를 재상신할 때 새 상신 차수를 저장해야 한다');
 
 // ── ③ 둘이 같은 문자열로 판정하는가 (한쪽만 바뀌면 조용히 어긋난다) ──
 assert.ok(/title === '회장'/.test(auth),

@@ -19,6 +19,8 @@ export const state = {
 
     editingLogId: null,
     editingMeetId: null,
+    editingApprovedDocId: null,
+    editingApprovedExpId: null,
     editingComplaintId: null,
     editingEventId: null,
 

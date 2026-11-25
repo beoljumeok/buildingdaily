@@ -1,5 +1,7 @@
 // DOM / UI helpers: escHtml, tab change, modal alert/confirm, loading overlay, image viewer, toast.
 
+import { renderManagerMobileFrame, setManagerMobileView } from '../features/managerMobile.js';
+
 function escHtml(str) {
     if (!str) return '';
     return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -100,6 +102,8 @@ function changeTab(tabId, el) {
     // 탑바 라벨 갱신
     const lbl = document.getElementById('topbarLabel');
     if (lbl) lbl.textContent = TAB_LABELS[tabId] || tabId;
+    if (changed && ['tab4', 'tab5', 'tab8', 'tabNotice'].includes(tabId)) setManagerMobileView(tabId, 'write');
+    renderManagerMobileFrame(tabId);
     // 모바일에서 탭 선택 시 사이드바 닫기
     const sidebar = document.getElementById('sidebar');
     const overlay = document.getElementById('sidebarOverlay');

@@ -39,6 +39,33 @@ export function aptCol(collectionName) {
     return db.collection('apartments').doc(APT_ID).collection(collectionName);
 }
 
+// 옛 날짜는 기존 문서 ID를 유지하고, 비어 있는 날짜는 카톡과 같은 날짜 ID를 사용한다.
+// Firestore 웹 SDK는 트랜잭션 안에서 쿼리 대신 문서 참조만 읽을 수 있다.
+export async function writeWorkLogDay(date, makePatch, editingId = null) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('업무일지 날짜가 올바르지 않습니다.');
+    const col = aptCol('workLogs');
+    const daily = col.doc(date);
+    const old = editingId ? null : (await col.where('date', '==', date).limit(1).get()).docs[0]?.ref;
+    const target = editingId ? col.doc(editingId) : old || daily;
+    return db.runTransaction(async tx => {
+        let ref = target;
+        let snap = await tx.get(ref);
+        if (!snap.exists && !editingId && ref.id !== daily.id) {
+            ref = daily;
+            snap = await tx.get(ref);
+        }
+        const before = snap.exists ? snap.data() : null;
+        if ((editingId && !before) || (before && before.date !== date)) {
+            throw new Error('업무일지를 다시 불러온 후 저장해 주세요.');
+        }
+        const patch = makePatch(before);
+        if (patch === null) tx.delete(ref);
+        else if (snap.exists) tx.update(ref, patch);
+        else tx.set(ref, { date, content: '', workPhotos: [], tags: [], timestamp: firebase.firestore.FieldValue.serverTimestamp(), ...patch });
+        return { id: ref.id, before, patch };
+    });
+}
+
 // 아파트 스코프 Storage 경로: apartments/{aptId}/{path}
 export function aptStorageRef(path) {
     if (!APT_ID) throw new Error('aptStorageRef: 로그인 전 호출 불가');

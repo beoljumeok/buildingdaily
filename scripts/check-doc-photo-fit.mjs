@@ -39,7 +39,7 @@ async function run(browser, mut) {
         document.getElementById('docPurpose').value = '옥상 방수층 노후로 누수가 발생하여 아래와 같이 보수 공사를 시행하고자 합니다.';
     });
     const setItems = (items) => ev(async (items) => {
-        const docs = await import('/js/features/docs.js?v=2');
+        const docs = await import('/js/features/docs.js');
         document.getElementById('docItemList').innerHTML = '';
         items.forEach(([k, v]) => docs.addDocItem(k, v));
     }, items);
@@ -50,13 +50,13 @@ async function run(browser, mut) {
         const before = await ev(() => (window.__st.docBodyBlocks || []).length);
         await page.setInputFiles('#docBodyImageInput', files);
         await page.waitForFunction((n) => (window.__st.docBodyBlocks || []).length === n && window.__st.docPhotoFitPending, before + files.length);
-        await ev(async () => (await import('/js/features/docs.js?v=2')).fitDocPhotos());
+        await ev(async () => (await import('/js/features/docs.js')).fitDocPhotos());
     };
     const imgs = () => ev(() => window.__st.docBodyBlocks.filter((b) => b.type === 'image').map((b) => ({ size: b.size, pct: b.pct, auto: !!b.auto })));
     // 지금 미리보기(또는 auto 사진을 pct 로 바꾼 미리보기)를 인쇄 창 문서로 A4 PDF 에 찍어 쪽 수를 센다
     const pdfPages = async (pct) => {
         const html = await ev(async (pct) => {
-            const docs = await import('/js/features/docs.js?v=2'), prt = await import('/js/features/print.js');
+            const docs = await import('/js/features/docs.js'), prt = await import('/js/features/print.js');
             const auto = window.__st.docBodyBlocks.filter((b) => b.auto), keep = auto.map((b) => b.pct);
             if (pct) auto.forEach((b) => { b.pct = pct; });
             docs.generateHWPDoc();
@@ -87,7 +87,7 @@ async function run(browser, mut) {
     // 넷 중 둘을 빼면 남은 둘이 다시 커진다
     await page.click('#docBodyEditor button[data-op="remove"][data-i="0"]');
     await page.click('#docBodyEditor button[data-op="remove"][data-i="0"]');
-    await ev(async () => (await import('/js/features/docs.js?v=2')).fitDocPhotos());
+    await ev(async () => (await import('/js/features/docs.js')).fitDocPhotos());
     const s3b = await imgs();
     // 손댄 사진(막대로 100%)은 다음 사진을 넣어도 그대로
     await reset(); await add([file('portrait', 1)]);
@@ -131,7 +131,7 @@ async function run(browser, mut) {
     await page.setInputFiles('#docBodyImageInput', [file('landscape', 2)]);
     await page.waitForFunction(() => (window.__st.docBodyBlocks || []).length === 2 && window.__st.docPhotoFitPending);
     const t0 = Date.now();
-    const done = await ev(async () => Promise.race([(await import('/js/features/docs.js?v=2')).fitDocPhotos().then(() => true), new Promise((z) => setTimeout(() => z(false), 20000))]));
+    const done = await ev(async () => Promise.race([(await import('/js/features/docs.js')).fitDocPhotos().then(() => true), new Promise((z) => setTimeout(() => z(false), 20000))]));
     const s8 = { done, ms: Date.now() - t0, list: await imgs() };
 
     const checks = [

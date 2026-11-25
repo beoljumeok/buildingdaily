@@ -1,6 +1,5 @@
 import { state } from '../store.js';
 import { escHtml } from '../utils/dom.js';
-import { renderLogsFiltered } from './worklog.js';
 
 const TAG_CATEGORIES = {
     유형: ['주차', '누수', '엘리베이터', '청소', '관리비', '전기', '소음', '화재', '보안', '시설점검', '공사', '자가보수'],
@@ -62,7 +61,7 @@ function toggleLogTagFilter(tag, btn) {
     const i = state.logTagFilter.indexOf(tag);
     if (i >= 0) { state.logTagFilter.splice(i, 1); btn.classList.remove('active'); }
     else { state.logTagFilter.push(tag); btn.classList.add('active'); }
-    renderLogsFiltered();
+    document.dispatchEvent(new CustomEvent('logs:refresh'));
 }
 
 export { TAG_CATEGORIES, renderTagSelector, toggleTag, setTags, renderTagChipsReadonly, renderLogTagFilter, toggleLogTagFilter };

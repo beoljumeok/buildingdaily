@@ -56,7 +56,7 @@ try {
             inputs:[...document.querySelectorAll('#tab4 input,#tab4 textarea,#tab8 input,#tab8 textarea,#tabNotice input,#tabNotice textarea')].map(e=>[e.id,e.value,e.checked]),
             state:{docPhotos:state.currentDocPhotos,expPhotos:state.currentExpPhotos,blocks:state.docBodyBlocks,notice:state.notice},
             previews:['docPreviewArea','expPreviewArea'].map(id=>document.getElementById(id).innerHTML),
-            editing:window.editingApprovedDocId
+            editing:[state.editingApprovedDocId,state.editingApprovedExpId]
         });
         window.__keptDraft=window.__docSnapshot();
         document.getElementById('mainDashboard').style.display='none';

@@ -406,8 +406,9 @@ async function openDuties() {
             const allDone = !!d.sent && rs.length > 0 && done === rs.length;
             const side = allDone ? html`<span class="wf-badge is-ok">모두 완료</span>` : days < 0 ? html`<span class="wf-badge is-new">${-days}일 지남</span>`
                 : html`<span class="wf-badge ${days <= 30 ? 'is-doing' : ''}">${days ? days + '일 남음' : '오늘까지'}</span>`;
+            const cycleLabel = DUTY_CYCLES.find(([v]) => v === d.cycleMonths)?.[1] ?? '';
             return html`<div class="wf-card wf-duty"><div class="wf-duty-main"><span class="wf-card-title">${d.title}</span>
-                <span class="wf-card-sub"><span class="wf-chip">${(DUTY_CYCLES.find(([v]) => v === d.cycleMonths) || [, ''])[1]}</span><span class="wf-due">기한 ${dateKo(d.nextDue)}</span><span class="wf-meta">${d.aptIds.length}곳</span><span class="wf-meta">${d.sent ? `완료 ${done}/${rs.length}` : '미전송'}</span></span></div>${side}
+                <span class="wf-card-sub"><span class="wf-chip">${cycleLabel}</span><span class="wf-due">기한 ${dateKo(d.nextDue)}</span><span class="wf-meta">${d.aptIds.length}곳</span><span class="wf-meta">${d.sent ? `완료 ${done}/${rs.length}` : '미전송'}</span></span></div>${side}
                 <div class="wf-duty-acts">${d.sent ? button('dutyMsg', '보낸 업무지시 보기', html`data-id="${d.sent.id}"`) : button('dutySend', '현장에 보내기', html`class="wf-primary" data-id="${d.id}"`)}${d.sent ? button('dutyNext', d.cycleMonths ? '다음 회차로' : '끝내기', html`data-id="${d.id}"`) : ''}${button('dutyEdit', '고치기', html`class="wf-text-btn" data-id="${d.id}"`)}</div></div>`;
         };
         show('교육·자격 기한', html`

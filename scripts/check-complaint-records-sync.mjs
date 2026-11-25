@@ -230,7 +230,7 @@ function staticChecks() {
         delBody.slice(0, 0));
 
     // S6 — 민원 문서 저장 객체에 records 전용 필드가 안 섞였다(P0-3 승인 조건)
-    const RECORD_ONLY = ['rawText', 'rawRef', 'aiStatus', 'schema', 'legacyRef', 'legacyCategory', 'inputId'];
+    const RECORD_ONLY = ['rawText', 'rawRef', 'aiStatus', 'schema', 'legacyRef', 'legacyCategory', 'inputId', 'workLogId'];
     const leak = [];
     for (const [rel, names] of [['js/features/today.js', ['data']], ['js/features/complaints.js', ['obj']]]) {
         const src = readPub(rel);
@@ -384,6 +384,12 @@ const installFakeDb = (page, seed) => page.evaluate(async ({ seed, APT }) => {
             },
         };
     };
+    fb.db.runTransaction = async (run) => {
+        const batch = fb.db.batch();
+        const result = await run({ ...batch, get: (ref) => ref.get() });
+        await batch.commit();
+        return result;
+    };
     fb.setAptId(APT);
     const { state } = await import('/js/store.js');
     state.currentUserRole = 'staff';
@@ -419,12 +425,12 @@ const snapshot = (page) => page.evaluate(({ APT }) => {
         records: all(`apartments/${APT}/records`).map(([id, d]) => ({
             id: nm(id), date: d.date, text: d.text, kind: d.kind, aiStatus: d.aiStatus, source: d.source,
             status: d.status, loc: d.loc, legacyCategory: d.legacyCategory, inputId: d.inputId ? nm(d.inputId) : undefined,
-            legacyRef: nmRef(d.legacyRef), rawRef: nmRef(d.rawRef), deletedAt: ts(d.deletedAt),
+            workLogId: d.workLogId ? nm(d.workLogId) : undefined, legacyRef: nmRef(d.legacyRef), rawRef: nmRef(d.rawRef), deletedAt: ts(d.deletedAt),
             deletedReason: d.deletedReason, deletedSource: nmRef(d.deletedSource), supersededAt: ts(d.supersededAt),
         })).sort((a, b) => a.id.localeCompare(b.id)),
         raws: all(`recordRaw/${APT}/items`).map(([id, d]) => ({ id: nm(id), rawText: d.rawText, date: d.date, source: d.source }))
             .sort((a, b) => a.id.localeCompare(b.id)),
-        workLogs: all(`apartments/${APT}/workLogs`).map(([, d]) => ({ date: d.date, content: d.content, metaN: (d.meta || []).length }))
+        workLogs: all(`apartments/${APT}/workLogs`).map(([id, d]) => ({ id: nm(id), date: d.date, content: d.content, metaN: (d.meta || []).length }))
             .sort((a, b) => String(a.date).localeCompare(String(b.date))),
         history: all(`apartments/${APT}/history`).map(([, d]) => ({
             target: nmRef(d.target), op: d.op, kind: d.kind,
@@ -641,9 +647,10 @@ async function regression(browser, afterOrigin, beforeOrigin) {
             const same = ['date', 'text', 'kind', 'aiStatus', 'source', 'status', 'loc', 'legacyCategory']
                 .every((k) => ra[k] === rb[k]);
             const logA = a.records.filter((r) => r.kind === '일지');
-            ok('R5', "'오늘 적기' 저장 — 민원·record 내용이 변경 전과 같고, 일지 줄 record 도 그대로",
+            ok('R5', "'오늘 적기' 저장 — 민원·record 내용이 변경 전과 같고, 일지 줄 record 에 실제 원본 ID 저장",
                 sameComplaints && same && ra.inputId === rb.inputId && logA.length === 1 && logA[0].text === '예시 옥상 순찰'
-                && a.workLogs.length === 1 && a.workLogs[0].content === '예시 옥상 순찰',
+                && a.workLogs.length === 1 && a.workLogs[0].content === '예시 옥상 순찰'
+                && logA[0].workLogId === a.workLogs[0].id,
                 detail || `after ${JSON.stringify(ra).slice(0, 200)} · before ${JSON.stringify(rb).slice(0, 200)}`);
         }
         if (name === 'R6') {
@@ -666,7 +673,8 @@ async function regression(browser, afterOrigin, beforeOrigin) {
             const logB = b.records.filter((r) => r.kind === '일지');
             ok('R8', "구분 바꾸기(민원→일지) — 일지 줄·record 가 생기고 민원 쪽은 닫힌다 · inputId 사슬 유지",
                 sameComplaints && ra.deletedAt === 'TS' && logA.length === 1 && logA[0].text === '예시 민원 셋'
-                && logA[0].inputId === 'in1' && logB.length === 1 && logB[0].inputId === undefined,
+                && logA[0].inputId === 'in1' && logB.length === 1 && logB[0].inputId === undefined
+                && a.workLogs.length === 1 && logA[0].workLogId === a.workLogs[0].id,
                 detail || `after 일지 ${JSON.stringify(logA[0] || null).slice(0, 160)} · before inputId=${(logB[0] || {}).inputId}`);
         }
         ok(`${name}E`, `${name} 페이지 오류 없음(전/후)`, A.errs.length === 0 && B.errs.length === 0,

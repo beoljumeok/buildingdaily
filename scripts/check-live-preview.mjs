@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const idx = read('public/index.html');
 const main = read('public/js/main.js');
+const preview = read('public/js/features/documentPreviews.js');
+const navigation = read('public/js/navigation.js');
 const exp = read('public/js/features/expenses.js');
 const docs = read('public/js/features/docs.js');
 const meet = read('public/js/features/meetings.js');
@@ -16,13 +18,15 @@ for (const action of ['generateHWPDoc', 'previewExpDoc', 'generateMeetDoc']) {
     assert.ok(!idx.includes(`data-action="${action}"`), `index.html에 ${action} 버튼 부활`);
 }
 
-// ② main.js 라이브 배선: 세 탭 모두 등록 + 탭 진입 렌더 훅
+// ② 라이브 배선: 세 탭 모두 등록 + 탭 진입 렌더 훅
 // 빈 폼 = 스켈레톤, 내용 있으면 실서식 — 가드 안에 실서식 호출이 반드시 남아 있어야 함
-assert.ok(/tab4:[\s\S]{0,500}docs\.generateHWPDoc\(\)/.test(main), 'LIVE_PREVIEW tab4 누락');
-assert.ok(/tab5:[\s\S]{0,500}meet\.generateMeetDoc\(\)/.test(main), 'LIVE_PREVIEW tab5 누락');
-assert.ok(main.includes('skeletonHtml'), '빈 폼 스켈레톤 누락');
-assert.ok(/tab8:\s*\(\)\s*=>\s*exp\.previewExpDoc\(true\)/.test(main), 'LIVE_PREVIEW tab8(silent) 누락');
-assert.ok(/LIVE_PREVIEW\[tabId\]\(\)/.test(main), '탭 진입 렌더 훅 누락');
+assert.ok(/^initDocumentPreviews\(\);/m.test(main), '앱 부팅 시 미리보기 초기화 누락');
+assert.ok(/tab4:[\s\S]{0,500}docs\.generateHWPDoc\(\)/.test(preview), 'LIVE_PREVIEW tab4 누락');
+assert.ok(/tab5:[\s\S]{0,500}meet\.generateMeetDoc\(\)/.test(preview), 'LIVE_PREVIEW tab5 누락');
+assert.ok(preview.includes('skeletonHtml'), '빈 폼 스켈레톤 누락');
+assert.ok(/tab8:\s*\(\)\s*=>\s*exp\.previewExpDoc\(true\)/.test(preview), 'LIVE_PREVIEW tab8(silent) 누락');
+const enterTab = navigation.slice(navigation.indexOf('function enterAppTab('));
+assert.ok(/^\s+renderDocumentPreview\(tabId\);/m.test(enterTab), '탭 진입 렌더 훅 누락');
 
 // ③ 지출: silent 모드가 검증 알림을 우회하고, 저장 경로는 여전히 비-silent 검증
 assert.ok(/function previewExpDoc\(silent\)/.test(exp), 'previewExpDoc silent 파라미터 누락');
@@ -36,13 +40,13 @@ assert.ok(/changeTab\('tab4'[\s\S]{0,200}generateHWPDoc\(\)/.test(docs), 'restor
 assert.ok(/changeTab\('tab8'[\s\S]{0,200}previewExpDoc\(true\)/.test(exp), 'restoreExpenseFromRawData 렌더 누락');
 assert.ok(/changeTab\('tab5'[\s\S]{0,200}generateMeetDoc\(\)/.test(meet), 'editMeeting 렌더 누락');
 
-// ⑤ 2단 배치: 네 탭(기안·지출품의·회의록·공고문 — 공고문은 2-30) 모두 doc-2pane 랩 + 스케일러 쌍 존재, main.js가 넷 다 초기화
+// ⑤ 2단 배치: 네 탭(기안·지출품의·회의록·공고문) 모두 doc-2pane 랩과 스케일러 쌍 존재
 assert.equal((idx.match(/class="doc-2pane"/g) || []).length, 4, 'doc-2pane 랩 4개 아님');
 for (const id of ['docPreviewScaler', 'expPreviewScaler', 'meetPreviewScaler', 'noticePreviewScaler']) {
     assert.ok(idx.includes(`id="${id}"`), `index.html ${id} 누락`);
 }
 for (const pair of [["'docPreviewArea', 'docPreviewScaler'"], ["'expPreviewArea', 'expPreviewScaler'"], ["'meetPreviewArea', 'meetPreviewScaler'"], ["'noticePreviewArea', 'noticePreviewScaler'"]]) {
-    assert.ok(main.includes(`initPreviewScaler(${pair})`) || main.includes(`initPreviewScaler(${pair}, `), `main.js initPreviewScaler(${pair}) 누락`);
+    assert.ok(preview.includes(`initPreviewScaler(${pair})`) || preview.includes(`initPreviewScaler(${pair}, `), `initPreviewScaler(${pair}) 누락`);
 }
 
 // ⑥ 죽은 버튼을 가리키는 안내문이 남아 있지 않다

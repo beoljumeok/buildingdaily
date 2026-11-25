@@ -1,0 +1,403 @@
+.mgr-only { display: none !important; }
+
+@media screen and (max-width: 640px) {
+    #mainDashboard[data-manager-mobile] {
+        --mgr-radius: 12px;
+        --mgr-gap: 12px;
+        --mgr-tap: 44px;
+    }
+
+    /* 화면과 메뉴. 오늘 적기에는 기존 전용 머리줄을 그대로 쓴다. */
+    #mainDashboard[data-manager-mobile] :is(.mgr-frame, .mgr-menu-head, .mgr-log-summary, .mgr-complaint-detail, .mgr-past-records, .mgr-standard-title, .mgr-standard-actions, .mgr-document-summary, .mgr-settings-title, .mgr-form-back):not([hidden]) {
+        display: block !important;
+    }
+    #mainDashboard[data-manager-mobile] :is(.mgr-segment, .mgr-original):not([hidden]) { display: flex !important; }
+    #mainDashboard[data-manager-mobile] .record-card-head .mgr-only:not([hidden]) { display: inline-flex !important; }
+    #mainDashboard[data-manager-mobile]:has(.mgr-frame:not([hidden])) :is(.app-topbar, .hamburger-btn) { display: none; }
+    #mainDashboard[data-manager-mobile] .main-content:has(.mgr-frame:not([hidden])) { background: var(--bg); }
+    #mainDashboard[data-manager-mobile] .mgr-frame { margin: 0 -14px; }
+    #mainDashboard[data-manager-mobile] .mgr-bar {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        min-height: 56px; padding: 0 14px; color: var(--text-main);
+        background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    #mainDashboard[data-manager-mobile] .mgr-bar button {
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+        min-height: var(--mgr-tap); border: 0; border-radius: 8px; background: transparent;
+        padding: 0 8px; color: var(--text-label); font: inherit; font-size: 15px; font-weight: 700;
+        cursor: pointer;
+    }
+    #mainDashboard[data-manager-mobile] .mgr-bar button[hidden],
+    #mainDashboard[data-manager-mobile] .mgr-brand[hidden] { display: none; }
+    #mainDashboard[data-manager-mobile] .mgr-bar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+    #mainDashboard[data-manager-mobile] .mgr-brand { display: inline-flex; align-items: center; gap: 7px; padding-left: 5px; font-size: 19px; font-weight: 800; }
+    #mainDashboard[data-manager-mobile] .mgr-heading { padding: 18px 18px 16px; }
+    #mainDashboard[data-manager-mobile] .mgr-heading > div { color: var(--text-label); font-size: 14px; line-height: 1.45; font-weight: 600; overflow-wrap: anywhere; }
+    #mainDashboard[data-manager-mobile] .mgr-heading h1 {
+        margin: 3px 0 0; font-size: 28px; line-height: 1.23; font-weight: 800; letter-spacing: -.035em; color: var(--text-main);
+    }
+    #mainDashboard[data-manager-mobile] .main-content > .tab-pane.active:not(#tabToday, #tabWeek) {
+        padding: 0 4px 22px; min-width: 0;
+    }
+    #mainDashboard[data-manager-mobile] .tab-pane:not(#tabToday, #tabWeek) > .hub-tabs {
+        gap: 4px; margin: 0 0 var(--mgr-gap); padding: 3px; background: var(--surface);
+        border: 1px solid var(--border); border-radius: var(--mgr-radius);
+    }
+    #mainDashboard[data-manager-mobile] .tab-pane:not(#tabToday, #tabWeek) > .hub-tabs .hub-tab {
+        flex: 1 0 auto; min-height: var(--mgr-tap); padding: 6px 9px; border: 0; border-radius: 8px;
+        font-size: 14px; line-height: 1.35; font-weight: 700;
+    }
+    #mainDashboard[data-manager-mobile] .tab-pane:not(#tabToday, #tabWeek) > .hub-tabs .hub-tab.on { background: var(--primary-bg); color: var(--primary-text); }
+    #mainDashboard[data-manager-mobile] .tab-pane:not(#tabToday, #tabWeek) > .hub-tabs .hub-tab.on::after { display: none; }
+    #mainDashboard[data-manager-mobile] #sidebar.open {
+        z-index: 1001; inset: 0; width: 100%; height: 100dvh; max-width: none;
+        padding: 0 18px calc(20px + env(safe-area-inset-bottom, 0px));
+        overflow-y: auto; background: var(--bg); border: 0; box-shadow: none;
+    }
+    #mainDashboard[data-manager-mobile] #sidebar.open :is(.sb6-brand, .sb6-site, .sb6-div, .sb6-sub, .sb6-fs-label, .mgr-letter) { display: none; }
+    #mainDashboard[data-manager-mobile] #sidebar.open .mgr-bar { position: sticky; top: 0; z-index: 1; margin: 0 -18px; }
+    #mainDashboard[data-manager-mobile] #sidebar.open .mgr-heading { padding: 18px 0 15px; }
+    #mainDashboard[data-manager-mobile] #sidebar.open h2 { margin: 0 0 10px; font-size: 19px; font-weight: 800; }
+    #mainDashboard[data-manager-mobile] #sidebar.open .sb6-nav { margin: 12px 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; padding: 0; }
+    #mainDashboard[data-manager-mobile] #sidebar.open .sb6-item:not(.officer-only) {
+        min-height: 44px; justify-content: center; margin: 0; padding: 7px; text-align: center;
+        background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    }
+    #mainDashboard[data-manager-mobile] #sidebar.open .sb6-item.active { background: var(--primary-bg); color: var(--primary-text); }
+    #mainDashboard[data-manager-mobile] #sidebar.open .sb6-bottom { margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; border: none; }
+    #mainDashboard[data-manager-mobile] #sidebar.open .sb6-fs {
+        display: flex; gap: 3px; padding: 3px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    }
+    #mainDashboard[data-manager-mobile] #sidebar.open .sb6-fs:not([hidden]) .mgr-only { display: inline !important; }
+    #mainDashboard[data-manager-mobile] #sidebar.open .sb-fs-btn { flex: 1; width: auto; min-height: 44px; height: auto; padding: 6px 4px; font-size: 14px; }
+    #mainDashboard[data-manager-mobile] #sidebar.open :is(.sb6-pw,.sb6-user) { min-height: 44px; padding: 0 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+    #mainDashboard[data-manager-mobile] #sidebar.open .sb6-logout { min-height: 44px; }
+
+
+    /* 오늘 적기의 같은 정보는 가까이, 다음 행동은 한 번에 찾는다. */
+    #mainDashboard[data-manager-mobile] :is(.tdm-brand,.mgr-brand) svg { color: var(--primary); }
+    #mainDashboard[data-manager-mobile] :is(.tdm-menu,.mgr-bar button) { color: var(--text-label); }
+    #mainDashboard[data-manager-mobile] #tabToday .tdm-home-heading { padding: 14px 4px 11px; }
+    #mainDashboard[data-manager-mobile] #tabToday .tdm-title { font-size: 28px; line-height: 1.24; letter-spacing: -.035em; }
+    #mainDashboard[data-manager-mobile] #tabToday .tdm-date { font-size: 14px; line-height: 1.45; color: var(--text-label); font-weight: 600; }
+    #mainDashboard[data-manager-mobile] #tabToday .tdm-start {
+        padding: 12px; margin-bottom: 12px; border: 1px solid var(--border);
+        border-radius: var(--mgr-radius); background: linear-gradient(175deg, var(--primary-bg), var(--surface));
+    }
+    #mainDashboard[data-manager-mobile] #tabToday .tdm-start .tdm-card-hd { margin: 0; padding: 0 2px; font-size: 16px; line-height: 1.45; }
+    #mainDashboard[data-manager-mobile] #tabToday .tdm-pill { gap: 6px; margin-top: 8px; }
+    #mainDashboard[data-manager-mobile] #tabToday .tdm-pill-mic { min-height: 46px; }
+    #mainDashboard[data-manager-mobile] #tabToday .tdm-pill-btn { border-color: var(--border); font-size: 16px; }
+    #mainDashboard[data-manager-mobile] #tabToday .tdm-notice-heading { padding: 12px 14px 8px; }
+    #mainDashboard[data-manager-mobile] #tabToday .tdm-notice-heading h2 { font-size: 20px; letter-spacing: -.02em; }
+    #mainDashboard[data-manager-mobile] #tabToday .tdm-notice-heading span { background: var(--primary-bg); color: var(--primary-text); }
+    #mainDashboard[data-manager-mobile] #tabToday .today-feed { padding: 0 14px 10px; }
+    #mainDashboard[data-manager-mobile] #tabToday .wf-feed-group { margin: 8px 0 14px; }
+    #mainDashboard[data-manager-mobile] #tabToday .wf-feed-group.wf-overdue {
+        padding: 8px 10px; border-inline-start: 2px solid var(--danger);
+        border-radius: 8px; background: var(--danger-light);
+    }
+    #mainDashboard[data-manager-mobile] #tabToday .wf-overdue .tdy-sec-hd { background: transparent; border-color: var(--border); }
+    #mainDashboard[data-manager-mobile] #tabToday .wf-feed-group h3 { font-size: 16px; line-height: 1.4; font-weight: 800; }
+    #mainDashboard[data-manager-mobile] #tabToday .wf-feed-group .tdy-r-t { line-height: 1.5; }
+    #mainDashboard[data-manager-mobile] #tabToday .wf-feed-group .tdy-r-done { min-height: var(--mgr-tap); }
+    #mainDashboard[data-manager-mobile] #tabToday[data-mscreen="write"] .tdy6-inbar { border-radius: var(--mgr-radius); }
+    #mainDashboard[data-manager-mobile] #tabToday[data-mscreen="write"] #todayInput { line-height: 1.65; }
+    #mainDashboard[data-manager-mobile] #tabToday .tdm-review-card .tdm-row { min-height: var(--mgr-tap); }
+    #mainDashboard[data-manager-mobile] #tabToday :is(.tdm-review-card,.tdm-done-card) { border: 1px solid var(--border); border-radius: var(--mgr-radius); }
+
+    #mainDashboard[data-manager-mobile] .m-tabbar button[aria-current="page"] { color: var(--primary-text); }
+    #mainDashboard[data-manager-mobile] .m-tabbar button[aria-current="page"] .m-tab-ic::before {
+        content: ""; position: absolute; inset: 0 -6px; z-index: -1;
+        background: var(--primary-bg); border-radius: 8px;
+    }
+    #mainDashboard[data-manager-mobile] .m-tab-ic { isolation: isolate; }
+
+    /* 공통 컨트롤. 화면 안의 데이터와 동작에 새 경로를 만들지 않는다. */
+    #mainDashboard[data-manager-mobile] :is(.mgr-segment, .mgr-link-list) {
+        background: var(--surface); border: 1px solid var(--border); border-radius: var(--mgr-radius);
+    }
+    #mainDashboard[data-manager-mobile] .mgr-segment { gap: 4px; padding: 3px; background: var(--chip-neutral); }
+    #mainDashboard[data-manager-mobile] :is(.mgr-segment,.mgr-link-list,.mgr-actions,.mgr-form-back,.mgr-standard-actions) button,
+    #mainDashboard[data-manager-mobile] :is(.mgr-outline,.mgr-primary,.mgr-original) {
+        min-height: var(--mgr-tap); padding: 8px 11px; font: inherit; font-size: 15px; font-weight: 700;
+        border: 1px solid var(--border); border-radius: 8px;
+        background: var(--surface); color: var(--text-main); cursor: pointer;
+    }
+    #mainDashboard[data-manager-mobile] .mgr-segment button { flex: 1 1 0; min-width: 0; border: 0; line-height: 1.4; background: transparent; color: var(--text-label); }
+    #mainDashboard[data-manager-mobile] .mgr-segment button[aria-pressed="true"] {
+        background: var(--surface); color: var(--primary-text); box-shadow: 0 1px 3px rgba(27,31,39,.12);
+    }
+    #mainDashboard[data-manager-mobile] .mgr-link-list button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; min-height: 49px; border: 0; padding: 8px 14px; text-align: left; }
+    #mainDashboard[data-manager-mobile] .mgr-link-list button + button { border-top: 1px solid var(--line-row); border-radius: 0; }
+    #mainDashboard[data-manager-mobile] .mgr-link-list button span { color: var(--text-sub); }
+    #mainDashboard[data-manager-mobile] .mgr-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    #mainDashboard[data-manager-mobile] .mgr-actions button { flex: 1 1 110px; }
+    #mainDashboard[data-manager-mobile] :is(.mgr-primary,.mgr-actions .mgr-primary) { background: var(--primary); border-color: var(--primary); color: var(--surface); justify-content: center; align-items: center; }
+    #mainDashboard[data-manager-mobile] .mgr-muted { color: var(--text-sub); font-size: 14px; }
+    #mainDashboard[data-manager-mobile] .mgr-original { box-sizing: border-box; align-items: center; gap: 8px; color: var(--primary-text); margin: 14px 0; }
+    #mainDashboard[data-manager-mobile] .mgr-original input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; }
+    #mainDashboard[data-manager-mobile] .mgr-form-back { margin: 0 0 12px; }
+    #mainDashboard[data-manager-mobile] :is(.mgr-frame,.mgr-menu-head,.mgr-only) :is(button,input):focus-visible {
+        outline: 2px solid var(--primary); outline-offset: 2px;
+    }
+
+    /* 업무일지·민원 */
+    #mainDashboard[data-manager-mobile] #tab2.active { gap: var(--mgr-gap); }
+    #mainDashboard[data-manager-mobile] #tab2 > .hub-tabs { display: none; }
+    #mainDashboard[data-manager-mobile] #tab2 .record-layout { display: block; }
+    #mainDashboard[data-manager-mobile] #tab2 .record-dateheader {
+        position: relative; display: grid; grid-template-columns: var(--mgr-tap) minmax(0,1fr) var(--mgr-tap) auto !important;
+        align-items: center; gap: 1px; padding: 3px; background: var(--surface);
+        border: 1px solid var(--border); border-radius: var(--mgr-radius);
+    }
+    #mainDashboard[data-manager-mobile] #tab2 .record-date-main { grid-column: 2; grid-row: 1; pointer-events: none; justify-content: center; }
+    #mainDashboard[data-manager-mobile] #tab2 .record-date-title { justify-content: center; gap: 2px 5px; text-align: center; font-size: 14px; line-height: 1.35; }
+    #mainDashboard[data-manager-mobile] #tab2 .record-date-title > * { white-space: normal; }
+    #mainDashboard[data-manager-mobile] #tab2 .record-date-picker {
+        grid-column: 2; grid-row: 1; align-self: stretch; opacity: 0; z-index: 1;
+        display: block; position: relative; margin: 0; min-width: 0; font-size: 0;
+    }
+    #mainDashboard[data-manager-mobile] #tab2 .record-date-picker input { position: absolute; inset: 0; height: 100%; width: 100%; margin: 0; }
+    #mainDashboard[data-manager-mobile] #tab2 .record-date-picker input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; cursor: pointer; }
+    #mainDashboard[data-manager-mobile] #tab2 .record-dateheader:has(.record-date-picker input:focus-visible) { outline: 2px solid var(--primary); }
+    #mainDashboard[data-manager-mobile] #tab2 .record-date-actions { display: contents; }
+    #mainDashboard[data-manager-mobile] #tab2 [data-action="recordPrevDay"] { grid-column: 1; grid-row: 1; }
+    #mainDashboard[data-manager-mobile] #tab2 [data-action="recordNextDay"] { grid-column: 3; grid-row: 1; }
+    #mainDashboard[data-manager-mobile] #tab2 [data-action="recordToday"] { grid-column: 4; grid-row: 1; color: var(--primary-text); padding: 0 8px; }
+    #mainDashboard[data-manager-mobile] #tab2 .record-card { box-shadow: none; border-radius: var(--mgr-radius); }
+    #mainDashboard[data-manager-mobile] #tab2 .record-card-head { justify-content: space-between; gap: 8px; min-height: 50px; padding: 10px 12px; }
+    #mainDashboard[data-manager-mobile] #tab2 .record-card-head-title { font-size: 18px; }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-desktop-log-title,
+    #mainDashboard[data-manager-mobile] #tab2[data-mgr-view="log"] .record-card-head-meta,
+    #mainDashboard[data-manager-mobile] #tab2:not([data-mgr-view="log"]) .record-card-head .mgr-saved,
+    #mainDashboard[data-manager-mobile] #tab2[data-mgr-view="complaint-detail"] :is(.record-dateheader,.mgr-record-tabs) {
+        display: none !important;
+    }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-record-tabs button span {
+        display: inline-block; min-width: 19px; padding: 0 4px; margin-left: 4px;
+        border-radius: 20px; background: var(--border); font-size: 13px;
+    }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-record-tabs button[aria-pressed="true"] span { background: var(--primary-bg); }
+    #mainDashboard[data-manager-mobile] #tab2 .record-date-title { font-variant-numeric: tabular-nums; }
+    #mainDashboard[data-manager-mobile] #tab2 .record-date-nav { background: transparent; border-color: transparent; color: var(--text-label); }
+    #mainDashboard[data-manager-mobile] #tab2[data-mgr-view^="log"] .record-complaint,
+    #mainDashboard[data-manager-mobile] #tab2[data-mgr-view^="complaint"] .record-journal,
+    #mainDashboard[data-manager-mobile] #tab2:not([data-mgr-view="log-edit"]) .record-journal-body,
+    #mainDashboard[data-manager-mobile] #tab2:not([data-mgr-view="complaint-edit"]) .record-complaint-form,
+    #mainDashboard[data-manager-mobile] #tab2:is([data-mgr-view="log-edit"], [data-mgr-view="complaint-edit"], [data-mgr-view="complaint-detail"]) .mgr-past-records,
+    #mainDashboard[data-manager-mobile] #tab2:is([data-mgr-view="complaint-edit"], [data-mgr-view="complaint-detail"]) :is(.record-complaint-tabs,#recordComplaintList,.record-complaint>.record-card-head) { display: none !important; }
+    #mainDashboard[data-manager-mobile] #tab2:not([data-mgr-view="log"]) .mgr-log-summary,
+    #mainDashboard[data-manager-mobile] #tab2:not([data-mgr-view="complaint-detail"]) .mgr-complaint-detail {
+        display: none !important;
+    }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-log-summary { padding: 0 15px 15px; }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-log-summary ul { list-style: none; margin: 0; padding: 0; }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-log-summary li {
+        padding: 9px 0; border-bottom: 1px solid var(--line-row); font-size: 16px; line-height: 1.6; word-break: keep-all; white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-saved { display: inline-block; padding: 4px 8px; border-radius: 6px; background: var(--chip-neutral); color: var(--success); font-size: 13px; font-weight: 700; }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-saved[hidden] { display: none; }
+    #mainDashboard[data-manager-mobile] #tab2 .record-journal-body,
+    #mainDashboard[data-manager-mobile] #tab2 .record-complaint-form { padding: 12px; }
+    #mainDashboard[data-manager-mobile] #tab2 .record-journal-footer { gap: 6px; flex-wrap: wrap; }
+    #mainDashboard[data-manager-mobile] #tab2 :is(.record-journal-footer button,.record-attach-btn,.record-complaint-actions button,.record-complaint-tab,.record-subj-btn,.record-row-status) { min-height: var(--mgr-tap); }
+    #mainDashboard[data-manager-mobile] #tab2 .record-complaint-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 8px 12px; }
+    #mainDashboard[data-manager-mobile] #tab2 .record-complaint-tab.active { color: var(--primary-text); background: var(--primary-bg); }
+    #mainDashboard[data-manager-mobile] #tab2 .record-complaint-row { min-height: 58px; padding: 10px 12px; gap: 7px; border-bottom: 1px solid var(--line-row); }
+    #mainDashboard[data-manager-mobile] #tab2 .record-row-title { font-size: 16px; white-space: normal; overflow-wrap: anywhere; }
+    #mainDashboard[data-manager-mobile] #tab2 .record-row-status { font-size: 13px; padding-inline: 4px; max-width: 92px; }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-complaint-detail { padding: 16px; }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-complaint-detail section { margin: 14px 0; }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-complaint-detail section[hidden], #mainDashboard[data-manager-mobile] #tab2 .mgr-complaint-detail button[hidden] { display: none; }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-detail-top { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-start; }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-detail-top h2 { flex: 1 1 100%; margin: 0; font-size: 24px; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; min-width: 0; }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-detail-top span { flex: none; background: var(--primary-bg); padding: 4px 7px; border-radius: 8px; color: var(--primary-text); font-size: 14px; }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-complaint-detail h3 { margin: 0; font-size: 16px; }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-complaint-detail p { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-complaint-detail section p { padding: 11px 12px; border-radius: 8px; background: var(--bg); font-size: 16px; line-height: 1.65; }
+    #mainDashboard[data-manager-mobile] #tab2 .mgr-past-records h2 { margin: 0 0 8px; font-size: 18px; }
+
+    /* 기록 검색·보수 */
+    #mainDashboard[data-manager-mobile] #tab3 .moa-header-right { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; }
+    #mainDashboard[data-manager-mobile] #tab3 .moa-header-right .month-nav { width: 100%; }
+    #mainDashboard[data-manager-mobile] #tab3 :is(.month-nav, .log-search) { min-height: var(--mgr-tap); background: var(--surface); border: 1px solid var(--border); border-radius: var(--mgr-radius); }
+    #mainDashboard[data-manager-mobile] #tab3 .moa-excel-btn { margin-left: auto; min-height: 44px; }
+    #mainDashboard[data-manager-mobile] #tab3 .log-search input { min-width: 0; min-height: 44px; font-size: 16px; }
+    #mainDashboard[data-manager-mobile] #tab3 :is(.card,.log-card,.tl-card) { border-radius: var(--mgr-radius); box-shadow: none; }
+    #mainDashboard[data-manager-mobile] #tabMaint .maint-shell { display: flex; flex-direction: column; gap: 12px; }
+    #mainDashboard[data-manager-mobile] #tabMaint .maint-top-row { display: contents; }
+    #mainDashboard[data-manager-mobile] #tabMaint .maint-new-btn-v2 { align-self: flex-end; order: -1; min-height: 44px; border-radius: 8px; }
+    #mainDashboard[data-manager-mobile] #tabMaint .maint-stats { order: 2; margin: 4px 0 0; border: 1px solid var(--border); border-radius: var(--mgr-radius); background: var(--surface); padding: 4px; }
+    #mainDashboard[data-manager-mobile] #tabMaint .maint-list-pane { overflow: visible; }
+    #mainDashboard[data-manager-mobile] #tabMaint .maint-record-row { padding: 11px !important; border-radius: 0; }
+    #mainDashboard[data-manager-mobile] #tabMaint :is(.maint-row-act-btn, .maint-pick-open, .maint-file-row label, .maint-drawer-close) { min-height: 44px; }
+    #mainDashboard[data-manager-mobile] #tabMaint :is(.maint-drawer,.maint-wizard-card) { background: var(--bg); }
+    #mainDashboard[data-manager-mobile] #tabMaint .maint-drawer:not(.active) { display: none; }
+    #mainDashboard[data-manager-mobile] #tabMaint .maint-drawer.active { width: 100%; max-width: none; }
+    #mainDashboard[data-manager-mobile] #tabMaint :is(.maint-drawer-head,.maint-wizard-actions) { padding: 12px 16px; background: var(--surface); }
+    #mainDashboard[data-manager-mobile] #tabMaint .maint-wizard-actions { flex-direction: row; gap: 8px; padding-bottom: calc(14px + env(safe-area-inset-bottom,0px)); }
+    #mainDashboard[data-manager-mobile] #tabMaint .maint-wizard-actions .btn { min-width: 0; min-height: 48px; padding-inline: 7px; font-size: 14px; }
+
+    /* 점검 목록이 먼저, 작성 양식과 습관 달력은 기존 상태 그대로 아래에서 열린다. */
+    #mainDashboard[data-manager-mobile] #tabSafety.active { display: flex; flex-direction: column; gap: 12px; }
+    #mainDashboard[data-manager-mobile] #tabSafety > .hub-tabs { order: -4; margin: 0; }
+    #mainDashboard[data-manager-mobile] #tabSafety #safetyListArea { order: -3; }
+    #mainDashboard[data-manager-mobile] #tabSafety #safetyEditForm { order: -2; }
+    #mainDashboard[data-manager-mobile] #tabSafety .hc-grid { grid-template-columns: repeat(7, minmax(0,1fr)); }
+    #mainDashboard[data-manager-mobile] #tabSafety .hc-cell { max-width: 100%; height: auto; aspect-ratio: 1; }
+    #mainDashboard[data-manager-mobile] #tabSafety :is(.insp-row,.insp-add-fold,.insp-completed) { background: var(--surface); border: 1px solid var(--border); border-radius: var(--mgr-radius); }
+    #mainDashboard[data-manager-mobile] #tabSafety .insp-list { margin: 0; border: 0; }
+    #mainDashboard[data-manager-mobile] #tabSafety .insp-row {
+        grid-template-columns: minmax(0,1fr) auto; align-items: center;
+        min-width: 0; gap: 2px 8px; margin-bottom: 8px; padding: 10px 12px 6px;
+    }
+    #mainDashboard[data-manager-mobile] #tabSafety .insp-name { grid-area: 1 / 1; font-size: 17px; font-weight: 700; line-height: 1.36; }
+    #mainDashboard[data-manager-mobile] #tabSafety .insp-date { grid-area: 2 / 1; }
+    #mainDashboard[data-manager-mobile] #tabSafety .insp-dday {
+        grid-area: 1 / 2; justify-self: end; padding: 3px 7px; border-radius: 6px;
+        background: var(--chip-neutral); font-variant-numeric: tabular-nums;
+    }
+    #mainDashboard[data-manager-mobile] #tabSafety .insp-dday.soon { color: var(--warning); }
+    #mainDashboard[data-manager-mobile] #tabSafety .insp-dday.over { color: var(--danger); background: var(--danger-light); }
+    #mainDashboard[data-manager-mobile] #tabSafety .insp-acts { grid-area: 2 / 2; gap: 4px; }
+    #mainDashboard[data-manager-mobile] #tabSafety .insp-row:has(.insp-more[open]) .insp-acts { grid-area: 3 / 1 / 3 / -1; }
+    #mainDashboard[data-manager-mobile] #tabSafety :is(.insp-done-btn,.insp-txt,.insp-more summary,.insp-add-hd,.insp-completed summary) { min-height: 44px; }
+    #mainDashboard[data-manager-mobile] #tab1 .cal-legend { margin: 2px 0 8px; }
+    #mainDashboard[data-manager-mobile] #tab1 .calendar-layout .card { padding: 12px; border-radius: var(--mgr-radius); box-shadow: none; }
+    #mainDashboard[data-manager-mobile] #tab1 .pane-head { justify-content: space-between; }
+    #mainDashboard[data-manager-mobile] #tab1 .month-nav-btn { min-height: 44px; min-width: 44px; }
+    #mainDashboard[data-manager-mobile] #tab1 .cal-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    #mainDashboard[data-manager-mobile] #tab1 .cal-cell.selected { background: var(--primary-bg); color: var(--primary-text); }
+    #mainDashboard[data-manager-mobile] #tab1 #eventInput { min-width: 0; }
+    #mainDashboard[data-manager-mobile] #tab1 [data-action="addEvent"] { padding-inline: 10px !important; }
+
+    /* 화면 요약과 원본은 같은 서식 DOM을 사용한다. 인쇄 규칙은 screen 바깥에서 개입하지 않는다. */
+    #mainDashboard[data-manager-mobile] #tabStdLog > .hub-tabs { display: none; }
+    #mainDashboard[data-manager-mobile] #tabStdLog .stdlog-bar { margin: 0 0 12px; }
+    #mainDashboard[data-manager-mobile] #tabStdLog .stdlog-datenav { padding: 3px; border: 1px solid var(--border); border-radius: var(--mgr-radius); background: var(--surface); }
+    #mainDashboard[data-manager-mobile] #tabStdLog .stdlog-bar > [data-tab="tabToday"] { display: none; }
+    #mainDashboard[data-manager-mobile] #tabStdLog .mgr-standard-title { margin: 16px 0 8px; font-size: 19px; }
+    #mainDashboard[data-manager-mobile] #tabStdLog:not([data-mgr-view="paper"]) .stdlog-doc {
+        padding: 0; background: none; border: 0; box-shadow: none;
+    }
+    #mainDashboard[data-manager-mobile] #tabStdLog:not([data-mgr-view="paper"]) .stdlog-doc > :not(.stdlog-summary) { display: none; }
+    #mainDashboard[data-manager-mobile] #tabStdLog:not([data-mgr-view="paper"]) .stdlog-summary { margin: 0; background: var(--surface); border-color: var(--border); border-radius: var(--mgr-radius); padding: 6px 12px; }
+    #mainDashboard[data-manager-mobile] #tabStdLog:not([data-mgr-view="paper"]) [data-view="summary"],
+    #mainDashboard[data-manager-mobile] #tabStdLog[data-mgr-view="paper"] :is([data-view="paper"],.mgr-standard-title) { display: none !important; }
+    #mainDashboard[data-manager-mobile] #tabStdLog .mgr-standard-actions button { width: 100%; text-align: left; margin-top: 12px; color: var(--primary-text); }
+    #mainDashboard[data-manager-mobile] #tabStdLog .stdlog-out:not(:has(details[open])) { flex-wrap: wrap; }
+
+    /* 결재 진행 → 임시 저장 → 문서 작성. 상세는 목록 대신 기존 원본 열람을 사용한다. */
+    #mainDashboard[data-manager-mobile] #tab6.active { display: flex; flex-direction: column; }
+    #mainDashboard[data-manager-mobile] #tab6 > .docs-hub { order: 2; margin-top: 14px; }
+    #mainDashboard[data-manager-mobile] #tab6 > .docs-hub .hub-tab.on { display: none; }
+    #mainDashboard[data-manager-mobile] #tab6 > .docs-hub { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+    #mainDashboard[data-manager-mobile] #tab6 > .docs-hub .hub-tab:last-child { grid-column: 1 / -1; }
+    #mainDashboard[data-manager-mobile] #tab6 > .docs-hub .mgr-hub-title {
+        display: block !important; grid-column: 1 / -1;
+        margin: 0; padding: 10px 9px 3px; font-size: 17px; line-height: 1.4;
+    }
+    #mainDashboard[data-manager-mobile] #tab6 .appr-left :is(#apprListCard,#draftSection) { padding: 16px; }
+    #mainDashboard[data-manager-mobile] #tab6 .appr-ttl { font-size: 16px; line-height: 1.42; word-break: keep-all; }
+    #mainDashboard[data-manager-mobile] #tab6 .appr-meta { margin-top: 3px; color: var(--text-label); }
+    #mainDashboard[data-manager-mobile] #tab6 .appr-row .appr-stat { align-self: start; padding: 4px 6px; border-radius: 6px; background: var(--chip-neutral); }
+    #mainDashboard[data-manager-mobile] #tab6 .appr-two-pane { display: block; order: 1; }
+    #mainDashboard[data-manager-mobile] #tab6 .appr-left { gap: 12px; }
+    #mainDashboard[data-manager-mobile] #tab6 #apprListCard { order: -1; }
+    #mainDashboard[data-manager-mobile] :is(#tab6,#tab7) :is(.appr-two-pane,.meet-two-pane) { grid-template-columns: minmax(0,1fr); }
+    #mainDashboard[data-manager-mobile] :is(#tab6,#tab7) :is(.card,.appr-row,.meet-row) { border-radius: var(--mgr-radius); box-shadow: none; }
+    #mainDashboard[data-manager-mobile] #tab6 :is(.appr-type-filter,.record-complaint-tabs) { display: flex; flex-wrap: wrap; }
+    #mainDashboard[data-manager-mobile] #tab6 :is(.appr-type-chip,.record-complaint-tab,.appr-btn) { min-height: 44px; }
+    #mainDashboard[data-manager-mobile] #tab6:has(#approvalViewArea[style*="display: block"]) :is(.appr-left,.docs-hub),
+    #mainDashboard[data-manager-mobile] #tab7:has(#meetViewArea[style*="display: block"]) :is(.meet-left,.docs-hub) { display: none; }
+    #mainDashboard[data-manager-mobile] :is(#approvalViewArea,#meetViewArea) { padding: 14px 16px; }
+    #mainDashboard[data-manager-mobile] :is(#approvalViewArea,#meetViewArea) .pane-head { margin-bottom: 5px; }
+    #mainDashboard[data-manager-mobile] :is(#approvalViewArea,#meetViewArea) .pane-head .dash-card-title {
+        font-size: 14px; color: var(--text-label); font-weight: 600;
+    }
+    #mainDashboard[data-manager-mobile] :is(#approvalViewArea,#meetViewArea) .pane-head .dash-card-dot { display: none; }
+    #mainDashboard[data-manager-mobile] :is(#approvalViewArea,#meetViewArea) .pane-actions { padding-top: 10px; margin-top: 8px; }
+    #mainDashboard[data-manager-mobile] :is(#approvalViewArea,#meetViewArea) .pane-close { min-height: 44px; }
+    #mainDashboard[data-manager-mobile] :is(#approvalViewArea,#meetViewArea):not(:has(.mgr-original input:checked)) :is(#approvalDocScaler,#meetDocScaler) { display: none; }
+    #mainDashboard[data-manager-mobile] .mgr-document-summary h2 {
+        margin: 0 0 8px; font-size: 24px; line-height: 1.32; letter-spacing: -.025em; word-break: keep-all; overflow-wrap: anywhere;
+    }
+    #mainDashboard[data-manager-mobile] .mgr-document-summary h3 { margin: 18px 0 5px; font-size: 16px; }
+    #mainDashboard[data-manager-mobile] .mgr-doc-meta {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+        color: var(--text-label); font-size: 14px;
+    }
+    #mainDashboard[data-manager-mobile] [data-mgr-doc-status] {
+        padding: 3px 8px; border-radius: 6px; background: var(--chip-neutral); font-weight: 700;
+    }
+    #mainDashboard[data-manager-mobile] .mgr-amount {
+        display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px;
+        margin-top: 12px; padding: 10px 12px; background: var(--primary-bg); border-radius: 8px;
+        color: var(--text-label); font-size: 14px; font-weight: 700;
+    }
+    #mainDashboard[data-manager-mobile] .mgr-amount strong { font-size: 22px; color: var(--text-main); font-variant-numeric: tabular-nums; }
+    #mainDashboard[data-manager-mobile] .mgr-amount:has([data-mgr-doc-amount][hidden]) { display: none; }
+    #mainDashboard[data-manager-mobile] .mgr-document-summary dl { margin: 8px 0 12px; border: 1px solid var(--border); border-radius: 8px; }
+    #mainDashboard[data-manager-mobile] .mgr-document-summary dl > div { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 8px 10px; }
+    #mainDashboard[data-manager-mobile] .mgr-document-summary dl > div + div { border-top: 1px solid var(--border); }
+    #mainDashboard[data-manager-mobile] .mgr-document-summary dd { margin: 0; font-weight: 700; }
+    #mainDashboard[data-manager-mobile] .mgr-document-summary p { margin: 12px 0 0; padding: 11px 12px; background: var(--bg); border-radius: 8px; font-size: 16px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+    #mainDashboard[data-manager-mobile] .mgr-document-summary :is(p,.mgr-amount)[hidden] { display: none; }
+
+    /* 작성과 미리보기 전환. 인쇄·저장 핸들러와 입력은 기존 폼의 것을 그대로 사용한다. */
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice) > :is(.docs-hub,.wf-document-view) { display: none; }
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice) .mgr-doc-stage { margin-bottom: 12px; }
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice) .doc-2pane { display: block; }
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice)[data-mgr-view="write"] .doc-2pane > div:not(.doc-form),
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice)[data-mgr-view="preview"] .doc-2pane > .doc-form { display: none; }
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab8)[data-mgr-view="preview"] .doc-2pane > div:last-child { display: block; }
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab8)[data-mgr-view="write"] .doc-2pane > .doc-form { display: flex; }
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice) .doc-form { padding: 0; border-radius: var(--mgr-radius); box-shadow: none; overflow-wrap: anywhere; }
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice) .df-sec-hd { font-size: 17px; line-height: 1.4; }
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice) .df-label { color: var(--text-label); font-size: 14px; }
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice) .doc-form :is(input[type="date"],input[type="text"],select) {
+        min-height: var(--mgr-tap);
+    }
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice) .df-grid2 { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice) :is(.df-textbtn,.doc-actions button,.wl-photo-add) { min-height: 44px; white-space: normal; }
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice) :is(.doc-form input,.doc-form textarea,.doc-form select) { min-width: 0; max-width: 100%; }
+    #mainDashboard[data-manager-mobile] #tabMonthly .rep-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--mgr-radius); }
+    #mainDashboard[data-manager-mobile] #tabMonthly .rep-month { flex: 1; text-align: center; }
+    #mainDashboard[data-manager-mobile] #tabMonthly .rep-actions { flex-basis: 100%; padding: 0 4px 4px; }
+    #mainDashboard[data-manager-mobile] #tabMonthly .rep-actions .btn { min-height: 44px; width: 100%; }
+    #mainDashboard[data-manager-mobile] #tabMonthly :is(.mr-box,.mr-empty) { border-radius: var(--mgr-radius); box-shadow: none; }
+
+    #mainDashboard[data-manager-mobile] #tab3 .log-search { margin: 0; }
+    #mainDashboard[data-manager-mobile] #tab3 .moa-excel-btn { border-color: var(--border); background: var(--surface); color: var(--text-label); }
+    #mainDashboard[data-manager-mobile] #tab3 :is(.log-card,.tl-card) { line-height: 1.6; }
+    #mainDashboard[data-manager-mobile] #tabMaint .maint-row-name { font-size: 16px; line-height: 1.45; }
+    #mainDashboard[data-manager-mobile] #tabMonthly .rep-month { font-variant-numeric: tabular-nums; }
+
+    /* 현황판·도우미·본사 상세·사진 선택 */
+    #mainDashboard[data-manager-mobile] #tabDash .dash-hero { background: var(--surface); border: 1px solid var(--border); border-radius: var(--mgr-radius); padding: 14px; }
+    #mainDashboard[data-manager-mobile] #tabDash .dash-metric { min-height: 70px; border-radius: 8px; box-shadow: none; }
+    #mainDashboard[data-manager-mobile] #tabDash .dash-card { border-radius: var(--mgr-radius); box-shadow: none; }
+    #mainDashboard[data-manager-mobile] #tabLegal > .hub-tabs { display: none; }
+    #mainDashboard[data-manager-mobile] #tabLegal .dsp-page {
+        height: auto; min-height: 410px; max-height: none; background: var(--surface);
+        color: var(--text-main); border: 1px solid var(--border); border-radius: var(--mgr-radius); box-shadow: none;
+    }
+    #mainDashboard[data-manager-mobile] #tabLegal :is(.dsp-head, .dsp-composer) { background: var(--surface); border-color: var(--border); color: var(--text-main); }
+    #mainDashboard[data-manager-mobile] #tabLegal :is(.dsp-head-title, .dsp-disclaimer, .dsp-empty, .dsp-examples button, .dsp-composer textarea) { color: var(--text-main); }
+    #mainDashboard[data-manager-mobile] #tabLegal .dsp-examples button { min-height: 44px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+    #mainDashboard[data-manager-mobile] #tabLegal :is(.dsp-new-btn,.dsp-send) { min-height: 44px; min-width: 44px; }
+    body:has(#mainDashboard[data-manager-mobile]) .wf-dialog.wf-sheet { background: var(--bg); }
+    body:has(#mainDashboard[data-manager-mobile]) :is(.wf-bar,.wf-actbar,.wf-std-acts) { background: var(--surface); }
+    body:has(#mainDashboard[data-manager-mobile]:not([style*="display: none"])) .wf-dialog :is(.wf-card,.wf-doc-file,.wf-note) { border-radius: 8px; }
+    body:has(#mainDashboard[data-manager-mobile]:not([style*="display: none"])) .wf-sheet .wf-title { letter-spacing: -.025em; }
+    body:has(#mainDashboard[data-manager-mobile]:not([style*="display: none"])) .wf-sheet .wf-doc {
+        padding: 13px 14px; background: var(--surface); border: 1px solid var(--border);
+    }
+    body:has(#mainDashboard[data-manager-mobile]:not([style*="display: none"])) .wf-sheet .wf-fact { padding: 10px; }
+    body:has(#mainDashboard[data-manager-mobile]) #maintPickModal .maint-pick-card { width: 100%; max-height: 92dvh; border-radius: 12px; }
+}
+
+@media screen and (max-width: 370px) {
+    #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice) .df-grid2 { grid-template-columns: minmax(0,1fr); }
+}

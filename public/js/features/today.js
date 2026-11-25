@@ -6,7 +6,7 @@
 // ============================================
 import { state } from '../store.js';
 import { loadHqInbox, renderInboxNotice, pendingInbox } from './workflow.js';
-import { aptCol, logChange, auth, APT_ID } from '../api/firebase.js';
+import { aptCol, logChange, auth, APT_ID, writeWorkLogDay } from '../api/firebase.js';
 import { entryStart, entryDone } from '../usage.js';
 import { html, escHtml, uiConfirm, uiToast } from '../utils/dom.js';
 import { lineOf } from '../utils/text.js';
@@ -14,16 +14,16 @@ import { getTodayStr, fetchWithTimeout, withTimeout, dateKo } from '../utils/dat
 import {
     buildRecord, dualWriteRecords,
     openPendingRecord, markRecordAi, closePendingRecords,
-    softDeleteRecords, updateRecordText, discardRecord, unsortedQueries,
+    softDeleteRecords, updateRecordText, isOnlyWorkLog, discardRecord, unsortedQueries,
     commitComplaintStatus, commitComplaintCreate, commitComplaintUpdate, commitComplaintDelete,
 } from '../api/records.js';
 import { setSubscription } from '../subscriptions.js';
-import { renderCalendar } from './calendar.js?v=4';
+import { renderCalendar } from './calendar.js';
 import { geminiText, warmGemini } from '../api/gemini.js';
 import { uploadPhotosToStorage, renderPhotos } from './photos.js';
 import { renderTodayChips } from './todayChips.js';
 import { refreshSiteSummary } from './summary.js';
-import { clearTodayDeviceDraft, readTodayDeviceDraft, writeTodayDeviceDraft } from './drafts.js';
+import { autoSaveToLocalStorage, clearLocalStorageDraft, readLocalStorageDraft, rememberDraftForm } from './drafts.js';
 // main.js의 import 블록을 건드리지 않으려고 여기서 재수출한다 — data-action 등록은
 // today.applyTodayChip으로 잡힌다(main.js에 이미 today 모듈이 import돼 있음).
 export { applyTodayChip } from './todayChips.js';
@@ -34,7 +34,11 @@ state.todayDraftRaw = '';    // 이 초안들을 만든 원문 (고치기용)
 state.todayPendingRecIds = []; // P0-4: 아직 안 닫힌 '원본 즉시 저장' 문서들
 state.todayUnsorted = [];    // P0-6: 정리 안 된 기록(pending/failed/kind null)
 state.todayInspection = null; // 6a 설비 점검 구조화 — { 'YYYY-MM-DD': [{facility,status,note}×4] } 날짜별 4칸, 언급 안 된 설비는 미기재(추측 금지)
-state.todayInspectionSaved = null; // 저장된 오늘 설비 상태(세션 메모리) — 표준서식(6b)이 읽음
+state.todayInspectionSaved = null; // 저장이 확인된 오늘 설비 상태(세션 메모리) — 표준서식(6b)이 읽음
+let inspectionSaveNotice = '';
+const INSPECTION_SLOW = '시설물 점검 저장 확인 지연';
+const INSPECTION_CAP_MS = 12000;
+const inspectionWrites = new Map(); // 날짜별 서버 확인 대기 — 같은 요청을 중복 전송하지 않는다.
 state.todayBusy = false;     // 추출 or 저장 중
 state.todayBusyMsg = '';     // 진행 중 말풍선 문구 — 비면 '정리하는 중…'(기본)
 // 사진 업로드 대기 상한. Storage 업로드 + Firestore 쓰기라 records.js 의 8초보다 넉넉하다.
@@ -288,7 +292,7 @@ function renderThread() {
     //   고칠 수 있어야 분류 오류 되돌리기(90.2% 정확도의 안전장치)가 살아 있다.
     //   새로고침 뒤 복원된 줄은 전부 '이전'이라 ×만 남는다 — 그때는 민원·모아보기 화면에서 고친다.
     let lastSavedIdx = -1;
-    state.todayMsgs.forEach((m, i) => { if (m.role === 'saved') lastSavedIdx = i; });
+    state.todayMsgs.forEach((m, i) => { if (m.role === 'saved' && m.keys.length) lastSavedIdx = i; });
     const parts = state.todayMsgs.map((m, mi) => {
         if (m.role === 'user') {
             return html`<div class="tdy6-me">${m.content}<div class="tdy6-me-t">${m.t || ''}</div></div>`;
@@ -350,6 +354,10 @@ function renderThread() {
             <div class="tdy6-insp-hd">시설물 점검으로 정리했어요</div>
             ${rows}
             <div class="tdy6-insp-foot">말하지 않은 설비는 '미기재'로 남겨요</div>
+            ${inspectionSaveNotice ? html`<div class="tdy6-insp-foot" role="status">${inspectionSaveNotice}</div>` : ''}
+            ${!state.todayDrafts.length ? html`<div class="tdy6-gate-btns">
+                <button type="button" class="tdy6-gate-btn on" data-action="saveTodayDraft" ${state.todayBusy ? html.raw('disabled') : ''}>${state.todayBusy ? '저장 확인 중…' : '점검 다시 저장'}</button>
+            </div>` : ''}
         </div>`);
     }
     if (state.todayDrafts.length) {
@@ -1093,13 +1101,13 @@ export function commitTodayDraftItem() {
 }
 
 export function fixTodayDraft() {
-    if (!state.todayDrafts.length) return;
+    if (state.todayBusy || !state.todayDrafts.length) return;
     const input = document.getElementById('todayInput');
     if (keepTyped(input)) return;
     state.todayPending = null; // 고치기는 초안 재작성 의도 — 수정 대기가 입력을 가로채면 안 됨
     if (input) { input.value = state.todayDraftRaw; autoGrow(); input.focus(); }
     state.todayDrafts = [];
-    state.todayInspection = null;
+    if (!inspectionSaveNotice) state.todayInspection = null; // 저장을 확인하지 못한 점검은 남긴다.
     renderThread();
 }
 
@@ -1154,19 +1162,32 @@ async function addComplaint(d) {
 //   ※ 이 판단을 뒤집으려면 먼저 위 실측을 다시 할 것(scripts/probe-live-schema.mjs).
 //     scripts/check-dualwrite.mjs 가 "여기 dual-write 가 없음"을 검사로 지키고 있다.
 async function persistInspection(date, insp) {
-    const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
-    if (snap.empty) {
-        // 일지 줄 없이 점검만 있는 날 — 빈 content 문서 생성 (모아보기는 content 없는 문서를 걸러서 무해)
-        await aptCol('workLogs').add({ date, content: '', workPhotos: [], tags: [], inspection: insp, timestamp: firebase.firestore.FieldValue.serverTimestamp() });
-    } else {
-        const doc0 = snap.docs[0];
-        const cur = doc0.data().inspection;
-        const next = mergeInspection(cur, insp, date === getTodayStr());   // 지난 날짜는 합친다 — 함수 주석 참고
-        // 점검도 표준일지(6b)에 인쇄되는 기록 — 같은 날 두 번째 점검 서술이 이전 결과를 덮기 전에
-        // 원본을 이력에 남긴다(일지 본문과 같은 기준). 내용이 같으면 logChange가 알아서 건너뛴다.
-        logChange(`workLogs/${doc0.id}`, JSON.stringify(cur || ''), JSON.stringify(next), { date, kind: '점검', op: 'update' });
-        await doc0.ref.update({ inspection: next });
+    const isToday = date === getTodayStr();
+    const { id, before, patch } = await writeWorkLogDay(date, current => ({
+        inspection: current ? mergeInspection(current.inspection, insp, isToday) : insp,
+    }));
+    if (date === getTodayStr()) state.todayInspectionSaved = patch.inspection;
+    // 재시도 중 역사를 중복 기록하지 않도록 커밋이 끝나고 이전 값을 남긴다.
+    if (before) logChange(`workLogs/${id}`, JSON.stringify(before.inspection || ''), JSON.stringify(patch.inspection), { date, kind: '점검', op: 'update' });
+}
+
+async function saveInspectionDraft(date, slots) {
+    let write = inspectionWrites.get(date);
+    if (write && write.slots !== slots) {
+        // 앞선 쓰기가 끝난 뒤 새 내용을 보낸다. 느린 옛 요청이 뒤늦게 덮지 않게 한다.
+        await withTimeout(write.result, INSPECTION_CAP_MS, INSPECTION_SLOW);
+        inspectionWrites.delete(date);
+        write = null;
     }
+    if (!write) {
+        // 대기 상한 이후에도 서버 쓰기는 끝날 수 있다. 다시 눌러도 먼저 같은 응답을 확인한다.
+        write = { slots, result: persistInspection(date, slots).then(() => ({ ok: true }), error => ({ error })) };
+        inspectionWrites.set(date, write);
+    }
+    const result = await withTimeout(write.result, INSPECTION_CAP_MS, INSPECTION_SLOW);
+    inspectionWrites.delete(date);
+    if (!result.ok) throw result.error;
+    if (state.todayInspection?.[date] === slots) delete state.todayInspection[date];
 }
 
 // meta = AI가 뽑은 위치·분류를 줄 단위로 같이 남긴 것(타임라인 검색·칩용).
@@ -1182,14 +1203,10 @@ async function flushTodayPhotos(date) {
     const arr = state.currentTodayPhotos || [];
     if (!arr.length) return 0;
     const urls = await uploadPhotosToStorage(arr, 'worklogs');
-    const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
-    if (snap.empty) {
-        await aptCol('workLogs').add({ date, content: '', workPhotos: urls, tags: [],
-            timestamp: firebase.firestore.FieldValue.serverTimestamp() });
-    } else {
-        const cur = snap.docs[0].data();
-        await snap.docs[0].ref.update({ workPhotos: [...(cur.workPhotos || []), ...urls] });
-    }
+    await writeWorkLogDay(date, before => {
+        const photos = before?.workPhotos || before?.photos;
+        return { workPhotos: [...(Array.isArray(photos) ? photos : []), ...urls] };
+    });
     state.currentTodayPhotos = [];
     renderPhotos('today');
     return urls.length;
@@ -1205,18 +1222,14 @@ async function appendLogLines(date, items) {
     const at = timeLabel();
     const meta = items.flatMap(x => String(x.line).split('\n').map(s => s.trim()).filter(Boolean)
         .map(line => ({ line, cat: x.category || '', loc: (x.src && x.src.location) || '', at })));
-    const snap = await aptCol('workLogs').where('date', '==', date).limit(1).get();
-    if (snap.empty) {
-        await aptCol('workLogs').add({ date, content: joined, meta, workPhotos: [], tags: [], timestamp: sv() });
-    } else {
-        const cur = snap.docs[0].data();
-        const prev = (cur.content || '').trim();
-        await snap.docs[0].ref.update({
+    const { id: logId } = await writeWorkLogDay(date, before => {
+        const prev = (before?.content || '').trim();
+        return {
             content: prev ? prev + '\n' + joined : joined,
-            meta: [...(Array.isArray(cur.meta) ? cur.meta : []), ...meta],
+            meta: [...(Array.isArray(before?.meta) ? before.meta : []), ...meta],
             timestamp: sv(),
-        });
-    }
+        };
+    });
 
     // ── P0-3 dual-write ──────────────────────────────────────────────
     // ★기존 저장이 끝난 뒤에 부른다. 이 호출은 절대 throw 하지 않으며,
@@ -1240,8 +1253,10 @@ async function appendLogLines(date, items) {
                 inputId: src.inputId || null,   // ★P0-4: '원본 즉시 저장' 문서와 같은 사슬
                 loc: src.location || '', at,
                 legacyCategory: it.category || '',
+                workLogId: logId,
             }));
     }));
+    return logId;
 }
 
 // 연속 입력 대응: "저장할까요?"에 답 안 하고 계속 입력하는 흐름 — 새 입력이 오거나
@@ -1255,7 +1270,7 @@ export async function autoCommitPending({ waitForSend = true } = {}) {
     if (!state.todayDrafts.length || state.todayBusy) return;
     if (state.todayDraftEditIdx != null) commitTodayDraftItem();
     const oldest = state.todayDrafts.reduce((a, d) => Math.min(a, diffFromToday(d.date)), 0);
-    if (oldest < -2) {
+    if (oldest < -2 || Object.keys(state.todayInspection || {}).some(date => diffFromToday(date) < -2)) {
         // ★조용히 넘기지 않는다(2026-08-26). 보류 자체는 유지한다 — 사흘 이상 지난 일지를
         //   오인식으로 조용히 바꾸는 쪽이 더 위험하다. 다만 아무 말 없이 안 저장하면
         //   소장은 "적었는데 없다"로 겪는다. 오늘 실제로 그 사고가 났다.
@@ -1282,9 +1297,10 @@ export async function autoCommitPending({ waitForSend = true } = {}) {
 // 초안 일괄 저장 본문 — saveTodayDraft(수동)와 autoCommitPending(자동 확정)이 공유
 async function doSaveCore() {
     const drafts = state.todayDrafts;
-    if (!drafts.length || state.todayBusy) return;
+    if ((!drafts.length && !state.todayInspection) || state.todayBusy) return;
     {
         state.todayBusy = true;
+        state.todayBusyMsg = '저장하는 중';
         renderThread();
         // M1: 저장 성공한 draft 추적 — 뒤쪽이 실패해도 재시도 시 성공분이 중복 등록되지 않게
         const savedSet = new Set();
@@ -1297,12 +1313,12 @@ async function doSaveCore() {
                 else (logsByDate.get(d.date) || logsByDate.set(d.date, []).get(d.date)).push({ line: lineOf(d), category: d.category, src: d });
             }
             for (const [date, items] of logsByDate) {
-                await appendLogLines(date, items);
+                const logId = await appendLogLines(date, items);
                 items.forEach(it => savedSet.add(it.src));
                 // 폴백 저장 등으로 한 draft가 여러 줄일 수 있음 — 실제 저장 줄 단위로 앵커
                 // (통짜 앵커면 findLogLine이 못 찾아 수정/삭제 버튼이 죽는다)
                 for (const it of items) for (const line of it.line.split('\n').filter(s => s.trim())) {
-                    savedAnchors.push(mkAnchor({ kind: '일지', logDate: date, line, category: it.category, date, inputId: (it.src && it.src.inputId) || null, at: timeLabel(),
+                    savedAnchors.push(mkAnchor({ kind: '일지', logId, logDate: date, line, category: it.category, date, inputId: (it.src && it.src.inputId) || null, at: timeLabel(),
                         origin: (it.src && it.src.origin) || '', fallback: !!(it.src && it.src.fallback) }));
                 }
             }
@@ -1315,7 +1331,7 @@ async function doSaveCore() {
             const logDates = [...logsByDate.keys()];
             const photoDate = logDates.length === 1 ? logDates[0] : getTodayStr();
             let nPhoto = 0;
-            try { nPhoto = await flushTodayPhotos(photoDate); }
+            try { if (drafts.length) nPhoto = await flushTodayPhotos(photoDate); }
             catch (e) { console.error('사진 저장 실패:', e); uiToast('글은 저장했지만 사진은 못 올렸어요. 다시 눌러 주세요.', 'error'); }
 
             const nComp = drafts.filter(d => d.kind === '민원').length;
@@ -1325,26 +1341,29 @@ async function doSaveCore() {
             state.todayDrafts = [];
             // ★P0-4: 초안이 개별 기록으로 다 갈라져 저장됐으니 '원본 즉시 저장' 문서를 닫는다.
             //   지우지 않는다 — 원문은 recordRaw 에 남고, 같은 inputId 로 따라갈 수 있다.
-            if (state.todayPendingRecIds.length) {
+            if (drafts.length && state.todayPendingRecIds.length) {
                 closePendingRecords(state.todayPendingRecIds, '분류됨 — 개별 기록으로 저장');
                 state.todayPendingRecIds = [];
             }
-            // 설비 점검은 세션 메모리 + 그 날짜 일지 문서에 영속(S5) — 새로고침·다음날에도 6b가 읽는다.
-            // 별도 컬렉션 대신 기존 workLogs 문서 필드라 보안규칙 변경 불필요. 실패해도 세션 표시는 유지.
-            // ★날짜별로 그 날짜 일지에 저장한다(③ · 2026-09-22). 표준일지 화면값은 오늘 칸만(어제 것이 오늘 칸에 뜨면 안 된다).
-            if (state.todayInspection) {
-                const today = getTodayStr();
-                if (state.todayInspection[today]) state.todayInspectionSaved = state.todayInspection[today];
-                for (const [date, slots] of Object.entries(state.todayInspection)) {
-                    persistInspection(date, slots)
-                        .catch(e => console.error('설비 점검 영속화 실패(화면 표시는 유지):', e));
-                }
-            }
-            state.todayInspection = null;
-            entryDone('today', savedAnchors.length);   // 첫 타이핑 → 저장 완료까지 실제 걸린 시간
+            // 날짜별 점검은 저장을 확인한 것만 뺀다. 먼저 저장된 일지·민원·사진은 재시도에 포함하지 않는다.
+            const inspections = Object.entries(state.todayInspection || {});
+            const outcomes = await Promise.allSettled(inspections.map(([date, slots]) => saveInspectionDraft(date, slots)));
+            const errors = outcomes.filter(result => result.status === 'rejected');
+            const nInspection = inspections.length - errors.length;
+            const slow = errors.some(result => result.reason?.message === INSPECTION_SLOW);
+            for (const { reason } of errors) console.error('시설물 점검 저장 확인 실패:', reason);
+            if (!Object.keys(state.todayInspection || {}).length) state.todayInspection = null;
+            inspectionSaveNotice = slow
+                ? '시설물 점검 저장 확인이 늦어요. 점검 다시 저장을 눌러 진행을 확인해 주세요.'
+                : errors.length ? '시설물 점검을 저장하지 못했어요. 남은 점검을 다시 저장해 주세요.' : '';
+            if (drafts.length) entryDone('today', savedAnchors.length);
             // counts — 휴대폰 '저장 완료' 화면이 읽는다(문구를 다시 파싱하지 않으려고)
-            state.todayMsgs.push({ role: 'saved', head: `${msg} 저장했어요.`, keys: savedAnchors.map(a => a.k), counts: { log: nLog, comp: nComp, photo: nPhoto } });
-            uiToast('저장되었습니다.');
+            if (savedAnchors.length || nPhoto || (!errors.length && nInspection)) {
+                state.todayMsgs.push({ role: 'saved', head: msg ? `${msg} 저장했어요.` : '시설물 점검을 저장했어요.',
+                    keys: savedAnchors.map(a => a.k), counts: { log: nLog, comp: nComp, photo: nPhoto, inspection: nInspection } });
+            }
+            if (inspectionSaveNotice) uiToast(inspectionSaveNotice, slow ? 'info' : 'error', 6000);
+            else uiToast(drafts.length ? '저장되었습니다.' : '시설물 점검을 저장했어요.');
             refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신(실패해도 저장은 이미 끝남)
         } catch (e) {
             console.error('간편기록 저장 오류:', e);
@@ -1363,6 +1382,7 @@ async function doSaveCore() {
             }
         } finally {
             state.todayBusy = false;
+            state.todayBusyMsg = '';
             renderThread();
             renderTodayFeed();
         }
@@ -1373,7 +1393,7 @@ export async function saveTodayDraft() {
     // 편집 칸이 열린 채 저장을 누르면 쓰던 내용부터 반영 (조용한 유실 방지)
     if (state.todayDraftEditIdx != null) commitTodayDraftItem();
     const drafts = state.todayDrafts;
-    if (!drafts.length || state.todayBusy) return;
+    if ((!drafts.length && !state.todayInspection) || state.todayBusy) return;
     // ★표시(dup)는 입력 직후 조용히 붙지만, 그 조회는 화면을 안 늦추려고 비동기로 돈다 —
     //   적자마자 저장을 누르면 아직 안 끝나 있다. 저장 직전에 한 번 더 기다려야
     //   '표시는 없는데 중복'인 채 지나가는 자리가 없어진다 (2-20 B).
@@ -1381,7 +1401,8 @@ export async function saveTodayDraft() {
     await markDuplicateComplaints(drafts);
     renderThread();
     // 어느 한 건이라도 사흘 이상 과거면 확인 (오인식으로 과거 일지가 조용히 바뀌는 사고 방지)
-    const oldest = drafts.reduce((a, d) => Math.min(a, diffFromToday(d.date)), 0);
+    const oldest = Object.keys(state.todayInspection || {}).reduce((a, date) => Math.min(a, diffFromToday(date)),
+        drafts.reduce((a, d) => Math.min(a, diffFromToday(d.date)), 0));
     const saveWithDateGate = () => (oldest < -2
         ? uiConfirm({ ok: '저장', msg: '사흘 이상 지난 날짜가 있어요. 그대로 저장할까요?' }, () => doSaveCore())
         : doSaveCore());
@@ -1424,21 +1445,25 @@ function matchCandidates(ref) {
 
 // 일지 줄 찾기 — 정확히 같은 줄이 1개일 때만 성공.
 // 0개(NOT_FOUND)·2개 이상(DUP)이면 던진다: 텍스트 역매칭 오삭제가 최대 위험이라 탭으로 위임
-async function findLogLine(a) {
-    const snap = await aptCol('workLogs').where('date', '==', a.logDate).limit(1).get();
+async function findLogId(a, date) {
+    if (a.logId) return a.logId;
+    const snap = await withTimeout(aptCol('workLogs').where('date', '==', date).limit(2).get(), 8000, '일지 조회 지연');
     if (snap.empty) throw new Error('NOT_FOUND');
-    const doc = snap.docs[0];
-    const data = doc.data();
+    if (snap.docs.length !== 1) throw new Error('DUP');
+    return snap.docs[0].id;
+}
+
+function findLogLine(data, a) {
     const lines = (data.content || '').split('\n');
     const hits = lines.reduce((acc, s, i) => (s.trim() === a.line.trim() ? [...acc, i] : acc), []);
     if (!hits.length) throw new Error('NOT_FOUND');
     if (hits.length > 1) throw new Error('DUP');
-    return { doc, data, lines, idx: hits[0] };
+    return { lines, idx: hits[0] };
 }
 
 const CMD_ERR = {
     NOT_FOUND: '그 기록을 찾지 못했어요. 이미 지워졌거나 다른 화면에서 고쳐진 것 같아요. 업무 기록 탭에서 확인해 주세요.',
-    DUP: '같은 내용이 두 줄 이상 있어요. 헷갈리지 않게 업무 기록 탭에서 직접 고쳐 주세요.',
+    DUP: '같은 날짜의 일지가 여러 개이거나 같은 내용이 두 줄 이상 있어요. 업무 기록에서 직접 확인해 주세요.',
 };
 
 async function applyEdit(a, newText, confirmFirst) {
@@ -1456,17 +1481,19 @@ async function applyEdit(a, newText, confirmFirst) {
                 if (up.slow) uiToast('연결이 느려 확인이 늦어요. 잠시 뒤 목록에서 확인해 주세요.', 'info', 6000);
 
             } else {
-                const { doc, data, lines, idx } = await findLogLine(a);
-                // 한 문서에 여러 줄이 있으므로 바뀐 그 줄만 남긴다 (문서 통짜보다 이력이 읽기 쉽다)
-                logChange(`workLogs/${doc.id}`, lines[idx], newText, { date: a.logDate || a.date || '', kind: '일지', op: 'update' });
-                const wasLine = lines[idx];
-                lines[idx] = newText;
-                // ★줄을 고치면 그 줄의 meta(분류·위치·적은 시각)도 새 줄로 옮긴다(2026-09-22).
-                //   meta 는 줄 글자로 짝을 찾으므로(모아보기·오늘 적기), 안 옮기면 고친 줄의 분류·위치가 조용히 떨어진다.
-                const meta = Array.isArray(data.meta)
-                    ? { meta: data.meta.map(m => (m && m.line === wasLine.trim() ? { ...m, line: newText.trim() } : m)) } : {};
-                await doc.ref.update({ content: lines.join('\n'), ...meta, timestamp: svNow() });
-                updateRecordText({ date: a.logDate || a.date || '', oldText: wasLine, newText, kind: '일지' });
+                const date = a.logDate || a.date;
+                const logId = await findLogId(a, date);
+                const legacyRef = `workLogs/${logId}`;
+                const { before, patch } = await writeWorkLogDay(date, data => {
+                    const { lines, idx } = findLogLine(data, a);
+                    const wasLine = lines[idx];
+                    lines[idx] = newText;
+                    const meta = Array.isArray(data.meta)
+                        ? { meta: data.meta.map(m => (m && m.line === wasLine.trim() ? { ...m, line: newText.trim() } : m)) } : {};
+                    return { content: lines.join('\n'), ...meta, timestamp: svNow() };
+                }, logId);
+                logChange(legacyRef, a.line, newText, { date, kind: '일지', op: 'update' });
+                await updateRecordText({ date, legacyRef, before: before.content, after: patch.content, oldText: a.line, newText, kind: '일지' });
             }
             a.line = newText;
             state.todayMsgs.push({ role: 'ai', content: '고쳤어요.' });
@@ -1497,16 +1524,23 @@ async function removeStored(a) {
 
         return;
     }
-    const { doc, data, lines, idx } = await findLogLine(a);
-    logChange(`workLogs/${doc.id}`, lines[idx], '', { date: a.logDate || a.date || '', kind: '일지', op: 'delete' });
-    softDeleteRecords({ date: a.logDate || a.date || '', text: lines[idx], reason: '원본 일지 줄 삭제', kind: '일지' });
-    lines.splice(idx, 1);
-    const rest = lines.join('\n');
-    if (rest.trim()) await doc.ref.update({ content: rest, timestamp: svNow() });
-    // 마지막 줄이어도 사진·태그·설비점검·수기 지시(④)가 있으면 문서는 남긴다 (동반 소실 방지 — 점검·지시는 표준일지에 인쇄되는 기록)
-    // ★directive 는 2026-09-22 추가 — 수기 ④만 적어 둔 날 마지막 줄을 지우면 ④까지 문서째 사라졌다.
-    else if ((data.workPhotos || []).length || (data.tags || []).length || data.inspection || data.directive) await doc.ref.update({ content: '', timestamp: svNow() });
-    else await doc.ref.delete();
+    const date = a.logDate || a.date;
+    const logId = await findLogId(a, date);
+    const soleSource = await isOnlyWorkLog(date, logId);
+    const legacyRef = `workLogs/${logId}`;
+    const { before, patch } = await writeWorkLogDay(date, data => {
+        const { lines, idx } = findLogLine(data, a);
+        lines.splice(idx, 1);
+        const rest = lines.some(line => line.trim()) ? lines.join('\n') : '';
+        // 마지막 줄을 지워도 옛 사진·태그·점검·수기 지시가 있으면 문서를 남긴다.
+        if (rest || data.workPhotos?.length || data.photos?.length || data.tags?.length || data.inspection || data.directive) {
+            return { content: rest, timestamp: svNow() };
+        }
+        return null;
+    }, logId);
+    logChange(legacyRef, a.line, '', { date, kind: '일지', op: 'delete' });
+    await softDeleteRecords({ date, text: a.line, legacyRef, before: before.content, after: patch?.content, soleSource,
+        reason: '원본 일지 줄 삭제', kind: '일지' });
 }
 
 // 분류가 틀렸을 때 저장한 뒤에도 되돌린다. AI 분류는 실측 90%대라 열 줄에 한 줄쯤 어긋나는데,
@@ -1533,7 +1567,7 @@ export function switchSavedKind(el) {
                 state.todayRecent = state.todayRecent.filter(x => x !== na);
                 newId = na.id;
             } else {
-                await appendLogLines(date, [{ line: a.line, category: a.category, src: { inputId: a.inputId || null } }]);
+                newId = await appendLogLines(date, [{ line: a.line, category: a.category, src: { inputId: a.inputId || null } }]);
             }
             // 여기부터는 이미 새 자리에 들어간 뒤다. 걷어내기가 실패해도 기록은 살아 있으므로
             // 되돌리지 않고, 중복이 남았다고 알린다(조용히 두면 같은 건이 두 곳에서 센다).
@@ -1543,8 +1577,8 @@ export function switchSavedKind(el) {
                 uiToast('옮기긴 했는데 원래 자리에 하나가 남았어요. 확인해 주세요.', 'error');
             }
             Object.assign(a, to === '민원'
-                ? { kind: '민원', id: newId, date, logDate: null, status: '처리중' }
-                : { kind: '일지', id: null, date, logDate: date });
+                ? { kind: '민원', id: newId, date, logId: null, logDate: null, status: '처리중' }
+                : { kind: '일지', id: null, date, logId: newId, logDate: date });
             state.todayMsgs.push({ role: 'ai', content: `${to === '민원' ? '민원으로' : '일지로'} 옮겼어요.` });
             uiToast('옮겼습니다.');
         } catch (e) {
@@ -1999,7 +2033,7 @@ async function syncElevatorCheckups() {
 //   화면만 텅 비었다. 소장 눈에는 "적은 게 사라졌다"로 보이고, 하루 대부분을 큰 빈 상자만
 //   보게 된다. 채팅이라 아래에서 위로 쌓이는데, 되살릴 게 없으면 영원히 안 쌓인다.
 //   ★앵커를 같이 만든다 — 그래야 되살린 줄에서도 '고치기·지우기'가 그대로 동작한다
-//     (findLogLine 이 날짜+본문으로 찾으므로 새 세션에서도 맞는다).
+//     원본 일지 ID를 함께 보관해야 같은 날짜의 다른 일지와 섞이지 않는다.
 //   ponytail: 오늘 것만 읽는다(일지 1문서 + 그날 민원). 과거는 '모아보기'가 할 일이다.
 async function restoreTodayThread() {
     if (state.todayMsgs.length || state.todayDrafts.length) return;   // 이미 대화가 있으면 건드리지 않는다
@@ -2014,7 +2048,7 @@ async function restoreTodayThread() {
         const byLine = new Map((Array.isArray(meta) ? meta : []).map(m => [m && m.line, m || {}]));
         for (const line of String(logSnap.docs[0].data().content || '').split('\n').map(s => s.trim()).filter(Boolean)) {
             const m = byLine.get(line) || {};
-            keys.push(mkAnchor({ kind: '일지', logDate: date, line, category: m.cat || '', date, at: m.at || '' }).k);
+            keys.push(mkAnchor({ kind: '일지', logId: logSnap.docs[0].id, logDate: date, line, category: m.cat || '', date, at: m.at || '' }).k);
         }
     }
     compSnap.forEach(doc => {
@@ -2037,7 +2071,7 @@ export function onTodayTabEnter() {
     const hd = document.getElementById('todayHdDate');
     if (hd) hd.textContent = dayTitle();
     // 휴대폰: 다녀오면 '저장 완료'·빈 '분류 확인'에 머물지 않고 홈으로(초안이나 진행 중인 일이 있으면 그대로 둔다)
-    if (mScreen === 'done' || (mScreen === 'review' && !state.todayDrafts.length && !state.todayBusy)) mScreen = 'home';
+    if (mScreen === 'done' || (mScreen === 'review' && !state.todayDrafts.length && !state.todayInspection && !state.todayBusy)) mScreen = 'home';
     renderTodayFeed();
     renderThread();
     restoreTodayThread().catch(e => console.error('오늘 기록 불러오기 실패:', e));
@@ -2060,6 +2094,10 @@ export function onTodayTabEnter() {
 //   고치게 둔다 — 데스크톱과 같다).
 const isPhone = () => window.matchMedia('(max-width: 640px)').matches;
 
+export function readMobileTodayDraft() {
+    return isPhone() ? mDeviceDraft : null;
+}
+
 function rememberMobileInput(input) {
     if (!isPhone() || state.todayPending || input.readOnly || !auth.currentUser?.uid || !APT_ID || state.currentUserRole !== 'manager') return;
     if (!input.value.trim()) {
@@ -2072,13 +2110,13 @@ function rememberMobileInput(input) {
         voice: document.getElementById('tabToday')?.dataset.mvoice === 'review',
         attempt: mDeviceDraft?.attempt,
     };
-    mDeviceSnapshot = writeTodayDeviceDraft(mDeviceDraft) || mDeviceSnapshot;
+    mDeviceSnapshot = autoSaveToLocalStorage('today') || mDeviceSnapshot;
 }
 
 function restoreMobileDraft() {
     const input = document.getElementById('todayInput');
     if (!isPhone() || !input || input.value || mDeviceDraft || state.todayBusy || state.todayPending || state.todayDrafts.length) return;
-    const saved = readTodayDeviceDraft();
+    const saved = readLocalStorageDraft('today');
     if (typeof saved?.data.text !== 'string' || !saved.data.text.trim()) return;
     const a = saved.data.attempt;
     const id = typeof saved.data.id === 'string' && /^[a-zA-Z0-9_-]+$/.test(saved.data.id) ? saved.data.id : undefined;
@@ -2088,6 +2126,7 @@ function restoreMobileDraft() {
     input.value = mDeviceDraft.text;
     renderMobileVoice(mDeviceDraft.voice ? 'review' : '');
     autoGrow();
+    rememberDraftForm('today');
     const hint = document.getElementById('tdmDraftStatus');
     if (hint) { hint.textContent = '이 기기에 임시저장됨'; hint.style.display = ''; }
 }
@@ -2098,7 +2137,7 @@ function beginMobileDraftAttempt(input, text) {
     const previous = mDeviceDraft?.attempt;
     const attempt = previous || { id: mDeviceDraft?.id || aptCol('records').doc().id, date: getTodayStr(), text };
     mDeviceDraft = { id: attempt.id, text: input.value, voice: document.getElementById('tabToday')?.dataset.mvoice === 'review', attempt };
-    const snapshot = writeTodayDeviceDraft(mDeviceDraft);
+    const snapshot = autoSaveToLocalStorage('today', true);
     if (!snapshot && !previous) {
         mDeviceDraft = null;
         mDeviceSnapshot = null;
@@ -2111,7 +2150,7 @@ function beginMobileDraftAttempt(input, text) {
 function finishMobileDraft(snapshot) {
     mDeviceDraft = null;
     mDeviceSnapshot = null;
-    if (snapshot) clearTodayDeviceDraft(snapshot);
+    if (snapshot) clearLocalStorageDraft('today', snapshot);
 }
 
 function resumeMobileDraftAttempt(input, submission, message, alreadyStored) {
@@ -2163,16 +2202,20 @@ function renderMobile() {
     const body = document.getElementById('tdmReviewBody');
     if (!pane || !body) return;   // 이 화면이 없는 곳(검사 하네스)에선 아무것도 안 한다
     if (state.todayPending) mScreen = 'write';
-    else if (mScreen === 'review' && !state.todayBusy && !state.todayDrafts.length) {
+    else if (mScreen === 'review' && !state.todayBusy && !state.todayDrafts.length && !state.todayInspection) {
         const saved = state.todayMsgs.slice(mFrom).filter(m => m.role === 'saved').pop();
         if (saved) {
             const c = saved.counts || {};
             const n = (c.log || 0) + (c.comp || 0);
-            mDone = { title: n ? `${n}건 저장했어요` : '저장했어요',
+            mDone = { title: n ? `${n}건 저장했어요` : c.inspection ? '시설물 점검을 저장했어요' : '저장했어요',
                       sub: [c.log && `일지 ${c.log}건`, c.comp && `민원 ${c.comp}건`, c.photo && `사진 ${c.photo}장`].filter(Boolean).join(' · '),
                       keys: saved.keys };
             mScreen = 'done';
         }
+    }
+    if (isPhone() && mScreen === 'home' && state.todayInspection && inspectionSaveNotice) {
+        mScreen = 'review';
+        mFrom = state.todayMsgs.length;
     }
     pane.dataset.mscreen = mScreen;
     // 창이 가리키던 것이 사라졌으면(다른 경로로 저장·삭제) 창도 닫는다
@@ -2263,9 +2306,12 @@ function renderMReview(body) {
     const srcOpen = !!body.querySelector('details.tdm-src[open]');   // 다시 그려도 펼쳐 둔 '내가 적은 말'은 그대로
     const parts = [];
     if (busy && !drafts.length) {
-        const photo = /사진/.test(state.todayBusyMsg || '');
+        const progress = state.todayBusyMsg;
+        const label = progress === '저장하는 중' ? '저장하는 중이에요'
+            : progress === '원문을 저장하는 중' ? '원문을 저장하고 있어요'
+            : /사진/.test(progress || '') ? '사진을 올리고 있어요' : '정리하고 있어요';
         parts.push(html`<div class="tdm-card tdm-wait" role="status">
-            <div class="tdm-big">${state.todayBusyMsg === '원문을 저장하는 중' ? '원문을 저장하고 있어요' : photo ? '사진을 올리고 있어요' : '정리하고 있어요'}</div>
+            <div class="tdm-big">${label}</div>
             <div class="tdm-sub">잠시만 기다려 주세요</div>
             <span class="tdm-skel"></span><span class="tdm-skel" style="width:80%"></span><span class="tdm-skel" style="width:60%"></span></div>`);
     }
@@ -2305,7 +2351,8 @@ function renderMReview(body) {
         const dates = Object.keys(state.todayInspection).sort();
         parts.push(html`<div class="tdm-card"><div class="tdm-card-hd">시설물 점검</div>
             ${dates.map(d => html`${dates.length > 1 || d !== getTodayStr() ? html`<div class="tdm-sub">${dateLabel(d)}</div>` : ''}<div class="tdy6-fchips">${inspChips(state.todayInspection[d])}</div>`)}
-            <div class="tdm-sub tdm-insp-foot">말하지 않은 설비는 '미기재'로 남겨요</div></div>`);
+            <div class="tdm-sub tdm-insp-foot">말하지 않은 설비는 '미기재'로 남겨요</div>
+            ${inspectionSaveNotice ? html`<div class="tdm-sub" role="status">${inspectionSaveNotice}</div>` : ''}</div>`);
     }
     body.innerHTML = html`${parts}`;
 
@@ -2314,9 +2361,9 @@ function renderMReview(body) {
     const foot = document.getElementById('tdmReviewFoot');
     if (!foot) return;
     const undo = mUndo ? html`<div class="tdm-undo" role="status"><span>1건을 뺐어요</span><button type="button" data-action="undoDraftRemove">되돌리기</button></div>` : '';
-    foot.innerHTML = drafts.length
+    foot.innerHTML = drafts.length || state.todayInspection
         ? html`${undo}${drafts.length ? html`<button type="button" class="tdm-btn sub" data-action="todayReviewBack" ${busy ? html.raw('disabled') : ''}>글 고치기</button>` : ''}
-        <button type="button" class="tdm-btn" data-action="saveTodayDraft" ${busy ? html.raw('disabled') : ''}>${busy ? '저장하는 중…' : `${drafts.length}건 저장하기`}</button>`
+        <button type="button" class="tdm-btn" data-action="saveTodayDraft" ${busy ? html.raw('disabled') : ''}>${busy ? '저장하는 중…' : drafts.length ? `${drafts.length}건 저장하기` : '점검 다시 저장'}</button>`
         : busy ? '' : html`<button type="button" class="tdm-btn" data-action="todayDoneOk">확인</button>`;
 }
 

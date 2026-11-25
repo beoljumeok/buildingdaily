@@ -19,6 +19,8 @@ const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const WORKLOG = read('public/js/features/worklog.js');
 const RECORD = read('public/js/features/record.js');
 const DATE = read('public/js/utils/date.js');
+const FIREBASE = read('public/js/api/firebase.js');
+const RECORDS = read('public/js/api/records.js');
 const cut = (src, sig) => {
     const i = src.indexOf(sig);
     assert.ok(i >= 0, `못 찾음: ${sig} — 검사가 낡았다`);
@@ -33,28 +35,28 @@ const A_LINES = ['시설물 점검 결과 이상 없음', '건물 보험 갱신 
     '자전거 보관대 가격 알아봄', '3층 세무사무소 입주 완료',
     '자동문 업체 모레 방문한다고 연락옴', '종이컵, 건전지 구입'];
 // ★8/26 과 8/27 에 **같은 문장**을 하나 둔다 — 잘못된 날짜로 닫는 사고가 여기서만 드러난다
-let store, writes, softDeletes, alerts, DELAY;
+let store, writes, softDeletes, alerts, DELAY, upload;
 const reset = () => {
     store = {
         [A]: { date: '2026-08-26', content: A_LINES.join('\n'), meta: [], workPhotos: [], tags: [] },
         [B]: { date: '2026-08-27', content: '시설물 점검 결과 이상 없음\n209호 출입문 경첩 교체', meta: [], workPhotos: [], tags: [] },
     };
-    writes = []; softDeletes = []; alerts = [];
+    writes = []; softDeletes = []; alerts = []; upload = async photos => photos;
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const aptCol = (name) => {
     assert.strictEqual(name, 'workLogs', `예상 못 한 컬렉션: ${name}`);
-    const mk = (id) => ({ id, data: () => store[id], exists: !!store[id],
-        ref: { update: async (o) => { writes.push({ id, ...o }); Object.assign(store[id], o); } } });
+    const ref = (id) => ({ id, get: async () => mk(id),
+        set: async (o) => { store[id] = o; writes.push({ id, _new: true, ...o }); },
+        update: async (o) => { writes.push({ id, ...o }); Object.assign(store[id], o); } });
+    const mk = (id) => ({ id, data: () => structuredClone(store[id]), exists: !!store[id], ref: ref(id) });
     return {
         where: (f, op, v) => ({ limit: () => ({ get: async () => {
             await sleep(DELAY);
             const ids = Object.keys(store).filter((k) => store[k][f] === v);
             return { empty: !ids.length, docs: ids.map(mk) };
         } }) }),
-        doc: (id) => ({ get: async () => mk(id),
-            update: async (o) => { writes.push({ id, ...o }); Object.assign(store[id] ||= {}, o); } }),
-        add: async (o) => { const id = 'new-' + writes.length; store[id] = o; writes.push({ id, _new: true, ...o }); },
+        doc: ref,
     };
 };
 const els = {};
@@ -68,8 +70,10 @@ const { checkExistingLog, saveWorkLog } = new Function(
     'state', 'aptCol', 'uiAlert', 'uiConfirm', 'showLoading', 'hideLoading', 'uploadPhotosToStorage',
     'firebase', 'logChange', 'softDeleteRecords', 'dualWriteRecords', 'buildRecord', 'entryDone',
     'renderPhotos', 'setTags', 'loadLogs', 'refreshSiteSummary', 'escHtml', 'alerts', 'softDeletes',
-    'uiToast', `
+    'uiToast', 'db', 'autoSaveToLocalStorage', 'clearLocalStorageDraft', `
     ${cut(DATE, 'function withTimeout(')}
+    ${cut(FIREBASE, 'async function writeWorkLogDay(')}
+    ${/const normLine = .*/.exec(RECORDS)[0]}
     ${/let logLoadSeq = \d+;/.exec(WORKLOG)[0]}
     ${/const LOG_LOAD_CAP_MS = \d+;/.exec(WORKLOG)[0]}
     ${cut(WORKLOG, 'function clearLogForm()')}
@@ -80,10 +84,11 @@ const { checkExistingLog, saveWorkLog } = new Function(
     ${cut(WORKLOG, 'async function syncRecordsAfterEdit(')}
     ${cut(WORKLOG, 'async function saveWorkLog()')}
     return { checkExistingLog, saveWorkLog };`)(
-    state, aptCol, (m) => alerts.push(m), noop, noop, noop, async () => [],
+    state, aptCol, (m) => alerts.push(m), noop, noop, noop, photos => upload(photos),
     { firestore: { FieldValue: { serverTimestamp: () => 'TS' } } }, noop,
     async (a) => { softDeletes.push(a); return 0; }, async () => ({ ok: true }), (o) => o,
-    noop, noop, noop, noop, async () => {}, (s) => s, [], [], noop);
+    noop, noop, noop, noop, async () => {}, (s) => s, [], [], noop,
+    { runTransaction: fn => fn({ get: ref => ref.get(), set: (ref, data) => ref.set(data), update: (ref, data) => ref.update(data) }) }, noop, noop);
 globalThis.window.checkExistingLog = checkExistingLog;
 
 const setRecordDate = new Function('state', 'todayStr', 'WEEKDAYS', 'renderRecordComplaintList',
@@ -131,7 +136,9 @@ const check = (cond, msg) => { console.log(`  ${cond ? 'OK  ' : 'FAIL'} ${msg}`)
     console.log('\n[② ①이 뚫렸을 때 — 편집 대상 date != 폼 date]');
     check(!writes.some((w) => w.id === A), '★8/26 문서를 덮어쓰지 않는다 (신규 저장으로 강등)');
     check(store[A].content === A_LINES.join('\n'), '8/26 내용 6줄 그대로');
-    check(writes.some((w) => w._new), '새 문서로 저장된다 (거절이 아니라 강등)');
+    check(store[B].content === '시설물 점검 결과 이상 없음\n209호 출입문 경첩 교체\n전기 정기점검 층별 확인 시 업체 동행',
+        '새 입력만 폼 날짜 일지에 추가되고 기존 두 줄도 남는다');
+    check(!writes.some((w) => w._new), '이미 그 날짜의 일지가 있으면 두 번째 문서를 만들지 않는다');
     check(!softDeletes.length, '★records 를 하나도 닫지 않는다');
 }
 
@@ -161,6 +168,27 @@ const check = (cond, msg) => { console.log(`  ${cond ? 'OK  ' : 'FAIL'} ${msg}`)
     check(writes.some((w) => w.id === B), '문서 저장 자체는 막지 않는다');
     check(!softDeletes.length,
         `★기준선이 낡으면 records 동기화를 건너뛴다 (닫은 것: ${softDeletes.length}건)`);
+}
+
+// ⑤ 수기 입력의 사진 업로드 도중 웹·카톡이 같은 날에 추가한 기록.
+{
+    reset(); DELAY = 0;
+    store[B].workPhotos = ['소장이 지울 옛 사진'];
+    await openDay('2026-08-27');
+    const content = store[B].content;
+    document.getElementById('logContent').value = content + '\n수기 추가';
+    state.currentWorkPhotos = ['수기로 추가한 사진'];
+    upload = async photos => {
+        store[B].content += '\n다른 세션에서 추가';
+        store[B].workPhotos.push('카톡에서 추가한 사진');
+        return photos;
+    };
+    await saveWorkLog();
+    console.log('\n[⑤ 사진 업로드 중 다른 세션의 같은 날짜 저장]');
+    check(store[B].content === content + '\n다른 세션에서 추가\n수기 추가', '두 세션의 줄을 모두 보존한다');
+    check(JSON.stringify(store[B].workPhotos) === JSON.stringify(['수기로 추가한 사진', '카톡에서 추가한 사진']),
+        '명시적으로 지운 사진만 빠지고 양쪽의 새 사진은 남는다');
+    check(softDeletes.length === 0, '다른 세션 기록을 삭제 동기화하지 않는다');
 }
 
 console.log(fails ? `\n✗ ${fails}건 실패` : '\n✓ 전부 통과 — 날짜 어긋남에 옛 문서·옛 record 가 안전하다');

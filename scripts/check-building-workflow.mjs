@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 let checks = 0;
@@ -19,7 +20,7 @@ const data = new Map([
 ]);
 let clock = 0;
 const timestamp = () => { const time = Date.now() + clock++; return { toDate: () => new Date(time) }; };
-const doc = path => ({ path, id: path.split('/').at(-1), get: async () => snap(path),
+const doc = path => ({ path, id: path.split('/').at(-1), get: async () => snap(path), collection: name => col(path + '/' + name),
     // ★실서버처럼 — set 은 merge 면 합치고 아니면 통째로, update 는 없는 문서면 실패(§8-4)
     async set(value, opt) { data.set(path, opt?.merge ? { ...(data.get(path) || {}), ...value } : value); },
     async update(value) { if (!data.has(path)) throw Object.assign(Error('NOT_FOUND'), { code: 5 }); data.set(path, { ...data.get(path), ...value }); } });
@@ -33,13 +34,14 @@ const col = (path, cfg = {}) => ({
         let docs = [...data.keys()].filter(p => p.startsWith(path + '/') && !p.slice(path.length + 1).includes('/')).map(snap);
         docs = docs.filter(s => !cfg.field || s.data()[cfg.field] !== undefined);
         docs = docs.filter(s => (cfg.filters || []).every(([field, value]) => s.data()[field] === value));
-        docs.sort((a, b) => ((a.data().createdAt?.toDate().getTime() || 0) - (b.data().createdAt?.toDate().getTime() || 0) || a.id.localeCompare(b.id)) * (cfg.dir === 'desc' ? -1 : 1));
+        docs.sort((a, b) => ((cfg.field ? (a.data()[cfg.field]?.toDate().getTime() || 0) - (b.data()[cfg.field]?.toDate().getTime() || 0) : 0)
+            || a.id.localeCompare(b.id)) * (cfg.dir === 'desc' ? -1 : 1));
         if (cfg.after) docs = docs.slice(docs.findIndex(d => d.id === cfg.after) + 1);
         const page = docs.slice(0, cfg.limit || docs.length);
         return { docs: page, empty: !page.length, size: page.length };   // ★실서버 QuerySnapshot 처럼 empty·size 도 — 없으면 "없음" 판정이 늘 통과한다
     },
 });
-const db = { doc, collection: col, async runTransaction(fn) {
+const db = { doc, collection: col, getAll: (...refs) => Promise.all(refs.map(ref => ref.get())), async runTransaction(fn) {
     const writes = [];
     await fn({ get: ref => ref.get(), set: (ref, value) => writes.push([ref.path, value]), update: (ref, value) => writes.push([ref.path, { ...data.get(ref.path), ...value }]) });
     writes.forEach(([path, value]) => data.set(path, value));
@@ -54,7 +56,9 @@ const tokens = {
     staffB: { uid: 'staff-b', role: 'staff', aptId: 'site-b' }, officer: { uid: 'officer', role: 'officer', aptId: 'site-a' },
     hqDemo: { uid: 'hq-d', role: 'hq', orgId: 'demo-hq' }, staffD: { uid: 'staff-d', role: 'staff', aptId: 'site-d' },
     dev: { uid: 'dev', role: 'dev' }, password: { uid: 'p', role: 'hq', orgId: 'org-a', mustChangePw: true },
+    mixed: { uid: 'mixed', role: 'hq', orgId: 'org-a', aptId: 'site-a' },
 };
+const access = createRequire(import.meta.url)('../functions/appAccess.js');
 const exports = {}, context = { exports, Buffer, Date, console, require: name => {
     if (name === 'node:crypto') return { createHash };
     if (name === 'firebase-functions/https') return { onRequest: (opts, fn) => { assert.equal(opts.invoker, 'public'); return fn; } };
@@ -62,13 +66,14 @@ const exports = {}, context = { exports, Buffer, Date, console, require: name =>
     if (name === 'firebase-admin/auth') return { getAuth: () => ({ verifyIdToken: async (token, revoked) => { assert.equal(revoked, true); if (!tokens[token]) throw Error('revoked'); return tokens[token]; } }) };
     if (name === 'firebase-admin/firestore') return { getFirestore: () => db, FieldValue: { serverTimestamp: timestamp } };
     if (name === 'firebase-admin/storage') return { getStorage: () => ({ bucket: () => ({ file }) }) };
+    if (name === './appAccess') return access;
     throw Error(name);
 } };
 let backend = read('functions/messages.js');
-if (process.argv.includes('--mutate-tenant')) backend = backend.replace('if (!memberDoc.exists)', 'if (false)');
+if (process.argv.includes('--mutate-tenant')) backend = backend.replace('if (!memberDoc)', 'if (false)');
 // 회사 기준 머테이션 — 하나씩 걸면 빨개져야 한다(node scripts/check-building-workflow.mjs --mutate-std-org 등)
 const STD_MUT = { '--mutate-std-org': ['if (standard && !PREVIEW_ORGS.has(me.orgId))', 'if (false)'], '--mutate-std-key': ["if (standard && key !== input.requestId && (await db", 'if (false && (await db'],
-    '--mutate-std-inbox': ["...(standard ? { kind: 'standard' } : {}) });", '});'], '--mutate-std-member': ['if (!orgs.get(orgId)) continue;', ''], '--mutate-duty-org': ["if (me.role !== 'hq' || !PREVIEW_ORGS.has(me.orgId)) throw fail(403, '교육·자격", "if (me.role !== 'hq') throw fail(403, '교육·자격"], '--mutate-duty-member': ['for (const id of ids) if (!await member(db, me.orgId, id))', 'for (const id of ids) if (false)'],
+    '--mutate-std-inbox': ["...(standard ? { kind: 'standard' } : {}) });", '});'], '--mutate-std-member': ['if (orgs.get(orgId)) refs.push', 'refs.push'], '--mutate-duty-org': ["if (me.role !== 'hq' || !PREVIEW_ORGS.has(me.orgId)) throw fail(403, '교육·자격", "if (me.role !== 'hq') throw fail(403, '교육·자격"], '--mutate-duty-member': ['for (const id of ids) if (!await readSiteMembership(db, me.orgId, id))', 'for (const id of ids) if (false)'],
     '--mutate-duty-month': ['t.setUTCDate(Math.min(d, new Date', 't.setUTCDate(d || Math.min(d, new Date'],
     '--mutate-check-org': ["if (me.role !== 'hq' || !PREVIEW_ORGS.has(orgId))", "if (me.role !== 'hq')"], '--mutate-check-done': ["if (r.status !== 'done') throw", 'if (false) throw'],
     '--mutate-check-once': ['if (r.checkedAt) return;', ''], '--mutate-check-reset': ['{ receipt.status = input.status; delete receipt.checkedAt; delete receipt.checkedBy; }', '{ receipt.status = input.status; }'],
@@ -83,7 +88,8 @@ async function call(token, body, extra = {}) {
 // ponytail: 로컬 미리보기에서도 같은 권한·쿼리 모의를 사용한다. 실 Firestore emulator를 대체하지 않는다.
 export { exports as handlers, data as fixtureData, tokens as fixtureTokens, files as fixtureFiles };
 if (process.argv[1] === fileURLToPath(import.meta.url)) try {
-    for (const token of ['expired', 'officer', 'dev', 'password']) assert.ok([401, 403].includes((await call(token, { action: 'list' })).code));
+    for (const token of ['expired', 'officer', 'dev', 'password', 'mixed']) assert.ok([401, 403].includes((await call(token, { action: 'list' })).code));
+    assert.equal((await call('hq', { action: 'list' }, { authorization: 'hq' })).code, 401);
     pass('만료·관리단·개발자·비밀번호 변경 대상 접근 차단');
     assert.equal((await call('hq', { action: 'list' }, { origin: 'https://evil.example' })).code, 403); pass('허용되지 않은 Origin 거부');
     const base = { action: 'create', requestId: 'message-1', kind: 'task', title: '<img src=x onerror=alert(1)>', body: '점검 결과를 제출해 주세요', aptIds: ['site-a', 'site-c'], due: new Date().toISOString().slice(0, 10), files: [{ name: '보고서.pdf', data: Buffer.from('%PDF-1.4\nTest').toString('base64') }] };
@@ -144,14 +150,32 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) try {
     assert.equal((await call('staffD', { action: 'standards' })).body.standards[0].latest.id, 'std-1', '2판을 안 받은 현장은 받은 판 중 최근');
     assert.equal((await call('hq', { action: 'standards' })).body.standards.length, 0, '다른 본사 기준은 안 보인다');
     pass('기준 목록 — 본사는 판 수·판 목록, 현장은 받은 최근 판 하나 · 열람은 자기 것만 · 본사끼리 격리');
+    const bulk = [];
+    for (let i = 0; i < 501; i++) {
+        const id = 'older-' + String(i).padStart(3, '0');
+        const source = 'orgs/demo-hq/messages/' + id, entry = 'hqInbox/site-a/messages/' + id;
+        const createdAt = { toDate: () => new Date(2020, 0, 1, 0, i) };
+        const receipts = { 'site-a': { status: 'pending', readAt: null } };
+        data.set(source, { ...data.get('orgs/demo-hq/messages/std-1'), createdAt, receipts });
+        data.set(entry, { orgId: 'demo-hq', kind: 'standard', createdAt });
+        bulk.push(source, entry);
+    }
+    const largeSite = (await call('staff', { action: 'standards' })).body.standards;
+    const largeHq = (await call('hqDemo', { action: 'standards' })).body.standards;
+    assert.equal(largeSite.length, 1); assert.equal(largeSite[0].latest.id, 'std-2'); assert.equal(largeSite[0].count, 503);
+    assert.equal(largeHq[0].latest.id, 'std-2'); assert.equal(largeHq[0].versions.length, 503);
+    bulk.forEach(path => data.delete(path));
+    pass('회사 기준 판 503개 · 현장과 본사 모두 최신 판 및 전체 판 수 확인');
     assert.equal((await call('staff', { action: 'reply', id: 'std-2', requestId: 'q-1', text: '휴게시간 질문', status: 'done' })).code, 400);
     assert.equal((await call('staff', { action: 'reply', id: 'std-2', requestId: 'q-2', text: '휴게시간 질문', status: 'comment' })).code, 200);
     assert.ok(data.get('orgs/demo-hq/messages/std-2').receipts['site-a'].readAt); assert.equal(data.get('orgs/demo-hq/messages/std-2').receipts['site-a'].status, 'pending');
     pass('회사 기준엔 질문만(처리 완료 회신 거부) · 질문하면 읽음이 남는다');
     data.delete('orgs/demo-hq/buildings/site-a');
     assert.equal((await call('staff', { action: 'standards' })).body.standards.length, 0);
+    assert.equal((await call('staff', { action: 'list' })).body.hasStandards, false);
     data.set('orgs/demo-hq/buildings/site-a', { name: '현장 A' });
     assert.equal((await call('staffB', { action: 'standards' })).body.standards.length, 0);
+    assert.equal((await call('staffB', { action: 'list' })).body.hasStandards, false);
     pass('소속 끊긴 현장·받지 않은 현장엔 기준이 안 보인다');
     // 11-18 업무지시 마무리 — 본사 '확인 완료'(데모 본사만 · 완료 회신 뒤에만 · 반려 없음) · 새 상태 보고면 옛 확인 무효
     const pastDue = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);   // §8-11 — 날짜를 박지 않는다

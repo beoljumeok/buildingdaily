@@ -119,8 +119,7 @@ assert.ok(/orgId/.test(fn) && /collection\("orgs"\)/.test(fn), 'resolveSite가 �
 
 // ⑩ 개발자 전체 관제 — 어느 현장이든 확인할 수 있어야 하되 읽기 전용이어야 한다
 const hq = read('functions/hq.js');
-assert.ok(/decoded\.role === "dev"/.test(hq), 'hq 함수가 개발자(dev) 권한을 모른다');
-assert.ok(/orgId === "\*"/.test(hq), '개발자의 소속 검사 우회 경로가 없다');
+assert.ok(/isReadOnlyDeveloper\(decoded\)/.test(hq), 'hq 함수가 개발자(dev) 권한을 모른다');
 // ★res.set(...)은 CORS 헤더라 Firestore 쓰기가 아니다 — 먼저 걷어내고 본다(오탐으로 한 번 걸렸다)
 const hqNoRes = hq.replace(/\bres\.set\(/g, '');
 assert.ok(!/\.set\(|\.update\(|\.delete\(|\.add\(/.test(hqNoRes),

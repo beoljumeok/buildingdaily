@@ -4,7 +4,7 @@ import { escHtml, html, uiAlert, uiConfirm, showLoading, hideLoading, changeTab,
 import { getTodayStr, formatNumber, dateKo } from '../utils/date.js';
 import { formatIndent } from '../utils/text.js';
 import { uploadPhotosToStorage, renderPhotos } from './photos.js';
-import { clearLocalStorageDraft } from './drafts.js';
+import { autoSaveToLocalStorage, clearLocalStorageDraft, rememberDraftForm } from './drafts.js';
 import { setSubscription } from '../subscriptions.js';
 import { geminiText } from '../api/gemini.js';
 import { markPageBreaks, printHtml } from './print.js';
@@ -454,6 +454,37 @@ function fitMeetOnePage(inner) {
     }
 }
 
+function readMeetingForm() {
+    return {
+        type: 'meet', meetType: _meetType || 'regular', meetDate: document.getElementById('meetDate').value,
+        meetTime: document.getElementById('meetTime').value, meetPlace: document.getElementById('meetPlace').value,
+        agendaTitle: document.getElementById('agendaTitle').value, lastMonthReport: document.getElementById('lastMonthReport').value,
+        thisMonthResolution: document.getElementById('thisMonthResolution').value,
+        inc1_cur: getAccVal('inc1_cur'), inc1_acc: getAccVal('inc1_acc'),
+        inc2_cur: getAccVal('inc2_cur'), inc2_acc: getAccVal('inc2_acc'),
+        inc3_cur: getAccVal('inc3_cur'), inc3_acc: getAccVal('inc3_acc'),
+        inc4_cur: getAccVal('inc4_cur'), inc4_acc: getAccVal('inc4_acc'),
+        inc5_cur: getAccVal('inc5_cur'), inc5_acc: getAccVal('inc5_acc'),
+        inc6_cur: getAccVal('inc6_cur'), inc6_acc: getAccVal('inc6_acc'),
+        inc7_cur: getAccVal('inc7_cur'), inc7_acc: getAccVal('inc7_acc'), inc7_label: (document.getElementById('inc7_label')?.value || ''),
+        exp1_cur: getAccVal('exp1_cur'), exp1_acc: getAccVal('exp1_acc'),
+        exp2_cur: getAccVal('exp2_cur'), exp2_acc: getAccVal('exp2_acc'),
+        exp3_cur: getAccVal('exp3_cur'), exp3_acc: getAccVal('exp3_acc'),
+        exp4_cur: getAccVal('exp4_cur'), exp4_acc: getAccVal('exp4_acc'),
+        exp5_cur: getAccVal('exp5_cur'), exp5_acc: getAccVal('exp5_acc'), exp5_label: (document.getElementById('exp5_label')?.value || ''),
+        exp6_cur: getAccVal('exp6_cur'), exp6_acc: getAccVal('exp6_acc'),   // 법인세
+        meetPhotos: [...state.currentMeetPhotos],
+        photoPerPage: _meetPhotoPerPage   // 사진 배치(자동·1·2·4장) — 문서 수정에서 되살림
+    };
+}
+
+export function readMeetingDraft() {
+    const d = readMeetingForm();
+    return d.agendaTitle || d.lastMonthReport || d.thisMonthResolution || d.meetPhotos.length ||
+        Object.entries(d).some(([key, value]) => /^(inc|exp)\d+_(cur|acc|label)$/.test(key) && value)
+        ? { ...d, fromExisting: !!state.editingMeetId } : null;
+}
+
 function submitMeeting(action) {
     // 저장 직전 최신 입력·사진으로 회의록 본문을 다시 생성 (미리보기 후 사진을 추가해도 누락 방지)
     generateMeetDoc();
@@ -470,32 +501,13 @@ function submitMeeting(action) {
         : action === '임시저장' ? '회의록을 임시 저장할까요?' : '회의록을 관리단과 공유할까요?';
 
     uiConfirm({ msg, ok: state.editingMeetId ? '바꾸기' : action === '임시저장' ? '임시 저장' : '공유' }, async () => {
+        const attempted = autoSaveToLocalStorage('meet', true);
         showLoading('사진 업로드 중...');
         try {
             // 사진을 Storage에 업로드
             const meetPhotoUrls = await uploadPhotosToStorage(state.currentMeetPhotos, 'meetings');
             
-            let rawData = {
-                type: 'meet', meetType: _meetType || 'regular', meetDate: document.getElementById('meetDate').value,
-                meetTime: document.getElementById('meetTime').value, meetPlace: document.getElementById('meetPlace').value,
-                agendaTitle: document.getElementById('agendaTitle').value, lastMonthReport: document.getElementById('lastMonthReport').value,
-                thisMonthResolution: document.getElementById('thisMonthResolution').value,
-                inc1_cur: getAccVal('inc1_cur'), inc1_acc: getAccVal('inc1_acc'),
-                inc2_cur: getAccVal('inc2_cur'), inc2_acc: getAccVal('inc2_acc'),
-                inc3_cur: getAccVal('inc3_cur'), inc3_acc: getAccVal('inc3_acc'),
-                inc4_cur: getAccVal('inc4_cur'), inc4_acc: getAccVal('inc4_acc'),
-                inc5_cur: getAccVal('inc5_cur'), inc5_acc: getAccVal('inc5_acc'),
-                inc6_cur: getAccVal('inc6_cur'), inc6_acc: getAccVal('inc6_acc'),
-                inc7_cur: getAccVal('inc7_cur'), inc7_acc: getAccVal('inc7_acc'), inc7_label: (document.getElementById('inc7_label')?.value || ''),
-                exp1_cur: getAccVal('exp1_cur'), exp1_acc: getAccVal('exp1_acc'),
-                exp2_cur: getAccVal('exp2_cur'), exp2_acc: getAccVal('exp2_acc'),
-                exp3_cur: getAccVal('exp3_cur'), exp3_acc: getAccVal('exp3_acc'),
-                exp4_cur: getAccVal('exp4_cur'), exp4_acc: getAccVal('exp4_acc'),
-                exp5_cur: getAccVal('exp5_cur'), exp5_acc: getAccVal('exp5_acc'), exp5_label: (document.getElementById('exp5_label')?.value || ''),
-                exp6_cur: getAccVal('exp6_cur'), exp6_acc: getAccVal('exp6_acc'),   // 법인세
-                meetPhotos: meetPhotoUrls,  // URL로 저장
-                photoPerPage: _meetPhotoPerPage   // 사진 배치(자동·1·2·4장) — 문서 수정에서 되살림
-            };
+            const rawData = { ...readMeetingForm(), meetPhotos: meetPhotoUrls };
             
             // HTML에서도 Base64를 URL로 교체
             let finalHtml = docHtml;
@@ -518,11 +530,11 @@ function submitMeeting(action) {
                     timestamp: firebase.firestore.FieldValue.serverTimestamp() 
                 });
             }
-            clearLocalStorageDraft('meet'); // 저장 성공 시 임시 데이터 삭제
             uiAlert(action === '임시저장' ? '임시저장 되었습니다.' : '회의록이 등록되어 관리단과 공유됩니다.');
             state.currentMeetPhotos = [];
             renderPhotos('meet');
             setMeetSaveLabel(false);
+            clearLocalStorageDraft('meet', attempted);
         } catch (err) { uiAlert('오류가 발생했습니다: ' + escHtml(err.message)); } finally { hideLoading(); }
     });
 }
@@ -616,6 +628,53 @@ function deleteMeeting(id) {
     });
 }
 
+function restoreMeetingForm(rawData) {
+    setMeetType(rawData.meetType || 'regular');
+    setMeetPhotoPerPage(rawData.photoPerPage || 'auto');
+    document.getElementById('meetDate').value = rawData.meetDate || '';
+    document.getElementById('meetTime').value = rawData.meetTime || '';
+    document.getElementById('meetPlace').value = rawData.meetPlace || '';
+    document.getElementById('agendaTitle').value = rawData.agendaTitle || '';
+    document.getElementById('lastMonthReport').value = rawData.lastMonthReport || '';
+    document.getElementById('thisMonthResolution').value = rawData.thisMonthResolution || '';
+
+    document.getElementById('inc1_cur').value = rawData.inc1_cur || ''; document.getElementById('inc1_acc').value = rawData.inc1_acc || '';
+    document.getElementById('inc2_cur').value = rawData.inc2_cur || ''; document.getElementById('inc2_acc').value = rawData.inc2_acc || '';
+    document.getElementById('inc3_cur').value = rawData.inc3_cur || ''; document.getElementById('inc3_acc').value = rawData.inc3_acc || '';
+    document.getElementById('inc4_cur').value = rawData.inc4_cur || ''; document.getElementById('inc4_acc').value = rawData.inc4_acc || '';
+    document.getElementById('inc5_cur').value = rawData.inc5_cur || ''; document.getElementById('inc5_acc').value = rawData.inc5_acc || '';
+    document.getElementById('inc6_cur').value = rawData.inc6_cur || ''; document.getElementById('inc6_acc').value = rawData.inc6_acc || '';
+    document.getElementById('inc7_cur').value = rawData.inc7_cur || ''; document.getElementById('inc7_acc').value = rawData.inc7_acc || ''; document.getElementById('inc7_label').value = rawData.inc7_label || '';
+
+    document.getElementById('exp1_cur').value = rawData.exp1_cur || ''; document.getElementById('exp1_acc').value = rawData.exp1_acc || '';
+    document.getElementById('exp2_cur').value = rawData.exp2_cur || ''; document.getElementById('exp2_acc').value = rawData.exp2_acc || '';
+    document.getElementById('exp3_cur').value = rawData.exp3_cur || ''; document.getElementById('exp3_acc').value = rawData.exp3_acc || '';
+    document.getElementById('exp4_cur').value = rawData.exp4_cur || ''; document.getElementById('exp4_acc').value = rawData.exp4_acc || '';
+    document.getElementById('exp5_cur').value = rawData.exp5_cur || ''; document.getElementById('exp5_acc').value = rawData.exp5_acc || ''; document.getElementById('exp5_label').value = rawData.exp5_label || '';
+    // 법인세 추가(2026-08-11) 이전 문서엔 이 필드가 없다 — 없으면 빈칸(0으로 채우면 없는 사실이 생긴다)
+    document.getElementById('exp6_cur').value = rawData.exp6_cur || ''; document.getElementById('exp6_acc').value = rawData.exp6_acc || '';
+    clearAccCarry(); // 13c: 남아 있던 이월이 불러온 누적값을 덮어쓰지 않게
+    calcAcc();
+    // ★회계표는 이제 항상 펼쳐져 있다(2026-08-26).
+    //   예전엔 여기서 accDetails.open 을 켰다. <details> 가 <div> 로 바뀌어 죽은 줄이라 지웠다.
+
+    state.currentMeetPhotos = rawData.meetPhotos || [];
+    renderPhotos('meet');
+
+    document.getElementById('meetViewArea').style.display = 'none';
+    changeTab('tab5');
+    // 13c: dom.changeTab 직접 호출이라 main.js 탭 진입 렌더를 안 거침 — 불러온 데이터로 즉시 렌더
+    generateMeetDoc();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    rememberDraftForm('meet');
+}
+
+export function restoreLocalMeetingDraft(data) {
+    state.editingMeetId = null;
+    setMeetSaveLabel(false);
+    restoreMeetingForm(data);
+}
+
 function editMeeting(id) {
     const doc = state.meetingsData.find(a => a.id === id);
     if(!doc || !doc.rawData) return uiAlert('옛 방식으로 저장된 문서라 고칠 수 없어요.');
@@ -623,43 +682,7 @@ function editMeeting(id) {
     uiConfirm({ ok: '불러오기', msg: '회의록을 불러와 고칠까요?' }, () => {
         state.editingMeetId = id;
         setMeetSaveLabel(doc.status === '최종저장'); // 공유된 문서 수정이면 '수정 저장'
-        setMeetType(doc.rawData.meetType || 'regular');
-        setMeetPhotoPerPage(doc.rawData.photoPerPage || 'auto');
-        document.getElementById('meetDate').value = doc.rawData.meetDate || '';
-        document.getElementById('meetTime').value = doc.rawData.meetTime || '';
-        document.getElementById('meetPlace').value = doc.rawData.meetPlace || '';
-        document.getElementById('agendaTitle').value = doc.rawData.agendaTitle || '';
-        document.getElementById('lastMonthReport').value = doc.rawData.lastMonthReport || '';
-        document.getElementById('thisMonthResolution').value = doc.rawData.thisMonthResolution || '';
-        
-        document.getElementById('inc1_cur').value = doc.rawData.inc1_cur || ''; document.getElementById('inc1_acc').value = doc.rawData.inc1_acc || '';
-        document.getElementById('inc2_cur').value = doc.rawData.inc2_cur || ''; document.getElementById('inc2_acc').value = doc.rawData.inc2_acc || '';
-        document.getElementById('inc3_cur').value = doc.rawData.inc3_cur || ''; document.getElementById('inc3_acc').value = doc.rawData.inc3_acc || '';
-        document.getElementById('inc4_cur').value = doc.rawData.inc4_cur || ''; document.getElementById('inc4_acc').value = doc.rawData.inc4_acc || '';
-        document.getElementById('inc5_cur').value = doc.rawData.inc5_cur || ''; document.getElementById('inc5_acc').value = doc.rawData.inc5_acc || '';
-        document.getElementById('inc6_cur').value = doc.rawData.inc6_cur || ''; document.getElementById('inc6_acc').value = doc.rawData.inc6_acc || '';
-        document.getElementById('inc7_cur').value = doc.rawData.inc7_cur || ''; document.getElementById('inc7_acc').value = doc.rawData.inc7_acc || ''; document.getElementById('inc7_label').value = doc.rawData.inc7_label || '';
-
-        document.getElementById('exp1_cur').value = doc.rawData.exp1_cur || ''; document.getElementById('exp1_acc').value = doc.rawData.exp1_acc || '';
-        document.getElementById('exp2_cur').value = doc.rawData.exp2_cur || ''; document.getElementById('exp2_acc').value = doc.rawData.exp2_acc || '';
-        document.getElementById('exp3_cur').value = doc.rawData.exp3_cur || ''; document.getElementById('exp3_acc').value = doc.rawData.exp3_acc || '';
-        document.getElementById('exp4_cur').value = doc.rawData.exp4_cur || ''; document.getElementById('exp4_acc').value = doc.rawData.exp4_acc || '';
-        document.getElementById('exp5_cur').value = doc.rawData.exp5_cur || ''; document.getElementById('exp5_acc').value = doc.rawData.exp5_acc || ''; document.getElementById('exp5_label').value = doc.rawData.exp5_label || '';
-        // 법인세 추가(2026-08-11) 이전 문서엔 이 필드가 없다 — 없으면 빈칸(0으로 채우면 없는 사실이 생긴다)
-        document.getElementById('exp6_cur').value = doc.rawData.exp6_cur || ''; document.getElementById('exp6_acc').value = doc.rawData.exp6_acc || '';
-        clearAccCarry(); // 13c: 남아 있던 이월이 불러온 누적값을 덮어쓰지 않게
-        calcAcc();
-        // ★회계표는 이제 항상 펼쳐져 있다(2026-08-26).
-        //   예전엔 여기서 accDetails.open 을 켰다. <details> 가 <div> 로 바뀌어 죽은 줄이라 지웠다.
-        
-        state.currentMeetPhotos = doc.rawData.meetPhotos || [];
-        renderPhotos('meet');
-
-        document.getElementById('meetViewArea').style.display = 'none';
-        changeTab('tab5');
-        // 13c: dom.changeTab 직접 호출이라 main.js 탭 진입 렌더를 안 거침 — 불러온 데이터로 즉시 렌더
-        generateMeetDoc();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        restoreMeetingForm(doc.rawData);
         // 확인창 뒤에 안내창을 또 띄우지 않는다 — 두 번 눌러야 했고 '아래 문서'는 PC(문서가 오른쪽)에서 틀렸다(10-19 UX 점검).
         //   무엇을 고치는 중인지는 저장 버튼('수정 저장')과 저장 확인창(editingMeetName)이 말한다
         uiToast(doc.status === '최종저장' ? '회의록을 불러왔어요. 고친 뒤 [수정 저장]을 눌러 주세요.' : '임시 저장한 회의록을 불러왔어요. 이어서 쓰면 돼요.', 'info', 3500);

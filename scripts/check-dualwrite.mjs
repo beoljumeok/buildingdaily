@@ -161,18 +161,18 @@ const recjs = read('public/js/api/records.js');
 
 ok(/appendLogLines[\s\S]{0,2500}?dualWriteRecords/.test(today), '오늘 적기 일지(appendLogLines)');
 ok(/async function addComplaint[\s\S]{0,1600}?commitComplaintCreate\(/.test(today), '오늘 적기 민원(addComplaint → commitComplaintCreate)');
-ok(/aptCol\("workLogs"\)\.add\(logDataObj\)[\s\S]{0,900}?dualWriteRecords/.test(worklog),
+ok(/await writeWorkLogDay\(date,[\s\S]{0,4200}?dualWriteRecords/.test(worklog),
     '★업무 기록 직접 입력(worklog.js) — meta 없는 87% 의 출처');
 
 const orderOk = (src, re) => { const m = src.match(re); if (!m) return false; const oi = src.indexOf(m[0]); return src.indexOf('dualWriteRecords', oi) > oi; };
-ok(orderOk(worklog, /aptCol\("workLogs"\)\.add\(logDataObj\)/), 'worklog: 기존 저장이 dual-write 보다 앞선다');
+ok(orderOk(worklog, /await writeWorkLogDay\(date,/), 'worklog: 기존 저장이 dual-write 보다 앞선다');
 // ★민원 생성은 2026-09-14 부터 dual-write 가 아니라 **batch 한 번**이다(api/records.js) —
 //   '기존 저장이 먼저'라는 순서 자체가 사라졌다. 대신 민원·원문·기록이 한 커밋에 들어가는지 본다.
 ok(/commitComplaintCreate[\s\S]{0,1200}?wb\.set\(ref, data\);[\s\S]{0,400}?rawCol\(\)\.doc\(rid\)[\s\S]{0,400}?aptCol\('records'\)\.doc\(rid\)/.test(recjs),
     'today 민원: 민원 문서·원문·기록이 같은 batch (원문이 기록보다 앞)');
 
 // 기존 저장 객체에 records 전용 필드가 새지 않았는가 — 정규식 창이 아니라 AST 로
-const RECORD_ONLY = new Set(['rawText', 'rawRef', 'aiStatus', 'schema', 'legacyRef', 'legacyCategory', 'inputId']);
+const RECORD_ONLY = new Set(['rawText', 'rawRef', 'aiStatus', 'schema', 'legacyRef', 'legacyCategory', 'inputId', 'workLogId']);
 const leakedIn = [];
 for (const [name, src] of [['today.js', today], ['worklog.js', worklog]]) {
     const ast = parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true });

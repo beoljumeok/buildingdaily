@@ -5,7 +5,7 @@ import { escHtml, uiAlert, uiConfirm, showLoading, hideLoading, changeTab, uiToa
 import { getTodayStr, formatNumber, withTimeout } from '../utils/date.js';
 import { numToKorean } from '../utils/text.js';
 import { uploadPhotosToStorage, renderPhotos, readQuoteFromPhoto } from './photos.js';
-import { clearLocalStorageDraft } from './drafts.js';
+import { autoSaveToLocalStorage, clearLocalStorageDraft, rememberDraftForm } from './drafts.js';
 import { framePages } from './print.js';
 import { snapshotApproval, logApprovalChange, editedMark, finishDraftReplace } from '../api/approvalRevisions.js';
 
@@ -167,6 +167,31 @@ function restoreDocFromRawData(rawData) {
     changeTab('tab4');
     // 13a: dom.changeTab 직접 호출이라 main.js 탭 진입 렌더를 안 거침 — 불러온 데이터로 즉시 렌더
     generateHWPDoc();
+    rememberDraftForm('doc');
+}
+
+function readDocForm() {
+    return {
+        type: 'doc',
+        docDraftDate: document.getElementById('docDraftDate').value, docDrafter: document.getElementById('docDrafter').value,
+        docExecuteDate: document.getElementById('docExecuteDate').value, docNo: document.getElementById('docNo').value,
+        docTitle: document.getElementById('docTitle').value, docPurpose: document.getElementById('docPurpose').value,
+        docRetention: document.getElementById('docRetention').value, docAttach: document.getElementById('docAttach').value,
+        docItems: getDocItemsData(), docTableRows: getDocTableData(),
+        docPhotos: [...state.currentDocPhotos], docBodyBlocks: state.docBodyBlocks || [],
+    };
+}
+
+export function readDocDraft() {
+    const d = readDocForm();
+    return (d.docTitle || d.docPurpose || d.docAttach || d.docNo || d.docPhotos.length || d.docBodyBlocks.length ||
+        d.docItems.some(row => row.label || row.value) || d.docTableRows.some(row => row.name || row.amt || row.note))
+        ? { ...d, fromExisting: !!state.editingApprovedDocId } : null;
+}
+
+export function restoreLocalDocDraft(data) {
+    state.editingApprovedDocId = null;
+    restoreDocFromRawData(data.fromExisting ? { ...data, docNo: '' } : data);
 }
 
 // 현장명 → 문서번호 접두어. "한빛프라자"→"한빛" / "한빛건물"→"한빛" / "아인스퀘어"→"아인"
@@ -273,7 +298,7 @@ function generateHWPDoc() {
     //   문서번호는 소장이 직접 적는다.
 
     document.getElementById('docPreviewArea').innerHTML = formDocHtml();
-    document.getElementById('updateApprovedDocBtn').style.display = window.editingApprovedDocId ? 'block' : 'none';
+    document.getElementById('updateApprovedDocBtn').style.display = state.editingApprovedDocId ? 'block' : 'none';
 }
 const formDocHtml = () => buildOfficialDocHtml({
     docNo: document.getElementById('docNo').value,
@@ -598,21 +623,13 @@ function submitDoc(action, areaId, titleId) {
     const msg = action === '임시저장' ? '기안을 임시 저장할까요?' : '결재를 올릴까요?';
 
     uiConfirm({ msg, ok: action === '임시저장' ? '임시 저장' : '결재 올리기' }, async () => {
+        const attempted = autoSaveToLocalStorage('doc', true);
         showLoading('사진 업로드 중...');
         try {
             // 첨부 사진·본문 사진을 각자 Storage 에 올리고 HTML 안의 Base64 를 주소로 바꾼다
             const { docPhotoUrls, docBodyBlocks, finalHtml } = await uploadDocImages(areaId === 'docPreviewArea' ? await settledDocHtml() : docHtml);
 
-            let rawData = {
-                type: 'doc',
-                docDraftDate: document.getElementById('docDraftDate').value, docDrafter: document.getElementById('docDrafter').value,
-                docExecuteDate: document.getElementById('docExecuteDate').value, docNo: document.getElementById('docNo').value,
-                docTitle: document.getElementById('docTitle').value, docPurpose: document.getElementById('docPurpose').value,
-                docRetention: document.getElementById('docRetention').value,
-                docItems: getDocItemsData(), docTableRows: getDocTableData(),
-                docAttach: document.getElementById('docAttach').value, docPhotos: docPhotoUrls,
-                docBodyBlocks
-            };
+            const rawData = { ...readDocForm(), docPhotos: docPhotoUrls, docBodyBlocks };
 
             showLoading('저장 중...');
             await aptCol("approvals").add(checkedDocument({
@@ -627,16 +644,18 @@ function submitDoc(action, areaId, titleId) {
             renderPhotos('doc');
 
             // 승인본 편집 중 임시저장/신규 상신으로 빠져나간 경우에도 편집 상태 해제
-            window.editingApprovedDocId = null;
+            state.editingApprovedDocId = null;
             const updDocBtn = document.getElementById('updateApprovedDocBtn');
             if (updDocBtn) updDocBtn.style.display = 'none';
+            clearLocalStorageDraft('doc', attempted);
         } catch (err) { uiAlert('오류가 발생했습니다: ' + escHtml(err.message)); } finally { hideLoading(); }
     });
 }
 
 // 승인된 문서 업데이트 (재결재 없이)
 async function updateApprovedDoc() {
-    if(!window.editingApprovedDocId) return uiAlert('수정 중인 승인 문서가 없습니다.');
+    const id = state.editingApprovedDocId;
+    if (!id) return uiAlert('수정 중인 승인 문서가 없습니다.');
 
     // 저장 직전 최신 입력·사진으로 문서 본문을 다시 생성
     generateHWPDoc();
@@ -646,33 +665,20 @@ async function updateApprovedDoc() {
     const title = document.getElementById('docTitle').value || "제목 없음";
 
     uiConfirm({ ok: '저장', msg: '결재는 그대로 두고 저장할까요?<br><span class="modal-note">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>' }, async () => {
+        const attempted = autoSaveToLocalStorage('doc', true);
         showLoading('사진 업로드 중...');
         try {
             // 신규 Base64 → URL (Firestore 1MB 한도 초과 방지) — 첨부·본문 사진 각자
             const { docPhotoUrls, docBodyBlocks, finalHtml } = await uploadDocImages(await settledDocHtml());
 
-            const rawData = {
-                type: 'doc',
-                docDraftDate: document.getElementById('docDraftDate').value,
-                docDrafter: document.getElementById('docDrafter').value,
-                docExecuteDate: document.getElementById('docExecuteDate').value,
-                docNo: document.getElementById('docNo').value,
-                docTitle: document.getElementById('docTitle').value,
-                docPurpose: document.getElementById('docPurpose').value,
-                docRetention: document.getElementById('docRetention').value,
-                docItems: getDocItemsData(),
-                docTableRows: getDocTableData(),
-                docAttach: document.getElementById('docAttach').value,
-                docPhotos: docPhotoUrls,
-                docBodyBlocks
-            };
+            const rawData = { ...readDocForm(), docPhotos: docPhotoUrls, docBodyBlocks };
 
             showLoading('업데이트 중...');
             // 2-30: 고치기 전 모습을 '이전 판'으로 먼저 남긴다 — 못 남기면 덮어쓰지 않는다(throw → 아래 catch)
             //   크기 검사(checkedDocument)가 판 남기기보다 먼저다 — 너무 큰 문서면 판만 쌓이고 수정은 실패한다.
-            const id = window.editingApprovedDocId;
+            if (state.editingApprovedDocId !== id) throw new Error('수정 대상이 바뀌었습니다. 결재함에서 다시 열어 주세요.');
             const next = checkedDocument({ title: title, html: finalHtml, rawData: rawData });
-            const snap = await snapshotApproval(id, 'edit-approved');
+            const snap = await snapshotApproval(id, 'edit-approved', 'doc');
             if (!snap) throw new Error('수정할 문서를 찾지 못했습니다. 결재함에서 다시 열어 주세요.');
             await aptCol("approvals").doc(id).update({ ...next, ...editedMark(snap.revId) });
             logApprovalChange(id, snap.before, { title, rawData }, 'edit-approved', snap.revId);
@@ -681,10 +687,11 @@ async function updateApprovedDoc() {
             uiAlert('문서를 고쳤어요.');
 
             // 초기화
-            window.editingApprovedDocId = null;
+            state.editingApprovedDocId = null;
             document.getElementById('updateApprovedDocBtn').style.display = 'none';
             state.currentDocPhotos = [];
             renderPhotos('doc');
+            clearLocalStorageDraft('doc', attempted);
         } catch (err) {
             uiAlert('오류가 발생했습니다: ' + escHtml(err.message));
         } finally {
@@ -729,7 +736,7 @@ function resetDocForm() {
         if (preview) preview.innerHTML = '<p class="df-preview-empty">내용을 입력하면 문서가 여기에 실시간으로 나타납니다.</p>';
 
         // 승인본 편집 상태 해제
-        window.editingApprovedDocId = null;
+        state.editingApprovedDocId = null;
         state.replaceDraft = null;   // 이어 쓰던 임시저장 원본도 놓는다 — 새로 쓴 기안을 올리며 그 원본을 지우면 안 된다(U04)
         const updBtn = document.getElementById('updateApprovedDocBtn');
         if (updBtn) updBtn.style.display = 'none';

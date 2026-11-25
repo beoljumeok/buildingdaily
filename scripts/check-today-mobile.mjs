@@ -81,7 +81,7 @@ const TESTS = {
         const db = await page.evaluate(() => ({ log: (window.__doc(window.__T) || {}).content || '', comp: window.__rows('complaints').length }));
         return [
             ['T1 홈 → 적기(입력칸에 커서)', write === 'write' && focused === 'todayInput', { write, focused }],
-            ['T1 다 적었어요 → 분류 확인에 일지·민원 묶음', got && groups.some((g) => g.startsWith('일지')) && groups.some((g) => g.startsWith('민원')), groups],
+            ['T1 다 적었어요 → 분류 확인에 일지·민원 묶음', got && groups.some((g) => g.startsWith('업무일지')) && groups.some((g) => g.startsWith('민원')), groups],
             ['T1 고치기 창에서 바꾼 구분이 초안에 들어간다', afterSheet.every((d) => d.startsWith('일지:')), afterSheet],
             ['T1 저장 → 완료 화면 "2건 저장했어요"', done && /2건 저장했어요/.test(doneTitle || ''), doneTitle],
             ['T1 확인 → 홈 · 오늘 적은 기록에 두 줄', home === 'home' && listed.some((l) => l.includes('509호 방문차량 등록 요청 처리')) && listed.length >= 2, listed],

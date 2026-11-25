@@ -4,8 +4,7 @@
 //
 // ★fake-app 의 doc(id).delete() 는 아무것도 안 한다. 이 검사는 '지워졌나'가 핵심이라 여기서 실제로 지우게 덧씌운다
 //   (운영 가이드 §8-4 — 가짜는 검사 대상이 기대는 서버 동작까지 흉내 내야 한다).
-// ★결재함(approvals.js)은 docs.js 를, main.js 는 docs.js?v=2 를 불러 공문 모듈이 두 벌이다. 이어쓰기 상태가
-//   모듈 변수면 한쪽만 보고 다른 쪽은 모른다 — 그래서 화면이 실제로 쓰는 두 경로(결재함 → main 의 저장 버튼)로 잰다.
+// 결재함에서 열고 앱의 작성 폼에서 저장하는 실제 경로로 확인한다.
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
 
@@ -16,7 +15,7 @@ const MUTS = [
         'aptCol("approvals").doc(id).delete(); state.replaceDraft = null;', ['S1', 'S3']],
     ['초기화가 안 놓음', 'docs.js', "state.replaceDraft = null;   // 이어 쓰던 임시저장 원본도 놓는다", "// (머테이션)", ['S2']],
     ['저장 뒤 정리 안 함', 'docs.js', "await finishDraftReplace('doc');", '', ['S3', 'S4']],
-    ['승인본 편집 상태 남김', 'approvals.js', 'window.editingApprovedDocId = null;\r\n                const kind', 'const kind', ['S6']],
+    ['승인본 편집 상태 남김', 'approvals.js', 'if (editKey) state[editKey] = null;', '', ['S6']],
 ];
 
 async function run(browser, mut) {
@@ -24,8 +23,8 @@ async function run(browser, mut) {
     const R = await app.page.evaluate(async () => {
         const store = await import('/js/store.js');
         const fb = await import('/js/api/firebase.js');
-        const appr = await import('/js/features/approvals.js?v=7');
-        const docs = await import('/js/features/docs.js?v=2');
+        const appr = await import('/js/features/approvals.js');
+        const docs = await import('/js/features/docs.js');
         const rev = await import('/js/api/approvalRevisions.js');
         const sleep = (ms) => new Promise((z) => setTimeout(z, ms));
         const S = store.state;
@@ -78,9 +77,9 @@ async function run(browser, mut) {
         out.s5 = { kept: has('ap-c'), replace: S.replaceDraft };
 
         // S6 — 승인본을 고치다 그만둔 편집 상태가 이어서 작성으로 따라오지 않는다(올릴 때 그 승인본을 덮어쓴다)
-        window.editingApprovedDocId = 'ap-approved-stale';
+        S.editingApprovedDocId = 'ap-approved-stale';
         await resume('ap-c');
-        out.s6 = { editing: window.editingApprovedDocId };
+        out.s6 = { editing: S.editingApprovedDocId };
         return out;
     });
     const errs = app.errs; const hit = app.hit();

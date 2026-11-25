@@ -65,6 +65,7 @@
     <link rel="stylesheet" href="styles.css?v=46">
     <link rel="stylesheet" href="hq.css?v=1">
     <link rel="stylesheet" href="workflow.css">
+    <link rel="stylesheet" href="manager-mobile.css">
     <!-- 글자 크기 즉시 적용 — 첫 페인트 전 (깜빡임 방지) -->
     <script>
         (function () {
@@ -236,6 +237,18 @@
 
         <!-- 사이드바 -->
         <div class="sidebar" id="sidebar">
+            <div class="mgr-only mgr-menu-head">
+                <div class="mgr-bar"><button type="button" data-action="toggleSidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>닫기</button></div>
+                <div class="mgr-heading"><div id="mgrMenuSite"></div><h1>전체 메뉴</h1></div>
+                <h2>바로가기</h2>
+                <div class="mgr-link-list">
+                    <button type="button" data-action="changeTab" data-tab="tabDash">이달 현황판<span aria-hidden="true">›</span></button>
+                    <button type="button" data-action="changeTab" data-tab="tabStdLog">표준 관리일지<span aria-hidden="true">›</span></button>
+                    <button type="button" data-action="managerMobileInbox" data-op="messages">본사 공지·업무지시<span aria-hidden="true">›</span></button>
+                    <button type="button" data-action="changeTab" data-tab="tabLegal">분쟁 도우미<span aria-hidden="true">›</span></button>
+                </div>
+            </div>
+
 
             <!-- 브랜드 (클로드 디자인 TURN3 — 하나의 사이드바, 4목적지) -->
             <div class="sb6-brand">
@@ -263,11 +276,12 @@
             <div class="sb6-item sb6-sub admin-only" data-tab="tabLegal" data-action="changeTab">분쟁 도우미</div>
 
             <div class="nav-bottom sb6-bottom">
+                <h2 class="mgr-only mgr-settings-title">내 설정</h2>
                 <div class="sb6-fs" role="group" aria-label="글자 크기">
                     <span class="sb6-fs-label">글자</span>
-                    <button type="button" class="sb-fs-btn" data-action="setFontSize" data-size="normal" aria-label="보통 크기">가</button>
-                    <button type="button" class="sb-fs-btn" data-action="setFontSize" data-size="large"  aria-label="크게">가</button>
-                    <button type="button" class="sb-fs-btn" data-action="setFontSize" data-size="xlarge" aria-label="아주 크게">가</button>
+                    <button type="button" class="sb-fs-btn" data-action="setFontSize" data-size="normal" aria-label="보통 크기"><span class="mgr-letter">가</span><span class="mgr-only">보통</span></button>
+                    <button type="button" class="sb-fs-btn" data-action="setFontSize" data-size="large"  aria-label="크게"><span class="mgr-letter">가</span><span class="mgr-only">크게</span></button>
+                    <button type="button" class="sb-fs-btn" data-action="setFontSize" data-size="xlarge" aria-label="아주 크게"><span class="mgr-letter">가</span><span class="mgr-only">아주 크게</span></button>
                 </div>
                 <div class="sb6-user">
                     <div class="sb6-user-av" id="sbUserAvatar">소</div>
@@ -304,6 +318,16 @@
             <!-- 오늘 (간편 화면) — 기록·알림. 렌더/저장은 js/features/today.js -->
             <!-- data-mscreen = 휴대폰(≤640px) 화면 단계: home → write → review → done.
                  데스크톱은 이 값을 안 본다(CSS 가 .tdm-* 를 통째로 숨긴다). today.js setMScreen 참고 -->
+
+            <div class="mgr-only mgr-frame" id="mgrFrame" hidden>
+                <div class="mgr-bar">
+                    <span class="mgr-brand" id="mgrBrand"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M3 21V8h7V3h12v18h-8v-5h-3v5H3zm10-15h2v2h-2V6zm4 0h2v2h-2V6zm-4 4h2v2h-2v-2zm4 0h2v2h-2v-2zM6 11h2v2H6v-2zm0 4h2v2H6v-2z"/></svg>건물데일리</span>
+                    <button type="button" data-action="changeTab" data-tab="tabToday" id="mgrBack" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span id="mgrBackText"></span></button>
+                    <button type="button" data-action="toggleSidebar" aria-label="전체 메뉴"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>메뉴</button>
+                </div>
+                <div class="mgr-heading"><div id="mgrContext"></div><h1 id="mgrPageTitle"></h1></div>
+            </div>
+
             <div id="tabToday" class="tab-pane active admin-only" data-ttab="record" data-mscreen="home" data-mvoice="">
                 <!-- 형제 화면이 없어 이동할 곳은 없지만, 다른 탭과 같은 규격의 '현재 위치' 줄을
                      둔다. 이게 없으면 이 탭만 콘텐츠가 53px 위에서 시작해 탭을 옮길 때마다
@@ -463,7 +487,7 @@
             </div>
 
             <!-- 표준 관리일지 (6b · 읽기전용) -->
-            <div id="tabStdLog" class="tab-pane admin-only">
+            <div id="tabStdLog" class="tab-pane admin-only" data-mgr-view="summary">
                 <div class="hub-tabs"><div class="hub-tab on" aria-current="page">표준 관리일지</div></div>
                 <div class="stdlog-bar">
                     <!-- 성격이 셋이라 셋으로 묶는다(2026-08-22): 화면 이동 / 날짜 탐색 / 출력.
@@ -492,6 +516,7 @@
                         <button type="button" class="stdlog-print" data-action="printStdLog">인쇄 / PDF 저장</button>
                     </div>
                 </div>
+                <h2 class="mgr-only mgr-standard-title">오늘 기록 요약</h2>
                 <div class="stdlog-doc">
                     <div class="stdlog-title">관리일지</div>
                     <!-- 날씨 — 누수·동파·정전은 기상과 직결된다. 보험 청구에서 그날의 강수·한파가 인과관계다.
@@ -520,6 +545,9 @@
                     <div class="stdlog-sec"><div class="stdlog-h">⑥ 예정 업무</div><div class="stdlog-box" id="stdlogPlan">기재 없음</div></div>
                     <!-- 증빙 연계 — 분쟁·보험에서 힘을 쓰는 건 문장이 아니라 사진이다. 0건도 그대로 적는다. -->
                     <div class="stdlog-evi" id="stdlogEvidence"></div>
+                </div>
+                <div class="mgr-only mgr-standard-actions">
+                    <button type="button" data-action="managerMobileView" data-view="paper">A4 서식으로 보기</button><button type="button" data-action="managerMobileView" data-view="summary">요약으로 돌아가기</button>
                 </div>
             </div>
 
@@ -922,7 +950,7 @@
             </div>
 
             <!-- Tab 2: 오늘의 기록 (업무일지 + 민원 통합) -->
-            <div id="tab2" class="tab-pane admin-only">
+            <div id="tab2" class="tab-pane admin-only" data-local-draft="log" data-mgr-view="log">
                 <!-- 기록 찾기 허브 탭 (8c — 페이지 안 탭, 사이드바는 1단계만) -->
                 <div class="hub-tabs">
                     <div class="hub-tab on">업무 기록</div>
@@ -960,14 +988,26 @@
                 <input type="hidden" id="complaintFormTitle" value="새 민원">
                 <input type="hidden" id="complaintSubjectType" value="tenant">
 
+
+                <div class="mgr-only mgr-segment mgr-record-tabs" role="group" aria-label="업무 기록 보기">
+                    <button type="button" data-action="managerMobileView" data-view="log" aria-pressed="true">업무일지 <span id="mgrLogCount"></span></button>
+                    <button type="button" data-action="managerMobileView" data-view="complaints" aria-pressed="false">민원 <span id="mgrComplaintCount"></span></button>
+                </div>
                 <div class="record-layout">
                     <!-- 좌측: 업무일지 -->
                     <div class="record-card record-journal">
                         <div class="record-card-head">
-                            <span class="record-card-head-title">오늘의 업무일지</span>
+                            <span class="record-card-head-title"><span class="mgr-desktop-log-title">오늘의 업무일지</span><span class="mgr-only">업무일지</span></span>
                             <span class="record-card-head-meta" id="recordJournalDateMini"></span>
+                            <span id="mgrLogSaved" class="mgr-only mgr-saved" hidden>저장됨</span>
+                        </div>
+
+                        <div class="mgr-only mgr-log-summary">
+                            <ul id="mgrLogLines"><li>이 날짜에 작성한 업무일지가 없어요.</li></ul>
+                            <div class="mgr-actions"><button type="button" id="mgrLogEdit" data-action="managerMobileView" data-view="log-edit">일지 작성</button><button type="button" class="mgr-primary" data-action="managerMobileStartToday">오늘 한 일 적기</button></div>
                         </div>
                         <div class="record-journal-body">
+                            <div class="mgr-only mgr-form-back"><button type="button" data-action="managerMobileView" data-view="log">일지로 돌아가기</button></div>
                             <!-- 이 안내는 아직 일지를 한 번도 안 쓴 사용자에게만 보인다(2026-08-22).
                                  몇 달 쓴 소장에게 매일 같은 문장이 뜨면 자리만 먹는다.
                                  판단은 record.js — 저장된 일지가 하나라도 있으면 숨긴다. -->
@@ -996,6 +1036,7 @@
                                     사진/파일
                                 </label>
                                 <input type="file" id="workFiles" accept="image/*,.pdf" multiple style="display:none;">
+                                <button type="button" class="record-btn-ghost" data-action="restoreLocalDraft" data-kind="log" hidden>초안 복구</button>
                                 <button type="button" class="record-btn-ghost" data-action="saveLogDraft" style="margin-left:auto;">임시 저장</button>
                                 <button type="button" id="btnSaveLog" class="record-btn-primary" data-action="saveWorkLog">저장</button>
                             </div>
@@ -1013,11 +1054,24 @@
                     <!-- 우측: 민원 -->
                     <div class="record-card record-complaint">
                         <div class="record-card-head">
+
                             <span class="record-card-head-title">민원 접수</span>
+                            <button type="button" class="mgr-only mgr-primary" data-action="managerMobileNewComplaint">+ 새 민원</button>
                         </div>
 
                         <!-- 새 민원 등록 -->
+
+                        <div class="mgr-only mgr-complaint-detail" id="mgrComplaintDetail">
+                            <div class="mgr-detail-top"><h2 data-mgr-field="name"></h2><span data-mgr-field="status"></span></div>
+                            <p class="mgr-muted" data-mgr-field="scope"></p>
+                            <section><h3>접수 내용</h3><p data-mgr-field="content"></p></section>
+                            <section><h3>처리 메모</h3><p data-mgr-field="note"></p></section>
+                            <button type="button" class="mgr-outline" data-action="editComplaint" data-mgr-field="photo" hidden></button>
+                            <div class="mgr-actions"><button type="button" data-action="managerMobileView" data-view="complaints">민원 목록</button><button type="button" class="mgr-primary" data-action="editComplaint">민원 수정</button></div>
+                        </div>
+
                         <div class="record-complaint-form">
+                            <div class="mgr-only mgr-form-back"><button type="button" data-action="managerMobileView" data-view="complaints">민원 목록</button></div>
                             <div class="record-field-label">민원 주체</div>
                             <div class="record-subj-row">
                                 <button type="button" class="record-subj-btn active" data-action="setComplaintSubject" data-subj="tenant">
@@ -1072,6 +1126,13 @@
                         <div id="recordComplaintList" class="record-complaint-list"></div>
                     </div>
                 </div>
+
+
+                <section class="mgr-only mgr-past-records"><h2>지난 기록</h2><div class="mgr-link-list">
+                    <button type="button" data-action="changeTab" data-tab="tab3">기록 모아보기<span aria-hidden="true">›</span></button>
+                    <button type="button" data-action="changeTab" data-tab="tabMaint">보수 이력<span aria-hidden="true">›</span></button>
+                    <button type="button" data-action="changeTab" data-tab="tabStdLog">표준 관리일지<span aria-hidden="true">›</span></button>
+                </div></section>
 
                 <!-- 레거시 이관 안내 (있을 때만 표시) -->
                 <div id="btnMigrateAllWrap" style="margin-top:14px; display:none;">
@@ -1156,7 +1217,7 @@
             </div>
 
             <!-- Tab 4: 기안(공문) — 2-30 에서 탭 이름을 '기안'으로 -->
-            <div id="tab4" class="tab-pane admin-only">
+            <div id="tab4" class="tab-pane admin-only" data-mgr-view="write" data-local-draft="doc">
                 <div class="hub-tabs docs-hub">
                     <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함 <span class="hub-badge"></span></div>
                     <div class="hub-tab admin-only on">기안</div>
@@ -1164,13 +1225,15 @@
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab8">지출품의</div>
                     <div class="hub-tab" data-action="changeTab" data-tab="tab7">회의록</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tabMonthly">월별 보고서</div>
-                    <!-- 13a: 초기화는 탭 줄 오른쪽 구석 + 자동 저장 표시(drafts.js가 60초마다 갱신) -->
+                    <!-- 기안 자동 저장과 기기 초안 복구 -->
                     <div class="df-head-right">
                         <span id="docAutosaveHint" class="df-autosave" style="display:none;"></span>
+                        <button type="button" class="df-textbtn" data-action="restoreLocalDraft" data-kind="doc" hidden>초안 복구</button>
                         <button type="button" data-action="resetDocForm" title="작성 내용 초기화" class="df-textbtn">초기화</button>
                     </div>
                 </div>
                 <!-- 13a: 폼(좌) + 문서(우) 2단 -->
+                <div class="mgr-only mgr-segment mgr-doc-stage" role="group" aria-label="문서 작성 단계"><button type="button" data-action="managerMobileView" data-view="write" aria-pressed="true">작성</button><button type="button" data-action="managerMobileView" data-view="preview" aria-pressed="false">미리보기·결재</button></div>
                 <div class="doc-2pane">
                 <!-- 13a 폼 — 시안 밀도(df-* 토큰). 모든 입력 id·data-action은 기존 그대로 -->
                 <div class="doc-form">
@@ -1305,7 +1368,7 @@
             </div>
 
             <!-- Tab 8: 지출품의서 -->
-            <div id="tab8" class="tab-pane admin-only">
+            <div id="tab8" class="tab-pane admin-only" data-mgr-view="write">
                 <div class="hub-tabs docs-hub">
                     <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함 <span class="hub-badge"></span></div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">기안</div>
@@ -1317,6 +1380,7 @@
                     <button type="button" data-action="resetExpForm" title="작성 내용 초기화" class="df-textbtn" style="margin-left:auto; align-self:center;">초기화</button>
                 </div>
                 <!-- 13b: 폼(좌) + 문서(우) 2단 -->
+                <div class="mgr-only mgr-segment mgr-doc-stage" role="group" aria-label="문서 작성 단계"><button type="button" data-action="managerMobileView" data-view="write" aria-pressed="true">작성</button><button type="button" data-action="managerMobileView" data-view="preview" aria-pressed="false">미리보기·결재</button></div>
                 <div class="doc-2pane">
                 <!-- 13b 폼 — 시안 밀도(df-* 토큰). 첨부가 본문이라 드롭존을 가장 크게 -->
                 <div class="doc-form">
@@ -1381,7 +1445,7 @@
             </div>
 
             <!-- Tab 5: 회의록 작성 -->
-            <div id="tab5" class="tab-pane admin-only">
+            <div id="tab5" class="tab-pane admin-only" data-mgr-view="write" data-local-draft="meet">
                 <div class="hub-tabs docs-hub">
                     <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함 <span class="hub-badge"></span></div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">기안</div>
@@ -1389,13 +1453,15 @@
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab8">지출품의</div>
                     <div class="hub-tab on" data-action="changeTab" data-tab="tab7">회의록</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tabMonthly">월별 보고서</div>
-                    <!-- 13c: 초기화는 탭 줄 오른쪽 구석 + 자동 저장 표시(drafts.js가 60초마다 갱신) -->
+                    <!-- 회의록 자동 저장과 기기 초안 복구 -->
                     <div class="df-head-right">
                         <span id="meetAutosaveHint" class="df-autosave" style="display:none;"></span>
+                        <button type="button" class="df-textbtn" data-action="restoreLocalDraft" data-kind="meet" hidden>초안 복구</button>
                         <button type="button" data-action="resetMeetForm" title="작성 내용 초기화" class="df-textbtn">초기화</button>
                     </div>
                 </div>
                 <!-- 13c: 폼(좌) + 문서(우) 2단 -->
+                <div class="mgr-only mgr-segment mgr-doc-stage" role="group" aria-label="문서 작성 단계"><button type="button" data-action="managerMobileView" data-view="write" aria-pressed="true">작성</button><button type="button" data-action="managerMobileView" data-view="preview" aria-pressed="false">미리보기·결재</button></div>
                 <div class="doc-2pane">
                 <!-- 13c 폼 — 시안 밀도(df-* 토큰). 모든 id·data-action 기존 그대로 -->
                 <div class="doc-form">
@@ -1637,6 +1703,7 @@
             <div id="tab6" class="tab-pane">
                 <div class="hub-tabs docs-hub">
                     <div class="hub-tab on">결재함 <span class="hub-badge" id="hubApprovalBadge"></span></div>
+                    <h2 class="mgr-only mgr-hub-title">작성·열람</h2>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">기안</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tabNotice">공고문</div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab8">지출품의</div>
@@ -1718,6 +1785,19 @@
                             </div>
                             <!-- 2-30: '승인 후 수정됨 · 이전 판 보기' 안내 줄 — 문서 영역 밖에 둬야 인쇄에 안 찍힌다 -->
                             <div id="approvalRevNote"></div>
+
+                            <div class="mgr-only mgr-document-summary" id="mgrApprovalSummary">
+                                <h2></h2>
+                                <div class="mgr-doc-meta"><span data-mgr-doc-date></span><span data-mgr-doc-status></span></div>
+                                <div class="mgr-amount"><span>요청 금액</span><strong data-mgr-doc-amount hidden></strong></div>
+                                <p data-mgr-doc-body hidden></p>
+                                <h3>결재 진행</h3>
+                                <dl>
+                                    <div><dt>부회장</dt><dd data-mgr-approval="vp"></dd></div>
+                                    <div><dt>회장</dt><dd data-mgr-approval="pres"></dd></div>
+                                </dl>
+                            </div>
+                            <label class="mgr-only mgr-original"><input type="checkbox"><span>문서 원본 보기</span></label>
                             <div id="approvalDocScaler" style="overflow:hidden;">
                                 <div id="approvalDocContent" class="hwp-preview" style="margin-top:0; border:1px solid var(--border); padding:40px; box-sizing:border-box;"></div>
                             </div>
@@ -1790,6 +1870,14 @@
                                 </div>
                                 <button class="btn outline pane-close" data-action="hideElement" data-target="meetViewArea">닫기</button>
                             </div>
+
+                            <div class="mgr-only mgr-document-summary" id="mgrMeetSummary">
+                                <h2></h2>
+                                <div class="mgr-doc-meta"><span data-mgr-doc-date></span><span data-mgr-doc-status></span></div>
+
+                                <p data-mgr-doc-body hidden></p>
+                            </div>
+                            <label class="mgr-only mgr-original"><input type="checkbox"><span>회의록 원본 보기</span></label>
                             <div id="meetDocScaler" style="overflow:hidden;">
                                 <div id="meetDocContent" class="hwp-preview" style="margin-top:0;"></div>
                             </div>
@@ -1801,7 +1889,7 @@
 
             <!-- Tab Monthly: 월별 활동 보고서 -->
             <!-- Tab: 공고문 — 2-30 (승강기·게시판에 붙이는 A4 한 장). 내용은 features/notice.js -->
-            <div id="tabNotice" class="tab-pane admin-only">
+            <div id="tabNotice" class="tab-pane admin-only" data-mgr-view="write">
                 <div class="hub-tabs docs-hub">
                     <div class="hub-tab" data-action="changeTab" data-tab="tab6">결재함 <span class="hub-badge"></span></div>
                     <div class="hub-tab admin-only" data-action="changeTab" data-tab="tab4">기안</div>
@@ -1812,6 +1900,7 @@
                     <button type="button" data-action="resetNoticeForm" title="작성 내용 초기화" class="df-textbtn" style="margin-left:auto; align-self:center;">초기화</button>
                 </div>
                 <!-- 2-30: 뼈대 3개(일정형·당부형·소집형) × 모양 2가지(공문형·안내문형). 종류는 문구만 채운다(날짜는 사람이) -->
+                <div class="mgr-only mgr-segment mgr-doc-stage" role="group" aria-label="문서 작성 단계"><button type="button" data-action="managerMobileView" data-view="write" aria-pressed="true">작성</button><button type="button" data-action="managerMobileView" data-view="preview" aria-pressed="false">미리보기·결재</button></div>
                 <div class="doc-2pane">
                     <div class="doc-form notice-form">
                         <div>
@@ -1926,8 +2015,13 @@
                     <div class="rep-month" id="monthlyReportMonthLabel">이번 달</div>
                     <button class="btn outline mr-nav" data-action="changeReportMonth" data-delta="1" aria-label="다음 달">›</button>
                     <div class="rep-actions">
-                        <button class="btn btn-accent" data-action="printMonthlyReport">인쇄 / PDF 저장</button>
+                        <button type="button" class="btn btn-accent" data-action="printMonthlyReport" disabled>인쇄 / PDF 저장</button>
                     </div>
+                </div>
+
+                <div id="monthlyReportLoadState" class="mr-empty" hidden>
+                    <div id="monthlyReportLoadMessage" class="mr-empty-title" role="status"></div>
+                    <button type="button" class="btn outline" style="margin-top:16px;" data-action="changeReportMonth" data-delta="0" hidden>다시 불러오기</button>
                 </div>
 
                 <!-- 13d: 빈 달은 한 줄 안내 + 오늘 적기 버튼 (monthlyReport.js가 토글) -->
@@ -1938,7 +2032,7 @@
                 </div>
 
                 <!-- 인쇄 영역 시작 — 출력 시 그대로 종이로 -->
-                <div id="monthlyReportPrintArea" style="background:var(--ds-bg); padding:4px;">
+                <div id="monthlyReportPrintArea" style="display:none; background:var(--ds-bg); padding:4px;">
                     <!-- 헤더 카드 (마스트헤드) -->
                     <div class="mr-box" style="padding:20px 24px;">
                         <div style="font-size:24px; font-weight:800; color:var(--ds-text); letter-spacing:-0.5px; line-height:1.2;" id="monthlyReportTitle" role="heading" aria-level="2">활동 보고</div>

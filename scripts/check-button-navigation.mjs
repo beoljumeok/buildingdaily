@@ -19,7 +19,7 @@ const el=()=>({value:'',checked:false,hidden:true,open:false,innerHTML:'',textCo
 const elements=new Map(), get=id=>{if(id==='hyphenOverlay')return null;if(!elements.has(id))elements.set(id,el());return elements.get(id)};
 const state={hqSites:[],hqOrg:{name:'테스트'},hqToday:T,complaintsData:[],logsData:[]};
 const ctx={state,console,document:{getElementById:get,querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){}},window:{scrollTo(){},matchMedia:()=>({addEventListener(){}})},fetchHqSiteData:async()=>({logs:[],complaints:[],approvals:[]}),changeTab:id=>{ctx.tab=id},uiAlert:m=>{ctx.alert=m},escHtml:s=>s};
-runInNewContext(read('js/utils/dom.js').split('const TAB_LABELS')[0],ctx);
+runInNewContext(source('js/utils/dom.js').split('const TAB_LABELS')[0],ctx);
 runInNewContext(source('js/features/approvalStatus.js'),ctx);
 runInNewContext(source('js/features/hqJudge.js'),ctx);
 let hq=source('js/features/hq.js');
@@ -65,15 +65,31 @@ await check('manager: date navigation resets full-period view and regular day fi
  ctx.setRecordDate(day(-40),{skipLogLoad:true});assert.equal(get('recordAllComplaintDates').checked,false);assert.match(String(get('recordComplaintList').innerHTML),/past/);assert(!String(get('recordComplaintList').innerHTML).includes('today'));ctx.setRecordComplaintTab('완료');assert.match(String(get('recordComplaintList').innerHTML),/closed/);get('recordAllComplaintDates').checked=true;ctx.setRecordDate(day(-40),{skipLogLoad:true});assert.equal(get('recordAllComplaintDates').checked,false,'selecting the same date also leaves full-period mode');
 });
 const index=read('index.html');
-let main=read('js/main.js');const begin=main.indexOf('function changeTabAction('),end=main.indexOf('\ninitDispatcher();',begin);assert(begin>=0&&end>begin);
-main=main.slice(begin,end);if(mutation==='approval')main=main.replace("appr.setApprovalTab('pending');",'');
-const calls=[];const nav={dom:{changeTab:id=>{ctx.tab=id}},usage:{tabEnter(){}},monthly:{},habit:{},workflow:{},stdlog:{},today:{autoCommitPending:()=>Promise.resolve()},wl:{refreshLogIfUntouched(){}},LIVE_PREVIEW:{},SB6_GROUP:{},rec:ctx,appr:{setApprovalTab:v=>calls.push(['tab',v]),setApprovalTypeFilter:v=>calls.push(['type',v])}};
-Object.assign(ctx,nav);runInNewContext(main,ctx);
+const navigationPath = 'js/navigation.js';
+let navigation = source(navigationPath);
+if (before && !existsSync(resolve(before, navigationPath))) {
+    const main = read('js/main.js');
+    const begin = main.indexOf('function changeTabAction(');
+    const end = main.indexOf('\ninitDispatcher();', begin);
+    assert(begin >= 0 && end > begin);
+    navigation = main.slice(begin, end);
+}
+if (mutation === 'approval') navigation = navigation.replace("appr.setApprovalTab('pending');", '');
+const calls = [];
+const nav = {
+    auth: { currentUser: null }, changeTab: ctx.changeTab, dom: { changeTab: ctx.changeTab },
+    usage: { tabEnter() {} }, today: { autoCommitPending: () => Promise.resolve() },
+    wl: { refreshLogIfUntouched() {} }, renderDocumentPreview() {}, LIVE_PREVIEW: {}, rec: ctx,
+    activeSiteMenu() {}, recordMenuMove() {},
+    appr: { setApprovalTab: v => calls.push(['tab', v]), setApprovalTypeFilter: v => calls.push(['type', v]) },
+};
+Object.assign(ctx, nav);
+runInNewContext(navigation, ctx);
 await check('manager: actual dashboard complaint markup invokes full scope and resets completed tab',()=>{
- const tag=index.match(/<div[^>]*id="dashMetricComplaint"[^>]+>/)?.[0];assert(tag);get('recordAllComplaintDates').checked=false;ctx.changeTabAction({dataset:attr(tag),classList:{contains:()=>false}});assert.equal(get('recordAllComplaintDates').checked,true);assert.equal(state.recordComplaintTab,'진행중');
+ const tag=index.match(/<div[^>]*id="dashMetricComplaint"[^>]+>/)?.[0];assert(tag);get('recordAllComplaintDates').checked=false;ctx.changeTabAction({dataset:attr(tag),matches:()=>false,classList:{contains:()=>false}});assert.equal(get('recordAllComplaintDates').checked,true);assert.equal(state.recordComplaintTab,'진행중');
 });
 await check('manager: actual dashboard approval markup resets status, type and stale detail',()=>{
- const tag=index.match(/<div[^>]*id="dashMetricApproval"[^>]+>/)?.[0];assert(tag);get('approvalViewArea').style.display='block';ctx.changeTabAction({dataset:attr(tag),classList:{contains:()=>false}});assert.deepEqual(calls,[['tab','pending'],['type','all']]);assert.equal(get('approvalViewArea').style.display,'none');
+ const tag=index.match(/<div[^>]*id="dashMetricApproval"[^>]+>/)?.[0];assert(tag);get('approvalViewArea').style.display='block';ctx.changeTabAction({dataset:attr(tag),matches:()=>false,classList:{contains:()=>false}});assert.deepEqual(calls,[['tab','pending'],['type','all']]);assert.equal(get('approvalViewArea').style.display,'none');
 });
 let dash=source('js/features/dashboard.js');if(mutation==='safety') dash=dash.replace("document.getElementById('safetyEditForm').open = true;",'');
 ctx.aptCol=()=>({doc:()=>({get:async()=>({exists:true,data:()=>({name:'승강기 점검',date:day(3)})})})});runInNewContext(dash,ctx);

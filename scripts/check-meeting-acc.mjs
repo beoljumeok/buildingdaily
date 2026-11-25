@@ -55,15 +55,11 @@ const missing = inputIds.filter(id => !formCur.includes(id));
 if (missing.length) bad(`입력칸은 있는데 합계에서 빠진 항목: ${missing.join(', ')}`);
 else ok(`화면 비용 입력칸 ${inputIds.length}개가 전부 합계에 포함됨`);
 
-// ④ 저장/불러오기 누락 방지 — 입력칸이 있으면 rawData에도 있어야 한다
-for (const id of inputIds) {
-    const saved = src.includes(`${id}_cur: getAccVal('${id}_cur')`);
-    const loaded = src.includes(`getElementById('${id}_cur').value = doc.rawData.${id}_cur`);
-    if (!saved) bad(`${id} — 저장(rawData)에 빠졌다. 입력해도 사라진다`);
-    else if (!loaded) bad(`${id} — 불러오기에 빠졌다. 수정 시 값이 비어 나온다`);
-}
-if (inputIds.every(id => src.includes(`${id}_cur: getAccVal('${id}_cur')`) && src.includes(`getElementById('${id}_cur').value = doc.rawData.${id}_cur`)))
-    ok(`비용 항목 ${inputIds.length}개 전부 저장·불러오기 배선됨`);
+// ④ 화면에 있는 당월·누적 비용 칸이 모두 저장된다. 실제 저장 → 편집 값은 check-edit-new-overwrite에서 확인한다.
+const expenseFields = [...html.matchAll(/id="(exp\d+_(?:cur|acc))"/g)].map(m => m[1]);
+const notSaved = expenseFields.filter(id => !src.includes(`${id}: getAccVal('${id}')`));
+if (notSaved.length) bad(`저장(rawData)에서 빠진 비용 칸: ${notSaved.join(', ')}`);
+else ok(`비용 ${expenseFields.length}칸 전부 저장 배선됨`);
 
 // ⑤ 이월(ACC_KEYS)에도 들어가야 전월 누적이 이어진다
 const accKeys = (src.match(/const ACC_KEYS = \[([^\]]+)\]/) || [])[1] || '';

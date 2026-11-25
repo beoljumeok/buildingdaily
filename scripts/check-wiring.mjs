@@ -1,4 +1,4 @@
-// main.js ↔ 기능 모듈 배선 검사 — 실행: node scripts/check-wiring.mjs
+// 앱 진입점과 배선 모듈의 기능 참조 검사 — 실행: node scripts/check-wiring.mjs
 //
 // 왜 필요한가: main.js는 `comp.renderComplaints()` 처럼 이름으로만 모듈을 부른다.
 //   그 함수를 모듈에서 지워도 node --check는 통과하고, 배포도 통과하고,
@@ -10,16 +10,12 @@
 //   main.js의 registerActions 맵까지 대조하는 쪽으로 넓히면 된다.
 //   ★이 저장소는 CRLF다(운영 가이드 §8-9). 이 파일은 줄바꿈에 기대지 않게 짰다.
 import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { posix } from 'node:path';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const main = read('public/js/main.js');
-
-// ── ① main.js가 통째로 들여온 모듈들 — `import * as NS from './x.js?v=1'` ──
-const namespaces = [...main.matchAll(/import \* as (\w+) from '\.\/([^'?]+)(?:\?[^']*)?'/g)]
-    .map(([, ns, rel]) => ({ ns, path: 'public/js/' + rel }));
-assert.ok(namespaces.length > 10,
-    `main.js의 import * as 를 ${namespaces.length}개밖에 못 읽었다 — 정규식이 낡았다`);
+const app = 'public/js/';
+const bindingFiles = ['main.js', 'navigation.js', 'formEvents.js', 'features/documentPreviews.js'];
 
 // ── ② 각 모듈이 실제로 내보내는 이름 ──
 const exportsOf = (src) => new Set([
@@ -30,18 +26,28 @@ const exportsOf = (src) => new Set([
         .map(m => m[1]),
 ]);
 
-// ── ③ main.js가 부르는 이름이 전부 거기 있는가 ──
-// import 줄 자체는 뺀다 — `from './features/hq.js'` 가 hq.js 호출로 잡힌다.
-const body = main.replace(/^import[^\n]*$/gm, '');
 const missing = [];
-for (const { ns, path } of namespaces) {
-    const names = exportsOf(read(path));
-    assert.ok(names.size > 0, `${path} 에서 export를 하나도 못 읽었다 — 정규식이 낡았다`);
-    for (const [, prop] of body.matchAll(new RegExp(`\\b${ns}\\.(\\w+)`, 'g'))) {
-        if (!names.has(prop)) missing.push(`${ns}.${prop}  →  ${path} 에 없다`);
+let checked = 0;
+for (const file of bindingFiles) {
+    const code = read(app + file);
+    const namespaces = [...code.matchAll(/^import \* as (\w+) from ['"]([^'"]+)['"]/gm)];
+    assert.ok(namespaces.length, `${file}: 모듈 배선을 읽지 못했다`);
+    const body = code.replace(/^import[^\r\n]*|(?:^|[ \t])\/\/[^\r\n]*/gm, '');
+    for (const [, ns, rel] of namespaces) {
+        const path = posix.join(app, posix.dirname(file), rel);
+        const names = exportsOf(read(path));
+        assert.ok(names.size, `${path}: export를 읽지 못했다`);
+        for (const [, prop] of body.matchAll(new RegExp(`\\b${ns}\\.(\\w+)`, 'g'))) {
+            if (!names.has(prop)) missing.push(`${file}: ${ns}.${prop} → ${path} 에 없다`);
+        }
+        checked++;
     }
 }
-assert.strictEqual(missing.length, 0,
-    '\nmain.js가 없는 함수를 부른다(그 버튼을 누르면 화면이 죽는다):\n  ' + missing.join('\n  ') + '\n');
+assert.deepEqual(missing, []);
 
-console.log(`OK — 모듈 ${namespaces.length}개 배선 이상 없음`);
+// 내부 ES 모듈에 쿼리나 해시를 붙이면 브라우저가 다시 평가해 리스너가 중복된다.
+for (const file of readdirSync(new URL('../' + app, import.meta.url), { recursive: true }).filter(file => file.endsWith('.js'))) {
+    const imports = read(app + file).matchAll(/\b(?:from\s+|import\s*\(?\s*)['"](\.\.?\/[^'"]+\.js[?#][^'"]*)['"]/g);
+    assert.deepEqual([...imports].map(match => match[1]), [], `${file}: 내부 모듈 주소에 쿼리 또는 해시를 붙이지 않는다`);
+}
+console.log(`OK — ${bindingFiles.length}개 파일의 모듈 참조 ${checked}개와 단일 import 주소 확인`);

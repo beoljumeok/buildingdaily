@@ -80,6 +80,7 @@ console.log('\n══════ P0-4·5·6 검사 ══════\n');
             //   날짜 어긋남 쪽은 scripts/check-log-edit-date.mjs 가 따로 맡는다.
             const state = { logLoadedDate: '2026-08-27' };
             const logLines = ${cut(WORKLOG, linesNode)};
+            const normLine = ${cut(RECORDS, findFn(ast(RECORDS), 'normLine'))};
             const softDeleteRecords = async ({ text }) => { REM.push(text); };
             const dualWriteRecords = async (list) => { list.forEach(r => ADD.push(r.text)); };
             const buildRecord = (o) => o;
@@ -89,7 +90,7 @@ console.log('\n══════ P0-4·5·6 검사 ══════\n');
         const make = new Function('REM', 'ADD', harness);
         const run = async (before, after) => {
             removed.length = 0; added.length = 0;
-            await make(removed, added)('2026-08-27', before, after);
+            await make(removed, added)('2026-08-27', before, after, 'log-day');
             return { removed: [...removed], added: [...added] };
         };
         const eq = (a, b) => JSON.stringify(a.slice().sort()) === JSON.stringify(b.slice().sort());
@@ -100,8 +101,8 @@ console.log('\n══════ P0-4·5·6 검사 ══════\n');
 
         r = await run('건물 순찰\n건물 순찰', '건물 순찰');
         ok(r.removed.length === 1 && r.added.length === 0,
-            `① ★같은 문장이 두 줄이다가 하나만 지워지면 1건만 지운다 (뺀 ${r.removed.length} · 더한 ${r.added.length})`);
-        //   Set 으로 대조하면 여기서 0건이 되어 record 하나가 영영 고아로 남는다
+            `① ★같은 문장이 두 줄이다가 하나만 지워진 차이를 전달한다 (뺀 ${r.removed.length} · 더한 ${r.added.length})`);
+        //   실제 records API는 같은 문장이 원본에 남으면 이 차이의 자동 반영을 보류한다.
 
         r = await run('- 건물 순찰\n- 직원 회의', '건물 순찰\n직원 회의');
         ok(r.removed.length === 0 && r.added.length === 0,
@@ -111,6 +112,9 @@ console.log('\n══════ P0-4·5·6 검사 ══════\n');
         r = await run('건물 순찰\n직원 회의', '직원 회의\n건물 순찰');
         ok(r.removed.length === 0 && r.added.length === 0,
             `① 순서만 바꾸면 아무 일도 안 일어난다 (뺀 ${r.removed.length} · 더한 ${r.added.length})`);
+
+        r = await run('- - 건물 순찰', '- - 건물 순찰');
+        ok(r.removed.length === 0 && r.added.length === 0, '① 두 번째 글머리까지 벗겨 새 줄로 오인하지 않는다');
 
         r = await run('건물 순찰', '');
         ok(eq(r.removed, ['건물 순찰']) && r.added.length === 0, '① 다 지우면 다 지운 것으로 잡는다');
@@ -274,7 +278,7 @@ console.log('\n══════ P0-4·5·6 검사 ══════\n');
         // 이번 판에서 문제없던 함수는 '스스로 천장을 씌우는 함수'로 인정하고 한 번 더 돈다
         const bad = new Set(uncapped.map((u) => u.fn));
         let grew = false;
-        for (const fn of ['noteFailure', 'findRecords', 'openPendingRecord', 'dualWriteRecords', 'lookupComplaintRecords', 'commitCapped']) {
+        for (const fn of ['noteFailure', 'findRecords', 'isOnlyWorkLog', 'findWorkLogRecords', 'openPendingRecord', 'dualWriteRecords', 'lookupComplaintRecords', 'commitCapped']) {
             if (!bad.has(fn) && !safeLocal.has(fn)) { safeLocal.add(fn); grew = true; }
         }
         if (!grew) break;

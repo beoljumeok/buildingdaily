@@ -134,7 +134,7 @@ function previewExpDoc(silent) {
     document.getElementById('expPreviewArea').style.display = 'block';
     document.getElementById('expActionBtns').style.display = 'flex';
     const updateBtn = document.getElementById('updateApprovedExpBtn');
-    if (updateBtn) updateBtn.style.display = window.editingApprovedDocId ? 'block' : 'none';
+    if (updateBtn) updateBtn.style.display = state.editingApprovedExpId ? 'block' : 'none';
     return true;
 }
 
@@ -205,7 +205,8 @@ export function buildExpenseDocHtml(rawData, siteName) {
 
 // 승인된 지출품의서를 재결재 없이 업데이트 (상태 유지)
 async function updateApprovedExp() {
-    if (!window.editingApprovedDocId) return uiAlert('수정 중인 승인 문서가 없습니다.');
+    const id = state.editingApprovedExpId;
+    if (!id) return uiAlert('수정 중인 승인 문서가 없습니다.');
 
     // 저장 직전 최신 입력·사진으로 문서 본문을 다시 생성
     if (!previewExpDoc()) return;
@@ -229,17 +230,17 @@ async function updateApprovedExp() {
             showLoading('업데이트 중...');
             // 2-30: 고치기 전 모습을 '이전 판'으로 먼저 남긴다 — 못 남기면 덮어쓰지 않는다(throw → 아래 catch)
             //   크기 검사(checkedDocument)가 판 남기기보다 먼저다 — 너무 큰 문서면 판만 쌓이고 수정은 실패한다(docs.js 와 같은 순서).
-            const id = window.editingApprovedDocId;
+            if (state.editingApprovedExpId !== id) throw new Error('수정 대상이 바뀌었습니다. 결재함에서 다시 열어 주세요.');
             const rawData = { expDate, expTitle, expNote, expAmount: readExpAmount(), expPhotos: expPhotoUrls };
             const next = checkedDocument({ title: `[지출품의] ${expTitle}`, date: expDate, html: finalHtml, rawData });
-            const snap = await snapshotApproval(id, 'edit-approved');
+            const snap = await snapshotApproval(id, 'edit-approved', 'expense');
             if (!snap) throw new Error('수정할 문서를 찾지 못했습니다. 결재함에서 다시 열어 주세요.');
             await aptCol("approvals").doc(id).update({ ...next, ...editedMark(snap.revId) });
             logApprovalChange(id, snap.before, { title: next.title, rawData }, 'edit-approved', snap.revId);
 
             uiAlert('지출품의서를 고쳤어요.');
 
-            window.editingApprovedDocId = null;
+            state.editingApprovedExpId = null;
             document.getElementById('updateApprovedExpBtn').style.display = 'none';
             document.getElementById('expDate').value = getTodayStr();   // 품의일은 대개 쓰는 날 — 비워 두면 '품의 일자를 입력해주세요'에 막혔다(10-19)
             document.getElementById('expTitle').value = '';
@@ -264,16 +265,18 @@ function submitExpDoc(status) {
     // 승인본을 '수정'으로 불러온 상태면 '결재 올리기'는 새 문서가 아니라 그 승인본을 바꿔 다시 결재받는다(아래 doSubmitExpDoc).
     //   10-19 재현: 승인된 '복도등 LED 교체'를 불러온 채 다른 지출을 써서 올리자 원본이 바뀌고 결재가 '대기'로 돌아갔다 —
     //   확인창은 '결재함으로 올리시겠습니까?'뿐이었다. 무엇을 바꾸는지 밝힌다.
-    const replacing = !!window.editingApprovedDocId && status !== '임시저장';
-    const orig = replacing && (state.approvalsData || []).find(a => a.id === window.editingApprovedDocId);
+    const id = state.editingApprovedExpId;
+    const replacing = !!id && status !== '임시저장';
+    const orig = replacing && (state.approvalsData || []).find(a => a.id === id);
     const origName = orig ? `'${String(orig.title || '').replace(/^\[지출품의\]\s*/, '')}' ` : '';
     const msg = replacing
         ? html`승인된 ${origName}지출품의서를 지금 내용으로 바꿀까요?<br><span class="modal-note">결재를 다시 받아요. 바꾸기 전 내용은 '이전&nbsp;판'으로 남아요.</span>`
         : status === '임시저장' ? '지출품의서를 임시 저장할까요?' : '결재를 올릴까요?';
-    uiConfirm({ msg, ok: replacing ? '바꾸기' : status === '임시저장' ? '임시 저장' : '결재 올리기' }, () => doSubmitExpDoc(status));
+    uiConfirm({ msg, ok: replacing ? '바꾸기' : status === '임시저장' ? '임시 저장' : '결재 올리기' }, () => doSubmitExpDoc(status, id));
 }
 
-async function doSubmitExpDoc(status) {
+async function doSubmitExpDoc(status, id) {
+    if (state.editingApprovedExpId !== id) return uiAlert('작성 중인 문서가 바뀌었습니다. 다시 저장해 주세요.');
 
     const expDate = document.getElementById('expDate').value;
     const expTitle = document.getElementById('expTitle').value;
@@ -298,10 +301,10 @@ async function doSubmitExpDoc(status) {
 
         // 승인됐던 지출품의서를 수정하여 재상신하는 경우: 원본을 in-place 업데이트 (중복 생성 방지)
         // 단, '임시저장' 클릭으로는 승인본을 덮어쓰지 않음 (결재 상태 손실 방지)
-        if (window.editingApprovedDocId && status !== '임시저장') {
+        if (state.editingApprovedExpId !== id) throw new Error('작성 중인 문서가 바뀌었습니다. 다시 저장해 주세요.');
+        if (id && status !== '임시저장') {
             // 2-30: 승인됐던 판을 덮어쓰고 결재를 다시 받는 길 — 덮이기 전 판을 남긴다(못 남기면 멈춘다)
             //   크기 검사가 판 남기기보다 먼저다(위 승인본 업데이트와 같은 순서).
-            const id = window.editingApprovedDocId;
             const next = checkedDocument({
                 type: 'expense',
                 title: `[지출품의] ${expTitle}`,
@@ -319,15 +322,15 @@ async function doSubmitExpDoc(status) {
                     expPhotos: expPhotoUrls
                 }
             });
-            const snap = await snapshotApproval(id, 'resubmit');
+            const snap = await snapshotApproval(id, 'resubmit', 'expense');
             if (!snap) throw new Error('다시 올릴 원래 문서를 찾지 못했습니다. 결재함에서 다시 열어 주세요.');
             await aptCol("approvals").doc(id).update({
                 ...next,
+                approvalRound: firebase.firestore.FieldValue.increment(1),
                 lastRevisionId: snap.revId,
                 editCount: firebase.firestore.FieldValue.increment(1)
             });
             logApprovalChange(id, snap.before, { title: next.title, rawData: next.rawData }, 'resubmit', snap.revId);
-            window.editingApprovedDocId = null;
         } else {
             await aptCol("approvals").add(checkedDocument({
                 type: 'expense',
@@ -360,7 +363,7 @@ async function doSubmitExpDoc(status) {
         document.getElementById('expActionBtns').style.display = 'flex';
 
         // 임시저장 경로로도 편집 상태를 확실히 종료 (다음 작성이 승인본 모드로 잘못 동작 방지)
-        window.editingApprovedDocId = null;
+        state.editingApprovedExpId = null;
         const updExpBtn = document.getElementById('updateApprovedExpBtn');
         if (updExpBtn) updExpBtn.style.display = 'none';
 
@@ -388,7 +391,7 @@ function resetExpForm() {
         state.currentExpPhotos = [];
         renderExpPhotos();
         // 편집 상태 해제 — 안 비우면 다음 저장이 직전 승인 문서를 덮어씀 (§4.10)
-        window.editingApprovedDocId = null;
+        state.editingApprovedExpId = null;
         state.replaceDraft = null;   // 이어 쓰던 원본도 놓는다(U04)
         const updExpBtn = document.getElementById('updateApprovedExpBtn');
         if (updExpBtn) updExpBtn.style.display = 'none';

@@ -21,14 +21,14 @@ const MUTATE = process.argv.includes('--mutate');
 const EOL = readFileSync(new URL('../public/js/features/expenses.js', import.meta.url), 'utf8').includes('\r\n') ? '\r\n' : '\n';
 // [이름, 파일, 고친 뒤 글자, 되돌린 글자, 빨개져야 할 검사 머리들]
 const MUTS = [
-    ['지출 승인본 업데이트에서 판 안 남김', 'expenses.js', "const snap = await snapshotApproval(id, 'edit-approved');", "const snap = { revId: 'x', before: {} };", ['R1']],
-    ['공문 승인본 업데이트에서 판 안 남김', 'docs.js', "const snap = await snapshotApproval(id, 'edit-approved');", "const snap = { revId: 'x', before: {} };", ['R2']],
+    ['지출 승인본 업데이트에서 판 안 남김', 'expenses.js', "const snap = await snapshotApproval(id, 'edit-approved', 'expense');", "const snap = { revId: 'x', before: {} };", ['R1']],
+    ['공문 승인본 업데이트에서 판 안 남김', 'docs.js', "const snap = await snapshotApproval(id, 'edit-approved', 'doc');", "const snap = { revId: 'x', before: {} };", ['R2']],
     // 10-10 master 재적용: 크기 검사(checkedDocument)와 합치며 한 줄로 바뀌었다
     ['승인 후 수정 표시 빠짐', 'expenses.js', '{ ...next, ...editedMark(snap.revId) }', '{ ...next }', ['R1']],
     // 10-10: 크기 검사를 판 남기기 '뒤'로 되돌리면 — 너무 큰 문서가 판만 남기고 실패한다
     ['크기 검사를 판 남기기 뒤로', 'expenses.js',
-        "const next = checkedDocument({ title: `[지출품의] ${expTitle}`, date: expDate, html: finalHtml, rawData });" + EOL + "            const snap = await snapshotApproval(id, 'edit-approved');",
-        "const snap = await snapshotApproval(id, 'edit-approved');" + EOL + "            const next = checkedDocument({ title: `[지출품의] ${expTitle}`, date: expDate, html: finalHtml, rawData });", ['R7']],
+        "const next = checkedDocument({ title: `[지출품의] ${expTitle}`, date: expDate, html: finalHtml, rawData });" + EOL + "            const snap = await snapshotApproval(id, 'edit-approved', 'expense');",
+        "const snap = await snapshotApproval(id, 'edit-approved', 'expense');" + EOL + "            const next = checkedDocument({ title: `[지출품의] ${expTitle}`, date: expDate, html: finalHtml, rawData });", ['R7']],
     ['삭제 때 판 안 남김', 'approvals.js', "const snap = keep ? await snapshotApproval(id, 'delete') : null;", 'const snap = null;', ['R4']],
     // 10-14 U04: 판 남기기가 api/approvalRevisions.js finishDraftReplace 로 옮겨 갔다(fake-app 머테이션은 features/ 만) — '반려' 표시를 떼서 잰다
     ['반려 다시 쓰기 때 판 안 남김', 'approvals.js', "rejected: doc.status === '반려' }", 'rejected: false }', ['R5']],
@@ -70,7 +70,7 @@ const TESTS = {
         await page.evaluate(async () => {
             const exp = await import('/js/features/expenses.js');
             const store = await import('/js/store.js');
-            window.editingApprovedDocId = 'ap-exp';
+            store.state.editingApprovedExpId = 'ap-exp';
             exp.restoreExpenseFromRawData(store.state.approvalsData.find((a) => a.id === 'ap-exp').rawData);
             document.getElementById('expNote').value = '고친 비고';
             exp.updateApprovedExp();
@@ -95,7 +95,7 @@ const TESTS = {
         await page.evaluate(async () => {
             const docs = await import('/js/features/docs.js');
             const store = await import('/js/store.js');
-            window.editingApprovedDocId = 'ap-doc';
+            store.state.editingApprovedDocId = 'ap-doc';
             docs.restoreDocFromRawData(store.state.approvalsData.find((a) => a.id === 'ap-doc').rawData);
             document.getElementById('docPurpose').value = '고친 목적 문장';
             await docs.updateApprovedDoc();
@@ -127,7 +127,7 @@ const TESTS = {
             };
             const exp = await import('/js/features/expenses.js');
             const store = await import('/js/store.js');
-            window.editingApprovedDocId = 'ap-exp';
+            store.state.editingApprovedExpId = 'ap-exp';
             exp.restoreExpenseFromRawData(store.state.approvalsData.find((a) => a.id === 'ap-exp').rawData);
             document.getElementById('expNote').value = '덮으면 안 되는 비고';
             exp.updateApprovedExp();
@@ -230,7 +230,7 @@ const TESTS = {
         await page.evaluate(async () => {
             const exp = await import('/js/features/expenses.js');
             const store = await import('/js/store.js');
-            window.editingApprovedDocId = 'ap-exp';
+            store.state.editingApprovedExpId = 'ap-exp';
             exp.restoreExpenseFromRawData(store.state.approvalsData.find((a) => a.id === 'ap-exp').rawData);
             document.getElementById('expNote').value = '큰'.repeat(400000);   // UTF-8 3바이트 × 40만 = 1.2MB
             exp.updateApprovedExp();

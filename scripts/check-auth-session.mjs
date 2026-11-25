@@ -114,9 +114,8 @@ assert.ok(/__PW_CHANGE_REQUIRED__[\s\S]{0,200}return;/.test(watchBody),
 //   버튼에도 닿지 못한다. 남는 길이 브라우저 저장소 비우기뿐이었다(실제로 파일럿 실계정으로
 //   잘못 들어가 갇혔고, 그대로 바꿨으면 소장에게 줄 임시 비밀번호가 죽었다).
 //   그래서 지금은 버튼이 '나가기'다 — 반드시 signOut 해야 하고, 그냥 닫기만 해서는 안 된다.
-const cancelWiring = /cancelBtn\.onclick = async \(\) => \{([\s\S]{0,400}?)\};/.exec(fn('openForcedPwChange'));
-assert.ok(cancelWiring, '강제 변경 모달의 나가기 버튼 배선을 못 찾았다');
-assert.ok(/auth\.signOut\(\)/.test(cancelWiring[1]),
+assert.ok(/cancelBtn\.onclick = requestLogout;/.test(fn('openForcedPwChange')), '강제 변경 모달의 나가기 버튼 배선을 못 찾았다');
+assert.ok(/auth\.signOut\(\)/.test(fn('requestLogout')),
     '★나가기 버튼이 signOut 하지 않는다 — 닫기만 하면 비밀번호를 안 바꾸고 세션이 살아 있는 상태가 된다(건너뛰기)');
 assert.ok(!/cancelBtn\.onclick = closeModal/.test(fn('openForcedPwChange')),
     '강제 변경 모달의 취소가 단순 닫기다 — 그건 건너뛰기다');

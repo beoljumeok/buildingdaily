@@ -32,12 +32,14 @@ const results = [];
                 const small=[...hq.querySelectorAll('button,input,select')].filter(e=>{
                     const r=e.getBoundingClientRect();return !e.disabled&&r.width&&r.height&&r.right>0&&r.left<innerWidth&&r.bottom>0&&r.top<innerHeight&&getComputedStyle(e).visibility==='visible'&&(r.width<43.9||r.height<43.9);
                 }).map(e=>e.getAttribute('aria-label')||e.textContent.trim());
-                return {width:innerWidth,overflow:hq.scrollWidth-hq.clientWidth,priority:rect('.hqm-priority'),comparison:rect('.hqm-comparison'),small};
+                return {width:innerWidth,overflow:hq.scrollWidth-hq.clientWidth,priority:rect('.hqm-priority'),metrics:rect('.hqm-metrics'),comparison:rect('.hqm-comparison'),small};
             });
             assert(geometry.overflow<=1,`HQ root overflow at ${width}`);
             assert.deepEqual(geometry.small,[],`44px controls at ${width}`);
-            if(width>1280){assert(geometry.priority.x>geometry.comparison.x);assert(Math.abs(geometry.priority.y-geometry.comparison.y)<2,'desktop queue must be beside comparison');}
-            else assert(geometry.priority.y<geometry.comparison.y,'queue must precede comparison on smaller screens');
+            assert(geometry.metrics.y-geometry.priority.y-geometry.priority.h>=12,'priority queue must lead the overview');
+            assert(geometry.comparison.y-geometry.metrics.y-geometry.metrics.h>=12,'comparison must sit under the summary');
+            assert(Math.abs(geometry.priority.w-geometry.comparison.w)<2,'priority and comparison must share the same width');
+            assert.equal(await p.locator('.hqm-content h1').count(),1,'the page has one title');
             if(width<761) assert(await p.locator('.hqm-site-table').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'mobile comparison must not require horizontal scrolling');
             const numbers=await p.locator('.hqm-comparison .hqm-number .hqm-link').evaluateAll(links=>links.map(link=>{
                 const cell=link.closest('td'),header=cell.closest('table').tHead.rows[0].cells[cell.cellIndex];
@@ -80,7 +82,9 @@ const results = [];
         assert.equal(await p.locator('.hqm-comparison .hqm-remarks small').count(),0,'fresh rows carry no 집계 stamp');
         assert.equal(await p.locator('.hqm-comparison .hqm-pagination button').count(),0,'a single page draws no page buttons');
         assert.equal(await p.locator('.hqm-comparison th[aria-sort="none"] .hqm-sort span').first().evaluate(e=>getComputedStyle(e).opacity),'0','inactive sort arrows are hidden');
-        assert.equal(await p.locator('.hqm-sidebar [aria-current="page"]').evaluate(e=>getComputedStyle(e).color),'rgb(37, 99, 235)','selected menu uses the shared blue accent');
+        assert.deepEqual(await p.locator('.hqm-sidebar [aria-current="page"]').evaluate(e=>{
+            const style=getComputedStyle(e);return [style.backgroundColor,style.color];
+        }),['rgb(37, 99, 235)','rgb(255, 255, 255)'],'selected Graphite menu uses the shared blue accent');
         await p.locator('.hqm-comparison [data-apt-id="demo-0"]').first().click();
         await p.locator('.hqm-record-link').first().click();
         assert(await p.locator('#hqmDrawer').evaluate(e=>e.open));

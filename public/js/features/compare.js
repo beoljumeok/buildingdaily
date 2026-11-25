@@ -135,7 +135,7 @@ function openSavedCompare(id) {
 }
 
 // 월별보고서를 보고 있을 때만 다시 그린다 — 안 그러면 방금 저장·삭제한 것이 달을 바꾸기 전까지 안 보인다.
-//   다른 화면이면 건드리지 않는다(loadMonthlyReport 는 로딩 막을 띄운다). 탭에 들어갈 때 어차피 다시 읽는다.
+//   다른 화면이면 건드리지 않는다. 보고서 탭에 들어갈 때 다시 읽는다.
 function refreshReport() {
     const tab = document.getElementById('tabMonthly');
     if (tab && tab.classList.contains('active') && state.reportMonth) loadMonthlyReport(state.reportMonth);

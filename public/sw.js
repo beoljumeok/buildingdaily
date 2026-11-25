@@ -1,46 +1,65 @@
-const CACHE_NAME = 'sample-v2';
-const ASSETS = [
-    '/index.html',
-    '/styles.css',
-    '/manifest.json'
-    // config.js 제외 — API 키 포함, 키 교체 시 즉시 반영돼야 함
-];
+const CACHE_NAME = 'sample-v3';
+const ASSETS = ['/index.html', '/styles.css', '/manifest.json'];
+const STATIC_FILES = new Set([...ASSETS, '/', '/privacy.html', '/hq.css', '/workflow.css', '/og.png']);
 
-self.addEventListener('install', event => {
-    event.waitUntil(
-        caches.open(CACHE_NAME)
-            .then(cache => cache.addAll(ASSETS))
-            .then(() => self.skipWaiting())
-    );
-});
+function isStaticAsset(url) {
+    if (url.origin !== self.location.origin) return false;
+    // 앱 자산의 버전 쿼리만 허용한다. 초대 주소처럼 다른 쿼리가 있는 주소는 저장하지 않는다.
+    if (url.search && !/^\?v=\d+$/.test(url.search)) return false;
+    return STATIC_FILES.has(url.pathname)
+        || /^\/js\/.+\.js$/.test(url.pathname)
+        || /^\/fonts\/pretendard\/[^/]+\.(?:css|woff2)$/.test(url.pathname);
+}
+
+function cacheable(response) {
+    const policy = response.headers.get('Cache-Control') || '';
+    return response.status === 200 && response.type === 'basic' && !response.redirected
+        && !/(?:^|,)\s*(?:no-store|private)\b/i.test(policy);
+}
+
+async function installAssets() {
+    const entries = await Promise.all(ASSETS.map(async path => {
+        const response = await fetch(path, { cache: 'reload' });
+        if (!cacheable(response)) throw new Error('초기 캐시 파일을 확인할 수 없습니다: ' + path);
+        return [path, response];
+    }));
+    const cache = await caches.open(CACHE_NAME);
+    await Promise.all(entries.map(([path, response]) => cache.put(path, response)));
+    await self.skipWaiting();
+}
+
+self.addEventListener('install', event => event.waitUntil(installAssets()));
 
 self.addEventListener('activate', event => {
     event.waitUntil(
         caches.keys().then(keys =>
-            Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+            Promise.all(keys.filter(k => /^sample-v\d+$/.test(k) && k !== CACHE_NAME).map(k => caches.delete(k)))
         ).then(() => self.clients.claim())
     );
 });
 
 self.addEventListener('fetch', event => {
-    // GET 말고는 손대지 않는다 — 함수 호출(POST)은 Cache 에 못 넣어 'put … POST is unsupported' 가 콘솔에 떴다(2026-10-08).
-    //   응답을 캐시에 남기지도 않는다(본사 첨부 바이트 등). 브라우저가 그대로 보낸다.
-    if (event.request.method !== 'GET') return;
-    // config.js, API 호출, Firebase는 항상 네트워크에서 가져옴 (캐시 금지)
-    if (event.request.url.includes('config.js') ||
-        event.request.url.includes('googleapis.com') ||
-        event.request.url.includes('firebasestorage.app') ||
-        event.request.url.includes('firebaseio.com')) {
-        return;
-    }
+    const { request } = event;
+    if (request.method !== 'GET' || request.cache === 'no-store' || request.headers.has('Authorization') || request.headers.has('Range')) return;
+    const url = new URL(request.url);
+    if (!isStaticAsset(url)) return;
 
+    // 온라인 HTTP 응답은 그대로 보여주고, 연결이 실패했을 때만 이전 정상본을 연다.
     event.respondWith(
-        fetch(event.request)
-            .then(response => {
+        fetch(request).then(response => {
+            if (cacheable(response)) {
                 const clone = response.clone();
-                caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-                return response;
-            })
-            .catch(() => caches.match(event.request))
+                // 응답을 먼저 전달하고 캐시 쓰기가 끝날 때까지 워커를 살려 둔다.
+                event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(request, clone))
+                    .catch(() => { /* 캐시 쓰기 실패가 온라인 응답에 영향을 주지 않는다. */ }));
+            }
+            return response;
+        }, async () => {
+            const cache = await caches.open(CACHE_NAME);
+            const saved = await cache.match(request);
+            if (saved) return saved;
+            if (url.pathname === '/' && !url.search) return (await cache.match('/index.html')) || Response.error();
+            return Response.error();
+        })
     );
 });

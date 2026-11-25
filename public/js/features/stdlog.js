@@ -154,7 +154,7 @@ export async function onStdLogTabEnter(dateStr) {
     } catch (e) { if (!stale()) state.stdlogLoadFailed = true; console.error('표준일지 로드 실패:', e); }
     if (stale()) return;
 
-    // ① 시설물 점검 — 문서의 inspection 필드(영속). 오늘 것이 아직 저장 전이면 세션 메모리 폴백.
+    // ① 시설물 점검 — 오늘 문서에 필드가 없으면 이 세션에서 저장 확인된 값만 사용한다.
     //   없으면 전부 미기재(추측 금지 — 법정 증거)
     const insp = (logDoc && Array.isArray(logDoc.inspection)) ? logDoc.inspection
         : (date === today ? (state.todayInspectionSaved || []) : []);

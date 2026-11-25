@@ -66,7 +66,8 @@ async function installLocalStubs(page) {
         const rowsOf = (name) => (DB[name] ||= []);
         const snapOf = (name, rows) => {
             const docs = rows.map((r) => ({ id: r._id, data: () => r, get: (k) => r[k],
-                ref: { update: async (u) => { Object.assign(r, u); },
+                ref: { id: r._id, get: async () => ({ exists: rowsOf(name).includes(r), data: () => structuredClone(r) }),
+                       update: async (u) => { Object.assign(r, u); },
                        delete: async () => { const a = rowsOf(name); a.splice(a.indexOf(r), 1); } } }));
             return { empty: !docs.length, size: docs.length, docs, forEach: (cb) => docs.forEach(cb) };
         };
@@ -88,13 +89,37 @@ async function installLocalStubs(page) {
                 get: async () => { const r = rowsOf(name).find((x) => x._id === id); return { exists: !!r, data: () => r || {}, get: (k) => r?.[k] }; },
                 set: async (obj) => { rowsOf(name).push({ _id: id, ...obj }); },
                 update: async (u) => { const r = rowsOf(name).find((x) => x._id === id); if (r) Object.assign(r, u); },
-                delete: async () => {},
+                delete: async () => {
+                    const rows = rowsOf(name), index = rows.findIndex(r => r._id === id);
+                    if (index >= 0) rows.splice(index, 1);
+                },
                 collection: (n) => colRef(`${name}/${id}/${n}`) }; },
         });
         fb.db.collection = (top) => (top === 'apartments'
             ? { doc: () => ({ collection: colRef, get: async () => ({ exists: true, data: () => ({ name: '예시현장' }) }) }) }
             : colRef(top));
         fb.db.batch = () => ({ set() {}, update() {}, delete() {}, commit: async () => {} });
+        // 화면 검사는 트랜잭션의 보이는 결과만 확인한다. 충돌·재시도는 check-worklog-concurrent가 따로 잰다.
+        let transaction = Promise.resolve();
+        fb.db.runTransaction = (operation) => {
+            const next = transaction.then(async () => {
+                const writes = [];
+                const result = await operation({
+                    async get(ref) {
+                        const snap = await ref.get();
+                        const data = structuredClone(snap.data());
+                        return { ...snap, data: () => data };
+                    },
+                    set: (ref, data) => writes.push(() => ref.set(data)),
+                    update: (ref, data) => writes.push(() => ref.update(data)),
+                    delete: ref => writes.push(() => ref.delete()),
+                });
+                for (const write of writes) await write();
+                return result;
+            });
+            transaction = next.catch(() => {});
+            return next;
+        };
         // ★같은 객체를 돌려준다 — 실제 Firebase 의 currentUser 는 로그인 동안 같은 객체다. 매번 새로 만들면
         //   '응답이 오는 사이 사용자가 바뀌었나'(workflow.js 등) 확인이 늘 참이 돼 화면이 조용히 안 그려진다(11-18 실측)
         const testUser = { uid: 'test', getIdToken: async () => 'tok' };

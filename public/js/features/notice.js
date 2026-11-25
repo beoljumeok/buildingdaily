@@ -365,7 +365,6 @@ export function resetNoticeForm() {
         restoreDocumentBlocks([], 'noticeBodyEditor');
         const pd = $('noticePostDate'); if (pd) pd.value = getTodayStr();
         Object.assign(state.notice, { sk: 'event', style: 'a', preset: '', signer: '관리사무소장', lastSavedKey: '' });
-        window.editingApprovedDocId = null;   // §4.10 — 다른 문서의 편집 상태를 이 폼이 물고 가지 않게
         state.replaceDraft = null;            // 이어 쓰던 원본도 놓는다(U04)
         renderNoticePreview();
     });
@@ -430,7 +429,6 @@ export function submitNotice() {
                 rawData: { type: 'notice', ...f, bodyBlocks: body.blocks },
                 timestamp: firebase.firestore.FieldValue.serverTimestamp(),
             }));
-            window.editingApprovedDocId = null;   // §4.10
             await finishDraftReplace('notice');   // 반려된 공고를 고쳐 다시 올렸으면 그 원본은 이제 지운다(U04)
             saveNotice(f, { approvalId: ref.id }).catch((e) => console.error('공고문 저장 실패(결재는 올라감):', e));
             uiAlert('결재권자에게 올렸습니다. 승인되면 결재함에서 인쇄하세요.');
@@ -487,7 +485,6 @@ export function restoreNoticeFromRawData(raw) {
     const set = (id, v) => { const el = $(id); if (el) el.value = v || ''; };
     set('noticeDate', raw.date); set('noticeStart', raw.start); set('noticeEnd', raw.end); set('noticePostDate', raw.postDate || getTodayStr());
     set('noticePostEnd', raw.postEnd); set('noticeNo', raw.no);
-    window.editingApprovedDocId = null;   // ★공고는 승인본을 제자리에서 고치지 않는다 — 다시 올린다(§4.10)
     changeTab('tabNotice', null);
     renderNoticePreview();   // dom.changeTab 직접 호출이라 main.js 탭 진입 렌더를 안 거친다
 }

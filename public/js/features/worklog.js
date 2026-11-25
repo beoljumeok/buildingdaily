@@ -1,6 +1,7 @@
+import { renderManagerLogSummary } from './managerMobile.js';
 import { state } from '../store.js';
-import { aptCol, logChange, getAptName } from '../api/firebase.js';
-import { buildRecord, dualWriteRecords, softDeleteRecords, commitComplaintDelete } from '../api/records.js';
+import { aptCol, logChange, getAptName, writeWorkLogDay } from '../api/firebase.js';
+import { buildRecord, dualWriteRecords, softDeleteRecords, findWorkLogRecords, isOnlyWorkLog, normLine, commitComplaintDelete } from '../api/records.js';
 import { escHtml, html, uiAlert, uiConfirm, showLoading, hideLoading, changeTab, showSkeleton, uiToast } from '../utils/dom.js';
 import { getTodayStr, withTimeout, dateKo } from '../utils/date.js';
 import { setTags } from './tags.js';
@@ -12,6 +13,7 @@ import { renderTodayFeed } from './today.js';
 import { entryStart, entryDone } from '../usage.js';
 import { refreshSiteSummary } from './summary.js';
 import { setRecordDate } from './record.js';
+import { autoSaveToLocalStorage, clearLocalStorageDraft } from './drafts.js';
 
 // ============================================
 // 업무일지 관련
@@ -29,12 +31,15 @@ const LOG_LOAD_CAP_MS = 8000;
 //   내용을 이고 있게 되고, 그 창이 바로 위 사고다. 미저장 타이핑도 같이 지워진다 —
 //   이번 수정의 범위는 'stale 을 절대 남기지 않는 것'이고, 타이핑 보존은 별도 draft UX 다.
 function clearLogForm() {
+    if (document.querySelector?.('[data-manager-mobile]')) renderManagerLogSummary('', false);
     logLoadSeq++;                    // 이미 날아간 조회의 응답을 무효로 만든다
     const ta = document.getElementById('logContent');
     if (ta) ta.value = '';
     state.editingLogId = null;
     state.logLoadedContent = '';
     state.logLoadedDate = null;
+    state.logLoadedPhotos = [];
+    state.logLoadedTags = [];
     state.currentWorkPhotos = [];
     renderPhotos('work');
     setTags('log', []);
@@ -107,10 +112,13 @@ async function checkExistingLog() {
     // S1: 서버에서 마지막으로 불러온 내용 스냅샷 — 진입 새로고침·저장 가드가 "사용자가 손댔는지" 판단 기준
     //   ★칸 값이 아니라 서버본이다. 칸에는 사용자가 친 글이 붙어 있을 수 있다.
     state.logLoadedContent = serverContent;
+    state.logLoadedPhotos = [...state.currentWorkPhotos];
+    state.logLoadedTags = [...state.selectedLogTags];
     // ★editingLogId · logLoadedContent · logLoadedDate 는 **한 세트**다 (§9).
     //   어느 날짜 문서를 잡고 있는지를 남겨 둬야 폼 날짜와 어긋난 것을 알 수 있다.
     //   이게 없으면 날짜만 바뀐 채 옛 문서를 덮어쓴다(사건 B, 2026-08-27).
     state.logLoadedDate = date;
+    if (document.querySelector?.('[data-manager-mobile]')) renderManagerLogSummary(serverContent, !!state.editingLogId);
     // 하이픈 오버레이 동기화
     if (typeof window.updateHyphenOverlay === 'function') window.updateHyphenOverlay();
 }
@@ -125,77 +133,109 @@ function refreshLogIfUntouched() {
     checkExistingLog();
 }
 
+export function readWorkLogDraft(force = false) {
+    const logDate = document.getElementById('logDate').value;
+    const logContent = document.getElementById('logContent').value;
+    if (!logDate || !logContent.trim()) return null;
+    const workPhotos = [...state.currentWorkPhotos];
+    const tags = [...state.selectedLogTags];
+    const loadedPhotos = state.logLoadedPhotos || [];
+    const loadedTags = state.logLoadedTags || [];
+    const loadedContent = state.logLoadedContent || '';
+    if (!force && logContent === loadedContent && JSON.stringify(workPhotos) === JSON.stringify(loadedPhotos) &&
+        JSON.stringify(tags) === JSON.stringify(loadedTags)) return null;
+    const sourceId = state.logLoadedDate === logDate ? state.editingLogId : null;
+    return { logDate, logContent, workPhotos, tags, sourceId, loadedContent: sourceId ? loadedContent : '', loadedPhotos: sourceId ? loadedPhotos : [] };
+}
+
+export async function restoreLocalWorkLogDraft(d, stillOwned) {
+    setRecordDate(d.logDate, { skipLogLoad: true });
+    changeTab('tab2');
+    await checkExistingLog();
+    if (!stillOwned()) return;
+    if (state.logLoadedDate !== d.logDate || (d.sourceId && state.editingLogId !== d.sourceId)) {
+        throw new Error('복구할 날짜의 원래 일지를 확인할 수 없어요.');
+    }
+    const serverContent = state.logLoadedContent || '';
+    const ta = document.getElementById('logContent');
+    if (d.sourceId) {
+        // 편집을 시작했을 때의 원본으로 저장 직전에 대조한다. 새로 읽은 내용을 기준선으로 삼으면 서버의 새 줄을 지운다.
+        state.logLoadedContent = d.loadedContent;
+        state.logLoadedPhotos = d.loadedPhotos;
+        ta.value = d.logContent;
+        state.currentWorkPhotos = d.workPhotos;
+        setTags('log', d.tags);
+    } else {
+        // 처음 쓰던 초안의 날짜에 서버 일지가 새로 생겼으면 뒤에 이어 붙인다.
+        ta.value = serverContent ? serverContent + '\n' + d.logContent : d.logContent;
+        state.currentWorkPhotos = [...new Set([...state.currentWorkPhotos, ...d.workPhotos])];
+        setTags('log', [...new Set([...state.selectedLogTags, ...d.tags])]);
+    }
+    renderPhotos('work');
+    if (typeof window.updateHyphenOverlay === 'function') window.updateHyphenOverlay();
+}
+
 async function saveWorkLog() {
     const date = document.getElementById('logDate').value;
-    let content = document.getElementById('logContent').value;
+    const content = document.getElementById('logContent').value;
 
     if(!date) return uiAlert('작업 일자를 선택해주세요.');
     if(!content.trim()) return uiAlert('업무 내용을 입력해주세요.');
+    const attempted = autoSaveToLocalStorage('log', true);
 
-    // S1: 저장 직전 서버본 대조 — 이 화면을 연 뒤 '오늘 적기'가 같은 날짜에 줄을 추가했으면
-    // 그대로 덮어쓰지 않는다. 뒤에 덧붙이기만 한 편집이면 서버본+덧붙임으로 자동 합침(유실 0),
-    // 그 외 편집이면 묻고 최신본을 다시 불러온다.
-    // ★② 편집 대상이 **다른 날짜의 문서**면 절대 덮어쓰지 않는다 (사건 B, 2026-08-27).
-    //   ①이 실패하거나 비동기 타이밍이 꼬여도 여기서 막힌다. 추가 왕복은 없다 —
-    //   아래 S1 가드가 어차피 읽는 그 문서에서 필드 하나를 더 볼 뿐이다.
-    //   막는 방식은 '거절'이 아니라 **신규 저장으로 강등**이다. 최악이라도 같은 날짜에
-    //   문서가 둘 생길 뿐, 남의 날짜 하루치를 지우지 않는다 — 안전한 쪽의 실패다.
-    let cur = null;
-    if (state.editingLogId) {
-        try { cur = await aptCol("workLogs").doc(state.editingLogId).get(); }
-        catch (e) { console.error('일지 저장 전 조회 실패(저장은 계속):', e); }
-        if (cur && cur.exists && cur.data().date !== date) {
-            console.warn('편집 대상이 폼 날짜와 어긋나 신규 저장으로 강등:', cur.data().date, '!=', date);
-            state.editingLogId = null;
-            state.logLoadedContent = '';   // 옛 날짜 내용을 기준선으로 쓰지 않는다
-        }
-    }
-    if (state.editingLogId && cur) {
-        try {
-            const serverContent = cur.exists ? (cur.data().content || '') : '';
-            const loaded = state.logLoadedContent || '';
-            if (serverContent !== loaded && serverContent !== content) {
-                if (content.startsWith(loaded)) {
-                    content = serverContent + content.slice(loaded.length);
-                    document.getElementById('logContent').value = content;
-                } else {
-                    uiConfirm({ ok: '불러오기', msg: '"오늘 적기"에서 이 날짜 일지가 바뀌었어요. 다시 불러올까요?<br><span class="modal-note">쓰던 부분은 불러온 뒤에 다시 붙여 주세요.</span>' }, () => { checkExistingLog(); });
-                    return;
-                }
-            }
-        } catch (e) { console.error('일지 저장 전 대조 실패(저장은 계속):', e); }
-    }
-
+    // 업로드 전에 편집 대상과 로드 기준선을 고정한다.
+    let editingId = state.editingLogId;
+    const loaded = state.logLoadedContent || '';
+    const loadedPhotos = new Set(state.logLoadedPhotos || []);
+    const selectedPhotos = [...state.currentWorkPhotos];
+    const selectedTags = [...state.selectedLogTags];
     showLoading('사진 업로드 중...');
     try {
-        const workPhotoUrls = await uploadPhotosToStorage(state.currentWorkPhotos, 'workLogs/work');
-
+        if (editingId) {
+            const snap = await aptCol('workLogs').doc(editingId).get();
+            if (snap.exists && snap.data().date !== date) {
+                // 다른 날짜에서 열린 ID는 끊고 입력한 날짜에 덧붙인다 (§4.10).
+                editingId = state.editingLogId = null;
+                state.logLoadedContent = '';
+            }
+        }
+        const workPhotoUrls = await uploadPhotosToStorage(selectedPhotos, 'workLogs/work');
         showLoading('저장 중...');
-        const logDataObj = {
-            date: date,
-            content: content,
-            workPhotos: workPhotoUrls,
-            tags: [...state.selectedLogTags],
-            timestamp: firebase.firestore.FieldValue.serverTimestamp()
-        };
+        const { id, before, patch } = await writeWorkLogDay(date, current => {
+            const serverContent = current?.content || '';
+            let nextContent = content;
+            if (!editingId) {
+                if (serverContent) nextContent = serverContent + '\n' + content;
+            } else if (serverContent !== loaded && serverContent !== content) {
+                if (!content.startsWith(loaded)) {
+                    throw Object.assign(new Error('업무일지 내용이 바뀌었습니다.'), { code: 'worklog-content-changed' });
+                }
+                nextContent = serverContent + content.slice(loaded.length);
+            }
 
-        if(state.editingLogId) {
-            // 덮어쓰기 전 원본을 이력에 남긴다 — state.logLoadedContent가 이 화면에서 마지막으로 읽은 서버본
-            logChange(`workLogs/${state.editingLogId}`, state.logLoadedContent || '', content, { date, kind: '일지', op: 'update' });
-            // 한 줄만 고쳤으면 그 줄의 시각·분류(meta)를 새 줄로 옮긴다 — today.js applyEdit 와 같은 규칙(2026-09-22).
-            //   안 옮기면 모아보기가 줄 글자로 meta 를 못 찾아 고친 줄의 '09:14 · 관리비·수납'이 사라진다(2026-10-14 QA D03).
-            const meta = cur && cur.exists ? carryLineMeta(cur.data().meta, cur.data().content, content) : null;
-            await aptCol("workLogs").doc(state.editingLogId).update(meta ? { ...logDataObj, meta } : logDataObj);
-            // ── P0-4 · 수정 동기화 ──────────────────────────────────
-            // ★이 경로가 그동안 records 를 가장 크게 어긋나게 하던 자리다. 여기서는 하루치
-            //   content 를 통째로 덮어쓰므로, 줄이 지워지거나 새로 생긴 것을 대조해야 안다.
-            //   문서 통짜 비교로는 무엇이 지워졌는지 알 수 없다 → 줄 단위로 뺄셈한다.
-            //   한 줄 고침 = 옛 줄 삭제 + 새 줄 추가로 잡힌다(그 편이 이력이 읽기 쉽다).
-            syncRecordsAfterEdit(date, state.logLoadedContent || '', content)
+            const remotePhotos = new Set(current?.workPhotos || current?.photos || []);
+            const workPhotos = [...new Set([
+                ...workPhotoUrls.filter(url => !editingId || !loadedPhotos.has(url) || remotePhotos.has(url)),
+                ...[...remotePhotos].filter(url => !editingId || !loadedPhotos.has(url)),
+            ])];
+            // 보이는 기존 줄의 메타와 동시 저장으로 추가된 줄의 메타를 함께 보존한다.
+            const meta = editingId ? carryLineMeta(current.meta, serverContent, nextContent) : null;
+            return {
+                content: nextContent, workPhotos,
+                tags: editingId ? selectedTags : [...new Set([...(current?.tags || []), ...selectedTags])],
+                timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                ...(meta ? { meta } : {}),
+            };
+        }, editingId);
+
+        if (editingId) {
+            const previous = before.content || '';
+            logChange(`workLogs/${id}`, previous, patch.content, { date, kind: '일지', op: 'update' });
+            // 비교 기준은 폼을 열던 때가 아니라 이번 커밋 직전 값이다. 다른 저장이 추가한 줄은 다시 쓰지 않는다.
+            syncRecordsAfterEdit(date, previous, patch.content, id)
                 .catch(e => console.error('records 수정 동기화 실패(일지 저장은 정상):', e));
             uiAlert('수정 내용이 저장되었습니다.');
         } else {
-            await aptCol("workLogs").add(logDataObj);
             // ── P0-3 dual-write ──────────────────────────────────────
             // ★이 경로가 meta 없는 87% 의 출처다(2026-08-26 실측).
             //   여기를 빠뜨리면 입력의 대부분이 records 에 안 들어간다.
@@ -210,23 +250,30 @@ async function saveWorkLog() {
                         text: line.replace(/^[-·•*]\s*/, ''),
                         kind: '일지',
                         aiStatus: 'none',
-                        source: 'worklog',
+                        source: 'worklog', workLogId: id,
                     })));
             uiAlert('새 일지가 저장되었습니다.');
         }
 
         // 오늘 적기(챗)와 같은 잣대로 재려고 '늘어난 줄 수'로 나눈다 — 수정만 했으면 1건으로 센다
-        const before = (state.logLoadedContent || '').split(/\r?\n/).filter(l => l.trim()).length;
-        const after = content.split(/\r?\n/).filter(l => l.trim()).length;
-        entryDone('form', Math.max(1, after - before));
+        const priorCount = logLines(before?.content).length;
+        entryDone('form', Math.max(1, logLines(patch.content).length - priorCount));
 
-        document.getElementById('logContent').value = '';
-        state.currentWorkPhotos = [];
-        renderPhotos('work');
-        setTags('log', []);
-        checkExistingLog(); loadLogs();
+        if (document.getElementById('logDate').value === date) {
+            document.getElementById('logContent').value = '';
+            state.currentWorkPhotos = [];
+            renderPhotos('work');
+            setTags('log', []);
+            checkExistingLog();
+        }
+        clearLocalStorageDraft('log', attempted);
+        loadLogs();
         refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
-    } catch (err) { uiAlert('저장 오류: ' + escHtml(err.message)); } finally { hideLoading(); }
+    } catch (err) {
+        if (err.code === 'worklog-content-changed') {
+            uiConfirm({ ok: '불러오기', msg: '업무일지 내용이 바뀌었어요. 다시 불러올까요?<br><span class="modal-note">쓰던 부분은 불러온 뒤에 다시 붙여 주세요.</span>' }, () => { checkExistingLog(); });
+        } else uiAlert('저장 오류: ' + escHtml(err.message));
+    } finally { hideLoading(); }
 }
 
 function editLogFromList(dateStr) {
@@ -263,7 +310,7 @@ function carryLineMeta(meta, before, after) {
 // 하루치 content 가 통째로 덮인 뒤, 줄 단위로 무엇이 빠지고 무엇이 늘었는지 대조해
 // records 를 따라가게 한다. ★중복 줄까지 세려고 배열에서 하나씩 소진한다 —
 //   Set 으로 하면 같은 문장이 두 줄 있다가 한 줄만 지워진 경우를 놓친다.
-async function syncRecordsAfterEdit(date, before, after) {
+async function syncRecordsAfterEdit(date, before, after, id) {
     // ★③ before 가 **어느 날짜에서 온 내용인지** 확인한다 (사건 B, 2026-08-27).
     //   로드 당시 날짜와 폼 날짜가 다르면 before 는 다른 날의 내용이다. 그대로 대조하면
     //   그 날의 멀쩡한 record 를 '지워진 줄'로 오인해 닫는다 — 실제로 8/26 줄을 지우면서
@@ -275,19 +322,22 @@ async function syncRecordsAfterEdit(date, before, after) {
         return;
     }
     const strip = (l) => l.replace(/^[-·•*]\s*/, '');
-    const now = logLines(after).map(strip);
-    const removed = [];
-    for (const l of logLines(before).map(strip)) {
-        const i = now.indexOf(l);
-        if (i >= 0) now.splice(i, 1); else removed.push(l);
+    const legacyRef = `workLogs/${id}`;
+    const now = logLines(after);
+    const remainingKeys = now.map(normLine);
+    const removed = new Set();
+    for (const key of logLines(before).map(normLine).filter(Boolean)) {
+        const i = remainingKeys.indexOf(key);
+        if (i >= 0) { remainingKeys.splice(i, 1); now.splice(i, 1); }
+        else removed.add(key);
     }
-    // now 에 남은 것 = 새로 생긴 줄
+    // 같은 문장이 남은 경우에는 API가 대상 식별을 보류한다.
     for (const line of removed) {
-        await softDeleteRecords({ date, text: line, reason: '업무 기록 수정 — 줄 삭제', kind: '일지' });
+        await softDeleteRecords({ date, text: line, legacyRef, before, after, reason: '업무 기록 수정 — 줄 삭제', kind: '일지' });
     }
     if (now.length) {
-        await dualWriteRecords(now.map((line) => buildRecord({
-            date, rawText: line, text: line, kind: '일지', aiStatus: 'none', source: 'worklog',
+        await dualWriteRecords(now.map(strip).map((line) => buildRecord({
+            date, rawText: line, text: line, kind: '일지', aiStatus: 'none', source: 'worklog', workLogId: id,
         })));
     }
 }
@@ -302,17 +352,11 @@ async function syncRecordsAfterEdit(date, before, after) {
 //   record 와 구별이 안 된다(같은 문장을 지웠다 다시 적는 일이 실제로 흔하다).
 // 못 찾으면 빈 배열 — 아무 말도 하지 않는다. 틀린 수를 말하는 것보다 낫다.
 async function todayComplaintsLinkedTo(doc) {
-    const strip = (s) => String(s || '').trim().replace(/^[-·•*]\s*/, '');
-    const want = new Set(logLines(doc && doc.content).map(strip));
-    if (!doc || !doc.date || !want.size) return [];
+    if (!doc?.id || !doc.date || !doc.content) return [];
     try {
-        // ① 이 문서의 줄 중 '오늘 적기'로 들어온 것들의 입력 ID (날짜 한 조건 — 복합 색인 불필요)
-        const s = await withTimeout(aptCol('records').where('date', '==', doc.date).limit(200).get(),
-            LOG_LOAD_CAP_MS, 'records 조회 지연');
-        const inputIds = [...new Set(s.docs.map((d) => d.data())
-            .filter((r) => r.kind === '일지' && r.source === 'today' && r.inputId
-                && !r.deletedAt && !r.supersededAt && want.has(strip(r.text)))
-            .map((r) => r.inputId))];
+        // ① 이 일지에 속한다고 확인된 기록의 입력 ID로만 같이 들어온 민원을 찾는다.
+        const records = await findWorkLogRecords({ date: doc.date, legacyRef: `workLogs/${doc.id}`, before: doc.content });
+        const inputIds = [...new Set(records.map(d => d.data()).filter(r => r.source === 'today' && r.inputId).map(r => r.inputId))];
         if (!inputIds.length) return [];
         // ② 그 입력에서 갈라져 나온 민원 record (inputId 는 단일 필드라 색인이 자동으로 있다)
         const snaps = await withTimeout(
@@ -368,18 +412,16 @@ function deleteLogEntry(id) {
     uiConfirm({ ok: '삭제', msg: '업무 기록을 삭제할까요?' }, async () => {
         showLoading('삭제 중...');
         try {
-            // 지우기 전 내용을 이력에 남긴다 (목록에 이미 있는 데이터라 추가 읽기 없음)
-            const gone = (state.logsData || []).find(l => l.id === id);
-            // [2-17④] 같은 입력의 민원은 **지우기 전에** 찾는다 — todayComplaintsLinkedTo 주석 참고
-            const linked = gone ? await todayComplaintsLinkedTo(gone) : [];
-            if (gone) logChange(`workLogs/${id}`, gone.content || '', '', { date: gone.date || '', kind: '일지', op: 'delete' });
-            await aptCol("workLogs").doc(id).delete();
-            // ★P0-4: 그날 줄에 대응하는 record 도 전부 닫는다(실제 delete 아님).
-            //   legacy 문서는 예전처럼 그대로 지운다 — 화면 동작은 바꾸지 않는다.
-            if (gone) for (const line of logLines(gone.content)) {
-                softDeleteRecords({ date: gone.date || '', text: line, reason: '원본 일지 문서 삭제', kind: '일지' })
-                    .catch(e => console.error('records 삭제 동기화 실패:', e));
-            }
+            const docRef = aptCol('workLogs').doc(id);
+            const snap = await withTimeout(docRef.get(), LOG_LOAD_CAP_MS, '일지 조회 지연');
+            if (!snap.exists) return;
+            const log = { ...snap.data(), id };
+            // 같은 입력의 민원과 링크 없는 옛 기록의 원본 범위는 지우기 전에 확인한다.
+            const [linked, soleSource] = await Promise.all([todayComplaintsLinkedTo(log), isOnlyWorkLog(log.date, id)]);
+            const legacyRef = `workLogs/${id}`;
+            const { before } = await writeWorkLogDay(log.date, () => null, id);
+            logChange(legacyRef, before.content || '', '', { date: log.date, kind: '일지', op: 'delete' });
+            await softDeleteRecords({ date: log.date, legacyRef, before: before.content, soleSource, reason: '원본 일지 문서 삭제', kind: '일지' });
             checkExistingLog();
             refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
 

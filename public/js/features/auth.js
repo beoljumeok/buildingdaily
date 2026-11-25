@@ -1,9 +1,9 @@
 import { initDashboardListeners } from './dashboard.js';
-import { initTodayListeners, onTodayTabEnter } from './today.js';
+import { initTodayListeners } from './today.js';
 import { initComplaintTab } from './complaints.js';
 import { renderCalendar, loadEvents } from './calendar.js';
 import { clearAllSubscriptions } from '../subscriptions.js';
-import { loadLogs, checkExistingLog, refreshRepeatHints } from './worklog.js';
+import { loadLogs, checkExistingLog } from './worklog.js';
 import { loadApprovals } from './approvals.js';
 import { loadMeetings } from './meetings.js';
 import { state } from '../store.js';
@@ -11,9 +11,9 @@ import { db, auth, setAptId, setAptName } from '../api/firebase.js';
 import { html, uiAlert, uiConfirm, closeModal, showLoading, hideLoading, changeTab, uiToast } from '../utils/dom.js';
 import { fetchWithTimeout, withTimeout } from '../utils/date.js';
 import { renderTagSelector, renderLogTagFilter } from './tags.js';
-import { clearAllDrafts } from './drafts.js';
+import { activateDrafts, clearAllDrafts } from './drafts.js';
 import { onHqEnter } from './hq.js';
-import { onWeekTabEnter } from './officerWeek.js';
+import { refreshSiteTab } from '../navigation.js';
 import * as usage from '../usage.js';
 
 // 로그인 화면 — 프로필 카드 선택 (한빛 카드 + 데모 카드 공용)
@@ -212,11 +212,7 @@ function openForcedPwChange() {
     //   여기 갇혔고, 그대로 바꿨으면 소장에게 줄 임시 비밀번호가 죽을 뻔했다.
     cancelBtn.style.display = 'block';
     cancelBtn.textContent = '다른 계정으로 로그인';
-    cancelBtn.onclick = async () => {
-        closeModal();
-        forcedNeedCur = false;               // 다음 계정에 이 상태가 새지 않게
-        try { await auth.signOut(); } catch (e) { console.error('로그아웃 실패:', e); }
-    };
+    cancelBtn.onclick = requestLogout;
     confirmBtn.textContent = '변경하고 시작하기';
     confirmBtn.onclick = () => doPwChange(true);
     document.getElementById('uiModal').style.display = 'flex';
@@ -374,8 +370,8 @@ async function doLogin() {
 // 살아 있는데 앱이 그걸 안 보고 있었기 때문이다(화면과 실제 인증 상태가 어긋난 상태).
 // 소장은 매일 아침 비번을 손으로 쳤다 — 비밀번호 칸이 type=text+CSS 마스킹이라
 // 브라우저 자동완성도 못 쓴다(styles.css .lp-pw-input 주석 참고).
-let entering = false;
-let entered = false;
+let sessionUid = null;
+let resettingSession = false;
 // doLogin(수동)과 자동 로그인은 enterApp 한 경로를 공유한다(§4.15). 방금 카드를 고르고
 // 비번을 친 사람에게 '당신은 누구입니다'는 방해일 뿐이라, 자동 진입일 때만 배너를 띄운다.
 let manualLogin = false;
@@ -398,13 +394,7 @@ function showAutoLoginBanner(who, where) {
         <div class="alb-sub">${where}</div>
         <button type="button" class="alb-switch">다른 계정으로 로그인</button>`;
     if (!where) el.querySelector('.alb-sub').remove();
-    el.querySelector('.alb-switch').addEventListener('click', () => {
-        // doLogout 과 같은 순서 — 리스너를 먼저 끊어야 signOut 직후 permission-denied 가 안 뜬다
-        clearAllSubscriptions();
-        clearAllDrafts();
-        showLoading('로그아웃 중...');
-        auth.signOut().then(() => location.reload());
-    });
+    el.querySelector('.alb-switch').addEventListener('click', requestLogout);
     document.body.appendChild(el);
     setTimeout(() => {
         el.classList.add('hide');
@@ -418,33 +408,65 @@ function showAutoLoginBanner(who, where) {
     }, 4000);
 }
 
+function isCurrentSession(user) {
+    return !resettingSession && sessionUid === user.uid && auth.currentUser?.uid === user.uid;
+}
+
+function resetSession() {
+    resettingSession = true;
+    clearAllSubscriptions();
+    clearAllDrafts(sessionUid);
+    setAptId(null);
+    setAptName('');
+    document.getElementById('autoLoginBanner')?.remove();
+    for (const id of ['mainDashboard', 'hqScreen', 'uiModal', 'imageViewerModal', 'compareModal', 'maintPickModal']) {
+        const layer = document.getElementById(id);
+        if (layer) layer.style.display = 'none';
+    }
+    showLoading('로그아웃 중...');
+    // ponytail: 새 문서로 폼·역할별 화면·모듈 캐시를 한 번에 초기화한다.
+    location.reload();
+}
+
+async function requestLogout() {
+    showLoading('로그아웃 중...');
+    try {
+        await auth.signOut();
+    } catch (error) {
+        hideLoading();
+        uiToast('로그아웃하지 못했어요. 다시 시도해 주세요.', 'error');
+        console.error('로그아웃 실패:', error);
+    }
+}
+
 function initAuthWatch() {
     // 세션 확인 전까지 로그인 화면이 번쩍이지 않게 먼저 덮어둔다.
     showLoading('불러오는 중...');
     auth.onAuthStateChanged(async (user) => {
-        if (!user) {                    // 로그아웃 상태 → 로그인 화면 그대로
-            if (!entered) hideLoading();
+        if (resettingSession) return;
+        if (!user) {
+            if (sessionUid) resetSession();
+            else hideLoading();
             return;
         }
-        if (entering || entered) return;   // doLogin 직후 중복 진입 방지
-        entering = true;
+        if (sessionUid) {
+            if (sessionUid !== user.uid) resetSession();
+            return;
+        }
+        sessionUid = user.uid;
         showLoading('불러오는 중...');
         const errorEl = document.getElementById('loginError');
         try {
             await enterApp(user);
-            entered = true;
-            if (errorEl) errorEl.style.display = 'none';
+            if (isCurrentSession(user) && errorEl) errorEl.style.display = 'none';
         } catch (error) {
             // ★비밀번호 강제 변경은 '실패'가 아니라 '대기'다 — 여기서 signOut 하면
             //   변경에 필요한 세션(재인증·updatePassword)이 끊겨 영영 못 바꾸는 상태가 된다.
-            if (error && error.message === '__PW_CHANGE_REQUIRED__') {
-                entering = false;
-                hideLoading();
-                return;
-            }
+            if (!isCurrentSession(user) || error?.message === '__PW_CHANGE_REQUIRED__') return;
             // ★권한 없는 계정(aptId claim 없음 등)은 반드시 세션을 끊는다.
             //   안 끊으면 새로고침할 때마다 같은 실패를 반복하면서 Firebase 상으로는 로그인
             //   상태로 남는다(운영 가이드 §6-8에 적혀 있던 부채 — 자동 로그인을 켜면 실제 증상이 된다).
+            sessionUid = null;
             console.error('앱 진입 실패:', error);
             try { await auth.signOut(); } catch (e) { /* 이미 끊겼으면 무시 */ }
             if (errorEl) {
@@ -452,8 +474,7 @@ function initAuthWatch() {
                 errorEl.style.display = 'block';
             }
         } finally {
-            hideLoading();
-            entering = false;
+            if (!resettingSession) hideLoading();
         }
     });
 }
@@ -463,6 +484,7 @@ async function enterApp(user) {
     {
         // 토큰 갱신 + Custom Claims 읽기
         const tokenResult = await user.getIdTokenResult(true);
+        if (!isCurrentSession(user)) return;
         const aptId = tokenResult.claims.aptId;
 
         // ★비밀번호 강제 변경은 계정 종류와 무관하게 가장 먼저 본다 — 본사·개발자도 예외가 아니다.
@@ -492,8 +514,6 @@ async function enterApp(user) {
         if (!aptId) {
             throw new Error('아파트 권한이 설정되지 않았습니다. 관리자에게 문의하세요.');
         }
-        setAptId(aptId);
-
         // 아파트 메타 (이름) 읽기 — 사이드바/양식 동적 표시용
         let aptName = '';
         try {
@@ -503,13 +523,17 @@ async function enterApp(user) {
             // 아파트 문서 못 읽어도 로그인은 진행 (단지명만 비어보임)
             console.warn('apartments doc 읽기 실패:', err);
         }
-        setAptName(aptName);
+        if (!isCurrentSession(user)) return;
 
         const userDoc = await db.collection('users').doc(user.uid).get();
+        if (!isCurrentSession(user)) return;
         
         if (!userDoc.exists) {
             throw new Error('등록되지 않은 사용자입니다. 관리자에게 문의하세요.');
         }
+
+        setAptId(aptId);
+        setAptName(aptName);
         
         const userData = userDoc.data();
         // 실명 — 공문 기안자란에 자동으로 들어간다. title(직책)은 이름을 대신할 수 없다.
@@ -569,7 +593,9 @@ async function enterApp(user) {
         if (dashGreeting) dashGreeting.textContent = `${roleName}, 오늘도 수고 많으십니다`;
 
         document.getElementById('loginScreen').style.display = 'none';
-        document.getElementById('mainDashboard').style.display = 'flex';
+        const dashboard = document.getElementById('mainDashboard');
+        dashboard.toggleAttribute('data-manager-mobile', state.currentUserRole === 'manager');
+        dashboard.style.display = 'flex';
 
         // 자동 진입일 때만 알린다. name 이 없는 계정이 있어(users 문서 신설 전) 그때는 역할명으로 떨어진다.
         if (!manualLogin) {
@@ -596,6 +622,7 @@ async function enterApp(user) {
         if (state.currentUserRole === 'manager') {
             document.getElementById('draftSection').style.display = 'block';
             document.querySelectorAll('.admin-only').forEach(t => t.style.display = '');
+            activateDrafts();
             changeTab('tabToday', document.querySelector('.sb6-item[data-tab="tabToday"], .nav-item[data-tab="tabToday"]'));
         } else {
             document.getElementById('draftSection').style.display = 'none';
@@ -608,7 +635,7 @@ async function enterApp(user) {
             // 되돌리기 = 아래 세 줄을 예전 한 줄 changeTab('tab6', document.getElementById('navApproval')) 로.
             document.querySelectorAll('.officer-only').forEach(t => t.style.display = '');
             changeTab('tabWeek');
-            onWeekTabEnter();   // auth 는 dom.changeTab 을 직접 불러 main.js 탭 진입 훅을 안 거친다(§4.14)
+            refreshSiteTab('tabWeek');
         }
         
         // 데이터 병렬 로드 (백그라운드)
@@ -624,27 +651,15 @@ async function enterApp(user) {
             initComplaintTab();
             initDashboardListeners();
             initTodayListeners();
-            // auth는 dom.changeTab을 직접 불러 main.js의 탭 진입 훅을 안 거친다 → 첫 화면 렌더 직접 호출
-            onTodayTabEnter();
-            refreshRepeatHints();   // 반복 이력 카드 (main.js 탭 진입 훅과 같은 짝 — 여기 빠지면 첫 화면에만 안 뜬다)
-            usage.tabEnter('tabToday');   // 착지 탭도 체류 계측에 포함 (auth는 main.js 훅을 안 거친다)
+            refreshSiteTab('tabToday');
+            usage.tabEnter('tabToday');
         }
 
     }
 }
 
 function doLogout() {
-    uiConfirm({ ok: '로그아웃', msg: '로그아웃할까요?' }, () => {
-        // signOut 전에 모든 Firestore 리스너 해제
-        // → 리스너가 살아있는 상태에서 auth가 만료되면 permission-denied 에러 uiAlert가 잠깐 뜨는 버그 방지
-        clearAllSubscriptions();
-
-        // localStorage 초안 정리 (회의록/공문/업무일지 평문 잔존 방지)
-        clearAllDrafts();
-
-        showLoading('로그아웃 중...');
-        auth.signOut().then(() => location.reload());
-    });
+    uiConfirm({ ok: '로그아웃', msg: '로그아웃할까요?' }, requestLogout);
 }
 
 export { doLogin, doLogout, loginPickCard, loginToggleEye, loginUseCustomEmail, openPwChange, validatePwChange, initAuthWatch, openKakaoLink};

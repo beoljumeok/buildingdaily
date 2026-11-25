@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs';
 const src = (p) => readFileSync(new URL(`../public/js/features/${p}`, import.meta.url), 'utf8');
 const WORKLOG = src('worklog.js');   // CRLF — 정규식에 \r? 필수
 const TODAY = src('today.js');
+const RECORDS = readFileSync(new URL('../public/js/api/records.js', import.meta.url), 'utf8');
 
 function sliceFn(text, name, where) {
     const m = text.match(new RegExp(`\\n(?:async )?function ${name}\\([^)]*\\) \\{\\r?\\n[\\s\\S]*?\\r?\\n\\}`));
@@ -40,8 +41,11 @@ function fakeAptCol(data) {
 const withTimeout = (p) => p;
 const run = (fnSrc, name, args) => {
     // eslint-disable-next-line no-new-func
+    const helpers = name === 'todayComplaintsLinkedTo'
+        ? [RECORDS.match(/const normLine = .*/)[0], 'const cap = withTimeout;',
+            ...['isOnlyWorkLog', 'findWorkLogRecords'].map(n => RECORDS.slice(RECORDS.indexOf('async function ' + n + '(')).match(/^async function [\s\S]*?\r?\n\}/)[0])].join('\n') : '';
     const f = new Function('aptCol', 'withTimeout', 'LOG_LOAD_CAP_MS', 'lineOf', 'state', 'logLines',
-        `${fnSrc}\nreturn ${name};`);
+        `${helpers}\n${fnSrc}\nreturn ${name};`);
     return f(args.aptCol, withTimeout, 8000, args.lineOf, args.state || {}, args.logLines);
 };
 
@@ -69,10 +73,10 @@ const records = [
     rec({ id: 'c6', kind: '민원', inputId: 'inA', legacyRef: 'complaints/K6', text: '분류돼 닫힌 것', supersededAt: 1 }),
     rec({ id: 'c7', kind: '민원', source: 'worklog', legacyRef: 'complaints/K7', text: '민원 탭에서 직접 접수' }), // inputId 없음
 ];
-const logDoc = { date: '2026-09-09', content: '오전 시설물 점검 이상 없음\n- 학원 문의 응대' };
+const logDoc = { id: 'log-a', date: '2026-09-09', content: '오전 시설물 점검 이상 없음\n- 학원 문의 응대' };
 
 const findLinked = run(sliceFn(WORKLOG, 'todayComplaintsLinkedTo', 'worklog.js'), 'todayComplaintsLinkedTo',
-    { aptCol: fakeAptCol({ records }), lineOf, logLines: (c) => String(c || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean) });
+    { aptCol: fakeAptCol({ records, workLogs: [logDoc] }), lineOf, logLines: (c) => String(c || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean) });
 
 const got = (await findLinked(logDoc)).map((x) => x.id).sort();
 assert.deepEqual(got, ['K1', 'K2', 'K3'], `① 대상이 틀렸다: ${JSON.stringify(got)}`);
@@ -85,8 +89,16 @@ assert.ok(!got.includes('K5') && !got.includes('K6'), '① 이미 닫힌 record 
 assert.equal((await findLinked({ date: '2026-09-09', content: '' })).length, 0, '① 내용 없는 문서는 아무것도 건드리지 않아야 한다');
 assert.equal((await findLinked({ date: '', content: 'x' })).length, 0, '① 날짜가 없으면 아무것도 건드리지 않아야 한다');
 // 문서에 없는 줄로는 입력을 집지 않는다(다른 문서의 같은 날 줄)
-assert.deepEqual((await findLinked({ date: '2026-09-09', content: '무인택배함 점검' })).map((x) => x.id), ['K4'],
+assert.deepEqual((await findLinked({ ...logDoc, content: '무인택배함 점검' })).map((x) => x.id), ['K4'],
     '① 문서의 줄이 아니라 날짜로 입력을 집었다');
+
+// 같은 날짜·문장이어도 다른 원본 일지에서 나온 민원을 삭제 대상으로 제안하지 않는다.
+const secondLog = { id: 'log-b', date: logDoc.date, content: '오전 시설물 점검 이상 없음' };
+const withTwin = records.map(r => r.id === 'l1' ? { ...r, workLogId: 'log-a' } : r)
+    .concat([rec({ id: 'l5', text: secondLog.content, workLogId: 'log-b', inputId: 'inB' })]);
+const findWithTwin = run(sliceFn(WORKLOG, 'todayComplaintsLinkedTo', 'worklog.js'), 'todayComplaintsLinkedTo',
+    { aptCol: fakeAptCol({ records: withTwin, workLogs: [logDoc, secondLog] }), lineOf, logLines: () => [] });
+assert.deepEqual((await findWithTwin(logDoc)).map(x => x.id).sort(), ['K1', 'K2', 'K3']);
 
 // 조회가 실패하면 **아무 말도 하지 않는다** — 틀린 수를 말하는 것보다 낫다.
 const boom = run(sliceFn(WORKLOG, 'todayComplaintsLinkedTo', 'worklog.js'), 'todayComplaintsLinkedTo',
@@ -158,7 +170,7 @@ assert.ok(/commitComplaintDelete\(/.test(sliceFn(WORKLOG, 'askDeleteLinkedCompla
 //   예전에 지운 같은 문장의 record 와 구별이 안 된다.
 const delFn = sliceFn(WORKLOG, 'deleteLogEntry', 'worklog.js');
 assert.ok(delFn.indexOf('todayComplaintsLinkedTo(') > 0
-    && delFn.indexOf('todayComplaintsLinkedTo(') < delFn.indexOf('.doc(id).delete()'),
+    && delFn.indexOf('todayComplaintsLinkedTo(') < delFn.indexOf('await writeWorkLogDay('),
     '일지를 지운 **뒤에** 같은 입력의 민원을 찾는다 — 그 시점엔 줄의 record 가 이미 닫혀 못 찾는다');
 
 // ── 머테이션: 고친 것을 되돌리면 이 검사가 실제로 빨개지는가 ──────────────────
@@ -170,8 +182,8 @@ const mut = (text, from, to, label) => {
 };
 
 // M1: 문서 줄 대조를 빼면 '같은 날 다른 입력'의 민원까지 삭제 대상으로 딸려 온다(옛 날짜 묶음과 같은 병).
-const m1 = run(sliceFn(mut(WORKLOG, '&& want.has(strip(r.text))', '', 'M1'), 'todayComplaintsLinkedTo', 'worklog.js'),
-    'todayComplaintsLinkedTo', { aptCol: fakeAptCol({ records }), lineOf,
+const m1 = run(sliceFn(mut(WORKLOG, /const records = await findWorkLogRecords\([^\n]+\);/, "const records = (await aptCol('records').where('date', '==', doc.date).limit(200).get()).docs;", 'M1'), 'todayComplaintsLinkedTo', 'worklog.js'),
+    'todayComplaintsLinkedTo', { aptCol: fakeAptCol({ records, workLogs: [logDoc] }), lineOf,
         logLines: (c) => String(c || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean) });
 assert.ok((await m1(logDoc)).map((x) => x.id).includes('K4'),
     'M1 이 재현되지 않았다 — ①은 문서의 줄로 입력을 집고 있지 않다');
@@ -179,7 +191,7 @@ assert.ok((await m1(logDoc)).map((x) => x.id).includes('K4'),
 // M2: 민원 쪽 '닫힌 것 빼기'를 빼면 이미 지운 민원을 다시 지울지 묻게 된다.
 const m2 = run(sliceFn(mut(WORKLOG, "!r.deletedAt && !r.supersededAt\r\n                && String(r.legacyRef", 'String(r.legacyRef', 'M2'),
     'todayComplaintsLinkedTo', 'worklog.js'), 'todayComplaintsLinkedTo',
-    { aptCol: fakeAptCol({ records }), lineOf,
+    { aptCol: fakeAptCol({ records, workLogs: [logDoc] }), lineOf,
         logLines: (c) => String(c || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean) });
 const m2ids = (await m2(logDoc)).map((x) => x.id);
 assert.ok(m2ids.includes('K5') && m2ids.includes('K6'), 'M2 가 재현되지 않았다 — ①은 닫힌 record 를 거르고 있지 않다');

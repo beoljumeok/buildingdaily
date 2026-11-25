@@ -32,12 +32,22 @@ export function approvalSummary(d) {
     return parts.filter(Boolean).join(' | ');
 }
 
+export function approvalDocumentKind(doc) {
+    const raw = doc?.rawData;
+    if (!raw) return null;
+    if (raw.type === 'doc' || raw.type === 'notice') return raw.type;
+    return doc.type === 'expense' || raw.expTitle ? 'expense' : null;
+}
+
 // 지금 저장돼 있는 모습을 판으로 남기고 { revId, before } 를 돌려준다. 문서가 없으면 null.
 //   reason: 'edit-approved'(승인본 업데이트) · 'resubmit'(재상신으로 덮어씀) · 'delete' · 'redraft-rejected'
-export async function snapshotApproval(id, reason) {
+export async function snapshotApproval(id, reason, expectedKind) {
     const snap = await aptCol('approvals').doc(id).get();
     if (!snap.exists) return null;
     const d = snap.data();
+    if (expectedKind && (approvalDocumentKind(d) !== expectedKind || d.vpStatus !== '승인' || d.presStatus !== '승인')) {
+        throw new Error('문서 종류나 결재 상태가 바뀌었습니다. 결재함에서 다시 열어 주세요.');
+    }
     const ref = await aptCol('approvalRevisions').add({
         approvalId: id,
         reason,

@@ -61,7 +61,7 @@ const cap = (promise, what, ms = CAP_MS) => withTimeout(promise, ms, `records: $
 const sv = () => firebase.firestore.FieldValue.serverTimestamp();
 // 줄 대조용 정규화. 백필·검증 스크립트와 **같은 자**여야 한다 —
 // 한쪽만 글머리를 벗기면 같은 줄이 서로 다른 줄로 보인다.
-const normLine = (s) => String(s || '').trim().replace(/^[-·•*]\s*/, '').replace(/\s+/g, ' ');
+export const normLine = (s) => String(s || '').trim().replace(/^[-·•*]\s*/, '').replace(/\s+/g, ' ');
 
 // 원문 저장소. apartments/ 밖 — 위 주석 참고.
 function rawCol() {
@@ -77,7 +77,7 @@ function rawCol() {
 export function buildRecord({
     date, rawText, text, kind = null, aiStatus = 'none',
     source, inputId = null, facility = null, loc = '', at = '',
-    photos = [], status = null, legacyRef = null, legacyCategory = '',
+    photos = [], status = null, legacyRef = null, legacyCategory = '', workLogId = null,
 }) {
     const r = {
         date,
@@ -95,6 +95,7 @@ export function buildRecord({
     if (photos && photos.length) r.photos = photos;
     if (status) r.status = status;
     if (legacyRef) r.legacyRef = legacyRef;
+    if (workLogId) r.workLogId = workLogId;
     if (legacyCategory) r.legacyCategory = String(legacyCategory);
     return r;
 }
@@ -174,7 +175,7 @@ export async function dualWriteRecords(items) {
  * 분류가 끝나 개별 기록으로 갈라지면 `supersededAt` 을 찍어 **닫는다(지우지 않는다)**.
  * ★닫히지 않은 채 남은 것들이 곧 P0-6 의 '정리 안 된 기록' 목록이다.
  *   그 목록이 없으면 `kind: null` 은 개선이 아니라 새로운 유실 경로다.
- * @returns {Promise<string|null>} 기록 ID. 실패하면 null(호출부는 그대로 진행)
+ * @returns {Promise<string|false|null>} 기록 ID. 모바일 재시도에서 이미 접수된 ID는 false, 확인할 수 없으면 null.
  */
 export async function openPendingRecord({ date, rawText, source = 'today', attempt }) {
     const text = String(rawText || '').trim();
@@ -271,21 +272,59 @@ export async function closePendingRecords(ids, reason) {
     } catch (e) { console.error('입력 기록 닫기 실패(P0-9 미분류로 잡힌다):', e); }
 }
 
-// 대상 record 찾기. legacyRef 가 있으면 그것으로, 없으면 날짜+문장으로.
-// ★날짜 단일 조건 쿼리다(복합 색인 불필요). 하루 몇 줄이라 메모리에서 걸러도 싸다.
-async function findRecords({ date, text, legacyRef }) {
-    if (legacyRef) {
-        const s = await cap(aptCol('records').where('legacyRef', '==', legacyRef).limit(10).get(), 'find by ref');
-        return s.docs.filter((d) => !d.data().deletedAt);
+// 민원은 원본 한 건의 경로로 조회한다. 일지는 같은 문서에 여러 줄이 있어 아래에서 별도로 좁힌다.
+async function findRecords({ legacyRef }) {
+    const s = await cap(aptCol('records').where('legacyRef', '==', legacyRef).limit(10).get(), 'find by ref');
+    return s.docs.filter((d) => !d.data().deletedAt);
+}
+
+export async function isOnlyWorkLog(date, id) {
+    if (!date || !id) return false;
+    try {
+        const s = await cap(aptCol('workLogs').where('date', '==', date).limit(2).get(), 'find work log owner');
+        return s.docs.length === 1 && s.docs[0].id === id;
+    } catch (e) { console.error('일지 원본 범위 확인 실패:', e); return false; }
+}
+
+export async function findWorkLogRecords({ date, legacyRef, before, after = '', text, soleSource }) {
+    const logId = legacyRef?.match(/^workLogs\/([^/]+)$/)?.[1];
+    if (!date || !logId) return [];
+    const remaining = new Set(String(after).split('\n').map(normLine));
+    const lineCounts = new Map();
+    for (const line of String(before || '').split('\n').map(normLine)) {
+        // 같은 문장이 원본에 남으면 어느 복사본이 빠졌는지 단정하지 않는다.
+        if (line && !remaining.has(line) && (text === undefined || line === normLine(text))) {
+            lineCounts.set(line, (lineCounts.get(line) || 0) + 1);
+        }
     }
-    if (!date) return [];
-    const want = normLine(text);
-    if (!want) return [];
-    const s = await cap(aptCol('records').where('date', '==', date).limit(200).get(), 'find by date');
-    return s.docs.filter((d) => {
-        const r = d.data();
-        return !r.deletedAt && !r.supersededAt && normLine(r.text) === want;
-    });
+    if (!lineCounts.size) return [];
+    const found = await cap(aptCol('records').where('date', '==', date).limit(201).get(), 'find work log records');
+    // 조회가 잘린 상태에서 유일한 옛 기록이라고 판단하지 않는다.
+    if (found.docs.length > 200) return [];
+    const matches = new Map();
+    for (const doc of found.docs) {
+        const r = doc.data();
+        const line = normLine(r.text);
+        if (r.kind === '일지' && r.date === date && !r.deletedAt && !r.supersededAt && lineCounts.has(line)) {
+            if (!matches.has(line)) matches.set(line, []);
+            matches.get(line).push({ doc, legacyRef: r.legacyRef, workLogId: r.workLogId });
+        }
+    }
+    const targets = [];
+    for (const [line, group] of matches) {
+        const count = lineCounts.get(line);
+        // 이전 백필은 원본 ID 뒤에 줄 번호를 붙였다. 저장 이후 줄 위치는 바뀔 수 있다.
+        const owned = group.filter(r => r.workLogId ? r.workLogId === logId
+            : r.legacyRef?.startsWith(legacyRef + '#') && /^\d+$/.test(r.legacyRef.slice(legacyRef.length + 1)));
+        if (owned.length) {
+            if (owned.length <= count) targets.push(...owned.map(r => r.doc));
+        } else if (count === 1 && group.length === 1 && !group[0].legacyRef && !group[0].workLogId) {
+            // 링크 없는 옛 기록은 원본도 같은 날짜에 하나일 때만 연결한다.
+            if (soleSource === undefined) soleSource = await isOnlyWorkLog(date, logId);
+            if (soleSource) targets.push(group[0].doc);
+        }
+    }
+    return targets;
 }
 
 /**
@@ -295,9 +334,11 @@ async function findRecords({ date, text, legacyRef }) {
  * ★legacy(workLogs·complaints) 쪽 삭제는 그대로 둔다 — 화면 동작을 바꾸지 않기 위해서다.
  *   여기서 하는 일은 records 를 legacy 와 **어긋나지 않게 맞추는 것**뿐이다.
  */
-export async function softDeleteRecords({ date, text, legacyRef, reason = '', kind = '' }) {
+export async function softDeleteRecords({ date, text, legacyRef, before, after, soleSource, reason = '', kind = '' }) {
     try {
-        const docs = await findRecords({ date, text, legacyRef });
+        const docs = legacyRef?.startsWith('complaints/')
+            ? await findRecords({ legacyRef })
+            : await findWorkLogRecords({ date, text, legacyRef, before, after, soleSource });
         if (!docs.length) return 0;
         await cap(Promise.all(docs.map((d) => {
             logChange(`records/${d.id}`, d.data().text || '', '', { date: date || '', kind, op: 'delete' });
@@ -312,11 +353,13 @@ export async function softDeleteRecords({ date, text, legacyRef, reason = '', ki
 }
 
 /** 기존 컬렉션의 줄이 고쳐졌을 때 대응 record 의 text 를 따라 고친다. */
-export async function updateRecordText({ date, oldText, newText, legacyRef, kind = '' }) {
+export async function updateRecordText({ date, oldText, newText, legacyRef, before, after, kind = '' }) {
     const to = normLine(newText);
     if (!to) return 0;
     try {
-        const docs = await findRecords({ date, text: oldText, legacyRef });
+        const docs = legacyRef?.startsWith('complaints/')
+            ? await findRecords({ legacyRef })
+            : await findWorkLogRecords({ date, text: oldText, legacyRef, before, after });
         if (!docs.length) return 0;
         await cap(Promise.all(docs.map((d) => {
             logChange(`records/${d.id}`, d.data().text || '', to, { date: date || '', kind, op: 'update' });

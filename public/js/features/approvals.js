@@ -11,7 +11,7 @@ import { setSubscription } from '../subscriptions.js';
 import { syncMaintFromApprovals } from './maintAutogen.js';
 import { refreshSiteSummary } from './summary.js';
 import { approvalStatus } from './approvalStatus.js';
-import { snapshotApproval, logApprovalChange, listRevisions } from '../api/approvalRevisions.js';
+import { approvalDocumentKind, snapshotApproval, logApprovalChange, listRevisions } from '../api/approvalRevisions.js';
 
 // ============================================
 // 결재 관련
@@ -321,7 +321,10 @@ function viewApproval(id, type = 'approval') {
                 }
             }
 
-            document.getElementById('approvalActionArea').innerHTML = actionHtml;
+            const actionArea = document.getElementById('approvalActionArea');
+            // 목록 구독이 갱신되어도 열어 둔 문서의 상신 차수는 그대로 기억한다.
+            actionArea.dataset.approvalRound = doc.approvalRound ?? 0;
+            actionArea.innerHTML = actionHtml;
             document.getElementById('approvalViewArea').style.display = 'block';
             document.getElementById('approvalViewArea').scrollIntoView({ behavior: 'smooth' });
         }
@@ -437,6 +440,7 @@ function loadDraftDoc(id) {
     const data = state.approvalsData.find(a => a.id === id);
     if(!data || !data.rawData) return;
 
+    state.editingApprovedDocId = null;
     restoreDocFromRawData(data.rawData);
 
     uiConfirm({ ok: '지우기', msg: '불러온 임시 저장본을 지울까요?<br><span class="modal-note">작성 폼에는 그대로 남아 있어요.</span>' }, async () => {
@@ -445,28 +449,25 @@ function loadDraftDoc(id) {
 }
 
 // approval 문서 타입 → 해당 모듈 form 복원 함수 디스패치
-function restoreApprovalForm(doc) {
-    if (doc.rawData.type === 'doc') {
-        restoreDocFromRawData(doc.rawData);
-    } else if (doc.rawData.type === 'notice') {
-        restoreNoticeFromRawData(doc.rawData);
-    } else if (doc.type === 'expense' || doc.rawData.expTitle) {
-        restoreExpenseFromRawData(doc.rawData);
-    }
+function restoreApprovalForm(doc, kind) {
+    if (kind === 'doc') restoreDocFromRawData(doc.rawData);
+    else if (kind === 'notice') restoreNoticeFromRawData(doc.rawData);
+    else if (kind === 'expense') restoreExpenseFromRawData(doc.rawData);
 }
 
 function editRejectedApproval(id) {
     const doc = state.approvalsData.find(a => a.id === id);
-    if(!doc || !doc.rawData) return uiAlert('옛 방식으로 저장된 문서라 고칠 수 없어요. 새로 작성해 주세요.');
+    const kind = approvalDocumentKind(doc);
+    if (!kind) return uiAlert('옛 방식으로 저장된 문서라 고칠 수 없어요. 새로 작성해 주세요.');
+    const editKey = { doc: 'editingApprovedDocId', expense: 'editingApprovedExpId' }[kind];
 
     // 최종 승인된 문서인지 확인
     const isApproved = doc.vpStatus === '승인' && doc.presStatus === '승인';
 
     // 2-30: 공고문은 승인본을 제자리에서 고치는 길이 없다 — 내용을 불러와 고쳐서 다시 올린다(원래 문서는 그대로 둔다).
-    //   editingApprovedDocId 를 세우지 않는다(§4.10 — 세우면 다른 작성 폼이 그 승인 문서를 덮어쓸 수 있다).
-    if (isApproved && doc.rawData.type === 'notice') {
+    if (isApproved && kind === 'notice') {
         uiConfirm({ ok: '불러오기', msg: '공고문을 불러와 고칠까요?<br><span class="modal-note">고친 뒤 다시 올려요. 승인된 원래 문서는 그대로 남아요.</span>' }, () => {
-            restoreApprovalForm(doc);
+            restoreApprovalForm(doc, kind);
             document.getElementById('approvalViewArea').style.display = 'none';
         });
         return;
@@ -477,14 +478,16 @@ function editRejectedApproval(id) {
         uiConfirm({ ok: '고치기', msg: '승인된 문서를 고칠까요?<br><span class="modal-note">고치기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>' }, async () => {
             showLoading('데이터 불러오는 중...');
             try {
-                // 수정할 문서 ID 저장
-                window.editingApprovedDocId = id;
+                state[editKey] = id;
 
-                restoreApprovalForm(doc);
+                restoreApprovalForm(doc, kind);
 
                 document.getElementById('approvalViewArea').style.display = 'none';
                 // 10-19 '짧게 2': 안내창을 띄우지 않는다 — 버튼 위 '승인 문서를 고치는 중이에요.' 한 줄과 버튼 이름(결재 그대로 두고 저장)이 말한다
-            } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); } finally { hideLoading(); }
+            } catch(e) {
+                state[editKey] = null;
+                uiAlert('오류 발생: ' + escHtml(e.message));
+            } finally { hideLoading(); }
         });
     } else {
         // 기존 로직: 반려/임시저장 문서 수정
@@ -492,12 +495,10 @@ function editRejectedApproval(id) {
         //   새로 저장·결재 올리기가 성공한 뒤 finishDraftReplace 가 지운다. 반려 문서의 '이전 판'도 그때 남긴다(2-30).
         uiConfirm({ ok: '불러오기', msg: '문서를 불러와 고칠까요?<br><span class="modal-note">다시 올리기 전까지 결재함에 그대로 남아요.</span>' }, () => {
             try {
-                restoreApprovalForm(doc);
-                // §4.10 — 승인본을 고치다 그만둔 편집 상태가 남아 있으면, 이 문서를 올릴 때 그 승인본을 덮어쓴다
-                window.editingApprovedDocId = null;
-                const kind = doc.rawData.type === 'doc' ? 'doc' : doc.rawData.type === 'notice' ? 'notice'
-                    : (doc.type === 'expense' || doc.rawData.expTitle) ? 'expense' : null;
-                state.replaceDraft = kind ? { id, kind, rejected: doc.status === '반려' } : null;
+                // 다른 문서를 불러오기 전에 이 폼의 승인본 편집 상태를 해제한다.
+                if (editKey) state[editKey] = null;
+                restoreApprovalForm(doc, kind);
+                state.replaceDraft = { id, kind, rejected: doc.status === '반려' };
 
                 document.getElementById('approvalViewArea').style.display = 'none';
                 uiToast('문서를 불러왔어요. 고친 뒤 다시 올려 주세요.', 'info', 3500);   // 10-19: 확인창 뒤 안내창을 또 띄우지 않는다
@@ -506,7 +507,10 @@ function editRejectedApproval(id) {
     }
 }
 
-function updateApprovalStatus(id, actionType) {
+function updateApprovalStatus(id, actionType, viewedRound) {
+    const role = state.currentUserRole;
+    const ownField = role === 'vp' ? 'vpStatus' : role === 'president' ? 'presStatus' : null;
+    const otherField = role === 'vp' ? 'presStatus' : 'vpStatus';
     const msg = actionType === '승인' ? '문서를 승인할까요?'
               : actionType === '반려' ? '문서를 반려할까요?'
               : actionType === '대기' ? '결재를 올릴까요?'
@@ -515,48 +519,47 @@ function updateApprovalStatus(id, actionType) {
               : `[${actionType}] 처리할까요?`;
     uiConfirm({ msg, ok: { 승인: '승인', 반려: '반려', 대기: '결재 올리기', 임시저장: '결재 취소' }[actionType] || '확인' }, async () => {
         showLoading('처리 중...');
+        const stale = new Error('결재 상태가 바뀌었어요. 결재함에서 문서를 다시 열어 주세요.');
         try {
-            const docRef = aptCol("approvals").doc(id);
-            
-            // 트랜잭션으로 동시 결재 충돌 방지
+            if (state.currentUserRole !== role) throw stale;
+            const docRef = aptCol('approvals').doc(id);
             await db.runTransaction(async (transaction) => {
                 const docSnap = await transaction.get(docRef);
-                if (!docSnap.exists) throw new Error('문서가 존재하지 않습니다.');
-                
+                if (!docSnap.exists) throw stale;
                 const data = docSnap.data();
-                let updateObj = {};
-                
-                if (actionType === '반려') {
-                    updateObj.status = '반려'; 
-                    if (state.currentUserRole === 'vp') updateObj.vpStatus = '반려';
-                    if (state.currentUserRole === 'president') updateObj.presStatus = '반려';
-                } else if (actionType === '승인') {
-                    if (state.currentUserRole === 'vp') {
-                        updateObj.vpStatus = '승인';
-                        if (data.presStatus === '승인') updateObj.status = '승인';
-                    }
-                    if (state.currentUserRole === 'president') {
-                        updateObj.presStatus = '승인';
-                        if (data.vpStatus === '승인') updateObj.status = '승인';
-                    }
-                } else if (actionType === '대기') {
-                    updateObj.status = '대기';
-                } else if (actionType === '임시저장') {
-                    // M2: 상신 취소 — 부분 결재 흔적까지 리셋해 재상신이 처음부터 시작되게
-                    updateObj.status = '임시저장';
-                    updateObj.vpStatus = '대기';
-                    updateObj.presStatus = '대기';
-                }
+                if (String(data.approvalRound ?? 0) !== viewedRound) throw stale;
 
+                const currentStatus = data.status || '대기'; // status가 없었던 옛 상신도 열 수 있다
+                let updateObj;
+                if (actionType === '대기') {
+                    if (role !== 'manager' || currentStatus !== '임시저장') throw stale;
+                    updateObj = {
+                        status: '대기', vpStatus: '대기', presStatus: '대기', approvalRound: (data.approvalRound ?? 0) + 1,
+                    };
+                } else {
+                    if (currentStatus !== '대기' || approvalStatus(data, role).done) throw stale;
+                    if (actionType === '임시저장' && role === 'manager') {
+                        updateObj = { status: '임시저장', vpStatus: '대기', presStatus: '대기' };
+                    } else if (ownField && (data[ownField] || '대기') === '대기' && (actionType === '승인' || actionType === '반려')) {
+                        const status = actionType === '반려' || data[otherField] === '승인' ? actionType : '대기';
+                        updateObj = { status, [ownField]: actionType };
+                    } else {
+                        throw stale;
+                    }
+                }
                 transaction.update(docRef, updateObj);
             });
-            
+
             uiToast({ 승인: '승인했어요.', 반려: '반려했어요.', 대기: '결재를 올렸어요.', 임시저장: '결재를 취소했어요. 임시 저장함에 있어요.' }[actionType] || '처리했어요.', 'success');
             document.getElementById('approvalViewArea').style.display = 'none';
-            // 본사 관제뷰 캐시 갱신 — officer(role:'officer')가 승인/반려한 경우는 규칙상 쓰기 권한이 없어
-            // permission-denied로 조용히 실패한다(무중단 원칙). 다음에 소장이 뭐라도 저장할 때 다시 맞춰진다.
-            refreshSiteSummary().catch(() => {});
-        } catch(e) { uiAlert('오류 발생: ' + escHtml(e.message)); } finally { hideLoading(); }
+            // 결재 건수는 서버가 갱신한다. 소장 화면은 나머지 현장 요약도 최신화한다.
+            if (role === 'manager') refreshSiteSummary().catch(() => {});
+        } catch (e) {
+            if (e === stale) {
+                document.getElementById('approvalViewArea').style.display = 'none';
+                uiAlert(stale.message);
+            } else uiAlert('오류 발생: ' + escHtml(e.message));
+        } finally { hideLoading(); }
     });
 }
 
