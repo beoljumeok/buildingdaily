@@ -406,6 +406,7 @@ export function demoMessages(input, { addMonths, dutyMessageId }) {
     case 'dutyNext': case 'dutyStop': {
         const d = duties.find(x => x.id === input.id && !x.archived);
         if (!d) throw new Error('기한을 찾을 수 없습니다.');
+        if (input.action === 'dutyNext' && input.from && d.nextDue !== input.from) throw new Error('이미 다음 회차로 넘어갔어요. 목록을 다시 열어 확인해 주세요.');   // messages.js 와 같은 규칙
         if (input.action === 'dutyNext' && d.cycleMonths) d.nextDue = addMonths(d.nextDue, d.cycleMonths); else d.archived = true;
         return { ok: true };
     }

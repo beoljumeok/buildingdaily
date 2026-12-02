@@ -25,6 +25,7 @@ export function mountHqPage(host, onView) {
     dialog = host;
 }
 let composeId = null, replyId = null, viewSeq = 0;
+let evidenceLoaded = null;   // 증빙 창을 열 때의 값 — saveEvidence 가 '내가 바꾼 칸'을 가른다
 const STATUS = { pending: '처리 전', progress: '진행 중', done: '완료' };
 // 회사 기준(standard · 11-18) — 본사 규정·양식의 한 판. 처리할 일이 아니라 지킬 기준이라 '읽음'과 질문만 있다
 const KIND = { notice: '공지', task: '업무지시', standard: '회사 기준' };
@@ -445,7 +446,7 @@ async function dutyAction(op, el) {
             const d = duties.find(x => x.id === el.dataset.id); if (!d) return;
             await request({ action: 'create', requestId: dutyMessageId(d.id, d.nextDue), kind: 'task', title: d.title, due: d.nextDue, aptIds: d.aptIds, files: [],
                 body: d.note.trim() || `${d.title} · 기한 ${dateKo(d.nextDue)} · 완료 후 '처리 완료 보고'` });
-        } else await request({ action: op, id: el.dataset.id });   // dutyNext · dutyStop
+        } else await request({ action: op, id: el.dataset.id, ...(op === 'dutyNext' ? { from: duties.find(x => x.id === el.dataset.id)?.nextDue } : {}) });   // dutyNext · dutyStop — 다음 회차는 화면이 본 회차(from)일 때만 넘어간다(messages.js)
         if (auth.currentUser === user && dialog.open) { busy = false; await openDuties(); }
     } catch (e) { error(e.message); } finally { busy = false; if (el?.isConnected) el.disabled = false; }
 }
@@ -565,6 +566,7 @@ async function inspectionEvidence(id) {
         if (ticket !== viewSeq || auth.currentUser !== user || !dialog.open) return;
         if (!snap.exists) throw new Error('점검 일정을 찾을 수 없습니다.');
         const d = snap.data();
+        evidenceLoaded = { id, checkedDate: d.checkedDate || '', evidenceNote: d.evidenceNote || '', completed: !!d.completed };   // saveEvidence 가 본다
         // basis = 설비 프로필로 만든 일정의 기한 근거(검사필증 등) — 저장만 하고 안 보이면 없는 필드다(§9)
         // 11-09 사용자 "여기 ui는 왜이려": 저장된 증빙(h3)·파일 추가(label)를 '증빙 파일' 한 칸으로, 완료 표시와 저장 버튼을 아래 한 줄로.
         //   파일 칸 title="" — 크롬이 빈 파일 칸에 '선택된 파일 없음' 말풍선을 띄운다. 창 폭은 workflow.css 의 .wf-ev 가 좁힌다.
@@ -586,13 +588,27 @@ async function saveEvidence(id) {
         if (!snap.exists) throw new Error('점검 일정이 삭제되었습니다.');
         const prior = snap.data().evidence || [];
         if (prior.length + files.length > 20) throw new Error('증빙은 점검당 20개까지 저장할 수 있습니다.');
+        // ★창을 연 뒤 **내가 바꾼 칸만** 쓴다 (QA 12-01 §3). 예전엔 파일만 더해도 날짜·완료·메모를 창을 열 때 값으로
+        //   통째로 다시 써서, 그사이 다른 기기에서 고친 날짜·재개·메모가 되돌아갔다.
+        //   내가 바꾼 칸을 그사이 남도 바꿨으면 덮지 않고 멈춘다 — 누가 맞는지는 사람이 다시 열어 보고 정한다.
+        // ponytail: 읽기와 쓰기 사이 수백 ms 는 트랜잭션 없이 둔다(같은 칸을 그 틈에 동시에 고칠 일은 드물다).
+        const now = snap.data(), base = evidenceLoaded?.id === id ? evidenceLoaded : null;
+        const mine = { checkedDate, evidenceNote: note, completed };
+        const cur = { checkedDate: now.checkedDate || '', evidenceNote: now.evidenceNote || '', completed: !!now.completed };
+        const data = { updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+        for (const k of Object.keys(mine)) {
+            if (base && mine[k] === base[k]) continue;   // 내가 안 바꾼 칸 — 서버 값을 그대로 둔다
+            if (base && cur[k] !== base[k] && cur[k] !== mine[k]) throw new Error('그사이 다른 곳에서 이 점검을 고쳤어요. 창을 닫고 다시 열어 주세요.');
+            data[k] = mine[k];
+        }
+        if ('completed' in data) data.completedAt = completed ? firebase.firestore.FieldValue.serverTimestamp() : null;
+        // 파일은 위 충돌 판정을 통과한 뒤에 올린다 — 멈출 저장에 파일만 올라가 고아로 남지 않게
         const evidence = [];
         for (const f of files) {
             const ref = aptStorageRef(`inspectionEvidence/${id}/${crypto.randomUUID()}_${f.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`);
             await ref.put(f); evidence.push({ name: f.name, url: await ref.getDownloadURL(), size: f.size });
         }
         // 다른 기기의 증빙 추가를 덮지 않도록 arrayUnion 으로 더한다
-        const data = { checkedDate, evidenceNote: note, completed, completedAt: completed ? firebase.firestore.FieldValue.serverTimestamp() : null, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
         if (evidence.length) data.evidence = firebase.firestore.FieldValue.arrayUnion(...evidence);
         await aptCol('legalCheckups').doc(id).update(data);
         refreshSiteSummary().catch(() => {});   // 본사 관제뷰 캐시 갱신

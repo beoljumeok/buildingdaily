@@ -214,9 +214,19 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
             const snap = await ref.get();
             if (!snap.exists || snap.data().archived) throw fail(404, '기한을 찾을 수 없습니다.');
             // 다음 회차 — 주기만큼 넘긴다(월말 보정). 한 번짜리는 끝낸다. 보낸 지시는 그대로 남는다(기록은 지우지 않는다)
+            // ★화면이 본 회차(from)일 때만 넘긴다 (QA 12-01 §6). 두 창이 같은 회차에서 각각 누르면 두 번 넘어가
+            //   2027-08-31 → 2028-02-29 → 2028-08-29 로 2월 회차를 건너뛰었다. 트랜잭션 안에서 대조한다.
+            //   ponytail: from 이 없는 옛 탭(배포 전에 열어 둔 화면)은 예전처럼 넘긴다 — 새로고침하면 사라진다.
             if (input.action === 'dutyNext') {
-                const v = snap.data();
-                await ref.update(v.cycleMonths ? { nextDue: addMonths(v.nextDue, v.cycleMonths), updatedAt: FieldValue.serverTimestamp() } : { archived: true, updatedAt: FieldValue.serverTimestamp() });
+                const from = input.from == null ? null : str(input.from, 10);
+                if (from !== null && !DATE.test(from)) throw fail(400, '기한 정보가 올바르지 않습니다.');
+                await db.runTransaction(async tx => {
+                    const cur = await tx.get(ref);
+                    if (!cur.exists || cur.data().archived) throw fail(404, '기한을 찾을 수 없습니다.');
+                    const v = cur.data();
+                    if (from !== null && v.nextDue !== from) throw fail(409, '이미 다음 회차로 넘어갔어요. 목록을 다시 열어 확인해 주세요.');
+                    tx.update(ref, v.cycleMonths ? { nextDue: addMonths(v.nextDue, v.cycleMonths), updatedAt: FieldValue.serverTimestamp() } : { archived: true, updatedAt: FieldValue.serverTimestamp() });
+                });
                 return res.json({ ok: true });
             }
             await ref.update({ archived: true, updatedAt: FieldValue.serverTimestamp() });   // dutyStop — 그만 챙김(지우지 않고 숨김)

@@ -221,6 +221,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) try {
     assert.equal((await call('hqDemo', { ...duty, id: 'duty-2', title: '승강기 안전관리자 교육', cycleMonths: 6, nextDue: '2027-08-31' })).code, 200);
     await call('hqDemo', { action: 'dutyNext', id: 'duty-2' });
     assert.equal(data.get('orgs/demo-hq/duties/duty-2').nextDue, '2028-02-29', '월말 보정(윤년)');
+    // QA 12-01 §6 — 두 창이 같은 회차(2027-08-31)를 보고 각각 '다음 회차로'. 두 번째 창은 막혀야 2월 회차를 안 건너뛴다
+    assert.equal((await call('hqDemo', { action: 'dutyNext', id: 'duty-2', from: '2027-08-31' })).code, 409, '이미 넘어간 회차를 또 넘겼다');
+    assert.equal(data.get('orgs/demo-hq/duties/duty-2').nextDue, '2028-02-29', '두 번째 창이 2월 회차를 건너뛰었다');
+    assert.equal((await call('hqDemo', { action: 'dutyNext', id: 'duty-2', from: '2028-2-29' })).code, 400, '회차 형식');
+    assert.equal((await call('hqDemo', { action: 'dutyNext', id: 'duty-2', from: '2028-02-29' })).code, 200, '본 회차면 넘긴다');
+    assert.equal(data.get('orgs/demo-hq/duties/duty-2').nextDue, '2028-08-29');
     assert.equal((await call('hqDemo', { ...duty, id: 'duty-3', title: '한 번만 하는 신고', cycleMonths: 0 })).code, 200);
     await call('hqDemo', { action: 'dutyNext', id: 'duty-3' });
     await call('hqDemo', { action: 'dutyStop', id: 'duty-2' });
@@ -228,7 +234,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) try {
     assert.equal(ds.map(d => d.id).join(), 'duty-1', '한 번짜리는 끝나고 그만 챙긴 것은 숨는다');
     assert.ok(data.has('orgs/demo-hq/duties/duty-2') && data.get('orgs/demo-hq/duties/duty-3').archived === true, '문서는 지우지 않는다');
     assert.equal((await call('hqDemo', { action: 'dutyNext', id: 'duty-3' })).code, 404, '끝난 것은 다시 못 넘긴다');
-    pass('다음 회차 — 주기만큼(월말 보정) · 한 번짜리는 끝 · 그만 챙김은 숨김(지우지 않음)');
+    pass('다음 회차 — 주기만큼(월말 보정) · 본 회차일 때만(두 창 중복 차단) · 한 번짜리는 끝 · 그만 챙김은 숨김(지우지 않음)');
     const uploads = [];
     const view = { state: {currentDocPhotos: []}, TextEncoder, console, document: { getElementById: () => null }, uiAlert() {},
         uploadPhotosToStorage: async (list, folder) => { uploads.push([folder, [...list]]); return list.map((_, i) => `https://storage.example/${folder}/${i}`); } };
