@@ -69,10 +69,26 @@ async function main() {
             const { row } = await save();
             assert.deepEqual([row.checkedDate, row.completed], ['2026-11-28', false], JSON.stringify(row));
         });
+        await check('점검 목록의 완료 — 증빙 창으로 가서 실제 점검일 없이는 완료되지 않는다(QA 12-01 §3)', async () => {
+            await page.evaluate((row) => {
+                const rows = window.__rows('legalCheckups'); rows.splice(0, rows.length, { ...row, completed: false, checkedDate: '' });
+                document.querySelector('dialog[open]')?.close();
+                const b = document.createElement('button'); b.dataset.action = 'workflowAction'; b.dataset.op = 'evidence'; b.dataset.complete = '1'; b.dataset.id = row._id;
+                document.body.append(b); b.click(); b.remove();
+            }, BASE);
+            await page.locator('#wfEvidenceDate').waitFor();
+            assert.equal(await page.locator('#wfEvidenceComplete').isChecked(), true, '완료 표시가 미리 켜져 있지 않다');
+            const first = await save();
+            assert.equal(first.row.completed, false, '실제 점검일 없이 완료됐다');
+            assert.match(first.err, /실제 점검일/);
+            await page.locator('#wfEvidenceDate').fill('2026-11-27');
+            const { row } = await save();
+            assert.deepEqual([row.completed, row.checkedDate], [true, '2026-11-27'], JSON.stringify(row));
+        });
         assert.deepEqual(app.errs, [], '페이지 오류');
         await app.close();
     } finally { await browser.close(); }
-    console.log(fails ? `★${fails}건 실패` : '전부 통과 (4항목)');
+    console.log(fails ? `★${fails}건 실패` : '전부 통과 (5항목)');
     process.exitCode = fails ? 1 : 0;
 }
 main().catch((e) => { console.error(e); process.exitCode = 1; });

@@ -562,7 +562,8 @@ async function saveProfile() {
     } catch (e) { if (errBox) errBox.textContent = e.message; }
 }
 
-async function inspectionEvidence(id) {
+// markComplete — 점검 목록의 '완료'에서 왔다. 완료 표시를 미리 켜 두고, 저장은 이 창의 규칙(실제 점검일 필수)을 그대로 따른다
+async function inspectionEvidence(id, markComplete = false) {
     const ticket = ++viewSeq, user = auth.currentUser;
     show('점검 증빙·처리 기록', html`<p class="wf-ev">불러오는 중…</p>`);
     try {
@@ -574,7 +575,7 @@ async function inspectionEvidence(id) {
         // basis = 설비 프로필로 만든 일정의 기한 근거(검사필증 등) — 저장만 하고 안 보이면 없는 필드다(§9)
         // 11-09 사용자 "여기 ui는 왜이려": 저장된 증빙(h3)·파일 추가(label)를 '증빙 파일' 한 칸으로, 완료 표시와 저장 버튼을 아래 한 줄로.
         //   파일 칸 title="" — 크롬이 빈 파일 칸에 '선택된 파일 없음' 말풍선을 띄운다. 창 폭은 workflow.css 의 .wf-ev 가 좁힌다.
-        show(d.name, html`<p class="wf-meta wf-ev">기한 ${dateKo(d.date)} · ${d.completed ? '완료' : '처리 전'}${d.basis ? ' · 근거: ' + d.basis : ''}</p><label>실제 점검일<input type="date" id="wfEvidenceDate" value="${d.checkedDate || ''}"></label><label>점검 결과·근거 메모<textarea id="wfEvidenceNote" rows="4" maxlength="4000">${d.evidenceNote || ''}</textarea></label><div class="wf-evidence"><div class="wf-evidence-hd">증빙 파일 <span class="wf-meta">PDF·엑셀·사진</span></div>${(d.evidence || []).length ? (d.evidence || []).map(f => /^https:\/\//.test(f.url || '') ? html`<a class="wf-file" href="${f.url}" target="_blank" rel="noopener noreferrer">${f.name}</a>` : html`<p class="wf-meta">${f.name}</p>`) : html`<p class="wf-meta">아직 없어요.</p>`}<input type="file" id="wfEvidenceFiles" accept=".pdf,.xlsx,.docx,.jpg,.jpeg,.png" multiple title="" aria-label="증빙 파일 추가"></div><div class="wf-foot"><label class="wf-site"><input type="checkbox" id="wfEvidenceComplete" ${html.raw(d.completed ? 'checked' : '')}>점검 완료로 표시</label>${button('saveEvidence', '저장', html`class="wf-primary" data-id="${id}"`)}</div>`);
+        show(d.name, html`<p class="wf-meta wf-ev">기한 ${dateKo(d.date)} · ${d.completed ? '완료' : '처리 전'}${d.basis ? ' · 근거: ' + d.basis : ''}</p><label>실제 점검일<input type="date" id="wfEvidenceDate" value="${d.checkedDate || ''}"></label><label>점검 결과·근거 메모<textarea id="wfEvidenceNote" rows="4" maxlength="4000">${d.evidenceNote || ''}</textarea></label><div class="wf-evidence"><div class="wf-evidence-hd">증빙 파일 <span class="wf-meta">PDF·엑셀·사진</span></div>${(d.evidence || []).length ? (d.evidence || []).map(f => /^https:\/\//.test(f.url || '') ? html`<a class="wf-file" href="${f.url}" target="_blank" rel="noopener noreferrer">${f.name}</a>` : html`<p class="wf-meta">${f.name}</p>`) : html`<p class="wf-meta">아직 없어요.</p>`}<input type="file" id="wfEvidenceFiles" accept=".pdf,.xlsx,.docx,.jpg,.jpeg,.png" multiple title="" aria-label="증빙 파일 추가"></div><div class="wf-foot"><label class="wf-site"><input type="checkbox" id="wfEvidenceComplete" ${html.raw(d.completed || markComplete ? 'checked' : '')}>점검 완료로 표시</label>${button('saveEvidence', '저장', html`class="wf-primary" data-id="${id}"`)}</div>`);
     } catch (e) { error(e.message); }
 }
 
@@ -682,6 +683,6 @@ export async function workflowAction(el) {
     }
     if (op === 'loadProfile') return loadInspectionProfile();
     if (op === 'saveProfile') return saveProfile();
-    if (op === 'evidence') return inspectionEvidence(el.dataset.id);
+    if (op === 'evidence') return inspectionEvidence(el.dataset.id, el.dataset.complete === '1');
     if (op === 'saveEvidence') return saveEvidence(el.dataset.id);
 }

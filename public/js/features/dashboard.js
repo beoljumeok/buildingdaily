@@ -145,7 +145,7 @@ function initDashboardListeners() {
             const evidenceBtn = html`<button type="button" class="insp-txt" data-action="workflowAction" data-op="evidence" data-id="${doc.id}">증빙${(d.evidence || []).length ? ' ' + d.evidence.length : ''}</button>`;
             const completeBtn = isCompleted
                 ? html`<button type="button" class="insp-done-btn" data-action="reopenSafetyCheck" data-id="${doc.id}">재개</button>`
-                : html`<button type="button" class="insp-done-btn" data-action="completeSafetyCheck" data-id="${doc.id}">완료</button>`;
+                : html`<button type="button" class="insp-done-btn" data-action="workflowAction" data-op="evidence" data-complete="1" data-id="${doc.id}">완료</button>`;
 
             // 같은 속성을 가진 일정의 목록이라 카드가 아니라 행이다(2026-08-22).
             // 정보는 네 조각(이름·날짜·남은 일수·조치)뿐인데 카드가 120px을 먹고 있었다.

@@ -107,8 +107,11 @@ try {
     await p.waitForTimeout(100);
     assert.ok(await p.locator('#wfEvidenceNote').isVisible(),'증빙 편집 화면 연결');
     await p.keyboard.press('Escape');
-    await p.locator('#safetyListArea > .insp-row [data-action=completeSafetyCheck]').first().click();
-    await p.locator('#modalConfirm').click();
+    // 12-02: 목록의 완료는 증빙 창으로 간다(실제 점검일 필수 — QA 12-01 §3). 날짜를 넣고 저장해야 완료된다
+    await p.locator('#safetyListArea > .insp-row .insp-done-btn[data-complete="1"]').first().click();
+    await p.locator('#wfEvidenceDate').fill('2026-11-27');
+    await p.locator('[data-op=saveEvidence]').click();
+    await p.waitForTimeout(300);
     assert.equal(await p.evaluate(()=>window.__rows('legalCheckups')[0].completed),true,'완료가 실제 가짜 DB에 저장');
     await p.evaluate(async()=> (await import('/js/features/dashboard.js')).initDashboardListeners());
     await p.locator('.insp-completed > summary').click();
