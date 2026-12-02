@@ -182,9 +182,29 @@ function loadApprovals() {
             ? html`${draftCards}`
             : html`<p class="appr-empty">임시 저장된 문서가 없습니다.</p>`;
 
+        closeApprovalIfHidden();   // 다른 화면에서 지워졌거나 상태가 바뀌어 다른 탭으로 옮겨 간 문서
+
         // 최종 승인된 지출품의서 → 보수 이력 자동 생성 (아래 autoCreateMaintFromApprovals 주석 참고)
         autoCreateMaintFromApprovals();
     }));
+}
+
+// 열어 둔 결재 문서가 지금 목록에서 안 보이면 상세(본문·승인 버튼)를 닫는다 (QA 12-01 §4).
+//   대기 문서를 연 채 '완료' 탭·'지출' 걸러보기로 바꿔도 그 문서의 승인 버튼이 남아, 보고 있지 않은
+//   문서에 바로 결재할 수 있었다. 탭·걸러보기·목록 갱신 세 곳에서 부른다.
+// ★화면에 보이는지(offsetParent)로 재지 말 것 — 소장 모바일은 상세를 여는 동안 목록 자체를 숨긴다
+//   (manager-mobile.css). 그렇게 재면 모바일에서는 목록이 갱신될 때마다 열린 문서가 닫힌다.
+function closeApprovalIfHidden() {
+    const view = document.getElementById('approvalViewArea');
+    const id = view?.dataset.openId;
+    if (!view || view.style.display === 'none' || !id) return;
+    const row = [...document.querySelectorAll('.appr-row[data-action="viewApproval"]')].find((r) => r.dataset.id === id);
+    const box = row?.closest('#approvalPendingContainer, #approvalFinalizedContainer');
+    const list = document.getElementById('apprListCard');
+    const filteredOut = !!row && !!list?.contains(row)
+        && ((list.classList.contains('filter-official') && row.dataset.kind === 'expense')
+            || (list.classList.contains('filter-expense') && row.dataset.kind === 'official'));
+    if (!row || box?.style.display === 'none' || filteredOut) view.style.display = 'none';
 }
 
 // ── 지출품의서 최종 승인 → 보수 이력 자동 생성 ────────────────────────────
@@ -223,6 +243,7 @@ function setApprovalTab(tab) {
     document.querySelectorAll('[data-action="setApprovalTab"]').forEach((btn) => {
         btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
     });
+    closeApprovalIfHidden();
 }
 
 function viewApproval(id, type = 'approval') {
@@ -332,6 +353,7 @@ function viewApproval(id, type = 'approval') {
             // 목록 구독이 갱신되어도 열어 둔 문서의 상신 차수는 그대로 기억한다.
             actionArea.dataset.approvalRound = doc.approvalRound ?? 0;
             actionArea.innerHTML = actionHtml;
+            document.getElementById('approvalViewArea').dataset.openId = id;   // closeApprovalIfHidden 이 본다
             document.getElementById('approvalViewArea').style.display = 'block';
             document.getElementById('approvalViewArea').scrollIntoView({ behavior: 'smooth' });
         }
@@ -524,7 +546,9 @@ function updateApprovalStatus(id, actionType, viewedRound) {
               // M2: 상신 취소 = 삭제가 아니라 임시 저장함으로 복귀 (버튼 라벨이 약속하는 동작)
               : actionType === '임시저장' ? '결재를 취소할까요?<br><span class="modal-note">임시 저장함으로 돌아갑니다.</span>'
               : `[${actionType}] 처리할까요?`;
-    uiConfirm({ msg, ok: { 승인: '승인', 반려: '반려', 대기: '결재 올리기', 임시저장: '결재 취소' }[actionType] || '확인' }, async () => {
+    // 확인창에 대상 문서 제목을 보인다 — 어느 문서에 결재하는지 확인창만 보고도 알 수 있게 (QA 12-01 §4)
+    const title = state.approvalsData.find((a) => a.id === id)?.title;
+    uiConfirm({ msg: title ? `<b>${escHtml(title)}</b><br>${msg}` : msg, ok: { 승인: '승인', 반려: '반려', 대기: '결재 올리기', 임시저장: '결재 취소' }[actionType] || '확인' }, async () => {
         showLoading('처리 중...');
         const stale = new Error('결재 상태가 바뀌었어요. 결재함에서 문서를 다시 열어 주세요.');
         try {
@@ -582,6 +606,7 @@ function setApprovalTypeFilter(type) {
     document.querySelectorAll('[data-action="setApprovalTypeFilter"]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.type === (type || 'all'));
     });
+    closeApprovalIfHidden();
 }
 
 // ── 결재 문서 미리보기 축소(fit-to-width) ──────────────────────
