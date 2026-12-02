@@ -550,7 +550,11 @@ async function main() {
             await p.locator('#todayFeed').getByRole('button', { name: '본사 알림 전체 보기', exact: true }).click();
             const popup = p.locator('#workflowDialog');
             await popup.locator('.wf-card').last().waitFor({ state: 'visible' });
-            assert.equal(await popup.locator('.wf-card').count(), 30);
+            // 최근 30건 + 30건 밖의 아직 안 읽은 알림(앞 시나리오가 보낸 것 · messages.js older, 12-02). 회사 기준은 섞이지 않는다
+            const cards = await popup.locator('.wf-card .wf-card-title').allTextContents();
+            console.log('    카드 ' + cards.length + '건 · 30건 밖: ' + JSON.stringify(cards.filter((t) => !/^최근 공지 /.test(t))));
+            assert.equal(cards.filter((t) => /^최근 공지 /.test(t)).length, 30, '최근 공지 30건');
+            assert.ok(cards.every((t) => t !== '관리사무소 복무 규정'), '회사 기준이 목록에 섞였다');
             assert.equal(await popup.getByText('관리사무소 복무 규정').count(), 0);
             await popup.getByRole('button', { name: '이전 알림 더 보기', exact: true }).waitFor({ state: 'visible' });
             const listButton = popup.getByRole('button', { name: '회사 기준 보기', exact: true });
