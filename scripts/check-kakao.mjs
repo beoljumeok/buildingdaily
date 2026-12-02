@@ -459,10 +459,10 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
             return { ok: true };
         });
     const validUrl = 'https://callback.example.test/reply/local-test';
-    const simulate = (header, callbackUrl) => {
+    const simulate = (header, callbackUrl, utterance = '시설 점검') => {
         const res = { code: 200, status(code) { this.code = code; return this; }, json(body) { events.push(body); this.body = body; } };
         return handler({ method: 'POST', headers: { 'x-kakao-skill-secret': header }, body: {
-            userRequest: { user: { id: 'local-test-user' }, utterance: '시설 점검', callbackUrl },
+            userRequest: { user: { id: 'local-test-user' }, utterance, callbackUrl },
         } }, res).then(() => res);
     };
     assert.equal((await simulate(undefined, '')).code, 503, '비밀값이 없으면 열리지 않는다');
@@ -490,6 +490,15 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
     assert.equal(events[3].options.redirect, 'error');
     assert.match(JSON.parse(events[3].options.body).template.outputs[0].simpleText.text, /적었습니다/);
     console.log('  ⑬ 웹훅 인증·콜백 출처 OK — 설정 누락·잘못된 인증·다른 출처는 저장/발신 전에 거부 · 인증된 동기와 콜백 응답 확인');
+    // ⑭ 버튼 — 답장마다 두 버튼이 붙고, 버튼 말(일지 기록하기 등)은 저장하지 않고 안내만 한다
+    events.length = 0;
+    const btn = await simulate(secret, validUrl, '📝 일지 기록하기');
+    assert.equal(btn.code, 200);
+    assert.ok(!btn.body.useCallback, '버튼 안내는 콜백 없이 바로 답한다');
+    assert.match(btn.body.template.outputs[0].simpleText.text, /기록하실 내용/);
+    assert.ok(!events.some(ev => ev.write), '버튼 말이 기록으로 저장됐다');
+    assert.deepEqual(btn.body.template.quickReplies.map(q => q.action), ['message', 'block']);
+    console.log('  ⑭ 버튼 OK — 답장마다 일지·사진 버튼 · 버튼 말은 저장 안 함');
 }
 
 console.log('check-kakao OK — 배선 · 신원확인 선행 · AI 미호출(5초) · 응답형식 · 1회용 코드 · 상한 · 동일 스키마 · 분류 전 기록(앱과 같은 모양·앱이 집음·실패 전달) · 콜백 구조 · 연결코드 대입 방어 · 발급은 소장만');

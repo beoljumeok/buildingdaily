@@ -64,9 +64,24 @@ const SCHEMA = "v0.3";          // ★public/js/api/records.js 의 SCHEMA 와 �
 const MAX_UTTERANCE = 500;      // 한 줄 기록용. 넘으면 잘라 저장하고 알린다
 const DAILY_LINE_LIMIT = 100;   // 한 사람이 하루에 남길 수 있는 줄 수(폭주·오작동 방어)
 
+// 모든 답장 아래에 붙는 버튼 두 개 (2026-12-02 대표 요청 — 일반 챗봇처럼 버튼으로 고르게).
+//   ★'사진 첨부하기'는 오픈빌더 '사진' 블록(이미지 보안전송 플러그인)으로 보낸다. 블록을 지우고 새로 만들면 ID 가 바뀐다.
+//   ★'일지 기록하기'는 글을 보내는 버튼이라 폴백으로 들어온다 → 아래 BUTTON_TEXT 가 저장 전에 가로챈다.
+const PHOTO_BLOCK_ID = "6a915638fb99c80dbe8bd095";
+const MENU = [
+  { label: "📝 일지 기록하기", action: "message", messageText: "일지 기록하기" },
+  { label: "📷 사진 첨부하기", action: "block", blockId: PHOTO_BLOCK_ID, messageText: "사진 첨부하기" },
+];
+// 버튼(또는 같은 말을 직접 친 것)은 기록이 아니다 — 저장하지 않고 안내만 한다
+const BUTTON_TEXT = {
+  "일지 기록하기": "기록하실 내용을 보내 주세요.\n예) 1층 화장실 전등 교체했어요",
+  "기록하기": "기록하실 내용을 보내 주세요.\n예) 1층 화장실 전등 교체했어요",
+  "사진 첨부하기": "아래 '📷 사진 첨부하기' 버튼을 누르거나, 채팅창의 + 로 사진을 보내 주세요.",
+};
+
 const reply = (text) => ({
   version: "2.0",
-  template: { outputs: [{ simpleText: { text: String(text).slice(0, 1000) } }] },
+  template: { outputs: [{ simpleText: { text: String(text).slice(0, 1000) } }], quickReplies: MENU },
 });
 
 const kstDay = (d = new Date()) =>
@@ -210,6 +225,8 @@ exports.kakaoSkill = onRequest(
     const photos = extractPhotoUrls(body);
 
     if (!utterance && !photos.length) return res.json(reply("무엇을 적을까요? 오늘 하신 일을 한 줄로 보내 주세요."));
+    const button = !photos.length && BUTTON_TEXT[utterance.replace(/^[^가-힣]+/, "")];
+    if (button) return res.json(reply(button));
 
     // 2-a) 6자리 숫자만 보냈으면 '연결' 시도로 본다.
     //   ★연결은 콜백으로 넘기지 않는다 — 빠르고(트랜잭션 1회), "적는 중이에요…" 뒤에
