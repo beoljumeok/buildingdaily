@@ -22,15 +22,15 @@ let loadSeq = 0;             // 다시 눌러 겹친 조회는 마지막 것만 
 
 // ★'!=' 쿼리를 쓰지 않는다 — 그 필드가 없는 옛 문서를 결과에서 조용히 뺀다(maintAutogen.js isVisibleMaint 주석).
 //   민원·법정점검은 걸러 읽지 않고 통째로 읽어 화면에서 가른다(orderBy 도 그 필드가 없는 문서를 뺀다).
-//   ponytail: 민원 500건·법정점검 200건까지. 넘으면 오래된 미완료가 빠질 수 있다 — 그때는 date 범위 쿼리로 나눌 것.
+//   ponytail: 민원·법정점검 전량(상한 없음 — 500·200건에서 오래된 미완료가 빠졌다, QA 12-01 §9). 천 건대면 date 범위 쿼리로 나눌 것.
 async function fetchWeek(today, start) {
     const docs = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const [ap, cp, mh, wl, lc, ev] = await Promise.all([
         aptCol('approvals').orderBy('timestamp', 'desc').get(),   // 결재함(approvals.js)과 같은 범위 — 상한 없음(approvals.js 주석)
-        aptCol('complaints').limit(500).get(),
+        aptCol('complaints').get(),
         aptCol('maintHistory').where('date', '>=', start).get(),
         aptCol('workLogs').where('date', '>=', start).get(),
-        aptCol('legalCheckups').limit(200).get(),
+        aptCol('legalCheckups').get(),
         aptCol('events').where('date', '>=', today).limit(100).get(),
     ]);
     return { approvals: docs(ap), complaints: docs(cp), maint: docs(mh), logs: docs(wl), legal: docs(lc), events: docs(ev) };

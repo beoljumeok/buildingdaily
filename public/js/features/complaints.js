@@ -262,8 +262,8 @@ function loadComplaints() {
 
     // orderBy 없이 전체 로드 후 클라이언트 정렬
     // (orderBy("date") 쓰면 date 필드 없는 문서가 Firestore에서 제외되어 처리중 민원 누락 가능)
+    // ★상한 없음 — orderBy 없이 limit(200) 이면 문서 ID 순 앞 200건이라, 200건을 넘는 순간 최근 민원까지 무작위로 빠진다(QA 12-01 §9).
     setSubscription('complaints', aptCol("complaints")
-        .limit(200)
         .onSnapshot(snapshot => {
             state.complaintsData = [];
             snapshot.forEach(doc => {

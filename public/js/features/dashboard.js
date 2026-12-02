@@ -51,7 +51,7 @@ function initDashboardListeners() {
     syncMaintStepUI();
 
     // 1. 미해결 민원 (complaints 컬렉션)
-    setSubscription('dashComplaints', aptCol("complaints").limit(200).onSnapshot(snap => {
+    setSubscription('dashComplaints', aptCol("complaints").onSnapshot(snap => {   // 상한 없음 — 최근 N건만 읽으면 그 뒤의 미결이 사라진다(QA 12-01 §9 · approvals.js 주석)
         let pending = 0;
         let todayNew = 0;
         const todayStr = getTodayStr();
@@ -109,7 +109,7 @@ function initDashboardListeners() {
     }, err => console.error('현황판 민원 오류:', err)));
 
     // 2. 법정 점검
-    setSubscription('dashSafety', aptCol("legalCheckups").orderBy("date", "asc").limit(50).onSnapshot(snap => {
+    setSubscription('dashSafety', aptCol("legalCheckups").orderBy("date", "asc").onSnapshot(snap => {   // 상한 없음 — 최근 N건만 읽으면 그 뒤의 미결이 사라진다(QA 12-01 §9 · approvals.js 주석)
         const rows = [];
         const dashRows = [];
         const completedRows = [];
@@ -200,7 +200,7 @@ function initDashboardListeners() {
     }));
 
     // 3. 보수 이력
-    setSubscription('dashMaint', aptCol("maintHistory").orderBy("date", "desc").limit(50).onSnapshot(snap => {
+    setSubscription('dashMaint', aptCol("maintHistory").orderBy("date", "desc").onSnapshot(snap => {   // 상한 없음 — 최근 N건만 읽으면 그 뒤의 미결이 사라진다(QA 12-01 §9 · approvals.js 주석)
         let monthTotal = 0;
         let monthCount = 0;
         const thisMonth = getMonthStr();
@@ -211,7 +211,7 @@ function initDashboardListeners() {
             // 소장이 지운 자동 생성 항목(툼스톤)은 없는 것처럼 취급.
             // 이 구독이 state.maintHistoryData 의 유일한 공급원이라, 여기 한 곳만 거르면
             // 목록·이번달 합계·업체 자동완성·업체별 이력·업체 요약이 한꺼번에 걸러진다.
-            // ponytail: limit(50) 슬롯은 툼스톤도 차지한다. 삭제가 수십 건 쌓이면 limit 을 올릴 것.
+            // ponytail: 보수 이력 전량을 구독한다(툼스톤 포함) — 현장당 수백 건까지는 무리 없다. 천 건대면 이번 달 범위 쿼리 + 목록 페이지로 나눌 것.
             if (!isVisibleMaint(d)) return;
             state.maintHistoryData.push({ id: doc.id, ...d });
             if (d.date && d.date.startsWith(thisMonth)) {

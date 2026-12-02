@@ -1807,7 +1807,7 @@ export function initTodayListeners() {
     clearTimeout(feedSlowTimer);
     feedSlowTimer = setTimeout(renderTodayFeed, FEED_SLOW_MS);  // 문구만 바꾸러 한 번 더 그린다
 
-    setSubscription('todayComplaints', aptCol('complaints').limit(200).onSnapshot(snap => {
+    setSubscription('todayComplaints', aptCol('complaints').onSnapshot(snap => {   // 상한 없음 — 최근 N건만 읽으면 그 뒤의 미결이 사라진다(QA 12-01 §9 · approvals.js 주석)
         const items = [];
         snap.forEach(doc => {
             const c = doc.data();
@@ -1819,7 +1819,7 @@ export function initTodayListeners() {
         renderTodayFeed();
     }, err => feedFail('complaints', err)));
 
-    setSubscription('todaySafety', aptCol('legalCheckups').orderBy('date', 'asc').limit(50).onSnapshot(snap => {
+    setSubscription('todaySafety', aptCol('legalCheckups').orderBy('date', 'asc').onSnapshot(snap => {   // 상한 없음 — 최근 N건만 읽으면 그 뒤의 미결이 사라진다(QA 12-01 §9 · approvals.js 주석)
         const items = [];
         state.calendarSafety = [];
         snap.forEach(doc => {
