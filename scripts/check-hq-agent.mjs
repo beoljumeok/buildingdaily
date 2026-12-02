@@ -143,11 +143,16 @@ const TESTS = {
     async A3(app) {
         const { page } = app;
         await openHq(page, 'demo-hq'); await goAgent(page);
+        // QA 12-01 §5 — 위 '조회할 현장'으로 두 번째 현장을 고르면 그 현장으로 보고서를 만든다(전체 현장으로 돌아가 첫 현장으로 만들었다)
+        const pick = await page.evaluate(() => { const sel = document.querySelector('#hqView select[data-hq-field="site"]'); sel.value = 'apt-b'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+            return { menu: window.__hq.currentHqMenu(), shown: document.querySelector('#hqView select[data-hq-field="site"]').value, ask: document.querySelector('#hqView select[data-hq-field="agentSite"]').value }; });
         await page.evaluate(() => window.__hq.hqAgentRun());
         await until(page, () => !!document.querySelector('#hqView .hqa-table'));
         await page.waitForTimeout(300);
         const r = await page.evaluate(() => ({ xss: window.__xss, img: !!document.querySelector('#hqView .hqa-result img[src="x"]'), shown: (document.querySelector('#hqView .hqa-table') || {}).textContent || '' }));
-        return [['A3 ★원문 글자는 글자로 — 실행되지 않고 보인다', r.xss === undefined && !r.img && r.shown.includes('<img src=x'), r]];
+        const asked = await page.evaluate(() => window.__calls.filter((c) => c.fn === 'hqWeekly').map((c) => c.body.aptId));
+        return [['A3 ★원문 글자는 글자로 — 실행되지 않고 보인다', r.xss === undefined && !r.img && r.shown.includes('<img src=x'), r],
+            ['A3 위 조회할 현장으로 고른 현장으로 주간보고를 만든다(QA 12-01 §5)', pick.menu === 'agent' && pick.shown === 'apt-b' && pick.ask === 'apt-b' && asked.at(-1) === 'apt-b', { pick, asked }]];
     },
     async A4(app) {
         const { page } = app;

@@ -377,7 +377,7 @@ registerActions({
     openHqSite: (el) => hq.openHqSite(el),
     closeHqSite: () => hq.closeHqSite(),
     setHqTab: changeHqMenuAction,
-    onHqEnter: () => hq.onHqEnter(),
+    onHqEnter: (el) => hq.onHqEnter(el),   // el.dataset.reload — 새로고침은 보던 조건을 지킨다
     hqNavigate: changeHqMenuAction,
     hqControl: (el) => hq.hqControl(el),
     hqMore: () => hq.hqMore(),

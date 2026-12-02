@@ -239,7 +239,10 @@ export async function hqAgentSource(el) {
     showRecord(r, el, kind === 'logs' ? 'log' : 'complaint', aptId, siteName(aptId));
 }
 
-export async function onHqEnter() {
+export async function onHqEnter(el) {
+    // 새로고침(data-reload)은 자료만 다시 받는다 — 보던 메뉴·검색어·정렬·걸러보기·주간보고는 그대로(QA 12-01 §5:
+    //   민원 검색을 하다 새로고침하면 종합 현황으로 돌아가고 검색어가 지워졌다). 처음 들어올 때만 전부 비운다.
+    const keep = el?.dataset?.reload ? { view, query, sort, recordSort, layout, page, menuSort, siteFilter, sortDirection, agent } : null;
     const ticket = ++request;
     cache = new Map();
     agent = freshAgent();
@@ -247,6 +250,7 @@ export async function onHqEnter() {
     view = 'overview'; query = ''; status = 'all'; period = 'all'; sort = 'priority'; recordSort = 'newest'; layout = 'table'; page = 1;
     menuSort = { ...MENU_SORT }; siteFilter = 'all';
     sortDirection = { overview: 1, complaint: 1, log: 1, approval: 1 };
+    if (keep) ({ view, query, sort, recordSort, layout, page, menuSort, siteFilter, sortDirection, agent } = keep);
     renderHq();
     try {
         const data = state.hqDemo ? { org: DEMO_ORG, sites: demoSites(), today: demoToday() } : await fetchHqSites();
@@ -267,7 +271,8 @@ export async function openHqSite(el) {
     if (Object.hasOwn(KEYS, el.dataset.hqtab)) view = el.dataset.hqtab;
     if (view === 'overview') view = 'log';
     state.hqTab = view;
-    query = ''; status = 'all'; period = 'all'; page = 1;
+    // 새로고침(data-reload)은 같은 현장의 자료만 다시 받는다 — 상태·기간·검색어를 지우지 않는다(QA 12-01 §5)
+    if (!el.dataset.reload) { query = ''; status = 'all'; period = 'all'; page = 1; }
     if (el.dataset.status === 'pending') status = 'pending';
     if (['1', 'stale'].includes(el.dataset.period)) period = el.dataset.period;
     state.hqCurrent = { aptId: site.aptId, loading: true }; renderHq();
@@ -549,7 +554,7 @@ export function renderHq() {
         <div class="hqm-page-ident"><button type="button" class="hqm-icon-btn hqm-menu" title="메뉴 열기" aria-label="메뉴 열기" data-action="hqControl" data-field="menu">${icon('menu')}</button>
         <div><h1 id="hqmPageTitle" tabindex="-1">${scoped ? currentSite()?.name || '' : labelOf(view)}</h1>
         ${wfOn(view) ? '' : html`<p>${scoped ? currentSite()?.type || '현장 기록' : shortDate(state.hqToday)} · ${scoped ? labelOf(view) : view === 'agent' ? '일지·민원 원문으로 만드는 주간 취합' : '현장별 최근 집계'}</p>`}</div></div>
-        ${wfOn(view) ? '' : html`<div class="hqm-scope"><select data-hq-field="site" aria-label="조회할 현장"><option value="">전체 현장</option>${state.hqSites.map(s => html`<option value="${s.aptId}" ${html.raw(scoped && c.aptId === s.aptId ? 'selected' : '')}>${s.name}</option>`)}</select>
+        ${wfOn(view) ? '' : html`<div class="hqm-scope"><select data-hq-field="site" aria-label="조회할 현장"><option value="">전체 현장</option>${state.hqSites.map(s => html`<option value="${s.aptId}" ${html.raw((scoped && c.aptId === s.aptId) || (!scoped && view === 'agent' && agent.aptId === s.aptId) ? 'selected' : '')}>${s.name}</option>`)}</select>
         <label class="hqm-search">${icon('search')}<input id="hqmSearch" data-hq-field="query" value="${query}" placeholder="${scoped ? '불러온 기록 검색' : '현장 검색'}" aria-label="${scoped ? '불러온 기록 검색' : '현장 검색'}" type="search"></label></div>`}
         <div class="hqm-tools">${scoped ? html`<button type="button" class="hqm-quiet" data-action="closeHqSite">${icon('left')}현장 목록</button>` : ''}<button type="button" class="hqm-icon-btn" title="새로고침" aria-label="새로고침" data-action="${scoped ? 'openHqSite' : wfOn(view) ? 'workflowAction' : 'onHqEnter'}" data-op="${view}" data-apt-id="${c?.aptId || ''}" data-reload="1" ${html.raw(state.hqBusy || c?.loading ? 'disabled' : '')}>${icon('refresh')}</button></div></header>
         ${state.hqBusy ? empty('현장 목록을 불러오는 중입니다.') : state.hqError ? html`${empty(state.hqError)}<button type="button" class="hqm-quiet" data-action="onHqEnter">다시 불러오기</button>` : scoped ? records() : view === 'agent' ? agentView() : wfOn(view) ? html`<div class="hqm-wf-slot"></div>` : view === 'overview' ? overview() : menuTable()}
@@ -562,6 +567,8 @@ export function renderHq() {
         root.addEventListener('compositionend', e => { if (e.target.dataset.hqField === 'query') updateSearch(e); });
         root.addEventListener('change', e => {
             const field = e.target.dataset.hqField;
+            // 주간보고 화면에선 위 '조회할 현장'이 보고서의 현장을 고른다(QA 12-01 §5 — 전체 현장으로 돌아가고 첫 현장으로 만들었다)
+            if (field === 'site' && view === 'agent') { agent.aptId = e.target.value; renderHq(); return; }
             if (field === 'site') { if (e.target.value) openHqSite({ dataset: { aptId: e.target.value } }); else closeHqSite(); return; }
             if (field === 'agentSite') { agent.aptId = e.target.value; return; }
             if (field === 'agentWeek') { agent.start = e.target.value; return; }
