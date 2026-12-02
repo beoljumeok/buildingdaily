@@ -291,7 +291,8 @@ async function saveComplaint() {
     const content = document.getElementById('complaintContent').value.trim();
     const status = document.getElementById('complaintStatus').value || '처리중';
     const memo = document.getElementById('complaintMemo').value;
-    const subjectType = (document.getElementById('complaintSubjectType') || {}).value || 'tenant';
+    const subjectEl = document.getElementById('complaintSubjectType');
+    const subjectType = subjectEl ? subjectEl.value : 'tenant';   // '' = 주체를 안 적은 옛 민원 그대로(setComplaintSubject)
     const subjectMain = (document.getElementById('complaintSubjectMain') || {}).value || '';
     const subjectSub  = (document.getElementById('complaintSubjectSub') || {}).value || '';
 
@@ -364,7 +365,7 @@ function editComplaint(id) {
     if (mainEl) mainEl.value = c.subjectMain || '';
     if (subEl) subEl.value = c.subjectSub || '';
     if (typeof window.setComplaintSubject === 'function') {
-        window.setComplaintSubject(c.subjectType || 'tenant');
+        window.setComplaintSubject(c.subjectType || '');   // 비어 있던 주체를 고칠 때 임차인으로 채우지 않는다
     }
     state.currentComplaintPhotos = [...(c.photos || [])];
     renderPhotos('complaint');

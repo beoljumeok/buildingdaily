@@ -83,10 +83,19 @@ async function main() {
             await page.locator('#modalCancel').click();
             assert.ok(msg.includes('복도등 교체 기안'), `확인창: "${msg}"`);
         });
+        await check('키보드 — 문서 줄에 Tab 으로 가고 Enter 로 연다(QA 12-01 §4)', async () => {
+            await page.evaluate(() => { document.getElementById('approvalViewArea').style.display = 'none'; });
+            await page.locator('#tab6 [data-action="setApprovalTab"][data-tab="pending"]').focus();
+            const row = page.locator('#tab6 [data-action="viewApproval"][data-id="appr-a"]');
+            await row.focus();
+            assert.equal(await row.evaluate((el) => el === document.activeElement), true, '문서 줄에 초점이 가지 않는다');
+            await page.keyboard.press('Enter');
+            assert.ok(await viewOpen(), 'Enter 로 문서가 열리지 않는다');
+        });
         assert.deepEqual(app.errs, [], '페이지 오류');
         await app.close();
     } finally { await browser.close(); }
-    console.log(fails ? `★${fails}건 실패` : '전부 통과 (6항목)');
+    console.log(fails ? `★${fails}건 실패` : '전부 통과 (7항목)');
     process.exitCode = fails ? 1 : 0;
 }
 main().catch((e) => { console.error(e); process.exitCode = 1; });

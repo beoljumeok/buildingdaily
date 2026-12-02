@@ -89,7 +89,7 @@ const kindChip = (kind) => kind === 'demo'
 // 현장 행 (배지 제거 — 이름 옆 배지가 정렬상 떠 보여서 뺌. 데모 여부는 sub 텍스트로 전달)
 function siteRow(s) {
   const pinned = st.pins.has(s.id);
-  return html`<div class="bld-row compact" data-action="loginPickSite" data-site-id="${s.id}">
+  return html`<div class="bld-row compact" role="button" tabindex="0" data-action="loginPickSite" data-site-id="${s.id}">
     <div class="bld-thumb${s.kind === 'demo' ? ' demo' : ''}"></div>
     <div class="bld-main">
       <div class="bld-name"><b>${s.name}</b></div>
@@ -129,7 +129,7 @@ function siteListInner() {
 function userCards(users) {
   const cols = Math.min(users.length, 3);
   return html`<div class="login-profile-grid" style="grid-template-columns:repeat(${cols},1fr);">
-    ${users.map((u, i) => html`<div class="lp-card${st.uidx === i ? ' selected' : ''}" data-action="loginPickUser" data-idx="${i}" data-email="${u.email}">
+    ${users.map((u, i) => html`<div class="lp-card${st.uidx === i ? ' selected' : ''}" role="button" tabindex="0" data-action="loginPickUser" data-idx="${i}" data-email="${u.email}">
       <div class="lp-check">${html.raw(SVG.check)}</div>
       <div class="lp-avatar ${u.av}">${u.avt}</div>
       <span class="lp-card-role">${u.role}</span>
@@ -170,7 +170,7 @@ function demoRows() {
   const shown = new Set(SITES.map(s => s.id));
   const list = DEMOS.filter(d => !shown.has(d.id));
   if (!list.length) return '';
-  return html`${list.map(d => html`<div class="bld-row" style="margin-top:12px;flex-shrink:0;" data-action="loginPickDemo" data-demo-id="${d.id}">
+  return html`${list.map(d => html`<div class="bld-row" role="button" tabindex="0" style="margin-top:12px;flex-shrink:0;" data-action="loginPickDemo" data-demo-id="${d.id}">
       <div class="bld-thumb${d.control ? ' plain' : ' demo'}" ${d.control ? 'style="background:#000;color:#93B4FF;border:none;"' : ''}>${d.control ? html.raw(SVG.grid) : ''}</div>
       <div class="bld-main">
         <div class="bld-name"><b>${d.name}</b></div>
@@ -197,7 +197,7 @@ export function renderLogin() {
       <div class="user-pick-head">
         <span class="who">${s.name}</span>
         ${isHq ? html`<span class="bld-badge"><span class="dot"></span>HQ</span>` : kindChip(s.kind)}
-        <span class="back" data-action="loginBackSites">${isHq ? '뒤로' : '현장 변경'}</span>
+        <span class="back" role="button" tabindex="0" data-action="loginBackSites">${isHq ? '뒤로' : '현장 변경'}</span>
       </div>
       ${isHq ? html`<div class="demo-enter-note is-hq">${html.raw(SVG.grid)} 위탁 본사 관리자 계정으로 로그인하면 담당 현장 전체가 보입니다</div>` : ''}
       <div class="login-field-label" style="margin-top:2px;">${isHq ? '관리자' : '사용자 선택'}</div>
@@ -226,7 +226,7 @@ export function renderLogin() {
       <input class="lp-pw-input" id="loginCode" type="text" inputmode="numeric" pattern="[0-9]*"
              placeholder="예) 471829"
              style="-webkit-text-security:none; text-security:none; letter-spacing:.22em; font-weight:800; font-size:18px;"
-             maxlength="6" autocomplete="one-time-code" autocorrect="off" spellcheck="false">
+             maxlength="9" autocomplete="one-time-code" autocorrect="off" spellcheck="false">
     </div>
     <button class="lp-btn" type="button" data-action="loginResolveCode">현장 불러오기</button>
     <p id="loginCodeErr" class="form-err" style="display:none; margin:8px 0 0;"></p>
@@ -336,6 +336,20 @@ export function loginResolveCode() {
   return resolveCode(input ? input.value : '', document.getElementById('loginCodeErr'));
 }
 
+// 데모 목록처럼 늦게 오는 응답으로 화면을 다시 그릴 때, 치던 코드·비밀번호·검색어와 커서를 지키지 않으면
+// 입력이 통째로 지워진다(QA 12-01 §7). ★maxlength 9 — '471-829'·'471 829' 처럼 받아 적은 꼴이 잘리지 않게(숫자만 쓴다, resolveCode)
+function renderKeepingInput() {
+  const keep = ['loginCode', 'loginPass', 'loginSearch'].map(id => document.getElementById(id)).filter(Boolean)
+    .map(el => ({ id: el.id, value: el.value, focus: document.activeElement === el, at: el.selectionStart }));
+  renderLogin();
+  for (const k of keep) {
+    const el = document.getElementById(k.id);
+    if (!el) continue;
+    el.value = k.value;
+    if (k.focus) { el.focus(); try { el.setSelectionRange(k.at, k.at); } catch { /* 비밀번호 칸 등 */ } }
+  }
+}
+
 // ── 초기화: 검색 input(타이핑)·Enter는 위임 리스너로 (click 위임과 별도) ──
 export function initLoginMulti() {
   const panel = document.getElementById('loginPanel');
@@ -349,7 +363,7 @@ export function initLoginMulti() {
   // 데모 목록은 코드 없이 받아 온다 — 실패해도 로그인 화면은 그대로 뜬다(치명적이지 않다)
   fetchWithTimeout(DEMO_FN, {}, DEMO_TIMEOUT_MS)
     .then(r => r.json())
-    .then(d => { if (Array.isArray(d.demos) && d.demos.length) { DEMOS = d.demos; renderLogin(); } })
+    .then(d => { if (Array.isArray(d.demos) && d.demos.length) { DEMOS = d.demos; renderKeepingInput(); } })
     .catch(e => console.warn('데모 목록 로드 실패:', e));
 
   const qsCode = new URLSearchParams(location.search).get('c');
@@ -366,6 +380,12 @@ export function initLoginMulti() {
     }
   });
   panel.addEventListener('keydown', (e) => {
+    // 현장 코드 칸도 Enter 로 불러온다(QA 12-01 §7 — 6자리를 다 치고 Enter 를 눌러도 아무 일이 없었다)
+    if (e.key === 'Enter' && !e.isComposing && e.target && e.target.id === 'loginCode') {
+      e.preventDefault();
+      panel.querySelector('[data-action="loginResolveCode"]')?.click();
+      return;
+    }
     if (e.key === 'Enter' && e.target && e.target.id === 'loginPass') {
       e.preventDefault();
       const btn = panel.querySelector('[data-action="doLogin"]');

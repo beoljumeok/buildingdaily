@@ -127,7 +127,7 @@ function loadApprovals() {
             if (data.status === '임시저장') {
                 if (state.currentUserRole === 'manager') {
                     draftCards.push(html`
-                        <div class="appr-row" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}">
+                        <div class="appr-row" role="button" tabindex="0" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}">
                             <div style="min-width:0;">
                                 <div class="appr-ttl">${data.title}</div>
                                 <div class="appr-meta">${kindLabel} · ${dateKo(data.date)}</div>
@@ -139,7 +139,7 @@ function loadApprovals() {
                 const { statusText, myTurn, done } = approvalStatus(data, state.currentUserRole);
 
                 const card = html`
-                    <div class="appr-row" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}">
+                    <div class="appr-row" role="button" tabindex="0" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}">
                         <div style="min-width:0;">
                             <div class="appr-ttl">${data.title}</div>
                             <div class="appr-meta">${kindLabel} · ${dateKo(data.date)}${data.editedAfterApproval ? ' · 승인 후 수정됨' : ''}</div>

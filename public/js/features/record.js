@@ -119,7 +119,8 @@ function initHyphenOverlay() {
 
 // ── 민원 주체 토글 ─────────────────────────────────
 function setComplaintSubject(subj) {
-    if (!SUBJ_LABELS[subj]) subj = 'tenant';
+    // '' = 접수 주체를 안 적은 옛 민원. 고칠 때 임차인으로 바꿔 저장하지 않게 그대로 둔다(QA 12-01 §3). 새 민원은 부르는 쪽이 'tenant'
+    if (subj !== '' && !SUBJ_LABELS[subj]) subj = 'tenant';
     state.complaintSubjectType = subj;
     const typeInput = document.getElementById('complaintSubjectType');
     if (typeInput) typeInput.value = subj;

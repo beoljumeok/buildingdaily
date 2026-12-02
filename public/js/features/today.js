@@ -1564,7 +1564,10 @@ export function switchSavedKind(el) {
                 // addComplaint가 앵커를 새로 만들지만 말풍선은 기존 키(a.k)를 들고 있다.
                 // 새 앵커는 id만 취하고 스택에서 뺀다 — 안 빼면 같은 줄이 후보 목록에 두 번 뜬다.
                 // ★inputId 를 같이 넘긴다 — 같은 입력에서 나왔다는 사슬(P0-4)이 구분을 바꿔도 안 끕긴다
-                const na = await addComplaint({ date, summary: a.line, location: '', category: a.category, inputId: a.inputId || null });
+                // 위치 — 일지 줄에는 따로 안 남아 있어 줄에서 호수를 집는다. 빈칸이면 민원 카드에 호수가 안 떴다(QA 12-01 §3)
+                // ponytail: 'N호'만 집는다(승강기 '1호기'·지하철 'N호선' 제외). 층·상호 등은 비운다 — 원문에 있으니 내용엔 남는다
+                const room = (String(a.line).match(/\d{1,4}\s*호(?![기선])/) || [''])[0].replace(/\s+/g, '');
+                const na = await addComplaint({ date, summary: a.line, location: a.location || room, category: a.category, inputId: a.inputId || null });
                 state.todayRecent = state.todayRecent.filter(x => x !== na);
                 newId = na.id;
             } else {
