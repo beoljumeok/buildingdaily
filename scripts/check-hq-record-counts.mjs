@@ -181,6 +181,10 @@ try {
     }
     paths.length = 0;
     await page.getByRole('button', { name: '새로고침', exact: true }).click();
+    // 12-02(QA 12-01 §5): 새로고침은 보던 메뉴를 지킨다 — 예전엔 종합 현황으로 돌아갔다. 결재 현황에 머문 뒤 종합 현황으로 직접 간다
+    await page.locator('#hqView nav [data-hqtab="approval"][aria-current="page"]').waitFor();
+    check('새로고침 후에도 보던 메뉴(결재 현황) 유지', await page.locator('#hqView nav [aria-current="page"]').getAttribute('data-hqtab'), 'approval');
+    await nav('overview');
     await page.locator('#hqView .hqm-comparison .hqm-site-table tbody tr').waitFor();
     check('소장 재접속 없이 본사 새로고침 후 대기 0건', (await cell('대기 결재').innerText()).trim(), '0건');
     await nav('approval');
