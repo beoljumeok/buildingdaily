@@ -385,6 +385,19 @@ function handleMaintFiles(input) {
     input.value = '';
 }
 
+// 보수 첨부 이름 — 저장 경로 끝 칸에서 꺼낸다(QA 12-01 §3: 다시 열면 견적서·검수서가 둘 다 저장 경로 앞부분으로 보였다).
+//   다운로드 주소는 경로를 %2F 로 한 칸에 담으므로 풀고 나서 마지막 '/' 뒤를 본다.
+//   새 파일 = '시각_순번_원래이름'(photos.js uploadFilesToStorage). 옛 파일은 원래 이름이 없어 '첨부 N.확장자'.
+function maintFileName(url, idx) {
+    let seg = String(url).split('?')[0].split('/').pop();
+    try { seg = decodeURIComponent(seg); } catch (e) { /* 그대로 */ }
+    const base = seg.split('/').pop();
+    const named = base.match(/^\d+_\d+_(.+)$/);
+    if (named) return named[1];
+    const ext = (base.match(/\.([A-Za-z0-9]{1,5})$/) || [])[1];
+    return `첨부 ${idx + 1}${ext ? '.' + ext : ''}`;
+}
+
 function renderMaintFileList() {
     const container = document.getElementById('maintFileList');
     const countEl = document.getElementById('maintFileCount');
@@ -396,14 +409,7 @@ function renderMaintFileList() {
     }
     if (countEl) countEl.textContent = state.currentMaintFiles.length + '개 파일';
     const chips = state.currentMaintFiles.map((file, idx) => {
-        const isUrl = typeof file === 'string';
-        let name;
-        if (isUrl) {
-            const raw = file.split('/').pop().split('?')[0];
-            try { name = decodeURIComponent(raw); } catch(e) { name = raw; }
-        } else {
-            name = file.name;
-        }
+        const name = typeof file === 'string' ? maintFileName(file, idx) : file.name;
         const displayName = name.length > 22 ? name.substring(0, 19) + '...' : name;
         return html`<div class="maint-file-chip">
             <span>${displayName}</span>
@@ -839,10 +845,8 @@ function renderMaintHistoryList() {
         const dateLabel = item.date ? dateKo(item.date) : '-';
         const category = reasonTags.length ? reasonTags[0] : '기타';
 
-        const fileLinks = files.map((url) => {
-            const raw = url.split('/').pop().split('?')[0];
-            let name = raw;
-            try { name = decodeURIComponent(raw); } catch (e) {}
+        const fileLinks = files.map((url, idx) => {
+            const name = maintFileName(url, idx);
             const displayName = name.length > 18 ? name.substring(0, 15) + '...' : name;
             return html`<a href="${url}" target="_blank" style="padding:6px 10px; border-radius: var(--ds-radius-input); background:var(--ds-bg); color:var(--ds-accent); font-size:12px; font-weight:500;">${displayName}</a>`;
         });

@@ -548,8 +548,10 @@ async function uploadFilesToStorage(filesArray, folder) {
     for (let i = 0; i < filesArray.length; i++) {
         const file = filesArray[i];
         if (typeof file === 'string') { urls.push(file); continue; }
-        const ext = file.name.split('.').pop();
-        const fileName = folder + '/' + timestamp + '_' + i + '.' + ext;
+        // 원래 이름을 경로 끝에 남긴다 — 다시 열었을 때 견적서·검수서를 가르는 유일한 근거다(dashboard.js maintFileName · QA 12-01 §3).
+        //   경로를 깨는 글자(/ \ # ? % 제어문자)만 바꾸고, 너무 길면 뒤(확장자 쪽)를 남긴다.
+        const safe = String(file.name || 'file').replace(/[/\\#?%\x00-\x1f]/g, '_').slice(-80);
+        const fileName = folder + '/' + timestamp + '_' + i + '_' + safe;
         const ref = aptStorageRef(fileName);
         await ref.put(file);
         urls.push(await ref.getDownloadURL());
