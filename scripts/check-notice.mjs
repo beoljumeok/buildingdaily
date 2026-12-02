@@ -192,6 +192,14 @@ const TESTS = {
         const btns = { print: await visible(page, '#noticePrintBtn'), submit: await visible(page, '#noticeSubmitBtn') };
         await page.evaluate(async () => { (await import('/js/features/notice.js')).submitNotice(); await window.__confirm(); });
         await until(page, () => window.__rows('approvals').length > 0);
+        // QA 12-01 §3 — 성공 안내를 닫고 그대로 다시 올리면 '하나 더 올라간다'고 알린다(취소)
+        const again = await page.evaluate(async () => {
+            document.getElementById('modalConfirm').click();   // 성공 안내 닫기
+            (await import('/js/features/notice.js')).submitNotice(); await new Promise((r) => setTimeout(r, 150));
+            const msg = document.getElementById('uiModalMsg')?.textContent || '', ok = document.getElementById('modalConfirm')?.textContent || '';
+            document.getElementById('modalCancel').click();
+            return { msg, ok, n: window.__rows('approvals').length };
+        });
         const ap = await page.evaluate(() => { const r = window.__rows('approvals')[0]; return r ? { type: r.type, title: r.title, raw: r.rawData && r.rawData.type, signer: r.rawData && r.rawData.signer, html: r.html || '', status: r.status } : null; });
         // 결재함은 저장 html 을 살균기(approvals.js — 손대지 않는 곳)에 거쳐 보여 주고 인쇄한다 — 거친 뒤에도 줄이 살아야 한다
         const san = await page.evaluate(async (h) => {
@@ -202,6 +210,7 @@ const TESTS = {
         }, ap ? ap.html : '');
         return [
             ['N7 회장 명의면 인쇄 단추와 (고를 수 있는) 결재 올리기 단추가 같이 보인다', btns.print && btns.submit, btns],
+            ['N7 같은 공고를 다시 올리면 하나 더 올라간다고 알린다(QA 12-01 §3)', /방금 결재에 올린/.test(again.msg) && again.ok === '하나 더 올리기' && again.n === 1, again],
             ["N7 결재함에 type 'notice' · '[공고] 단수 안내' · 대기", !!ap && ap.type === 'notice' && ap.title === '[공고] 단수 안내' && ap.raw === 'notice' && ap.signer === '관리단 회장' && ap.status === '대기', ap && { ...ap, html: ap.html.length }],
             ['N7 ★결재함 살균기를 거쳐도 당부 3줄이 따로 남고 서식(<style>)도 남는다', san.asks === 3 && san.style, san],
             ['N7 저장된 html 은 자체 완결(<style> 포함) · 스크립트 없음', !!ap && /<style>/.test(ap.html) && !/<script/i.test(ap.html) && /bdn/.test(ap.html), ap && ap.html.slice(0, 60)],

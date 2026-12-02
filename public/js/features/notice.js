@@ -413,7 +413,11 @@ export function submitNotice() {
     const f = readNotice();
     const err = validate(f);
     if (err) return uiAlert(err);
-    confirmDeadline(f, () => uiConfirm({ ok: '결재 올리기', msg: '결재를 올릴까요?' }, async () => {
+    // 방금 결재에 올린 공고와 같으면 알린다 — 성공 안내를 닫고 다시 누르면 결재함·지난 공고에 두 건이 됐다(QA 12-01 §3)
+    const again = state.notice.submittedKey === savedKey(f);
+    confirmDeadline(f, () => uiConfirm(again
+        ? { ok: '하나 더 올리기', msg: '방금 결재에 올린 공고와 내용이 같아요.<br><span class="modal-note">계속하면 같은 공고가 결재함에 하나 더 올라가요.</span>' }
+        : { ok: '결재 올리기', msg: '결재를 올릴까요?' }, async () => {
         showLoading('결재 올리는 중...');
         try {
             renderNoticePreview();
@@ -430,6 +434,7 @@ export function submitNotice() {
                 timestamp: firebase.firestore.FieldValue.serverTimestamp(),
             }));
             await finishDraftReplace('notice');   // 반려된 공고를 고쳐 다시 올렸으면 그 원본은 이제 지운다(U04)
+            state.notice.submittedKey = savedKey(f);
             saveNotice(f, { approvalId: ref.id }).catch((e) => console.error('공고문 저장 실패(결재는 올라감):', e));
             uiAlert('결재권자에게 올렸습니다. 승인되면 결재함에서 인쇄하세요.');
         } catch (e) {

@@ -496,11 +496,16 @@ function submitMeeting(action) {
     // (7월 회의록을 8월에 저장해도 7월로 집계. 기존 문서는 소급되지 않음)
     const date = document.getElementById('meetDate').value || getTodayStr();
     // 고치는 중이면 무엇을 바꾸는지 밝힌다(10-19 — '공유하시겠습니까?'만 보고 저장해 옛 회의록이 덮였다)
+    // 방금 저장한 것과 글자까지 같은 새 회의록이면 한 번 더 묻는다 — 공유 뒤 폼이 남아 있어 다시 누르면
+    //   같은 제목·날짜 공유본이 두 건 생겼다(QA 12-01 §3). 막지는 않는다(일부러 하나 더 만들 수도 있다).
+    const fp = JSON.stringify([title, date, action, readMeetingForm()]);
+    const again = !state.editingMeetId && state.lastMeetSavedFp === fp;
     const msg = state.editingMeetId
         ? html`${editingMeetName()}을 지금 내용으로 바꿀까요?<br><span class="modal-note">${action === '임시저장' ? '임시 저장만 하고 공유는 안 해요.' : '바꾼 내용이 관리단과 공유돼요.'}</span>`
+        : again ? html`방금 ${action === '임시저장' ? '임시 저장한' : '공유한'} 회의록과 내용이 같아요.<br><span class="modal-note">계속하면 같은 회의록이 하나 더 생겨요.</span>`
         : action === '임시저장' ? '회의록을 임시 저장할까요?' : '회의록을 관리단과 공유할까요?';
 
-    uiConfirm({ msg, ok: state.editingMeetId ? '바꾸기' : action === '임시저장' ? '임시 저장' : '공유' }, async () => {
+    uiConfirm({ msg, ok: state.editingMeetId ? '바꾸기' : again ? '하나 더 만들기' : action === '임시저장' ? '임시 저장' : '공유' }, async () => {
         const attempted = autoSaveToLocalStorage('meet', true);
         showLoading('사진 업로드 중...');
         try {
@@ -525,10 +530,11 @@ function submitMeeting(action) {
                 });
                 state.editingMeetId = null;
             } else {
-                await aptCol("meetings").add({ 
+                await aptCol("meetings").add({
                     title: title, html: finalHtml, date: date, status: action, rawData: rawData,
-                    timestamp: firebase.firestore.FieldValue.serverTimestamp() 
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
                 });
+                state.lastMeetSavedFp = fp;   // 다음에 똑같이 누르면 위 확인창이 알린다
             }
             uiAlert(action === '임시저장' ? '임시저장 되었습니다.' : '회의록이 등록되어 관리단과 공유됩니다.');
             state.currentMeetPhotos = [];

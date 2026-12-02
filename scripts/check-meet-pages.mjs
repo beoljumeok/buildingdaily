@@ -215,12 +215,18 @@ async function run(browser, mut) {
         meet.setMeetPhotoPerPage('2'); state.currentMeetPhotos = []; state.editingMeetId = null;
         meet.submitMeeting('임시저장'); await window.__confirm(); await sleep(400);
         const savedPer = window.__rows('meetings').at(-1)?.rawData?.photoPerPage;
+        // QA 12-01 §3 — 같은 입력으로 다시 확정하면 '하나 더 생긴다'고 알린다(취소)
+        const nBefore = window.__rows('meetings').length;
+        meet.submitMeeting('임시저장'); await sleep(100);
+        const againMsg = document.getElementById('uiModalMsg')?.textContent || '', againOk = document.getElementById('modalConfirm')?.textContent || '';
+        document.getElementById('modalCancel').click(); await sleep(100);
+        const again = { msg: againMsg, ok: againOk, added: window.__rows('meetings').length - nBefore };
         meet.setMeetPhotoPerPage('auto');
         state.meetingsData = [{ id: 'm8', status: '임시저장', rawData: { meetType: 'regular', photoPerPage: '4', meetPhotos: [] } }];
         meet.editMeeting('m8'); await window.__confirm(); await sleep(300);
         const restoredPer = document.querySelector('[data-action="setMeetPhotoPerPage"][aria-pressed="true"]')?.dataset.n;
         state.editingMeetId = null;
-        return { preview, view, sample, other, longDoc, fit4, over5, old4, photos, fit9, big16, old9, perPages, savedPer, restoredPer };
+        return { preview, view, sample, other, longDoc, fit4, over5, old4, photos, fit9, big16, old9, perPages, savedPer, restoredPer, again };
     });
     const pdfPages = async (doc) => {
         const p = await browser.newPage();
@@ -243,6 +249,7 @@ async function run(browser, mut) {
         ['⑦옛 저장본도 조회 때 한 장(보고 9줄)', R.old9.pages === 1 && !!R.old9.zoom, R.old9],
         ['⑧사진 배치 고르기(4장: 1장씩=4쪽 · 2장씩=2쪽 · 4장씩=1쪽 · 자동=1쪽)', R.perPages['1'] === 4 && R.perPages['2'] === 2 && R.perPages['4'] === 1 && R.perPages.auto === 1, R.perPages],
         ['⑧고른 배치가 저장되고 문서 수정에서 되살아남', R.savedPer === '2' && R.restoredPer === '4', { savedPer: R.savedPer, restoredPer: R.restoredPer }],
+        ['⑨같은 입력으로 다시 확정하면 하나 더 생긴다고 알린다(QA 12-01 §3)', /방금 임시 저장한/.test(R.again.msg) && R.again.ok === '하나 더 만들기' && R.again.added === 0, R.again],
         ['⑥사진 8장까지 한 쪽(가로·세로)', R.photos.land1 === 1 && R.photos.port2 === 1 && R.photos.port8 === 1 && R.photos.land8 === 1, R.photos],
         ['⑥사진 9장은 두 쪽', R.photos.port9 === 2, R.photos],
         ['③한빛 참석자 호수 고정', R.sample.chair && R.sample.vice, R.sample],
