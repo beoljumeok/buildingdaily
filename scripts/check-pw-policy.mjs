@@ -31,8 +31,8 @@ assert.ok(/pw\.length < MIN_PW_LEN/.test(sp), 'set-password.mjs 가 MIN_PW_LEN �
 const vi = auth.indexOf('function validatePwChange(');
 assert.ok(vi >= 0, 'validatePwChange 를 못 찾았다 — 검사가 낡았다');
 const ve = auth.indexOf('\n}', vi);
-const validate = new Function('cur', 'np', 'np2', 'forced',
-    `${auth.slice(vi, ve + 2)}\nreturn validatePwChange(cur, np, np2, forced);`);
+const validate = new Function('cur', 'np', 'np2', 'forced', 'needCur',
+    `${auth.slice(vi, ve + 2)}\nreturn validatePwChange(cur, np, np2, forced, needCur);`);
 
 // 123456(6자) → 거부, 그리고 메시지가 길이 사유여야 한다
 let r = validate('', '123456', '123456', true);
@@ -47,6 +47,9 @@ assert.strictEqual(validate('', 'abcd1234', 'abcd1234', true), '',
 assert.ok(validate('', 'abcd1234', 'abcd9999', true), '확인 입력 불일치를 안 잡는다(회귀)');
 assert.ok(validate('abcd1234', 'abcd1234', 'abcd1234', false), '현재값과 같은 새 비번을 안 잡는다(회귀)');
 assert.ok(validate('', 'abcd1234', 'abcd1234', false), '일반 변경에서 현재 비번 누락을 안 잡는다(회귀)');
+// 강제 변경이라도 '지금 비밀번호' 칸이 붙었으면(세션이 오래됨) 비우면 막는다 — 두 경로가 같은 기준(QA 12-01 §7)
+assert.ok(validate('', 'abcd1234', 'abcd1234', true, true), '강제 변경의 지금 비밀번호 칸이 비어도 통과한다(빈 값으로 재인증 시도)');
+assert.strictEqual(validate('', 'abcd1234', 'abcd1234', true, false), '', '칸이 없는 강제 변경은 지금 비밀번호 없이 통과해야 한다');
 // 일반 변경(현재값 있음, 8자, 다른 값) → 통과
 assert.strictEqual(validate('old12345', 'abcd1234', 'abcd1234', false), '',
     '정상적인 일반 비밀번호 변경이 막힌다(회귀)');

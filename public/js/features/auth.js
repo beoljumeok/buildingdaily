@@ -221,8 +221,10 @@ function openForcedPwChange() {
 }
 
 // 입력 검증 — 통과하면 '', 아니면 사용자에게 보여줄 문구
-function validatePwChange(cur, np, np2, forced) {
-    if (!forced && !cur) return '지금 쓰는 비밀번호를 입력해 주세요.';
+// needCur — 강제 변경이라도 세션이 오래돼 '지금 비밀번호' 칸이 붙었으면(forcedNeedCur) 일반 변경처럼 필수다.
+//   예전엔 그 칸이 비어도 통과해 빈 비밀번호로 재인증을 시도하고 Firebase 오류로 끝났다(QA 12-01 §7 '두 경로 검사 불일치').
+function validatePwChange(cur, np, np2, forced, needCur = false) {
+    if ((!forced || needCur) && !cur) return '지금 쓰는 비밀번호를 입력해 주세요.';
     if (np.length < 8) return '새 비밀번호는 8자 이상으로 정해 주세요.';
     if (np !== np2) return '새 비밀번호가 서로 다릅니다. 다시 입력해 주세요.';
     if (cur && np === cur) return '지금 쓰는 비밀번호와 다르게 정해 주세요.';
@@ -253,7 +255,7 @@ async function doPwChange(forced) {
 
     if (!user) { closeModal(); uiAlert('로그인이 풀렸습니다. 다시 로그인한 뒤 변경해 주세요.'); return; }
 
-    const invalid = validatePwChange(cur, np, document.getElementById('pwNew2').value, forced);
+    const invalid = validatePwChange(cur, np, document.getElementById('pwNew2').value, forced, forcedNeedCur);
     if (invalid) { fail(invalid); return; }
 
     showLoading('비밀번호 변경 중...');
