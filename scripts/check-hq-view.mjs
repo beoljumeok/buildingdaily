@@ -17,7 +17,7 @@ let fetchSite = async () => demoSiteData('demo-0');
 const ctx = { state, classifySummary, isLogDay, approvalStatus, demoSites, demoSiteData, DEMO_ORG, demoToday: todayISO, console, numToKorean, formatNumber,
     document: { getElementById: id => id === 'hqView' ? root : drawer },
     fetchHqSites: async () => { throw new Error('test error'); }, fetchHqSiteData: (...args) => fetchSite(...args) };
-runInNewContext(read('../public/js/utils/dom.js').split('const TAB_LABELS')[0], ctx);
+runInNewContext(read('../public/js/utils/dom.js').split('const TAB_LABELS')[0].replace(/^import .*$/gm, ''), ctx);
 // 실제 공유 생성기를 실행한다. 프레임 내부 DOM·키보드·맞춤은 check-hq-demo-documents의 브라우저 검사가 맡는다.
 for (const [file, begin, end] of [['docs.js', 'export function buildOfficialDocHtml', 'async function uploadDocImages'], ['expenses.js', 'export function buildExpenseDocHtml', 'async function updateApprovedExp']]) {
     const s = read('../public/js/features/' + file);
@@ -107,6 +107,13 @@ assert.equal(state.hqCurrent.loadingMore, false, 'returning to a cached site mus
 resolveMore({ logs: [{ id: 'late', content: 'Late' }], paging: { logs: { hasMore: false } } });
 await more;
 assert.ok(!state.hqCurrent.logs.some(r => r.id === 'late'), 'abandoned extra-page response cannot mutate reopened site');
+// QA 12-01 §5 — 일지 '추가 기록'이 늦게 실패하는 사이 결재로 옮기면, 그 실패 안내가 결재 화면에 떴다
+nav('log'); state.hqCurrent.paging.logs = { hasMore: true, cursor: 'd' };
+let rejectMore; fetchSite = () => new Promise((_, reject) => { rejectMore = reject; });
+const failing = ctx.hqMore(); nav('approval');
+rejectMore(new Error('일지 추가 조회 실패')); await failing;
+assert.ok(!markup().includes('일지 추가 조회 실패'), 'log paging error leaked into the approval screen');
+nav('log'); assert.ok(markup().includes('일지 추가 조회 실패'), 'the log screen still tells the user its paging failed');
 ctx.closeHqSite(); assert.equal(state.hqCurrent, null);
 await ctx.onHqEnter(); assert.ok(markup().includes('test error')); assert.equal(state.hqBusy, false);
 assert.equal(state.hqSites.length, 0, 'new session clears previous tenant inventory even when loading fails');

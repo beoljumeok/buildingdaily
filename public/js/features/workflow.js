@@ -347,6 +347,9 @@ function renderStandard(m) {
 async function mutate(op, el = null) {
     if (busy) return; busy = true; error('');
     const user = auth.currentUser;
+    // ★보내는 사이 다른 메뉴로 갔으면 결과 화면으로 끌고 가지 않는다 — '회사 기준' 창에 방금 보낸 공지 본문이
+    //   덮였다(QA 12-01 §6). 저장은 그대로 끝나고, 화면만 사용자가 간 곳에 둔다.
+    const ticket = viewSeq;
     const btn = el || dialog.querySelector(`[data-op="${op}"]`); if (btn) btn.disabled = true;
     try {
         if (op === 'send') {
@@ -355,7 +358,7 @@ async function mutate(op, el = null) {
                 due: dialog.querySelector('input[name=wfKind]:checked')?.value === 'task' ? document.getElementById('wfDue')?.value || '' : '', aptIds:   // 기한은 업무지시만(공지면 칸이 숨는다)
                 [...dialog.querySelectorAll('[name=wfSite]:checked')].map(n => n.value), files: await fileData(document.getElementById('wfFiles')) };
             if (!payload.title.trim() || !payload.body.trim() || !payload.aptIds.length) throw new Error('제목·내용·보낼 현장 입력 필요');
-            const result = await request(payload); if (auth.currentUser === user && dialog.open) await detail(result.id);
+            const result = await request(payload); if (auth.currentUser === user && dialog.open && ticket === viewSeq) await detail(result.id);
         } else {
             const payload = { action: op, id: current.id, ...(op === 'check' ? { aptId: el?.dataset.aptId } : {}) };
             if (op === 'reply') {
@@ -367,7 +370,7 @@ async function mutate(op, el = null) {
                 if (!payload.text.trim() && payload.status !== 'comment') payload.text = payload.status === 'done' ? '처리 완료' : '진행 중';   // 고른 상태만 보내는 소장 — 정해진 말로
                 if (!payload.text.trim()) throw new Error('질문 내용 입력 필요');
             }
-            await request(payload); if (auth.currentUser === user && dialog.open) await detail(payload.id); inboxAt = 0; await loadHqInbox();
+            await request(payload); if (auth.currentUser === user && dialog.open && ticket === viewSeq) await detail(payload.id); inboxAt = 0; await loadHqInbox();
         }
     } catch (e) { error(e.message); } finally { busy = false; if (btn?.isConnected) btn.disabled = false; }
 }

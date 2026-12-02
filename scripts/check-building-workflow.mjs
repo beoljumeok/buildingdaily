@@ -238,7 +238,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) try {
     const uploads = [];
     const view = { state: {currentDocPhotos: []}, TextEncoder, console, document: { getElementById: () => null }, uiAlert() {},
         uploadPhotosToStorage: async (list, folder) => { uploads.push([folder, [...list]]); return list.map((_, i) => `https://storage.example/${folder}/${i}`); } };
-    runInNewContext(read('public/js/utils/dom.js').split('const TAB_LABELS')[0], view);
+    runInNewContext(read('public/js/utils/dom.js').split('const TAB_LABELS')[0].replace(/^import .*$/gm, ''), view);
     let editor = read('public/js/features/documentBlocks.js').replace(/^import .*;\r?$/gm, '').replace(/^export /gm, '');
     if (process.argv.includes('--mutate-xss')) editor = editor.replace('${cell.text}</td>', '${html.raw(cell.text)}</td>');
     runInNewContext(editor, view);

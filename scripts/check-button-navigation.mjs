@@ -19,7 +19,7 @@ const el=()=>({value:'',checked:false,hidden:true,open:false,innerHTML:'',textCo
 const elements=new Map(), get=id=>{if(id==='hyphenOverlay')return null;if(!elements.has(id))elements.set(id,el());return elements.get(id)};
 const state={hqSites:[],hqOrg:{name:'테스트'},hqToday:T,complaintsData:[],logsData:[]};
 const ctx={state,console,document:{getElementById:get,querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){}},window:{scrollTo(){},matchMedia:()=>({addEventListener(){}})},fetchHqSiteData:async()=>({logs:[],complaints:[],approvals:[]}),changeTab:id=>{ctx.tab=id},uiAlert:m=>{ctx.alert=m},escHtml:s=>s};
-runInNewContext(source('js/utils/dom.js').split('const TAB_LABELS')[0],ctx);
+runInNewContext(source('js/utils/dom.js').split('const TAB_LABELS')[0].replace(/^import .*$/gm, ''),ctx);
 runInNewContext(source('js/features/approvalStatus.js'),ctx);
 runInNewContext(source('js/features/hqJudge.js'),ctx);
 let hq=source('js/features/hq.js');

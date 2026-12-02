@@ -22,6 +22,9 @@ const TOKEN_TIMEOUT_MS = 10000;
 
 state.disputeMsgs = [];       // {role:'user'|'assistant', content, refs?, error?}
 state.disputeSending = false;
+// 상담 번호 — '새 상담'마다 올린다. 답을 기다리는 사이 새 상담을 열면, 늦게 온 이전 질문의 답이
+//   새 상담에 붙었다(QA 12-01 §7). 응답은 자기 상담 번호가 지금과 같을 때만 화면·대화에 넣는다.
+let chatSeq = 0;
 
 function renderRefs(refs) {
     if (!refs || !refs.length) return '';
@@ -128,6 +131,7 @@ export async function sendDisputeMsg() {
     say('답변을 찾고 있어요.');
 
     let replied = false;
+    const my = chatSeq;
     try {
         // 세션이 끊겼으면 currentUser 가 null 이다 — 그대로 두면 TypeError 가 화면까지 올라온다.
         // §4.11 무중단 원칙: 죽는 것보다 무슨 일인지 말해 주는 쪽.
@@ -141,16 +145,20 @@ export async function sendDisputeMsg() {
         }, CHAT_TIMEOUT_MS);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+        if (my !== chatSeq) return;   // 그사이 새 상담 — 이전 답은 버린다(finally 도 건너뛴다)
         state.disputeMsgs.push({ role: 'assistant', content: data.reply, refs: data.refs || [] });
         replied = true;
     } catch (e) {
+        if (my !== chatSeq) return;
         console.error('disputeChat 오류:', e);
         state.disputeMsgs.push({ role: 'assistant', error: true, content: '일시적인 오류로 답변을 받지 못했어요. 잠시 후 다시 시도해주세요.' });
     } finally {
-        state.disputeSending = false;
-        render();
-        if (replied) typeOutLast();
-        say(state.disputeMsgs[state.disputeMsgs.length - 1]?.content || '');
+        if (my === chatSeq) {   // 새 상담이 열렸으면 그쪽 화면·버튼을 건드리지 않는다
+            state.disputeSending = false;
+            render();
+            if (replied) typeOutLast();
+            say(state.disputeMsgs[state.disputeMsgs.length - 1]?.content || '');
+        }
     }
 }
 
@@ -170,8 +178,11 @@ export function askDisputeExample(el) {
 export function newDisputeChat() {
     if (!state.disputeMsgs.length) return;
     uiConfirm({ ok: '새 상담', msg: '새 상담을 시작할까요?<br><span class="modal-note">지금 대화는 지워져요.</span>' }, () => {
+        chatSeq++;                       // 기다리던 이전 답은 이제 이 상담에 붙지 않는다
         state.disputeMsgs = [];
+        state.disputeSending = false;    // 이전 질문을 기다리느라 잠긴 보내기 버튼을 푼다
         render();
+        say('');
     });
 }
 

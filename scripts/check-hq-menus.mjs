@@ -21,7 +21,7 @@ const state = {};
 const ctx = { state, classifySummary, isLogDay, approvalStatus, demoSites, demoSiteData, DEMO_ORG, demoToday: todayISO, console,
     document: { getElementById: (id) => (id === 'hqView' ? root : drawer) },
     fetchHqSites: async () => ({}), fetchHqSiteData: async () => ({ logs: [], complaints: [], approvals: [], paging: {} }), fetchHqFile: async () => { throw new Error('no'); } };
-runInNewContext(read('../public/js/utils/dom.js').split('const TAB_LABELS')[0], ctx);
+runInNewContext(read('../public/js/utils/dom.js').split('const TAB_LABELS')[0].replace(/^import .*$/gm, ''), ctx);
 let source = read('../public/js/features/hq.js').replace(/^import .*;\r?$/gm, '').replace(/^export /gm, '');
 if (process.argv.includes('--mutation-stale')) source = source.replace("    if (n === 0 && !fresh(s)) return { text: '확인 필요', rank: 1, n: 0 };", '');
 if (process.argv.includes('--mutation-menu')) source = source.replace("view === 'overview' ? overview() : menuTable()}", "view === 'overview' ? overview() : siteTable()}");

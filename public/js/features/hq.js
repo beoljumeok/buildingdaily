@@ -228,8 +228,10 @@ export async function hqAgentSource(el) {
         try {
             data = { ...(state.hqDemo ? demoSiteData(aptId) : await fetchHqSiteData(aptId)), aptId, loadingMore: false, moreError: '', loadedAt: new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) };
             cache.set(aptId, data);
-        } catch (e) { agent.note = e.message || '원문을 불러오지 못했습니다.'; renderHq(); return; }
+        } catch (e) { if (view === 'agent') { agent.note = e.message || '원문을 불러오지 못했습니다.'; renderHq(); } return; }
     }
+    // ★기다리는 사이 다른 메뉴로 갔으면 원문 창을 띄우지 않는다 — 결재 화면 위에 일지 팝업이 열렸다(QA 12-01 §5)
+    if (view !== 'agent') return;
     const r = (data[kind] || []).find(x => x.id === id);
     // ponytail: 목록 조회는 최근 일지 60건·민원 80건까지다. 그 밖이면 현장 기록 화면에서 '추가 기록 불러오기'로
     if (!r) { agent.note = '원문을 최근 불러온 범위에서 찾지 못했습니다. 현장 기록 화면에서 추가 기록을 불러와 주세요.'; renderHq(); return; }
@@ -300,7 +302,7 @@ export async function hqMore() {
     const c = state.hqCurrent, key = KEYS[view];
     if (!c || c.loadingMore || !c.paging?.[key]?.hasMore) return;
     const ticket = request;
-    c.loadingMore = true; c.moreError = ''; renderHq();
+    c.loadingMore = true; c.moreError = ''; c.moreKey = key; renderHq();   // moreKey — 응답·오류가 어느 목록 것인지(QA 12-01 §5: 일지 오류가 결재 화면에 떴다)
     try {
         const data = await fetchHqSiteData(c.aptId, { kind: key, cursor: c.paging[key].cursor });
         if (ticket !== request || c !== state.hqCurrent) return;
@@ -518,8 +520,8 @@ function records() {
         ${shown.length ? html`<div class="hqm-table-wrap"><table class="hqm-record-table"><caption>${currentSite()?.name} ${LABELS[view]} 목록</caption><thead><tr><th scope="col">날짜</th><th scope="col">내용</th><th scope="col">${view === 'log' ? '기록' : '상태'}</th></tr></thead><tbody>
             ${shown.map(r => html`<tr><td>${shortDate(r.date)}</td><td><button type="button" class="hqm-record-link" data-action="openHqRecord" data-id="${r.id}">${view === 'log' ? '업무일지' : r.title || r.content?.split('\n')[0] || '제목 미기재'}${icon('right')}</button>
             ${view === 'approval' ? html`<span class="hqm-preview">${approvalPreview(r)}</span>` : previewRest(r)}</td><td>${view === 'log' ? `${(r.content || '').split('\n').filter(s => s.trim()).length}줄` : recordStatus(r)}${r.photoCount ? html`<small>사진 ${r.photoCount}장</small>` : ''}${r.fileCount ? html`<small>첨부 ${r.fileCount}건</small>` : ''}</td></tr>`)}</tbody></table></div>` : empty('불러온 범위에서 조건에 맞는 기록이 없습니다.')}
-        ${pagination}${c.paging?.[key]?.hasMore ? html`<div class="hqm-more"><button type="button" class="hqm-quiet" data-action="hqMore" ${html.raw(c.loadingMore ? 'disabled' : '')}>${c.loadingMore ? '불러오는 중...' : '추가 기록 불러오기'}</button></div>` : ''}
-        ${c.moreError ? html`<p class="hqm-notice" role="alert">${c.moreError}</p>` : ''}`;
+        ${pagination}${c.paging?.[key]?.hasMore ? html`<div class="hqm-more"><button type="button" class="hqm-quiet" data-action="hqMore" ${html.raw(c.loadingMore ? 'disabled' : '')}>${c.loadingMore && c.moreKey === key ? '불러오는 중...' : '추가 기록 불러오기'}</button></div>` : ''}
+        ${c.moreError && c.moreKey === key ? html`<p class="hqm-notice" role="alert">${c.moreError}</p>` : ''}`;
 }
 export function renderHq() {
     const root = document.getElementById('hqView');
