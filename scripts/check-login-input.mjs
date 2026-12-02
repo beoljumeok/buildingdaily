@@ -85,8 +85,20 @@ async function main() {
             assert.ok(await page.locator('.lp-card').nth(1).evaluate((el) => el.classList.contains('selected')), 'Enter 로 카드가 골라지지 않는다');
         });
         await app.close();
+        app = await loginPage(browser, []);
+        ({ page } = app);
+        for (const w of [390, 320]) {
+            await check(`⑤ ${w}px 로그인 화면에 개인정보 처리방침 링크가 보인다(QA 12-01 §7)`, async () => {
+                await page.setViewportSize({ width: w, height: 760 });
+                const link = page.locator('#loginScreen a[href="/privacy.html"]');
+                assert.ok(await link.isVisible(), '링크가 숨어 있다');
+                const box = await link.boundingBox();
+                assert.ok(box && box.width > 0 && box.x >= 0 && box.x + box.width <= w, '링크가 화면 밖이다: ' + JSON.stringify(box));
+            });
+        }
+        await app.close();
     } finally { await browser.close(); }
-    console.log(fails ? `★${fails}건 실패` : '전부 통과 (4항목)');
+    console.log(fails ? `★${fails}건 실패` : '전부 통과 (6항목)');
     process.exitCode = fails ? 1 : 0;
 }
 main().catch((e) => { console.error(e); process.exitCode = 1; });

@@ -1368,7 +1368,10 @@ textarea { resize: vertical; line-height: 1.6; }
     .brand-panel { width: 100%; flex-shrink: 1; padding: 26px 22px 20px; }
     .brand-logo { margin-bottom: 16px; }
     .brand-headline { font-size: 20px; margin-bottom: 8px; }
-    .brand-desc, .brand-badges, .brand-bottom { display: none; } /* 마케팅 문구는 폰에서 숨김 */
+    .brand-desc, .brand-badges, .brand-copy, .brand-ver { display: none; } /* 마케팅 문구는 폰에서 숨김 */
+    /* 개인정보 처리방침 링크는 폰에서도 남긴다(법 제30조 공개 의무 · QA 12-01 §7 — 줄째 숨겨 390·320px 에서 링크가 없었다) */
+    .brand-bottom { justify-content: flex-start; margin-top: 12px; }
+    .brand-legal { margin-left: 0; display: inline-block; padding: 10px 0; }   /* 손가락 닿는 높이 */
     .login-panel { padding: 24px 20px 30px; }
 }
 
