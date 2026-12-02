@@ -360,7 +360,9 @@ function filteredRecords() {
         const periodMatch = period === 'all' || (age !== null && (period === 'stale' ? age >= STALE_COMPLAINT_DAYS : age >= 0 && age < Number(period)));
         const statusMatch = status === 'all' || (view === 'complaint' ? status === 'done' ? r.status === '완료' : r.status !== '완료' :
             status === 'done' ? recordStatus(r) === '최종 승인' : status === 'returned' ? recordStatus(r) === '반려' : !approvalStatus(r, 'manager').done);
-        return textMatch && periodMatch && statusMatch;
+        // 장기 미해결은 처리 상태를 전체로 둬도 완료를 뺀다(QA 12-01 §5)
+        const staleOpen = !(period === 'stale' && view === 'complaint' && r.status === '완료');
+        return textMatch && periodMatch && statusMatch && staleOpen;
     }).sort((a, b) => (recordSort === 'oldest' ? 1 : -1) * (a.date || '').localeCompare(b.date || '') || (a.id || '').localeCompare(b.id || ''));
 }
 function pager(total) {
@@ -371,8 +373,8 @@ function pager(total) {
         ${pages > 1 ? html`<div><button type="button" class="hqm-icon-btn" title="이전 페이지" aria-label="이전 페이지" data-action="hqControl" data-field="page" data-value="-1" ${html.raw(page === 1 ? 'disabled' : '')}>${icon('left')}</button>
         <span>${page} / ${pages}</span><button type="button" class="hqm-icon-btn" title="다음 페이지" aria-label="다음 페이지" data-action="hqControl" data-field="page" data-value="1" ${html.raw(page === pages ? 'disabled' : '')}>${icon('right')}</button></div>` : ''}</div>`;
 }
-function siteButton(s, label, tab = '') {
-    return html`<button type="button" class="hqm-link" data-action="openHqSite" data-apt-id="${s.aptId}" data-hqtab="${tab}">${label}</button>`;
+function siteButton(s, label, tab = '', status = '', period = '') {   // status·period — 누른 숫자의 범위를 다음 화면으로(QA 12-01 §5)
+    return html`<button type="button" class="hqm-link" data-action="openHqSite" data-apt-id="${s.aptId}" data-hqtab="${tab}" data-status="${status}" data-period="${period}">${label}</button>`;
 }
 function siteTable() {
     const sites = filteredSites(), pagination = pager(sites.length), shown = sites.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -384,10 +386,10 @@ function siteTable() {
         const j = judge(s), updated = s.summaryUpdatedAt ? shortDate(kstDate(s.summaryUpdatedAt)) + ' 집계' : '집계 시각 미확인';
         const remarks = s.hasSummary === false ? '집계 없음' : j.level === '정상' ? '특이사항 없음' : j.reasons.join(' · ');
         if (layout === 'list') return html`<section class="hqm-site-block"><div class="hqm-section-head"><h3>${siteButton(s, s.name)}</h3><span class="hqm-muted">${s.type} · ${updated}</span></div>
-            <div class="hqm-site-columns"><div><span>오늘 일지</span>${siteButton(s, logLabel(s), 'log')}<small>최근 ${shortDate(s.lastLogDate)}</small></div>
-            <div><span>미해결 민원</span>${siteButton(s, count(s, 'openComplaints'), 'complaint')}</div><div><span>대기 결재</span>${siteButton(s, count(s, 'approvalPending'), 'approval')}</div></div><p class="hqm-muted">${remarks}</p></section>`;
-        return html`<tr><td>${siteButton(s, s.name)}<small>${s.type}</small></td><td data-label="오늘 일지">${siteButton(s, logLabel(s), 'log')}<small>${s.lastLogDate ? '최근 ' + shortDate(s.lastLogDate) : '기록 없음'}</small></td>
-            <td class="hqm-number" data-label="미해결 민원">${siteButton(s, count(s, 'openComplaints'), 'complaint')}</td><td class="hqm-number" data-label="대기 결재">${siteButton(s, count(s, 'approvalPending'), 'approval')}</td><td class="hqm-remarks${j.level === '정상' && fresh(s) ? ' hqm-calm' : ''}" data-label="확인 사항">${remarks}${fresh(s) ? '' : html`<small>${updated}</small>`}</td></tr>`;
+            <div class="hqm-site-columns"><div><span>오늘 일지</span>${siteButton(s, logLabel(s), 'log', '', '1')}<small>최근 ${shortDate(s.lastLogDate)}</small></div>
+            <div><span>미해결 민원</span>${siteButton(s, count(s, 'openComplaints'), 'complaint', 'pending')}</div><div><span>대기 결재</span>${siteButton(s, count(s, 'approvalPending'), 'approval', 'pending')}</div></div><p class="hqm-muted">${remarks}</p></section>`;
+        return html`<tr><td>${siteButton(s, s.name)}<small>${s.type}</small></td><td data-label="오늘 일지">${siteButton(s, logLabel(s), 'log', '', '1')}<small>${s.lastLogDate ? '최근 ' + shortDate(s.lastLogDate) : '기록 없음'}</small></td>
+            <td class="hqm-number" data-label="미해결 민원">${siteButton(s, count(s, 'openComplaints'), 'complaint', 'pending')}</td><td class="hqm-number" data-label="대기 결재">${siteButton(s, count(s, 'approvalPending'), 'approval', 'pending')}</td><td class="hqm-remarks${j.level === '정상' && fresh(s) ? ' hqm-calm' : ''}" data-label="확인 사항">${remarks}${fresh(s) ? '' : html`<small>${updated}</small>`}</td></tr>`;
     });
     return html`${controls}${layout === 'list' ? html`${rows}` : html`<div class="hqm-table-wrap"><table class="hqm-site-table"><caption>현장별 업무일지, 민원, 결재 집계</caption>
         <thead><tr>${sortHeader('현장', 'name')}${sortHeader('오늘 일지', 'log')}${sortHeader('미해결 민원', 'complaints', true)}${sortHeader('대기 결재', 'approvals', true)}${sortHeader('확인 사항 · 집계 기준', 'priority')}</tr></thead><tbody>${rows}</tbody></table></div>`}${pagination}`;
