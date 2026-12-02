@@ -171,7 +171,7 @@ try {
     await p.locator('#todayFeed .tdy-more[data-tab=tab2]').click();
     assert.ok(await p.locator('#tab2').evaluate(e=>e.classList.contains('active')));
     await tab('tabToday'); await p.evaluate(()=>window.__fieldFeed());
-    await p.locator('.tdy-hd-link').click();
+    await p.locator('.tdy-hd-link').filter({ visible: true }).first().click();   // 소장 모바일 화면이 같은 링크를 하나 더 둔다(숨김)
     assert.ok(await p.locator('#tabDash').evaluate(e=>e.classList.contains('active')));
     evidence.interactions.push('오늘 예정 Enter, 열림 상태 보존, 민원 완료 취소, 더 보기·전체 현황 이동');
     await p.waitForTimeout(3000); // 검토 캡처에 이전 작업의 알림이 남지 않도록 기다린다.
