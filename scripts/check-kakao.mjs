@@ -123,7 +123,8 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
 
     // 앱 쪽 모양은 **records.js 원문에서** 읽는다 — 여기 목록을 베껴 두면 앱이 바뀌어도 초록이다.
     const appOpen = recordsJs.slice(recordsJs.indexOf('export async function openPendingRecord'));
-    const recObj = /aptCol\('records'\)\.doc\(id\)\.set\(\{([\s\S]*?)\}\),/.exec(appOpen);
+    // d503cb7 부터 records 문서 모양은 `const pending = {…}` 한 곳에 있고, 웹·모바일 두 쓰기가 그걸 같이 쓴다.
+    const recObj = /const pending = \{([\s\S]*?)\};/.exec(appOpen);
     assert.ok(recObj, "records.js openPendingRecord 의 records 쓰기를 못 찾았다 — 검사가 낡았다");
     const appKeys = [...recObj[1].replace(/\/\/.*$/gm, '').matchAll(/^\s*(\w+)\s*[:,]/gm)].map((m) => m[1]).sort();
     assert.ok(appKeys.length >= 8, `앱 쪽 키를 못 읽었다: ${appKeys}`);

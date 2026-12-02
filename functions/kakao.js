@@ -189,7 +189,10 @@ exports.kakaoSkill = onRequest(
     const rawCallbackUrl = String(body.userRequest?.callbackUrl ?? "").trim();
     const callbackUrl = rawCallbackUrl ? allowedCallbackUrl(rawCallbackUrl) : null;
     if (rawCallbackUrl && !callbackUrl) {
-      logger.warn("kakao_callback_rejected");
+      // 출처(scheme+host)만 남긴다 — 경로·쿼리에 1회용 토큰이 있다. KAKAO_CALLBACK_ORIGIN 을 맞출 때 이 값을 본다.
+      let origin = "invalid";
+      try { origin = new URL(rawCallbackUrl).origin; } catch {}
+      logger.warn("kakao_callback_rejected", { origin });
       return res.status(400).json({ error: "invalid_callback" });
     }
 
