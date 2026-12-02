@@ -608,14 +608,22 @@ async function saveEvidence(id) {
         }
         if ('completed' in data) data.completedAt = completed ? firebase.firestore.FieldValue.serverTimestamp() : null;
         // 파일은 위 충돌 판정을 통과한 뒤에 올린다 — 멈출 저장에 파일만 올라가 고아로 남지 않게
-        const evidence = [];
-        for (const f of files) {
-            const ref = aptStorageRef(`inspectionEvidence/${id}/${crypto.randomUUID()}_${f.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`);
-            await ref.put(f); evidence.push({ name: f.name, url: await ref.getDownloadURL(), size: f.size });
+        const evidence = [], uploaded = [];
+        try {
+            for (const f of files) {
+                const ref = aptStorageRef(`inspectionEvidence/${id}/${crypto.randomUUID()}_${f.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`);
+                await ref.put(f); uploaded.push(ref);
+                evidence.push({ name: f.name, url: await ref.getDownloadURL(), size: f.size });
+            }
+            // 다른 기기의 증빙 추가를 덮지 않도록 arrayUnion 으로 더한다
+            if (evidence.length) data.evidence = firebase.firestore.FieldValue.arrayUnion(...evidence);
+            await aptCol('legalCheckups').doc(id).update(data);
+        } catch (e) {
+            // 문서에 이어지지 못한 이번 파일은 지운다 — 다시 저장하면 새로 올리므로, 남겨 두면 어디에도 안 이어진 파일이 쌓인다
+            //   (QA 12-01 §3: 두 파일 중 두 번째만 실패 → 재시도 뒤 저장소에 3개, 1개는 고아). 지우기 실패는 저장 실패를 가리지 않는다.
+            await Promise.allSettled(uploaded.map((r) => r.delete()));
+            throw e;
         }
-        // 다른 기기의 증빙 추가를 덮지 않도록 arrayUnion 으로 더한다
-        if (evidence.length) data.evidence = firebase.firestore.FieldValue.arrayUnion(...evidence);
-        await aptCol('legalCheckups').doc(id).update(data);
         refreshSiteSummary().catch(() => {});   // 본사 관제뷰 캐시 갱신
         dialog.close();
     } catch (e) { error(e.message); } finally { busy = false; if (btn.isConnected) btn.disabled = false; }

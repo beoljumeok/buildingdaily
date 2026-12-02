@@ -85,10 +85,34 @@ async function main() {
             const { row } = await save();
             assert.deepEqual([row.completed, row.checkedDate], [true, '2026-11-27'], JSON.stringify(row));
         });
+        await check('파일 두 개 중 두 번째만 실패 → 먼저 올린 것은 지우고, 다시 저장하면 두 개만 남는다(QA 12-01 §3)', async () => {
+            await page.evaluate(async () => {
+                const fb = await import('/js/api/firebase.js');
+                window.__put = []; window.__del = []; window.__failSecond = true; let n = 0;
+                fb.storage.ref = () => ({ child: (path) => ({
+                    put: async () => { n++; if (window.__failSecond && n % 2 === 0) throw new Error('업로드 실패(시험)'); window.__put.push(path); },
+                    getDownloadURL: async () => 'https://storage.example/' + encodeURIComponent(path),
+                    delete: async () => { window.__del.push(path); },
+                }) });
+            });
+            await openA(BASE);
+            const two = [{ name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1') }, { name: 'b.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-2') }];
+            await page.setInputFiles('#wfEvidenceFiles', two);
+            const first = await save();
+            assert.match(first.err, /실패/, '실패 안내가 없다');
+            const left = await page.evaluate(() => window.__put.filter((p) => !window.__del.includes(p)).length);
+            assert.equal(left, 0, '실패한 저장의 파일이 저장소에 남았다(고아)');
+            await page.evaluate(() => { window.__failSecond = false; });
+            await page.setInputFiles('#wfEvidenceFiles', two);
+            const { row } = await save();
+            const live = await page.evaluate(() => window.__put.filter((p) => !window.__del.includes(p)).length);
+            assert.equal(live, 2, '저장소에 남은 파일 수가 문서의 증빙 수와 다르다');
+            assert.ok(row.evidence?.length >= 2 || JSON.stringify(row).includes('b.pdf'), '다시 저장한 증빙이 문서에 없다: ' + JSON.stringify(row.evidence));
+        });
         assert.deepEqual(app.errs, [], '페이지 오류');
         await app.close();
     } finally { await browser.close(); }
-    console.log(fails ? `★${fails}건 실패` : '전부 통과 (5항목)');
+    console.log(fails ? `★${fails}건 실패` : '전부 통과 (6항목)');
     process.exitCode = fails ? 1 : 0;
 }
 main().catch((e) => { console.error(e); process.exitCode = 1; });
