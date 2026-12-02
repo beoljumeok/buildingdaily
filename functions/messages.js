@@ -155,6 +155,25 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
                 }
             }
             const result = { messages, cursor: page.docs.length > 30 ? page.docs[29].id : null };
+            // ★최근 30건 밖으로 밀린 '아직 처리할 것'(안 읽은 알림 · 완료 안 된 업무지시)도 첫 화면에 돌려준다(QA 12-01 §6).
+            //   미완료 지시 1건 뒤에 공지 32건이 오자 현장 홈은 '새로 확인할 본사 알림이 없습니다', 목록은 '모두 처리함'이었다.
+            //   받은 알림(hqInbox)엔 종류·처리 상태가 없어 원본을 읽어 가른다.
+            //   ponytail: 그 뒤 300건까지만 훑는다 — 더 오래된 미결은 '이전 알림 더 보기'로. 넘치면 hqInbox 에 open 표시를 두는 쪽으로.
+            if (me.role === 'staff' && !input.cursor && page.docs.length > 30) {
+                const older = [], member = new Map(), refs = [];
+                const rest = (await col.orderBy('createdAt', 'desc').startAfter(page.docs[29]).limit(300).get()).docs;
+                for (const entry of rest) {
+                    if (entry.data().kind === 'standard') continue;   // 회사 기준은 '회사 기준 보기'가 따로 찾는다
+                    const orgId = entry.data().orgId;
+                    if (!member.has(orgId)) member.set(orgId, Boolean(await readSiteMembership(db, orgId, me.aptId)));
+                    if (member.get(orgId)) refs.push(db.doc(`orgs/${orgId}/messages/${entry.id}`));
+                }
+                for (const snap of refs.length ? await db.getAll(...refs) : []) {
+                    const r = snap.exists ? snap.data().receipts?.[me.aptId] : null;
+                    if (r && (!r.readAt || (snap.data().kind === 'task' && r.status !== 'done'))) older.push(dto(snap, me.aptId, true));
+                }
+                result.older = older;
+            }
             if (me.role === 'staff' && !input.cursor) {
                 // 최근 알림에 없으면 기준 전용 조회에서 현재 소속에 받은 판이 있는지만 확인한다.
                 result.hasStandards = messages.some(m => m.kind === 'standard' && m.key) ||

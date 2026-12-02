@@ -95,7 +95,8 @@ export function loadHqInbox(callback) {
             if (!(await hqLinked())) return;
             const data = await request({ action: 'list' });
             if (seq !== sessionSeq || auth.currentUser !== user) return;
-            state.hqInbox = data.messages; state.hqInboxMore = !!data.cursor; state.hqInboxError = ''; inboxAt = Date.now();
+            // older = 최근 30건 밖의 아직 처리할 것(messages.js) — 안 넣으면 '새로 확인할 알림 없음'이 된다
+            state.hqInbox = [...data.messages, ...(data.older || [])]; state.hqInboxMore = !!data.cursor; state.hqInboxError = ''; inboxAt = Date.now();
             inboxHasStandards = data.hasStandards ?? hasStandard(data.messages);
         } catch (e) {
             // 소속 확인 단계의 실패(오프라인 등)는 조용히 넘긴다 — 본사 없는 현장에 오류 상자를 띄우지 않는다
@@ -131,7 +132,7 @@ async function openMessages(more = false) {
     try {
         const data = await request({ action: 'list', ...(more && cursor ? { cursor } : {}) });
         if (auth.currentUser !== user || !dialog.open || ticket !== viewSeq) return;
-        list = [...new Map([...list, ...data.messages].map(m => [m.id, m])).values()]; cursor = data.cursor;
+        list = [...new Map([...list, ...data.messages, ...(data.older || [])].map(m => [m.id, m])).values()]; cursor = data.cursor;   // older — '처리할 것'에 오래된 미결도
         if (!hqMode && !more) inboxHasStandards = data.hasStandards ?? hasStandard(list);
         showList();
     } catch (e) { error(e.message); }

@@ -129,6 +129,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) try {
     const ids = new Set(); let cursor;
     do { const page = (await call('hq', { action: 'list', cursor })).body; for (const m of page.messages) { assert.ok(!ids.has(m.id)); ids.add(m.id); } cursor = page.cursor; } while (cursor);
     assert.equal(ids.size, 34); pass('34개 메시지 페이지 조회 누락·중복 없음');
+    // QA 12-01 §6 — 미완료 지시가 최근 30건 밖으로 밀려도 현장 첫 목록(older)에 남는다. page-0 만 진행 중, 나머지는 읽고 완료
+    for (let i = 0; i < 33; i++) { const m = data.get('orgs/org-a/messages/page-' + i); m.receipts['site-a'] = { ...m.receipts['site-a'], readAt: timestamp(), status: i === 0 ? 'progress' : 'done' }; }
+    const first = (await call('staff', { action: 'list' })).body;
+    assert.equal(first.messages.length, 30, '첫 쪽 30건');
+    assert.ok(!first.messages.some(m => m.id === 'page-0'), '전제: page-0 은 최근 30건 밖이다');
+    assert.equal(JSON.stringify((first.older || []).map(m => m.id)), '["page-0"]',   // JSON — 배열이 vm 영역에서 와 deepEqual 이 원형을 따진다
+        '최근 30건 밖의 진행 중 지시를 못 돌려줬다(완료·읽은 것은 빼야 한다): ' + JSON.stringify((first.older || []).map(m => m.id)));
+    assert.equal((await call('staff', { action: 'list', cursor: first.cursor })).body.older, undefined, '다음 쪽에는 older 를 다시 안 보낸다');
+    pass('최근 30건 밖으로 밀린 미완료 업무지시도 현장 첫 목록에 남는다');
     // 11-18 회사 기준 — 한 판 = 메시지 하나, 같은 key 가 한 기준. 데모 본사만 · 현장은 자기가 받은 최근 판 하나
     const hwp = Buffer.from('d0cf11e0a1b11ae1' + '00'.repeat(8), 'hex').toString('base64');
     const std = { action: 'create', requestId: 'std-1', kind: 'standard', title: '관리사무소 복무 규정', body: '1판', aptIds: ['site-a', 'site-d'], files: [{ name: '복무규정.hwp', data: hwp }] };
