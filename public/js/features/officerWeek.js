@@ -26,7 +26,7 @@ let loadSeq = 0;             // 다시 눌러 겹친 조회는 마지막 것만 
 async function fetchWeek(today, start) {
     const docs = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const [ap, cp, mh, wl, lc, ev] = await Promise.all([
-        aptCol('approvals').orderBy('timestamp', 'desc').limit(50).get(),   // 결재함(approvals.js)과 같은 범위
+        aptCol('approvals').orderBy('timestamp', 'desc').get(),   // 결재함(approvals.js)과 같은 범위 — 상한 없음(approvals.js 주석)
         aptCol('complaints').limit(500).get(),
         aptCol('maintHistory').where('date', '>=', start).get(),
         aptCol('workLogs').where('date', '>=', start).get(),

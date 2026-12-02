@@ -1814,7 +1814,7 @@ export function initTodayListeners() {
         }, err => feedFail('unsorted_' + key, err)));
     }
 
-    setSubscription('todayApprovals', aptCol('approvals').limit(200).onSnapshot(snap => {
+    setSubscription('todayApprovals', aptCol('approvals').onSnapshot(snap => {   // 상한 없음(approvals.js 주석)
         let n = 0;
         snap.forEach(doc => {
             const a = doc.data();

@@ -99,8 +99,15 @@ function loadApprovals() {
     // 목록은 카드가 아니라 행으로 둔다 — 항목을 가르는 데는 아래 실선 하나면 충분하다.
     // '내 차례'는 색이 아니라 순서로 드러낸다(맨 위 묶음).
     // 날짜는 공용 dateKo 하나로 — 화면마다 다른 표기를 만들지 않는다(utils/date.js)
+    //
+    // ★결재 조회에 건수 상한(limit)을 걸지 말 것 (2026-12-02, QA 12-01 §4·§9).
+    //   최신 50건만 읽었더니 완료 문서가 50건 쌓이는 순간 그보다 오래된 '대기'가 결재함·이번 주·현황판에서
+    //   조용히 사라졌다. 결재가 꾸준히 쌓이는 현장이면 곧 닿는 수였다. 결재함·이번 주·소장 현황판·오늘 알림
+    //   네 곳이 같은 규칙이다(scripts/check-approvals-no-cap.mjs 가 지킨다). 본사 집계는 functions/approvalTotals.js.
+    //   ponytail: 현장의 결재 전량을 구독한다 — 수백 건까지는 무리 없다.
+    //   천 건대가 되면 '대기·임시저장' 쿼리 + 최근 N건 쿼리를 합쳐 읽는 쪽으로 바꿀 것.
 
-    setSubscription('approvals', aptCol("approvals").orderBy("timestamp", "desc").limit(50).onSnapshot(snapshot => {
+    setSubscription('approvals', aptCol("approvals").orderBy("timestamp", "desc").onSnapshot(snapshot => {
         state.approvalsData = [];
         const draftContainer = document.getElementById('draftListContainer');
 

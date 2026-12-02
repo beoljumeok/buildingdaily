@@ -240,7 +240,7 @@ function initDashboardListeners() {
     }));
 
     // 4. 미결재 문서 (approvals 중 status === '대기')
-    setSubscription('dashApprovals', aptCol("approvals").limit(200).onSnapshot(snap => {
+    setSubscription('dashApprovals', aptCol("approvals").onSnapshot(snap => {   // 상한 없음(approvals.js 주석)
         let pending = 0;
         snap.forEach(doc => {
             const d = doc.data();
