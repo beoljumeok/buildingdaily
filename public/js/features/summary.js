@@ -17,8 +17,10 @@ export async function refreshSiteSummary() {
         const today = getTodayStr();
         const todayMs = Date.parse(today);
         const dueThrough = new Date(todayMs + LEGAL_DUE_SOON_DAYS * 86400000).toISOString().slice(0, 10);
-        const [compSnap, receivedSnap, logSnap, legalSnap] = await Promise.all([
-            aptCol('complaints').where('status', '!=', '완료').get(),
+        const [allCompSnap, receivedSnap, logSnap, legalSnap] = await Promise.all([
+            // ★`where('status','!=','완료')` 는 status 칸이 없는 옛 민원을 빼 버린다(Firestore 규칙). 앱은 그걸 미해결로 본다(QA 12-01 §5).
+            //   ponytail: 민원 전체를 읽어 여기서 거른다 — 현장 민원이 수천 건이 되면 저장마다 읽기가 무거워진다. 그때는 옛 문서에 status 를 채워 넣고 쿼리로 되돌린다.
+            aptCol('complaints').get(),
             aptCol('complaints').where('date', '==', today).get(),
             aptCol('workLogs').orderBy('date', 'desc').limit(WORKLOG_LOOKBACK).get(),
             // 완료 여부가 없는 옛 점검도 미완료다. 기한 범위를 읽고 완료만 제외한다.
@@ -36,6 +38,7 @@ export async function refreshSiteSummary() {
             const t = String(d.get('title') || '').trim().split('\n')[0].slice(0, TITLE_MAX);
             if (t && todayComplaintTitles.length < 3) todayComplaintTitles.push(t);
         });
+        const compSnap = allCompSnap.docs.filter(d => d.get('status') !== '완료');
         compSnap.forEach(d => {
             const days = Math.round((todayMs - Date.parse(d.get('date'))) / 86400000);
             if (days >= STALE_COMPLAINT_DAYS) staleComplaints++;
@@ -61,7 +64,7 @@ export async function refreshSiteSummary() {
         });
 
         await aptCol('summary').doc('main').set({
-            openComplaints: compSnap.size,
+            openComplaints: compSnap.length,
             staleComplaints,
             todayComplaints: receivedSnap.size,
             todayComplaintTitles,

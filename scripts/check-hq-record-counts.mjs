@@ -20,6 +20,7 @@ const ended = { status: '승인', vpStatus: '승인', presStatus: '승인' };
 const fixture = {
     complaints: [{ date: today, title: '진행 중 민원', status: '처리중' }, { date: today, title: '당일 완료 민원', status: '완료' },
         { date: day(-1), title: '어제 접수', status: '완료' },
+        { date: day(-2), title: '상태 칸 없는 옛 민원' },   // QA 12-01 §5 — 앱은 미해결로 본다
         ...Array.from({ length: 220 }, () => ({ date: day(-1), status: '처리중' }))],
     legalCheckups: [...Array.from({ length: 50 }, (_, i) => ({ date: day(-60 + i), completed: true })),
         { date: today, name: '오늘 점검' }, { date: day(8), completed: false }],
@@ -159,7 +160,7 @@ try {
     check('최근 100건 밖 대기까지 종합 현황에 포함', (await cell('대기 결재').innerText()).trim(), '2건');
     await nav('complaint');
     check('오늘 완료 민원 포함 오늘 접수 2건', (await cell('오늘 접수').innerText()).trim(), '2건');
-    check('미해결은 220건을 넘겨도 모두 포함하고 완료는 제외', (await cell('미해결 민원').innerText()).trim(), '221건');
+    check('미해결은 220건을 넘겨도 모두 포함 · 상태 칸 없는 옛 민원 포함 · 완료는 제외', (await cell('미해결 민원').innerText()).trim(), '222건');
     await nav('approval');
     check('결재 현황에 오래된 대기까지 2건', (await cell('대기 결재').innerText()).trim(), '2건');
     check('누락되던 결재의 최장 대기 일수', (await cell('최장 대기').innerText()).trim(), '3일');
