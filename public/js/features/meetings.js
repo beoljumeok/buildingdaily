@@ -548,6 +548,20 @@ function submitMeeting(action) {
 // ============================================
 // 회의록 로드
 // ============================================
+// 열어 둔 회의록이 다른 세션에서 고쳐지거나 지워지면(또는 관리단에게 안 보이는 임시저장으로 돌아가면) 본문·인쇄 버튼을 닫는다.
+//   ★닫기만 한다 — 다시 그려 주면 보던 사람이 바뀐 줄 모른 채 인쇄할 수 있다. 다시 열면 최신본이다.
+function closeMeetIfChanged() {
+    const view = document.getElementById('meetViewArea');
+    const id = view?.dataset.openId;
+    if (!view || view.style.display === 'none' || !id) return;
+    const doc = state.meetingsData.find(m => m.id === id);
+    const hidden = doc && doc.status === '임시저장' && state.currentUserRole !== 'manager';
+    if (doc && !hidden && doc.html === state.openMeetHtml) return;
+    view.style.display = 'none';
+    delete view.dataset.openId;
+    uiToast(doc && !hidden ? '보던 회의록이 고쳐졌어요. 목록에서 다시 열어 주세요.' : '보던 회의록이 삭제됐어요.', 'info');
+}
+
 function loadMeetings() {
 
     setSubscription('meetings', aptCol("meetings").orderBy("timestamp", "desc").onSnapshot(snapshot => {
@@ -598,6 +612,7 @@ function loadMeetings() {
         const hasDraft    = draftCards.length > 0;
         if (hasOfficial) listContainer.innerHTML  = html`${officialCards}`;
         if (hasDraft)    draftContainer.innerHTML = html`${draftCards}`;
+        closeMeetIfChanged();
 
         if (!hasOfficial) listContainer.innerHTML  = html`<p class="appr-empty">등록된 회의록이 없습니다.</p>`;
         if (!hasDraft)    draftContainer.innerHTML = html`<p class="appr-empty">임시 저장된 회의록이 없습니다.</p>`;

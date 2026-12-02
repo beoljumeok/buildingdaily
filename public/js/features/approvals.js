@@ -284,6 +284,9 @@ function viewApproval(id, type = 'approval') {
                 actionHtml = printBtn;
             }
             document.getElementById('meetActionArea').innerHTML = actionHtml;
+            // meetings.js 구독이 이 둘을 보고, 열린 회의록이 고쳐지거나 지워지면 닫는다 (QA 12-01 §4 — 옛 금액 인쇄 방지)
+            document.getElementById('meetViewArea').dataset.openId = id;
+            state.openMeetHtml = doc.html;
             document.getElementById('meetViewArea').style.display = 'block';
             document.getElementById('meetViewArea').scrollIntoView({ behavior: 'smooth' });
         } 
