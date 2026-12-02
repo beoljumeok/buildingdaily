@@ -646,7 +646,7 @@ async function extractItems(text, base) {
     parts.forEach((p, i) => {
         const said = lastDateWord(spans[i]);
         if (said !== null) { carried = said; return; }
-        if (/\d\s*월\s*\d|내일|명일|모레/.test(spans[i])) return;
+        if (/\d\s*월\s*\d|내일|명일|모레/.test(spans[i]) || textDates(spans[i], base || getTodayStr()).found) return;
         for (const x of p.items) if (!x.dateISO) x.dateOffset = carried;
     });
     return {
@@ -693,15 +693,62 @@ async function markDuplicateComplaints(drafts) {
 //   항목별 판단이 맞다. 확실할 때만 못 박고, 애매하면 비켜선다.
 // ★'모레'도 비켜선다(2026-11-09) — 없으면 "어제 펌프 점검, 모레 밸브 교체 예정"이 통째로 어제가 된다.
 //   extractItems 의 날짜 이어짐이 비켜서는 목록과 한 쌍이다.
-function inputOffset(rawInput) {
+function inputOffset(rawInput, day) {
     const s = String(rawInput || '');
-    if (/오늘|금일|내일|명일|모레|\d\s*월\s*\d/.test(s)) return null;
+    if (/오늘|금일|내일|명일|모레|\d\s*월\s*\d/.test(s) || textDates(s, day).found) return null;
     let off = null, n = 0;
     for (const [re, v] of [[/그저께|그제|엊그제/g, -2], [/어제/g, -1]]) {
         const m = s.match(re);
         if (m) { n += m.length; off = v; }
     }
     return n === 1 ? off : null;
+}
+
+// 원문이 스스로 밝힌 지난 날짜 (2026-12-02 · QA 501호: '11/27'·'4일 전'·'지난주 목요일'이 전부 오늘로 저장됐다).
+// ★해석기가 아니라 '확인용 자'다. toDraft 는 모델이 준 날짜를 이 목록으로 확인하고, 원문의 날짜가
+//   딱 하나일 때만 그것을 쓴다. 숫자를 넓게 날짜로 읽다 '2.2kW'를 2월 2일로 저장한 12-01 배포의 반대 방향이다.
+// ponytail: 형식은 넷뿐 — 'M월 D일' · 'M/D' · 'N일 전'(하루~이레 포함) · '지난(저번)주 X요일'.
+//   'D일'만 쓴 건 안 읽는다('10일부로'는 효력일이다 — 2026-09-10 사고). 더 읽어야 하면 여기 한 곳에 더한다.
+//   ★inputOffset·extractItems 의 '비켜서기'가 found 를 같이 본다(한 쌍).
+function textDates(rawInput, day) {
+    let s = String(rawInput || '');
+    const out = [];
+    let found = 0;
+    const p2 = (n) => String(n).padStart(2, '0');
+    const push = (iso) => {
+        const back = Math.round((new Date(day) - new Date(iso)) / 86400000);
+        if (back >= 0 && back <= 92 && !out.includes(iso)) out.push(iso);   // 미래·석 달 넘은 날은 안 받는다
+    };
+    const md = (m, d) => {
+        m = Number(m); d = Number(d);
+        if (m < 1 || m > 12 || d < 1 || d > 31) return;
+        let y = Number(day.slice(0, 4));
+        if (`${y}-${p2(m)}-${p2(d)}` > day) y -= 1;   // 1월에 적은 '12월 28일' = 작년
+        const ymd = `${y}-${p2(m)}-${p2(d)}`;
+        if (shiftDateStr(ymd, 0) === ymd) push(ymd);  // 2/30 같은 없는 날은 거른다
+    };
+    const eat = (re, fn) => { s = s.replace(re, (...a) => { found++; fn(...a); return ' '; }); };
+    eat(/(20\d\d)-(\d\d)-(\d\d)/g, (_, y, m, d) => { const ymd = `${y}-${m}-${d}`; if (shiftDateStr(ymd, 0) === ymd) push(ymd); });
+    eat(/(?<!\d)(\d{1,2})\s*월\s*(\d{1,2})\s*일/g, (_, m, d) => md(m, d));
+    eat(/(?<![\d./])(\d{1,2})\s*\/\s*(\d{1,2})(?![\d/])/g, (_, m, d) => md(m, d));
+    const WORD = { 하루: 1, 이틀: 2, 사흘: 3, 나흘: 4, 닷새: 5, 엿새: 6, 이레: 7 };
+    eat(/(?:(?<!\d)(\d{1,2})\s*일|(하루|이틀|사흘|나흘|닷새|엿새|이레))\s*전(?:에|부터)?(?![가-힣])/g,
+        (_, n, w) => push(shiftDateStr(day, -(n ? Number(n) : WORD[w]))));
+    eat(/(?:지난|저번)\s*주\s*([월화수목금토일])요일/g, (_, w) => {
+        const mon = shiftDateStr(day, -((new Date(day + 'T00:00:00').getDay() + 6) % 7));   // 이번 주 월요일
+        push(shiftDateStr(mon, '월화수목금토일'.indexOf(w) - 7));
+    });
+    // 'D일에 …했어'·'D일날' — 이번 달. 오늘보다 뒤인 D 는 지난달인데, 그건 2주 안까지만 받는다
+    //   (9/9 에 쓴 '10일에 해지'가 8/10 이 되면 안 된다). '부로'·'까지'는 효력일이라 안 읽는다(2026-09-10 사고).
+    //   '예정'이 있는 입력은 앞으로의 일일 수 있어 아예 안 읽는다 — 남은 'D일'이 bare 로 걸려 못 박지도 않는다.
+    if (!/예정/.test(s)) eat(/(?<![\d./])(\d{1,2})\s*일\s*(?:에|날)/g, (_, n) => {
+        const d = Number(n), [y, m, today] = day.split('-').map(Number);
+        const ymd = d <= today ? `${y}-${p2(m)}-${p2(d)}` : shiftDateStr(`${y}-${p2(m)}-01`, -1).slice(0, 8) + p2(d);
+        const back = Math.round((new Date(day) - new Date(ymd)) / 86400000);
+        if (d >= 1 && shiftDateStr(ymd, 0) === ymd && (d <= today || back <= 14)) push(ymd);
+    });
+    // 읽지 않은 'D일'이 남았으면 그 입력엔 다른 날짜가 더 있다 — 원문 하나로 못 박지 않는다.
+    return { dates: out, found, bare: /(?<!\d)\d{1,2}\s*일/.test(s) };
 }
 
 // base — 기준일(카톡 기록은 보낸 날). 없으면 오늘. 상대 날짜·지어낸 날짜 판정이 전부 이 날 기준이다.
@@ -719,10 +766,17 @@ function toDraft(x, rawInput, inputId, base) {
     const iso = /^\d{4}-\d{2}-\d{2}$/.test(String(x.dateISO || '')) ? x.dateISO : '';
     const diff = iso ? diffFromToday(iso) - diffFromToday(day) : 1;   // 기준일로부터 며칠
     const raw = String(rawInput || '');
-    const said = !!iso && (new RegExp(`(^|\\D)0?${Number(iso.slice(5, 7))}\\s*월`).test(raw) || raw.includes(iso));
-    const forced = inputOffset(raw);
+    const seen = textDates(raw, day);   // ③ 원문이 그 날짜를 직접 말했다('11/27'·'4일 전'·'지난주 목요일')
+    const said = !!iso && (seen.dates.includes(iso) || new RegExp(`(^|\\D)0?${Number(iso.slice(5, 7))}\\s*월`).test(raw) || raw.includes(iso));
+    const offDate = Number(x.dateOffset) < -2 ? shiftDateStr(day, Number(x.dateOffset)) : '';
+    // 모델이 날짜를 비우거나 틀려도, 입력에 날짜가 그것 하나뿐이면 그 날이다('어제' 한 번 = 전부 어제와 같은 규칙).
+    const only = seen.found === 1 && seen.dates.length === 1 && !seen.bare
+        && !/오늘|금일|어제|그저께|그제|내일|명일|모레/.test(raw) ? seen.dates[0] : '';
+    const forced = inputOffset(raw, day);
     if (forced !== null) date = shiftDateStr(date, forced);   // 입력 전체가 한 날짜다 — 모델 판단보다 세다
     else if (iso && diff <= 0 && (said || diff >= -2)) date = iso;
+    else if (offDate && seen.dates.includes(offDate)) date = offDate;
+    else if (only) date = only;
     else if (x.dateOffset === -1 || x.dateOffset === -2) date = shiftDateStr(date, x.dateOffset);
     if (iso && date !== iso) console.warn('지어낸 날짜로 보여 무시함:', iso, '← 원문:', raw.slice(0, 40));
     return {

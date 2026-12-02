@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 
 const SRC_URL = new URL('../../public/js/features/today.js', import.meta.url);
-const NAMES = ['extractDraft', 'splitSpans', 'verifySpans', 'lastDateWord', 'extractItems', 'inputOffset', 'toDraft'];
+const NAMES = ['extractDraft', 'splitSpans', 'verifySpans', 'lastDateWord', 'extractItems', 'textDates', 'inputOffset', 'toDraft'];
 const pad2 = (n) => String(n).padStart(2, '0');
 
 // 설비 점검 정규화(normalizeInspection)를 그 낱말표째 원문에서 잘라 온다 — 순수 코드라 바꿔 끼울 의존이 없다.
