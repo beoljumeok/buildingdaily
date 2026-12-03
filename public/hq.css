@@ -488,3 +488,32 @@
 #hqScreen.hq-theme-web .wf-page .wf-tabs button span { color: var(--hq-blue); }
 #hqScreen.hq-theme-web .wf-page .wf-short { margin-left: 8px; }
 #hqScreen.hq-theme-web .wf-page .wf-form th label { margin: 0; font: inherit; color: inherit; }
+/* 아이콘 레일(12-03 B안 골조 · 그룹웨어 앱 레일) — 데스크톱 웹 테마만. 아이콘 위·이름 아래, 남보라 틀과 한 몸.
+   회사 이름은 위 막대가 말한다 · 묶음 이름(본사 업무·현장 기록)은 가는 선으로. 휴대폰(≤760)은 기존 서랍 그대로 */
+@media (min-width: 761px) {
+    #hqScreen.hq-theme-web .hqm-shell { grid-template-columns: 84px minmax(0,1fr); }
+    #hqScreen.hq-theme-web .hqm-sidebar { padding: 8px 6px 12px; background: var(--hq-frame); border-right: 0; }
+    #hqScreen.hq-theme-web .hqm-sidebar :is(.hqm-company, .hqm-sidebar-foot > span) { display: none; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav { gap: 2px; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav .hqm-nav-group { height: 1px; margin: 8px 12px; padding: 0; overflow: hidden; font-size: 0; background: #3A3474; opacity: 1; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button { flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; padding: 8px 2px; border-radius: 6px; text-align: center; font-size: 12px; font-weight: 500; line-height: 1.3; word-break: keep-all; color: #A9A5CF; background: none; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button .hqm-icon { width: 20px; height: 20px; stroke: currentColor; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button:hover { background: #241F55; color: #fff; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] { background: #2E2866; color: #fff; font-weight: 600; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] .hqm-icon { stroke: #fff; }
+    #hqScreen.hq-theme-web .hqm-sidebar-foot { padding: 12px 0 0; align-items: center; }
+    #hqScreen.hq-theme-web .hqm-sidebar-foot button { min-height: 32px; padding: 0 6px; border: 0; background: none; color: #A9A5CF; font-size: 12px; font-weight: 500; }
+    #hqScreen.hq-theme-web .hqm-sidebar-foot button:hover { color: #fff; }
+}
+/* 앱 메뉴 열(12-03 B안 골조) — 업무지시 목록 왼쪽 세로 메뉴(다우 앱 메뉴). 같은 묶음을 위 탭 대신 여기서 고른다 */
+@media (min-width: 1000px) {
+    #hqScreen.hq-theme-web .wf-page .wf-listgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 32px; align-items: start; }
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 8px; }
+    #hqScreen.hq-theme-web .wf-page .wf-listmain .wf-tabs, #hqScreen.hq-theme-web .wf-page .wf-listmain .wf-card-actions { display: none; }
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu button { display: flex; align-items: center; justify-content: space-between; min-height: 36px; height: 36px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--hq-muted); font-size: 14px; font-weight: 500; text-align: left; }
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu button:hover { background: var(--hq-menu); }
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu button[aria-pressed="true"] { background: var(--hq-accent-soft); color: var(--hq-on-soft); font-weight: 600; }
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu em { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center; background: #E6E3FB; color: var(--hq-on-soft); font-size: 12px; font-style: normal; font-weight: 600; }
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu .wf-appmenu-new { justify-content: center; margin-bottom: 12px; border: 1px solid var(--hq-blue); background: var(--hq-surface); color: var(--hq-blue); font-weight: 600; }
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu-grp { margin: 12px 10px 4px; font-size: 12px; font-weight: 600; color: #6B6C70; }
+}

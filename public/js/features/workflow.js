@@ -219,13 +219,16 @@ function showHqList() {
         return html`${n ? html`<span class="wf-badge is-new">${n}곳 기한 지남</span>` : html`<span class="wf-badge ${done === rs.length ? 'is-ok' : ''}">완료 ${done}/${rs.length}</span>`}${lack ? html` <span class="wf-short">제출 부족 ${lack}</span>` : ''}`;
     };
     const showStandards = hasStandard(list);
-    show('공지·업무지시', html`<div class="wf-card-actions">${button('compose', '새 업무지시', 'class="wf-primary"')}${showStandards ? button('standards', '회사 기준 보기') : ''}</div>
-        <div class="wf-tabs" role="group" aria-label="목록 묶음">${folders.map(([k, l]) => button('folder', html`${l} <span>${items.filter(m => folderOf(m).has(k)).length}</span>`, html`data-folder="${k}" aria-pressed="${k === hqFolder}"`))}</div>
+    const n = k => items.filter(m => folderOf(m).has(k)).length;
+    // 앱 메뉴 열(12-03 B안 골조) — 같은 묶음을 왼쪽 세로 메뉴로. 웹 테마(데모·QA)에서만 보이고 위 탭은 숨는다(hq.css). 파일럿은 탭 그대로
+    const appMenu = html`<nav class="wf-appmenu" aria-label="업무지시 메뉴">${button('compose', '새 업무지시', 'class="wf-appmenu-new"')}<p class="wf-appmenu-grp">보낸 글</p>${folders.map(([k, l]) => button('folder', html`<span>${l}</span>${n(k) ? html`<em>${n(k)}</em>` : ''}`, html`data-folder="${k}" aria-pressed="${k === hqFolder}"`))}${showStandards ? html`<p class="wf-appmenu-grp">회사 기준</p>${button('standards', html`<span>규정·양식</span>`)}` : ''}</nav>`;
+    show('공지·업무지시', html`<div class="wf-listgrid">${appMenu}<div class="wf-listmain"><div class="wf-card-actions">${button('compose', '새 업무지시', 'class="wf-primary"')}${showStandards ? button('standards', '회사 기준 보기') : ''}</div>
+        <div class="wf-tabs" role="group" aria-label="목록 묶음">${folders.map(([k, l]) => button('folder', html`${l} <span>${n(k)}</span>`, html`data-folder="${k}" aria-pressed="${k === hqFolder}"`))}</div>
         ${rows.length ? html`<div class="wf-table-scroll"><table class="wf-receipts wf-list"><thead><tr><th>구분</th><th>제목</th><th>기한</th><th>진행</th><th>보낸 날</th></tr></thead><tbody>${rows.map(m => html`<tr>
             <td>${kindText(m)}</td><td><button type="button" class="wf-card-open" data-action="workflowAction" data-op="detail" data-id="${m.id}">${m.title}</button></td>
             <td>${m.kind === 'task' && m.due ? dateKo(m.due) : '—'}</td><td>${progress(m)}</td><td>${dayOnly(m.createdAt)}</td></tr>`)}</tbody></table></div>`
             : html`<p class="wf-std-empty">${items.length ? '이 묶음에 해당하는 글 없음' : '보낸 공지·업무지시 없음'}</p>`}
-        ${cursor ? html`<div class="wf-more">${button('more', '이전 알림 더 보기')}</div>` : ''}`, '', true);
+        ${cursor ? html`<div class="wf-more">${button('more', '이전 알림 더 보기')}</div>` : ''}</div></div>`, '', true);
 }
 
 // std = 회사 기준 올리기(회사 기준 목록에서만 온다) — { key, title } 가 있으면 그 기준의 새 판. 기준은 회사 전체 것이라 현장을 다 골라 둔다

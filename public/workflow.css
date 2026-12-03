@@ -376,3 +376,5 @@ button.viewer-close { border:0; background:none; padding:0 10px; font:inherit; f
 .wf-receipts td { height:56px; vertical-align:middle; }
 .wf-dialog .wf-receipts button:not(.wf-card-open):not(.wf-text-btn) { min-height:36px; height:36px; min-width:72px; padding:0 12px; justify-content:center; }
 .wf-dialog .wf-list .wf-card-open { min-height:0; }
+/* 본사 앱 메뉴 열(12-03) — 기본은 숨김(현장·파일럿은 위 탭). 웹 테마에서 hq.css 가 켠다 */
+.wf-appmenu { display:none; }

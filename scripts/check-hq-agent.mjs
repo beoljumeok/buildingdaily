@@ -208,8 +208,8 @@ const TESTS = {
         const pilot = await colors();
         return [
             // 12-03 B안(본사_디자인_기준.md) — 남보라 틀 · 보라 강조 하나 · 메뉴 옅은 회보라 · 본문 흰색
-            ['A6 데모 본사: 남보라 위 막대(#17133A) · 활성 메뉴 = 옅은 보라 바탕·짙은 보라 글자 · 만들기 버튼 = 보라·흰 글자(강조 한 색)', demo.theme && demo.bar === 'flex rgb(23, 19, 58)' && demo.navBg === 'rgb(239, 237, 253)' && demo.navText === 'rgb(61, 45, 184)' && demo.run === 'rgb(91, 71, 224)' && demo.runText === 'rgb(255, 255, 255)', demo],
-            ['A6 ★메뉴 바탕 #F7F7FB · 본문 바탕 흰색(B안)', demo.side === 'rgb(247, 247, 251)' && demo.canvas === 'rgb(255, 255, 255)', demo],
+            ['A6 데모 본사: 남보라 위 막대(#17133A) · 레일 활성 = 한 단 밝은 남보라·흰 글자 · 만들기 버튼 = 보라·흰 글자(강조 한 색)', demo.theme && demo.bar === 'flex rgb(23, 19, 58)' && demo.navBg === 'rgb(46, 40, 102)' && demo.navText === 'rgb(255, 255, 255)' && demo.run === 'rgb(91, 71, 224)' && demo.runText === 'rgb(255, 255, 255)', demo],
+            ['A6 ★아이콘 레일 = 위 막대와 같은 남보라 #17133A · 본문 바탕 흰색(B안 골조)', demo.side === 'rgb(23, 19, 58)' && demo.canvas === 'rgb(255, 255, 255)', demo],
             ['A6 ★파일럿(sample-hq)은 테마가 안 켜지고 위 막대도 없이 기본 파랑 그대로(활성 메뉴 #eef3fe) · 에이전트 화면도 안 남는다', !pilot.theme && pilot.bar === 'none' && pilot.navBg === 'rgb(238, 243, 254)' && pilot.side === 'rgb(255, 255, 255)' && !pilot.run, pilot],
         ];
     },
