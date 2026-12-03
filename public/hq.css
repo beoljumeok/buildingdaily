@@ -447,3 +447,44 @@
 #hqScreen .hqa-refs { display: inline-flex; gap: 4px; margin-left: 8px; vertical-align: 1px; }
 #hqScreen .hqa-ref { display: inline-flex; align-items: center; justify-content: center; width: 24px; min-width: 24px; height: 24px; min-height: 24px; padding: 0; border: 1px solid var(--hq-blue); border-radius: 999px; background: var(--hq-surface); color: var(--hq-blue); font-size: 12px; font-weight: 700; line-height: 1; }
 #hqScreen .hqa-ref:hover:not(:disabled) { background: var(--hq-accent-soft); }
+
+/* ── 본사 디자인 B안(12-03 대표 확정 · docs/design/hq-color-1203/본사_디자인_기준.md) ──
+   어두운 틀(상단 막대 남보라) + 밝은 작업면 + 보라 강조 하나 · 상태는 점 + 글자(빨강·초록·노랑 없음).
+   ★웹 테마(.hq-theme-web = 데모·QA 본사)에만 — 파일럿(샘플위탁사) 기본 화면은 그대로. 되돌리기 = 이 블록 삭제 */
+#hqScreen.hq-theme-web { --hq-blue: #5B47E0; --hq-accent-soft: #EFEDFD; --hq-text: #1C1C1C; --hq-muted: #4A4B4C; --hq-line: #EAECEF; --hq-field-line: #D5D6D8; --hq-row-hover: #F7F6FE; --hq-frame: #17133A; --hq-on-soft: #3D2DB8; --hq-menu: #F7F7FB; }
+#hqScreen.hq-theme-web .hqm-appbar { background: var(--hq-frame); }
+#hqScreen.hq-theme-web .hqm-sidebar { background: var(--hq-menu); border-right: 1px solid var(--hq-line); }
+#hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] { background: var(--hq-accent-soft); color: var(--hq-on-soft); }
+#hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] .hqm-icon { stroke: var(--hq-on-soft); }
+/* 글자 — 화면 제목 20 · 문서 제목 18 · 구획 14(700) */
+#hqScreen.hq-theme-web .hqm-page-head h1 { font-size: 20px; }
+#hqScreen.hq-theme-web .wf-page h2.wf-title { font-size: 18px; margin: 2px 0 8px; }
+#hqScreen.hq-theme-web .wf-page h3.wf-group { font-size: 14px; font-weight: 700; margin: 24px 0 8px; }
+#hqScreen.hq-theme-web .wf-page .wf-kind { font-size: 12px; font-weight: 600; }
+/* 상태 = 점 + 글자. 꽉 찬 보라 = 기한 지남·미확인 · 반 찬 = 진행 중 · 회색 = 완료 · 빈 원 = 그 밖 */
+#hqScreen.hq-theme-web .wf-page .wf-badge { gap: 8px; padding: 0; border-radius: 0; background: none; color: var(--hq-muted); font-size: 13px; font-weight: 500; }
+#hqScreen.hq-theme-web .wf-page .wf-badge::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #B5B6B9; }
+#hqScreen.hq-theme-web .wf-page .wf-badge.is-new { color: var(--hq-text); font-weight: 700; }
+#hqScreen.hq-theme-web .wf-page .wf-badge.is-new::before { background: var(--hq-blue); border-color: var(--hq-blue); }
+#hqScreen.hq-theme-web .wf-page .wf-badge.is-doing { color: var(--hq-text); }
+#hqScreen.hq-theme-web .wf-page .wf-badge.is-doing::before { border-color: var(--hq-blue); background: linear-gradient(90deg, var(--hq-blue) 50%, transparent 50%); }
+#hqScreen.hq-theme-web .wf-page .wf-badge.is-ok { color: #6B6C70; }
+#hqScreen.hq-theme-web .wf-page .wf-badge.is-ok::before { background: #B5B6B9; }
+/* 경고 글(기한 지남 날짜·제출 부족) — 빨강 대신 검은 굵은 글자 · 링크(보라 글자)와 구별 */
+#hqScreen.hq-theme-web .wf-page :is(.wf-late, .wf-short, .wf-due.is-late, .wf-fact .s.is-hot) { color: var(--hq-text); font-weight: 700; }
+#hqScreen.hq-theme-web .wf-page .wf-read.is-read { color: var(--hq-blue); }
+#hqScreen.hq-theme-web .wf-page .wf-badge { font-size: 14px; }
+#hqScreen.hq-theme-web .wf-page .wf-meter i { background: var(--hq-blue); }
+/* 작성 양식(B안) — 다우 기안처럼: 구분은 둥근 선택 점 · 입력칸 36 · 받는 현장은 작은 선택칸 · 이름 칸 14/500 */
+#hqScreen.hq-theme-web .wf-page .wf-form th { font-size: 14px; font-weight: 500; color: var(--hq-muted); }
+#hqScreen.hq-theme-web .wf-page .wf-form .wf-seg { gap: 24px; }
+#hqScreen.hq-theme-web .wf-page .wf-form .wf-seg label { flex: none; flex-direction: row; min-height: 0; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 500; color: var(--hq-text); gap: 6px; }
+#hqScreen.hq-theme-web .wf-page .wf-form .wf-seg label:has(input:checked) { background: none; color: var(--hq-text); font-weight: 600; }
+#hqScreen.hq-theme-web .wf-page .wf-form .wf-seg input { position: static; opacity: 1; width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--hq-blue); }
+#hqScreen.hq-theme-web .wf-page .wf-form :is(input[type=text], input[type=date]) { min-height: 36px; height: 36px; font-size: 14px; }
+#hqScreen.hq-theme-web .wf-page .wf-form input[type=checkbox] { accent-color: var(--hq-blue); }
+#hqScreen.hq-theme-web .wf-page .wf-form .wf-sites .wf-site { padding: 4px 12px 4px 8px; font-size: 14px; border-radius: 6px; }
+#hqScreen.hq-theme-web .wf-page .wf-form .wf-text-btn { min-height: 32px; height: 32px; padding: 0 12px; font-size: 13px; }
+#hqScreen.hq-theme-web .wf-page .wf-tabs button span { color: var(--hq-blue); }
+#hqScreen.hq-theme-web .wf-page .wf-short { margin-left: 8px; }
+#hqScreen.hq-theme-web .wf-page .wf-form th label { margin: 0; font: inherit; color: inherit; }

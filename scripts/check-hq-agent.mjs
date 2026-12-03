@@ -17,7 +17,7 @@
 //   A8 업무지시 마무리(11-18) — 목록 '기한 지남 n곳'(완료한 곳 빼고 · 화면 계산) · 상세 '본사 확인' 칸 · 완료한 현장에만 확인 단추 → 누르면 시각
 //      · ★파일럿 본사엔 확인 칸도 기한 지남도 없다(서버 preview 로만 켠다)
 //   A9 교육·자격 기한(11-18) — 데모 본사 메뉴 · 등록 → 남은 날 · 현장에 보내기 = 정해진 id 업무지시 · 현장 완료 → 완료 n/m · 다음 회차 · ★파일럿 막힘
-//   A6 웹 테마(11-19 · Codex 웹 시안) — 파란 위 막대 · 흰 메뉴·본문 · 파랑 강조 하나 — 데모·QA 본사에만 · ★파일럿은 기본 그대로(실제 계산된 색으로 본다)
+//   A6 웹 테마(12-03 B안) — 남보라 위 막대 · 옅은 메뉴·흰 본문 · 보라 강조 하나 — 데모·QA 본사에만 · ★파일럿은 기본 그대로(실제 계산된 색으로 본다)
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -207,8 +207,9 @@ const TESTS = {
         await openHq(page, 'sample-hq');
         const pilot = await colors();
         return [
-            ['A6 데모 본사: 파란 위 막대(#123fa6) · 활성 메뉴 = 옅은 파랑 바탕·파랑 글자 · 만들기 버튼 = 파랑·흰 글자(강조 한 색)', demo.theme && demo.bar === 'flex rgb(18, 63, 166)' && demo.navBg === 'rgb(230, 238, 250)' && demo.navText === 'rgb(18, 63, 166)' && demo.run === 'rgb(18, 63, 166)' && demo.runText === 'rgb(255, 255, 255)', demo],
-            ['A6 ★메뉴·본문 바탕 = 흰색(Codex 웹 시안 · 옛 Graphite·Glacier 걷음)', demo.side === 'rgb(255, 255, 255)' && demo.canvas === 'rgb(255, 255, 255)', demo],
+            // 12-03 B안(본사_디자인_기준.md) — 남보라 틀 · 보라 강조 하나 · 메뉴 옅은 회보라 · 본문 흰색
+            ['A6 데모 본사: 남보라 위 막대(#17133A) · 활성 메뉴 = 옅은 보라 바탕·짙은 보라 글자 · 만들기 버튼 = 보라·흰 글자(강조 한 색)', demo.theme && demo.bar === 'flex rgb(23, 19, 58)' && demo.navBg === 'rgb(239, 237, 253)' && demo.navText === 'rgb(61, 45, 184)' && demo.run === 'rgb(91, 71, 224)' && demo.runText === 'rgb(255, 255, 255)', demo],
+            ['A6 ★메뉴 바탕 #F7F7FB · 본문 바탕 흰색(B안)', demo.side === 'rgb(247, 247, 251)' && demo.canvas === 'rgb(255, 255, 255)', demo],
             ['A6 ★파일럿(sample-hq)은 테마가 안 켜지고 위 막대도 없이 기본 파랑 그대로(활성 메뉴 #eef3fe) · 에이전트 화면도 안 남는다', !pilot.theme && pilot.bar === 'none' && pilot.navBg === 'rgb(238, 243, 254)' && pilot.side === 'rgb(255, 255, 255)' && !pilot.run, pilot],
         ];
     },
