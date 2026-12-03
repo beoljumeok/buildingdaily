@@ -37,7 +37,7 @@ const MUTS = [
     ['★본사 업무가 다시 팝업(페이지 자리에 안 붙임)', 'hq.js', "if (wfOn(view)) root.querySelector('.hqm-wf-slot')?.replaceWith(wfHost());", '', ['A7', 'A8', 'A9', 'A10']],
     ['요약을 안 부름', 'hq.js', '    if (task.result?.rows?.length) summarize(task);', '', ['A11']],
     ['★모델 답을 근거 검사 없이 그대로 실음', 'hq.js', 'task.summary = { lines: groundSummary(raw, items) };', 'task.summary = { lines: (JSON.parse(raw).lines || []).map((l) => ({ text: l.text, refs: (l.refs || []).map((n) => items[n - 1]).filter(Boolean) })) };', ['A11']],
-    ['열람을 다시 글자로', 'workflow.js', '<td>${readMark(r)}</td><td class="wf-last">', "<td>${r.readAt ? stamp(r.readAt) : '안 읽음'}</td><td class=\"wf-last\">", ['A10']],
+    ['열람을 다시 글자로', 'workflow.js', '<td>${readMark(r)}</td>${req.map(', "<td>${r.readAt ? stamp(r.readAt) : '안 읽음'}</td>${req.map(", ['A10']],
     ['상세 오른쪽 세부 정보가 빠짐', 'workflow.js', '<aside class="wf-props" aria-label="세부 정보"><h3>세부 정보</h3>${facts(cells)}</aside>', '', ['A10']],
     ['다른 목록으로 가도 메뉴·머리가 그대로', 'workflow.js', "if (hqPage && ['messages', 'standards', 'duties'].includes(op)) hqPage.onView(op);", '', ['A10']],
     ['★새 판에 key 를 안 보냄(기준이 하나 더 생김)', 'workflow.js', "key: document.getElementById('wfKey')?.value || undefined,", '', ['A7']],
@@ -53,6 +53,9 @@ const MUTS = [
     ['예시 원문을 서버에서 찾음', 'hq.js', '...(state.hqDemo ? demoSiteData(aptId) : await fetchHqSiteData(aptId))', '...await fetchHqSiteData(aptId)', ['A10']],
     ['★예시 화면에서 에이전트를 끔(11-19 실제 사고)', 'hq.js', 'const agentOn = () => AGENT_ORGS.has(state.hqOrg?.id);', 'const agentOn = () => !state.hqDemo && AGENT_ORGS.has(state.hqOrg?.id);', ['A1', 'A10']],
     ['★본사가 바뀌어도 에이전트 화면이 남음', 'hq.js', "if (view === 'agent' && !agentOn()) view = 'overview';", '', ['A6']],
+    ['★제출 부족을 안 셈(완료면 다 된 걸로)', 'workflow.js', "const short = (m, r) => m.kind === 'task' && r?.status === 'done' && missing(m, r).length > 0;", 'const short = () => false;', ['A12']],
+    ['완료 시 제출 칸이 파일럿에도', 'workflow.js', '${canPreview ? row(', '${true ? row(', ['A12']],
+    ['상세 표에 제출 열이 없음', 'workflow.js', "${req.map(k => html`<th>${k === 'log' ? '업무일지' : reqLabel(k)}</th>`)}", '', ['A12']],
 ];
 
 const LOGS = [
@@ -296,8 +299,8 @@ const TESTS = {
         const rows = () => page.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-receipts tbody tr')].map((tr) => [...tr.children].map((td) => td.textContent.trim())));
         await openHq(page, 'demo-hq'); await wire();
         await page.click('#hqView nav [data-hqtab="messages"]');
-        await until(page, () => !!document.querySelector('#workflowDialog .wf-card'));
-        const listed = await text(page, '#workflowDialog .wf-card');
+        await until(page, () => !!document.querySelector('#workflowDialog .wf-list tbody tr'));
+        const listed = await text(page, '#workflowDialog .wf-list tbody tr');
         await page.click('#workflowDialog .wf-card-open');
         await until(page, () => !!document.querySelector('#workflowDialog .wf-receipts'));
         const head = await page.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-receipts th')].map((t) => t.textContent));
@@ -312,7 +315,7 @@ const TESTS = {
         await page.evaluate(() => document.getElementById('workflowDialog')?.close());
         await openHq(page, 'sample-hq'); await wire();
         await page.evaluate(() => window.__hq.hqNavigate({ dataset: { hqtab: 'messages' } }));
-        await until(page, () => !!document.querySelector('#workflowDialog .wf-card'));
+        await until(page, () => !!document.querySelector('#workflowDialog .wf-list tbody tr'));
         await page.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'detail', id: 'a8-pilot' } }));
         await until(page, () => !!document.querySelector('#workflowDialog .wf-receipts'));
         const pilot = await page.evaluate(() => ({ head: [...document.querySelectorAll('#workflowDialog .wf-receipts th')].map((t) => t.textContent), text: document.getElementById('workflowDialog').textContent }));
@@ -443,7 +446,8 @@ const TESTS = {
         await page.evaluate(() => document.getElementById('hqmDrawer')?.close?.());
         return [
             ['A10 데모 본사 계정 메뉴 = 에이전트 · 공지·업무지시 · 회사 기준 · 교육·자격 기한', nav.length === 4, nav],
-            ['A10 예시 공지·업무지시 목록(기한 지남을 먼저 표시) · 서버 hqMessages 호출 0', /기한 지난 업무지시/.test(list) && /기한 지남/.test(list) && list.includes('동절기 배관 동파 예방 점검') && list.indexOf('동절기 배관 동파 예방 점검') < list.indexOf('최근 공지·업무지시') && calls.msg === 0, { list: list.slice(0, 200), calls }],
+            // 12-03 골조 ③ — 묶음 탭 + 표. 기한 지난 지시가 표 첫 줄(옛 '기한 지난 업무지시' 묶음 제목 대신)
+            ['A10 예시 공지·업무지시 목록(묶음 탭 · 기한 지난 지시가 첫 줄) · 서버 hqMessages 호출 0', /기한 지남 1/.test(list) && /\d곳 기한 지남/.test(list) && list.includes('동절기 배관 동파 예방 점검') && list.indexOf('동절기 배관 동파 예방 점검') < list.indexOf('소방안전관리자 실무교육') && calls.msg === 0, { list: list.slice(0, 200), calls }],
             ['A10 완료한 현장에만 확인 단추(예시 1곳) → 누르면 사라진다', checks0 === 1, checks0],
             ['A10 상세(웹 시안 p110) — 제목 아래 상태 칩 하나·보낸 날·대상 수 · 오른쪽 세부 정보(기한·완료·기한 지남)', layout.chip === '진행 중' && /보냄 · 대상 8곳/.test(layout.meta) && ['세부 정보', '기한', '완료', '기한 지남'].every((t) => layout.props.includes(t)), layout],
             ['A10 열람 = 글자 대신 표시(사용자 11-19) — 8곳 모두 표시 · 읽음·안 읽음은 aria-label 로 · 칸에 글자 없음', layout.reads.length === 8 && layout.reads.filter((x) => x === '안 읽음').length === 3 && layout.reads.some((x) => /읽음$/.test(x) && x !== '안 읽음') && layout.readText === '', { reads: layout.reads, readText: layout.readText }],
@@ -480,6 +484,81 @@ const TESTS = {
             ['A11 프롬프트 = 번호 붙은 근거 · 지어내지 말 것 · JSON', /\[1\] /.test(s.prompt) && s.prompt.includes('새로 지어내지 않는다') && s.json === true, s.prompt.slice(0, 160)],
             ['A11 근거 번호를 누르면 그 원문(11/09 업무일지)', s.refs.join() === 'logs:l-1109' && opened && title.includes('2026.11.09 업무일지'), { refs: s.refs, title }],
             ['A11 AI 가 실패해도 업무표는 그대로 · 요약 칸에 실패 문구', failed.table && failed.summary.includes('AI 처리에 실패했습니다'), failed],
+        ];
+    },
+    // A12 업무지시 '완료 시 제출'(12-03 골조) — 서버 messages.js 실제 코드 + 본사 화면
+    async A12(app) {
+        const { page } = app;
+        for (const k of [...fixtureData.keys()]) if (/^orgs\/(demo-hq|org-a)\/messages\/a12|^hqInbox\/apt-/.test(k)) fixtureData.delete(k);
+        fixtureData.set('orgs/demo-hq/buildings/apt-a', { name: '예시빌딩' }); fixtureData.set('orgs/demo-hq/buildings/apt-b', { name: '예시빌딩' });
+        fixtureData.set('apartments/apt-a/workLogs/a12-log', { date: '2026-12-03', content: '- 지하 소화전 보온재 확인\n- 주차장 배수구 청소', workPhotos: ['u1', 'u2'] });
+        fixtureTokens['a12-a'] = { uid: 'a12-a', role: 'staff', aptId: 'apt-a' }; fixtureTokens['a12-b'] = { uid: 'a12-b', role: 'staff', aptId: 'apt-b' };
+        const srv = async (token, body) => {
+            const out = { code: 200, headers: {}, set() { return this; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, send(b) { this.body = b; return this; } };
+            await msgHandlers.hqMessages({ method: 'POST', headers: { authorization: 'Bearer ' + token, origin: 'http://localhost:5599' }, body }, out);
+            return out;
+        };
+        const base = { action: 'create', kind: 'task', title: '동파 점검', body: '확인 후 회신', aptIds: ['apt-a', 'apt-b'] };
+        const pilot = await srv('hq', { ...base, requestId: 'a12-pilot', aptIds: ['site-a'], require: ['photo'] });
+        const bad = await srv('hqDemo', { ...base, requestId: 'a12-bad', require: ['form'] });
+        const notice = await srv('hqDemo', { ...base, requestId: 'a12-notice', kind: 'notice', require: ['photo'] });
+        const ok = await srv('hqDemo', { ...base, requestId: 'a12-task', require: ['log', 'photo'] });
+        const lineBad = await srv('a12-a', { action: 'reply', id: 'a12-task', requestId: 'a12-rx', text: '완료', status: 'done', links: [{ collection: 'workLogs', id: 'a12-log', line: 5 }] });
+        // 같은 일지의 두 줄 — 사진은 일지째 한 번(2장)
+        await srv('a12-a', { action: 'reply', id: 'a12-task', requestId: 'a12-r1', text: '완료', status: 'done', links: [{ collection: 'workLogs', id: 'a12-log', line: 1 }, { collection: 'workLogs', id: 'a12-log', line: 0 }] });
+        await srv('a12-b', { action: 'reply', id: 'a12-task', requestId: 'a12-r2', text: '했어요', status: 'done' });
+        const linked = await srv('hqDemo', { action: 'linked', id: 'a12-task', replyId: 'a12-r1', linkIndex: 1 });
+        const saved = fixtureData.get('orgs/demo-hq/messages/a12-task');
+        // 옛 모양: 완료 시 제출 없는 지시 · link 하나 — 예전 그대로(evidence 안 쌓임 · link 저장)
+        await srv('hqDemo', { ...base, requestId: 'a12-old' });
+        await srv('a12-a', { action: 'reply', id: 'a12-old', requestId: 'a12-r3', text: '완료', status: 'done', link: { collection: 'workLogs', id: 'a12-log' } });
+        const old = fixtureData.get('orgs/demo-hq/messages/a12-old');
+        let token = 'hqDemo';
+        await page.exposeFunction('__hqMsg12', async (body) => { const o = await srv(token, body); return { code: o.code, body: o.body }; });
+        await openHq(page, 'demo-hq');
+        await page.evaluate(async () => {
+            const before = window.fetch;
+            window.fetch = async (url, opt) => {
+                if (!/\/hqMessages$/.test(String((url && url.url) || url))) return before(url, opt);
+                const r = await window.__hqMsg12(JSON.parse((opt && opt.body) || '{}'));
+                return new Response(JSON.stringify(r.body), { status: r.code, headers: { 'Content-Type': 'application/json' } });
+            };
+            (await import('/js/store.js')).state.currentUserRole = 'hq'; window.__hq.renderHq();
+        });
+        await page.click('#hqView nav [data-hqtab="messages"]');
+        await until(page, () => !!document.querySelector('#workflowDialog .wf-list tbody tr'));
+        const tabs = await page.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-tabs button')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()));
+        await page.click('#workflowDialog [data-op="folder"][data-folder="short"]');
+        const shortRows = await page.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-list tbody tr')].map((tr) => tr.children[1].textContent.trim()));
+        await page.click('#workflowDialog .wf-card-open[data-id="a12-task"]');
+        await until(page, () => !!document.querySelector('#workflowDialog .wf-receipts'));
+        const rows = () => page.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-receipts tbody tr')].map((tr) => [...tr.children].map((td) => td.textContent.trim())));
+        const head = await page.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-receipts th')].map((t) => t.textContent));
+        const all = await rows();
+        await page.click('#workflowDialog [data-op="rows"][data-rows="short"]');
+        const onlyShort = await rows();
+        await page.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'compose' } }));
+        await until(page, () => !!document.querySelector('#workflowDialog .wf-form'));
+        const form = await page.evaluate(() => ({ th: [...document.querySelectorAll('#workflowDialog .wf-form th')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()), req: [...document.querySelectorAll('[name=wfRequire]')].map((n) => n.value), kind: document.querySelector('input[name=wfKind]:checked')?.value }));
+        token = 'hq';
+        await page.evaluate(() => document.getElementById('workflowDialog')?.close());
+        await openHq(page, 'sample-hq');
+        await page.evaluate(() => window.__hq.hqNavigate({ dataset: { hqtab: 'messages' } }));
+        await until(page, () => /공지·업무지시/.test(document.getElementById('workflowDialog')?.textContent || ''));
+        await page.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'compose' } }));
+        await until(page, () => !!document.querySelector('#workflowDialog .wf-form'));
+        const pilotForm = await page.evaluate(() => ({ req: document.querySelectorAll('[name=wfRequire]').length, tabs: [...document.querySelectorAll('#workflowDialog .wf-tabs button')].length }));
+        return [
+            ['A12 서버: 파일럿 본사·공지·모르는 항목은 완료 시 제출을 못 둔다(400) · 데모 본사 업무지시는 저장(순서 정리)', pilot.code === 400 && bad.code === 400 && notice.code === 400 && ok.code === 200 && saved.require.join() === 'photo,log', { pilot: pilot.code, bad: bad.code, notice: notice.code, ok: ok.code, req: saved?.require }],
+            ['A12 서버: 없는 일지 줄은 거절 · 고른 줄 글자를 서버가 문서에서 읽어 저장 · 사진은 일지째 한 번', lineBad.code === 400 && saved.replies[0].links.map((l) => l.text).join('|') === '주차장 배수구 청소|지하 소화전 보온재 확인'
+                && JSON.stringify(saved.receipts['apt-a'].evidence) === '{"photo":2,"log":2,"approval":0}' && JSON.stringify(saved.receipts['apt-b'].evidence) === '{"photo":0,"log":0,"approval":0}', { lineBad: lineBad.code, links: saved.replies[0].links, ev: saved.receipts }],
+            ['A12 서버: 두 번째 연결을 열면 그 줄 번호(0)', linked.code === 200 && linked.body.record.line === 0, linked.body],
+            ['A12 ★옛 모양(완료 시 제출 없음 · link 하나)은 예전 그대로', !old.require && !old.receipts['apt-a'].evidence && old.replies[0].link?.id === 'a12-log' && !('line' in old.replies[0].link), old.replies[0]],
+            ['A12 목록: 묶음 탭에 제출 부족 1 · 누르면 그 지시만', tabs.some((t) => t === '제출 부족 1') && shortRows.join() === '동파 점검', { tabs, shortRows }],
+            ["A12 상세: 사진·업무일지 열 · 예시빌딩 '없음 (제출 부족)'이 완료 중 위 · 제출 부족 탭은 그 현장만", head.join() === '현장,상태,열람,사진,업무일지,마지막 소식,본사 확인' && all[0][0] === '예시빌딩' && /제출 부족/.test(all[0][3])
+                && all[1][3] === '2장' && all[1][4] === '2줄' && onlyShort.length === 1 && onlyShort[0][0] === '예시빌딩', { head, all, onlyShort }],
+            ['A12 작성 = 이름 칸 표(구분·제목·받는 현장·처리 기한·완료 시 제출·파일 첨부·내용) · 기본 업무지시', form.th.join('|') === '구분|제목|받는 현장 2곳|처리 기한|완료 시 제출|파일 첨부|내용' && form.req.join() === 'photo,log,approval' && form.kind === 'task', form],
+            ["A12 ★파일럿 본사엔 '완료 시 제출' 칸이 없다(서버 canPreview)", pilotForm.req === 0, pilotForm],
         ];
     },
 };

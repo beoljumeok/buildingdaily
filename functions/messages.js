@@ -14,6 +14,19 @@ const { createHash } = require('node:crypto');
 const logger = require('firebase-functions/logger');
 const { isDocumentId, verifyRequestUser, isOrgAccount, isSiteStaff, readSiteMembership } = require('./appAccess');
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// 업무지시 '완료 시 제출'(12-03 골조 확정) — 본사가 보낼 때 고른다. ★public/js/features/workflow.js REQUIRE 와 한 쌍
+//   ponytail: '회사 양식으로 제출'은 제출 방식이 안 정해져 뺐다 — 정해지면 여기와 화면 REQUIRE 에 함께 더한다.
+const REQUIRE = ['photo', 'log', 'approval'];
+const IMAGE = new Set(['image/jpeg', 'image/png']);
+// 회신 한 건이 더하는 제출 수 — 사진 = 회신에 올린 사진 + 연결한 일지의 사진(서버가 문서를 읽어 센 값 · 같은 일지의 줄 여럿이어도 일지째 한 번)
+//   ★화면 workflow.js evidenceNote 와 같은 셈
+const evidenceOf = (files, links) => ({
+    photo: files.filter(f => IMAGE.has(f.mime)).length + [...new Map(links.map(l => [l.collection + '/' + l.id, l.photos || 0])).values()].reduce((a, b) => a + b, 0),
+    log: links.filter(l => l.collection === 'workLogs').length,
+    approval: links.filter(l => l.collection === 'approvals').length,
+});
+// 일지 본문의 '비어 있지 않은 줄' — 회신이 고른 줄 번호의 기준. 화면(workflow.js logLines)과 같은 셈
+const logLines = content => String(content || '').split(/\r?\n/).map(s => s.trim().replace(/^[-·•*]\s*/, '')).filter(Boolean);
 // 새 본사 기능(회사 기준 올리기 · 지시 '본사 확인' · 기한 지남 표시)을 먼저 여는 본사 — 데모·QA 먼저(청사진 §9).
 // 화면은 이 목록을 들고 있지 않고 서버 응답(canPublish · 메시지의 preview)으로만 안다. 운영 본사로 넓히는 건 따로 승인
 const PREVIEW_ORGS = new Set(['demo-hq', 'qa-hq']);
@@ -40,8 +53,9 @@ const str = (value, max, required = false) => {
 function dto(snap, aptId, summary = false) {
     const d = snap.data(), receipts = d.receipts || {};
     return { id: snap.id, orgId: d.orgId, title: d.title, ...(summary ? {} : { body: d.body }), kind: d.kind, due: d.due, ...(d.key ? { key: d.key } : {}), ...(PREVIEW_ORGS.has(d.orgId) ? { preview: true } : {}),
+        ...(d.require?.length ? { require: d.require } : {}),
         createdAt: iso(d.createdAt), ...(summary ? {} : { files: d.files || [] }),
-        receipts: Object.fromEntries(Object.entries(receipts).filter(([id]) => !aptId || id === aptId).map(([id, r]) => [id, { readAt: iso(r.readAt), status: r.status, checkedAt: iso(r.checkedAt) }])),
+        receipts: Object.fromEntries(Object.entries(receipts).filter(([id]) => !aptId || id === aptId).map(([id, r]) => [id, { readAt: iso(r.readAt), status: r.status, checkedAt: iso(r.checkedAt), ...(r.evidence ? { evidence: r.evidence } : {}) }])),
         ...(summary ? {} : { replies: (d.replies || []).filter(r => !aptId || r.aptId === aptId) }),
         recipientNames: aptId ? { [aptId]: d.recipientNames?.[aptId] || aptId } : d.recipientNames };
 }
@@ -154,7 +168,8 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
                     if (snap.exists && snap.data().receipts?.[me.aptId]) messages.push(dto(snap, me.aptId, true));
                 }
             }
-            const result = { messages, cursor: page.docs.length > 30 ? page.docs[29].id : null };
+            // canPreview — 본사 작성 화면이 '완료 시 제출' 칸을 띄울지(화면이 본사 목록을 따로 들고 있지 않게 · standards 의 canPublish 와 같은 길)
+            const result = { messages, cursor: page.docs.length > 30 ? page.docs[29].id : null, ...(me.role === 'hq' ? { canPreview: PREVIEW_ORGS.has(me.orgId) } : {}) };
             // ★최근 30건 밖으로 밀린 '아직 처리할 것'(안 읽은 알림 · 완료 안 된 업무지시)도 첫 화면에 돌려준다(QA 12-01 §6).
             //   미완료 지시 1건 뒤에 공지 32건이 오자 현장 홈은 '새로 확인할 본사 알림이 없습니다', 목록은 '모두 처리함'이었다.
             //   받은 알림(hqInbox)엔 종류·처리 상태가 없어 원본을 읽어 가른다.
@@ -263,6 +278,11 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
             const key = standard ? String(input.key || input.requestId) : '';
             if (standard && !isDocumentId(key)) throw fail(400, '발송 정보가 올바르지 않습니다.');
             if (standard && key !== input.requestId && (await db.collection(`orgs/${me.orgId}/messages`).where('key', '==', key).limit(1).get()).empty) throw fail(400, '새 판을 올릴 기준을 찾을 수 없습니다.');
+            // 완료 시 제출 — 업무지시만, 새 기능을 여는 본사만. 없으면 예전 지시와 같다('확인'만)
+            const asked = input.require === undefined ? [] : input.require;   // ★이름을 require 로 두지 말 것 — CJS 의 require 를 가린다
+            if (!Array.isArray(asked) || asked.some(v => !REQUIRE.includes(v))) throw fail(400, '완료 시 제출 항목이 올바르지 않습니다.');
+            const required = REQUIRE.filter(v => asked.includes(v));
+            if (required.length && (input.kind !== 'task' || !PREVIEW_ORGS.has(me.orgId))) throw fail(400, '완료 시 제출은 업무지시에만 둘 수 있습니다.');
             if (!Array.isArray(input.aptIds) || input.aptIds.length > 60) throw fail(400, '발송 대상은 60곳까지 선택할 수 있습니다.');
             const ids = [...new Set(input.aptIds)];
             if (!ids.length || ids.some(id => !isDocumentId(id))) throw fail(400, '발송 대상을 선택해 주세요.');
@@ -274,7 +294,7 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
             }
             const decoded = decodeFiles(input.files), ref = db.doc(`orgs/${me.orgId}/messages/${input.requestId}`);
             // 공지·업무지시의 지문은 예전 그대로(key 없음) — 배포를 넘는 재시도가 409 로 바뀌지 않게
-            const fingerprint = hash(JSON.stringify({ title, body, due, kind: input.kind, ids: ids.sort(), files: decoded.map(f => [f.name, f.digest]), ...(standard ? { key } : {}) }));
+            const fingerprint = hash(JSON.stringify({ title, body, due, kind: input.kind, ids: ids.sort(), files: decoded.map(f => [f.name, f.digest]), ...(standard ? { key } : {}), ...(required.length ? { required } : {}) }));
             const old = await ref.get();
             if (old.exists) {
                 if (old.data().uid !== me.uid || old.data().fingerprint !== fingerprint) throw fail(409, '동일 요청의 내용이 변경되었습니다. 새 요청으로 보내 주세요.');
@@ -287,7 +307,7 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
                     if (current.data().uid !== me.uid || current.data().fingerprint !== fingerprint) throw fail(409, '발송 요청이 충돌했습니다.');
                     return;
                 }
-                const data = { orgId: me.orgId, uid: me.uid, fingerprint, title, body, kind: input.kind, due, files, ...(standard ? { key } : {}),
+                const data = { orgId: me.orgId, uid: me.uid, fingerprint, title, body, kind: input.kind, due, files, ...(standard ? { key } : {}), ...(required.length ? { require: required } : {}),
                     createdAt: FieldValue.serverTimestamp(), recipientNames: names,
                     receipts: Object.fromEntries(ids.map(id => [id, { readAt: null, status: 'pending' }])), replies: [] };
                 tx.set(ref, data);
@@ -303,14 +323,17 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
         if (input.action === 'detail') return res.json({ message: dto(snap, me.role === 'staff' ? me.aptId : null) });
         if (input.action === 'linked') {
             const reply = (snap.data().replies || []).find(r => r.id === input.replyId && (me.role === 'hq' || r.aptId === me.aptId));
-            if (!reply?.link || !await readSiteMembership(db, orgId, reply.aptId)) throw fail(403, '연결 기록의 현장 소속을 확인할 수 없습니다.');
-            const { collection, id } = reply.link;
+            // linkIndex — 한 회신에 연결이 여럿일 때(12-03). 옛 회신은 link 하나뿐이라 0번 = link
+            const links = reply?.links || (reply?.link ? [reply.link] : []);
+            const pick = input.linkIndex === undefined ? 0 : input.linkIndex;
+            if (!Number.isInteger(pick) || !links[pick] || !await readSiteMembership(db, orgId, reply.aptId)) throw fail(403, '연결 기록의 현장 소속을 확인할 수 없습니다.');
+            const { collection, id, line } = links[pick];
             if (!['workLogs', 'approvals'].includes(collection) || !isDocumentId(id)) throw fail(400, '연결 기록이 올바르지 않습니다.');
             const linked = await db.doc(`apartments/${reply.aptId}/${collection}/${id}`).get();
             if (!linked.exists || (collection === 'approvals' && linked.data().status === '임시저장')) throw fail(404, '연결 기록을 찾을 수 없습니다.');
             const d = linked.data(), raw = d.rawData || {};
             // 순수 텍스트만 제공. 결재 HTML·원본 다운로드 URL은 반환하지 않는다.
-            return res.json({ record: { title: collection === 'workLogs' ? '업무일지' : String(d.title || ''), date: String(d.date || ''),
+            return res.json({ record: { title: collection === 'workLogs' ? '업무일지' : String(d.title || ''), date: String(d.date || ''), ...(Number.isInteger(line) ? { line } : {}),
                 content: String(collection === 'workLogs' ? d.content || '' : raw.docPurpose || raw.expNote || raw.what || ''),
                 blocks: plainBlocks(raw.docBodyBlocks) } });
         }
@@ -346,19 +369,34 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
             // 회사 기준은 처리할 일이 아니라 지킬 기준이다 — 질문(댓글)만 받는다. 확인은 '읽음'으로 남는다
             if (snap.data().kind === 'standard' && input.status !== 'comment') throw fail(400, '회사 기준에는 질문만 남길 수 있습니다.');
             const text = str(input.text, 4000, true);
-            // 받은 객체를 통째로 저장하지 않는다 — 검사한 두 칸만 남긴다
-            const link = input.link ? { collection: input.link.collection, id: input.link.id } : null;
-            if (link) {
-                if (!['workLogs', 'approvals'].includes(link.collection) || !isDocumentId(link.id)) throw fail(400, '연결할 기록이 올바르지 않습니다.');
-                const record = await db.doc(`apartments/${me.aptId}/${link.collection}/${link.id}`).get();
-                if (!record.exists || (link.collection === 'approvals' && record.data().status === '임시저장')) throw fail(400, '공유 가능한 기록을 확인해 주세요.');
+            // 받은 객체를 통째로 저장하지 않는다 — 검사한 칸만 남긴다.
+            //   links(12-03) = '내 기록에서 가져오기' — 일지는 줄 번호(line)까지. 옛 화면이 보내는 link 하나도 그대로 받는다
+            const asked = Array.isArray(input.links) ? input.links : input.link ? [input.link] : [];
+            if (asked.length > 10) throw fail(400, '연결할 기록은 10개까지 고를 수 있습니다.');
+            const links = [];
+            for (const l of asked) {
+                if (!['workLogs', 'approvals'].includes(l?.collection) || !isDocumentId(l.id)) throw fail(400, '연결할 기록이 올바르지 않습니다.');
+                const record = await db.doc(`apartments/${me.aptId}/${l.collection}/${l.id}`).get();
+                if (!record.exists || (l.collection === 'approvals' && record.data().status === '임시저장')) throw fail(400, '공유 가능한 기록을 확인해 주세요.');
+                const out = { collection: l.collection, id: l.id };
+                if (l.collection === 'workLogs') {
+                    const d = record.data(), lines = logLines(d.content);
+                    if (l.line !== undefined) {
+                        if (!Number.isInteger(l.line) || !lines[l.line]) throw fail(400, '연결할 일지 줄을 다시 골라 주세요.');
+                        Object.assign(out, { line: l.line, text: lines[l.line].slice(0, 300), date: String(d.date || '') });
+                    }
+                    out.photos = Math.min((d.workPhotos || d.photos || []).length, 100);   // 현장이 보낸 수가 아니라 서버가 센 수
+                }
+                if (!links.some(x => x.collection === out.collection && x.id === out.id && x.line === out.line)) links.push(out);
             }
             const decoded = decodeFiles(input.files);
-            const fingerprint = hash(JSON.stringify({ text, status: input.status, link, files: decoded.map(f => [f.name, f.digest]) }));
+            // 지문은 예전 모양 그대로(link 하나) — 배포를 넘는 재시도가 409 로 바뀌지 않게. 여럿이면 links 로
+            const fingerprint = hash(JSON.stringify({ text, status: input.status, ...(Array.isArray(input.links) ? { links: links.map(l => [l.collection, l.id, l.line ?? null]) } : { link: links[0] ? { collection: links[0].collection, id: links[0].id } : null }), files: decoded.map(f => [f.name, f.digest]) }));
             const files = await storeFiles(decoded, orgId, ref.id, input.requestId);
             reply = { id: input.requestId, aptId: me.aptId, uid: me.uid, text, status: input.status,
                 // 배열 안에는 serverTimestamp를 쓸 수 없다. 서버에서 확인한 시각만 기록한다.
-                at: new Date().toISOString(), link, files, fingerprint };
+                // link = 첫 연결(옛 화면이 '연결된 업무일지 열기'를 그대로 그리게) · links = 전부
+                at: new Date().toISOString(), link: links[0] || null, ...(links.length ? { links } : {}), files, fingerprint };
         }
         await db.runTransaction(async tx => {
             const current = await tx.get(ref), d = current.data();
@@ -373,6 +411,11 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
                     if (replies.length >= 100) throw fail(400, '회신은 메시지당 100개까지 가능합니다. 새 업무지시를 요청해 주세요.');
                     replies.push(reply);
                     if (input.status !== 'comment') { receipt.status = input.status; delete receipt.checkedAt; delete receipt.checkedBy; }   // 새 상태 보고 = 옛 본사 확인 무효
+                    // 제출 수는 회신마다 더한다(사실의 합 — 실패·미확인 상태가 아니다). 본사 목록이 회신 본문 없이 '제출 부족'을 가른다
+                    if (d.require?.length) {
+                        const add = evidenceOf(reply.files, reply.links || []), had = receipt.evidence || {};
+                        receipt.evidence = Object.fromEntries(REQUIRE.map(k => [k, (had[k] || 0) + add[k]]));
+                    }
                 }
             }
             receipts[me.aptId] = receipt;

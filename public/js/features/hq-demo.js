@@ -331,10 +331,13 @@ function seedDemoBox(dutyMessageId) {
             { 'demo-0': { ...read(-4), status: 'done', checkedAt: demoAt(-1, 10) }, 'demo-1': { ...read(-3), status: 'done' }, 'demo-2': { ...read(-3), status: 'progress' }, 'demo-3': read(-2), 'demo-4': read(-2) },
             [reply('demo-0', 'done', '자체점검 완료. 지적 사항 없음', -2), reply('demo-1', 'done', '점검 완료. 3층 감지기 1개 교체함', -1), reply('demo-2', 'progress', '점검 업체 목요일 방문 예정', -1)],
             { due: isoFromOffset(5) }),
+        // 완료 시 제출(12-03) — 사진·업무일지. demo-0 은 둘 다 냈고, demo-4 는 사진만 내서 '제출 부족'
         msg('demo-task-pipe', 'task', '동절기 배관 동파 예방 점검', '- 옥상·지하 노출 배관 보온재 상태 확인\n- 결과 회신(사진 있으면 첨부)', -9,
-            { 'demo-4': { ...read(-8), status: 'done' }, 'demo-5': { ...read(-7), status: 'progress' }, 'demo-0': read(-8), 'demo-1': read(-8), 'demo-6': read(-6) },
-            [reply('demo-4', 'done', '보온재 교체 2곳 완료', -5), reply('demo-5', 'progress', '지하 배관 보온재 견적 받는 중', -4)],
-            { due: isoFromOffset(-2) }),
+            { 'demo-4': { ...read(-8), status: 'done', evidence: { photo: 2, log: 0, approval: 0 } }, 'demo-5': { ...read(-7), status: 'progress' }, 'demo-0': { ...read(-8), status: 'done', evidence: { photo: 3, log: 1, approval: 0 } }, 'demo-1': read(-8), 'demo-6': read(-6) },
+            [{ ...reply('demo-4', 'done', '보온재 교체 2곳 완료', -5), files: [{ name: '보온재-1.jpg', mime: 'image/jpeg', size: 210000 }, { name: '보온재-2.jpg', mime: 'image/jpeg', size: 190000 }] },
+                reply('demo-5', 'progress', '지하 배관 보온재 견적 받는 중', -4),
+                { ...reply('demo-0', 'done', '옥상 배관 보온재 이상 없음', -3), links: [{ collection: 'workLogs', id: 'demo-log', line: 0, text: '옥상 노출 배관 보온재 확인, 찢어진 곳 테이프 보수', date: isoFromOffset(-3), photos: 3 }] }],
+            { due: isoFromOffset(-2), require: ['photo', 'log'] }),
         msg('demo-notice-edu', 'notice', '12월 본사 정기 교육 안내', '- 일시: 12월 둘째 주 화요일 14시\n- 장소: 본사 3층 교육장\n- 대상: 현장 소장 전원', -3,
             Object.fromEntries(ids.slice(0, 6).map((a, i) => [a, read(-3 + (i % 2))]))),
         msg('demo-std-log-1', 'standard', '현장 업무일지 작성 기준', '- 하루 한 번 이상 작성\n- 설비 점검은 승강기·소방·기계·전기로 나눠 적기', -40,
@@ -363,7 +366,7 @@ export function demoMessages(input, { addMonths, dutyMessageId }) {
     const filled = (v) => typeof v === 'string' && v.trim();
     const targets = (v) => [...new Set(Array.isArray(v) ? v : [])];
     switch (input.action) {
-    case 'list': return { messages: msgs.slice().sort(newest).map(summary), cursor: null };
+    case 'list': return { messages: msgs.slice().sort(newest).map(summary), cursor: null, canPreview: true };
     case 'detail': return { message: structuredClone(find(input.id)) };
     case 'standards': {
         const groups = new Map();
@@ -380,6 +383,7 @@ export function demoMessages(input, { addMonths, dutyMessageId }) {
         msgs.push({ id: input.requestId, orgId: DEMO_ORG.id, title: input.title.trim(), body: input.body.trim(), kind: input.kind, due: standard ? '' : input.due || '', preview: true,
             createdAt: new Date().toISOString(), files: (input.files || []).map(f => ({ name: f.name, mime: '', size: 0 })), replies: [],
             recipientNames: Object.fromEntries(demoSites().map(s => [s.aptId, s.name])), ...(standard ? { key: input.key || input.requestId } : {}),
+            ...(input.kind === 'task' && input.require?.length ? { require: [...input.require] } : {}),
             receipts: Object.fromEntries(aptIds.map(a => [a, { readAt: null, status: 'pending', checkedAt: null }])) });
         return { id: input.requestId };
     }

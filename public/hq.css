@@ -347,6 +347,10 @@
 #hqScreen .wf-page button { padding: 0 14px; border: 1px solid var(--hq-line); background: var(--hq-surface); font-weight: 600; }
 #hqScreen .wf-page :is(.wf-card-open, .wf-back, .wf-text-btn) { border: 0; background: none; }
 #hqScreen .wf-page .wf-card-open { padding: 0; font-weight: inherit; }
+#hqScreen .wf-page .wf-tabs button { padding: 8px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; font-weight: 500; }   /* 묶음 탭(12-03) — 위 본사 단추 규칙(테두리·좌우 여백)을 걷는다 */
+#hqScreen .wf-page .wf-tabs button[aria-pressed="true"] { border-bottom-color: currentColor; font-weight: 700; }
+#hqScreen .wf-page .wf-receipts button:not(.wf-card-open):not(.wf-text-btn) { min-height: 30px; height: 30px; min-width: 72px; }   /* 표 안 단추 한 크기 — 전역 #hqScreen button(44px)이 그 행만 키웠다(12-03). 30 = 칸 위아래 여백 12px·테두리와 더해 다른 행과 같은 56px */
+#hqScreen .wf-page .wf-list .wf-card-open { min-height: 0; }
 #hqScreen .wf-page .wf-back { padding: 0 4px; }
 #hqScreen .wf-page .wf-back::before { content: '← '; }
 #hqScreen .wf-page h2.wf-title { margin: 4px 0 16px; font-size: 24px; font-weight: 700; }

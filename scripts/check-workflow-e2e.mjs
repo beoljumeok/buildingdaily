@@ -13,6 +13,7 @@
 //   J 휴대폰 폭: '기록한 날' 달력 표시 · 입력칸 16px
 //   K 본사 소속 현장(hqInboxAt): hqMessages 호출 · 본사 상자 · 기한 날짜 dateKo
 //   M 업무지시 마무리(11-18): 기한 지난 지시 '기한 지남'(화면 계산) · 본사 확인 뒤 현장 상세 '본사 확인'
+//   N 완료 시 제출(12-03): 내 일지 줄을 체크해 회신 → 서버가 줄 글자·사진 수를 문서에서 읽어 저장
 //   L 회사 기준: 공지 30건 뒤여도 오늘·공지 목록에서 열기 · 받은 최근 판 하나 · 질문과 읽음 유지
 // ★날짜는 실행일 기준 상대값(정오 고정 · §8-11). 표시 데이터는 전부 예시 — 실사용 현장 내용 없음.
 import { createServer } from 'node:http';
@@ -656,6 +657,35 @@ async function main() {
             await p.screenshot({ path: join(OUT, '12b-웹-업무지시-본사확인.png') });
         });
         await lateApp.context.close();
+        // ── N 완료 시 제출(12-03 골조 ②) — 본사가 '사진·업무일지'를 요구 → 소장이 이미 쓴 일지 줄을 체크해 회신 → 서버가 줄·사진 수를 센다 ──
+        const LOG = { date: day(0), content: '- 지하 소화전 보온재 확인\n- 주차장 배수구 청소', workPhotos: ['https://storage.fake.test/e2e-a.jpg', 'https://storage.fake.test/e2e-b.jpg'] };
+        fixtureData.set('apartments/sample-site/workLogs/e2e-log', LOG);   // 서버(messages.js)가 읽는 쪽
+        await asDemo({ action: 'create', requestId: 'e2e-req', kind: 'task', title: '동파 점검 결과 제출', body: '보온재 확인 후 회신', due: day(2), aptIds: ['sample-site'], require: ['photo', 'log'] });
+        const reqApp = await openApp(browser, { apartment: { hqInboxAt: { seconds: 1 } } });
+        await check("N 완료 시 제출 — 상세 '완료 시 제출' 칸 · 회신 칸에 내 일지 줄 · 고르면 '사진 2장 ✓ · 업무일지 1줄 ✓' · 저장 = 그 줄과 서버가 센 사진 수", async () => {
+            const p = reqApp.page;
+            await p.evaluate(log => window.firebase.__write('apartments/sample-site/workLogs/e2e-log', log), LOG);   // 화면(state.logsData)이 읽는 쪽
+            await p.evaluate(async () => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'detail', id: 'e2e-req' } }));
+            await p.waitForSelector('#workflowDialog .wf-main-act', { timeout: 8000 });
+            const facts = await p.textContent('#workflowDialog .wf-facts');
+            assert.ok(/완료 시 제출사진 · 업무일지 기록/.test(facts), facts);
+            await p.click('#workflowDialog [data-op="ask"][data-preset="done"]');
+            await p.waitForFunction(() => /주차장 배수구 청소/.test(document.querySelector('#workflowDialog .wf-evi')?.textContent || ''), null, { timeout: 8000 });
+            const before = await p.textContent('#wfEviNote');
+            assert.ok(/사진 0장 — 필요/.test(before) && /업무일지 기록 0줄 — 필요/.test(before), before);
+            await p.check('#workflowDialog input[name="wfEvi"][value="workLogs|e2e-log|1"]');
+            const after = await p.textContent('#wfEviNote');
+            assert.ok(/사진 2장 ✓/.test(after) && /업무일지 기록 1줄 ✓/.test(after), after);
+            await p.screenshot({ path: join(OUT, '14-웹-업무지시-내기록에서가져오기.png') });
+            await p.click('#workflowDialog .wf-ask-form [data-op="reply"]');
+            await p.waitForFunction(() => /주고받은 기록/.test(document.getElementById('workflowDialog').textContent), null, { timeout: 8000 });
+            const saved = fixtureData.get('orgs/demo-hq/messages/e2e-req'), link = saved.replies[0].links?.[0];
+            assert.ok(link?.line === 1 && link.text === '주차장 배수구 청소' && link.photos === 2 && saved.replies[0].link?.id === 'e2e-log', JSON.stringify(saved.replies[0]));
+            assert.equal(JSON.stringify(saved.receipts['sample-site'].evidence), '{"photo":2,"log":1,"approval":0}');   // 모의 DB 객체는 프로토타입이 달라 deepEqual 이 못 비교한다
+            const linkBtn = await p.textContent('#workflowDialog .wf-linked');
+            assert.ok(/일지 · 주차장 배수구 청소/.test(linkBtn), linkBtn);
+        });
+        await reqApp.context.close();
         // 휴대폰 — 같은 업무지시 상세(본사 확인 뒤)와 공지·업무지시 목록
         const latePhone = await openApp(browser, { width: 390, height: 844, apartment: { hqInboxAt: { seconds: 1 } } });
         await check('M 휴대폰 — 공지·업무지시 목록·상세가 화면 폭 안에(가로 넘침 없음)', async () => {

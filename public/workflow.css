@@ -346,3 +346,33 @@ button.viewer-close { border:0; background:none; padding:0 10px; font:inherit; f
 .doc-page-break { position:absolute; left:0; right:0; height:0; border-top:2px dashed #3B82F6; pointer-events:none; z-index:1; }
 /* 쪽 번호는 종이 오른쪽 여백(10mm + 본문 안쪽 30px)에 들어갈 만큼만 — 길게 쓰면 표 끝 칸(금액)을 가린다(10-09 캡처) */
 .doc-page-break span { position:absolute; right:2px; top:-9px; padding:0 4px; border-radius:var(--ds-radius-pill); background:var(--primary); color:#fff; font-size: 12px; font-weight:700; line-height:17px; white-space:nowrap; }
+
+/* ── 본사 업무지시 골조(12-03 확정) — 그룹웨어식: 이름 칸 표 양식 · 묶음 탭 · 목록 표 ── */
+.wf-form { width:100%; border-collapse:collapse; border-top:1px solid var(--text-sub); }
+.wf-form th { width:140px; padding:12px 14px; text-align:left; vertical-align:top; font-weight:500; color:var(--text-sub); background:var(--bg); border-bottom:1px solid var(--border); white-space:nowrap; }
+.wf-form td { padding:8px 12px; border-bottom:1px solid var(--border); vertical-align:top; }
+.wf-form td > input:not([type=checkbox]):not([type=radio]), .wf-form textarea { width:100%; }
+.wf-form .wf-sites { margin:0 0 6px; }
+.wf-checks { display:flex; flex-wrap:wrap; gap:8px 20px; }
+.wf-checks label { display:inline-flex; align-items:center; gap:6px; }
+.wf-tabs { display:flex; flex-wrap:wrap; gap:4px 20px; margin:4px 0 8px; border-bottom:1px solid var(--border); }
+.wf-tabs button { min-height:0; padding:8px 0; border:0; border-bottom:2px solid transparent; border-radius:0; background:none; color:var(--text-sub); font-weight:500; }
+.wf-tabs button[aria-pressed="true"] { color:var(--text-main); font-weight:700; border-bottom-color:currentColor; }
+.wf-tabs button span { margin-left:2px; color:var(--primary); }
+.wf-dialog .wf-list .wf-card-open { display:inline; font-weight:600; }
+.wf-list td { white-space:nowrap; }
+.wf-list td:nth-child(2) { white-space:normal; }
+.wf-short { color:var(--danger); font-weight:600; }
+.wf-linked { display:block; text-align:left; }
+.wf-evi td:first-child { width:36px; }
+.wf-log-lines { margin:8px 0; padding-left:22px; line-height:1.7; }
+.wf-log-lines mark { background:var(--primary-bg); color:inherit; font-weight:600; }
+@media (max-width:640px) {
+    .wf-form th, .wf-form td { display:block; width:auto; }
+    .wf-form th { padding:10px 12px 2px; border-bottom:0; }
+}
+
+/* 표 안 통일(12-03 사용자 지적 "버튼이 다르고 칸 크기도 다름") — 행 높이 하나 · 표 안 단추 크기 하나 */
+.wf-receipts td { height:56px; vertical-align:middle; }
+.wf-dialog .wf-receipts button:not(.wf-card-open):not(.wf-text-btn) { min-height:36px; height:36px; min-width:72px; padding:0 12px; justify-content:center; }
+.wf-dialog .wf-list .wf-card-open { min-height:0; }
