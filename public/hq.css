@@ -509,7 +509,7 @@
 @media (min-width: 1000px) {
     #hqScreen.hq-theme-web .wf-page .wf-listgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 32px; align-items: start; }
     #hqScreen.hq-theme-web .wf-page .wf-appmenu { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 8px; }
-    #hqScreen.hq-theme-web .wf-page .wf-listmain .wf-tabs, #hqScreen.hq-theme-web .wf-page .wf-listmain .wf-card-actions { display: none; }
+    #hqScreen.hq-theme-web .wf-page .wf-listmain > .wf-tabs[aria-label="목록 묶음"], #hqScreen.hq-theme-web .wf-page .wf-listmain > .wf-card-actions { display: none; }   /* 목록의 묶음 탭만 — 상세의 '현장 묶음' 탭은 그대로 */
     #hqScreen.hq-theme-web .wf-page .wf-appmenu button { display: flex; align-items: center; justify-content: space-between; min-height: 36px; height: 36px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--hq-muted); font-size: 14px; font-weight: 500; text-align: left; }
     #hqScreen.hq-theme-web .wf-page .wf-appmenu button:hover { background: var(--hq-menu); }
     #hqScreen.hq-theme-web .wf-page .wf-appmenu button[aria-pressed="true"] { background: var(--hq-accent-soft); color: var(--hq-on-soft); font-weight: 600; }

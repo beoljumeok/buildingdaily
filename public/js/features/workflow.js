@@ -61,10 +61,16 @@ const error = message => { const nodes = [...(dialog?.querySelectorAll('.wf-erro
 
 // lead = 제목 줄 위에 놓을 것('목록' 돌아가기). sheet = 본사 소통 화면 틀(위 막대에 목록·닫기 · 휴대폰은 화면 전체 — workflow.css .wf-sheet)
 // kicker = 제목 위 작은 회색 종류 줄(골조 ②)
-function show(title, body, lead = '', sheet = false, kicker = '') {
+// menu = 본사 앱 메뉴 열(12-03) — 공지·업무지시 목록·상세·작성에서 같은 왼쪽 열(웹 테마에서만 보인다 · hq.css)
+function show(title, body, lead = '', sheet = false, kicker = '', menu = false) {
     if (hqPage) {   // 본사 페이지 — 위 막대는 '목록'이 있을 때만 · 목록 화면의 제목은 본사 페이지 머리가 이미 말한다
         dialog.setAttribute('aria-labelledby', lead ? 'workflowTitle' : 'hqmPageTitle');
-        dialog.innerHTML = html`${lead ? html`<div class="wf-bar">${lead}</div>` : ''}<div class="wf-sheet-body">${kicker ? html`<p class="wf-kind">${kicker}</p>` : ''}${lead ? html`<h2 id="workflowTitle" class="wf-title">${title}</h2>` : ''}${body}<p class="wf-error" role="alert"></p></div>`;
+        const bar = lead ? html`<div class="wf-bar">${lead}</div>` : '';
+        const inner = html`${kicker ? html`<p class="wf-kind">${kicker}</p>` : ''}${lead ? html`<h2 id="workflowTitle" class="wf-title">${title}</h2>` : ''}${body}<p class="wf-error" role="alert"></p>`;
+        // 웹 테마(데모·QA)에서만 그린다 — 파일럿엔 메뉴 글자도 없게(숨김만 하면 '기한 지남' 같은 글이 화면 글에 남는다)
+        const withMenu = menu && hqMode && document.getElementById('hqScreen')?.classList.contains('hq-theme-web');
+        dialog.innerHTML = withMenu ? html`<div class="wf-sheet-body"><div class="wf-listgrid">${hqAppMenu()}<div class="wf-listmain">${bar}${inner}</div></div></div>`
+            : html`${bar}<div class="wf-sheet-body">${inner}</div>`;
         return;
     }
     if (!dialog) {
@@ -137,7 +143,7 @@ async function openMessages(more = false) {
     const user = auth.currentUser;
     if (!user) return uiAlert('로그인이 필요합니다.');
     hqMode = state.currentUserRole === 'hq';
-    if (!more) { list = []; cursor = null; show('공지·업무지시', html`<p>불러오는 중…</p>`, '', true); }
+    if (!more) { list = []; cursor = null; show('공지·업무지시', html`<p>불러오는 중…</p>`, '', true, '', true); }
     try {
         const data = await request({ action: 'list', ...(more && cursor ? { cursor } : {}) });
         if (auth.currentUser !== user || !dialog.open || ticket !== viewSeq) return;
@@ -207,6 +213,13 @@ function folderOf(m) {
     if (rs.some(r => short(m, r))) out.add('short');
     return out;
 }
+// 본사 앱 메뉴 열(12-03 B안 골조) — 묶음을 왼쪽 세로 메뉴로. 웹 테마(데모·QA)에서만 보이고 목록의 위 탭은 숨는다(hq.css). 파일럿은 탭 그대로
+//   상세·작성에서도 같은 열 — 지금 묶음(hqFolder)이 선택된 채로 남아 '어디서 왔는지'를 말한다. 목록을 아직 안 받았으면 숫자 없이
+function hqAppMenu() {
+    const items = list.filter(m => m.kind !== 'standard'), n = k => items.filter(m => folderOf(m).has(k)).length;
+    const folders = FOLDERS.filter(([k]) => k !== 'short' || canPreview);
+    return html`<nav class="wf-appmenu" aria-label="업무지시 메뉴">${button('compose', '새 업무지시', 'class="wf-appmenu-new"')}<p class="wf-appmenu-grp">보낸 글</p>${folders.map(([k, l]) => button('folder', html`<span>${l}</span>${n(k) ? html`<em>${n(k)}</em>` : ''}`, html`data-folder="${k}" aria-pressed="${k === hqFolder}"`))}<p class="wf-appmenu-grp">회사 기준</p>${button('standards', html`<span>규정·양식</span>`)}</nav>`;
+}
 function showHqList() {
     const items = list.filter(m => m.kind !== 'standard');
     const folders = FOLDERS.filter(([k]) => k !== 'short' || canPreview);
@@ -220,15 +233,13 @@ function showHqList() {
     };
     const showStandards = hasStandard(list);
     const n = k => items.filter(m => folderOf(m).has(k)).length;
-    // 앱 메뉴 열(12-03 B안 골조) — 같은 묶음을 왼쪽 세로 메뉴로. 웹 테마(데모·QA)에서만 보이고 위 탭은 숨는다(hq.css). 파일럿은 탭 그대로
-    const appMenu = html`<nav class="wf-appmenu" aria-label="업무지시 메뉴">${button('compose', '새 업무지시', 'class="wf-appmenu-new"')}<p class="wf-appmenu-grp">보낸 글</p>${folders.map(([k, l]) => button('folder', html`<span>${l}</span>${n(k) ? html`<em>${n(k)}</em>` : ''}`, html`data-folder="${k}" aria-pressed="${k === hqFolder}"`))}${showStandards ? html`<p class="wf-appmenu-grp">회사 기준</p>${button('standards', html`<span>규정·양식</span>`)}` : ''}</nav>`;
-    show('공지·업무지시', html`<div class="wf-listgrid">${appMenu}<div class="wf-listmain"><div class="wf-card-actions">${button('compose', '새 업무지시', 'class="wf-primary"')}${showStandards ? button('standards', '회사 기준 보기') : ''}</div>
+    show('공지·업무지시', html`<div class="wf-card-actions">${button('compose', '새 업무지시', 'class="wf-primary"')}${showStandards ? button('standards', '회사 기준 보기') : ''}</div>
         <div class="wf-tabs" role="group" aria-label="목록 묶음">${folders.map(([k, l]) => button('folder', html`${l} <span>${n(k)}</span>`, html`data-folder="${k}" aria-pressed="${k === hqFolder}"`))}</div>
         ${rows.length ? html`<div class="wf-table-scroll"><table class="wf-receipts wf-list"><thead><tr><th>구분</th><th>제목</th><th>기한</th><th>진행</th><th>보낸 날</th></tr></thead><tbody>${rows.map(m => html`<tr>
             <td>${kindText(m)}</td><td><button type="button" class="wf-card-open" data-action="workflowAction" data-op="detail" data-id="${m.id}">${m.title}</button></td>
             <td>${m.kind === 'task' && m.due ? dateKo(m.due) : '—'}</td><td>${progress(m)}</td><td>${dayOnly(m.createdAt)}</td></tr>`)}</tbody></table></div>`
             : html`<p class="wf-std-empty">${items.length ? '이 묶음에 해당하는 글 없음' : '보낸 공지·업무지시 없음'}</p>`}
-        ${cursor ? html`<div class="wf-more">${button('more', '이전 알림 더 보기')}</div>` : ''}</div></div>`, '', true);
+        ${cursor ? html`<div class="wf-more">${button('more', '이전 알림 더 보기')}</div>` : ''}`, '', true, '', true);
 }
 
 // std = 회사 기준 올리기(회사 기준 목록에서만 온다) — { key, title } 가 있으면 그 기준의 새 판. 기준은 회사 전체 것이라 현장을 다 골라 둔다
@@ -250,7 +261,7 @@ function compose(std = null) {
         ${row(std ? (std.key ? '이번 판에서 바뀐 점' : '설명') : '내용', html`<textarea id="wfBody" rows="8" maxlength="6000"></textarea>`, '', 'wfBody')}
         </tbody></table></div>
         <div class="wf-actbar"><p class="wf-error" role="alert"></p>${button('send', '선택한 현장에 보내기', 'class="wf-primary"')}</div>`,
-        std ? button('standards', '회사 기준', 'class="wf-back"') : button('messages', '목록', 'class="wf-back"'), true);
+        std ? button('standards', '회사 기준', 'class="wf-back"') : button('messages', '목록', 'class="wf-back"'), true, '', !std);
 }
 
 // 회사 기준 목록 — 기준마다 가장 최근 판. 올리기 버튼은 서버가 허락할 때만(canPublish · 데모 본사 먼저)
@@ -287,7 +298,7 @@ async function detail(id) {
     const ticket = ++viewSeq;
     const user = auth.currentUser; hqMode = state.currentUserRole === 'hq';
     if (current?.id !== id) rowFilter = 'all';   // 다른 지시를 열면 현장 묶음은 '전체'부터
-    show('공지·업무지시', html`<p>불러오는 중…</p>`, '', true);
+    show('공지·업무지시', html`<p>불러오는 중…</p>`, '', true, '', true);   // 앱 메뉴 열을 먼저 그려 둔다 — 받는 동안 왼쪽이 사라졌다 생기지 않게
     try {
         const data = await request({ action: 'detail', id });
         if (auth.currentUser !== user || !dialog.open || ticket !== viewSeq) return;
@@ -381,7 +392,7 @@ function renderDetail() {
             ${req.length ? html`<div class="wf-tabs" role="group" aria-label="현장 묶음">${ROWS.map(([k, l, f]) => button('rows', html`${l} <span>${count(f)}</span>`, html`data-rows="${k}" aria-pressed="${k === pickRow[0]}"`))}</div>` : ''}
             <div class="wf-table-scroll"><table class="wf-receipts"><thead><tr><th>현장</th><th>상태</th><th>열람</th>${req.map(k => html`<th>${k === 'log' ? '업무일지' : reqLabel(k)}</th>`)}<th>마지막 소식</th>${checkable ? html`<th>본사 확인</th>` : ''}</tr></thead><tbody>${rows.map(({ aptId, r, b, last }) => html`<tr><td><strong>${m.recipientNames?.[aptId] || aptId}</strong></td><td><span class="wf-badge ${b[1]}">${b[0] === '본사 확인' ? '완료' : b[0]}</span></td><td>${readMark(r)}</td>${req.map(k => html`<td>${eviCell(k, r)}</td>`)}<td class="wf-last">${last ? last.text : ''}</td>${checkable ? html`<td>${r.checkedAt ? stamp(r.checkedAt) : r.status === 'done' ? button('check', '확인', html`class="wf-check" data-apt-id="${aptId}"`) : ''}</td>` : ''}</tr>`)}</tbody></table></div>
             ${!rows.length ? html`<p class="wf-std-empty">이 묶음에 해당하는 현장 없음</p>` : ''}
-            ${logList('처리 기록', replies.map(r => reply(r, m.recipientNames?.[r.aptId] || r.aptId)))}`, cells)}`, back, true, kindText(m));
+            ${logList('처리 기록', replies.map(r => reply(r, m.recipientNames?.[r.aptId] || r.aptId)))}`, cells)}`, back, true, kindText(m), true);
         current = m;
         return;
     }
@@ -769,7 +780,7 @@ export async function workflowAction(el) {
     }
     if (op === 'askClose') { const form = dialog.querySelector('#wfAskForm'); if (form) form.hidden = true; error(''); return;
     }
-    if (op === 'folder') { hqFolder = el.dataset.folder; return showList(); }   // 본사 목록 묶음(화면만 · 서버 호출 없음)
+    if (op === 'folder') { hqFolder = el.dataset.folder; return list.length ? (++viewSeq, showList()) : openMessages(); }   // 본사 목록 묶음(화면만 · 서버 호출 없음)
     if (op === 'rows') { rowFilter = el.dataset.rows; return renderDetail(); }   // 상세의 현장 묶음
     if (op === 'selectAll') { const checks = [...dialog.querySelectorAll('[name=wfSite]')], selected = checks.every(n => n.checked); checks.forEach(n => n.checked = !selected); return; }
     if (['send', 'read', 'reply'].includes(op)) return mutate(op);
