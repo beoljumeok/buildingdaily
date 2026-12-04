@@ -26,7 +26,7 @@ export function mountHqPage(host, onView) {
 }
 let composeId = null, replyId = null, viewSeq = 0;
 let evidenceLoaded = null;   // 증빙 창을 열 때의 값 — saveEvidence 가 '내가 바꾼 칸'을 가른다
-const STATUS = { pending: '처리 전', progress: '진행 중', done: '완료' };
+const STATUS = { pending: '처리 전', progress: '진행중', done: '완료' };
 // 회사 기준(standard · 11-18) — 본사 규정·양식의 한 판. 처리할 일이 아니라 지킬 기준이라 '읽음'과 질문만 있다
 const KIND = { notice: '공지', task: '업무지시', standard: '회사 기준' };
 const kindText = m => KIND[m.kind] || '공지';
@@ -160,14 +160,14 @@ function badge(m, r) {
     if (overdue(m, r)) return ['기한 지남', 'is-new'];
     if (!r?.readAt) return ['미확인', 'is-new'];
     if (m.kind !== 'task') return ['확인함', ''];
-    return r.status === 'progress' ? ['진행 중', 'is-doing'] : ['처리 전', ''];
+    return r.status === 'progress' ? ['진행중', 'is-doing'] : ['처리 전', ''];
 }
 // 현장 '내 상태' — 처리 상태만. 기한 지남은 기한 칸이 말한다(같은 사실 한 번 · 골조 ③)
 function statusBadge(m, r) {
     if (m.kind === 'task' && r?.status === 'done') return [r.checkedAt ? '본사 확인' : '완료', 'is-ok'];
     if (!r?.readAt) return ['미확인', 'is-new'];
     if (m.kind !== 'task') return ['확인함', ''];
-    return r.status === 'progress' ? ['진행 중', 'is-doing'] : ['처리 전', ''];
+    return r.status === 'progress' ? ['진행중', 'is-doing'] : ['처리 전', ''];
 }
 // 기한 한 줄 — 남은 날·지난 날을 같이 말한다(날짜만 보고 셈하게 두지 않는다). 지남 표시는 새 기능을 여는 본사만(overdue)
 function dueLine(m, r) {
@@ -177,7 +177,7 @@ function dueLine(m, r) {
     if (m.kind === 'task' && r?.status === 'done' || days < 0) return html`<span class="wf-due">기한 ${dateKo(m.due)}</span>`;
     return html`<span class="wf-due">기한 ${dateKo(m.due)} · ${days ? days + '일 남음' : '오늘까지'}</span>`;
 }
-const isOpenForMe = m => { const [t] = badge(m, m.receipts?.[APT_ID]); return ['미확인', '처리 전', '진행 중', '기한 지남'].includes(t); };
+const isOpenForMe = m => { const [t] = badge(m, m.receipts?.[APT_ID]); return ['미확인', '처리 전', '진행중', '기한 지남'].includes(t); };
 
 // 공지·업무지시 목록 — 한 건 = 카드 한 장. 현장은 '처리할 것'을 먼저 묶고(나머지는 아래 '지난 알림'), 본사는 받은 곳 대비 완료 수
 function showList() {
@@ -203,7 +203,7 @@ function showList() {
 
 // 본사 목록(12-03 골조 ③) — 그룹웨어 게시판처럼 폴더 탭 + 표. 한 행 = 지시 하나, 급한 것(기한 지남)이 위.
 //   ★행은 wf-card 가 아니다(그 이름엔 display:flex 가 걸려 표가 깨진다). 제목 단추만 wf-card-open 으로 같은 길
-const FOLDERS = [['all', '전체'], ['open', '진행 중'], ['late', '기한 지남'], ['check', '확인 대기'], ['short', '제출 부족'], ['done', '끝난 지시'], ['notice', '공지']];
+const FOLDERS = [['all', '전체'], ['open', '진행중'], ['late', '기한 지남'], ['check', '확인 대기'], ['short', '제출 부족'], ['done', '끝난 지시'], ['notice', '공지']];
 function folderOf(m) {
     if (m.kind !== 'task') return new Set(['all', 'notice']);
     const rs = Object.values(m.receipts || {}), out = new Set(['all']);
@@ -368,8 +368,8 @@ function renderDetail() {
     const back = button('messages', '목록', 'class="wf-back"');
 
     if (hqMode) {
-        // 본사 — 급한 현장이 위로: 기한 지남 → 미확인 → 처리 전 → 진행 중 → 완료(확인 대기) → 본사 확인
-        const RANK = { '기한 지남': 0, '미확인': 1, '처리 전': 2, '진행 중': 3, '완료': 4, '확인함': 5, '본사 확인': 6 };
+        // 본사 — 급한 현장이 위로: 기한 지남 → 미확인 → 처리 전 → 진행중 → 완료(확인 대기) → 본사 확인
+        const RANK = { '기한 지남': 0, '미확인': 1, '처리 전': 2, '진행중': 3, '완료': 4, '확인함': 5, '본사 확인': 6 };
         // 제출 부족은 같은 '완료' 안에서 위로(골조 ③ — 미확인 → 제출 부족 → 확인 대기 → 본사 확인)
         const rank = x => short(m, x.r) ? 3.5 : RANK[x.b[0]];
         const all = Object.entries(m.receipts || {}).map(([aptId, r]) => ({ aptId, r, b: badge(m, r), last: replies.filter(x => x.aptId === aptId).at(-1) })).sort((a, b) => rank(a) - rank(b));
@@ -386,7 +386,7 @@ function renderDetail() {
             req.length ? { l: '완료 시 제출', v: req.map(reqLabel).join(' · '), s: `제출 부족 ${count(r => short(m, r))}곳` } : null]
             : [{ l: '보낸 날', v: dayOnly(m.createdAt) }, { l: '확인', v: `${read} / ${n}곳`, bar: n ? read / n : 0 }];
         // 제목 아래 칩 = 이 지시 전체의 상태 하나(지남이 하나라도 있으면 지남) — 현장별 상태는 아래 표에
-        const chip = task ? (late ? ['기한 지남', 'is-new'] : n && done === n ? ['완료', 'is-ok'] : ['진행 중', 'is-doing']) : (n && read === n ? ['모두 확인', 'is-ok'] : ['확인 중', '']);
+        const chip = task ? (late ? ['기한 지남', 'is-new'] : n && done === n ? ['완료', 'is-ok'] : ['진행중', 'is-doing']) : (n && read === n ? ['모두 확인', 'is-ok'] : ['확인 중', '']);
         show(m.title, html`${stateLine(chip, `${dayOnly(m.createdAt)} 보냄 · 대상 ${n}곳`)}${detailGrid(html`<h3 class="wf-group">${task ? '요청한 일' : '공지 내용'}</h3>${doc}
             <h3 class="wf-group">현장별 진행</h3>
             ${req.length ? html`<div class="wf-tabs" role="group" aria-label="현장 묶음">${ROWS.map(([k, l, f]) => button('rows', html`${l} <span>${count(f)}</span>`, html`data-rows="${k}" aria-pressed="${k === pickRow[0]}"`))}</div>` : ''}
@@ -402,7 +402,7 @@ function renderDetail() {
     const ask = (preset, text, cls = '') => button('ask', text, html`class="${cls}" data-preset="${preset}" aria-controls="wfAskForm"`);
     const actions = task
         ? (done ? html`<div class="wf-act2">${ask('comment', '추가 알림')}</div>`
-            : html`${ask('done', '처리 완료 보고', 'wf-primary')}<div class="wf-act2">${ask('progress', '진행 중 알림')}${ask('comment', '질문')}</div>${!mine?.readAt ? button('read', '읽음만 표시', 'class="wf-text-btn"') : ''}`)
+            : html`${ask('done', '처리 완료 보고', 'wf-primary')}<div class="wf-act2">${ask('progress', '진행중 알림')}${ask('comment', '질문')}</div>${!mine?.readAt ? button('read', '읽음만 표시', 'class="wf-text-btn"') : ''}`)
         : (mine?.readAt ? html`<div class="wf-act2">${ask('comment', '댓글·질문')}</div>`
             : html`${button('read', '내용 확인', 'class="wf-primary"')}<div class="wf-act2">${ask('comment', '댓글·질문')}</div>`);
     const events = [...replies.map(r => ({ at: r.at, html: reply(r, '내 회신') })),
@@ -412,9 +412,9 @@ function renderDetail() {
     show(m.title, html`${facts(task ? [dueFact(m, mine), { l: '내 상태', badge: statusBadge(m, mine) }, { l: '받은 날', v: dayOnly(m.createdAt), s: '본사' }, req.length ? { l: '완료 시 제출', v: req.map(reqLabel).join(' · ') } : null]
             : [{ l: '받은 날', v: dayOnly(m.createdAt), s: '본사' }, { l: '내 상태', badge: statusBadge(m, mine) }])}${doc}
         <div class="wf-ask-form" id="wfAskForm" hidden>
-            ${task ? html`<div class="wf-seg" role="radiogroup" aria-label="처리 상태"><label><input type="radio" name="wfReplyStatus" value="done">처리 완료</label><label><input type="radio" name="wfReplyStatus" value="progress">진행 중</label><label><input type="radio" name="wfReplyStatus" value="comment">질문</label></div>`
+            ${task ? html`<div class="wf-seg" role="radiogroup" aria-label="처리 상태"><label><input type="radio" name="wfReplyStatus" value="done">처리 완료</label><label><input type="radio" name="wfReplyStatus" value="progress">진행중</label><label><input type="radio" name="wfReplyStatus" value="comment">질문</label></div>`
                 : html`<input type="hidden" id="wfReplyStatus" value="comment">`}
-            <label>${task ? '남길 말 · 완료·진행 중은 선택' : '댓글·질문'}<textarea id="wfReply" rows="3" maxlength="4000"></textarea></label>
+            <label>${task ? '남길 말 · 완료·진행중은 선택' : '댓글·질문'}<textarea id="wfReply" rows="3" maxlength="4000"></textarea></label>
             ${myRecords(req)}
             <div class="wf-actbar"><p class="wf-error" role="alert"></p>${button('reply', '보내기', 'class="wf-primary"')}${button('askClose', '취소', 'class="wf-text-btn"')}</div>
         </div>
@@ -478,7 +478,7 @@ async function mutate(op, el = null) {
                     status: dialog.querySelector('input[name=wfReplyStatus]:checked')?.value || document.getElementById('wfReplyStatus')?.value || '', files: await fileData(document.getElementById('wfReplyFiles')),
                     ...(links.length ? { links } : { link: null }) });
                 if (!payload.status) throw new Error('처리 상태 선택 필요');
-                if (!payload.text.trim() && payload.status !== 'comment') payload.text = payload.status === 'done' ? '처리 완료' : '진행 중';   // 고른 상태만 보내는 소장 — 정해진 말로
+                if (!payload.text.trim() && payload.status !== 'comment') payload.text = payload.status === 'done' ? '처리 완료' : '진행중';   // 고른 상태만 보내는 소장 — 정해진 말로
                 if (!payload.text.trim()) throw new Error('질문 내용 입력 필요');
             }
             await request(payload); if (auth.currentUser === user && dialog.open && ticket === viewSeq) await detail(payload.id); inboxAt = 0; await loadHqInbox();

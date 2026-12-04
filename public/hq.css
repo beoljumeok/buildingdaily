@@ -502,7 +502,7 @@
     #hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] { background: #2E2866; color: #fff; font-weight: 600; }
     #hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] .hqm-icon { stroke: #fff; }
     #hqScreen.hq-theme-web .hqm-sidebar-foot { padding: 12px 0 0; align-items: center; }
-    #hqScreen.hq-theme-web .hqm-sidebar-foot button { min-height: 32px; padding: 0 6px; border: 0; background: none; color: #A9A5CF; font-size: 12px; font-weight: 500; }
+    #hqScreen.hq-theme-web .hqm-sidebar-foot button { min-height: 44px; padding: 0 6px; border: 0; background: none; color: #A9A5CF; font-size: 12px; font-weight: 500; }
     #hqScreen.hq-theme-web .hqm-sidebar-foot button:hover { color: #fff; }
 }
 /* 앱 메뉴 열(12-03 B안 골조) — 업무지시 목록 왼쪽 세로 메뉴(다우 앱 메뉴). 같은 묶음을 위 탭 대신 여기서 고른다 */

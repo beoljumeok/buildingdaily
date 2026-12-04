@@ -74,7 +74,8 @@ const results = [];
         assert.equal(await p.locator('.hqm-metrics strong').first().innerText(),'1곳');
         assert.equal(await p.locator('.hqm-content').evaluate(e=>getComputedStyle(e).animationName),'none','typing must not animate/reorder the input');
         await p.locator('#hqmSearch').fill('');
-        await p.locator('[data-hq-field="sort"]').selectOption('name');
+        // 데스크톱은 정렬 선택칸을 숨기고(11-19 사용자 — 표 머리와 같은 기능 두 벌) 표 머리로 정렬한다
+        await p.locator('.hqm-comparison .hqm-sort[data-value="name"]').click();
         const queue=await p.locator('.hqm-priority-row strong').allTextContents();
         assert(queue.includes('예시빌딩'),'urgent site must survive a name sort');
         // 2026-10-13 걷어낸 군더더기 — 다시 생기면 빨강(반복 캡션·면책 문구·0곳·눌리지 않는 쪽 넘김·↕ 다섯 개·검정 선택)
@@ -84,7 +85,7 @@ const results = [];
         assert.equal(await p.locator('.hqm-comparison th[aria-sort="none"] .hqm-sort span').first().evaluate(e=>getComputedStyle(e).opacity),'0','inactive sort arrows are hidden');
         assert.deepEqual(await p.locator('.hqm-sidebar [aria-current="page"]').evaluate(e=>{
             const style=getComputedStyle(e);return [style.backgroundColor,style.color];
-        }),['rgb(37, 99, 235)','rgb(255, 255, 255)'],'selected Graphite menu uses the shared blue accent');
+        }),['rgb(46, 40, 102)','rgb(255, 255, 255)'],'selected rail item uses the B-plan accent 2E2866 (12-03)');
         await p.locator('.hqm-comparison [data-apt-id="demo-0"]').first().click();
         await p.locator('.hqm-record-link').first().click();
         assert(await p.locator('#hqmDrawer').evaluate(e=>e.open));

@@ -450,7 +450,7 @@ const TESTS = {
             // 12-03 골조 ③ — 묶음 탭 + 표. 기한 지난 지시가 표 첫 줄(옛 '기한 지난 업무지시' 묶음 제목 대신)
             ['A10 예시 공지·업무지시 목록(묶음 탭 · 기한 지난 지시가 첫 줄) · 서버 hqMessages 호출 0', /기한 지남 1/.test(list) && /\d곳 기한 지남/.test(list) && list.includes('동절기 배관 동파 예방 점검') && list.indexOf('동절기 배관 동파 예방 점검') < list.indexOf('소방안전관리자 실무교육') && calls.msg === 0, { list: list.slice(0, 200), calls }],
             ['A10 완료한 현장에만 확인 단추(예시 1곳) → 누르면 사라진다', checks0 === 1, checks0],
-            ['A10 상세(웹 시안 p110) — 제목 아래 상태 칩 하나·보낸 날·대상 수 · 오른쪽 세부 정보(기한·완료·기한 지남)', layout.chip === '진행 중' && /보냄 · 대상 8곳/.test(layout.meta) && ['세부 정보', '기한', '완료', '기한 지남'].every((t) => layout.props.includes(t)), layout],
+            ['A10 상세(웹 시안 p110) — 제목 아래 상태 칩 하나·보낸 날·대상 수 · 오른쪽 세부 정보(기한·완료·기한 지남)', layout.chip === '진행중' && /보냄 · 대상 8곳/.test(layout.meta) && ['세부 정보', '기한', '완료', '기한 지남'].every((t) => layout.props.includes(t)), layout],
             ['A10 열람 = 글자 대신 표시(사용자 11-19) — 8곳 모두 표시 · 읽음·안 읽음은 aria-label 로 · 칸에 글자 없음', layout.reads.length === 8 && layout.reads.filter((x) => x === '안 읽음').length === 3 && layout.reads.some((x) => /읽음$/.test(x) && x !== '안 읽음') && layout.readText === '', { reads: layout.reads, readText: layout.readText }],
             ['A10 ★본사 업무는 본사 화면 안 페이지(팝업 아님) — 다른 목록으로 가면 메뉴·제목도 따라간다', stdPage.inPage && stdPage.title === '회사 기준' && stdPage.current === 'standards', stdPage],
             ['A10 회사 기준 = 예시 둘(업무일지 기준 2판 · 민원 처리 절차)', /현장 업무일지 작성 기준/.test(stds) && /민원 처리 절차/.test(stds), stds.slice(0, 200)],
