@@ -178,13 +178,16 @@ function agentResult(t) {
         <section class="hqa-box"><h3>반복<small>같은 곳·같은 증상이 두 주 이상</small></h3>${r.repeats.length
             ? html`<ul>${r.repeats.map(p => html`<li>${p.key} — ${p.weeks}주째 · ${p.dates.map(md).join(', ')} ${p.sources.map(s => srcButton(t.aptId, s))}</li>`)}</ul>` : html`<p class="hqm-muted">반복으로 볼 기록이 없습니다.</p>`}</section>`;
 }
-function agentView() {
+// 공통 틀(12-06) — 현장·주·만들기 = 도구 막대(위에 현장 칸이 하나 더 있어 둘이었다)
+const agentAsk = () => {
     const weeks = agentWeeks(), aptId = agent.aptId || state.hqSites[0]?.aptId || '', start = agent.start || weeks[0][0];
-    const busy = agent.tasks.some(t => t.busy), t = agent.tasks[agent.openIdx];
+    return [html`<select data-hq-field="site" aria-label="주간 취합할 현장">${options(state.hqSites.map(s => [s.aptId, s.name]), aptId)}</select>
+        <select data-hq-field="agentWeek" aria-label="주">${options(weeks.map(([v, l]) => [v, `${l} · ${md(v)}~${md(dayISO(v, 6))}`]), start)}</select>`,
+        html`<button type="button" class="hqa-run" data-action="hqAgentRun" ${html.raw(agent.tasks.some(t => t.busy) || !aptId ? 'disabled' : '')}>주간 취합 만들기</button>`];
+};
+function agentView() {
+    const t = agent.tasks[agent.openIdx];
     return html`<div class="hqa-grid"><section class="hqa-work" aria-label="작업">
-        <div class="hqa-ask"><label>현장<select data-hq-field="agentSite">${options(state.hqSites.map(s => [s.aptId, s.name]), aptId)}</select></label>
-        <label>주<select data-hq-field="agentWeek">${options(weeks.map(([v, l]) => [v, `${l} · ${md(v)}~${md(dayISO(v, 6))}`]), start)}</select></label>
-        <button type="button" class="hqa-run" data-action="hqAgentRun" ${html.raw(busy || !aptId ? 'disabled' : '')}>주간 취합 만들기</button></div>
         ${agent.note ? html`<p class="hqm-notice" role="status">${agent.note}</p>` : ''}
         <div class="hqa-log" aria-live="polite">${agent.tasks.length ? agent.tasks.map(agentTask)
             : html`<p class="hqm-muted">현장과 주를 고르고 '주간 취합 만들기'를 누르세요. 일지·민원 원문을 날짜별로 모으고, 다음 주에 확인할 일과 반복되는 문제를 찾습니다.</p>`}</div></section>
@@ -507,8 +510,8 @@ function overview() {
         <section class="hqm-comparison" aria-label="현장 비교">${siteTable()}</section></div>`;
 }
 // 미리보기가 제목과 같은 문장이면 다시 쓰지 않는다 — 민원은 제목이 곧 내용 첫 줄인 경우가 많아 같은 줄이 두 번 찍혔다(2026-10-13)
-const previewRest = r => {
-    const text = String(r.content || '').trim(), head = view === 'log' ? '' : r.title || text.split('\n')[0];
+const previewRest = (r, web = false) => {   // web(공통 틀) = 업무일지도 첫 줄이 여는 단추라 나머지만(12-06 · 줄마다 '업무일지' 반복을 걷음)
+    const text = String(r.content || '').trim(), head = view === 'log' && !web ? '' : r.title || text.split('\n')[0];
     const rest = head && text.startsWith(head) ? text.slice(head.length).trim() : text;
     return rest ? html`<span class="hqm-preview">${rest}</span>` : '';
 };
@@ -525,6 +528,8 @@ function lnb(scoped) {
             <h2>${s?.name || ''}<small>${s?.type || '현장 기록'}</small></h2>
             ${Object.keys(KEYS).map(tab => { const n = (Array.isArray(c[KEYS[tab]]) ? c[KEYS[tab]] : []).length; return html`<button type="button" data-action="setHqTab" data-hqtab="${tab}" aria-pressed="${view === tab}"><span>${LABELS[tab]}</span>${n ? html`<em>${n}</em>` : ''}</button>`; })}</aside>`;
     }
+    if (view === 'agent') return html`<aside class="hqm-lnb" aria-label="에이전트 메뉴"><h2>에이전트<small>일지·민원 원문으로 만드는 주간 취합</small></h2>
+        <button type="button" aria-pressed="true"><span>주간 취합</span>${agent.tasks.length ? html`<em>${agent.tasks.length}</em>` : ''}</button></aside>`;
     const items = [['all', '전체 현장', state.hqSites.length], ...Object.entries(SITE_MENUS[view].filters).map(([k, [label, fn]]) => [k, label, state.hqSites.filter(fn).length])];
     return html`<aside class="hqm-lnb" aria-label="${LABELS[view]} 메뉴"><h2>${LABELS[view]}<small>${shortDate(state.hqToday)} · 현장별 최근 집계</small></h2>
         ${items.map(([value, label, n]) => html`<button type="button" data-action="hqControl" data-field="siteFilter" data-value="${value}" aria-pressed="${siteFilter === value}"><span>${label}</span>${n ? html`<em>${n}</em>` : ''}</button>`)}</aside>`;
@@ -542,8 +547,8 @@ function records(web = false) {
         ${recordSortSelect()}</div></div>`}
         <p class="hqm-range">${c.loadedAt || ''} 조회 · 불러온 ${LABELS[view]} ${(c[key] || []).length}건 중 ${rows.length}건${c.paging?.[key]?.hasMore ? ' · 이전/추가 기록 있음' : ''}</p>
         ${shown.length ? html`<div class="hqm-table-wrap"><table class="hqm-record-table"><caption>${currentSite()?.name} ${LABELS[view]} 목록</caption><thead><tr><th scope="col">날짜</th><th scope="col">내용</th><th scope="col">${view === 'log' ? '기록' : '상태'}</th></tr></thead><tbody>
-            ${shown.map(r => html`<tr><td>${shortDate(r.date)}</td><td><button type="button" class="hqm-record-link" data-action="openHqRecord" data-id="${r.id}">${view === 'log' ? '업무일지' : r.title || r.content?.split('\n')[0] || '제목 미기재'}${icon('right')}</button>
-            ${view === 'approval' ? html`<span class="hqm-preview">${approvalPreview(r)}</span>` : previewRest(r)}</td><td>${view === 'log' ? `${(r.content || '').split('\n').filter(s => s.trim()).length}줄` : recordStatus(r)}${r.photoCount ? html`<small>사진 ${r.photoCount}장</small>` : ''}${r.fileCount ? html`<small>첨부 ${r.fileCount}건</small>` : ''}</td></tr>`)}</tbody></table></div>` : empty('불러온 범위에서 조건에 맞는 기록이 없습니다.')}
+            ${shown.map(r => html`<tr><td>${shortDate(r.date)}</td><td><button type="button" class="hqm-record-link" data-action="openHqRecord" data-id="${r.id}">${view === 'log' && !web ? '업무일지' : r.title || r.content?.split('\n')[0] || '제목 미기재'}${icon('right')}</button>
+            ${view === 'approval' ? html`<span class="hqm-preview">${approvalPreview(r)}</span>` : previewRest(r, web)}</td><td>${view === 'log' ? `${(r.content || '').split('\n').filter(s => s.trim()).length}줄` : recordStatus(r)}${r.photoCount ? html`<small>사진 ${r.photoCount}장</small>` : ''}${r.fileCount ? html`<small>첨부 ${r.fileCount}건</small>` : ''}</td></tr>`)}</tbody></table></div>` : empty('불러온 범위에서 조건에 맞는 기록이 없습니다.')}
         ${pagination}${c.paging?.[key]?.hasMore ? html`<div class="hqm-more"><button type="button" class="hqm-quiet" data-action="hqMore" ${html.raw(c.loadingMore ? 'disabled' : '')}>${c.loadingMore && c.moreKey === key ? '불러오는 중...' : '추가 기록 불러오기'}</button></div>` : ''}
         ${c.moreError && c.moreKey === key ? html`<p class="hqm-notice" role="alert">${c.moreError}</p>` : ''}`;
 }
@@ -564,17 +569,17 @@ export function renderHq() {
     const entering = screen !== lastScreen;
     lastScreen = screen;
     // 공통 틀(12-06 · 웹 테마) — 본사 업무 페이지(공지·회사 기준·교육 기한)는 workflow.js 가 같은 틀을 그린다(앱 메뉴 열 wf-appmenu)
-    const frame = agentOn() && !wfOn(view), withLnb = frame && !state.hqBusy && !state.hqError && (scoped || Object.hasOwn(SITE_MENUS, view));
+    const frame = agentOn() && !wfOn(view), withLnb = frame && !state.hqBusy && !state.hqError && (scoped || view === 'agent' || Object.hasOwn(SITE_MENUS, view));
     const frameHead = () => {
         const ready = scoped && !c.loading && !c.error && (view !== 'approval' || Array.isArray(c.approvals));
         const [title, small] = scoped ? [LABELS[view], ready ? filteredRecords().length + '건' : '']
             : Object.hasOwn(SITE_MENUS, view) ? [siteFilter === 'all' ? '전체 현장' : SITE_MENUS[view].filters[siteFilter]?.[0] || '전체 현장', menuSites().length + '곳']
-            : [labelOf(view), view === 'agent' ? '일지·민원 원문으로 만드는 주간 취합' : shortDate(state.hqToday) + ' · 현장별 최근 집계'];
-        const site = html`<select data-hq-field="site" aria-label="조회할 현장"><option value="">전체 현장</option>${state.hqSites.map(s => html`<option value="${s.aptId}" ${html.raw(view === 'agent' && agent.aptId === s.aptId ? 'selected' : '')}>${s.name}</option>`)}</select>`;
+            : view === 'agent' ? ['주간 취합', agent.tasks.length ? agent.tasks.length + '건' : ''] : [labelOf(view), shortDate(state.hqToday) + ' · 현장별 최근 집계'];
+        const site = html`<select data-hq-field="site" aria-label="조회할 현장"><option value="">전체 현장</option>${state.hqSites.map(s => html`<option value="${s.aptId}" >${s.name}</option>`)}</select>`;
         const search = html`<label class="hqm-search">${icon('search')}<input id="hqmSearch" data-hq-field="query" value="${query}" placeholder="${scoped ? '불러온 기록 검색' : '현장 검색'}" aria-label="${scoped ? '불러온 기록 검색' : '현장 검색'}" type="search"></label>`;
         const filters = recordFilters();
-        const left = scoped ? html`${filters.length ? html`<select aria-label="처리 상태" data-hq-field="status">${options(filters.map(([v, l]) => [v, v === 'all' ? '전체 상태' : l]), status)}</select>` : ''}${periodSelect()}${search}` : view === 'agent' ? site : html`${site}${search}`;
-        const right = scoped ? recordSortSelect() : Object.hasOwn(SITE_MENUS, view) ? menuSortSelect() : '';
+        const left = scoped ? html`${filters.length ? html`<select aria-label="처리 상태" data-hq-field="status">${options(filters.map(([v, l]) => [v, v === 'all' ? '전체 상태' : l]), status)}</select>` : ''}${periodSelect()}${search}` : view === 'agent' ? agentAsk()[0] : html`${site}${search}`;
+        const right = scoped ? recordSortSelect() : view === 'agent' ? agentAsk()[1] : Object.hasOwn(SITE_MENUS, view) ? menuSortSelect() : '';
         return html`<header class="hqm-page-head"><div class="hqm-page-ident"><button type="button" class="hqm-icon-btn hqm-menu" title="메뉴 열기" aria-label="메뉴 열기" data-action="hqControl" data-field="menu">${icon('menu')}</button>
             <h1 id="hqmPageTitle" tabindex="-1">${title}${small ? html`<small>${small}</small>` : ''}</h1></div>
             <div class="hqm-tools"><button type="button" class="hqm-icon-btn" title="새로고침" aria-label="새로고침" data-action="${scoped ? 'openHqSite' : 'onHqEnter'}" data-op="${view}" data-apt-id="${c?.aptId || ''}" data-reload="1" ${html.raw(state.hqBusy || c?.loading ? 'disabled' : '')}>${icon('refresh')}</button></div></header>
@@ -592,7 +597,7 @@ export function renderHq() {
         <label class="hqm-search">${icon('search')}<input id="hqmSearch" data-hq-field="query" value="${query}" placeholder="${scoped ? '불러온 기록 검색' : '현장 검색'}" aria-label="${scoped ? '불러온 기록 검색' : '현장 검색'}" type="search"></label></div>`}
         <div class="hqm-tools">${scoped ? html`<button type="button" class="hqm-quiet" data-action="closeHqSite">${icon('left')}현장 목록</button>` : ''}<button type="button" class="hqm-icon-btn" title="새로고침" aria-label="새로고침" data-action="${scoped ? 'openHqSite' : wfOn(view) ? 'workflowAction' : 'onHqEnter'}" data-op="${view}" data-apt-id="${c?.aptId || ''}" data-reload="1" ${html.raw(state.hqBusy || c?.loading ? 'disabled' : '')}>${icon('refresh')}</button></div></header>`}
         ${state.hqBusy ? empty('현장 목록을 불러오는 중입니다.') : state.hqError ? html`${empty(state.hqError)}<button type="button" class="hqm-quiet" data-action="onHqEnter">다시 불러오기</button>` : scoped ? records(frame) : view === 'agent' ? agentView() : wfOn(view) ? html`<div class="hqm-wf-slot"></div>` : view === 'overview' ? overview() : menuTable(frame)}
-        ${scoped ? html`<p class="hqm-footnote">정렬·기간·검색은 불러온 기록에 적용됩니다. 사진·첨부는 각 기록의 상세에서 열립니다.</p>` : view === 'agent' ? html`<p class="hqm-footnote">업무표·다음 주 확인·반복 = 원문과 낱말 규칙 · 이번 주 핵심 = AI 요약(번호 = 원문) · 저장하지 않음</p>` : ''}</main></div></div><dialog id="hqmDrawer" class="hqm-drawer" aria-labelledby="hqmDrawerTitle"></dialog>`;
+        ${scoped && !frame ? html`<p class="hqm-footnote">정렬·기간·검색은 불러온 기록에 적용됩니다. 사진·첨부는 각 기록의 상세에서 열립니다.</p>` : view === 'agent' ? html`<p class="hqm-footnote">업무표·다음 주 확인·반복 = 원문과 낱말 규칙 · 이번 주 핵심 = AI 요약(번호 = 원문) · 저장하지 않음</p>` : ''}</main></div></div><dialog id="hqmDrawer" class="hqm-drawer" aria-labelledby="hqmDrawerTitle"></dialog>`;
     if (wfOn(view)) root.querySelector('.hqm-wf-slot')?.replaceWith(wfHost());   // 같은 노드를 제자리에 — 본사 업무 페이지
     if (!root.dataset.hqBound) {
         root.dataset.hqBound = '1';
@@ -604,7 +609,6 @@ export function renderHq() {
             // 주간보고 화면에선 위 '조회할 현장'이 보고서의 현장을 고른다(QA 12-01 §5 — 전체 현장으로 돌아가고 첫 현장으로 만들었다)
             if (field === 'site' && view === 'agent') { agent.aptId = e.target.value; renderHq(); return; }
             if (field === 'site') { if (e.target.value) openHqSite({ dataset: { aptId: e.target.value } }); else closeHqSite(); return; }
-            if (field === 'agentSite') { agent.aptId = e.target.value; return; }
             if (field === 'agentWeek') { agent.start = e.target.value; return; }
             if (field === 'period') period = e.target.value;
             else if (field === 'status') status = e.target.value;   // 공통 틀(웹)의 '전체 상태' 선택칸 — 옛 상태 탭 단추와 같은 값

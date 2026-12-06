@@ -291,7 +291,7 @@ function compose(std = null) {
         ${row('현장', sitesField(sites, () => !!std))}
         ${taskRows}
         ${row('파일 첨부', html`<input id="wfFiles" type="file" accept="${ACCEPT}" multiple>`, '', 'wfFiles')}
-        ${row(std ? (std.key ? '이번 판에서 바뀐 점' : '설명') : '내용', html`<textarea id="wfBody" rows="8" maxlength="6000">${std ? '' : BODY_SKELETON}</textarea><p class="wf-meta">■ 제출 줄은 처리 기한·완료 시 제출에서 자동 · 비워 둔 칸은 빼고 보냄</p>`, '', 'wfBody')}
+        ${row(std ? (std.key ? '이번 판에서 바뀐 점' : '설명') : '내용', html`<textarea id="wfBody" rows="8" maxlength="6000">${std ? '' : BODY_SKELETON}</textarea>${std ? '' : html`<p class="wf-meta">■ 제출 줄은 처리 기한·완료 시 제출에서 자동 · 비워 둔 칸은 빼고 보냄</p>`}`, '', 'wfBody')}
         </tbody></table></div>
         <div class="wf-actbar"><p class="wf-error" role="alert"></p>${button('send', '선택한 현장에 보내기', 'class="wf-primary"')}</div>`,
         std ? button('standards', '회사 기준', 'class="wf-back"') : button('messages', '목록', 'class="wf-back"'), true, '', std ? 'standards' : 'messages');

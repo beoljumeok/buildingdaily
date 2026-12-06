@@ -284,3 +284,24 @@
     #hqScreen#hqScreen.hq-theme-web .hqm-sidebar nav button:hover::before { background: #EFEDFD; }
     #hqScreen#hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"]::before { background: #5B47E0; }
 }
+
+/* 에이전트 공통 틀(12-06) — 현장·주·만들기는 도구 막대로 · 작업/결과물 상자 걷고 세로 선 하나로 가름 */
+#hqScreen#hqScreen.hq-theme-web .hqa-run { height: 32px; min-height: 32px; padding: 0 16px; border-radius: 8px; font-size: 14px; font-weight: 600; }
+#hqScreen.hq-theme-web :is(.hqa-work, .hqa-result) { border: 0; border-radius: 0; padding: 0; box-shadow: none; background: none; }
+#hqScreen.hq-theme-web .hqa-log { padding-top: 0; }
+#hqScreen.hq-theme-web .hqa-grid { gap: 24px; border-top: 1px solid #9B9C9E; padding-top: 16px; }
+@media (min-width: 1101px) { #hqScreen.hq-theme-web .hqa-result { border-left: 1px solid #EAECEF; padding-left: 24px; } }
+
+/* 상세·작성 머리(12-06) — 목록 화면과 같은 제목 20/700 · 돌아가기·구분은 회색 작은 글자(보라 두 줄이 제목보다 먼저 보였다) */
+#hqScreen#hqScreen.hq-theme-web .wf-page .wf-bar .wf-back { color: var(--hq-muted); font-size: 13px; font-weight: 500; padding: 0; }
+#hqScreen#hqScreen.hq-theme-web .wf-page .wf-bar .wf-back:hover { color: var(--hq-text); }
+#hqScreen#hqScreen.hq-theme-web .wf-page .wf-bar .wf-back::before { content: "‹"; margin-right: 4px; }
+#hqScreen#hqScreen.hq-theme-web .wf-page .wf-kind { margin-top: 12px; color: var(--hq-muted); font-size: 13px; font-weight: 500; }
+#hqScreen#hqScreen.hq-theme-web .wf-page h2.wf-title { font-size: 20px; font-weight: 700; }
+/* 작성 화면 단추 — 본문 폭 전체로 깔지 않고 내용만큼, 한 줄에(저장 · 챙기기 중단) */
+#hqScreen#hqScreen.hq-theme-web .wf-page .wf-sheet-body:has(.wf-form) .wf-actbar { flex-direction: row; flex-wrap: wrap; align-items: center; }
+#hqScreen#hqScreen.hq-theme-web .wf-page .wf-sheet-body:has(.wf-form) .wf-actbar > .wf-error { flex-basis: 100%; }
+#hqScreen#hqScreen.hq-theme-web .wf-page .wf-sheet-body:has(.wf-form) .wf-actbar > button.wf-primary { width: auto; min-width: 120px; }
+/* 결재 문서 서랍의 '원본 크기' — 기준 단추 높이 36 */
+#hqScreen#hqScreen.hq-theme-web .hqm-document-size { height: 36px; min-height: 36px; padding: 0 12px; font-size: 14px; }
+#hqScreen#hqScreen.hq-theme-web .wf-page .wf-sheet-body:has(.wf-form) .wf-actbar > button { height: 36px; min-height: 36px; }

@@ -154,7 +154,7 @@ const TESTS = {
         await openHq(page, 'demo-hq'); await goAgent(page);
         // QA 12-01 §5 — 위 '조회할 현장'으로 두 번째 현장을 고르면 그 현장으로 보고서를 만든다(전체 현장으로 돌아가 첫 현장으로 만들었다)
         const pick = await page.evaluate(() => { const sel = document.querySelector('#hqView select[data-hq-field="site"]'); sel.value = 'apt-b'; sel.dispatchEvent(new Event('change', { bubbles: true }));
-            return { menu: window.__hq.currentHqMenu(), shown: document.querySelector('#hqView select[data-hq-field="site"]').value, ask: document.querySelector('#hqView select[data-hq-field="agentSite"]').value }; });
+            return { menu: window.__hq.currentHqMenu(), shown: document.querySelector('#hqView select[data-hq-field="site"]').value, ask: document.querySelectorAll('#hqView select[data-hq-field="site"], #hqView select[data-hq-field="agentSite"]').length === 1 ? 'apt-b' : 'two-site-selects' }; });
         await page.evaluate(() => window.__hq.hqAgentRun());
         await until(page, () => !!document.querySelector('#hqView .hqa-table'));
         await page.waitForTimeout(300);
