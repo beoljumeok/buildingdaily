@@ -1,0 +1,226 @@
+/* 본사 웹 테마(.hq-theme-web — 데모·QA 본사 · hq.js agentOn()) — 12-06 hq.css 에서 떼어 옴.
+   ★workflow.css 다음에 불러온다(index.html) — 현장 팝업 규칙을 덮으려고 ID 를 겹칠 필요가 없게.
+   기준표: docs/design/hq-color-1203/본사_디자인_기준.md · 검사: scripts/check-hq-tokens.mjs */
+/* 본사 웹 테마(데모·QA 본사만 — hq.js 가 agentOn() 일 때 #hqScreen 에 hq-theme-web). 파일럿(샘플위탁사)은 위 기본 그대로.
+   11-19 — Codex 웹 시안(docs/design/hq-wireframes/web · OpenProject 방식 · 사용자 승인 기준)을 옮김: 파란 위 막대 · 흰 메뉴 · 흰 본문 · 얇은 선.
+   ★강조색은 파랑 하나다 — 시안의 초록 실행 단추는 옮기지 않았다(파랑 틀 + 초록 단추 = 강조 둘). 글자는 시안(13px)보다 크게 둔다(기본 15~16px).
+   ★색은 변수만 바꾼다. 본사 스타일은 전부 --hq-* 변수로 칠해져 있다(위험 빨강 등 의미 색은 그대로). */
+#hqScreen.hq-theme-web { --hq-bg: #fff; --hq-shadow: none; }
+#hqScreen.hq-theme-web .hqm-appbar { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 56px; padding: 0 20px; color: #fff; }
+.hqm-appbar-logo { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; white-space: nowrap; }
+.hqm-appbar-logo svg { width: 24px; height: 24px; fill: none; stroke: #fff; stroke-width: 1.8; }
+.hqm-appbar-who { font-size: 15px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hqScreen.hq-theme-web .hqm-brand { display: none; }
+#hqScreen.hq-theme-web .hqm-company { margin-top: 4px; }
+@media (min-width: 761px) {
+    #hqScreen.hq-theme-web .hqm-shell { grid-template-rows: auto minmax(0,1fr); }
+    #hqScreen.hq-theme-web .hqm-appbar { grid-column: 1 / -1; }
+    #hqScreen.hq-theme-web .hqm-sidebar { top: 56px; height: calc(100dvh - 56px); }
+}
+/* 웹 테마 — 카드 상자 없이 흰 본문 위에 바로(시안처럼). 구획은 제목 밑 얇은 선, 본문은 회색 상자 대신 그냥 글 */
+#hqScreen.hq-theme-web .wf-page { border: 0; border-radius: 0; background: none; }
+#hqScreen.hq-theme-web .wf-page .wf-bar { min-height: 0; padding: 0; border: 0; background: none; }
+#hqScreen.hq-theme-web .wf-page .wf-sheet-body { padding: 4px 0 24px; }
+#hqScreen.hq-theme-web .wf-page h2.wf-title { line-height: 1.3; }
+#hqScreen.hq-theme-web .wf-page .wf-kind { color: var(--hq-blue); }
+#hqScreen.hq-theme-web .wf-page h3.wf-group { padding-bottom: 8px; border-bottom: 1px solid var(--hq-line); }
+#hqScreen.hq-theme-web .wf-page .wf-doc { padding: 0; background: none; }
+#hqScreen.hq-theme-web :is(.wf-page .wf-receipts th, .wf-page .wf-props, .hqa-summary) { background: #F5F6F8; }   /* hq.css(파일럿 공용) #f5f6f7 대신 기준표 회색 칸 */
+#hqScreen.hq-theme-web .wf-page .wf-actbar { margin: 24px 0 0; padding: 14px 0 0; border-radius: 0; }
+/* 상세에선 위 페이지 제목이 큰 제목과 다툰다 — 경로처럼 작게(목록 화면에선 그대로 페이지 제목) · 회사 기준의 '이번에 바뀐 점'은 구획 제목이 말한다 */
+#hqScreen.hq-theme-web .hqm-content:has(.wf-page .wf-bar) .hqm-page-head h1 { font-size: 15px; font-weight: 600; color: var(--hq-muted); }
+/* 11-19 사용자 — "선 안맞고 · 아이콘으로 · 위계랑 분리 명확하게 · 글자 많고 디자인 제각각 · 설명 글 빼고 글자 키우고 · 화살표 빼고 마우스 가면 달라지게".
+   ① 화살표 없이, 누를 수 있는 줄은 마우스를 올리면 바탕이 옅게 바뀐다 ② 칩은 상태 하나만(빨강 = 기한 지남) — 종류·주기·진행 수는 그냥 글
+   ③ 단추 모양은 둘뿐: 파랑 채움(할 일 하나) · 테두리(나머지). 밑줄 글자 단추 없음 ④ 종합 현황은 세로선을 서로 맞출 수 없는 칸을 없앤다 */
+#hqScreen.hq-theme-web :is(.hqm-priority-row, .hqm-record-link) > svg { display: none; }
+#hqScreen.hq-theme-web :is(.hqm-priority-row, .wf-page .wf-card:has(.wf-card-open), .hqm-table tbody tr) { transition: background-color .12s ease; }
+#hqScreen.hq-theme-web .hqm-priority-row:hover { background: var(--hq-row-hover); }
+#hqScreen.hq-theme-web .wf-page .wf-card:has(.wf-card-open) { position: relative; cursor: pointer; padding: 14px 0; }
+/* 구분선은 글 폭 그대로 — 강조 바탕만 양옆으로(::before) */
+#hqScreen.hq-theme-web .wf-page .wf-cards { isolation: isolate; }
+#hqScreen.hq-theme-web .wf-page .wf-card:has(.wf-card-open)::before { content: ""; position: absolute; inset: 1px -12px 0; z-index: -1; border-radius: 6px; transition: background-color .12s ease; }
+#hqScreen.hq-theme-web .wf-page .wf-card:has(.wf-card-open):hover::before { background: var(--hq-row-hover); }
+#hqScreen.hq-theme-web .wf-page .wf-card-open:hover .wf-card-title { color: var(--hq-blue); }
+/* 종합 현황 — '오늘 일지 작성 7/8'은 아래 숫자 칸 '오늘 일지 미작성'과 같은 말이라 뺀다. 우선 확인 줄은 한 줄씩(이름 | 이유) */
+#hqScreen.hq-theme-web .hqm-progress { display: none; }
+#hqScreen.hq-theme-web .hqm-priority { grid-template-columns: minmax(0,1fr); grid-template-areas: "heading" "queue"; }
+#hqScreen.hq-theme-web .hqm-priority-list { grid-template-columns: minmax(0,1fr); }
+#hqScreen.hq-theme-web .hqm-priority-row { grid-template-columns: minmax(140px,220px) minmax(0,1fr); align-items: baseline; padding: 14px 20px; border-right: 0 !important; }
+#hqScreen.hq-theme-web .hqm-priority-row span { grid-column: 2; grid-row: 1; }
+#hqScreen.hq-theme-web .hqm-priority-list > :last-child { border-bottom: 0; }
+#hqScreen.hq-theme-web .hqm-priority-row strong { font-size: 17px; }
+#hqScreen.hq-theme-web .hqm-priority-row span { font-size: 16px; }
+/* 칩 — 종류(업무지시·공지)·주기(2년마다)는 칩 대신 회색 글 + 가운뎃점. 오른쪽 수치(완료 3/8 · 20일 남음)도 글. 빨강(기한 지남)만 칩으로 남긴다 */
+#hqScreen.hq-theme-web .wf-page .wf-card .wf-chip { padding: 0; border-radius: 0; background: none; color: var(--hq-muted); font-size: 15px; }
+#hqScreen.hq-theme-web .wf-page .wf-card-sub > * + *::before { content: '·'; margin-right: 10px; color: var(--hq-field-line); font-weight: 400; }
+#hqScreen.hq-theme-web .wf-page .wf-card > .wf-badge:not(.is-new) { color: var(--hq-muted); font-size: 16px; font-weight: 600; }
+#hqScreen.hq-theme-web .wf-page :is(.wf-card-sub, .wf-card-sub .wf-due, .wf-duty-main > .wf-meta) { font-size: 15px; }
+/* 단추 — 밑줄 글자 단추(고치기·전체 선택)도 테두리 단추로 */
+#hqScreen.hq-theme-web .wf-page .wf-text-btn { border: 1px solid var(--hq-line); background: var(--hq-surface); text-decoration: none; font-size: 15px; }
+#hqScreen.hq-theme-web .wf-page .wf-text-btn:hover { background: var(--hq-row-hover); }
+/* 작성 폼 — 구분 단추 안 보조 글 뺐으니 높이를 줄이고 글자를 키운다 */
+#hqScreen.hq-theme-web .wf-page :is(.wf-note, .wf-seg small) { display: none; }
+#hqScreen.hq-theme-web .wf-page .wf-receipts :is(th, td) { font-size: 15px; }
+#hqScreen.hq-theme-web .wf-page .wf-card-sub .wf-meta { font-size: 15px; }
+/* 정렬 선택칸 — 표 머리를 눌러도 같은 정렬이 된다(같은 기능 두 벌 · 사용자 11-19 "이거 왜 이렇게 거슬리지"). 휴대폰 카드 보기엔 표 머리가 없어 남긴다 */
+@media (min-width: 761px) {
+    #hqScreen.hq-theme-web select[aria-label="현장 정렬"] { display: none; }
+}
+/* 보낼 현장 — 큰 상자 격자 대신 글 폭만큼의 작은 알약(사용자 11-19 "박스가 너무 크다"). 고른 곳만 파랑 테두리 */
+#hqScreen.hq-theme-web .wf-page .wf-sites { display: flex; flex-wrap: wrap; }
+#hqScreen.hq-theme-web .wf-page .wf-sites .wf-site { gap: 7px; min-height: 0; line-height: 1.4; }
+#hqScreen.hq-theme-web .wf-page .wf-sites .wf-site input { width: 16px; height: 16px; min-height: 0; }
+/* 전역 #hqScreen input(44px·여백)이 체크박스에도 걸려 알약이 커졌다 */
+#hqScreen.hq-theme-web .wf-page .wf-sites .wf-site:has(input:checked) { color: var(--hq-blue); font-weight: 600; }
+/* ── 본사 디자인 B안(12-03 대표 확정 · docs/design/hq-color-1203/본사_디자인_기준.md) ──
+   어두운 틀(상단 막대 남보라) + 밝은 작업면 + 보라 강조 하나 · 상태는 점 + 글자(빨강·초록·노랑 없음).
+   ★웹 테마(.hq-theme-web = 데모·QA 본사)에만 — 파일럿(샘플위탁사) 기본 화면은 그대로. 되돌리기 = 이 블록 삭제 */
+#hqScreen.hq-theme-web { --primary: #5B47E0; --primary-bg: #EFEDFD; --primary-text: #3D2DB8; --primary-light: #EFEDFD; --primary-hover: #4A37C9; /* workflow.css 공용 규칙(26곳)이 현장 파랑을 쓰던 것 — 관리단(styles.css data-officer)과 같은 방식으로 본사 보라에 맞춤(12-06 "색은 갑자기 블루?") */ --hq-blue: #5B47E0; --hq-accent-soft: #EFEDFD; --hq-text: #1C1C1C; --hq-muted: #4A4B4C; --hq-line: #EAECEF; --hq-field-line: #D5D6D8; --hq-row-hover: #F7F6FE; --hq-frame: #17133A; --hq-on-soft: #3D2DB8; --hq-menu: #F7F7FB;
+    /* 현장 색 변수(styles.css)도 기준표로 — workflow.css 가 글자·선·회색 칸·빨강을 이것들로 칠한다(12-06 색 검사가 찾음). 빨강 = 경고 글자(검정 굵게) */
+    --text-main: #1C1C1C; --text-label: #4A4B4C; --text-sub: #4A4B4C; --border: #EAECEF; --bg: #F5F6F8; --chip-neutral: #F5F6F8; --danger: #1C1C1C; --ds-urgent-soft: #F5F6F8; }
+#hqScreen.hq-theme-web .hqm-appbar { background: var(--hq-frame); }
+#hqScreen.hq-theme-web .hqm-sidebar { background: var(--hq-menu); }
+#hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] { color: var(--hq-on-soft); }
+#hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] .hqm-icon { stroke: var(--hq-on-soft); }
+/* 글자 — 화면 제목 20 · 문서 제목 18 · 구획 14(700) */
+#hqScreen.hq-theme-web .hqm-page-head h1 { font-size: 20px; }
+#hqScreen.hq-theme-web .wf-page h2.wf-title { font-size: 18px; margin: 2px 0 8px; }
+#hqScreen.hq-theme-web .wf-page h3.wf-group { font-size: 14px; margin: 24px 0 8px; }
+#hqScreen.hq-theme-web .wf-page .wf-kind { font-size: 12px; font-weight: 600; }
+/* 상태 = 점 + 글자. 꽉 찬 보라 = 기한 지남·미확인 · 반 찬 = 진행 중 · 회색 = 완료 · 빈 원 = 그 밖 */
+#hqScreen.hq-theme-web .wf-page .wf-badge { gap: 8px; padding: 0; border-radius: 0; background: none; color: var(--hq-muted); font-weight: 500; }
+#hqScreen.hq-theme-web .wf-page .wf-badge::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #B5B6B9; }
+#hqScreen.hq-theme-web .wf-page .wf-badge.is-new { color: var(--hq-text); font-weight: 700; }
+#hqScreen.hq-theme-web .wf-page .wf-badge.is-new::before { background: var(--hq-blue); border-color: var(--hq-blue); }
+#hqScreen.hq-theme-web .wf-page .wf-badge.is-doing { color: var(--hq-text); }
+#hqScreen.hq-theme-web .wf-page .wf-badge.is-doing::before { border-color: var(--hq-blue); background: linear-gradient(90deg, var(--hq-blue) 50%, transparent 50%); }
+#hqScreen.hq-theme-web .wf-page .wf-badge.is-ok { color: #6B6C70; }
+#hqScreen.hq-theme-web .wf-page .wf-badge.is-ok::before { background: #B5B6B9; }
+/* 경고 글(기한 지남 날짜·제출 부족) — 빨강 대신 검은 굵은 글자 · 링크(보라 글자)와 구별 */
+#hqScreen.hq-theme-web .wf-page :is(.wf-late, .wf-short, .wf-due.is-late, .wf-fact .s.is-hot) { color: var(--hq-text); font-weight: 700; }
+#hqScreen.hq-theme-web .wf-page .wf-read.is-read { color: var(--hq-blue); }
+#hqScreen.hq-theme-web .wf-page .wf-badge { font-size: 14px; }
+/* 작성 양식(B안) — 다우 기안처럼: 구분은 둥근 선택 점 · 입력칸 36 · 받는 현장은 작은 선택칸 · 이름 칸 14/500 */
+#hqScreen.hq-theme-web .wf-page .wf-form th { font-weight: 500; color: var(--hq-muted); }
+#hqScreen.hq-theme-web .wf-page .wf-form .wf-seg { gap: 24px; }
+#hqScreen.hq-theme-web .wf-page .wf-form .wf-seg label { flex: none; flex-direction: row; min-height: 0; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 500; color: var(--hq-text); gap: 6px; }
+#hqScreen.hq-theme-web .wf-page .wf-form .wf-seg label:has(input:checked) { font-weight: 600; }
+#hqScreen.hq-theme-web .wf-page .wf-form .wf-seg input { position: static; opacity: 1; width: 16px; height: 16px; min-height: 0; accent-color: var(--hq-blue); }
+#hqScreen.hq-theme-web .wf-page .wf-form :is(input[type=text], input[type=date]) { min-height: 36px; height: 36px; }
+#hqScreen.hq-theme-web .wf-page .wf-form input[type=checkbox] { accent-color: var(--hq-blue); }
+#hqScreen.hq-theme-web .wf-page .wf-form .wf-sites .wf-site { padding: 4px 12px 4px 8px; font-size: 14px; border-radius: 6px; }
+#hqScreen.hq-theme-web .wf-page .wf-form .wf-text-btn { min-height: 32px; padding: 0 12px; font-size: 13px; }
+#hqScreen.hq-theme-web .wf-page .wf-short { margin-left: 8px; }
+#hqScreen.hq-theme-web .wf-page .wf-form th label { margin: 0; font: inherit; color: inherit; }
+/* 아이콘 레일(12-03 B안 골조 · 그룹웨어 앱 레일) — 데스크톱 웹 테마만. 아이콘 위·이름 아래, 남보라 틀과 한 몸.
+   회사 이름은 위 막대가 말한다 · 묶음 이름(본사 업무·현장 기록)은 가는 선으로. 휴대폰(≤760)은 기존 서랍 그대로 */
+@media (min-width: 761px) {
+    #hqScreen.hq-theme-web .hqm-shell { grid-template-columns: 84px minmax(0,1fr); }
+    #hqScreen.hq-theme-web .hqm-sidebar { background: var(--hq-frame); border-right: 0; }
+    #hqScreen.hq-theme-web .hqm-sidebar :is(.hqm-company, .hqm-sidebar-foot > span) { display: none; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav { gap: 2px; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav .hqm-nav-group { height: 1px; margin: 8px 12px; overflow: hidden; font-size: 0; background: #3A3474; opacity: 1; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button { flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; text-align: center; font-size: 12px; font-weight: 500; color: #A9A5CF; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button .hqm-icon { width: 20px; height: 20px; stroke: currentColor; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button:hover { background: #241F55; color: #fff; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] { background: #2E2866; color: #fff; font-weight: 600; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] .hqm-icon { stroke: #fff; }
+    #hqScreen.hq-theme-web .hqm-sidebar-foot { padding: 12px 0 0; align-items: center; }
+    #hqScreen.hq-theme-web .hqm-sidebar-foot button { color: #A9A5CF; font-size: 12px; font-weight: 500; }
+    #hqScreen.hq-theme-web .hqm-sidebar-foot button:hover { color: #fff; }
+}
+/* 앱 메뉴 열(12-03 B안 골조) — 업무지시 목록 왼쪽 세로 메뉴(다우 앱 메뉴). 같은 묶음을 위 탭 대신 여기서 고른다 */
+@media (min-width: 1000px) {
+    #hqScreen.hq-theme-web .wf-page .wf-listgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 32px; align-items: start; }
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 8px; }
+    #hqScreen.hq-theme-web .wf-page .wf-listmain > .wf-tabs[aria-label="목록 묶음"], #hqScreen.hq-theme-web .wf-page .wf-listmain > .wf-card-actions { display: none; }
+    /* 목록의 묶음 탭만 — 상세의 '현장 묶음' 탭은 그대로 */
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu button { display: flex; align-items: center; justify-content: space-between; height: 36px; border: 0; background: none; color: var(--hq-muted); font-weight: 500; text-align: left; }
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu button:hover { background: var(--hq-menu); }
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu button[aria-pressed="true"] { background: var(--hq-accent-soft); color: var(--hq-on-soft); font-weight: 600; }
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu em { min-width: 20px; height: 20px; display: grid; place-items: center; background: #E6E3FB; color: var(--hq-on-soft); font-size: 12px; font-style: normal; font-weight: 600; }
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu .wf-appmenu-new { justify-content: center; margin-bottom: 12px; border: 1px solid var(--hq-blue); background: var(--hq-surface); color: var(--hq-blue); font-weight: 600; }
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu-grp { font-size: 12px; color: #6B6C70; }
+}
+/* ── 기준표 맞춤(12-04 · 본사_디자인_기준.md) — 데스크톱 웹 테마만 ──────────────────────────────
+   측정(12-04): 글자 9가지(15·17·24 기준 밖)·줄간 8가지(1.3~1.75)·여백 2·6·7·10·14·18·20·30·48·모서리 10 이 섞였다.
+   글자 6단계 · 줄간 둘(화면 1.5 / 문서 본문 1.7) · 여백 4·8·12·16·24·32 · 모서리 4·6·8 · 단추 32(주 행동 36 · 표 안 28).
+   ponytail: 남은 #hqScreen#hqScreen 은 이 파일 '앞쪽' 규칙(.wf-receipts 15px · .wf-card 여백 14 · 입력 36 등)과 이 블록 안끼리를 이기려는 것 —
+   workflow.css 때문이 아니다(12-06 규칙별로 재 봄). 한계 = 앞 규칙 값이 죽은 채 남는다. 정리 = 앞 규칙 값을 이 숫자로 바꾸고 한 겹으로(스냅샷 차이 0 확인하며). 휴대폰(≤760)은 그대로 44. */
+@media (min-width: 761px) {
+    /* 줄간 — 화면 글자는 1.5 하나, 제목 1.4, 문서 본문 1.7 */
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea, #hqScreen#hqScreen.hq-theme-web .hqm-workarea * { line-height: 1.5; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(h1, h2, h3) { line-height: 1.4; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-copy { font-size: 16px; line-height: 1.7; }
+    /* 글자 — 20 제목 · 18 문서 제목 · 14 본문 · 13 머리·메타·단추 · 12 레일·배지 */
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea h1 { font-size: 20px; font-weight: 700; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(td, label, .wf-card-open, .wf-short, .wf-check) { font-size: 14px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(th, caption, .wf-meta, .wf-card-sub, .wf-chip, .wf-due, .wf-text-btn, .wf-primary, .wf-back) { font-size: 13px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea th { font-weight: 600; }
+    #hqScreen.hq-theme-web .hqm-appbar-who { font-size: 13px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.hqm-link, .hqm-record-link, .wf-tabs button, .wf-fact .v, .wf-log-item :is(h3, strong, span), .wf-doc-file, .wf-card-title) { font-size: 14px; }
+    #hqScreen.hq-theme-web .hqm-workarea :is(.wf-card-title, .wf-log-item h3) { font-weight: 600; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.wf-badge, .wf-card button:not(.wf-card-open)) { font-size: 13px; }
+    #hqScreen.hq-theme-web .hqm-workarea .hqm-section-head h2 { font-size: 16px; font-weight: 600; }
+    #hqScreen.hq-theme-web .hqm-workarea input[type="file"] { padding: 4px; }
+    #hqScreen.hq-theme-web .hqm-metrics strong { font-size: 20px; }
+    #hqScreen.hq-theme-web .hqm-workarea .hqm-priority-row strong { font-size: 14px; font-weight: 600; }
+    /* 여백 */
+    #hqScreen.hq-theme-web .hqm-content { padding: 24px 32px; }
+    #hqScreen.hq-theme-web .hqm-appbar { height: 52px; padding: 0 16px; }
+    #hqScreen.hq-theme-web .hqm-sidebar { padding: 8px 4px 12px; }
+    #hqScreen.hq-theme-web .hqm-workarea :is(th, td) { padding: 8px 16px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea th { height: 40px; padding-block: 0; }
+    #hqScreen.hq-theme-web .hqm-workarea td { height: 52px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-form :is(th, td) { padding: 8px 12px; }
+    #hqScreen.hq-theme-web .hqm-workarea :is(.hqm-section-head, .hqm-panel, .wf-props) { padding: 16px; }
+    #hqScreen.hq-theme-web .hqm-workarea .hqm-comparison { padding: 0; }
+    #hqScreen.hq-theme-web .hqm-workarea .wf-fact { padding: 8px 0; }
+    #hqScreen.hq-theme-web .hqm-workarea .hqm-metrics > div { padding: 12px 16px; gap: 4px; }
+    #hqScreen.hq-theme-web .hqm-workarea .wf-log-item { padding-block: 12px; }
+    #hqScreen.hq-theme-web .hqm-workarea textarea { padding: 12px; }
+    #hqScreen.hq-theme-web .hqm-workarea .wf-actbar { padding-block: 16px; }
+    #hqScreen.hq-theme-web .hqm-workarea :is(.hqm-badge, .wf-appmenu em) { padding: 0 8px; border-radius: 4px; }
+    /* 모서리 — 틀·패널 8 */
+    #hqScreen.hq-theme-web .hqm-workarea :is(.hqm-priority, .hqm-metrics, .hqm-comparison, .hqm-panel, .hqm-record-tabs, .hqm-table-wrap, .wf-bar, .wf-doc) { border-radius: 8px; }
+    #hqScreen.hq-theme-web .hqm-workarea textarea { border-radius: 6px; }
+    /* 단추·입력 — 32 · 주 행동 36 · 표 안 28 (휴대폰은 위쪽 44 그대로) */
+    /* :where — 기본값은 특이도를 올리지 않아 아래 부품별 규칙(주 행동·표 안·우선 확인 행)이 이긴다 */
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :where(button, select, input:not([type="checkbox"], [type="radio"], [type="file"])) { min-height: 32px; padding-block: 0; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :where(select, input:not([type="checkbox"], [type="radio"], [type="file"])) { height: 32px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.wf-primary, .wf-appmenu-new) { min-height: 36px; height: 36px; padding-inline: 16px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea td :is(button, .hqm-link, .hqm-record-link, .wf-check, .wf-revise-btn) { min-height: 28px; height: auto; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .hqm-sort { min-height: 28px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .hqm-priority-row { min-height: 52px; padding: 0 16px; align-content: center; align-items: center; }
+    /* 틀(레일·위 막대)·앱 메뉴 — 줄간 1.5 · 여백 4 단위 */
+    #hqScreen.hq-theme-web :is(.hqm-appbar, .hqm-sidebar) * { line-height: 1.5; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button { padding: 8px 4px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-appmenu button { padding: 0 12px; }
+    #hqScreen.hq-theme-web .hqm-workarea .wf-appmenu-grp { margin: 12px 12px 4px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-card { padding: 16px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.wf-check, .wf-revise-btn, .wf-doc-file, .wf-text-btn, .wf-log-item, .wf-actbar, textarea, .wf-card button) { padding-inline: 12px; }
+    #hqScreen.hq-theme-web .hqm-sidebar-foot button { padding: 0 8px; }
+}
+/* 작성 양식 정렬(12-06 사용자 "정렬도 잘 맞춰") — 데스크톱 웹 테마만.
+   ① 값 칸 안 입력의 위 여백 6px(라벨 아래 쓰던 것)이 표 칸에선 세로 가운데를 깨 → 0
+   ② 체크 줄(긴급·완료 시 제출)이 라벨 높이로 64px 였다 → 한 줄 32px
+   ③ 받는 현장 칩이 글자 폭대로 들쭉날쭉 → 같은 폭 칸(현장이 많아도 세로줄이 맞는다) */
+@media (min-width: 761px) {
+    #hqScreen.hq-theme-web .wf-page .wf-form td > :is(input, textarea, select) { margin-top: 0; }
+    #hqScreen.hq-theme-web .wf-page .wf-form .wf-checks { min-height: 32px; align-items: center; gap: 8px 24px; }
+    #hqScreen.hq-theme-web .wf-page .wf-form .wf-checks label { min-height: 0; margin: 0; }
+    #hqScreen.hq-theme-web .wf-page .wf-form :is(.wf-checks, .wf-seg) input { width: 16px; height: 16px; min-height: 0; }
+    /* 전역 #hqScreen input 44px 가 체크박스까지 키웠다 */
+    #hqScreen.hq-theme-web .wf-page .wf-form .wf-sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); margin: 0; }
+    #hqScreen.hq-theme-web .wf-page .wf-form .wf-sites .wf-site { min-width: 0; }
+    #hqScreen.hq-theme-web .wf-page .wf-form .wf-sites.is-many { padding: 8px; border: 1px solid var(--hq-line); border-radius: 6px; }
+    #hqScreen.hq-theme-web .wf-page .wf-form input[type="file"] { min-height: 0; }
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form input[type="file"]::file-selector-button { height: 26px; min-height: 0; padding: 0 12px; font-size: 13px; }
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form th { vertical-align: top; padding-top: 16px; }
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-sheet-body:has(.wf-form) .wf-actbar { padding-inline: 0; }
+    /* 보내기·저장 단추 양끝을 표 양끝에(12-06 "안 맞는다") — 위 579줄 단추 안 여백 12 가 막대에도 걸렸다 */
+    /* 체크·라디오는 검정 — 보라는 주 행동(보내기) 하나에만(12-06 사용자 "파란 체크 신경 쓰인다" · 본사 방향 B "강조 하나") */
+    #hqScreen#hqScreen.hq-theme-web .wf-page :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--hq-text); }
+    #hqScreen.hq-theme-web .wf-page .wf-sites .wf-site:has(input:checked) { border-color: var(--hq-muted); background: var(--hq-menu); color: var(--hq-text); }
+    /* 키 큰 칸(현장·내용)에서 이름이 가운데·바닥으로 내려가지 않게 — 한 줄 칸에선 입력칸 글자와 같은 높이 */
+}

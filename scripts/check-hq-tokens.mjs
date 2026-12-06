@@ -11,6 +11,9 @@ const OK = {
     pad: [4, 8, 12, 16, 24, 32],           // 여백
     rad: [4, 6, 8],                        // 모서리(50 이상 = 둥근 점·라디오는 제외)
     ctl: [28, 32, 36],                     // 표 안 · 기본 · 주 행동
+    // 색 — 기준서 '색' 표 + 흰색. 표에 없는 색이 필요하면 기준서를 먼저 고치고 여기에 더한다(12-06 "색은 갑자기 블루?")
+    color: ['#17133A', '#2E2866', '#A9A5CF', '#5B47E0', '#4A37C9', '#EFEDFD', '#3D2DB8', '#1C1C1C', '#4A4B4C', '#6B6C70', '#EAECEF', '#9B9C9E', '#F5F6F8', '#F7F7FB', '#1F8F4E', '#FFFFFF',
+        '#241F55', '#3A3474', '#D5D6D8', '#F7F6FE', '#E6E3FB', '#B5B6B9'],   // 12-06 표에 더함(틀 올림·틀 구분선·입력 선·줄 올림·숫자 칩·회색 점)
 };
 const CTL_SKIP = '.hqm-priority-row, .wf-card-open, textarea, input[type="checkbox"], input[type="radio"], input[type="file"]';
 const MUTATE = process.argv.includes('--mutate');
@@ -30,7 +33,7 @@ async function main() {
             const store = await import('/js/store.js'); const hq = await import('/js/features/hq.js');
             window.__hq = hq; store.state.hqDemo = true; store.state.currentUserRole = 'hq'; await hq.onHqEnter();
         });
-        if (MUTATE) await page.addStyleTag({ content: '#hqScreen#hqScreen#hqScreen td { font-size: 15px !important; }' });
+        if (MUTATE) await page.addStyleTag({ content: '#hqScreen#hqScreen#hqScreen td { font-size: 15px !important; } #hqScreen .wf-primary { background: #2563EB !important; }' });
         const ok = await page.evaluate(() => document.getElementById('hqScreen').classList.contains('hq-theme-web'));
         if (!ok) bad.push('데모 본사가 웹 테마(hq-theme-web)가 아니다 — 검사 전제가 깨졌다');
         const nav = (t) => page.evaluate((t) => window.__hq.hqNavigate({ dataset: { hqtab: t } }), t);
@@ -39,6 +42,8 @@ async function main() {
             const out = [], root = document.getElementById('hqScreen'), work = root.querySelector('.hqm-workarea');
             const D = e => e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/)[0] : '');
             const near = (v, list) => list.some(x => Math.abs(v - x) < 0.6);
+            const hex = (c) => { const m = c.match(/rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/); if (!m || m[4] === '0') return null; return '#' + [1, 2, 3].map(i => (+m[i]).toString(16).padStart(2, '0')).join('').toUpperCase() + (m[4] ? ' 반투명' : ''); };
+            const okC = (c) => { const h = hex(c); return !h || OK.color.includes(h); };
             for (const e of root.querySelectorAll('*')) {
                 const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
                 const cs = getComputedStyle(e); if (cs.visibility !== 'visible') continue;
@@ -51,6 +56,10 @@ async function main() {
                 for (const p of ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft']) {
                     const v = parseFloat(cs[p]); if (v && !near(v, OK.pad)) out.push(`${name} · 여백 ${v}px · ${D(e)}`);
                 }
+                const hasText = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+                const cols = [hasText && ['글자', cs.color], ['바탕', cs.backgroundColor], ...['Top', 'Right', 'Bottom', 'Left'].map(k => parseFloat(cs['border' + k + 'Width']) && ['선', cs['border' + k + 'Color']]),
+                    e.matches('input[type="checkbox"], input[type="radio"]') && ['체크', cs.accentColor], e instanceof SVGElement && cs.stroke !== 'none' && ['선(아이콘)', cs.stroke]];
+                for (const [k, c] of cols.filter(Boolean)) if (!okC(c)) out.push(`${name} · 색 ${k} ${hex(c)} · ${D(e)}`);
                 const br = parseFloat(cs.borderTopLeftRadius);
                 if (br && br < 50 && !near(br, OK.rad)) out.push(`${name} · 모서리 ${br}px · ${D(e)}`);
                 if (work?.contains(e) && /^(BUTTON|INPUT|SELECT)$/.test(e.tagName) && !e.matches(SKIP) && !near(r.height, OK.ctl))
@@ -67,6 +76,8 @@ async function main() {
         bad.push(...await measure('업무지시 작성'));
         await nav('standards'); bad.push(...await measure('회사 기준'));
         await nav('duties'); bad.push(...await measure('교육·자격 기한'));
+        await wf('dutyEdit'); await page.waitForSelector('#wfDutyTitle', { timeout: 8000 });
+        bad.push(...await measure('기한 등록'));
         await nav('complaint'); bad.push(...await measure('민원 현장별'));
         await page.evaluate(() => window.__hq.openHqSite({ dataset: { aptId: 'demo-0' } }));
         await page.waitForSelector('#hqView .hqm-record-link', { timeout: 8000 });
@@ -76,6 +87,6 @@ async function main() {
         console.log(`✗ check-hq-tokens — 기준표 밖 값 ${bad.length}건${MUTATE ? ' (머테이션: 빨개져야 정상)' : ''}`);
         for (const b of bad.slice(0, 40)) console.log('  ' + b);
         process.exitCode = 1;
-    } else console.log('✓ check-hq-tokens — 8화면 글자·줄간·여백·모서리·단추 높이 모두 기준표 안');
+    } else console.log('✓ check-hq-tokens — 9화면 글자·줄간·여백·모서리·단추 높이·색 모두 기준표 안');
 }
 main().catch(e => { console.error(e); process.exitCode = 1; });
