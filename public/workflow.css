@@ -378,3 +378,14 @@ button.viewer-close { border:0; background:none; padding:0 10px; font:inherit; f
 .wf-dialog .wf-list .wf-card-open { min-height:0; }
 /* 본사 앱 메뉴 열(12-03) — 기본은 숨김(현장·파일럿은 위 탭). 웹 테마에서 hq.css 가 켠다 */
 .wf-appmenu { display:none; }
+/* 긴급·보완 머리표(12-06) — 메일 제목의 '(긴급)'처럼 제목 앞 글자. 긴급만 빨강, 보완은 같은 굵기 회색 */
+.wf-tag { font-weight:700; color:var(--text-sub, #555); }
+.wf-tag.is-urgent { color:var(--danger); }
+.wf-revise { margin:0 0 12px; padding:10px 12px; border-left:3px solid var(--danger); background:var(--ds-urgent-soft); border-radius:4px; }
+.wf-revise strong { color:var(--danger); margin-right:8px; }
+.wf-urgent { display:inline-flex; align-items:center; gap:6px; }
+/* 받는 현장(12-06) — 찾기로 가린 칩 · 많을 때 높이 묶음 · 아래 줄(전체 선택 + 고른 수) */
+.wf-dialog .wf-sites .wf-site[hidden] { display:none; }
+.wf-sites.is-many { max-height:180px; overflow-y:auto; padding:2px; }
+.wf-site-find { margin-bottom:8px; }
+.wf-sites-foot { display:flex; align-items:center; gap:12px; margin-top:8px; }

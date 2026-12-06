@@ -53,9 +53,9 @@ const str = (value, max, required = false) => {
 function dto(snap, aptId, summary = false) {
     const d = snap.data(), receipts = d.receipts || {};
     return { id: snap.id, orgId: d.orgId, title: d.title, ...(summary ? {} : { body: d.body }), kind: d.kind, due: d.due, ...(d.key ? { key: d.key } : {}), ...(PREVIEW_ORGS.has(d.orgId) ? { preview: true } : {}),
-        ...(d.require?.length ? { require: d.require } : {}),
+        ...(d.require?.length ? { require: d.require } : {}), ...(d.urgent ? { urgent: true } : {}),
         createdAt: iso(d.createdAt), ...(summary ? {} : { files: d.files || [] }),
-        receipts: Object.fromEntries(Object.entries(receipts).filter(([id]) => !aptId || id === aptId).map(([id, r]) => [id, { readAt: iso(r.readAt), status: r.status, checkedAt: iso(r.checkedAt), ...(r.evidence ? { evidence: r.evidence } : {}) }])),
+        receipts: Object.fromEntries(Object.entries(receipts).filter(([id]) => !aptId || id === aptId).map(([id, r]) => [id, { readAt: iso(r.readAt), status: r.status, checkedAt: iso(r.checkedAt), ...(r.evidence ? { evidence: r.evidence } : {}), ...(r.reviseAt ? { reviseAt: iso(r.reviseAt) } : {}) }])),
         ...(summary ? {} : { replies: (d.replies || []).filter(r => !aptId || r.aptId === aptId) }),
         recipientNames: aptId ? { [aptId]: d.recipientNames?.[aptId] || aptId } : d.recipientNames };
 }
@@ -283,6 +283,11 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
             if (!Array.isArray(asked) || asked.some(v => !REQUIRE.includes(v))) throw fail(400, '완료 시 제출 항목이 올바르지 않습니다.');
             const required = REQUIRE.filter(v => asked.includes(v));
             if (required.length && (input.kind !== 'task' || !PREVIEW_ORGS.has(me.orgId))) throw fail(400, '완료 시 제출은 업무지시에만 둘 수 있습니다.');
+            // 긴급(12-06 · 메일 제목의 '(긴급)' 머리표처럼) — 업무지시만, 새 기능을 여는 본사만. 화면 표시뿐 — 알림을 따로 보내지 않는다
+            //   ponytail: 카톡·휴대폰 알림 없음(먼저 보내는 장치가 없다). 필요하면 알림톡 계약 뒤 여기서 보낸다
+            if (input.urgent !== undefined && typeof input.urgent !== 'boolean') throw fail(400, '긴급 표시가 올바르지 않습니다.');
+            const urgent = input.urgent === true;
+            if (urgent && (input.kind !== 'task' || !PREVIEW_ORGS.has(me.orgId))) throw fail(400, '긴급은 업무지시에만 둘 수 있습니다.');
             if (!Array.isArray(input.aptIds) || input.aptIds.length > 60) throw fail(400, '발송 대상은 60곳까지 선택할 수 있습니다.');
             const ids = [...new Set(input.aptIds)];
             if (!ids.length || ids.some(id => !isDocumentId(id))) throw fail(400, '발송 대상을 선택해 주세요.');
@@ -294,7 +299,7 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
             }
             const decoded = decodeFiles(input.files), ref = db.doc(`orgs/${me.orgId}/messages/${input.requestId}`);
             // 공지·업무지시의 지문은 예전 그대로(key 없음) — 배포를 넘는 재시도가 409 로 바뀌지 않게
-            const fingerprint = hash(JSON.stringify({ title, body, due, kind: input.kind, ids: ids.sort(), files: decoded.map(f => [f.name, f.digest]), ...(standard ? { key } : {}), ...(required.length ? { required } : {}) }));
+            const fingerprint = hash(JSON.stringify({ title, body, due, kind: input.kind, ids: ids.sort(), files: decoded.map(f => [f.name, f.digest]), ...(standard ? { key } : {}), ...(required.length ? { required } : {}), ...(urgent ? { urgent } : {}) }));
             const old = await ref.get();
             if (old.exists) {
                 if (old.data().uid !== me.uid || old.data().fingerprint !== fingerprint) throw fail(409, '동일 요청의 내용이 변경되었습니다. 새 요청으로 보내 주세요.');
@@ -307,7 +312,7 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
                     if (current.data().uid !== me.uid || current.data().fingerprint !== fingerprint) throw fail(409, '발송 요청이 충돌했습니다.');
                     return;
                 }
-                const data = { orgId: me.orgId, uid: me.uid, fingerprint, title, body, kind: input.kind, due, files, ...(standard ? { key } : {}), ...(required.length ? { require: required } : {}),
+                const data = { orgId: me.orgId, uid: me.uid, fingerprint, title, body, kind: input.kind, due, files, ...(standard ? { key } : {}), ...(required.length ? { require: required } : {}), ...(urgent ? { urgent: true } : {}),
                     createdAt: FieldValue.serverTimestamp(), recipientNames: names,
                     receipts: Object.fromEntries(ids.map(id => [id, { readAt: null, status: 'pending' }])), replies: [] };
                 tx.set(ref, data);
@@ -359,6 +364,27 @@ exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: 
                 if (r.status !== 'done') throw fail(409, '현장이 처리 완료로 회신한 뒤에 확인할 수 있습니다.');
                 if (r.checkedAt) return;   // 두 번 눌러도 처음 시각 그대로
                 tx.update(ref, { receipts: { ...d.receipts, [input.aptId]: { ...r, checkedAt: FieldValue.serverTimestamp(), checkedBy: me.uid } } });
+            });
+            return res.json({ ok: true });
+        }
+        if (input.action === 'revise') {
+            // 보완 요청(12-06) — 현장이 '완료'로 보냈는데 모자랄 때 본사가 사유를 적어 되돌린다(메일의 '(수정)' 재안내처럼).
+            //   그 현장만 '진행중'으로 · 본사 확인 지움 · 사유는 처리 기록(replies)에 본사 줄로 남긴다(지우지 않는다).
+            //   reviseAt = 본사가 되돌린 시각(사실). '보완 중'인지는 화면이 status 와 함께 셈한다 — 현장이 다시 완료하면 저절로 풀린다(관문 4)
+            if (me.role !== 'hq' || !PREVIEW_ORGS.has(orgId)) throw fail(403, '허용되지 않은 작업입니다.');
+            if (!isDocumentId(input.aptId) || !isDocumentId(input.requestId)) throw fail(400, '현장 정보가 올바르지 않습니다.');
+            const text = str(input.text, 500, true);
+            await db.runTransaction(async tx => {
+                const d = (await tx.get(ref)).data(), r = d?.receipts?.[input.aptId], replies = [...(d?.replies || [])];
+                if (d?.kind !== 'task' || !r) throw fail(400, '보완 요청할 업무지시가 아닙니다.');
+                const old = replies.find(x => x.id === input.requestId);
+                if (old) { if (old.text !== text || old.aptId !== input.aptId) throw fail(409, '동일 요청의 내용이 변경되었습니다.'); return; }   // 두 번 눌러도 하나
+                if (r.status !== 'done') throw fail(409, '현장이 처리 완료로 회신한 뒤에 보완 요청할 수 있습니다.');
+                if (replies.length >= 100) throw fail(400, '회신은 메시지당 100개까지 가능합니다. 새 업무지시를 요청해 주세요.');
+                replies.push({ id: input.requestId, aptId: input.aptId, uid: me.uid, by: 'hq', text, status: 'revise', at: new Date().toISOString(), link: null, files: [] });
+                const receipt = { ...r, status: 'progress', reviseAt: FieldValue.serverTimestamp() };
+                delete receipt.checkedAt; delete receipt.checkedBy;
+                tx.update(ref, { receipts: { ...d.receipts, [input.aptId]: receipt }, replies });
             });
             return res.json({ ok: true });
         }

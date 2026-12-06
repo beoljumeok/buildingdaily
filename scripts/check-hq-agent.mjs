@@ -17,6 +17,8 @@
 //   A8 업무지시 마무리(11-18) — 목록 '기한 지남 n곳'(완료한 곳 빼고 · 화면 계산) · 상세 '본사 확인' 칸 · 완료한 현장에만 확인 단추 → 누르면 시각
 //      · ★파일럿 본사엔 확인 칸도 기한 지남도 없다(서버 preview 로만 켠다)
 //   A9 교육·자격 기한(11-18) — 데모 본사 메뉴 · 등록 → 남은 날 · 현장에 보내기 = 정해진 id 업무지시 · 현장 완료 → 완료 n/m · 다음 회차 · ★파일럿 막힘
+//   A13 긴급·보완 요청(12-06) — 서버: 긴급은 데모 본사 업무지시만 · 보완은 완료한 현장만(진행중으로·본사 확인 지움·사유는 본사 줄) · 화면: (긴급) 머리표·긴급 묶음 · 보완 요청 단추→사유→현장 상태 '보완 요청' · ★다시 완료하면 풀림
+//   A14 받는 현장이 많을 때(12-06) — 찾기 칸 · 찾은 현장만 전체 선택 · 고른 수 · 찾기를 지워도 고른 것 유지 · 8곳 이하엔 찾기 칸 없음
 //   A6 웹 테마(12-03 B안) — 남보라 위 막대 · 옅은 메뉴·흰 본문 · 보라 강조 하나 — 데모·QA 본사에만 · ★파일럿은 기본 그대로(실제 계산된 색으로 본다)
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright-core';
@@ -55,6 +57,10 @@ const MUTS = [
     ['★본사가 바뀌어도 에이전트 화면이 남음', 'hq.js', "if (view === 'agent' && !agentOn()) view = 'overview';", '', ['A6']],
     ['★제출 부족을 안 셈(완료면 다 된 걸로)', 'workflow.js', "const short = (m, r) => m.kind === 'task' && r?.status === 'done' && missing(m, r).length > 0;", 'const short = () => false;', ['A12']],
     ['완료 시 제출 칸이 파일럿에도', 'workflow.js', '${canPreview ? row(', '${true ? row(', ['A12']],
+    ['★긴급 머리표가 빠짐', 'workflow.js', "${m.urgent ? html`<span class=\"wf-tag is-urgent\">(긴급)</span> ` : ''}", '', ['A13']],
+    ['★다시 완료해도 보완 중으로 셈', 'workflow.js', "!!r?.reviseAt && r?.status !== 'done';", "!!r?.reviseAt;", ['A13']],
+    ['보완 요청이 현장을 안 보냄', 'workflow.js', "Object.assign(payload, { aptId: reviseFor,", "Object.assign(payload, { aptId: undefined,", ['A13']],
+    ['★전체 선택이 가려진 현장까지 고름', 'workflow.js', "dialog.querySelectorAll('.wf-site:not([hidden]) [name=wfSite]')", "dialog.querySelectorAll('[name=wfSite]')", ['A14']],
     ['상세 표에 제출 열이 없음', 'workflow.js', "${req.map(k => html`<th>${k === 'log' ? '업무일지' : reqLabel(k)}</th>`)}", '', ['A12']],
 ];
 
@@ -558,8 +564,103 @@ const TESTS = {
             ['A12 목록: 묶음 탭에 제출 부족 1 · 누르면 그 지시만', tabs.some((t) => t === '제출 부족 1') && shortRows.join() === '동파 점검', { tabs, shortRows }],
             ["A12 상세: 사진·업무일지 열 · 예시빌딩 '없음 (제출 부족)'이 완료 중 위 · 제출 부족 탭은 그 현장만", head.join() === '현장,상태,열람,사진,업무일지,마지막 소식,본사 확인' && all[0][0] === '예시빌딩' && /제출 부족/.test(all[0][3])
                 && all[1][3] === '2장' && all[1][4] === '2줄' && onlyShort.length === 1 && onlyShort[0][0] === '예시빌딩', { head, all, onlyShort }],
-            ['A12 작성 = 이름 칸 표(구분·제목·받는 현장·처리 기한·완료 시 제출·파일 첨부·내용) · 기본 업무지시', form.th.join('|') === '구분|제목|받는 현장 2곳|처리 기한|완료 시 제출|파일 첨부|내용' && form.req.join() === 'photo,log,approval' && form.kind === 'task', form],
+            ['A12 작성 = 이름 칸 표(구분·제목·현장·처리 기한·긴급·완료 시 제출·파일 첨부·내용) · 기본 업무지시', form.th.join('|') === '구분|제목|현장|처리 기한|긴급|완료 시 제출|파일 첨부|내용' && form.req.join() === 'photo,log,approval' && form.kind === 'task', form],
             ["A12 ★파일럿 본사엔 '완료 시 제출' 칸이 없다(서버 canPreview)", pilotForm.req === 0, pilotForm],
+        ];
+    },
+    // A13 긴급·보완 요청(12-06 · 대표가 받는 메일의 '(긴급)'·'(수정)' 재안내) — 서버 messages.js 실제 코드 + 본사 화면
+    async A13(app) {
+        const { page } = app;
+        for (const k of [...fixtureData.keys()]) if (/^orgs\/(demo-hq|org-a)\/messages\/a13|^hqInbox\/apt-/.test(k)) fixtureData.delete(k);
+        fixtureData.set('orgs/demo-hq/buildings/apt-a', { name: '예시빌딩' }); fixtureData.set('orgs/demo-hq/buildings/apt-b', { name: '예시빌딩' });
+        fixtureTokens['a13-a'] = { uid: 'a13-a', role: 'staff', aptId: 'apt-a' }; fixtureTokens['a13-b'] = { uid: 'a13-b', role: 'staff', aptId: 'apt-b' };
+        const srv = async (token, body) => {
+            const out = { code: 200, headers: {}, set() { return this; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, send(b) { this.body = b; return this; } };
+            await msgHandlers.hqMessages({ method: 'POST', headers: { authorization: 'Bearer ' + token, origin: 'http://localhost:5599' }, body }, out);
+            return out;
+        };
+        const base = { action: 'create', kind: 'task', title: '소화기 점검표 제출', body: '■ 처리 내용\n- 층별 소화기 압력 확인', aptIds: ['apt-a', 'apt-b'] };
+        const pilot = await srv('hq', { ...base, requestId: 'a13-pilot', aptIds: ['site-a'], urgent: true });
+        const notice = await srv('hqDemo', { ...base, requestId: 'a13-notice', kind: 'notice', urgent: true });
+        const odd = await srv('hqDemo', { ...base, requestId: 'a13-odd', urgent: 'yes' });
+        const ok = await srv('hqDemo', { ...base, requestId: 'a13-task', urgent: true });
+        const early = await srv('hqDemo', { action: 'revise', id: 'a13-task', aptId: 'apt-a', requestId: 'a13-v0', text: '사진 없음' });
+        const siteNo = await srv('a13-a', { action: 'revise', id: 'a13-task', aptId: 'apt-a', requestId: 'a13-v9', text: 'x' });
+        await srv('a13-a', { action: 'reply', id: 'a13-task', requestId: 'a13-r1', text: '완료', status: 'done' });
+        await srv('a13-b', { action: 'reply', id: 'a13-task', requestId: 'a13-r2', text: '완료', status: 'done' });
+        await srv('hqDemo', { action: 'check', id: 'a13-task', aptId: 'apt-a' });
+        const v1 = await srv('hqDemo', { action: 'revise', id: 'a13-task', aptId: 'apt-a', requestId: 'a13-v1', text: '점검표 사진 없음 — 첨부 바람' });
+        const again = await srv('hqDemo', { action: 'revise', id: 'a13-task', aptId: 'apt-a', requestId: 'a13-v1', text: '점검표 사진 없음 — 첨부 바람' });
+        const checkAfter = await srv('hqDemo', { action: 'check', id: 'a13-task', aptId: 'apt-a' });
+        // 예시빌딩는 보완 요청 → 다시 완료(풀린 경우)
+        await srv('hqDemo', { action: 'revise', id: 'a13-task', aptId: 'apt-b', requestId: 'a13-v2', text: '서명 누락' });
+        await srv('a13-b', { action: 'reply', id: 'a13-task', requestId: 'a13-r3', text: '서명 넣어 다시 올림', status: 'done' });
+        const saved = fixtureData.get('orgs/demo-hq/messages/a13-task');
+        const siteA = (await srv('a13-a', { action: 'detail', id: 'a13-task' })).body?.message, siteB = (await srv('a13-b', { action: 'detail', id: 'a13-task' })).body?.message;
+        const ra = saved.receipts['apt-a'];
+        await page.exposeFunction('__hqMsg13', async (body) => { const o = await srv('hqDemo', body); return { code: o.code, body: o.body }; });
+        await openHq(page, 'demo-hq');
+        await page.evaluate(async () => {
+            const before = window.fetch;
+            window.fetch = async (url, opt) => {
+                if (!/\/hqMessages$/.test(String((url && url.url) || url))) return before(url, opt);
+                const r = await window.__hqMsg13(JSON.parse((opt && opt.body) || '{}'));
+                return new Response(JSON.stringify(r.body), { status: r.code, headers: { 'Content-Type': 'application/json' } });
+            };
+            (await import('/js/store.js')).state.currentUserRole = 'hq'; window.__hq.renderHq();
+        });
+        await page.click('#hqView nav [data-hqtab="messages"]');
+        await until(page, () => !!document.querySelector('#workflowDialog .wf-list tbody tr'));
+        const titles = await page.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-list tbody tr')].map((tr) => tr.children[1].textContent.replace(/\s+/g, ' ').trim()));
+        const progress = await page.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-list tbody tr')].find((tr) => /소화기/.test(tr.textContent))?.children[3].textContent.replace(/\s+/g, ' ').trim());
+        await page.click('#workflowDialog [data-op="folder"][data-folder="urgent"]');
+        const urgentRows = await page.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-list tbody tr')].map((tr) => tr.children[1].textContent.replace(/\s+/g, ' ').trim()));
+        await page.click('#workflowDialog .wf-card-open[data-id="a13-task"]');
+        await until(page, () => !!document.querySelector('#workflowDialog .wf-receipts'));
+        const rowsOf = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#workflowDialog .wf-receipts tbody tr')].map((tr) => [tr.children[0].textContent.trim(), tr.children[1].textContent.trim()])));
+        const before = await rowsOf();
+        const log = await page.evaluate(() => document.querySelector('#workflowDialog .wf-log')?.textContent.replace(/\s+/g, ' ') || '');
+        const title = await page.evaluate(() => document.getElementById('workflowTitle')?.textContent.replace(/\s+/g, ' ').trim());
+        // 다시 완료된 예시빌딩에 보완 요청 → 사유 → 보내기
+        await page.click('#workflowDialog [data-op="reviseAsk"][data-apt-id="apt-b"]');
+        await page.fill('#wfReviseText', '서명 날짜 빠짐');
+        await page.click('#workflowDialog [data-op="revise"]');
+        await until(page, () => /서명 날짜 빠짐/.test(document.querySelector('#workflowDialog .wf-log')?.textContent || ''));
+        const after = await rowsOf();
+        const saved2 = fixtureData.get('orgs/demo-hq/messages/a13-task');
+        return [
+            ['A13 서버: 긴급은 파일럿 본사·공지·불린 아닌 값이면 400 · 데모 본사 업무지시는 저장', pilot.code === 400 && notice.code === 400 && odd.code === 400 && ok.code === 200 && saved.urgent === true && siteA?.urgent === true, { pilot: pilot.code, notice: notice.code, odd: odd.code, ok: ok.code }],
+            ['A13 서버: 완료 전 보완 요청 409 · 현장은 못 부름 403', early.code === 409 && siteNo.code === 403, { early: early.code, siteNo: siteNo.code }],
+            ['A13 서버: 보완 요청 = 진행중 · 본사 확인 지움 · 시각 · 사유는 본사 줄 하나(두 번 눌러도) · 그 뒤 확인은 409', v1.code === 200 && again.code === 200 && ra.status === 'progress' && !ra.checkedAt && !!ra.reviseAt
+                && saved.replies.filter((r) => r.id === 'a13-v1').length === 1 && saved.replies.find((r) => r.id === 'a13-v1').by === 'hq' && checkAfter.code === 409, { ra, v1: v1.code, again: again.code, checkAfter: checkAfter.code }],
+            ['A13 서버: 현장 상세엔 제 현장 사유만(예시빌딩 ↔ 예시빌딩 섞이지 않음)', siteA.replies.some((r) => r.text.startsWith('점검표 사진')) && !siteB.replies.some((r) => r.text.startsWith('점검표 사진')) && !!siteA.receipts['apt-a'].reviseAt, { a: siteA.replies.map((r) => r.text), b: siteB.replies.map((r) => r.text) }],
+            ["A13 목록: 제목 앞 '(긴급)' · 긴급 묶음엔 그 지시 · ★진행 칸 '보완 요청 1'(다시 완료한 곳은 안 셈)", titles.some((t) => t === '(긴급) 소화기 점검표 제출') && urgentRows.includes('(긴급) 소화기 점검표 제출') && /보완 요청 1$/.test(progress || ''), { titles, urgentRows, progress }],
+            ["A13 상세: 제목 '(긴급)' · 예시빌딩 '보완 요청' · ★다시 완료한 예시빌딩는 '완료' · 기록에 '본사 → 예시빌딩'", /^\(긴급\) 소화기 점검표 제출$/.test(title) && before['예시빌딩'] === '보완 요청' && before['예시빌딩'] === '완료' && log.includes('본사 → 예시빌딩'), { title, before, log: log.slice(0, 300) }],
+            ['A13 화면: 보완 요청 단추 → 사유 → 그 현장만 보완 요청', after['예시빌딩'] === '보완 요청' && saved2.replies.at(-1).aptId === 'apt-b' && saved2.replies.at(-1).text === '서명 날짜 빠짐', { after, last: saved2.replies.at(-1) }],
+        ];
+    },
+    async A14(app) {
+        const { page } = app;
+        await openHq(page, 'demo-hq');
+        const compose = (n) => page.evaluate(async (n) => {
+            const store = await import('/js/store.js'); store.state.currentUserRole = 'hq';
+            store.state.hqSites = Array.from({ length: n }, (_, i) => ({ aptId: 'apt-' + i, name: (i % 3 ? '예시지구' : '가온') + ' 예시빌딩 ' + (i + 1) }));
+            await (await import('/js/features/workflow.js')).workflowAction({ dataset: { op: 'compose' } });
+        }, n);
+        await compose(8);
+        await until(page, () => !!document.querySelector('#workflowDialog .wf-form'));
+        const few = await page.evaluate(() => ({ find: !!document.getElementById('wfSiteFind'), count: document.getElementById('wfSiteCount')?.textContent }));
+        await compose(60);
+        await until(page, () => !!document.getElementById('wfSiteFind'));
+        await page.fill('#wfSiteFind', '가온');
+        const shown = await page.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-sites .wf-site')].filter((l) => !l.hidden).length);
+        await page.click('#workflowDialog [data-op="selectAll"]');
+        await page.fill('#wfSiteFind', '');
+        const after = await page.evaluate(() => ({ checked: [...document.querySelectorAll('[name=wfSite]:checked')].map((n) => n.closest('label').textContent.trim()), count: document.getElementById('wfSiteCount').textContent,
+            box: (() => { const b = document.querySelector('#workflowDialog .wf-sites'); return [b.clientHeight, b.scrollHeight]; })() }));
+        return [
+            ['A14 8곳: 찾기 칸 없음 · 0 / 8곳 선택', !few.find && few.count === '0 / 8곳 선택', few],
+            ['A14 60곳: 찾기 → 이름에 든 현장만 보임 · 전체 선택은 그 현장만 · 찾기를 지워도 그대로 · 20 / 60곳 선택 · 목록 높이 묶음(스크롤)', shown === 20 && after.checked.length === 20 && after.checked.every((t) => t.startsWith('가온')) && after.count === '20 / 60곳 선택' && after.box[0] < after.box[1], { shown, after }],
         ];
     },
 };

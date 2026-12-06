@@ -330,7 +330,7 @@ function seedDemoBox(dutyMessageId) {
         msg('demo-task-fire', 'task', '12월 소방시설 자체점검 결과 제출', '- 대상: 전 현장\n- 내용: 12월 소방시설 자체점검 실시 후 결과 회신\n- 지적 사항은 조치 계획 함께 기재', -4,
             { 'demo-0': { ...read(-4), status: 'done', checkedAt: demoAt(-1, 10) }, 'demo-1': { ...read(-3), status: 'done' }, 'demo-2': { ...read(-3), status: 'progress' }, 'demo-3': read(-2), 'demo-4': read(-2) },
             [reply('demo-0', 'done', '자체점검 완료. 지적 사항 없음', -2), reply('demo-1', 'done', '점검 완료. 3층 감지기 1개 교체함', -1), reply('demo-2', 'progress', '점검 업체 목요일 방문 예정', -1)],
-            { due: isoFromOffset(5) }),
+            { due: isoFromOffset(5), urgent: true }),   // 긴급(12-06) 예시
         // 완료 시 제출(12-03) — 사진·업무일지. demo-0 은 둘 다 냈고, demo-4 는 사진만 내서 '제출 부족'
         msg('demo-task-pipe', 'task', '동절기 배관 동파 예방 점검', '- 옥상·지하 노출 배관 보온재 상태 확인\n- 결과 회신(사진 있으면 첨부)', -9,
             { 'demo-4': { ...read(-8), status: 'done', evidence: { photo: 2, log: 0, approval: 0 } }, 'demo-5': { ...read(-7), status: 'progress' }, 'demo-0': { ...read(-8), status: 'done', evidence: { photo: 3, log: 1, approval: 0 } }, 'demo-1': read(-8), 'demo-6': read(-6) },
@@ -383,7 +383,7 @@ export function demoMessages(input, { addMonths, dutyMessageId }) {
         msgs.push({ id: input.requestId, orgId: DEMO_ORG.id, title: input.title.trim(), body: input.body.trim(), kind: input.kind, due: standard ? '' : input.due || '', preview: true,
             createdAt: new Date().toISOString(), files: (input.files || []).map(f => ({ name: f.name, mime: '', size: 0 })), replies: [],
             recipientNames: Object.fromEntries(demoSites().map(s => [s.aptId, s.name])), ...(standard ? { key: input.key || input.requestId } : {}),
-            ...(input.kind === 'task' && input.require?.length ? { require: [...input.require] } : {}),
+            ...(input.kind === 'task' && input.require?.length ? { require: [...input.require] } : {}), ...(input.kind === 'task' && input.urgent === true ? { urgent: true } : {}),
             receipts: Object.fromEntries(aptIds.map(a => [a, { readAt: null, status: 'pending', checkedAt: null }])) });
         return { id: input.requestId };
     }
@@ -391,6 +391,15 @@ export function demoMessages(input, { addMonths, dutyMessageId }) {
         const r = find(input.id).receipts[input.aptId];
         if (!r || r.status !== 'done') throw new Error('현장이 처리 완료로 회신한 뒤에 확인할 수 있습니다.');
         r.checkedAt = r.checkedAt || new Date().toISOString();
+        return { ok: true };
+    }
+    case 'revise': {   // 보완 요청(12-06) — messages.js 와 같은 규칙: 완료한 현장만 · 진행중으로 · 본사 확인 지움 · 사유는 처리 기록에
+        const m = find(input.id), r = m.receipts[input.aptId];
+        if (m.replies.some(x => x.id === input.requestId)) return { ok: true };
+        if (!r || r.status !== 'done') throw new Error('현장이 처리 완료로 회신한 뒤에 보완 요청할 수 있습니다.');
+        if (!filled(input.text)) throw new Error('입력 내용과 길이를 확인해 주세요.');
+        m.replies.push({ id: input.requestId, aptId: input.aptId, by: 'hq', text: input.text.trim(), status: 'revise', at: new Date().toISOString(), link: null, files: [] });
+        Object.assign(r, { status: 'progress', checkedAt: null, reviseAt: new Date().toISOString() });
         return { ok: true };
     }
     case 'duties': return { duties: duties.filter(d => !d.archived).map(({ archived, ...d }) => {

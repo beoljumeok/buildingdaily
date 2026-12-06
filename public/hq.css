@@ -349,7 +349,8 @@
 #hqScreen .wf-page .wf-card-open { padding: 0; font-weight: inherit; }
 #hqScreen .wf-page .wf-tabs button { padding: 8px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; font-weight: 500; }   /* 묶음 탭(12-03) — 위 본사 단추 규칙(테두리·좌우 여백)을 걷는다 */
 #hqScreen .wf-page .wf-tabs button[aria-pressed="true"] { border-bottom-color: currentColor; font-weight: 700; }
-#hqScreen .wf-page .wf-receipts button:not(.wf-card-open):not(.wf-text-btn) { min-height: 30px; height: 30px; min-width: 72px; }   /* 표 안 단추 한 크기 — 전역 #hqScreen button(44px)이 그 행만 키웠다(12-03). 30 = 칸 위아래 여백 12px·테두리와 더해 다른 행과 같은 56px */
+#hqScreen .wf-page .wf-receipts button:not(.wf-card-open):not(.wf-text-btn) { min-height: 30px; height: 30px; min-width: 72px; }
+#hqScreen .wf-page .wf-receipts .wf-last { max-width: 160px; }   /* 확인·보완 요청 두 단추(12-06)가 들어갈 자리 — 전문은 아래 처리 기록과 마우스 올림(title)에 */   /* 표 안 단추 한 크기 — 전역 #hqScreen button(44px)이 그 행만 키웠다(12-03). 30 = 칸 위아래 여백 12px·테두리와 더해 다른 행과 같은 56px */
 #hqScreen .wf-page .wf-list .wf-card-open { min-height: 0; }
 /* 하위 페이지(목록으로 돌아가는 줄이 있는 화면) 머리 여백(12-03 사용자 "여백 너무 넓고 화살표 사용x") — 머리 아래 20→8px · '목록' 은 화살표 없는 글자 링크(44px 단추 높이 걷음) */
 #hqScreen .hqm-content:has(.wf-page .wf-bar) .hqm-page-head { margin-bottom: 8px; }
@@ -358,8 +359,9 @@
 #hqScreen .wf-page h2.wf-title { margin: 4px 0 16px; font-size: 24px; font-weight: 700; }
 #hqScreen .wf-page h3 { margin: 28px 0 12px; font-size: 17px; }
 #hqScreen .wf-page table { table-layout: auto; }
-/* 작성 폼은 읽기 좋은 폭까지만(넓은 화면에서 입력칸이 화면 끝까지 늘어나지 않게) */
-#hqScreen .wf-page .wf-sheet-body:has(textarea) > :not(.wf-actbar), #hqScreen .wf-page .wf-sheet-body:has(textarea) .wf-actbar > * { max-width: 760px; }
+/* 작성 폼 — 표는 본문 폭 전체(그룹웨어식 · 12-06 사용자 시안 B · 옛 760px 상한은 오른쪽 절반을 비웠다) · 한 줄 입력칸만 560 까지(제목 한 줄이 화면 끝까지 늘면 읽기 어렵다) */
+#hqScreen .wf-page .wf-form td > :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select) { max-width: 560px; }
+#hqScreen .wf-page .wf-sheet-body:has(textarea):not(:has(.wf-detail, .wf-form)) > :not(.wf-actbar), #hqScreen .wf-page .wf-sheet-body:has(textarea):not(:has(.wf-detail, .wf-form)) .wf-actbar > * { max-width: 760px; }   /* 표가 아닌 세로 양식(교육·자격 기한 등록)은 옛 760 그대로 — 늘리면 칸이 1300px 로 퍼진다. 표 양식으로 옮기면 지울 것 */
 /* 현장별 표 — 좁은 화면에선 칸을 쪼개지 말고 옆으로 밀기(.wf-table-scroll) · 본사 확인 단추는 테마 색 */
 #hqScreen .wf-page .wf-receipts :is(th, td) { white-space: nowrap; }
 #hqScreen .wf-page .wf-receipts .wf-check { border-color: var(--hq-blue); color: var(--hq-blue); }
@@ -565,8 +567,8 @@
     #hqScreen#hqScreen.hq-theme-web .hqm-workarea :where(button, select, input:not([type="checkbox"], [type="radio"], [type="file"])) { min-height: 32px; padding-block: 0; }
     #hqScreen#hqScreen.hq-theme-web .hqm-workarea :where(select, input:not([type="checkbox"], [type="radio"], [type="file"])) { height: 32px; }
     #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.wf-primary, .wf-appmenu-new) { min-height: 36px; height: 36px; padding-inline: 16px; }
-    #hqScreen#hqScreen.hq-theme-web .hqm-workarea td :is(button, .hqm-link, .hqm-record-link, .wf-check) { min-height: 28px; height: auto; }
-    #hqScreen#hqScreen.hq-theme-web .hqm-workarea td .wf-check { height: 28px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea td :is(button, .hqm-link, .hqm-record-link, .wf-check, .wf-revise-btn) { min-height: 28px; height: auto; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea td :is(.wf-check, .wf-revise-btn) { height: 28px; }
     #hqScreen#hqScreen.hq-theme-web .hqm-workarea .hqm-sort { min-height: 28px; }
     #hqScreen#hqScreen.hq-theme-web .hqm-workarea .hqm-priority-row { min-height: 52px; padding: 0 16px; align-content: center; align-items: center; }
     /* 틀(레일·위 막대)·앱 메뉴 — 줄간 1.5 · 여백 4 단위 */
@@ -575,6 +577,26 @@
     #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-appmenu button { padding: 0 12px; }
     #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-appmenu-grp { margin: 12px 12px 4px; }
     #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-card { padding: 16px; }
-    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.wf-check, .wf-doc-file, .wf-text-btn, .wf-log-item, .wf-actbar, textarea, .wf-card button) { padding-inline: 12px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.wf-check, .wf-revise-btn, .wf-doc-file, .wf-text-btn, .wf-log-item, .wf-actbar, textarea, .wf-card button) { padding-inline: 12px; }
     #hqScreen#hqScreen.hq-theme-web .hqm-sidebar-foot button { padding: 0 8px; }
+}
+/* 작성 양식 정렬(12-06 사용자 "정렬도 잘 맞춰") — 데스크톱 웹 테마만.
+   ① 값 칸 안 입력의 위 여백 6px(라벨 아래 쓰던 것)이 표 칸에선 세로 가운데를 깨 → 0
+   ② 체크 줄(긴급·완료 시 제출)이 라벨 높이로 64px 였다 → 한 줄 32px
+   ③ 받는 현장 칩이 글자 폭대로 들쭉날쭉 → 같은 폭 칸(현장이 많아도 세로줄이 맞는다) */
+@media (min-width: 761px) {
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form td > :is(input, textarea, select) { margin-top: 0; }
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form .wf-checks { min-height: 32px; align-items: center; gap: 8px 24px; }
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form .wf-checks label { min-height: 0; margin: 0; line-height: 1.5; }
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form :is(.wf-checks, .wf-seg) input { width: 16px; height: 16px; min-height: 0; margin: 0; }   /* 전역 #hqScreen input 44px 가 체크박스까지 키웠다 */
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form .wf-sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 8px; margin: 0; }
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form .wf-sites .wf-site { min-width: 0; }
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form .wf-sites.is-many { padding: 8px; border: 1px solid var(--hq-line); border-radius: 6px; }
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form .wf-site-find { margin: 0 0 8px; }
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form input[type="file"] { min-height: 0; }
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form input[type="file"]::file-selector-button { height: 26px; min-height: 0; padding: 0 12px; font-size: 13px; }
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form th { vertical-align: top; padding-top: 16px; }
+    /* 체크·라디오는 검정 — 보라는 주 행동(보내기) 하나에만(12-06 사용자 "파란 체크 신경 쓰인다" · 본사 방향 B "강조 하나") */
+    #hqScreen#hqScreen.hq-theme-web .wf-page :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--hq-text); }
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-sites .wf-site:has(input:checked) { border-color: var(--hq-muted); background: var(--hq-menu); color: var(--hq-text); }   /* 키 큰 칸(현장·내용)에서 이름이 가운데·바닥으로 내려가지 않게 — 한 줄 칸에선 입력칸 글자와 같은 높이 */
 }
