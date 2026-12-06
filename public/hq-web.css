@@ -78,7 +78,9 @@
 #hqScreen.hq-theme-web { --primary: #5B47E0; --primary-bg: #EFEDFD; --primary-text: #3D2DB8; --primary-light: #EFEDFD; --primary-hover: #4A37C9; /* workflow.css 공용 규칙(26곳)이 현장 파랑을 쓰던 것 — 관리단(styles.css data-officer)과 같은 방식으로 본사 보라에 맞춤(12-06 "색은 갑자기 블루?") */ --hq-blue: #5B47E0; --hq-accent-soft: #EFEDFD; --hq-text: #1C1C1C; --hq-muted: #4A4B4C; --hq-line: #EAECEF; --hq-field-line: #D5D6D8; --hq-row-hover: #F7F6FE; --hq-frame: #17133A; --hq-on-soft: #3D2DB8; --hq-menu: #F7F7FB;
     /* 현장 색 변수(styles.css)도 기준표로 — workflow.css 가 글자·선·회색 칸·빨강을 이것들로 칠한다(12-06 색 검사가 찾음). 빨강 = 경고 글자(검정 굵게) */
     --text-main: #1C1C1C; --text-label: #4A4B4C; --text-sub: #4A4B4C; --border: #EAECEF; --bg: #F5F6F8; --chip-neutral: #F5F6F8; --danger: #1C1C1C; --ds-urgent-soft: #F5F6F8; }
-#hqScreen.hq-theme-web .hqm-appbar { background: var(--hq-frame); }
+/* 12-06 C안 — 위 막대·레일 = 아주 옅은 보라 + 얇은 선(다우 4.0 data-header-skin=tint · .doa_gnb). 진한 틀(12-03 B안)을 걷었다 — "깔끔하게" */
+#hqScreen.hq-theme-web .hqm-appbar { background: #F7F6FE; color: #1C1C1C; box-shadow: inset 0 -1px 0 #EAECEF; }
+#hqScreen.hq-theme-web .hqm-appbar-logo svg { stroke: #5B47E0; }
 #hqScreen.hq-theme-web .hqm-sidebar { background: var(--hq-menu); }
 #hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] { color: var(--hq-on-soft); }
 #hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] .hqm-icon { stroke: var(--hq-on-soft); }
@@ -115,33 +117,74 @@
 /* 아이콘 레일(12-03 B안 골조 · 그룹웨어 앱 레일) — 데스크톱 웹 테마만. 아이콘 위·이름 아래, 남보라 틀과 한 몸.
    회사 이름은 위 막대가 말한다 · 묶음 이름(본사 업무·현장 기록)은 가는 선으로. 휴대폰(≤760)은 기존 서랍 그대로 */
 @media (min-width: 761px) {
-    #hqScreen.hq-theme-web .hqm-shell { grid-template-columns: 84px minmax(0,1fr); }
-    #hqScreen.hq-theme-web .hqm-sidebar { background: var(--hq-frame); border-right: 0; }
+    /* 다우 4.0 ._5Z61wq_Menu — 폭 72 · 항목 64 · 아이콘 상자 32(모서리 8) · 이름 12/500 · 선택 = 아이콘 상자만 보라 채움 + 이름 보라.
+       상자는 단추의 ::before 로 그린다(맨 아래 블록) — 아이콘 자체에 칠하면 모서리·여백이 기준표 밖(2·6)이 된다 */
+    #hqScreen.hq-theme-web .hqm-shell { grid-template-columns: 72px minmax(0,1fr); }
+    #hqScreen.hq-theme-web .hqm-sidebar { background: #F7F6FE; border-right: 1px solid #EAECEF; }
     #hqScreen.hq-theme-web .hqm-sidebar :is(.hqm-company, .hqm-sidebar-foot > span) { display: none; }
     #hqScreen.hq-theme-web .hqm-sidebar nav { gap: 2px; }
-    #hqScreen.hq-theme-web .hqm-sidebar nav .hqm-nav-group { height: 1px; margin: 8px 12px; overflow: hidden; font-size: 0; background: #3A3474; opacity: 1; }
-    #hqScreen.hq-theme-web .hqm-sidebar nav button { flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; text-align: center; font-size: 12px; font-weight: 500; color: #A9A5CF; }
-    #hqScreen.hq-theme-web .hqm-sidebar nav button .hqm-icon { width: 20px; height: 20px; stroke: currentColor; }
-    #hqScreen.hq-theme-web .hqm-sidebar nav button:hover { background: #241F55; color: #fff; }
-    #hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] { background: #2E2866; color: #fff; font-weight: 600; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav .hqm-nav-group { height: 1px; margin: 8px 12px; overflow: hidden; font-size: 0; background: #EAECEF; opacity: 1; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button { flex-direction: column; justify-content: center; gap: 8px; min-height: 64px; text-align: center; font-size: 12px; font-weight: 500; color: #4A4B4C; background: none; word-break: keep-all; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button .hqm-icon { width: 20px; height: 20px; stroke: #1C1C1C; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button:hover { background: none; color: #1C1C1C; }
+    #hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] { background: none; color: #3D2DB8; font-weight: 600; }
     #hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] .hqm-icon { stroke: #fff; }
     #hqScreen.hq-theme-web .hqm-sidebar-foot { padding: 12px 0 0; align-items: center; }
-    #hqScreen.hq-theme-web .hqm-sidebar-foot button { color: #A9A5CF; font-size: 12px; font-weight: 500; }
-    #hqScreen.hq-theme-web .hqm-sidebar-foot button:hover { color: #fff; }
+    #hqScreen.hq-theme-web .hqm-sidebar-foot button { color: #4A4B4C; font-size: 12px; font-weight: 500; }
+    #hqScreen.hq-theme-web .hqm-sidebar-foot button:hover { color: #1C1C1C; }
 }
-/* 앱 메뉴 열(12-03 B안 골조) — 업무지시 목록 왼쪽 세로 메뉴(다우 앱 메뉴). 같은 묶음을 위 탭 대신 여기서 고른다 */
+/* ── 공통 틀(12-06 · 시안 scratch/hq-frame-1206 · 사용자 "틀이 없어 보인다 · 탭마다 디자인이 달라") ──
+   레일 → 앱 메뉴 열 → 본문(제목줄 · 도구 막대 · 표). 앱 메뉴 열 = 다우 LNB — 본사 업무(.wf-appmenu · workflow.js)와 현장 기록(.hqm-lnb · hq.js)이 같은 모양.
+   ≥1000 에서만 열이다. 더 좁으면 현장 기록은 본문 위 한 줄 · 본사 업무는 옛 위 탭(.wf-tabs)과 본사 머리 그대로 */
+#hqScreen.hq-theme-web .hqm-lnb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 16px; border-bottom: 1px solid var(--hq-line); background: #fff; }   /* 12-06 "깔끔하게" — 메뉴 바탕을 본문과 같은 흰색, 경계는 얇은 선 하나(다우 4.0) */
+#hqScreen.hq-theme-web .hqm-lnb h2 { display: none; }
+#hqScreen.hq-theme-web :is(.hqm-lnb, .wf-page .wf-appmenu) button { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 36px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--hq-muted); font-size: 14px; font-weight: 500; text-align: left; }
+#hqScreen.hq-theme-web :is(.hqm-lnb, .wf-page .wf-appmenu) button:hover { background: var(--hq-row-hover); }
+#hqScreen.hq-theme-web :is(.hqm-lnb, .wf-page .wf-appmenu) button[aria-pressed="true"] { background: var(--hq-accent-soft); color: var(--hq-on-soft); font-weight: 600; }
+#hqScreen.hq-theme-web :is(.hqm-lnb, .wf-page .wf-appmenu) em { min-width: 20px; display: grid; place-items: center end; background: none; color: #6B6C70; font-size: 13px; font-style: normal; font-weight: 500; }   /* 숫자 = 칩 없이 회색 글자(12-06 — 줄마다 보라 칩이 붙어 지저분) */
+#hqScreen.hq-theme-web .hqm-lnb .hqm-lnb-back { justify-content: flex-start; gap: 4px; color: var(--hq-blue); font-size: 13px; font-weight: 600; }
+#hqScreen.hq-theme-web .hqm-lnb-back .hqm-icon { width: 16px; height: 16px; }
+#hqScreen.hq-theme-web :is(.hqm-page-head, .wf-pagehead) h1 small { display: inline; margin-left: 8px; font-size: 13px; font-weight: 500; color: var(--hq-muted); }
+#hqScreen.hq-theme-web .hqm-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+#hqScreen.hq-theme-web .hqm-toolbar > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+#hqScreen.hq-theme-web .hqm-toolbar select { width: auto; min-width: 140px; }
+#hqScreen.hq-theme-web .hqm-toolbar .hqm-search { width: 240px; }
+#hqScreen#hqScreen.hq-theme-web .hqm-toolbar select { font-size: 14px; font-weight: 400; color: var(--hq-text); }   /* 12-06 — 선택칸만 16/600 이라 검색칸(14/400)보다 먼저 눈에 들어왔다. 도구 막대는 표보다 조용해야 한다 */
+#hqScreen.hq-theme-web .hqm-toolbar .hqm-search { box-sizing: border-box; height: 32px; }
+#hqScreen.hq-theme-web :is(.hqm-lnb, .wf-page .wf-appmenu) button[aria-pressed="true"] em { color: var(--hq-on-soft); }
+#hqScreen.hq-theme-web .hqm-lnb button.hqm-lnb-back { justify-content: flex-start; }
+#hqScreen.hq-theme-web .wf-page .wf-listmain .wf-list { border-top: 1px solid #9B9C9E; }
+#hqScreen.hq-theme-web .wf-page .wf-listmain .wf-list th { border-radius: 0; }
+#hqScreen.hq-theme-web .wf-page .wf-receipts button:not(.wf-card-open):not(.wf-text-btn) { padding: 0 12px; }   /* hq.css `.wf-page button`(14px)이 표 안 단추까지 덮었다 — 기준표 여백 12 */
+#hqScreen.hq-theme-web .wf-page .wf-pagehead .hqm-icon-btn { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: none; }
+/* 표 — 상자 없이 맨 윗줄 진한 선 하나(기준서 '표') */
+#hqScreen.hq-theme-web .hqm-workarea.has-lnb .hqm-table-wrap { border: 0; border-top: 1px solid #9B9C9E; border-radius: 0; box-shadow: none; background: none; }
+#hqScreen.hq-theme-web .hqm-workarea.has-lnb thead th { border-radius: 0; }
 @media (min-width: 1000px) {
-    #hqScreen.hq-theme-web .wf-page .wf-listgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 32px; align-items: start; }
-    #hqScreen.hq-theme-web .wf-page .wf-appmenu { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 8px; }
-    #hqScreen.hq-theme-web .wf-page .wf-listmain > .wf-tabs[aria-label="목록 묶음"], #hqScreen.hq-theme-web .wf-page .wf-listmain > .wf-card-actions { display: none; }
-    /* 목록의 묶음 탭만 — 상세의 '현장 묶음' 탭은 그대로 */
-    #hqScreen.hq-theme-web .wf-page .wf-appmenu button { display: flex; align-items: center; justify-content: space-between; height: 36px; border: 0; background: none; color: var(--hq-muted); font-weight: 500; text-align: left; }
-    #hqScreen.hq-theme-web .wf-page .wf-appmenu button:hover { background: var(--hq-menu); }
-    #hqScreen.hq-theme-web .wf-page .wf-appmenu button[aria-pressed="true"] { background: var(--hq-accent-soft); color: var(--hq-on-soft); font-weight: 600; }
-    #hqScreen.hq-theme-web .wf-page .wf-appmenu em { min-width: 20px; height: 20px; display: grid; place-items: center; background: #E6E3FB; color: var(--hq-on-soft); font-size: 12px; font-style: normal; font-weight: 600; }
-    #hqScreen.hq-theme-web .wf-page .wf-appmenu .wf-appmenu-new { justify-content: center; margin-bottom: 12px; border: 1px solid var(--hq-blue); background: var(--hq-surface); color: var(--hq-blue); font-weight: 600; }
+    #hqScreen.hq-theme-web .hqm-workarea.has-lnb { display: grid; grid-template-columns: 220px minmax(0,1fr); }
+    #hqScreen.hq-theme-web .hqm-workarea.has-lnb > .hqm-content { max-width: none; margin: 0; }
+    #hqScreen.hq-theme-web :is(.hqm-lnb, .wf-page .wf-appmenu) { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; min-height: calc(100dvh - 52px); padding: 24px 12px; border-right: 1px solid var(--hq-line); border-bottom: 0; background: #fff; }
+    #hqScreen.hq-theme-web :is(.hqm-lnb, .wf-page .wf-appmenu) h2 { display: block; margin: 0; padding: 0 12px 16px; font-size: 18px; font-weight: 700; }
+    #hqScreen.hq-theme-web :is(.hqm-lnb, .wf-page .wf-appmenu) h2 small { display: block; margin-top: 4px; font-size: 13px; font-weight: 500; color: var(--hq-muted); }
+    #hqScreen.hq-theme-web .hqm-lnb .hqm-lnb-back { height: 28px; min-height: 28px; margin-bottom: 8px; padding: 0 12px; }
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu .wf-appmenu-new { justify-content: center; height: 36px; margin-bottom: 16px; border: 1px solid var(--hq-blue); border-radius: 8px; background: #fff; color: var(--hq-blue); font-weight: 600; }   /* 다우 4.0 .wrap_lnb_btn>button 과 같은 방식 — 바탕 없이 강조색 테두리 */
+    #hqScreen.hq-theme-web .wf-page .wf-appmenu .wf-appmenu-new:hover { background: var(--hq-accent-soft); }
     #hqScreen.hq-theme-web .wf-page .wf-appmenu-grp { font-size: 12px; color: #6B6C70; }
+    /* 본사 업무 — 본사 머리는 숨기고 workflow.js 의 목록 머리(.wf-pagehead)가 본문 칸에 선다 */
+    #hqScreen.hq-theme-web .hqm-content:has(.wf-listgrid) { max-width: none; margin: 0; padding: 0; }
+    #hqScreen.hq-theme-web .hqm-content:has(.wf-listgrid) > .hqm-page-head { display: none; }
+    #hqScreen.hq-theme-web .wf-page .wf-sheet-body:has(> .wf-listgrid) { padding: 0; }
+    #hqScreen.hq-theme-web .wf-page .wf-listgrid { display: grid; grid-template-columns: 220px minmax(0,1fr); align-items: stretch; }
+    #hqScreen.hq-theme-web .wf-page .wf-listmain { min-width: 0; padding: 24px 32px; }
+    #hqScreen.hq-theme-web .wf-page .wf-listmain > :is(.wf-tabs[aria-label="목록 묶음"], .wf-card-actions) { display: none; }
 }
+#hqScreen.hq-theme-web .wf-page .wf-pagehead { display: none; }
+@media (min-width: 1000px) {
+    #hqScreen.hq-theme-web .wf-page .wf-pagehead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    #hqScreen.hq-theme-web .wf-page .wf-pagehead h1 { font-size: 20px; font-weight: 700; }
+}
+#hqScreen.hq-theme-web .wf-page .wf-appmenu { display: none; }
+@media (min-width: 1000px) { #hqScreen.hq-theme-web .wf-page .wf-appmenu { display: flex; } }
 /* ── 기준표 맞춤(12-04 · 본사_디자인_기준.md) — 데스크톱 웹 테마만 ──────────────────────────────
    측정(12-04): 글자 9가지(15·17·24 기준 밖)·줄간 8가지(1.3~1.75)·여백 2·6·7·10·14·18·20·30·48·모서리 10 이 섞였다.
    글자 6단계 · 줄간 둘(화면 1.5 / 문서 본문 1.7) · 여백 4·8·12·16·24·32 · 모서리 4·6·8 · 단추 32(주 행동 36 · 표 안 28).
@@ -223,4 +266,21 @@
     #hqScreen#hqScreen.hq-theme-web .wf-page :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--hq-text); }
     #hqScreen.hq-theme-web .wf-page .wf-sites .wf-site:has(input:checked) { border-color: var(--hq-muted); background: var(--hq-menu); color: var(--hq-text); }
     /* 키 큰 칸(현장·내용)에서 이름이 가운데·바닥으로 내려가지 않게 — 한 줄 칸에선 입력칸 글자와 같은 높이 */
+}
+
+/* ── 굵기 위계(12-06 "깔끔·가독성") — hq.css 가 파일럿용으로 화면 전체·모든 칸을 600 으로 깔아서(261~262행) 제목이 안 튀었다.
+   웹만 본문 400 · 표의 제목 칸 600 · 경고(기한 지남·제출 부족)는 원래 굵기 그대로(기준서 '상태'). 파일럿은 hq.css 그대로 */
+#hqScreen.hq-theme-web .hqm-workarea { font-weight: 400; }
+#hqScreen.hq-theme-web .hqm-workarea :is(td, td small, td .hqm-preview, td .hqm-link, .hqm-range, .hqm-pagination, .hqm-notice, .hqm-footnote, .hqm-muted) { font-weight: 400; }
+#hqScreen.hq-theme-web .hqm-workarea :is(td .hqm-record-link, td .wf-card-open, td:first-child > .hqm-link, .wf-std > td:first-child, .wf-duty > td:first-child) { font-weight: 600; }
+#hqScreen.hq-theme-web .hqm-workarea td small { font-size: 13px; color: #6B6C70; }   /* 보조 줄(건물 유형·문서 종류) — 제목 아래 한 단계 작게(시안) */
+
+/* 레일 아이콘 상자(12-06 C안 · 다우 4.0 ._5Z61wq_AppIcon 32×32 모서리 8) — 아이콘 위치를 위에서 12 로 고정하고 그 뒤에 상자를 깐다.
+   ★두 줄 이름(공지·업무지시)이어도 아이콘 자리가 같아야 상자가 어긋나지 않는다 → 가운데 정렬 대신 위에서부터 */
+@media (min-width: 761px) {
+    #hqScreen#hqScreen.hq-theme-web .hqm-sidebar nav button { position: relative; justify-content: flex-start; padding: 12px 4px 8px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-sidebar nav button::before { content: ""; position: absolute; top: 6px; left: 50%; width: 32px; height: 32px; margin-left: -16px; border-radius: 8px; transition: background-color .12s; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-sidebar nav button .hqm-icon { position: relative; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-sidebar nav button:hover::before { background: #EFEDFD; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"]::before { background: #5B47E0; }
 }

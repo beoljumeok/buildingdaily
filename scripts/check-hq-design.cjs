@@ -51,9 +51,9 @@ const results = [];
             for(const number of numbers){
                 if(width>760)assert(Math.abs(number.delta)<1,`numeric text/header alignment at ${width}: ${number.delta}px`);
                 else assert.equal(number.align,'left','mobile numeric controls stay left aligned');
-                assert.equal(number.size,'14px');assert.equal(number.weight,'600');
+                assert.equal(number.size,'14px');assert.equal(number.weight,'400');   // 12-06 굵기 위계 — 웹 본문 400 · 제목 칸만 600
             }
-            assert.deepEqual(await p.locator('.hqm-comparison td:first-child .hqm-link').first().evaluate(e=>[getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight]),[width>760?'14px':'16px','700']);   // 데스크톱 본사 웹 = 기준표 14(12-04)
+            assert.deepEqual(await p.locator('.hqm-comparison td:first-child .hqm-link').first().evaluate(e=>[getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight]),[width>760?'14px':'16px','600']);   // 데스크톱 본사 웹 = 기준표 14(12-04)
             // 왼쪽 정렬 열: 제목 글자 시작 = 첫 줄 칸 글자 시작(숨긴 ↕ 가 제목을 밀어내면 빨강 · 2026-10-13)
             if(width>760){
                 const lefts=await p.locator('.hqm-comparison thead th:not(.hqm-number)').evaluateAll(ths=>ths.map(th=>{
@@ -85,8 +85,8 @@ const results = [];
         assert.equal(await p.locator('.hqm-comparison .hqm-pagination button').count(),0,'a single page draws no page buttons');
         assert.equal(await p.locator('.hqm-comparison th[aria-sort="none"] .hqm-sort span').first().evaluate(e=>getComputedStyle(e).opacity),'0','inactive sort arrows are hidden');
         assert.deepEqual(await p.locator('.hqm-sidebar [aria-current="page"]').evaluate(e=>{
-            const style=getComputedStyle(e);return [style.backgroundColor,style.color];
-        }),['rgb(46, 40, 102)','rgb(255, 255, 255)'],'selected rail item uses the B-plan accent 2E2866 (12-03)');
+            const style=getComputedStyle(e);return [getComputedStyle(e,'::before').backgroundColor,style.color];
+        }),['rgb(91, 71, 224)','rgb(61, 45, 184)'],'selected rail item = purple icon box + purple label (12-06 C안 · 다우 4.0)');
         await p.locator('.hqm-comparison [data-apt-id="demo-0"]').first().click();
         await p.locator('.hqm-record-link').first().click();
         assert(await p.locator('#hqmDrawer').evaluate(e=>e.open));
@@ -97,19 +97,19 @@ const results = [];
         assert(!(await p.locator('#hqmDrawer').evaluate(e=>e.open)));
         assert(await p.locator('.hqm-record-link').first().evaluate(e=>e===document.activeElement),'closing restores record focus');
         for(const tab of ['log','complaint','approval']){
-            await p.locator(`.hqm-record-tabs [data-hqtab="${tab}"]`).click();
+            await p.locator(`.hqm-lnb [data-hqtab="${tab}"]`).click();
             if(tab==='complaint')assert(await p.locator('.hqm-record-table tbody tr').evaluateAll(rows=>rows.length>0&&rows.every(tr=>{const t=tr.querySelector('.hqm-record-link')?.textContent.trim(),pv=tr.querySelector('.hqm-preview')?.textContent.trim();return !pv||!t||!pv.startsWith(t);})),'complaint preview must not repeat its title');
             await p.setViewportSize({width:320,height:900});
             assert(await p.locator('#hqView').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
             const table=p.locator('.hqm-record-table');
             if(await table.count())assert(await table.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'mobile record table');
-            await p.locator('.hqm-quiet[data-action="closeHqSite"]').click();
+            await p.locator('.hqm-lnb-back').click();
             await p.locator('.hqm-menu').click();
             assert(await p.locator('.hqm-workarea').evaluate(e=>e.inert));
             await p.keyboard.press('Escape');
             assert(!(await p.locator('.hqm-workarea').evaluate(e=>e.inert)));
             assert(await p.locator('.hqm-menu-table').evaluate(e=>e.scrollWidth<=e.clientWidth+1),`mobile ${tab} summary`);
-            assert(await p.locator('.hqm-menu-table').evaluate(e=>!!e.closest('.hqm-panel')),`${tab} menu table sits in a panel`);
+            assert(await p.locator(".hqm-menu-table").evaluate(e=>!e.closest(".hqm-panel")&&!!e.closest(".has-lnb")),`${tab} menu table sits in the common frame without a box (12-06)`);
             await p.locator('.hqm-menu-table [data-apt-id="demo-0"]').first().click();
             await p.setViewportSize({width:1440,height:900});
         }
@@ -120,7 +120,7 @@ const results = [];
         await p.locator('.hqm-record-link').first().click();
         assert.equal(await p.locator('#hqmDrawer').evaluate(e=>getComputedStyle(e).animationName),'none','drawer slide respects reduced motion');
         await p.keyboard.press('Escape');
-        await p.locator('.hqm-quiet[data-action="closeHqSite"]').click();
+        await p.locator('.hqm-lnb-back').click();
         await p.locator('.hqm-sidebar [data-hqtab="overview"]').click();
         // API-date injection tests real DOM labels/metrics/queue without changing the system clock.
         for(const day of ['2026-10-10','2026-10-11','2026-10-12']){

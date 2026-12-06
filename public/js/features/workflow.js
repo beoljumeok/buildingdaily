@@ -46,6 +46,7 @@ const revising = (m, r) => m.kind === 'task' && !!r?.reviseAt && r?.status !== '
 const titleTags = (m, r) => html`${m.urgent ? html`<span class="wf-tag is-urgent">(긴급)</span> ` : ''}${revising(m, r) ? html`<span class="wf-tag">(보완)</span> ` : ''}`;
 const urgentFirst = (a, b) => (!!b.urgent) - (!!a.urgent);
 let canPreview = false, hqFolder = 'all', rowFilter = 'all';
+let stdPublish = false;   // 회사 기준 올리기 권한(서버 canPublish) — 앱 메뉴 열의 '새 기준 올리기'(12-06 공통 틀)
 const stdCounts = new Map();   // 기준 key → 이 화면이 받은 판 수(목록을 연 뒤 상세에서 '개정'·'바뀐 점'을 말하려고)
 // 화면 날짜는 앱 공용 dateKo 로(2026-08-22 합의). 시각이 있는 값은 KST 로 바꿔 '10월 9일 14:05'.
 const stamp = value => {
@@ -61,12 +62,13 @@ const dueText = (m, r = null) => !m.due ? '' : overdue(m, r) ? html` · <span cl
 const dayOnly = value => stamp(value).replace(/ \d{2}:\d{2}$/, '');   // 규정·양식엔 시각이 군더더기 — '11월 18일'
 // 데모 본사(state.hqDemo)는 백엔드를 안 부른다 — hq-demo.js 의 메모리 저장소가 서버 응답 모양으로 대신한다(11-19)
 const request = payload => state.hqDemo ? import('./hq-demo.js').then(m => m.demoMessages(payload, { addMonths, dutyMessageId })) : callHq('hqMessages', payload);
+const REFRESH = '<svg class="hqm-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 0 1 15.5-6.5L21 7M21 3v4h-4M21 13a9 9 0 0 1-15.5 6.5L3 17M3 21v-4h4"/></svg>';   // hq.js ICONS.refresh 와 같은 모양
 const button = (op, text, extra = '') => html`<button type="button" data-action="workflowAction" data-op="${op}" ${html.raw(extra)}>${text}</button>`;
 const error = message => { const nodes = [...(dialog?.querySelectorAll('.wf-error') || [])], node = nodes.find(n => n.offsetParent !== null) || nodes[0]; if (node) node.textContent = message; };   // 보이는 오류 줄에
 
 // lead = 제목 줄 위에 놓을 것('목록' 돌아가기). sheet = 본사 소통 화면 틀(위 막대에 목록·닫기 · 휴대폰은 화면 전체 — workflow.css .wf-sheet)
 // kicker = 제목 위 작은 회색 종류 줄(골조 ②)
-// menu = 본사 앱 메뉴 열(12-03) — 공지·업무지시 목록·상세·작성에서 같은 왼쪽 열(웹 테마에서만 보인다 · hq.css)
+// menu = 본사 앱 메뉴 열(12-03 · 12-06 공통 틀) — 'messages'·'standards'·'duties' 중 지금 앱. 목록·상세·작성에서 같은 왼쪽 열(웹 테마에서만 · hq-web.css)
 function show(title, body, lead = '', sheet = false, kicker = '', menu = false) {
     if (hqPage) {   // 본사 페이지 — 위 막대는 '목록'이 있을 때만 · 목록 화면의 제목은 본사 페이지 머리가 이미 말한다
         dialog.setAttribute('aria-labelledby', lead ? 'workflowTitle' : 'hqmPageTitle');
@@ -74,7 +76,9 @@ function show(title, body, lead = '', sheet = false, kicker = '', menu = false) 
         const inner = html`${kicker ? html`<p class="wf-kind">${kicker}</p>` : ''}${lead ? html`<h2 id="workflowTitle" class="wf-title">${title}</h2>` : ''}${body}<p class="wf-error" role="alert"></p>`;
         // 웹 테마(데모·QA)에서만 그린다 — 파일럿엔 메뉴 글자도 없게(숨김만 하면 '기한 지남' 같은 글이 화면 글에 남는다)
         const withMenu = menu && hqMode && document.getElementById('hqScreen')?.classList.contains('hq-theme-web');
-        dialog.innerHTML = withMenu ? html`<div class="wf-sheet-body"><div class="wf-listgrid">${hqAppMenu()}<div class="wf-listmain">${bar}${inner}</div></div></div>`
+        // 목록 화면은 본문 칸 맨 위에 제목줄(제목 · 건수 · 새로고침) — 본사 머리는 ≥1000 에서 숨는다(hq-web.css 공통 틀)
+        const head = withMenu && !lead ? html`<div class="wf-pagehead"><h1>${title}</h1>${button(menu, html.raw(REFRESH), 'class="hqm-icon-btn" title="새로고침" aria-label="새로고침"')}</div>` : '';
+        dialog.innerHTML = withMenu ? html`<div class="wf-sheet-body"><div class="wf-listgrid">${hqAppMenu(menu)}<div class="wf-listmain">${head}${bar}${inner}</div></div></div>`
             : html`${bar}<div class="wf-sheet-body">${inner}</div>`;
         return;
     }
@@ -148,7 +152,7 @@ async function openMessages(more = false) {
     const user = auth.currentUser;
     if (!user) return uiAlert('로그인이 필요합니다.');
     hqMode = state.currentUserRole === 'hq';
-    if (!more) { list = []; cursor = null; show('공지·업무지시', html`<p>불러오는 중…</p>`, '', true, '', true); }
+    if (!more) { list = []; cursor = null; show('공지·업무지시', html`<p>불러오는 중…</p>`, '', true, '', 'messages'); }
     try {
         const data = await request({ action: 'list', ...(more && cursor ? { cursor } : {}) });
         if (auth.currentUser !== user || !dialog.open || ticket !== viewSeq) return;
@@ -223,10 +227,13 @@ function folderOf(m) {
 }
 // 본사 앱 메뉴 열(12-03 B안 골조) — 묶음을 왼쪽 세로 메뉴로. 웹 테마(데모·QA)에서만 보이고 목록의 위 탭은 숨는다(hq.css). 파일럿은 탭 그대로
 //   상세·작성에서도 같은 열 — 지금 묶음(hqFolder)이 선택된 채로 남아 '어디서 왔는지'를 말한다. 목록을 아직 안 받았으면 숫자 없이
-function hqAppMenu() {
+function hqAppMenu(section = 'messages') {
+    const item = (op, label, n) => button(op, html`<span>${label}</span>${n ? html`<em>${n}</em>` : ''}`, 'aria-pressed="true"');
+    if (section === 'standards') return html`<nav class="wf-appmenu" aria-label="회사 기준 메뉴"><h2>회사 기준</h2>${stdPublish ? button('compose', '새 기준 올리기', 'class="wf-appmenu-new" data-std="1"') : ''}${item('standards', '전체 기준', stdCounts.size)}</nav>`;
+    if (section === 'duties') return html`<nav class="wf-appmenu" aria-label="교육·자격 기한 메뉴"><h2>교육·자격 기한</h2>${button('dutyEdit', '기한 등록', 'class="wf-appmenu-new"')}${item('duties', '전체 기한', duties.length)}</nav>`;
     const items = list.filter(m => m.kind !== 'standard'), n = k => items.filter(m => folderOf(m).has(k)).length;
     const folders = FOLDERS.filter(([k]) => !['short', 'urgent'].includes(k) || canPreview);
-    return html`<nav class="wf-appmenu" aria-label="업무지시 메뉴">${button('compose', '새 업무지시', 'class="wf-appmenu-new"')}<p class="wf-appmenu-grp">보낸 글</p>${folders.map(([k, l]) => button('folder', html`<span>${l}</span>${n(k) ? html`<em>${n(k)}</em>` : ''}`, html`data-folder="${k}" aria-pressed="${k === hqFolder}"`))}<p class="wf-appmenu-grp">회사 기준</p>${button('standards', html`<span>규정·양식</span>`)}</nav>`;
+    return html`<nav class="wf-appmenu" aria-label="업무지시 메뉴"><h2>공지·업무지시</h2>${button('compose', '새 업무지시', 'class="wf-appmenu-new"')}<p class="wf-appmenu-grp">보낸 글</p>${folders.map(([k, l]) => button('folder', html`<span>${l}</span>${n(k) ? html`<em>${n(k)}</em>` : ''}`, html`data-folder="${k}" aria-pressed="${k === hqFolder}"`))}</nav>`;   // 회사 기준은 레일의 제 앱으로(12-06 — 예전 '규정·양식' 바로가기는 뺌)
 }
 function showHqList() {
     const items = list.filter(m => m.kind !== 'standard');
@@ -241,13 +248,13 @@ function showHqList() {
     };
     const showStandards = hasStandard(list);
     const n = k => items.filter(m => folderOf(m).has(k)).length;
-    show('공지·업무지시', html`<div class="wf-card-actions">${button('compose', '새 업무지시', 'class="wf-primary"')}${showStandards ? button('standards', '회사 기준 보기') : ''}</div>
+    show(html`${folders.find(([k]) => k === hqFolder)?.[1] || '전체'}<small>${rows.length}건</small>`, html`<div class="wf-card-actions">${button('compose', '새 업무지시', 'class="wf-primary"')}${showStandards ? button('standards', '회사 기준 보기') : ''}</div>
         <div class="wf-tabs" role="group" aria-label="목록 묶음">${folders.map(([k, l]) => button('folder', html`${l} <span>${n(k)}</span>`, html`data-folder="${k}" aria-pressed="${k === hqFolder}"`))}</div>
         ${rows.length ? html`<div class="wf-table-scroll"><table class="wf-receipts wf-list"><thead><tr><th>구분</th><th>제목</th><th>기한</th><th>진행</th><th>보낸 날</th></tr></thead><tbody>${rows.map(m => html`<tr>
             <td>${kindText(m)}</td><td><button type="button" class="wf-card-open" data-action="workflowAction" data-op="detail" data-id="${m.id}">${titleTags(m, null)}${m.title}</button></td>
             <td>${m.kind === 'task' && m.due ? dateKo(m.due) : '—'}</td><td>${progress(m)}</td><td>${dayOnly(m.createdAt)}</td></tr>`)}</tbody></table></div>`
             : html`<p class="wf-std-empty">${items.length ? '이 묶음에 해당하는 글 없음' : '보낸 공지·업무지시 없음'}</p>`}
-        ${cursor ? html`<div class="wf-more">${button('more', '이전 알림 더 보기')}</div>` : ''}`, '', true, '', true);
+        ${cursor ? html`<div class="wf-more">${button('more', '이전 알림 더 보기')}</div>` : ''}`, '', true, '', 'messages');
 }
 
 // 본문 뼈대(12-06 · 대표가 받는 알파브라더스 안내 메일의 ■ 칸 틀). 비워 둔 칸은 보낼 때 뺀다(mailBody)
@@ -287,7 +294,7 @@ function compose(std = null) {
         ${row(std ? (std.key ? '이번 판에서 바뀐 점' : '설명') : '내용', html`<textarea id="wfBody" rows="8" maxlength="6000">${std ? '' : BODY_SKELETON}</textarea><p class="wf-meta">■ 제출 줄은 처리 기한·완료 시 제출에서 자동 · 비워 둔 칸은 빼고 보냄</p>`, '', 'wfBody')}
         </tbody></table></div>
         <div class="wf-actbar"><p class="wf-error" role="alert"></p>${button('send', '선택한 현장에 보내기', 'class="wf-primary"')}</div>`,
-        std ? button('standards', '회사 기준', 'class="wf-back"') : button('messages', '목록', 'class="wf-back"'), true, '', !std);
+        std ? button('standards', '회사 기준', 'class="wf-back"') : button('messages', '목록', 'class="wf-back"'), true, '', std ? 'standards' : 'messages');
     bindSitesField();
 }
 
@@ -312,12 +319,18 @@ async function openStandards() {
     const ticket = ++viewSeq, user = auth.currentUser;
     if (!user) return uiAlert('로그인이 필요합니다.');
     hqMode = state.currentUserRole === 'hq';
-    show('회사 기준', html`<p>불러오는 중…</p>`, '', true);
+    show('회사 기준', html`<p>불러오는 중…</p>`, '', true, '', 'standards');
     try {
         const { standards, canPublish } = await request({ action: 'standards' });
         if (auth.currentUser !== user || !dialog.open || ticket !== viewSeq) return;
-        standards.forEach(s => stdCounts.set(s.key, s.count));
+        standards.forEach(s => stdCounts.set(s.key, s.count)); stdPublish = !!canPublish;
         // 한 기준 = 카드 한 장. 현장은 제목·등록일·확인 여부만, 본사는 판 수·열람 수와 '새 판 올리기'
+        const stdRow = s => { const m = s.latest, rs = Object.values(m.receipts || {}), read = rs.filter(r => r.readAt).length;
+            return html`<tr class="wf-std"><td><button type="button" class="wf-card-open" data-action="workflowAction" data-op="detail" data-id="${m.id}">${m.title}</button></td><td>${s.count}판 · 최근 판 열람 ${read}/${rs.length}</td><td>${dayOnly(m.createdAt)}</td>
+                <td>${canPublish ? button('compose', '새 판 올리기', html`data-std="1" data-key="${s.key}" data-title="${m.title}"`) : ''}</td></tr>`; };
+        if (hqMode && hqPage) return show(html`전체 기준<small>${standards.length}건</small>`, html`${canPublish ? html`<div class="wf-card-actions">${button('compose', '새 기준 올리기', 'class="wf-primary" data-std="1"')}</div>` : ''}
+            ${standards.length ? html`<div class="wf-table-scroll"><table class="wf-receipts wf-list"><thead><tr><th>기준 이름</th><th>판 · 열람</th><th>최근 판 올린 날</th><th></th></tr></thead><tbody>${standards.map(stdRow)}</tbody></table></div>`
+                : html`<p class="wf-std-empty">올린 회사 기준 없음</p>`}`, '', true, '', 'standards');
         show('회사 기준', html`${hqMode ? '' : html`<p class="wf-note">본사 규정·양식 · 최신 판만 표시</p>`}
             ${canPublish ? html`<div class="wf-card-actions">${button('compose', '새 기준 올리기', 'class="wf-primary" data-std="1"')}</div>` : ''}
             ${standards.length ? html`<div class="wf-cards">${standards.map(s => {
@@ -341,7 +354,7 @@ async function detail(id) {
     const ticket = ++viewSeq;
     const user = auth.currentUser; hqMode = state.currentUserRole === 'hq';
     if (current?.id !== id) rowFilter = 'all';   // 다른 지시를 열면 현장 묶음은 '전체'부터
-    show('공지·업무지시', html`<p>불러오는 중…</p>`, '', true, '', true);   // 앱 메뉴 열을 먼저 그려 둔다 — 받는 동안 왼쪽이 사라졌다 생기지 않게
+    show('공지·업무지시', html`<p>불러오는 중…</p>`, '', true, '', 'messages');   // 앱 메뉴 열을 먼저 그려 둔다 — 받는 동안 왼쪽이 사라졌다 생기지 않게
     try {
         const data = await request({ action: 'detail', id });
         if (auth.currentUser !== user || !dialog.open || ticket !== viewSeq) return;
@@ -436,7 +449,7 @@ function renderDetail() {
             <div class="wf-table-scroll"><table class="wf-receipts"><thead><tr><th>현장</th><th>상태</th><th>열람</th>${req.map(k => html`<th>${k === 'log' ? '업무일지' : reqLabel(k)}</th>`)}<th>마지막 소식</th>${checkable ? html`<th>본사 확인</th>` : ''}</tr></thead><tbody>${rows.map(({ aptId, r, b, last }) => html`<tr><td><strong>${m.recipientNames?.[aptId] || aptId}</strong></td><td><span class="wf-badge ${b[1]}">${b[0] === '본사 확인' ? '완료' : b[0]}</span></td><td>${readMark(r)}</td>${req.map(k => html`<td>${eviCell(k, r)}</td>`)}<td class="wf-last" title="${last ? last.text : ''}">${last ? last.text : ''}</td>${checkable ? html`<td>${r.checkedAt ? stamp(r.checkedAt) : r.status === 'done' ? html`${button('check', '확인', html`class="wf-check" data-apt-id="${aptId}"`)} ${button('reviseAsk', '보완 요청', html`class="wf-revise-btn" data-apt-id="${aptId}"`)}` : ''}</td>` : ''}</tr>`)}</tbody></table></div>
             ${!rows.length ? html`<p class="wf-std-empty">이 묶음에 해당하는 현장 없음</p>` : ''}
             ${checkable ? html`<div class="wf-ask-form" id="wfReviseForm" hidden><p class="wf-field-label" id="wfReviseFor"></p><label>보완할 내용 · 현장 화면에 사유로 표시<textarea id="wfReviseText" rows="2" maxlength="500" placeholder="예: 보온재 사진 없음 — 교체 전·후 사진 첨부 바람"></textarea></label><div class="wf-actbar"><p class="wf-error" role="alert"></p>${button('revise', '보완 요청 보내기', 'class="wf-primary"')}${button('askClose', '취소', 'class="wf-text-btn"')}</div></div>` : ''}
-            ${logList('처리 기록', replies.map(r => reply(r, r.by === 'hq' ? `본사 → ${m.recipientNames?.[r.aptId] || r.aptId}` : m.recipientNames?.[r.aptId] || r.aptId)))}`, cells)}`, back, true, kindText(m), true);
+            ${logList('처리 기록', replies.map(r => reply(r, r.by === 'hq' ? `본사 → ${m.recipientNames?.[r.aptId] || r.aptId}` : m.recipientNames?.[r.aptId] || r.aptId)))}`, cells)}`, back, true, kindText(m), 'messages');
         current = m;
         return;
     }
@@ -484,7 +497,7 @@ function renderStandard(m) {
         show(m.title, html`${stateLine(chip, `${known ? `${count}판 · ` : ''}${dayOnly(m.createdAt)} ${revised ? '개정' : '등록'} · 대상 ${rs.length}곳`)}${detailGrid(html`<h3 class="wf-group">${revised ? '이번에 바뀐 점' : '기준 본문'}</h3>${doc}
             <h3 class="wf-group">현장별 열람</h3><div class="wf-table-scroll"><table class="wf-receipts"><thead><tr><th>현장</th><th>열람</th></tr></thead><tbody>${rs.map(([aptId, r]) => html`<tr><td><strong>${m.recipientNames?.[aptId] || aptId}</strong></td><td>${readMark(r)}</td></tr>`)}</tbody></table></div>
             ${logList('현장 질문', replies.map(r => html`<li class="wf-log-item"><div class="wf-log-hd"><strong>${m.recipientNames?.[r.aptId] || r.aptId}</strong><span class="wf-meta">${stamp(r.at)}</span></div><p class="wf-copy">${r.text}</p></li>`))}`,
-            [dateCell, { l: '확인', v: `${read} / ${rs.length}곳`, bar: rs.length ? read / rs.length : 0 }, verCell])}`, back, true, '회사 기준');
+            [dateCell, { l: '확인', v: `${read} / ${rs.length}곳`, bar: rs.length ? read / rs.length : 0 }, verCell])}`, back, true, '회사 기준', hqMode && 'standards');
         current = m;
         return;
     }
@@ -492,7 +505,7 @@ function renderStandard(m) {
         <div class="wf-ask-form" id="wfAskForm" hidden><input type="hidden" id="wfReplyStatus" value="comment"><label>물어볼 것<textarea id="wfReply" rows="3" maxlength="4000"></textarea></label><p class="wf-meta">남긴 질문은 본사 화면에 표시</p>
             <div class="wf-actbar"><p class="wf-error" role="alert"></p>${button('reply', '질문 보내기', 'class="wf-primary"')}${button('askClose', '취소', 'class="wf-text-btn"')}</div></div>
         ${logList('내 질문', replies.map(r => html`<li class="wf-log-item"><div class="wf-log-hd"><span class="wf-meta">${stamp(r.at)}</span></div><p class="wf-copy">${r.text}</p></li>`))}
-        <div class="wf-actbar wf-main-act"><p class="wf-error" role="alert"></p><div class="wf-std-acts">${myRead ? '' : button('read', '내용 확인', 'class="wf-primary"')}${button('ask', '본사에 질문', 'class="wf-std-ask" data-preset="comment" aria-controls="wfAskForm"')}</div></div>`, back, true, '회사 기준');
+        <div class="wf-actbar wf-main-act"><p class="wf-error" role="alert"></p><div class="wf-std-acts">${myRead ? '' : button('read', '내용 확인', 'class="wf-primary"')}${button('ask', '본사에 질문', 'class="wf-std-ask" data-preset="comment" aria-controls="wfAskForm"')}</div></div>`, back, true, '회사 기준', hqMode && 'standards');
     current = m;
 }
 
@@ -562,7 +575,7 @@ async function openDuties() {
     const ticket = ++viewSeq, user = auth.currentUser;
     if (!user) return uiAlert('로그인이 필요합니다.');
     hqMode = state.currentUserRole === 'hq';
-    show('교육·자격 기한', html`<p>불러오는 중…</p>`, '', true);
+    show('교육·자격 기한', html`<p>불러오는 중…</p>`, '', true, '', 'duties');
     try {
         const data = await request({ action: 'duties' });
         if (auth.currentUser !== user || !dialog.open || ticket !== viewSeq) return;
@@ -573,13 +586,13 @@ async function openDuties() {
             const side = allDone ? html`<span class="wf-badge is-ok">모두 완료</span>` : days < 0 ? html`<span class="wf-badge is-new">${-days}일 지남</span>`
                 : html`<span class="wf-badge ${days <= 30 ? 'is-doing' : ''}">${days ? days + '일 남음' : '오늘까지'}</span>`;
             const cycleLabel = DUTY_CYCLES.find(([v]) => v === d.cycleMonths)?.[1] ?? '';
-            return html`<div class="wf-card wf-duty"><div class="wf-duty-main"><span class="wf-card-title">${d.title}</span>
-                <span class="wf-card-sub"><span class="wf-chip">${cycleLabel}</span><span class="wf-due">기한 ${dateKo(d.nextDue)}</span><span class="wf-meta">${d.aptIds.length}곳</span><span class="wf-meta">${d.sent ? `완료 ${done}/${rs.length}` : '미전송'}</span></span></div>${side}
-                <div class="wf-duty-acts">${d.sent ? button('dutyMsg', '보낸 업무지시 보기', html`data-id="${d.sent.id}"`) : button('dutySend', '현장에 보내기', html`class="wf-primary" data-id="${d.id}"`)}${d.sent ? button('dutyNext', d.cycleMonths ? '다음 회차로' : '끝내기', html`data-id="${d.id}"`) : ''}${button('dutyEdit', '고치기', html`class="wf-text-btn" data-id="${d.id}"`)}</div></div>`;
+            // 12-06 공통 틀 — 한 기한 = 표 한 줄(본사만 쓰는 화면이라 카드 판은 없앰). 남은 날 점 · 진행 · 할 일 단추
+            return html`<tr class="wf-duty"><td><span class="wf-card-title">${d.title}</span></td><td>${cycleLabel}</td><td>${dateKo(d.nextDue)}</td><td>${d.aptIds.length}곳</td><td>${side}</td><td>${d.sent ? `완료 ${done}/${rs.length}` : '미전송'}</td>
+                <td><div class="wf-duty-acts">${d.sent ? button('dutyMsg', '보낸 업무지시 보기', html`data-id="${d.sent.id}"`) : button('dutySend', '현장에 보내기', html`class="wf-primary" data-id="${d.id}"`)}${d.sent ? button('dutyNext', d.cycleMonths ? '다음 회차로' : '끝내기', html`data-id="${d.id}"`) : ''}${button('dutyEdit', '고치기', html`data-id="${d.id}"`)}</div></td></tr>`;
         };
-        show('교육·자격 기한', html`
+        show(hqPage ? html`전체 기한<small>${duties.length}건</small>` : '교육·자격 기한', html`
             <div class="wf-card-actions">${button('dutyEdit', '기한 등록', 'class="wf-primary"')}</div>
-            ${duties.length ? html`<div class="wf-cards">${duties.map(card)}</div>` : html`<p class="wf-std-empty">등록한 기한 없음</p>`}`, '', true);
+            ${duties.length ? html`<div class="wf-table-scroll"><table class="wf-receipts wf-list"><thead><tr><th>이름</th><th>주기</th><th>다음 기한</th><th>대상</th><th>남은 날</th><th>진행</th><th></th></tr></thead><tbody>${duties.map(card)}</tbody></table></div>` : html`<p class="wf-std-empty">등록한 기한 없음</p>`}`, '', true, '', 'duties');
     } catch (e) { error(e.message); }
 }
 
@@ -595,7 +608,7 @@ function dutyForm(id) {
         ${formRow('현장에 보낼 말', html`<textarea id="wfDutyNote" rows="3" maxlength="2000" placeholder="비워 두면 기본 문구로 전송">${d?.note || ''}</textarea>`, '', 'wfDutyNote')}
         </tbody></table></div>
         <div class="wf-actbar"><p class="wf-error" role="alert"></p>${button('dutySave', '저장', 'class="wf-primary"')}${d ? button('dutyStop', '챙기기 중단', html`class="wf-text-btn" data-id="${d.id}"`) : ''}</div>`,
-        button('duties', '목록', 'class="wf-back"'), true);
+        button('duties', '목록', 'class="wf-back"'), true, '', 'duties');
     bindSitesField();
 }
 
