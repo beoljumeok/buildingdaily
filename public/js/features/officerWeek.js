@@ -150,7 +150,7 @@ const kpi = (label, value, foot, link) => (link
 
 const DAY_LABEL = { done: '작성', miss: '미작성', today: '오늘', off: '—', future: '' };
 
-const issueRow = (i) => itemX(detailOf(i.kind, i.id, i.title), tag(i.kind, ' kind'), i.title, '', html`<span class="ow-date">${mdKo(i.date)}</span>${i.status === '완료' ? tag('완료') : ''}`);
+const issueRow = (i) => itemX(detailOf(i.kind, i.id, i.title), tag(i.kind, ' kind'), i.title, '', html`<span class="ow-date">${mdKo(i.date)}</span>${i.status === '완료' || i.kind === '보수' ? tag('완료', ' done') : ''}`);
 const weekStrip = (m) => card(5, '업무일지', null, html`<div class="ow-week">${m.days.map((d) => html`
     <div class="ow-day ${d.state}"><span>${d.dow}</span><b>${Number(d.date.slice(8, 10))}</b><i>${DAY_LABEL[d.state]}</i></div>`)}</div>`,
     html`<span class="ow-card-r">작성 ${m.days.filter((d) => d.state === 'done').length}일</span>`);
@@ -200,18 +200,17 @@ function renderWeek(m) {
     // 페이지 제목 줄은 두지 않는다 — 상단바가 이미 '이번 주'라 두 번 나왔다(11-18 시안 검토)
     return html`<div class="ow">${titleRow(m)}
         <div class="ow-kpis">
-            ${kpi('결재 대기', k.pending, k.pending ? `최장 ${k.oldest}일` : '—', true)}
+            ${kpi('결재 대기', k.pending, k.pending ? `가장 오래된 것 ${k.oldest}일` : '—', true)}
             ${kpi('이번 주 민원', k.received, `완료 ${k.resolved}`)}
             ${kpi('진행 중 민원', k.open, `지난주 이전 ${m.carry.length}`)}
             ${kpi('법정 점검', legalValue, ln ? ln.title : '—')}
         </div>
         <div class="ow-grid">
             <div class="ow-col">
-                ${card(1, '결재 대기', m.ask.length, list(askRows, thead('구분', '제목', '올린 날', '기다린 날')),
+                ${card(1, '결재 대기', m.ask.length, list(askRows, thead('구분', '제목', '기안일', '대기일수')),
                     html`<button type="button" class="ow-more" ${toAppr}>결재함에서 보기</button>`)}
                 ${card(2, '이번 주 민원·보수', m.issues.length, list(issueRows, thead('구분', '내용', '날짜', '상태')))}
                 ${card(3, '진행 중', m.carry.length, html`${list(carryRows, thead('', '내용', '경과', '상태'))}${m.carry.length > CARRY_SHOW ? html`<p class="ow-none">+${m.carry.length - CARRY_SHOW}</p>` : ''}`)}
-                <p class="ow-hint">줄을 누르면 위치·내용·사진이 그 자리에서 펼쳐집니다</p>
             </div>
             <div class="ow-col">
                 ${weekStrip(m)}

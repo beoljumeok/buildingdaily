@@ -5815,7 +5815,7 @@ input.appr-search[hidden] { display: none; }
 }
 
 /* ── 12-06 시안 맞춤(2차): 시안 관리단_시안.html 의 말·칸을 그대로 ── */
-.lbl-ofc, .appr-hint { display: none; }
+.lbl-ofc { display: none; }
 @media (max-width: 760px) { .topbar-ofc-brand, .topbar-ofc-user, #tab6 .appr-type-chip[data-tab="tab7"] { display: none !important; } }
 @media (min-width: 761px) {
     #mainDashboard[data-officer] #tab6 .lbl-ofc { display: inline; }
@@ -5856,7 +5856,6 @@ input.appr-search[hidden] { display: none; }
     #mainDashboard[data-officer] #tab6 .appr-c-st.late::before { background: var(--primary); border-color: var(--primary); }
     #mainDashboard[data-officer] #tab6 .appr-c-st.doing::before { border-color: var(--primary); background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); }
     #mainDashboard[data-officer] #tab6 .appr-row:has(.appr-c-st.late) { background: #F7F6FE; }
-    #mainDashboard[data-officer] #tab6 .appr-hint { display: block; margin: 16px 0 0; font-size: 12px; color: var(--text-sub); }
 }
 @media (min-width: 761px) {
     /* 글자 '크게'(기본 · zoom) 에서도 제목이 한 줄에 들도록 — 칸 사이 간격을 칸 안 여백으로(시안 표와 같은 방식) */
@@ -5867,7 +5866,7 @@ input.appr-search[hidden] { display: none; }
 }
 
 /* ══ 관리단 B안 — ① 이번 주 (시안 수치 그대로: 요약 한 줄 · 구역 제목 16/600 · 표 머리 40 · 줄 52 · 오른쪽 열 360) ══ */
-.ow-ttl, .ow-thead, .ow-hint { display: none; }
+.ow-ttl, .ow-thead { display: none; }
 @media (min-width: 761px) {
     #mainDashboard[data-officer] .topbar-week { display: none !important; }   /* 제목 줄이 주 넘기기를 맡는다 */
     #mainDashboard[data-officer] #tabWeek.tab-pane { max-width: none; padding: 24px 32px; }
@@ -5916,9 +5915,13 @@ input.appr-search[hidden] { display: none; }
     #mainDashboard[data-officer] #tabWeek .ow-item-r .ow-tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #B5B6B9; box-sizing: border-box; flex: none; }
     #mainDashboard[data-officer] #tabWeek .ow-item-r .ow-tag.warn { color: var(--text-main); font-weight: 700; }
     #mainDashboard[data-officer] #tabWeek .ow-item-r .ow-tag.warn::before { background: var(--primary); border-color: var(--primary); }
+    /* 12-06 최종 검수 — 시안대로: 완료 = 회색 꽉 찬 점 + 흐린 글자 · 건수 단위 '건' · 업무일지 '작성 N일'은 제목 옆 */
+    #mainDashboard[data-officer] #tabWeek .ow-item-r .ow-tag.done { color: var(--text-sub); font-weight: 400; }
+    #mainDashboard[data-officer] #tabWeek .ow-item-r .ow-tag.done::before { background: #B5B6B9; border-color: #B5B6B9; }
+    #mainDashboard[data-officer] #tabWeek .ow-kpi:not(:last-child) .ow-kpi-v::after { content: '건'; margin-left: 4px; font-size: 13px; font-weight: 400; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tabWeek .ow-card-h .ow-card-r { margin-left: 8px; margin-right: auto; color: var(--text-sub); }
     #mainDashboard[data-officer] #tabWeek .ow-li > details[open] > summary { background: #F7F6FE; }
     #mainDashboard[data-officer] #tabWeek .ow-detail { padding: 12px 16px 16px 112px; border-bottom: 1px solid var(--ofc-line); }
-    #mainDashboard[data-officer] #tabWeek .ow-hint { display: block; margin: -8px 0 0; font-size: 12px; color: var(--text-sub); }
     /* 업무일지 띠 — 칸 상자 대신 점 하나(작성 = 꽉 찬 점 · 미작성 = 고리 + 굵은 글자 · 오늘 = 옅은 보라 바탕) */
     #mainDashboard[data-officer] #tabWeek .ow-week { gap: 0; margin-top: 0; }
     #mainDashboard[data-officer] #tabWeek .ow-day { gap: 4px; padding: 8px 0 12px; border-radius: 0; border-bottom: 1px solid var(--ofc-line); background: none !important; box-shadow: none !important; }

@@ -170,7 +170,7 @@ function loadApprovals() {
         // 결재할 문서는 기다린 날 긴 순(시안 — 오래 묵은 것이 맨 위)
         myTurnCards.sort((a, b) => String(a.date).localeCompare(String(b.date)));
         if (pendingEl) pendingEl.innerHTML = (myTurnCards.length + pendingCards.length)
-            ? html`${THEAD}${myTurnCards}${pendingCards}<p class="appr-hint">결재할 문서가 위로(기다린 날 긴 순) · 제목을 누르면 문서</p>`
+            ? html`${THEAD}${myTurnCards}${pendingCards}`
             : html`<p class="appr-empty">진행중인 문서가 없습니다.</p>`;
         if (finalizedEl) finalizedEl.innerHTML = finalizedCards.length
             ? html`${THEAD}${finalizedCards}`
@@ -294,7 +294,7 @@ function ofcStatusHtml(data, myTurn, done, statusText) {
 }
 
 // 표 머리 — 관리단 데스크톱에서만 보인다(styles.css '관리단 B안'). 소장 목록에선 숨는다.
-const THEAD = html`<div class="appr-thead" aria-hidden="true"><span>구분</span><span>제목</span><span>금액</span><span>올린 날</span><span>결재선</span><span>상태</span></div>`;
+const THEAD = html`<div class="appr-thead" aria-hidden="true"><span>구분</span><span>제목</span><span>금액</span><span>기안일</span><span>결재선</span><span>상태</span></div>`;
 const HEAD_LABEL = { pending: '진행중', finalized: '완료', rejected: '반려' };
 function renderApprovalHead() {
     const el = document.getElementById('apprListHead'); if (!el) return;
