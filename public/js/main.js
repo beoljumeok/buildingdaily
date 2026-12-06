@@ -188,6 +188,7 @@ registerActions({
     printDoc: (el) => prt.printDoc(el.dataset.area),
     updateApprovedDoc: () => docs.updateApprovedDoc(),
     previewExpDoc: () => exp.previewExpDoc(),
+    pickSeal: () => document.getElementById('sealInput').click(),   // 12-06 소장 직인 — 공문·지출 칸이 같은 입력 하나를 연다
     submitExpDoc: (el) => exp.submitExpDoc(el.dataset.status),
     updateApprovedExp: () => exp.updateApprovedExp(),
     setMeetType: (el) => meet.setMeetType(el.dataset.type),

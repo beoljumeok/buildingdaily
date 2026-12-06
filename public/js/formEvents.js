@@ -97,6 +97,12 @@ export function bindStaticEvents() {
     bind('docDrafter', 'change', () => docs.rememberDrafter());
     bindPhotoInput('docFiles', 'doc');
     bind('expPhotoInput', 'change', (event) => exp.addExpPhotos(event.currentTarget));
+    // 직인을 새로 등록하면 열려 있는 미리보기에 바로 찍는다(올릴 때는 어차피 다시 그린다)
+    bind('sealInput', 'change', async (event) => {
+        if (!(await ph.registerSeal(event.currentTarget))) return;
+        docs.generateHWPDoc();
+        if (document.getElementById('expPreviewArea')?.style.display === 'block') exp.previewExpDoc(true);
+    });
     bind('lastMonthReport', 'focus', (event) => text.initCircleNum(event.currentTarget));
     bind('lastMonthReport', 'keydown', (event) => text.handleKeydownCircleNum(event));
     bind('thisMonthResolution', 'focus', (event) => text.initCircleNum(event.currentTarget));

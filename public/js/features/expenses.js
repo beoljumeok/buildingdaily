@@ -128,7 +128,7 @@ function previewExpDoc(silent) {
         if(state.currentExpPhotos.length === 0) { uiAlert('품의서 이미지를 붙여넣거나 파일을 첨부해주세요.'); return false; }
     }
 
-    const docHtml = buildExpenseDocHtml({ expDate, expTitle, expNote, expAmount: readExpAmount(), expPhotos: state.currentExpPhotos }, getAptName());
+    const docHtml = buildExpenseDocHtml({ expDate, expTitle, expNote, expAmount: readExpAmount(), expPhotos: state.currentExpPhotos, expSealUrl: state.sealUrl || '' }, getAptName());
     document.getElementById('expPreviewArea').innerHTML = docHtml;
     void fitExpensePaper(document.getElementById('expPreviewArea')).catch(error => pasteHint(error.message));
     document.getElementById('expPreviewArea').style.display = 'block';
@@ -142,6 +142,9 @@ export function buildExpenseDocHtml(rawData, siteName) {
     const { expDate = '', expTitle = '', expNote = '' } = rawData;
     const formattedDate = expDate.replace(/-/g, '.');
     const expAmount = Number(rawData.expAmount) || 0;
+    // 소장 직인(12-06) — 발신명의 위에 겹쳐 찍는다(absolute 라 높이를 안 먹는다 · 인쇄 195mm 경계 무변경).
+    //   직인 기능 전 문서는 expSealUrl 이 없다 → 예전 그대로. https 주소만 받는다(저장값이라 신뢰 경계)
+    const seal = /^https:\/\//.test(rawData.expSealUrl || '') ? rawData.expSealUrl : '';
 
     // display:block + margin — 인쇄 시 페이지 분할이 되도록(§4.9). flex 안에 두면 안 넘어간다.
     const photoImgs = (rawData.expPhotos || []).map(src =>
@@ -196,7 +199,7 @@ export function buildExpenseDocHtml(rawData, siteName) {
             <div class="exp-doc-attach" style="text-align:center;">
                 ${photoImgs.length ? photoImgs : html`<div style="width:100%; padding:36px 0; text-align:center; color:#626976; border:1.5px dashed #ddd; border-radius: var(--ds-radius-input);">${rawData.demoAttachmentNote || '첨부한 품의서가 여기 놓입니다'}</div>`}
             </div>
-            <p class="exp-doc-sign" style="text-align:right; margin-top:30px; font-weight:bold;">${siteName} 관리사무소</p>
+            <p class="exp-doc-sign" style="text-align:right; margin-top:30px; font-weight:bold;"><span style="position:relative; display:inline-block;">${siteName} 관리사무소${seal ? html`<img src="${seal}" alt="소장 직인" style="position:absolute; right:-18px; top:50%; transform:translateY(-50%); width:56px; height:56px; object-fit:contain;">` : ''}</span></p>
         </div>
     `;
 
@@ -231,7 +234,7 @@ async function updateApprovedExp() {
             // 2-30: 고치기 전 모습을 '이전 판'으로 먼저 남긴다 — 못 남기면 덮어쓰지 않는다(throw → 아래 catch)
             //   크기 검사(checkedDocument)가 판 남기기보다 먼저다 — 너무 큰 문서면 판만 쌓이고 수정은 실패한다(docs.js 와 같은 순서).
             if (state.editingApprovedExpId !== id) throw new Error('수정 대상이 바뀌었습니다. 결재함에서 다시 열어 주세요.');
-            const rawData = { expDate, expTitle, expNote, expAmount: readExpAmount(), expPhotos: expPhotoUrls };
+            const rawData = { expDate, expTitle, expNote, expAmount: readExpAmount(), expPhotos: expPhotoUrls, expSealUrl: state.sealUrl || '' };
             const next = checkedDocument({ title: `[지출품의] ${expTitle}`, date: expDate, html: finalHtml, rawData });
             const snap = await snapshotApproval(id, 'edit-approved', 'expense');
             if (!snap) throw new Error('수정할 문서를 찾지 못했습니다. 결재함에서 다시 열어 주세요.');
@@ -319,7 +322,8 @@ async function doSubmitExpDoc(status, id) {
                     expTitle,
                     expNote,
                     expAmount: readExpAmount(),
-                    expPhotos: expPhotoUrls
+                    expPhotos: expPhotoUrls,
+                    expSealUrl: state.sealUrl || ''
                 }
             });
             const snap = await snapshotApproval(id, 'resubmit', 'expense');
@@ -346,7 +350,8 @@ async function doSubmitExpDoc(status, id) {
                     expTitle,
                     expNote,
                     expAmount: readExpAmount(),
-                    expPhotos: expPhotoUrls
+                    expPhotos: expPhotoUrls,
+                    expSealUrl: state.sealUrl || ''
                 }
             }));
             await finishDraftReplace('expense');   // 이어서 작성한 원본은 새 문서가 저장된 뒤에 지운다(U04)

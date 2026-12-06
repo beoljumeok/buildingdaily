@@ -1259,6 +1259,9 @@
                             <div><div class="df-label">시행 일자</div><input type="date" id="docExecuteDate"></div>
                             <div><div class="df-label">문서 번호</div><input type="text" id="docNo" placeholder="예: 한빛 26-12"></div>
                         </div>
+                        <!-- 12-06 소장 직인 — 등록하면 결재 올릴 때 찍힌다(photos.js renderSealSlots · 파일 입력은 하나 #sealInput 을 공문·지출이 같이 쓴다) -->
+                        <div><div class="df-label">소장 직인</div><div class="seal-slot"><span class="df-hint">직인 불러오는 중…</span></div></div>
+                        <input type="file" id="sealInput" accept="image/*" style="display:none;">
                     </div>
 
                     <div class="df-sec">
@@ -1400,6 +1403,8 @@
                     <div class="df-grid2">
                         <div><div class="df-label">금액 <span class="df-hint">· 선택 사항 · 합계</span></div><input type="text" id="expAmount" inputmode="numeric" autocomplete="off" placeholder="예: 1,980,000"></div>
                     </div>
+                    <!-- 12-06 소장 직인 — 등록하면 결재 올릴 때 찍힌다(photos.js renderSealSlots · 파일 입력은 하나 #sealInput 을 공문·지출이 같이 쓴다) -->
+                    <div><div class="df-label">소장 직인</div><div class="seal-slot"><span class="df-hint">직인 불러오는 중…</span></div></div>
 
                     <div><div class="df-label">비고 <span class="df-hint">· 선택 사항</span></div><textarea id="expNote" rows="2" placeholder="한 줄이면 충분합니다"></textarea></div>
 

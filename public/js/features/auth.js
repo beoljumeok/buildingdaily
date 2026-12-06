@@ -14,6 +14,7 @@ import { renderTagSelector, renderLogTagFilter } from './tags.js';
 import { activateDrafts, clearAllDrafts } from './drafts.js';
 import { onHqEnter } from './hq.js';
 import { refreshSiteTab } from '../navigation.js';
+import { loadSeal } from './photos.js';
 import * as usage from '../usage.js';
 
 // 로그인 화면 — 프로필 카드 선택 (한빛 카드 + 데모 카드 공용)
@@ -627,6 +628,7 @@ async function enterApp(user) {
             document.getElementById('draftSection').style.display = 'block';
             document.querySelectorAll('.admin-only').forEach(t => t.style.display = '');
             activateDrafts();
+            loadSeal();   // 12-06 소장 직인 — 백그라운드. 실패해도 문서는 직인 없이 쓸 수 있다
             changeTab('tabToday', document.querySelector('.sb6-item[data-tab="tabToday"], .nav-item[data-tab="tabToday"]'));
         } else {
             document.getElementById('draftSection').style.display = 'none';

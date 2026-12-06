@@ -177,7 +177,7 @@ function readDocForm() {
         docExecuteDate: document.getElementById('docExecuteDate').value, docNo: document.getElementById('docNo').value,
         docTitle: document.getElementById('docTitle').value, docPurpose: document.getElementById('docPurpose').value,
         docRetention: document.getElementById('docRetention').value, docAttach: document.getElementById('docAttach').value,
-        docItems: getDocItemsData(), docTableRows: getDocTableData(),
+        docItems: getDocItemsData(), docTableRows: getDocTableData(), docSealUrl: state.sealUrl || '',
         docPhotos: [...state.currentDocPhotos], docBodyBlocks: state.docBodyBlocks || [],
     };
 }
@@ -303,6 +303,7 @@ function generateHWPDoc() {
 const formDocHtml = () => buildOfficialDocHtml({
     docNo: document.getElementById('docNo').value,
     docDrafter: document.getElementById('docDrafter').value,
+    docSealUrl: state.sealUrl || '',
     docDraftDate: document.getElementById('docDraftDate').value,
     docExecuteDate: document.getElementById('docExecuteDate').value,
     docTitle: document.getElementById('docTitle').value,
@@ -369,6 +370,9 @@ export function fitDocPhotos() {
 export function buildOfficialDocHtml(rawData, siteName, blocksHtml = '') {
     const docNo = escHtml(rawData.docNo || '');
     const drafter = escHtml(rawData.docDrafter || '');
+    // 소장 직인(12-06) — 결재 칸 '소장' 자리. 올릴 때의 주소가 rawData 에 박혀, 그 뒤 직인을 바꿔도 이 문서는 그대로다.
+    //   직인 기능 전 문서는 docSealUrl 이 없다 → 예전처럼 빈칸. https 주소만 받는다(저장값이라 신뢰 경계)
+    const seal = /^https:\/\//.test(rawData.docSealUrl || '') ? `<img src="${escHtml(rawData.docSealUrl)}" alt="소장 직인" style="display:block; height:42px; width:42px; margin:0 auto; object-fit:contain;">` : '';
 
     // 날짜는 YYYY-MM-DD 형식의 system value라 escape 불필요하지만 방어적으로 처리
     const draftRaw = rawData.docDraftDate;
@@ -531,7 +535,7 @@ export function buildOfficialDocHtml(rawData, siteName, blocksHtml = '') {
                 <tr>
                     <th style="border: 1px solid #000; border-left: none; padding: 4px;">기안일자</th>
                     <td style="border: 1px solid #000; padding: 4px;">${draftDate}</td>
-                    <td style="height: 48px; border: 1px solid #000;"></td><td style="border: 1px solid #000;"></td><td style="border: 1px solid #000;"></td><td style="border: 1px solid #000; border-right: none;"></td>
+                    <td style="height: 48px; border: 1px solid #000;"></td><td style="border: 1px solid #000;">${seal}</td><td style="border: 1px solid #000;"></td><td style="border: 1px solid #000; border-right: none;"></td>
                 </tr>
                 <tr>
                     <th style="border: 1px solid #000; border-left: none; padding: 4px;">시행일자</th>

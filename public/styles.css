@@ -6000,3 +6000,7 @@ input.appr-search[hidden] { display: none; }
     #mainDashboard[data-officer] #tab6 #approvalViewArea[style*="display: block"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "rev" "line" "act" "doc"; grid-template-rows: none; }
     #mainDashboard[data-officer] #tab6 #approvalActionArea { margin-bottom: 16px; }
 }
+
+/* 12-06 소장 직인 칸(공문·지출 작성 폼) — photos.js renderSealSlots */
+.seal-slot { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.seal-thumb { width: 44px; height: 44px; object-fit: contain; }

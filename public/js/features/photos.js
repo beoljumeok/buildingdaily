@@ -2,6 +2,7 @@ import { state } from '../store.js';
 import { aptStorageRef } from '../api/firebase.js';
 import { html, uiAlert, showLoading, hideLoading, loadPdfLib } from '../utils/dom.js';
 import { geminiText } from '../api/gemini.js';
+import { withTimeout } from '../utils/date.js';
 
 // ============================================
 // 사진 관련
@@ -559,4 +560,74 @@ async function uploadFilesToStorage(filesArray, folder) {
     return urls;
 }
 
-export { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos, readQuoteFromPhoto };
+// ── 소장 직인 (12-06) ──────────────────────────────────────────────
+// 저장 위치 = apartments/{aptId}/seal/<등록시각>.png — 가장 늦은 파일이 지금 직인이다.
+// ★바꿀 때 덮어쓰지 않고 새 파일로 올린다. 이미 올린 문서의 HTML·rawData 에 박힌 주소가
+//   그대로 살아 있어야 '결재 올린 날의 직인'이 남는다(덮어쓰면 다운로드 토큰이 바뀔 수 있다).
+// ★직인은 위조에 쓰일 수 있어 hosting(공개)·git 에 두지 않는다. Storage 규칙이 읽기=현장 사람, 쓰기=소장으로 막는다.
+const SEAL_CAP_MS = 15000;
+async function loadSeal() {
+    try {
+        const { items } = await withTimeout(aptStorageRef('seal').listAll(), SEAL_CAP_MS, '직인을 불러오지 못했습니다.');
+        const last = items.sort((a, b) => a.name.localeCompare(b.name)).pop();   // 이름 = 13자리 시각이라 글자순 = 시간순
+        state.sealUrl = last ? await withTimeout(last.getDownloadURL(), SEAL_CAP_MS) : '';
+    } catch (e) { console.error('직인 불러오기 실패:', e); }   // 실패해도 문서는 직인 없이 그대로 쓸 수 있다
+    renderSealSlots();
+}
+
+// 직인을 찍은 종이 사진 → 붉은 잉크만 남긴 투명 PNG. 종이·그림자는 지우고 잉크 색은 하나로 고른다(조명 얼룩 제거).
+// ponytail: '붉은 정도'로만 가른다 — 인주(빨강) 직인 전제. 파랑·검정 도장이면 '도장이 안 보여요'로 거절된다.
+async function sealPngFromPhoto(file) {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+    const cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const ctx = cv.getContext('2d');
+    ctx.drawImage(bmp, 0, 0, w, h);
+    const img = ctx.getImageData(0, 0, w, h), d = img.data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1, n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+        const red = Math.min(d[i] - d[i + 1], d[i] - d[i + 2] + 30);
+        const a = Math.max(0, Math.min(255, (red - 20) * 6));
+        d[i] = 200; d[i + 1] = 25; d[i + 2] = 60; d[i + 3] = a;
+        if (a > 128) { const p = i / 4, x = p % w, y = (p - x) / w; n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (n < 300) throw new Error('사진에서 빨간 도장이 안 보여요. 흰 종이에 찍은 도장을 가까이서 다시 찍어 주세요.');
+    ctx.putImageData(img, 0, 0);
+    const side = Math.max(x1 - x0, y1 - y0) + 8, s = Math.min(1, 400 / side);   // 정사각 · 가장자리 4px 여백
+    const out = Object.assign(document.createElement('canvas'), { width: Math.round(side * s), height: Math.round(side * s) });
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    out.getContext('2d').drawImage(cv, cx - side / 2, cy - side / 2, side, side, 0, 0, out.width, out.height);
+    return new Promise((ok, no) => out.toBlob(b => b ? ok(b) : no(new Error('직인 이미지를 만들지 못했습니다.')), 'image/png'));
+}
+
+async function registerSeal(input) {
+    const file = input.files?.[0];
+    input.value = '';   // 같은 사진을 다시 골라도 change 가 나게
+    if (!file) return false;
+    showLoading('직인 등록 중...');
+    try {
+        const blob = await sealPngFromPhoto(file);
+        const ref = aptStorageRef(`seal/${Date.now()}.png`);
+        await withTimeout(ref.put(blob, { contentType: 'image/png' }), SEAL_CAP_MS, '직인을 올리지 못했습니다. 인터넷 연결을 확인해 주세요.');
+        state.sealUrl = await withTimeout(ref.getDownloadURL(), SEAL_CAP_MS);
+        renderSealSlots();
+        return true;
+    } catch (e) {
+        console.error('직인 등록 실패:', e);
+        // Firebase 오류(e.code)는 영어 원문이라 화면엔 고정 문구만(§4.13)
+        uiAlert(e.code ? '직인을 올리지 못했습니다. 잠시 뒤 다시 해 주세요.' : (e.message || '직인을 등록하지 못했습니다.'));
+        return false;
+    } finally { hideLoading(); }
+}
+
+// 공문·지출품의서 작성 폼의 '소장 직인' 칸
+function renderSealSlots() {
+    document.querySelectorAll('.seal-slot').forEach(el => {
+        el.innerHTML = state.sealUrl
+            ? html`<img src="${state.sealUrl}" alt="등록된 소장 직인" class="seal-thumb"><button type="button" class="wl-photo-add" style="margin:0;" data-action="pickSeal">직인 바꾸기</button>`
+            : html`<span class="df-hint">결재 올릴 때 찍힐 직인이 없어요</span><button type="button" class="wl-photo-add" style="margin:0;" data-action="pickSeal">직인 등록</button>`;
+    });
+}
+
+export { compressImage, base64ToBlob, uploadPhotosToStorage, uploadFilesToStorage, getTotalPhotoSize, addPhotos, renderPhotos, removePhoto, clearPhotos, readQuoteFromPhoto, loadSeal, registerSeal };
