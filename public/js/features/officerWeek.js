@@ -93,6 +93,10 @@ async function loadWeek() {
 }
 
 const md = (d) => (d ? `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}` : '—');
+const mdKo = (d) => (isDay(d) ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : '—');
+const KIND_OFC = { 지출: '지출품의', 기안: '공문' };   // 12-06 시안 — 관리단 화면의 종류 말
+const kindTag = (k) => tag(KIND_OFC[k] || k, ' kind');
+const thead = (...cols) => html`<li class="ow-thead" aria-hidden="true">${cols.map((c) => html`<span>${c}</span>`)}</li>`;
 const tag = (text, cls = '') => html`<span class="ow-tag${cls}">${text}</span>`;
 const dday = (n) => (n < 0 ? tag(`D+${-n}`, ' warn') : n === 0 ? tag('D-day', ' strong') : tag(`D-${n}`));
 const none = html`<p class="ow-none">없음</p>`;
@@ -139,25 +143,28 @@ function detailOf(kind, id, shownTitle) {
                       ['선정 이유', Array.isArray(d.reasonTags) ? d.reasonTags.filter(Boolean).join(' · ') : '']])}
         ${photoGrid('전', photoUrls(d.beforePhotos))}${photoGrid('후', photoUrls(d.afterPhotos))}`;
 }
-const list = (rows) => (rows.length ? html`<ul class="ow-list">${rows}</ul>` : none);
+const list = (rows, head = '') => (rows.length ? html`<ul class="ow-list">${head}${rows}</ul>` : none);
 const kpi = (label, value, foot, link) => (link
     ? html`<button type="button" class="ow-kpi" ${toAppr}><span class="ow-kpi-l">${label}</span><span class="ow-kpi-v">${value}</span><span class="ow-kpi-f">${foot}</span></button>`
     : html`<div class="ow-kpi"><span class="ow-kpi-l">${label}</span><span class="ow-kpi-v">${value}</span><span class="ow-kpi-f">${foot}</span></div>`);
 
 const DAY_LABEL = { done: '작성', miss: '미작성', today: '오늘', off: '—', future: '' };
 
-const issueRow = (i) => itemX(detailOf(i.kind, i.id, i.title), tag(i.kind, ' kind'), i.title, '', html`<span class="ow-date">${md(i.date)}</span>${i.status === '완료' ? tag('완료') : ''}`);
+const issueRow = (i) => itemX(detailOf(i.kind, i.id, i.title), tag(i.kind, ' kind'), i.title, '', html`<span class="ow-date">${mdKo(i.date)}</span>${i.status === '완료' ? tag('완료') : ''}`);
 const weekStrip = (m) => card(5, '업무일지', null, html`<div class="ow-week">${m.days.map((d) => html`
     <div class="ow-day ${d.state}"><span>${d.dow}</span><b>${Number(d.date.slice(8, 10))}</b><i>${DAY_LABEL[d.state]}</i></div>`)}</div>`,
     html`<span class="ow-card-r">작성 ${m.days.filter((d) => d.state === 'done').length}일</span>`);
 
 // 지난주 — 그 주에 있었던 일만. '결재 대기·진행 중·법정 점검 D-day' 같은 지금 상태는 넣지 않는다(오늘 숫자가 섞이면 헷갈린다)
+const titleRow = (m) => html`<div class="ow-ttl"><h1>${weekLabel(weekOffset)}</h1><span class="ow-ttl-m">${mdKo(m.start)} – ${mdKo(m.end)}</span>
+    <span class="ow-ttl-r"><button type="button" class="ow-btn" data-action="weekShift" data-shift="-1">‹ 지난주</button>${weekOffset < 0 ? html`<button type="button" class="ow-btn" data-action="weekShift" data-shift="1">다음 주 ›</button>` : ''}</span></div>`;
+
 function renderPast(m) {
     const r = m.routine;
     const maintN = m.issues.filter((i) => i.kind === '보수').length;
     const apprRows = m.submitted.map((a) =>
-        item(tag(a.kind, ' kind'), a.title, '', html`<span class="ow-date">${md(a.date)}</span>${a.done ? tag(a.statusText) : ''}`));
-    return html`<div class="ow">
+        item(kindTag(a.kind), a.title, '', html`<span class="ow-date">${mdKo(a.date)}</span>${a.done ? tag(a.statusText) : ''}`));
+    return html`<div class="ow">${titleRow(m)}
         <div class="ow-kpis">
             ${kpi('접수 민원', r.received, `완료 ${r.resolved}`)}
             ${kpi('올라온 결재', m.submitted.length, `승인 ${m.submitted.filter((a) => a.statusText === '최종 승인').length}`)}
@@ -182,7 +189,7 @@ function renderWeek(m) {
     const legalValue = !ln ? '—' : ln.dday < 0 ? `D+${-ln.dday}` : ln.dday === 0 ? 'D-day' : `D-${ln.dday}`;
 
     const askRows = m.ask.slice(0, ASK_SHOW).map((a) =>
-        item(tag(a.kind, ' kind'), a.title, '', a.days == null ? '' : tag(`${a.days}일`, a.days >= ASK_STALE_DAYS ? ' warn' : '')));
+        item(kindTag(a.kind), a.title, '', html`<span class="ow-date">${mdKo(a.date)}</span>${a.days == null ? '' : tag(`${a.days}일`, a.days >= ASK_STALE_DAYS ? ' warn' : '')}`));
     // 민원·보수 — 상태 태그는 '완료'만. 처리중·신규는 붙이지 않는다(11-18 사용자) — 진행 중인 건 '진행 중' 칸이 따로 보여 준다
     const issueRows = m.issues.map(issueRow);
     const carryRows = m.carry.slice(0, CARRY_SHOW).map((c) =>
@@ -191,7 +198,7 @@ function renderWeek(m) {
         item(html`<span class="ow-dblk"><b>${md(u.date)}</b><small>${u.kind}</small></span>`, u.title, '', dday(u.dday)));
 
     // 페이지 제목 줄은 두지 않는다 — 상단바가 이미 '이번 주'라 두 번 나왔다(11-18 시안 검토)
-    return html`<div class="ow">
+    return html`<div class="ow">${titleRow(m)}
         <div class="ow-kpis">
             ${kpi('결재 대기', k.pending, k.pending ? `최장 ${k.oldest}일` : '—', true)}
             ${kpi('이번 주 민원', k.received, `완료 ${k.resolved}`)}
@@ -200,13 +207,14 @@ function renderWeek(m) {
         </div>
         <div class="ow-grid">
             <div class="ow-col">
-                ${card(2, '민원·보수', m.issues.length, list(issueRows))}
-                ${card(3, '진행 중', m.carry.length, html`${list(carryRows)}${m.carry.length > CARRY_SHOW ? html`<p class="ow-none">+${m.carry.length - CARRY_SHOW}</p>` : ''}`)}
-                ${weekStrip(m)}
+                ${card(1, '결재 대기', m.ask.length, list(askRows, thead('구분', '제목', '올린 날', '기다린 날')),
+                    html`<button type="button" class="ow-more" ${toAppr}>결재함에서 보기</button>`)}
+                ${card(2, '이번 주 민원·보수', m.issues.length, list(issueRows, thead('구분', '내용', '날짜', '상태')))}
+                ${card(3, '진행 중', m.carry.length, html`${list(carryRows, thead('', '내용', '경과', '상태'))}${m.carry.length > CARRY_SHOW ? html`<p class="ow-none">+${m.carry.length - CARRY_SHOW}</p>` : ''}`)}
+                <p class="ow-hint">줄을 누르면 위치·내용·사진이 그 자리에서 펼쳐집니다</p>
             </div>
             <div class="ow-col">
-                ${card(1, '결재 대기', m.ask.length, list(askRows),
-                    html`<button type="button" class="ow-more" ${toAppr}>결재함 ›</button>`)}
+                ${weekStrip(m)}
                 ${card(4, '일정', m.upcoming.length, list(schedRows))}
             </div>
         </div>

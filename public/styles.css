@@ -5610,6 +5610,25 @@ input.lp-user-input {
 /* 내 결재 차례 — 색 대신 굵기와 진한 글자로('상태는 글자로 말한다', 2026-08-22) */
 .appr-stat.mine { font-weight: 800; color: var(--text-main); }
 .appr-sect { font-size: 13px; font-weight: 800; color: var(--text-sub); padding: 16px 4px 6px; }
+/* 12-06 결재선 원 — 초록 체크(승인)는 기준서의 신호등 금지 예외(사용자 지정). 기다림은 주 색 고리, 멈춤은 빈 회색 */
+.appr-side { display: inline-flex; align-items: center; gap: 12px; flex: none; }
+.appr-chain { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.appr-chain i { width: 16px; height: 16px; border-radius: 50%; flex: none; border: 1.5px solid #B5B6B9; position: relative; box-sizing: border-box; }
+.appr-chain i.ok { background: #1F8F4E; border-color: #1F8F4E; }
+.appr-chain i.ok::after { content: ""; position: absolute; left: 4.5px; top: 2px; width: 4px; height: 7px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.appr-chain i.now { border: 2px solid var(--primary); background: radial-gradient(circle, var(--primary) 3px, transparent 3.5px); }
+.appr-chain em { font-style: normal; font-size: 12px; color: var(--text-sub); margin-left: 4px; }
+/* 찾기 칸 — 눈에 띄지 않게: 옅은 회색 바탕·테두리 없음·왼쪽 돋보기. 포커스 때만 흰 바탕 + 주 색 1px.
+   type=search 는 전역 input 규칙 목록에 없어 브라우저 기본(검은 굵은 테두리·✕)이 그대로 나왔다(12-06) */
+input.appr-search { width: 100%; height: 36px; padding: 0 12px 0 36px; margin: 0 0 8px; box-sizing: border-box;
+    font: inherit; font-size: 14px; color: var(--text-main); border: 1px solid transparent; border-radius: 8px; outline: none;
+    -webkit-appearance: none; appearance: none;
+    background: #F3F4F6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%238A8F98' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 3.5 3.5'/%3E%3C/svg%3E") no-repeat 12px center; }
+input.appr-search::placeholder { color: var(--text-muted); }
+input.appr-search::-webkit-search-cancel-button { -webkit-appearance: none; }
+input.appr-search:focus { background-color: #fff; border-color: var(--primary); box-shadow: none; }
+input.appr-search[hidden] { display: none; }
+@media (max-width: 760px) { input.appr-search { height: 44px; font-size: 16px; } }   /* iOS 는 16px 미만 입력에 포커스하면 화면을 확대한다 */
 .appr-empty { text-align: center; color: var(--text-sub); padding: 30px; }
 #draftListContainer .appr-empty, #meetDraftListContainer .appr-empty { padding: 20px; }
 .appr-btn { padding: 13px 28px; border-radius: var(--ds-radius-card); cursor: pointer; font-weight: 700; font-size: 14px; border: none; }
@@ -5699,3 +5718,282 @@ input.lp-user-input {
 .mr-thumbs-none { font-size: 12px; color: var(--ds-text-muted); align-self: center; }
 .mr-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: var(--ds-radius-input); border: 1px solid var(--ds-border); cursor: pointer; }
 .mr-more { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: var(--ds-radius-input); background: var(--ds-chip); color: var(--ds-chip-text); font-size: 12px; font-weight: 600; }
+
+/* ══ 결재함 표 칸 — 기본(소장·휴대폰)에서는 숨는다. 관리단 데스크톱만 아래 블록이 편다 ══ */
+.appr-c, .appr-thead, .appr-list-head { display: none; }
+.appr-chain b { margin-left: 4px; font-size: 13px; font-weight: 600; color: var(--text-main); }
+
+/* ══ 관리단 B안 (12-06 · docs/design/officer-1206/관리단_시안.html) ══
+   본사 웹 B안과 같은 말: 남보라 틀(위 막대·레일) · 밝은 작업면 · 보라 강조 하나 · 상태는 글자.
+   #mainDashboard[data-officer] = 회장·부회장(auth.js). 데스크톱만 — 휴대폰은 기존 관리단 모바일 그대로.
+   ponytail: 현장 앱 마크업 위에 겹쳐 입힌다(본사 hq.css 와 같은 방식). 관리단 화면을 더 늘리면 전용 파일로 뺄 것. */
+@media (min-width: 761px) {
+    #mainDashboard[data-officer] { --primary: #5B47E0; --primary-bg: #EFEDFD; --primary-text: #3D2DB8; --primary-light: #EFEDFD; --ofc-frame: #17133A; --ofc-menu: #F7F7FB; --ofc-line: #EAECEF; }
+
+    /* 레일 */
+    #mainDashboard[data-officer] .sidebar { width: 84px; min-width: 84px; background: var(--ofc-frame); border-right: 0; padding: 0 0 12px; }
+    #mainDashboard[data-officer] :is(.sb6-site, .sb6-div, .sb6-fs, .sb6-pw, .sb6-user-av, .sb6-user-role, .sb6-badge) { display: none !important; }
+    #mainDashboard[data-officer] .sb6-brand { height: 52px; padding: 0; justify-content: center; }
+    #mainDashboard[data-officer] .sb6-brandname { font-size: 0; width: 24px; height: 24px; border-radius: 6px; background: var(--primary); }
+    #mainDashboard[data-officer] .sb6-nav { padding: 8px 8px 0; display: flex; flex-direction: column; gap: 4px; }
+    #mainDashboard[data-officer] .sb6-item { flex-direction: column; gap: 4px; padding: 8px 4px; font-size: 12px; font-weight: 500; line-height: 1.4; color: #C9C6E8; text-align: center; border-radius: 8px; }
+    #mainDashboard[data-officer] .sb6-item::before { content: ""; width: 20px; height: 20px; border: 1.5px solid currentColor; border-radius: 6px; box-sizing: border-box; }
+    #mainDashboard[data-officer] .sb6-item:hover { background: rgb(255 255 255 / 8%); }
+    #mainDashboard[data-officer] .sb6-item.active { background: rgb(255 255 255 / 14%); color: #fff; font-weight: 600; }
+    #mainDashboard[data-officer] .sb6-bottom { border-top: 0; padding: 0 8px; }
+    #mainDashboard[data-officer] .sb6-user { justify-content: center; }
+    #mainDashboard[data-officer] .sb6-logout { min-height: 44px; font-size: 12px; color: #C9C6E8; background: none; border: 0; }
+
+    /* 위 막대 */
+    #mainDashboard[data-officer] .main-content { background: #fff; }
+    #mainDashboard[data-officer] .app-topbar { background: var(--ofc-frame); border-bottom: 0; color: #fff; }
+    #mainDashboard[data-officer] .app-topbar :is(.topbar-label, .topbar-date, .topbar-icon-btn) { color: #fff; }
+
+    /* 결재함: 왼쪽 묶음 메뉴 열 + 오른쪽 표. 카드 틀을 걷고(display:contents) 한 격자로 다시 놓는다 */
+    #mainDashboard[data-officer] #tab6.tab-pane { max-width: none; padding: 0; }
+    #mainDashboard[data-officer] #tab6 .hub-tabs { display: none; }
+    #mainDashboard[data-officer] #tab6 .appr-two-pane { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 32px; row-gap: 0; min-height: calc(100vh - 52px); align-items: start;
+        background: linear-gradient(90deg, var(--ofc-menu) 232px, var(--ofc-line) 232px, var(--ofc-line) 233px, transparent 233px); }
+    #mainDashboard[data-officer] #tab6 :is(.appr-left, #apprListCard) { display: contents; }
+    #mainDashboard[data-officer] #tab6 .appr-placeholder { display: none; }
+    /* 메뉴 열 */
+    #mainDashboard[data-officer] #tab6 #apprListCard > .dash-card-title { grid-column: 1; grid-row: 1; margin: 0; padding: 24px 16px 16px 20px; font-size: 18px; font-weight: 700; line-height: 1.4; }
+    #mainDashboard[data-officer] #tab6 #apprListCard > .dash-card-title .dash-card-dot { display: none; }
+    #mainDashboard[data-officer] #tab6 #apprListCard > .dash-card-title { font-size: 0; }
+    #mainDashboard[data-officer] #tab6 #apprListCard > .dash-card-title::after { content: "결재함"; font-size: 18px; }
+    #mainDashboard[data-officer] #tab6 .record-complaint-tabs, #mainDashboard[data-officer] #tab6 .appr-type-filter { grid-column: 1; display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 12px 16px !important; background: none; border: 0; border-radius: 0; }
+    #mainDashboard[data-officer] #tab6 .record-complaint-tabs { grid-row: 2; }
+    #mainDashboard[data-officer] #tab6 .appr-type-filter { grid-row: 3; }
+    #mainDashboard[data-officer] #tab6 .record-complaint-tabs::before { content: "결재"; }
+    #mainDashboard[data-officer] #tab6 .appr-type-filter::before { content: "종류"; }
+    #mainDashboard[data-officer] #tab6 :is(.record-complaint-tabs, .appr-type-filter)::before { padding: 0 8px 4px; font-size: 12px; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tab6 :is(.record-complaint-tab, .appr-type-chip) { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 36px; padding: 0 8px; border: 0; border-radius: 6px; background: none; box-shadow: none; font-size: 14px; font-weight: 400; color: var(--text-main); text-align: left; }
+    #mainDashboard[data-officer] #tab6 :is(.record-complaint-tab, .appr-type-chip):hover { background: #EFEEF7; }
+    #mainDashboard[data-officer] #tab6 :is(.record-complaint-tab, .appr-type-chip).active { background: var(--primary-bg); color: var(--primary-text); font-weight: 600; }
+    #mainDashboard[data-officer] #tab6 .record-tab-count { font-size: 12px; opacity: 1; padding: 0 6px; border-radius: 4px; background: #fff; }
+    /* 오른쪽 작업면 */
+    #mainDashboard[data-officer] #tab6 .appr-list-head { display: block; grid-column: 2; grid-row: 1; margin: 0; padding: 24px 32px 16px 0; font-size: 20px; font-weight: 700; line-height: 1.4; }
+    #mainDashboard[data-officer] #tab6 .appr-list-head small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tab6 input.appr-search { grid-column: 2; grid-row: 2; width: 320px; margin: 0 0 16px; height: 32px; font-size: 14px; }
+    #mainDashboard[data-officer] #tab6 :is(#approvalPendingContainer, #approvalFinalizedContainer, #approvalRejectedContainer) { grid-column: 2; grid-row: 3 / span 2; margin-right: 32px; border-top: 1px solid #B5B6B9; }
+    #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) { display: grid; grid-template-columns: 96px minmax(0, 1fr) 128px 104px 280px; align-items: center; gap: 0 16px; padding: 0 16px; border-bottom: 1px solid var(--ofc-line); border-radius: 0; }
+    #mainDashboard[data-officer] #tab6 .appr-row { min-height: 52px; }
+    #mainDashboard[data-officer] #tab6 .appr-row:hover { background: #F7F6FE; }
+    #mainDashboard[data-officer] #tab6 .appr-thead { height: 40px; background: var(--ofc-menu); font-size: 13px; font-weight: 600; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tab6 .appr-c { display: block; font-size: 14px; color: var(--text-main); }
+    #mainDashboard[data-officer] #tab6 .appr-c-kind { font-size: 13px; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tab6 .appr-c-amt { text-align: right; font-variant-numeric: tabular-nums; }
+    #mainDashboard[data-officer] #tab6 .appr-thead span:nth-child(3) { text-align: right; }
+    #mainDashboard[data-officer] #tab6 .appr-ttl { font-size: 14px; font-weight: 600; }
+    #mainDashboard[data-officer] #tab6 .appr-meta { display: none; }
+    #mainDashboard[data-officer] #tab6 .appr-side { justify-content: space-between; }
+    #mainDashboard[data-officer] #tab6 .appr-stat { font-size: 13px; font-weight: 400; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tab6 .appr-stat.mine { font-weight: 700; color: var(--text-main); }
+    #mainDashboard[data-officer] #tab6 .appr-empty { padding: 32px 16px; font-size: 14px; color: var(--text-sub); }
+    /* 문서를 열면 표 자리를 문서가 쓴다(시안 ③) — '닫기'로 표에 돌아온다 */
+    #mainDashboard[data-officer] #tab6 .appr-right { grid-column: 2; grid-row: 1 / span 4; margin: 24px 32px 32px 0; }
+    #mainDashboard[data-officer] #tab6 .appr-right:not(:has(#approvalViewArea[style*="display: block"])) { display: none; }
+    #mainDashboard[data-officer] #tab6 .appr-two-pane:has(#approvalViewArea[style*="display: block"]) :is(.appr-list-head, input.appr-search, #approvalPendingContainer, #approvalFinalizedContainer, #approvalRejectedContainer) { display: none !important; }
+    #mainDashboard[data-officer] #tab6 #approvalViewArea { border: 1px solid var(--ofc-line); border-radius: 8px; box-shadow: none; }
+}
+@media (min-width: 761px) {
+    /* 메뉴 열이 길어도 표가 아래로 밀리지 않게 — 오른쪽은 두 번째 줄부터 한 칸에 겹쳐 쌓는다(찾기 칸이 보일 때만 표를 그만큼 내린다) */
+    #mainDashboard[data-officer] #tab6 input.appr-search { grid-row: 2 / span 3; align-self: start; }
+    #mainDashboard[data-officer] #tab6 :is(#approvalPendingContainer, #approvalFinalizedContainer, #approvalRejectedContainer) { grid-row: 2 / span 3; }
+    #mainDashboard[data-officer] #tab6 .appr-two-pane:has(#approvalSearch:not([hidden])) :is(#approvalFinalizedContainer, #approvalRejectedContainer) { margin-top: 48px; }
+    #mainDashboard[data-officer] #tab6 :is(.record-complaint-tabs, .appr-type-filter)::before { text-align: left; }
+}
+@media (min-width: 761px) {
+    #mainDashboard[data-officer] #tab6 :is(.record-complaint-tabs, .appr-type-filter) { align-items: stretch; }
+    #mainDashboard[data-officer] #tab6 .appr-btn.pri { background: var(--primary); border-color: var(--primary); color: #fff; }
+}
+@media (min-width: 761px) {
+    /* 어두운 위 막대 위의 주 넘기기 — 흰 알약에 흰 글자가 되던 것(12-06 실측) */
+    #mainDashboard[data-officer] .app-topbar :is(.topbar-icon-btn, .topbar-date) { background: rgb(255 255 255 / 10%); border-color: transparent; color: #fff; }
+    /* 회의록은 레일에 따로 있다 — 결재함↔회의록 탭줄은 데스크톱 관리단에선 겹친다 */
+    #mainDashboard[data-officer] #tab7 .hub-tabs { display: none; }
+}
+
+/* ── 12-06 시안 맞춤(2차): 시안 관리단_시안.html 의 말·칸을 그대로 ── */
+.lbl-ofc, .appr-hint { display: none; }
+@media (max-width: 760px) { .topbar-ofc-brand, .topbar-ofc-user, #tab6 .appr-type-chip[data-tab="tab7"] { display: none !important; } }
+@media (min-width: 761px) {
+    #mainDashboard[data-officer] #tab6 .lbl-ofc { display: inline; }
+    #mainDashboard[data-officer] #tab6 .lbl-mgr { display: none; }
+    /* 위 막대가 레일 위까지 가로지른다(시안) — 막대를 고정하고 레일·본문을 그만큼 내린다 */
+    #mainDashboard[data-officer] .app-topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 40; padding: 0 16px; gap: 12px; }
+    #mainDashboard[data-officer] .sidebar { padding-top: 52px; }
+    #mainDashboard[data-officer] .main-content { padding-top: 52px; box-sizing: border-box; }
+    #mainDashboard[data-officer] .sb6-brand { display: none; }
+    #mainDashboard[data-officer] .topbar-label { display: none; }
+    #mainDashboard[data-officer] .topbar-ofc-brand { flex: 1; display: flex; align-items: center; gap: 12px; color: #fff; font-size: 14px; }
+    #mainDashboard[data-officer] .topbar-ofc-brand i { width: 24px; height: 24px; border-radius: 6px; flex: none;
+        background: var(--primary) radial-gradient(circle, #fff 0 0) no-repeat; 
+        background-image: linear-gradient(#fff,#fff), linear-gradient(#fff,#fff), linear-gradient(#fff,#fff), linear-gradient(#fff,#fff);
+        background-size: 7px 7px; background-position: 5px 5px, 12px 5px, 5px 12px, 12px 12px; }
+    #mainDashboard[data-officer] .topbar-ofc-brand b { font-size: 16px; font-weight: 700; }
+    #mainDashboard[data-officer] .topbar-ofc-brand span { padding-left: 12px; border-left: 1px solid rgb(255 255 255 / 25%); font-size: 13px; color: #D9D6F2; }
+    #mainDashboard[data-officer] .topbar-ofc-user { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #fff; }
+    #mainDashboard[data-officer] .topbar-ofc-user .av { width: 28px; height: 28px; border-radius: 50%; background: rgb(255 255 255 / 16%); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+    /* 레일 아래 '로그아웃'(시안 말) — 휴대폰은 그대로 '나가기' */
+    #mainDashboard[data-officer] .sb6-logout { font-size: 0; }
+    #mainDashboard[data-officer] .sb6-logout::after { content: "로그아웃"; font-size: 12px; }
+    /* 메뉴 열: 종류에 '전체' 없음(시안) — 고른 종류를 다시 누르면 전체로(approvals.js) · 완료·반려에는 건수 없음 */
+    #mainDashboard[data-officer] #tab6 .appr-type-chip[data-type="all"] { display: none; }
+    #mainDashboard[data-officer] #tab6 :is(#approvalTabCountFinalized, #approvalTabCountRejected) { display: none; }
+    #mainDashboard[data-officer] #tab6 #approvalTabCountPending { color: var(--primary-text); font-weight: 600; background: #fff; }
+    #mainDashboard[data-officer] #tab6 #apprListCard > .dash-card-title { padding-left: 20px; }
+    /* 표: 구분 · 제목 · 금액 · 올린 날 · 결재선 · 상태 (시안 칸 폭 96 · * · 140 · 120 · 220 · 120) */
+    #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 96px minmax(0, 1fr) 140px 120px 220px 120px; gap: 0 16px; }
+    #mainDashboard[data-officer] #tab6 .appr-side { display: contents; }
+    #mainDashboard[data-officer] #tab6 .appr-stat { display: none; }
+    #mainDashboard[data-officer] #tab6 .appr-c-amt { padding-right: 16px; }
+    #mainDashboard[data-officer] #tab6 .appr-thead span:nth-child(3) { padding-right: 16px; }
+    #mainDashboard[data-officer] #tab6 .appr-c-st { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-sub); white-space: nowrap; }
+    #mainDashboard[data-officer] #tab6 .appr-c-st::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #B5B6B9; box-sizing: border-box; flex: none; }
+    #mainDashboard[data-officer] #tab6 :is(#approvalFinalizedContainer, #approvalRejectedContainer) .appr-c-st::before { display: none; }
+    #mainDashboard[data-officer] #tab6 .appr-c-st:is(.late, .doing) { font-weight: 600; color: var(--text-main); }
+    #mainDashboard[data-officer] #tab6 .appr-c-st.late::before { background: var(--primary); border-color: var(--primary); }
+    #mainDashboard[data-officer] #tab6 .appr-c-st.doing::before { border-color: var(--primary); background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); }
+    #mainDashboard[data-officer] #tab6 .appr-row:has(.appr-c-st.late) { background: #F7F6FE; }
+    #mainDashboard[data-officer] #tab6 .appr-hint { display: block; margin: 16px 0 0; font-size: 12px; color: var(--text-sub); }
+}
+@media (min-width: 761px) {
+    /* 글자 '크게'(기본 · zoom) 에서도 제목이 한 줄에 들도록 — 칸 사이 간격을 칸 안 여백으로(시안 표와 같은 방식) */
+    #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 88px minmax(0, 1fr) 128px 104px 196px 128px; gap: 0; padding: 0; }
+    #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) > *, #mainDashboard[data-officer] #tab6 .appr-row .appr-side > * { padding: 0 12px; box-sizing: border-box; }
+    #mainDashboard[data-officer] #tab6 :is(.appr-c-amt, .appr-thead span:nth-child(3)) { padding-right: 24px; }
+    #mainDashboard[data-officer] .topbar-ofc-brand i { background-size: 6px 6px; background-position: 5px 5px, 13px 5px, 5px 13px, 13px 13px; }
+}
+
+/* ══ 관리단 B안 — ① 이번 주 (시안 수치 그대로: 요약 한 줄 · 구역 제목 16/600 · 표 머리 40 · 줄 52 · 오른쪽 열 360) ══ */
+.ow-ttl, .ow-thead, .ow-hint { display: none; }
+@media (min-width: 761px) {
+    #mainDashboard[data-officer] .topbar-week { display: none !important; }   /* 제목 줄이 주 넘기기를 맡는다 */
+    #mainDashboard[data-officer] #tabWeek.tab-pane { max-width: none; padding: 24px 32px; }
+    #mainDashboard[data-officer] #tabWeek .ow { max-width: none; gap: 16px; }
+    #mainDashboard[data-officer] #tabWeek .ow-ttl { display: flex; align-items: center; gap: 12px; }
+    #mainDashboard[data-officer] #tabWeek .ow-ttl h1 { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.4; }
+    #mainDashboard[data-officer] #tabWeek .ow-ttl-m { font-size: 13px; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tabWeek .ow-ttl-r { margin-left: auto; display: flex; gap: 8px; }
+    #mainDashboard[data-officer] #tabWeek .ow-btn { height: 32px; padding: 0 12px; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; font: inherit; font-size: 13px; font-weight: 600; color: var(--text-main); cursor: pointer; }
+    /* 요약 한 줄 */
+    #mainDashboard[data-officer] #tabWeek .ow-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border: 1px solid var(--ofc-line); border-radius: 8px; }
+    #mainDashboard[data-officer] #tabWeek .ow-kpi { gap: 4px; padding: 12px 16px; border: 0; border-right: 1px solid var(--ofc-line); border-radius: 0; background: none; }
+    #mainDashboard[data-officer] #tabWeek .ow-kpi:last-child { border-right: 0; }
+    #mainDashboard[data-officer] #tabWeek button.ow-kpi:hover { background: #F7F6FE; }
+    #mainDashboard[data-officer] #tabWeek .ow-kpi-l { font-size: 13px; font-weight: 400; }
+    #mainDashboard[data-officer] #tabWeek .ow-kpi-v { font-size: 20px; font-weight: 700; line-height: 1.4; letter-spacing: 0; }
+    #mainDashboard[data-officer] #tabWeek button.ow-kpi .ow-kpi-v { color: var(--primary); }
+    #mainDashboard[data-officer] #tabWeek .ow-kpi-f { font-size: 12px; }
+    /* 두 열: 왼쪽 표 · 오른쪽 360 */
+    #mainDashboard[data-officer] #tabWeek .ow-grid { grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; }
+    #mainDashboard[data-officer] #tabWeek .ow-col { gap: 24px; }
+    /* 카드 틀을 걷고 '구역 제목 + 굵은 윗줄 표' */
+    #mainDashboard[data-officer] #tabWeek .ow-card { padding: 0; border: 0; border-radius: 0; background: none; }
+    #mainDashboard[data-officer] #tabWeek .ow-card-h { min-height: 0; margin-bottom: 8px; }
+    #mainDashboard[data-officer] #tabWeek .ow-card-h h3 { font-size: 16px; font-weight: 600; line-height: 1.4; }
+    #mainDashboard[data-officer] #tabWeek .ow-count { padding: 0; background: none; font-size: 14px; font-weight: 600; color: var(--primary); }
+    #mainDashboard[data-officer] #tabWeek .ow-more { min-height: 0; font-size: 13px; }
+    #mainDashboard[data-officer] #tabWeek .ow-card-r { font-size: 13px; font-weight: 400; }
+    #mainDashboard[data-officer] #tabWeek :is(.ow-list, .ow-week) { border-top: 1px solid #B5B6B9; }
+    #mainDashboard[data-officer] #tabWeek .ow-none { padding: 16px; border-top: 1px solid #B5B6B9; border-bottom: 1px solid var(--ofc-line); }
+    /* 표 줄: 구분 96 · 내용 · 날짜 120 · 상태/기다린 날 120 (시안) */
+    #mainDashboard[data-officer] #tabWeek :is(.ow-item, .ow-thead) { display: grid; grid-template-columns: 96px minmax(0, 1fr) 240px; align-items: center; gap: 0; min-height: 52px; padding: 0; border-top: 0; border-bottom: 1px solid var(--ofc-line); }
+    #mainDashboard[data-officer] #tabWeek .ow-li { border-top: 0; }
+    #mainDashboard[data-officer] #tabWeek .ow-li > details > summary.ow-item { grid-template-columns: 96px minmax(0, 1fr) 240px 0; }
+    #mainDashboard[data-officer] #tabWeek .ow-chev { display: none; }
+    #mainDashboard[data-officer] #tabWeek .ow-thead { min-height: 40px; background: var(--ofc-menu); font-size: 13px; font-weight: 600; color: var(--text-sub); grid-template-columns: 96px minmax(0, 1fr) 120px 120px; }
+    #mainDashboard[data-officer] #tabWeek :is(.ow-item, .ow-thead) > *, #mainDashboard[data-officer] #tabWeek .ow-item-r > * { padding: 0 16px; box-sizing: border-box; }
+    #mainDashboard[data-officer] #tabWeek .ow-item > :first-child:empty { padding: 0; }
+    #mainDashboard[data-officer] #tabWeek .ow-tag.kind { height: auto; padding: 0 16px; border-radius: 0; background: none; font-size: 13px; font-weight: 400; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tabWeek .ow-item-t { font-size: 14px; font-weight: 600; white-space: normal; }
+    #mainDashboard[data-officer] #tabWeek .ow-item-s { font-size: 12px; }
+    #mainDashboard[data-officer] #tabWeek .ow-item-r { display: grid; grid-template-columns: 120px 120px; gap: 0; padding: 0; }
+    #mainDashboard[data-officer] #tabWeek .ow-date { font-size: 14px; color: var(--text-main); }
+    /* 상태 말: 점 + 글자(시안 .st). 기다린 날·완료·경고를 같은 꼴로 */
+    #mainDashboard[data-officer] #tabWeek .ow-item-r .ow-tag { display: inline-flex; align-items: center; gap: 8px; height: auto; border-radius: 0; background: none; font-size: 13px; font-weight: 500; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tabWeek .ow-item-r .ow-tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #B5B6B9; box-sizing: border-box; flex: none; }
+    #mainDashboard[data-officer] #tabWeek .ow-item-r .ow-tag.warn { color: var(--text-main); font-weight: 700; }
+    #mainDashboard[data-officer] #tabWeek .ow-item-r .ow-tag.warn::before { background: var(--primary); border-color: var(--primary); }
+    #mainDashboard[data-officer] #tabWeek .ow-li > details[open] > summary { background: #F7F6FE; }
+    #mainDashboard[data-officer] #tabWeek .ow-detail { padding: 12px 16px 16px 112px; border-bottom: 1px solid var(--ofc-line); }
+    #mainDashboard[data-officer] #tabWeek .ow-hint { display: block; margin: -8px 0 0; font-size: 12px; color: var(--text-sub); }
+    /* 업무일지 띠 — 칸 상자 대신 점 하나(작성 = 꽉 찬 점 · 미작성 = 고리 + 굵은 글자 · 오늘 = 옅은 보라 바탕) */
+    #mainDashboard[data-officer] #tabWeek .ow-week { gap: 0; margin-top: 0; }
+    #mainDashboard[data-officer] #tabWeek .ow-day { gap: 4px; padding: 8px 0 12px; border-radius: 0; border-bottom: 1px solid var(--ofc-line); background: none !important; box-shadow: none !important; }
+    #mainDashboard[data-officer] #tabWeek .ow-day b { font-size: 14px; font-weight: 600; }
+    #mainDashboard[data-officer] #tabWeek .ow-day i { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; font-weight: 400; color: var(--text-sub) !important; }
+    #mainDashboard[data-officer] #tabWeek .ow-day i::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #B5B6B9; box-sizing: border-box; }
+    #mainDashboard[data-officer] #tabWeek .ow-day.done i::before { background: var(--primary); border-color: var(--primary); }
+    #mainDashboard[data-officer] #tabWeek .ow-day.miss i::before { border-color: var(--primary); }
+    #mainDashboard[data-officer] #tabWeek .ow-day.miss i { color: var(--text-main) !important; font-weight: 700; }
+    #mainDashboard[data-officer] #tabWeek .ow-day.today { background: #F7F6FE !important; }
+    /* 일정 — '12.9 · 제목 · D-3' 한 줄 52 */
+    #mainDashboard[data-officer] #tabWeek .ow-col:last-child .ow-item { grid-template-columns: 72px minmax(0, 1fr) auto; }
+    #mainDashboard[data-officer] #tabWeek .ow-dblk { width: auto; height: auto; align-items: flex-start; background: none; padding: 0 0 0 12px; }
+    #mainDashboard[data-officer] #tabWeek .ow-dblk b { font-weight: 600; }
+    #mainDashboard[data-officer] #tabWeek .ow-col:last-child .ow-item-r { display: flex; padding-right: 12px; }
+    #mainDashboard[data-officer] #tabWeek .ow-col:last-child .ow-item-r .ow-tag { font-weight: 600; color: var(--primary); }
+    #mainDashboard[data-officer] #tabWeek .ow-col:last-child .ow-item-r .ow-tag::before { display: none; }
+}
+@media (min-width: 761px) {
+    /* 휴대폰 쌓기 순서(order)는 데스크톱 두 열에선 풀어 시안 순서(글 순서)대로 */
+    #mainDashboard[data-officer] #tabWeek .ow-col > * { order: 0 !important; }
+}
+
+/* ══ 관리단 B안 — ③ 문서 열람: 위 '‹ 목록 · 인쇄' · 왼쪽 문서 · 오른쪽 320 결재선 상자 + 단추(시안) ══ */
+@media (max-width: 760px) { .appr-ofc-line, .appr-ofc-print { display: none !important; } }
+@media (min-width: 761px) {
+    #mainDashboard[data-officer] #tab6 #approvalViewArea[style*="display: block"] { display: grid !important; grid-template-columns: minmax(0, 1fr) 320px; column-gap: 24px; align-items: start;
+        grid-template-areas: "head head" "rev ." "doc line" "doc act" "doc ."; grid-template-rows: auto auto auto auto 1fr;
+        padding: 0; border: 0; background: none; }
+    #mainDashboard[data-officer] #tab6 #approvalViewArea > .pane-head { grid-area: head; display: flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 0; border: 0; }
+    #mainDashboard[data-officer] #tab6 #approvalViewArea > .pane-head .dash-card-title { display: none; }
+    #mainDashboard[data-officer] #tab6 #approvalViewArea .pane-close { order: -1; min-height: 32px; height: 32px; padding: 0; border: 0; background: none; font-size: 0; }
+    #mainDashboard[data-officer] #tab6 #approvalViewArea .pane-close::before { content: "‹ 목록"; font-size: 13px; font-weight: 600; color: var(--primary); }
+    #mainDashboard[data-officer] #tab6 .appr-ofc-print { margin-left: auto; min-height: 32px; height: 32px; padding: 0 12px; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; font-size: 13px; font-weight: 600; color: var(--text-main); }
+    #mainDashboard[data-officer] #tab6 #approvalRevNote { grid-area: rev; }
+    #mainDashboard[data-officer] #tab6 #approvalDocScaler { grid-area: doc; }
+    #mainDashboard[data-officer] #tab6 #approvalDocContent { border-color: var(--ofc-line) !important; border-radius: 8px; }
+    #mainDashboard[data-officer] #tab6 .appr-ofc-line { grid-area: line; padding: 16px; border: 1px solid var(--ofc-line); border-radius: 8px 8px 0 0; border-bottom: 0; }
+    #mainDashboard[data-officer] #tab6 .appr-ofc-line h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tab6 .appr-ofc-line ul { margin: 0; padding: 0; list-style: none; }
+    #mainDashboard[data-officer] #tab6 .appr-ofc-line li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--ofc-line); }
+    #mainDashboard[data-officer] #tab6 .appr-ofc-line li:last-child { border-bottom: 0; }
+    #mainDashboard[data-officer] #tab6 .appr-ofc-line i { width: 16px; height: 16px; border-radius: 50%; flex: none; border: 1.5px solid #B5B6B9; position: relative; box-sizing: border-box; }
+    #mainDashboard[data-officer] #tab6 .appr-ofc-line i.ok { background: #1F8F4E; border-color: #1F8F4E; }
+    #mainDashboard[data-officer] #tab6 .appr-ofc-line i.ok::after { content: ""; position: absolute; left: 4.5px; top: 2px; width: 4px; height: 7px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    #mainDashboard[data-officer] #tab6 .appr-ofc-line i.now { border: 2px solid var(--primary); background: radial-gradient(circle, var(--primary) 3px, transparent 3.5px); }
+    #mainDashboard[data-officer] #tab6 .appr-ofc-line .who { display: flex; flex-direction: column; font-size: 14px; }
+    #mainDashboard[data-officer] #tab6 .appr-ofc-line .who b { font-weight: 600; }
+    #mainDashboard[data-officer] #tab6 .appr-ofc-line .who small { font-size: 12px; color: var(--text-sub); }
+    /* 단추: 결재선 상자 아래에 붙여 한 상자로 — 반려(보조) · 승인(주) 같은 폭 36 */
+    #mainDashboard[data-officer] #tab6 #approvalActionArea { grid-area: act; display: flex; flex-direction: row-reverse; gap: 8px; margin: 0; padding: 0 16px 16px; border: 1px solid var(--ofc-line); border-top: 0; border-radius: 0 0 8px 8px; }
+    #mainDashboard[data-officer] #tab6 #approvalActionArea .appr-btn { flex: 1; min-height: 36px; height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+    #mainDashboard[data-officer] #tab6 #approvalActionArea .appr-btn.quiet { border: 1px solid #D5D6D8; background: #fff; color: var(--text-main); }
+    #mainDashboard[data-officer] #tab6 #approvalActionArea .appr-wait { margin: 0; font-size: 13px; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tab6 .appr-right { margin-top: 16px; }
+}
+/* 노트북 폭 — 글자 '크게'(zoom 1.13) 기본에서 제목 칸이 한 글자씩 꺾였다(12-06 1024 실측). 덜 중요한 칸부터 덜어 낸다 */
+@media (min-width: 761px) and (max-width: 1439px) {
+    /* 결재함: '올린 날' 칸을 뺀다(문서를 열면 보인다) */
+    #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 88px minmax(160px, 1fr) 128px 196px 128px; }
+    #mainDashboard[data-officer] #tab6 :is(.appr-c-date, .appr-thead span:nth-child(4)) { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1279px) {
+    #mainDashboard[data-officer] #tab6 .appr-two-pane { grid-template-columns: 200px minmax(0, 1fr); background: linear-gradient(90deg, var(--ofc-menu) 200px, var(--ofc-line) 200px, var(--ofc-line) 201px, transparent 201px); }
+    /* 금액도 빼고 결재선은 원만 */
+    #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 80px minmax(160px, 1fr) 112px 128px; }
+    #mainDashboard[data-officer] #tab6 :is(.appr-c-amt, .appr-thead span:nth-child(3)) { display: none; }
+    #mainDashboard[data-officer] #tab6 .appr-chain b { display: none; }
+    /* 이번 주: 두 열 → 한 열 */
+    #mainDashboard[data-officer] #tabWeek .ow-grid { grid-template-columns: minmax(0, 1fr); }
+    /* 문서 열람: 결재선 상자 280 */
+    #mainDashboard[data-officer] #tab6 #approvalViewArea[style*="display: block"] { grid-template-columns: minmax(0, 1fr) 280px; }
+}
+@media (min-width: 761px) and (max-width: 1279px) {
+    /* 문서가 옆 상자 때문에 1/3 크기로 줄었다(1024 실측) — 이 폭에선 결재선·단추를 문서 위로 */
+    #mainDashboard[data-officer] #tab6 #approvalViewArea[style*="display: block"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "rev" "line" "act" "doc"; grid-template-rows: none; }
+    #mainDashboard[data-officer] #tab6 #approvalActionArea { margin-bottom: 16px; }
+}

@@ -273,6 +273,7 @@
                 <div class="sb6-item admin-only" data-tab="tabSafety" data-action="changeTab">점검·일정</div>
                 <div class="sb6-item officer-only" data-tab="tabWeek" data-action="changeTab" style="display:none">이번 주</div>
                 <div class="sb6-item" id="navApproval" data-tab="tab6" data-action="changeTab"><span id="navApprovalText">문서·결재</span><span class="sb6-badge" id="navApprovalBadge" style="display:none">0</span></div>
+                <div class="sb6-item officer-only" data-tab="tab7" data-action="changeTab" style="display:none">회의록</div>
             </div>
             <div class="sb6-div"></div>
             <!-- 변호사법 리스크: '법률 상담' 명칭 금지 — 정보제공형 '분쟁 도우미'로 (화면 내 면책 고지와 일관) -->
@@ -301,6 +302,8 @@
 
             <!-- 탑바 -->
             <div class="app-topbar" id="appTopbar">
+                <!-- 12-06 관리단 B안 위 막대 — '건물데일리 | 현장 관리단' (데스크톱 관리단만 보인다 · styles.css 끝) -->
+                <span class="topbar-ofc-brand officer-only" style="display:none"><i aria-hidden="true"></i><b>건물데일리</b><span id="topbarOfcSite"></span></span>
                 <span class="topbar-label" id="topbarLabel">오늘 적기</span>
                 <span class="topbar-date" id="topbarDate"></span>
                 <span class="topbar-week"><!-- 관리단 '이번 주'에서만 보인다(#tabWeek 스타일) · ‹ › = 주 넘기기(officerWeek.js weekShift) -->
@@ -312,6 +315,7 @@
                 <button type="button" class="topbar-icon-btn" id="topbarBellBtn" aria-label="알림" title="알림 (준비 중)" style="display:none;">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
                 </button>
+                <div class="topbar-ofc-user officer-only" style="display:none"><span class="av" id="topbarOfcAv"></span><span id="topbarOfcName"></span></div>
                 <div class="topbar-user-pill admin-only">
                     <div class="topbar-user-avatar" id="topbarUserAvatar">소장</div>
                     <span class="topbar-user-name" id="topbarUserName">관리소장</span>
@@ -1754,10 +1758,12 @@
                                 <div class="dash-card-dot" style="background:#3B82F6;"></div>
                                 문서 목록
                             </div>
+                            <h2 class="appr-list-head" id="apprListHead"></h2>
                             <div class="appr-type-filter">
                                 <button type="button" class="appr-type-chip active" data-action="setApprovalTypeFilter" data-type="all">전체</button>
-                                <button type="button" class="appr-type-chip" data-action="setApprovalTypeFilter" data-type="official">기안</button>
-                                <button type="button" class="appr-type-chip" data-action="setApprovalTypeFilter" data-type="expense">지출</button>
+                                <button type="button" class="appr-type-chip" data-action="setApprovalTypeFilter" data-type="official"><span class="lbl-mgr">기안</span><span class="lbl-ofc">공문</span></button>
+                                <button type="button" class="appr-type-chip" data-action="setApprovalTypeFilter" data-type="expense"><span class="lbl-mgr">지출</span><span class="lbl-ofc">지출품의</span></button>
+                                <button type="button" class="appr-type-chip officer-only" data-action="changeTab" data-tab="tab7" style="display:none">회의록</button>
                             </div>
                             <div class="record-complaint-tabs" style="padding:0 0 14px;">
                                 <button type="button" class="record-complaint-tab active" data-action="setApprovalTab" data-tab="pending">
@@ -1766,12 +1772,20 @@
                                 <button type="button" class="record-complaint-tab" data-action="setApprovalTab" data-tab="finalized">
                                     완료 <span class="record-tab-count" id="approvalTabCountFinalized">0</span>
                                 </button>
+                                <button type="button" class="record-complaint-tab" data-action="setApprovalTab" data-tab="rejected">
+                                    반려 <span class="record-tab-count" id="approvalTabCountRejected">0</span>
+                                </button>
                             </div>
+                            <!-- 12-06: 완료·반려는 쌓이기만 하는 묶음이라 찾기 칸을 둔다(제목·문서번호·종류·날짜) -->
+                            <input type="search" id="approvalSearch" class="appr-search" placeholder="제목·문서번호로 찾기" aria-label="완료·반려 문서 찾기" hidden>
                             <div id="approvalPendingContainer" style="display:flex; flex-direction:column; gap:0;">
                                 <p class="appr-empty">진행중인 문서가 없습니다.</p>
                             </div>
                             <div id="approvalFinalizedContainer" style="display:none; flex-direction:column; gap:0;">
                                 <p class="appr-empty">완료된 문서가 없습니다.</p>
+                            </div>
+                            <div id="approvalRejectedContainer" style="display:none; flex-direction:column; gap:0;">
+                                <p class="appr-empty">반려된 문서가 없습니다.</p>
                             </div>
                         </div>
                     </div>
@@ -1785,6 +1799,7 @@
                                     문서 열람
                                 </div>
                                 <button class="btn outline pane-close" data-action="hideElement" data-target="approvalViewArea">닫기</button>
+                                <button type="button" class="btn outline appr-ofc-print officer-only" data-action="printApproval" style="display:none">인쇄</button>
                             </div>
                             <!-- 2-30: '승인 후 수정됨 · 이전 판 보기' 안내 줄 — 문서 영역 밖에 둬야 인쇄에 안 찍힌다 -->
                             <div id="approvalRevNote"></div>
@@ -1804,6 +1819,8 @@
                             <div id="approvalDocScaler" style="overflow:hidden;">
                                 <div id="approvalDocContent" class="hwp-preview" style="margin-top:0; border:1px solid var(--border); padding:40px; box-sizing:border-box;"></div>
                             </div>
+                            <!-- 12-06 관리단 B안 ③: 오른쪽 결재선 상자(데스크톱 관리단만 보인다 · approvals.js renderOfcLine) -->
+                            <div class="appr-ofc-line officer-only" id="apprOfcLine" style="display:none"></div>
                             <div id="approvalActionArea" class="pane-actions"></div>
                         </div>
                     </div>

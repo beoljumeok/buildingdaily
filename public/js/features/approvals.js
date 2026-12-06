@@ -112,8 +112,9 @@ function loadApprovals() {
         const draftContainer = document.getElementById('draftListContainer');
 
         const pendingCards = [];
-        const myTurnCards = [];   // 내 결재를 기다리는 건 — 색 대신 맨 위 묶음으로 드러낸다
+        const myTurnCards = [];   // 내 결재를 기다리는 건 — 제목 없이 맨 위로 올린다(12-06 '내 차례' 묶음 제목 걷음)
         const finalizedCards = [];
+        const rejectedCards = [];   // 12-06: 완료와 갈랐다 — 반려는 소장이 고쳐 다시 올릴 것이라 따로 찾게
         const draftCards = [];
 
         snapshot.forEach(doc => {
@@ -137,40 +138,56 @@ function loadApprovals() {
                 }
             } else {
                 const { statusText, myTurn, done } = approvalStatus(data, state.currentUserRole);
+                const rejected = done && statusText === '반려';
+                // 찾기 칸이 보는 글 — 화면에서만 계산한다(저장하지 않는다)
+                const q = [data.title, data.rawData?.docNo, kindLabel, data.date, dateKo(data.date)].filter(Boolean).join(' ').toLowerCase();
 
                 const card = html`
-                    <div class="appr-row" role="button" tabindex="0" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}">
+                    <div class="appr-row" role="button" tabindex="0" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}" data-q="${q}">
+                        <span class="appr-c appr-c-kind">${isExpense ? '지출품의' : isNotice ? '공고' : '공문'}</span>
                         <div style="min-width:0;">
                             <div class="appr-ttl">${data.title}</div>
                             <div class="appr-meta">${kindLabel} · ${dateKo(data.date)}${data.editedAfterApproval ? ' · 승인 후 수정됨' : ''}</div>
                         </div>
-                        <span class="appr-stat${myTurn ? ' mine' : ''}">${statusText}</span>
+                        <span class="appr-c appr-c-amt">${Number(data.rawData?.expAmount) ? Number(data.rawData.expAmount).toLocaleString('ko-KR') + '원' : '—'}</span>
+                        <span class="appr-c appr-c-date">${dateKo(data.date)}</span>
+                        <span class="appr-side">${html.raw(chainHtml(data))}<span class="appr-stat${myTurn ? ' mine' : ''}">${statusText}</span></span>
+                        ${html.raw(ofcStatusHtml(data, myTurn, done, statusText))}
                     </div>`;
 
-                if (done)                 finalizedCards.push(card);
-                else if (myTurn)          myTurnCards.push(card);
+                if (rejected)             rejectedCards.push(card);
+                else if (done)            finalizedCards.push(card);
+                else if (myTurn)          { card.date = data.date || ''; myTurnCards.push(card); }
                 else                      pendingCards.push(card);
             }
         });
 
         const pendingEl   = document.getElementById('approvalPendingContainer');
         const finalizedEl = document.getElementById('approvalFinalizedContainer');
-        // '내가 결재할 차례'를 맨 위 묶음으로 — 색을 걷은 자리를 순서가 대신한다.
-        // 소장 화면에는 내 차례가 없으므로 묶음 제목도 안 뜬다(빈 제목은 소음이다).
-        const pendingAll = myTurnCards.length
-            ? html`<div class="appr-sect">내가 결재할 차례 ${myTurnCards.length}건</div>${myTurnCards}${pendingCards.length ? html`<div class="appr-sect">기다리는 중</div>${pendingCards}` : ''}`
-            : html`${pendingCards}`;
+        const rejectedEl  = document.getElementById('approvalRejectedContainer');
+        // 내가 결재할 문서를 맨 위로 — 색 대신 순서. 묶음 제목은 걷었다(12-06 사용자: '내 차례' 별로).
+        //   상태 글자 '결재 요청'(굵게)이 그 자리를 말한다.
+        // 결재할 문서는 기다린 날 긴 순(시안 — 오래 묵은 것이 맨 위)
+        myTurnCards.sort((a, b) => String(a.date).localeCompare(String(b.date)));
         if (pendingEl) pendingEl.innerHTML = (myTurnCards.length + pendingCards.length)
-            ? pendingAll
+            ? html`${THEAD}${myTurnCards}${pendingCards}<p class="appr-hint">결재할 문서가 위로(기다린 날 긴 순) · 제목을 누르면 문서</p>`
             : html`<p class="appr-empty">진행중인 문서가 없습니다.</p>`;
         if (finalizedEl) finalizedEl.innerHTML = finalizedCards.length
-            ? html`${finalizedCards}`
+            ? html`${THEAD}${finalizedCards}`
             : html`<p class="appr-empty">완료된 문서가 없습니다.</p>`;
+        if (rejectedEl) rejectedEl.innerHTML = rejectedCards.length
+            ? html`${THEAD}${rejectedCards}`
+            : html`<p class="appr-empty">반려된 문서가 없습니다.</p>`;
+        applyApprovalSearch();   // 목록이 다시 그려져도 찾던 말은 유지
+        state.approvalCounts = { pending: myTurnCards.length + pendingCards.length, mine: myTurnCards.length, finalized: finalizedCards.length, rejected: rejectedCards.length };
+        renderApprovalHead();
 
         const pendingCount   = document.getElementById('approvalTabCountPending');
         const finalizedCount = document.getElementById('approvalTabCountFinalized');
+        const rejectedCount  = document.getElementById('approvalTabCountRejected');
         if (pendingCount)   pendingCount.textContent   = myTurnCards.length + pendingCards.length;
         if (finalizedCount) finalizedCount.textContent = finalizedCards.length;
+        if (rejectedCount)  rejectedCount.textContent  = rejectedCards.length;
 
         // 9d: 진행중 건수를 사이드바 '문서·결재' 배지 + 문서 탭바 배지에 반영 ('사람이 기다리는 일'만 색)
         const n = myTurnCards.length + pendingCards.length;
@@ -199,7 +216,7 @@ function closeApprovalIfHidden() {
     const id = view?.dataset.openId;
     if (!view || view.style.display === 'none' || !id) return;
     const row = [...document.querySelectorAll('.appr-row[data-action="viewApproval"]')].find((r) => r.dataset.id === id);
-    const box = row?.closest('#approvalPendingContainer, #approvalFinalizedContainer');
+    const box = row?.closest('#approvalPendingContainer, #approvalFinalizedContainer, #approvalRejectedContainer');
     const list = document.getElementById('apprListCard');
     const filteredOut = !!row && !!list?.contains(row)
         && ((list.classList.contains('filter-official') && row.dataset.kind === 'expense')
@@ -232,13 +249,85 @@ function autoCreateMaintFromApprovals() {
     }).catch(e => console.error('보수 이력 자동 생성 실패:', e));   // 결재함 렌더를 막지 않는다
 }
 
-// 전자결재함 진행중/완료 탭 전환
+// 결재선 원(12-06 시안): 소장(올림) → 부회장 → 회장. 초록 체크 = 승인 · 고리 = 기다림 · 빈 회색 = 반려로 멈춤.
+//   글자 없이 원만 두면 색맹·스크린리더가 못 읽으므로 aria-label 에 같은 말을 적는다.
+//   ponytail: 결재선이 부회장·회장 두 칸으로 고정이다(데이터가 vpStatus/presStatus 뿐). 결재자가 늘면 결재선 배열 필드가 먼저 필요하다.
+//   들어가는 값은 전부 고정 글자라 사용자 입력이 섞이지 않는다(html.raw 로 넣는다).
+function chainHtml(data) {
+    const stop = data.vpStatus === '반려' || data.presStatus === '반려';
+    const cls = (s) => s === '승인' ? 'ok' : stop ? '' : 'now';
+    const steps = [['소장', 'ok'], ['부회장', cls(data.vpStatus)], ['회장', cls(data.presStatus)]];
+    const n = steps.filter(([, c]) => c === 'ok').length;
+    const label = steps.map(([who, c]) => `${who} ${c === 'ok' ? '승인' : c === 'now' ? '대기' : '멈춤'}`).join(', ');
+    const next = steps.find(([, c]) => c === 'now');   // 지금 결재할 사람 이름을 원 옆에(시안) — 둘 다 기다리면 앞사람
+    return `<span class="appr-chain" role="img" aria-label="결재선 ${n}/3 — ${label}">${steps.map(([, c]) => `<i class="${c}"></i>`).join('')}${next ? `<b>${next[0]}</b>` : ''}<em>${n}/3</em></span>`;
+}
+
+// 관리단 문서 열람 오른쪽 결재선 상자(시안 ③). 승인 시각은 저장하지 않으므로(vpStatus/presStatus 뿐) 상태와 날수만 쓴다.
+function renderOfcLine(doc) {
+    const el = document.getElementById('apprOfcLine'); if (!el) return;
+    const stop = doc.vpStatus === '반려' || doc.presStatus === '반려';
+    const days = doc.date ? Math.max(0, Math.floor((Date.now() - new Date(doc.date + 'T00:00:00').getTime()) / 864e5)) : NaN;
+    const step = (who, s) => {
+        const cls = s === '승인' ? 'ok' : s === '반려' || stop ? '' : 'now';
+        const note = s === '승인' ? '승인' : s === '반려' ? '반려' : stop ? '—' : `결재 대기${isNaN(days) ? '' : ` · ${days}일째`}`;
+        return html`<li><i class="${cls}"></i><span class="who"><b>${who}</b><small>${note}</small></span></li>`;
+    };
+    el.innerHTML = html`<h3>결재선</h3><ul>
+        <li><i class="ok"></i><span class="who"><b>관리소장</b><small>${doc.date ? dateKo(doc.date) + ' 기안' : '기안'}</small></span></li>
+        ${step('부회장', doc.vpStatus)}${step('회장', doc.presStatus)}</ul>`;
+}
+
+// 관리단 표의 '상태' 칸(시안): 내 차례 = '결재 대기 N일'(7일 넘으면 꽉 찬 점) · 남의 차례 = '부회장 결재 중'(빈 점).
+//   날수는 화면에서만 계산한다(저장하지 않는다). 소장 목록에서는 숨는다.
+function ofcStatusHtml(data, myTurn, done, statusText) {
+    let cls = '', text = statusText;
+    if (myTurn) {
+        const days = data.date ? Math.max(0, Math.floor((Date.now() - new Date(data.date + 'T00:00:00').getTime()) / 864e5)) : null;
+        // 30일 = officerWeek.js ASK_STALE_DAYS 와 같은 선 — 7일이면 밀린 현장은 목록 전체가 강조된다(11-18)
+        cls = days >= 30 ? 'late' : 'doing'; text = '결재 대기' + (days === null || isNaN(days) ? '' : ` ${days}일`);
+    } else if (!done) {
+        const who = data.vpStatus !== '승인' ? '부회장' : '회장';
+        text = `${who} 결재 중`;
+    }
+    return `<span class="appr-c appr-c-st ${cls}">${text}</span>`;   // 고정 글자 + 숫자뿐 — 사용자 입력 없음
+}
+
+// 표 머리 — 관리단 데스크톱에서만 보인다(styles.css '관리단 B안'). 소장 목록에선 숨는다.
+const THEAD = html`<div class="appr-thead" aria-hidden="true"><span>구분</span><span>제목</span><span>금액</span><span>올린 날</span><span>결재선</span><span>상태</span></div>`;
+const HEAD_LABEL = { pending: '진행중', finalized: '완료', rejected: '반려' };
+function renderApprovalHead() {
+    const el = document.getElementById('apprListHead'); if (!el) return;
+    const c = state.approvalCounts || {}, tab = state.approvalTab || 'pending';
+    el.innerHTML = html`${HEAD_LABEL[tab]} <small>${c[tab] ?? 0}건${tab === 'pending' && c.mine ? ` · 결재할 문서 ${c.mine}` : ''}</small>`;
+}
+
+// 완료·반려 찾기 — 화면에서만 거른다(저장 없음). 진행중 묶음은 건드리지 않는다.
+function applyApprovalSearch() {
+    const q = (document.getElementById('approvalSearch')?.value || '').trim().toLowerCase();
+    ['approvalFinalizedContainer', 'approvalRejectedContainer'].forEach((id) => {
+        const box = document.getElementById(id); if (!box) return;
+        const rows = [...box.querySelectorAll('.appr-row')];
+        rows.forEach((r) => { r.style.display = !q || r.dataset.q.includes(q) ? '' : 'none'; });
+        box.querySelector('.appr-nohit')?.remove();
+        if (q && rows.length && rows.every((r) => r.style.display === 'none'))
+            box.insertAdjacentHTML('beforeend', html`<p class="appr-empty appr-nohit">'${q}'(으)로 찾은 문서가 없습니다.</p>`);
+    });
+}
+document.getElementById('approvalSearch')?.addEventListener('input', applyApprovalSearch);
+
+// 전자결재함 진행중/완료/반려 탭 전환
 function setApprovalTab(tab) {
     state.approvalTab = tab;
     const pendingEl   = document.getElementById('approvalPendingContainer');
     const finalizedEl = document.getElementById('approvalFinalizedContainer');
+    const rejectedEl  = document.getElementById('approvalRejectedContainer');
     if (pendingEl)   pendingEl.style.display   = tab === 'pending'   ? 'flex' : 'none';
     if (finalizedEl) finalizedEl.style.display = tab === 'finalized' ? 'flex' : 'none';
+    if (rejectedEl)  rejectedEl.style.display  = tab === 'rejected'  ? 'flex' : 'none';
+    renderApprovalHead();
+    const search = document.getElementById('approvalSearch');
+    if (search) search.hidden = tab === 'pending';   // 진행중은 몇 건뿐이라 찾을 일이 없다
 
     document.querySelectorAll('[data-action="setApprovalTab"]').forEach((btn) => {
         btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
@@ -352,6 +441,7 @@ function viewApproval(id, type = 'approval') {
                 }
             }
 
+            renderOfcLine(doc);
             const actionArea = document.getElementById('approvalActionArea');
             // 목록 구독이 갱신되어도 열어 둔 문서의 상신 차수는 그대로 기억한다.
             actionArea.dataset.approvalRound = doc.approvalRound ?? 0;
@@ -600,6 +690,8 @@ function updateApprovalStatus(id, actionType, viewedRound) {
 // ── 결재함 타입 필터 (전체/공문/지출) ──────────────────────────
 // CSS 클래스로 카드만 숨김 — onSnapshot 재렌더 없이 즉시 전환.
 function setApprovalTypeFilter(type) {
+    // 관리단 데스크톱 메뉴엔 '전체'가 없다(시안) — 고른 종류를 다시 누르면 풀린다
+    if (type !== 'all' && document.querySelector(`[data-action="setApprovalTypeFilter"][data-type="${type}"]`)?.classList.contains('active')) type = 'all';
     const card = document.getElementById('apprListCard');
     if (card) {
         card.classList.remove('filter-official', 'filter-expense');

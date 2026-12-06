@@ -597,6 +597,8 @@ async function enterApp(user) {
         document.getElementById('loginScreen').style.display = 'none';
         const dashboard = document.getElementById('mainDashboard');
         dashboard.toggleAttribute('data-manager-mobile', state.currentUserRole === 'manager');
+        // 12-06 관리단 B안(본사 틀과 같은 남보라 레일 + 표 목록) — 데스크톱 스타일만 이 표시에 건다(styles.css 끝)
+        dashboard.toggleAttribute('data-officer', ['president', 'vp'].includes(state.currentUserRole));
         dashboard.style.display = 'flex';
 
         // 자동 진입일 때만 알린다. name 이 없는 계정이 있어(users 문서 신설 전) 그때는 역할명으로 떨어진다.
@@ -615,7 +617,7 @@ async function enterApp(user) {
             document.getElementById('navApprovalText').textContent = '문서·결재'; // 4목적지 라벨
             if (meetLabel) meetLabel.textContent = '회의록 관리';
         } else {
-            document.getElementById('navApprovalText').textContent = '전자결재 수신함';
+            document.getElementById('navApprovalText').textContent = '결재함';   // 12-06 B안 레일(84px)에 맞춰 짧게
             if (meetLabel) meetLabel.textContent = '정기회의록';
             // 관리단은 허브(작성 카드) 없이 결재 수신함으로 직행
             document.getElementById('navApproval').dataset.tab = 'tab6';
@@ -636,6 +638,11 @@ async function enterApp(user) {
             // 관리단 첫 화면 = '이번 주'(2026-11-18 · 1단계). 결재함은 사이드바·하단 탭에 그대로 있다.
             // 되돌리기 = 아래 세 줄을 예전 한 줄 changeTab('tab6', document.getElementById('navApproval')) 로.
             document.querySelectorAll('.officer-only').forEach(t => t.style.display = '');
+            // B안 위 막대(데스크톱): '현장 관리단' · 오른쪽 직함
+            const ofcTitle = state.currentUserRole === 'president' ? '회장' : '부회장';
+            document.getElementById('topbarOfcSite').textContent = aptName ? `${aptName} 관리단` : '관리단';
+            document.getElementById('topbarOfcAv').textContent = ofcTitle;
+            document.getElementById('topbarOfcName').textContent = `${ofcTitle}님`;
             changeTab('tabWeek');
             refreshSiteTab('tabWeek');
         }
