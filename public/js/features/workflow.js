@@ -273,11 +273,7 @@ function compose(std = null) {
     composeId = crypto.randomUUID();
     // 골조 ①(12-03) — 그룹웨어 기안·글쓰기처럼 회색 이름 칸 + 값 칸 표. 기본 구분은 업무지시(이 화면의 주 용도)
     //   wf-due-field 줄은 공지를 고르면 숨는다(workflow.css :has) — 기한·완료 시 제출은 업무지시만
-    const row = (label, field, cls = '', forId = '') => html`<tr class="${cls}"><th scope="row">${forId ? html`<label for="${forId}">${label}</label>` : label}</th><td>${field}</td></tr>`;
-    const sites = state.hqSites || [];
-    // 현장이 많으면 이름 찾기 칸 + 높이를 묶은 목록 — 칩을 다 펼치면 작성 화면이 현장 목록으로 덮인다(12-06)
-    //   ponytail: 이름 글자 포함으로만 찾는다. 지역·묶음(권역) 고르기는 현장에 그런 값이 생기면 더한다
-    const many = sites.length > 12;
+    const row = formRow, sites = state.hqSites || [];
     const kindRows = std ? '' : html`${row('구분', html`<div class="wf-seg" role="radiogroup" aria-label="구분"><label><input type="radio" name="wfKind" value="task" checked>업무지시</label><label><input type="radio" name="wfKind" value="notice">공지</label></div>`)}`;
     const taskRows = std ? '' : html`${row('처리 기한', html`<input type="date" id="wfDue">`, 'wf-due-field', 'wfDue')}
         ${canPreview ? row('긴급', html`<div class="wf-checks"><label><input type="checkbox" id="wfUrgent">긴급</label></div>`, 'wf-due-field') : ''}
@@ -285,14 +281,27 @@ function compose(std = null) {
     show(std ? (std.key ? '새 판 올리기' : '회사 기준 올리기') : '공지·업무지시 작성', html`${std ? html`<input type="hidden" id="wfKind" value="standard">${std.key ? html`<input type="hidden" id="wfKey" value="${std.key}">` : ''}` : ''}
         <div class="wf-table-scroll"><table class="wf-form"><tbody>${kindRows}
         ${row('제목', html`<input id="wfTitle" type="text" maxlength="200" value="${std?.title || ''}" placeholder="${std ? '예: 관리사무소 복무 규정' : '예: 소화기 점검표 제출'}">`, '', 'wfTitle')}
-        ${row('현장', html`${many ? html`<input type="search" id="wfSiteFind" class="wf-site-find" placeholder="현장 이름으로 찾기" aria-label="현장 이름으로 찾기">` : ''}<div class="wf-sites${many ? ' is-many' : ''}">${sites.map(s => html`<label class="wf-site"><input type="checkbox" name="wfSite" value="${s.aptId}" ${html.raw(std ? 'checked' : '')}>${s.name}</label>`)}</div>
-            <div class="wf-sites-foot">${button('selectAll', '전체 선택 / 해제', 'class="wf-text-btn"')}<span class="wf-meta" id="wfSiteCount" aria-live="polite">${std ? sites.length : 0} / ${sites.length}곳 선택</span></div>`)}
+        ${row('현장', sitesField(sites, () => !!std))}
         ${taskRows}
         ${row('파일 첨부', html`<input id="wfFiles" type="file" accept="${ACCEPT}" multiple>`, '', 'wfFiles')}
         ${row(std ? (std.key ? '이번 판에서 바뀐 점' : '설명') : '내용', html`<textarea id="wfBody" rows="8" maxlength="6000">${std ? '' : BODY_SKELETON}</textarea><p class="wf-meta">■ 제출 줄은 처리 기한·완료 시 제출에서 자동 · 비워 둔 칸은 빼고 보냄</p>`, '', 'wfBody')}
         </tbody></table></div>
         <div class="wf-actbar"><p class="wf-error" role="alert"></p>${button('send', '선택한 현장에 보내기', 'class="wf-primary"')}</div>`,
         std ? button('standards', '회사 기준', 'class="wf-back"') : button('messages', '목록', 'class="wf-back"'), true, '', !std);
+    bindSitesField();
+}
+
+// 작성 표 한 줄 — 그룹웨어 기안·글쓰기처럼 회색 이름 칸 + 값 칸(업무지시 작성 · 기한 등록 공용)
+const formRow = (label, field, cls = '', forId = '') => html`<tr class="${cls}"><th scope="row">${forId ? html`<label for="${forId}">${label}</label>` : label}</th><td>${field}</td></tr>`;
+
+// 현장 고르기 칸 — 현장이 많으면 이름 찾기 칸 + 높이를 묶은 목록. 칩을 다 펼치면 작성 화면이 현장 목록으로 덮인다(12-06)
+//   ponytail: 이름 글자 포함으로만 찾는다. 지역·묶음(권역) 고르기는 현장에 그런 값이 생기면 더한다
+function sitesField(sites, isChecked) {
+    const many = sites.length > 12, n = sites.filter(isChecked).length;
+    return html`${many ? html`<input type="search" id="wfSiteFind" class="wf-site-find" placeholder="현장 이름으로 찾기" aria-label="현장 이름으로 찾기">` : ''}<div class="wf-sites${many ? ' is-many' : ''}">${sites.map(s => html`<label class="wf-site"><input type="checkbox" name="wfSite" value="${s.aptId}" ${html.raw(isChecked(s) ? 'checked' : '')}>${s.name}</label>`)}</div>
+        <div class="wf-sites-foot">${button('selectAll', '전체 선택 / 해제', 'class="wf-text-btn"')}<span class="wf-meta" id="wfSiteCount" aria-live="polite">${n} / ${sites.length}곳 선택</span></div>`;
+}
+function bindSitesField() {
     const form = dialog.querySelector('.wf-form');   // 그릴 때마다 새 노드 — 쌓이지 않는다
     form?.addEventListener('input', e => { if (e.target.id === 'wfSiteFind') { const q = e.target.value.trim(); dialog.querySelectorAll('.wf-sites .wf-site').forEach(l => { l.hidden = !!q && !l.textContent.includes(q); }); } });
     form?.addEventListener('change', countSites);
@@ -574,17 +583,20 @@ async function openDuties() {
     } catch (e) { error(e.message); }
 }
 
+// 12-06 사용자 "기한 등록도 표 양식으로" — 업무지시 작성과 같은 이름 칸 표(formRow · sitesField)
 function dutyForm(id) {
     const d = duties.find(x => x.id === id) || null, sites = state.hqSites || [], chosen = new Set(d ? d.aptIds : sites.map(s => s.aptId));
     dutyEditing = d ? d.id : crypto.randomUUID();
-    show(d ? '기한 고치기' : '기한 등록', html`<label>이름<input id="wfDutyTitle" type="text" maxlength="100" value="${d?.title || ''}" placeholder="예: 소방안전관리자 실무교육"></label>
-        <p class="wf-field-label">주기</p><div class="wf-seg" role="radiogroup" aria-label="주기">${DUTY_CYCLES.map(([v, l]) => html`<label><input type="radio" name="wfDutyCycle" value="${v}" ${html.raw((d ? d.cycleMonths === v : v === 24) ? 'checked' : '')}>${l}</label>`)}</div>
-        <label>다음 기한<input id="wfDutyDue" type="date" value="${d?.nextDue || ''}"></label>
-        <label>현장에 보낼 말<textarea id="wfDutyNote" rows="3" maxlength="2000" placeholder="비워 두면 기본 문구로 전송">${d?.note || ''}</textarea></label>
-        <div class="wf-sites-hd"><p class="wf-field-label">대상 현장 · ${sites.length}곳</p>${button('selectAll', '전체 선택 / 해제', 'class="wf-text-btn"')}</div>
-        <div class="wf-sites">${sites.map(s => html`<label class="wf-site"><input type="checkbox" name="wfSite" value="${s.aptId}" ${html.raw(chosen.has(s.aptId) ? 'checked' : '')}>${s.name}</label>`)}</div>
+    show(d ? '기한 고치기' : '기한 등록', html`<div class="wf-table-scroll"><table class="wf-form"><tbody>
+        ${formRow('이름', html`<input id="wfDutyTitle" type="text" maxlength="100" value="${d?.title || ''}" placeholder="예: 소방안전관리자 실무교육">`, '', 'wfDutyTitle')}
+        ${formRow('주기', html`<div class="wf-seg" role="radiogroup" aria-label="주기">${DUTY_CYCLES.map(([v, l]) => html`<label><input type="radio" name="wfDutyCycle" value="${v}" ${html.raw((d ? d.cycleMonths === v : v === 24) ? 'checked' : '')}>${l}</label>`)}</div>`)}
+        ${formRow('다음 기한', html`<input id="wfDutyDue" type="date" value="${d?.nextDue || ''}">`, '', 'wfDutyDue')}
+        ${formRow('대상 현장', sitesField(sites, s => chosen.has(s.aptId)))}
+        ${formRow('현장에 보낼 말', html`<textarea id="wfDutyNote" rows="3" maxlength="2000" placeholder="비워 두면 기본 문구로 전송">${d?.note || ''}</textarea>`, '', 'wfDutyNote')}
+        </tbody></table></div>
         <div class="wf-actbar"><p class="wf-error" role="alert"></p>${button('dutySave', '저장', 'class="wf-primary"')}${d ? button('dutyStop', '챙기기 중단', html`class="wf-text-btn" data-id="${d.id}"`) : ''}</div>`,
         button('duties', '목록', 'class="wf-back"'), true);
+    bindSitesField();
 }
 
 // 기한 저장·보내기·다음 회차·그만 챙김 — 누른 단추를 잠그고, 끝나면 목록을 새로 받는다

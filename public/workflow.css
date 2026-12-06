@@ -144,8 +144,6 @@
 .wf-seg small { display:block; margin-top:2px; font-size:13px; font-weight:400; color:var(--text-sub); }
 .wf-dialog:has(input[name=wfKind][value=notice]:checked) .wf-due-field { display:none; }   /* 공지엔 처리 기한이 없다 */
 /* 작성 — 보낼 현장은 칩 */
-.wf-sites-hd { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:16px; }
-.wf-sites-hd .wf-field-label { margin:0; }
 .wf-sites { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:8px; margin-top:8px; }
 .wf-dialog .wf-sites .wf-site { margin:0; padding:10px 12px; border:1px solid var(--border); border-radius:var(--ds-radius-input); }
 .wf-dialog .wf-sites .wf-site:has(input:checked) { border-color:var(--primary); background:var(--primary-light); }

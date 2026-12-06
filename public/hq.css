@@ -361,7 +361,6 @@
 #hqScreen .wf-page table { table-layout: auto; }
 /* 작성 폼 — 표는 본문 폭 전체(그룹웨어식 · 12-06 사용자 시안 B · 옛 760px 상한은 오른쪽 절반을 비웠다) · 한 줄 입력칸만 560 까지(제목 한 줄이 화면 끝까지 늘면 읽기 어렵다) */
 #hqScreen .wf-page .wf-form td > :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select) { max-width: 560px; }
-#hqScreen .wf-page .wf-sheet-body:has(textarea):not(:has(.wf-detail, .wf-form)) > :not(.wf-actbar), #hqScreen .wf-page .wf-sheet-body:has(textarea):not(:has(.wf-detail, .wf-form)) .wf-actbar > * { max-width: 760px; }   /* 표가 아닌 세로 양식(교육·자격 기한 등록)은 옛 760 그대로 — 늘리면 칸이 1300px 로 퍼진다. 표 양식으로 옮기면 지울 것 */
 /* 현장별 표 — 좁은 화면에선 칸을 쪼개지 말고 옆으로 밀기(.wf-table-scroll) · 본사 확인 단추는 테마 색 */
 #hqScreen .wf-page .wf-receipts :is(th, td) { white-space: nowrap; }
 #hqScreen .wf-page .wf-receipts .wf-check { border-color: var(--hq-blue); color: var(--hq-blue); }
@@ -453,7 +452,7 @@
 /* ── 본사 디자인 B안(12-03 대표 확정 · docs/design/hq-color-1203/본사_디자인_기준.md) ──
    어두운 틀(상단 막대 남보라) + 밝은 작업면 + 보라 강조 하나 · 상태는 점 + 글자(빨강·초록·노랑 없음).
    ★웹 테마(.hq-theme-web = 데모·QA 본사)에만 — 파일럿(샘플위탁사) 기본 화면은 그대로. 되돌리기 = 이 블록 삭제 */
-#hqScreen.hq-theme-web { --hq-blue: #5B47E0; --hq-accent-soft: #EFEDFD; --hq-text: #1C1C1C; --hq-muted: #4A4B4C; --hq-line: #EAECEF; --hq-field-line: #D5D6D8; --hq-row-hover: #F7F6FE; --hq-frame: #17133A; --hq-on-soft: #3D2DB8; --hq-menu: #F7F7FB; }
+#hqScreen.hq-theme-web { --primary: #5B47E0; --primary-bg: #EFEDFD; --primary-text: #3D2DB8; --primary-light: #EFEDFD; --primary-hover: #4A37C9; /* workflow.css 공용 규칙(26곳)이 현장 파랑을 쓰던 것 — 관리단(styles.css data-officer)과 같은 방식으로 본사 보라에 맞춤(12-06 "색은 갑자기 블루?") */ --hq-blue: #5B47E0; --hq-accent-soft: #EFEDFD; --hq-text: #1C1C1C; --hq-muted: #4A4B4C; --hq-line: #EAECEF; --hq-field-line: #D5D6D8; --hq-row-hover: #F7F6FE; --hq-frame: #17133A; --hq-on-soft: #3D2DB8; --hq-menu: #F7F7FB; }
 #hqScreen.hq-theme-web .hqm-appbar { background: var(--hq-frame); }
 #hqScreen.hq-theme-web .hqm-sidebar { background: var(--hq-menu); border-right: 1px solid var(--hq-line); }
 #hqScreen.hq-theme-web .hqm-sidebar nav button[aria-current="page"] { background: var(--hq-accent-soft); color: var(--hq-on-soft); }
@@ -596,6 +595,7 @@
     #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form input[type="file"] { min-height: 0; }
     #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form input[type="file"]::file-selector-button { height: 26px; min-height: 0; padding: 0 12px; font-size: 13px; }
     #hqScreen#hqScreen.hq-theme-web .wf-page .wf-form th { vertical-align: top; padding-top: 16px; }
+    #hqScreen#hqScreen.hq-theme-web .wf-page .wf-sheet-body:has(.wf-form) .wf-actbar { padding-inline: 0; }   /* 보내기·저장 단추 양끝을 표 양끝에(12-06 "안 맞는다") — 위 579줄 단추 안 여백 12 가 막대에도 걸렸다 */
     /* 체크·라디오는 검정 — 보라는 주 행동(보내기) 하나에만(12-06 사용자 "파란 체크 신경 쓰인다" · 본사 방향 B "강조 하나") */
     #hqScreen#hqScreen.hq-theme-web .wf-page :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--hq-text); }
     #hqScreen#hqScreen.hq-theme-web .wf-page .wf-sites .wf-site:has(input:checked) { border-color: var(--hq-muted); background: var(--hq-menu); color: var(--hq-text); }   /* 키 큰 칸(현장·내용)에서 이름이 가운데·바닥으로 내려가지 않게 — 한 줄 칸에선 입력칸 글자와 같은 높이 */
