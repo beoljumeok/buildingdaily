@@ -29,8 +29,9 @@ const results = [];
             const geometry=await p.evaluate(()=>{
                 const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};};
                 const hq=document.getElementById('hqView');
+                // 데스크톱 본사 웹은 그룹웨어식 32·주 36·표 안 28(12-04 사용자 결정) — 휴대폰(≤760)은 손가락 44 그대로
                 const small=[...hq.querySelectorAll('button,input,select')].filter(e=>{
-                    const r=e.getBoundingClientRect();return !e.disabled&&r.width&&r.height&&r.right>0&&r.left<innerWidth&&r.bottom>0&&r.top<innerHeight&&getComputedStyle(e).visibility==='visible'&&(r.width<43.9||r.height<43.9);
+                    const r=e.getBoundingClientRect();return !e.disabled&&r.width&&r.height&&r.right>0&&r.left<innerWidth&&r.bottom>0&&r.top<innerHeight&&getComputedStyle(e).visibility==='visible'&&(r.width<(innerWidth>760?27.9:43.9)||r.height<(innerWidth>760?27.9:43.9));
                 }).map(e=>e.getAttribute('aria-label')||e.textContent.trim());
                 return {width:innerWidth,overflow:hq.scrollWidth-hq.clientWidth,priority:rect('.hqm-priority'),metrics:rect('.hqm-metrics'),comparison:rect('.hqm-comparison'),small};
             });
@@ -52,7 +53,7 @@ const results = [];
                 else assert.equal(number.align,'left','mobile numeric controls stay left aligned');
                 assert.equal(number.size,'14px');assert.equal(number.weight,'600');
             }
-            assert.deepEqual(await p.locator('.hqm-comparison td:first-child .hqm-link').first().evaluate(e=>[getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight]),['16px','700']);
+            assert.deepEqual(await p.locator('.hqm-comparison td:first-child .hqm-link').first().evaluate(e=>[getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight]),[width>760?'14px':'16px','700']);   // 데스크톱 본사 웹 = 기준표 14(12-04)
             // 왼쪽 정렬 열: 제목 글자 시작 = 첫 줄 칸 글자 시작(숨긴 ↕ 가 제목을 밀어내면 빨강 · 2026-10-13)
             if(width>760){
                 const lefts=await p.locator('.hqm-comparison thead th:not(.hqm-number)').evaluateAll(ths=>ths.map(th=>{

@@ -517,3 +517,64 @@
     #hqScreen.hq-theme-web .wf-page .wf-appmenu .wf-appmenu-new { justify-content: center; margin-bottom: 12px; border: 1px solid var(--hq-blue); background: var(--hq-surface); color: var(--hq-blue); font-weight: 600; }
     #hqScreen.hq-theme-web .wf-page .wf-appmenu-grp { margin: 12px 10px 4px; font-size: 12px; font-weight: 600; color: #6B6C70; }
 }
+/* ── 기준표 맞춤(12-04 · 본사_디자인_기준.md) — 데스크톱 웹 테마만 ──────────────────────────────
+   측정(12-04): 글자 9가지(15·17·24 기준 밖)·줄간 8가지(1.3~1.75)·여백 2·6·7·10·14·18·20·30·48·모서리 10 이 섞였다.
+   글자 6단계 · 줄간 둘(화면 1.5 / 문서 본문 1.7) · 여백 4·8·12·16·24·32 · 모서리 4·6·8 · 단추 32(주 행동 36 · 표 안 28).
+   ponytail: 겹쳐 쓰기 블록이다(#hqScreen 을 두 번 적어 앞 규칙들을 이긴다). 한계 = 덮어쓰기 위에 또 덮어쓰기.
+   올바른 길 = 기준서 '옮기는 순서' 1·2(본사 전용 파일 · workflow.css 덮기 끊기). 휴대폰(≤760)은 그대로 44. */
+@media (min-width: 761px) {
+    /* 줄간 — 화면 글자는 1.5 하나, 제목 1.4, 문서 본문 1.7 */
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea, #hqScreen#hqScreen.hq-theme-web .hqm-workarea * { line-height: 1.5; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(h1, h2, h3) { line-height: 1.4; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-copy { font-size: 16px; line-height: 1.7; }
+    /* 글자 — 20 제목 · 18 문서 제목 · 14 본문 · 13 머리·메타·단추 · 12 레일·배지 */
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea h1 { font-size: 20px; font-weight: 700; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-title { font-size: 18px; font-weight: 700; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(td, label, .wf-card-open, .wf-short, .wf-check) { font-size: 14px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(th, caption, .wf-meta, .wf-card-sub, .wf-chip, .wf-due, .wf-text-btn, .wf-primary, .wf-back) { font-size: 13px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea th { font-weight: 600; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-appbar-who { font-size: 13px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.hqm-link, .hqm-record-link, .wf-tabs button, .wf-fact .v, .wf-log-item :is(h3, strong, span), .wf-doc-file, .wf-card-title) { font-size: 14px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.wf-card-title, .wf-log-item h3) { font-weight: 600; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.wf-badge, .wf-card button:not(.wf-card-open)) { font-size: 13px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .hqm-section-head h2 { font-size: 16px; font-weight: 600; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea input[type="file"] { padding: 4px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-metrics strong { font-size: 20px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .hqm-priority-row strong { font-size: 14px; font-weight: 600; }
+    /* 여백 */
+    #hqScreen#hqScreen.hq-theme-web .hqm-content { padding: 24px 32px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-appbar { height: 52px; padding: 0 16px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-sidebar { padding: 8px 4px 12px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(th, td) { padding: 8px 16px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea th { height: 40px; padding-block: 0; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea td { height: 52px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-form :is(th, td) { padding: 8px 12px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.hqm-section-head, .hqm-panel, .wf-props) { padding: 16px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .hqm-comparison { padding: 0; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-fact { padding: 8px 0; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .hqm-metrics > div { padding: 12px 16px; gap: 4px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-log-item { padding-block: 12px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea textarea { padding: 12px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-actbar { padding-block: 16px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.hqm-badge, .wf-appmenu em) { padding: 0 8px; border-radius: 4px; }
+    /* 모서리 — 틀·패널 8 */
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.hqm-priority, .hqm-metrics, .hqm-comparison, .hqm-panel, .hqm-record-tabs, .hqm-table-wrap, .wf-bar, .wf-doc) { border-radius: 8px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea textarea { border-radius: 6px; }
+    /* 단추·입력 — 32 · 주 행동 36 · 표 안 28 (휴대폰은 위쪽 44 그대로) */
+    /* :where — 기본값은 특이도를 올리지 않아 아래 부품별 규칙(주 행동·표 안·우선 확인 행)이 이긴다 */
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :where(button, select, input:not([type="checkbox"], [type="radio"], [type="file"])) { min-height: 32px; padding-block: 0; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :where(select, input:not([type="checkbox"], [type="radio"], [type="file"])) { height: 32px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.wf-primary, .wf-appmenu-new) { min-height: 36px; height: 36px; padding-inline: 16px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea td :is(button, .hqm-link, .hqm-record-link, .wf-check) { min-height: 28px; height: auto; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea td .wf-check { height: 28px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .hqm-sort { min-height: 28px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .hqm-priority-row { min-height: 52px; padding: 0 16px; align-content: center; align-items: center; }
+    /* 틀(레일·위 막대)·앱 메뉴 — 줄간 1.5 · 여백 4 단위 */
+    #hqScreen#hqScreen.hq-theme-web :is(.hqm-appbar, .hqm-sidebar) * { line-height: 1.5; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-sidebar nav button { padding: 8px 4px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-appmenu button { padding: 0 12px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-appmenu-grp { margin: 12px 12px 4px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea .wf-card { padding: 16px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-workarea :is(.wf-check, .wf-doc-file, .wf-text-btn, .wf-log-item, .wf-actbar, textarea, .wf-card button) { padding-inline: 12px; }
+    #hqScreen#hqScreen.hq-theme-web .hqm-sidebar-foot button { padding: 0 8px; }
+}
