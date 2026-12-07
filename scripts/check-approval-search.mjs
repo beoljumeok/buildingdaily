@@ -1,4 +1,4 @@
-// 결재함 반려 묶음 · 완료/반려 찾기 · 결재선 원(12-06) — 실제 결재함 화면을 가짜 DB 위에 띄워 잰다.
+// 결재함 반려 묶음 · 완료/반려 찾기 · 관리단 상태 칸(12-07 결재선 칸 대신 '회장 결재 대기 · N일') — 실제 결재함 화면을 가짜 DB 위에 띄워 잰다.
 // 실행: node scripts/check-approval-search.mjs            (머테이션: --mutate → 반려가 완료로 섞이게 바꿔 빨개져야 정상)
 // ★옛 데이터 모양을 일부러 섞는다(관문 1): vpStatus·presStatus·rawData 가 없는 문서 — 운영에 그런 옛 결재가 있다.
 import assert from 'node:assert/strict';
@@ -47,19 +47,20 @@ async function main() {
             assert.equal(await page.textContent('#approvalTabCountRejected'), '1');
             assert.equal(await page.textContent('#approvalTabCountFinalized'), '2');
         });
-        await check('옛 문서(상태 필드 없음)는 진행중에 있고 결재선은 고리 둘', async () => {
+        await check('옛 문서(상태 필드 없음)는 진행중에 있고 목록에 결재선 원이 없다', async () => {
             assert.ok((await ids('approvalPendingContainer')).includes('old'));
-            assert.equal(await page.locator('[data-id="old"] .appr-chain i.now').count(), 2);
-            assert.equal(await page.locator('[data-id="old"] .appr-chain i.ok').count(), 1);
+            assert.equal(await page.locator('#tab6 .appr-chain').count(), 0, '결재선 원이 목록에 돌아왔다(12-07 사용자 ④: 상태 칸 한 줄)');
+            assert.ok(!(await page.textContent('#tab6 .appr-thead')).includes('결재선'), '표 머리에 결재선 칸이 남았다');
         });
         await check('관리단 표: 내 차례는 오래 기다린 것부터 · 상태 칸 말이 시안대로', async () => {
             assert.deepEqual(await ids('approvalPendingContainer'), ['old', 'newp', 'vpw'], '내 차례(오래된 순) → 남의 차례');
             const st = (id) => page.textContent(`[data-id="${id}"] .appr-c-st`);
-            assert.match(await st('old'), /^결재 대기 [0-9]+일$/);
-            assert.equal(await st('newp'), '결재 대기 2일');
-            assert.equal(await st('vpw'), '부회장 결재 중');
+            assert.match(await st('old'), /^회장 결재 대기 · [0-9]+일$/);
+            assert.equal(await st('newp'), '회장 결재 대기 · 2일');
+            assert.match(await st('vpw'), /^부회장 결재 대기 · [0-9]+일$/);
             assert.ok(await page.locator('[data-id="old"] .appr-c-st.late').count(), '30일 넘은 건 late');
-            assert.ok(await page.locator('[data-id="newp"] .appr-c-st.doing').count());
+            assert.ok(await page.locator('[data-id="newp"] .appr-c-st.mine').count(), '내 차례는 mine(굵은 보라)');
+            assert.equal(await page.locator('[data-id="vpw"] .appr-c-st.mine').count(), 0, '남의 차례는 mine 아님');
             assert.equal(await page.textContent('[data-id="done"] .appr-c-kind'), '지출품의');
             assert.equal(await page.textContent('[data-id="done"] .appr-c-amt'), '—', '옛 지출(expAmount 없음)은 빈칸 표시');
         });
@@ -72,10 +73,9 @@ async function main() {
             assert.match(await page.textContent('#apprOfcLine'), /회장반려/);
             await page.evaluate(() => { document.getElementById('approvalViewArea').style.display = 'none'; });
         });
-        await check('결재선: 최종 승인 = 초록 셋, 반려 = 고리 없음', async () => {
-            assert.equal(await page.locator('[data-id="done"] .appr-chain i.ok').count(), 3);
-            assert.equal(await page.locator('[data-id="rej"] .appr-chain i.now').count(), 0);
-            assert.match(await page.getAttribute('[data-id="rej"] .appr-chain', 'aria-label'), /회장 멈춤/);
+        await check('끝난 건 상태 칸: 최종 승인 · 반려', async () => {
+            assert.equal(await page.textContent('[data-id="done"] .appr-c-st'), '최종 승인');
+            assert.equal(await page.textContent('[data-id="rej"] .appr-c-st'), '반려');
         });
         await check('찾기 칸은 진행중에서 숨고 완료·반려에서 보인다', async () => {
             await tab('pending'); assert.equal(await search.isVisible(), false);
@@ -105,6 +105,6 @@ async function main() {
     } catch (e) { fails++; console.error('FAIL 준비 — ' + e.message.split('\n')[0]); }
     finally { await app?.close(); await browser.close(); }
     if (fails) { console.log(`✗ check-approval-search — ${fails}건 실패${MUTATE ? ' (머테이션: 빨개져야 정상)' : ''}`); process.exitCode = 1; }
-    else console.log('✓ check-approval-search — 반려 묶음·찾기·결재선 원');
+    else console.log('✓ check-approval-search — 반려 묶음·찾기·관리단 상태 칸');
 }
 main();

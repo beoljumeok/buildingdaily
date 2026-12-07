@@ -70,9 +70,8 @@ assert.ok(flat.includes('pendingCount.textContent=myTurnCards.length+pendingCard
 assert.ok(flat.includes('constn=myTurnCards.length+pendingCards.length'),
     '사이드바/탭 배지 건수가 내 차례 묶음을 빠뜨린다');
 
-// ── ④ 결재선 원은 관리단 목록에만(12-07 사용자: 소장 목록엔 글자 상태만 — "너무 정신없다") ──
-assert.ok(flat.includes("['president','vp'].includes(state.currentUserRole)?chainHtml(data):''"),
-    '소장 목록에 결재선 원·1/3 이 다시 붙는다 — 관리단 역할일 때만 그려야 한다');
+// ── ④ 목록에 결재선 원 없음(12-07 사용자: 소장 "너무 정신없다" → 관리단도 ④ 상태 칸 한 줄) ──
+assert.ok(!src.includes('appr-chain'), '결재 목록에 결재선 원(appr-chain)이 돌아왔다 — 상태는 글자 한 줄로 말한다');
 
 console.log(`OK — 결재 상태 ${cases.length}케이스 판정 / 렌더에 생 색상 0 / 내 차례 우선 · 건수 합산`);
 

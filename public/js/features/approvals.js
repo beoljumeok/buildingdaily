@@ -151,7 +151,7 @@ function loadApprovals() {
                         </div>
                         <span class="appr-c appr-c-amt">${Number(data.rawData?.expAmount) ? Number(data.rawData.expAmount).toLocaleString('ko-KR') + '원' : '—'}</span>
                         <span class="appr-c appr-c-date">${dateKo(data.date)}</span>
-                        <span class="appr-side">${html.raw(['president', 'vp'].includes(state.currentUserRole) ? chainHtml(data) : '')}<span class="appr-stat${myTurn ? ' mine' : ''}">${statusText}</span></span>
+                        <span class="appr-side"><span class="appr-stat${myTurn ? ' mine' : ''}">${statusText}</span></span>
                         ${html.raw(ofcStatusHtml(data, myTurn, done, statusText))}
                     </div>`;
 
@@ -249,20 +249,6 @@ function autoCreateMaintFromApprovals() {
     }).catch(e => console.error('보수 이력 자동 생성 실패:', e));   // 결재함 렌더를 막지 않는다
 }
 
-// 결재선 원(12-06 시안): 소장(올림) → 부회장 → 회장. 관리단(회장·부회장) 목록에만 — 소장 목록은 글자 상태만(12-07 사용자 "너무 정신없다"). 초록 체크 = 승인 · 고리 = 기다림 · 빈 회색 = 반려로 멈춤.
-//   글자 없이 원만 두면 색맹·스크린리더가 못 읽으므로 aria-label 에 같은 말을 적는다.
-//   ponytail: 결재선이 부회장·회장 두 칸으로 고정이다(데이터가 vpStatus/presStatus 뿐). 결재자가 늘면 결재선 배열 필드가 먼저 필요하다.
-//   들어가는 값은 전부 고정 글자라 사용자 입력이 섞이지 않는다(html.raw 로 넣는다).
-function chainHtml(data) {
-    const stop = data.vpStatus === '반려' || data.presStatus === '반려';
-    const cls = (s) => s === '승인' ? 'ok' : stop ? '' : 'now';
-    const steps = [['소장', 'ok'], ['부회장', cls(data.vpStatus)], ['회장', cls(data.presStatus)]];
-    const n = steps.filter(([, c]) => c === 'ok').length;
-    const label = steps.map(([who, c]) => `${who} ${c === 'ok' ? '승인' : c === 'now' ? '대기' : '멈춤'}`).join(', ');
-    const next = steps.find(([, c]) => c === 'now');   // 지금 결재할 사람 이름을 원 옆에(시안) — 둘 다 기다리면 앞사람
-    return `<span class="appr-chain" role="img" aria-label="결재선 ${n}/3 — ${label}">${steps.map(([, c]) => `<i class="${c}"></i>`).join('')}${next ? `<b>${next[0]}</b>` : ''}<em>${n}/3</em></span>`;
-}
-
 // 관리단 문서 열람 오른쪽 결재선 상자(시안 ③). 승인 시각은 저장하지 않으므로(vpStatus/presStatus 뿐) 상태와 날수만 쓴다.
 function renderOfcLine(doc) {
     const el = document.getElementById('apprOfcLine'); if (!el) return;
@@ -278,23 +264,20 @@ function renderOfcLine(doc) {
         ${step('부회장', doc.vpStatus)}${step('회장', doc.presStatus)}</ul>`;
 }
 
-// 관리단 표의 '상태' 칸(시안): 내 차례 = '결재 대기 N일'(7일 넘으면 꽉 찬 점) · 남의 차례 = '부회장 결재 중'(빈 점).
-//   날수는 화면에서만 계산한다(저장하지 않는다). 소장 목록에서는 숨는다.
+// 관리단 표의 '상태' 칸 — 결재선 칸 대신 한 줄(12-07 사용자 ④ · 다우 목록 방식): '회장 결재 대기 · 3일'.
+//   누가 기다리는지 = 내 차례면 나, 아니면 아직 안 한 사람(부회장 먼저). 끝난 건은 '최종 승인'·'반려' 그대로.
+//   날수는 화면에서만 계산한다(저장하지 않는다). 30일 넘으면 late(행 강조) — officerWeek.js ASK_STALE_DAYS 와 같은 선.
+//   고정 글자 + 숫자뿐이라 사용자 입력이 섞이지 않는다.
 function ofcStatusHtml(data, myTurn, done, statusText) {
-    let cls = '', text = statusText;
-    if (myTurn) {
-        const days = data.date ? Math.max(0, Math.floor((Date.now() - new Date(data.date + 'T00:00:00').getTime()) / 864e5)) : null;
-        // 30일 = officerWeek.js ASK_STALE_DAYS 와 같은 선 — 7일이면 밀린 현장은 목록 전체가 강조된다(11-18)
-        cls = days >= 30 ? 'late' : 'doing'; text = '결재 대기' + (days === null || isNaN(days) ? '' : ` ${days}일`);
-    } else if (!done) {
-        const who = data.vpStatus !== '승인' ? '부회장' : '회장';
-        text = `${who} 결재 중`;
-    }
-    return `<span class="appr-c appr-c-st ${cls}">${text}</span>`;   // 고정 글자 + 숫자뿐 — 사용자 입력 없음
+    if (done) return `<span class="appr-c appr-c-st">${statusText}</span>`;
+    const who = myTurn ? (state.currentUserRole === 'vp' ? '부회장' : '회장') : data.vpStatus !== '승인' ? '부회장' : '회장';
+    const days = data.date ? Math.max(0, Math.floor((Date.now() - new Date(data.date + 'T00:00:00').getTime()) / 864e5)) : NaN;
+    const cls = myTurn ? (days >= 30 ? 'late mine' : 'mine') : '';
+    return `<span class="appr-c appr-c-st ${cls}"><b>${who} 결재 대기</b>${isNaN(days) ? '' : `<small> · ${days}일</small>`}</span>`;
 }
 
 // 표 머리 — 관리단 데스크톱에서만 보인다(styles.css '관리단 B안'). 소장 목록에선 숨는다.
-const THEAD = html`<div class="appr-thead" aria-hidden="true"><span>구분</span><span>제목</span><span>금액</span><span>기안일</span><span>결재선</span><span>상태</span></div>`;
+const THEAD = html`<div class="appr-thead" aria-hidden="true"><span>구분</span><span>제목</span><span>금액</span><span>기안일</span><span>상태</span></div>`;
 const HEAD_LABEL = { pending: '진행중', finalized: '완료', rejected: '반려' };
 function renderApprovalHead() {
     const el = document.getElementById('apprListHead'); if (!el) return;

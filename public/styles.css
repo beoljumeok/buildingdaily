@@ -5612,12 +5612,6 @@ input.lp-user-input {
 .appr-sect { font-size: 13px; font-weight: 800; color: var(--text-sub); padding: 16px 4px 6px; }
 /* 12-06 결재선 원 — 초록 체크(승인)는 기준서의 신호등 금지 예외(사용자 지정). 기다림은 주 색 고리, 멈춤은 빈 회색 */
 .appr-side { display: inline-flex; align-items: center; gap: 12px; flex: none; }
-.appr-chain { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.appr-chain i { width: 16px; height: 16px; border-radius: 50%; flex: none; border: 1.5px solid #B5B6B9; position: relative; box-sizing: border-box; }
-.appr-chain i.ok { background: #1F8F4E; border-color: #1F8F4E; }
-.appr-chain i.ok::after { content: ""; position: absolute; left: 4.5px; top: 2px; width: 4px; height: 7px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.appr-chain i.now { border: 2px solid var(--primary); background: radial-gradient(circle, var(--primary) 3px, transparent 3.5px); }
-.appr-chain em { font-style: normal; font-size: 12px; color: var(--text-sub); margin-left: 4px; }
 /* 찾기 칸 — 눈에 띄지 않게: 옅은 회색 바탕·테두리 없음·왼쪽 돋보기. 포커스 때만 흰 바탕 + 주 색 1px.
    type=search 는 전역 input 규칙 목록에 없어 브라우저 기본(검은 굵은 테두리·✕)이 그대로 나왔다(12-06) */
 input.appr-search { width: 100%; height: 36px; padding: 0 12px 0 36px; margin: 0 0 8px; box-sizing: border-box;
@@ -5721,7 +5715,6 @@ input.appr-search[hidden] { display: none; }
 
 /* ══ 결재함 표 칸 — 기본(소장·휴대폰)에서는 숨는다. 관리단 데스크톱만 아래 블록이 편다 ══ */
 .appr-c, .appr-thead, .appr-list-head { display: none; }
-.appr-chain b { margin-left: 4px; font-size: 13px; font-weight: 600; color: var(--text-main); }
 
 /* ══ 관리단 B안 (12-06 · docs/design/officer-1206/관리단_시안.html) ══
    본사 웹과 같은 말: 연한 틀(12-07 본사 C안에 맞춤 — 다우 4.0 tint · 위 막대·레일 #F7F6FE + 선) · 흰 작업면 · 보라 강조 하나 · 상태는 글자.
@@ -5850,23 +5843,21 @@ input.appr-search[hidden] { display: none; }
     #mainDashboard[data-officer] #tab6 .appr-type-chip[data-type="all"] { display: none; }
     #mainDashboard[data-officer] #tab6 :is(#approvalTabCountFinalized, #approvalTabCountRejected) { display: none; }
     #mainDashboard[data-officer] #tab6 #approvalTabCountPending { color: var(--primary-text); font-weight: 600; background: #fff; }
-    /* 표: 구분 · 제목 · 금액 · 올린 날 · 결재선 · 상태 (시안 칸 폭 96 · * · 140 · 120 · 220 · 120) */
-    #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 96px minmax(0, 1fr) 140px 120px 220px 120px; gap: 0 16px; }
+    /* 표: 구분 · 제목 · 금액 · 올린 날 · 상태 (12-07 결재선 칸 뺌 — 상태 칸이 '회장 결재 대기 · 3일') */
+    #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 96px minmax(0, 1fr) 140px 120px 200px; gap: 0 16px; }
     #mainDashboard[data-officer] #tab6 .appr-side { display: contents; }
     #mainDashboard[data-officer] #tab6 .appr-stat { display: none; }
     #mainDashboard[data-officer] #tab6 .appr-c-amt { padding-right: 16px; }
     #mainDashboard[data-officer] #tab6 .appr-thead span:nth-child(3) { padding-right: 16px; }
-    #mainDashboard[data-officer] #tab6 .appr-c-st { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-sub); white-space: nowrap; }
-    #mainDashboard[data-officer] #tab6 .appr-c-st::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #B5B6B9; box-sizing: border-box; flex: none; }
-    #mainDashboard[data-officer] #tab6 :is(#approvalFinalizedContainer, #approvalRejectedContainer) .appr-c-st::before { display: none; }
-    #mainDashboard[data-officer] #tab6 .appr-c-st:is(.late, .doing) { font-weight: 600; color: var(--text-main); }
-    #mainDashboard[data-officer] #tab6 .appr-c-st.late::before { background: var(--primary); border-color: var(--primary); }
-    #mainDashboard[data-officer] #tab6 .appr-c-st.doing::before { border-color: var(--primary); background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); }
+    #mainDashboard[data-officer] #tab6 .appr-c-st { font-size: 13px; color: var(--text-main); white-space: nowrap; }
+    #mainDashboard[data-officer] #tab6 .appr-c-st b { font-weight: 400; }
+    #mainDashboard[data-officer] #tab6 .appr-c-st.mine b { font-weight: 600; color: var(--primary-text); }
+    #mainDashboard[data-officer] #tab6 .appr-c-st small { font-size: 13px; color: var(--text-sub); }
     #mainDashboard[data-officer] #tab6 .appr-row:has(.appr-c-st.late) { background: #F7F6FE; }
 }
 @media (min-width: 761px) {
     /* 글자 '크게'(기본 · zoom) 에서도 제목이 한 줄에 들도록 — 칸 사이 간격을 칸 안 여백으로(시안 표와 같은 방식) */
-    #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 88px minmax(0, 1fr) 128px 104px 196px 128px; gap: 0; padding: 0; }
+    #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 88px minmax(0, 1fr) 128px 104px 196px; gap: 0; padding: 0; }
     #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) > *, #mainDashboard[data-officer] #tab6 .appr-row .appr-side > * { padding: 0 12px; box-sizing: border-box; }
     #mainDashboard[data-officer] #tab6 :is(.appr-c-amt, .appr-thead span:nth-child(3)) { padding-right: 24px; }
     #mainDashboard[data-officer] .topbar-ofc-brand i { background-size: 6px 6px; background-position: 5px 5px, 13px 5px, 5px 13px, 13px 13px; }
@@ -5988,15 +5979,14 @@ input.appr-search[hidden] { display: none; }
 /* 노트북 폭 — 글자 '크게'(zoom 1.13) 기본에서 제목 칸이 한 글자씩 꺾였다(12-06 1024 실측). 덜 중요한 칸부터 덜어 낸다 */
 @media (min-width: 761px) and (max-width: 1439px) {
     /* 결재함: '올린 날' 칸을 뺀다(문서를 열면 보인다) */
-    #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 88px minmax(160px, 1fr) 128px 196px 128px; }
+    #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 88px minmax(160px, 1fr) 128px 196px; }
     #mainDashboard[data-officer] #tab6 :is(.appr-c-date, .appr-thead span:nth-child(4)) { display: none; }
 }
 @media (min-width: 761px) and (max-width: 1279px) {
     #mainDashboard[data-officer] #tab6 .appr-two-pane { grid-template-columns: 200px minmax(0, 1fr); background: linear-gradient(90deg, transparent 200px, var(--ofc-line) 200px, var(--ofc-line) 201px, transparent 201px); }
-    /* 금액도 빼고 결재선은 원만 */
-    #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 80px minmax(160px, 1fr) 112px 128px; }
+    /* 금액도 뺀다 */
+    #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 80px minmax(160px, 1fr) 196px; }
     #mainDashboard[data-officer] #tab6 :is(.appr-c-amt, .appr-thead span:nth-child(3)) { display: none; }
-    #mainDashboard[data-officer] #tab6 .appr-chain b { display: none; }
     /* 이번 주: 두 열 → 한 열 */
     #mainDashboard[data-officer] #tabWeek .ow-grid { grid-template-columns: minmax(0, 1fr); }
     /* 문서 열람: 결재선 상자 280 */
