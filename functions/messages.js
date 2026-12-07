@@ -135,7 +135,7 @@ async function* receivedStandards(db, aptId, pageSize = 100) {
     }
 }
 
-exports.hqMessages = onRequest({ invoker: 'public', timeoutSeconds: 60, memory: '256MiB' }, async (req, res) => {
+exports.hqMessages = onRequest({ region: ['us-central1', 'asia-northeast3'], invoker: 'public', timeoutSeconds: 60, memory: '256MiB' }, async (req, res) => {
     const origin = req.headers.origin;
     res.set('Cache-Control', 'private,no-store');
     if (origin && !ORIGINS.has(origin)) return res.status(403).json({ error: '허용되지 않은 접속 주소입니다.' });

@@ -137,7 +137,7 @@ async function openApp(browser, { width = 1440, height = 1000, apartment = {} } 
         const path = decodeURIComponent(new URL(route.request().url()).pathname.slice(1)), f = files.get(path);
         return f ? route.fulfill({ status: 200, contentType: f.type, body: f.buf }) : route.fulfill({ status: 404 });
     });
-    await context.route('https://us-central1-buildingdaily-app.cloudfunctions.net/**', hqHandler);
+    await context.route('https://*-buildingdaily-app.cloudfunctions.net/**', hqHandler);   // 지역 무관(12-07 본사 함수 서울)
     await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'load' });
     await page.evaluate(({ apartment, d }) => {
         const w = window.firebase.__write, ts = window.firebase.__ts;

@@ -4,7 +4,7 @@
 import { auth } from './firebase.js';
 import { withTimeout } from '../utils/date.js';
 
-const BASE = 'https://us-central1-buildingdaily-app.cloudfunctions.net';
+const BASE = 'https://asia-northeast3-buildingdaily-app.cloudfunctions.net';   // 서울 — Firestore 와 같은 지역(12-07 · functions/hq.js 지역 주석)
 // 서버 timeoutSeconds(60) + 여유 3 — 서버보다 짧으면 응답을 버리고 과금만 된다(§4.13와 동일 원칙)
 const TIMEOUT_MS = 63000;
 

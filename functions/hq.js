@@ -24,6 +24,9 @@
  */
 
 const { onRequest } = require("firebase-functions/https");
+// 지역: 서울(asia-northeast3) — Firestore 와 같은 곳(12-07 사용자 "서울로 옮겨" · 미국 왕복 0.35초·잠든 뒤 첫 호출 3–4초 실측).
+//   ponytail: us-central1 도 같이 둔다 — 옛 화면(캐시)이 아직 미국 주소를 부른다. 새 화면이 다 퍼지면 region 에서 빼고
+//   `firebase functions:delete hqSites --region us-central1` 처럼 지운다(messages.js hqMessages 도 같이).
 const logger = require("firebase-functions/logger");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldPath } = require("firebase-admin/firestore");
@@ -194,7 +197,7 @@ function kstToday() {
 //   다시 계산해 쓴다(public/js/features/summary.js). 결재는 서버가 변경 시 갱신하고, 옛 요약만 원자료로 보완한다.
 // ponytail: summary 문서가 아직 없는 현장(계정만 만들고 한 번도 저장 안 한 경우)은 null로 내려간다.
 //   클라이언트(hqJudge.js classifySummary)가 그 경우를 "주의 — 아직 집계된 기록이 없어요"로 처리한다.
-exports.hqSites = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
+exports.hqSites = onRequest({ region: ["us-central1", "asia-northeast3"], invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.status(204).send("");
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
@@ -258,7 +261,7 @@ exports.hqSites = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "25
 });
 
 // ── 2) 현장 상세 — 일지 + 민원 (읽기 전용) ──────────────
-exports.hqSiteData = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
+exports.hqSiteData = onRequest({ region: ["us-central1", "asia-northeast3"], invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.status(204).send("");
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
@@ -327,7 +330,7 @@ const FILE_SOURCES = {
 //   (2026-11-17 보안 감사가 Edge 로 재현). 화면(features/hq.js SAFE_FILE)도 같은 목록으로 한 번 더 본다 — 한 쌍.
 const FILE_TYPES = /^(?:image\/(?:jpe?g|png|gif|webp|heic|heif|avif|bmp)|application\/pdf)$/;
 // ★invoker 를 직접 적는다(운영 가이드 §3.6 — 새 함수는 전역 상속을 믿지 않는다).
-exports.hqFile = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
+exports.hqFile = onRequest({ region: ["us-central1", "asia-northeast3"], invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.status(204).send("");
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
@@ -394,7 +397,7 @@ const { buildWeekly } = require("./weekly");
 const WEEKLY_LOOKBACK_DAYS = 21;
 const MAX_WEEKLY_LOGS = 120;        // 날짜당 1문서라 28일치면 28 — 넉넉한 상한
 const MAX_WEEKLY_COMPLAINTS = 300;
-exports.hqWeekly = onRequest({ invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
+exports.hqWeekly = onRequest({ region: ["us-central1", "asia-northeast3"], invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.status(204).send("");
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
