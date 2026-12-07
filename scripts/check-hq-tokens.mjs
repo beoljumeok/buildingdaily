@@ -1,4 +1,4 @@
-// 본사 웹(데모·QA 본사 · 데스크톱 1440)이 본사_디자인_기준.md 의 값만 쓰는지 실제 렌더로 잰다.
+// 본사 웹(데모·QA 본사 · 데스크톱 1440)과 관리단 데스크톱(회장·부회장 이번 주·결재함 · 12-07)이 본사_디자인_기준.md 의 값만 쓰는지 실제 렌더로 잰다.
 //   node scripts/check-hq-tokens.mjs            → 기준 밖 값이 하나라도 있으면 exitCode 1
 //   node scripts/check-hq-tokens.mjs --mutate   → 표 칸 하나를 15px 로 바꿔 넣고 빨개지는지(검사의 검사)
 // 왜: 12-04 측정에서 글자 9가지·줄간 8가지·여백 11가지가 섞여 있었다 — 소스를 읽는 검사로는 덮어쓰기 순서를 못 본다.
@@ -33,13 +33,13 @@ async function main() {
             const store = await import('/js/store.js'); const hq = await import('/js/features/hq.js');
             window.__hq = hq; store.state.hqDemo = true; store.state.currentUserRole = 'hq'; await hq.onHqEnter();
         });
-        if (MUTATE) await page.addStyleTag({ content: '#hqScreen#hqScreen#hqScreen td { font-size: 15px !important; } #hqScreen .wf-primary { background: #2563EB !important; }' });
+        if (MUTATE) await page.addStyleTag({ content: '#hqScreen#hqScreen#hqScreen td { font-size: 15px !important; } #hqScreen .wf-primary { background: #2563EB !important; } #mainDashboard[data-officer] .ow-ttl h1 { font-size: 15px !important; }' });
         const ok = await page.evaluate(() => document.getElementById('hqScreen').classList.contains('hq-theme-web'));
         if (!ok) bad.push('데모 본사가 웹 테마(hq-theme-web)가 아니다 — 검사 전제가 깨졌다');
         const nav = (t) => page.evaluate((t) => window.__hq.hqNavigate({ dataset: { hqtab: t } }), t);
         const wf = (op, extra = {}) => page.evaluate(async ([op, extra]) => (await import('/js/features/workflow.js')).workflowAction({ dataset: { op, ...extra } }), [op, extra]);
-        const measure = (name) => page.waitForTimeout(400).then(() => page.evaluate(([name, OK, SKIP]) => {
-            const out = [], root = document.getElementById('hqScreen'), work = root.querySelector('.hqm-workarea');
+        const measure = (name, rootId = 'hqScreen') => page.waitForTimeout(400).then(() => page.evaluate(([name, OK, SKIP, rootId]) => {
+            const out = [], root = document.getElementById(rootId), work = root.querySelector('.hqm-workarea');
             const D = e => e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/)[0] : '');
             const near = (v, list) => list.some(x => Math.abs(v - x) < 0.6);
             const hex = (c) => { const m = c.match(/rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/); if (!m || m[4] === '0') return null; return '#' + [1, 2, 3].map(i => (+m[i]).toString(16).padStart(2, '0')).join('').toUpperCase() + (m[4] ? ' 반투명' : ''); };
@@ -54,7 +54,7 @@ async function main() {
                     if (!OK.lh.some(x => Math.abs(lh - x) < 0.03)) out.push(`${name} · 줄간 ${lh} · ${D(e)}`);
                 }
                 for (const p of ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft']) {
-                    const v = parseFloat(cs[p]); if (v && !near(v, OK.pad)) out.push(`${name} · 여백 ${v}px · ${D(e)}`);
+                    const v = parseFloat(cs[p]); if (v && !near(v, OK.pad) && !(p === 'paddingTop' && v === 52 && e.matches('.sidebar, .main-content'))) out.push(`${name} · 여백 ${v}px · ${D(e)}`);   // 관리단 52 = 위 막대 밑으로 내리는 자리(여백 아님)
                 }
                 const hasText = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
                 const cols = [hasText && ['글자', cs.color], ['바탕', cs.backgroundColor], ...['Top', 'Right', 'Bottom', 'Left'].map(k => parseFloat(cs['border' + k + 'Width']) && ['선', cs['border' + k + 'Color']]),
@@ -66,7 +66,7 @@ async function main() {
                     out.push(`${name} · 높이 ${Math.round(r.height)}px · ${D(e)} ${(e.getAttribute('aria-label') || e.textContent.trim()).slice(0, 12)}`);
             }
             return [...new Set(out)];
-        }, [name, OK, CTL_SKIP]));
+        }, [name, OK, CTL_SKIP, rootId]));
         bad.push(...await measure('종합 현황'));
         await nav('messages'); await page.waitForSelector('#workflowDialog .wf-list tbody tr', { timeout: 8000 });
         bad.push(...await measure('업무지시 목록'));
@@ -82,11 +82,31 @@ async function main() {
         await page.evaluate(() => window.__hq.openHqSite({ dataset: { aptId: 'demo-0' } }));
         await page.waitForSelector('#hqView .hqm-record-link', { timeout: 8000 });
         bad.push(...await measure('현장 상세'));
+        // 관리단(회장) 데스크톱 — auth.js enterApp 의 관리단 갈래를 같은 페이지에서 흉내 낸다
+        const day = n => new Date(Date.now() - n * 864e5).toLocaleDateString('sv-SE');
+        await page.evaluate(async (rows) => {
+            document.getElementById('hqScreen').style.display = 'none';
+            const md = document.getElementById('mainDashboard'); md.style.display = 'flex'; md.toggleAttribute('data-officer', true);
+            const { state } = await import('/js/store.js'); state.currentUserRole = 'president';
+            document.getElementById('navApprovalText').textContent = '결재함'; document.getElementById('navApproval').dataset.tab = 'tab6';
+            document.getElementById('draftSection').style.display = 'none';
+            document.querySelectorAll('.admin-only').forEach(t => t.style.display = 'none');
+            document.querySelectorAll('.officer-only').forEach(t => t.style.display = '');
+            window.__rows('approvals').splice(0, Infinity, ...rows);
+            (await import('/js/utils/dom.js')).changeTab('tabWeek', document.querySelector('.sb6-item[data-tab="tabWeek"]'));
+            (await import('/js/navigation.js')).refreshSiteTab('tabWeek');
+        }, [{ _id: 'p1', title: '옥상 방수 지출품의', date: day(3), status: '대기', vpStatus: '승인', presStatus: '대기', type: 'expense', rawData: { expTitle: 'x', expAmount: 3200000 }, html: '<p>x</p>' },
+            { _id: 'p2', title: '소방 점검 공문', date: day(1), status: '대기', vpStatus: '대기', presStatus: '대기', html: '<p>x</p>' }]);
+        await page.waitForSelector('#tabWeek .ow-ttl h1', { timeout: 8000 });
+        bad.push(...await measure('관리단 이번 주', 'mainDashboard'));
+        await page.evaluate(async () => { (await import('/js/utils/dom.js')).changeTab('tab6', document.getElementById('navApproval')); (await import('/js/features/approvals.js')).loadApprovals(); });
+        await page.waitForSelector('#apprListHead', { state: 'attached', timeout: 8000 });
+        bad.push(...await measure('관리단 결재함', 'mainDashboard'));
     } finally { await app?.close(); await browser.close(); }   // 가짜 서버를 닫아야 자연 종료된다
     if (bad.length) {
         console.log(`✗ check-hq-tokens — 기준표 밖 값 ${bad.length}건${MUTATE ? ' (머테이션: 빨개져야 정상)' : ''}`);
         for (const b of bad.slice(0, 40)) console.log('  ' + b);
         process.exitCode = 1;
-    } else console.log('✓ check-hq-tokens — 9화면 글자·줄간·여백·모서리·단추 높이·색 모두 기준표 안');
+    } else console.log('✓ check-hq-tokens — 본사 9화면 + 관리단 2화면 글자·줄간·여백·모서리·단추 높이·색 모두 기준표 안');
 }
 main().catch(e => { console.error(e); process.exitCode = 1; });
