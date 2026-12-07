@@ -5724,36 +5724,44 @@ input.appr-search[hidden] { display: none; }
 .appr-chain b { margin-left: 4px; font-size: 13px; font-weight: 600; color: var(--text-main); }
 
 /* ══ 관리단 B안 (12-06 · docs/design/officer-1206/관리단_시안.html) ══
-   본사 웹 B안과 같은 말: 남보라 틀(위 막대·레일) · 밝은 작업면 · 보라 강조 하나 · 상태는 글자.
+   본사 웹과 같은 말: 연한 틀(12-07 본사 C안에 맞춤 — 다우 4.0 tint · 위 막대·레일 #F7F6FE + 선) · 흰 작업면 · 보라 강조 하나 · 상태는 글자.
    #mainDashboard[data-officer] = 회장·부회장(auth.js). 데스크톱만 — 휴대폰은 기존 관리단 모바일 그대로.
    ponytail: 현장 앱 마크업 위에 겹쳐 입힌다(본사 hq.css 와 같은 방식). 관리단 화면을 더 늘리면 전용 파일로 뺄 것. */
 @media (min-width: 761px) {
-    #mainDashboard[data-officer] { --primary: #5B47E0; --primary-bg: #EFEDFD; --primary-text: #3D2DB8; --primary-light: #EFEDFD; --ofc-frame: #17133A; --ofc-menu: #F7F7FB; --ofc-line: #EAECEF; }
+    #mainDashboard[data-officer] { --primary: #5B47E0; --primary-bg: #EFEDFD; --primary-text: #3D2DB8; --primary-light: #EFEDFD; --ofc-frame: #F7F6FE; --ofc-menu: #F7F7FB; --ofc-line: #EAECEF; }
 
-    /* 레일 */
-    #mainDashboard[data-officer] .sidebar { width: 84px; min-width: 84px; background: var(--ofc-frame); border-right: 0; padding: 0 0 12px; }
+    /* 레일 — 본사 hq-web.css 레일과 같은 값(다우 4.0 ._5Z61wq_Menu): 항목 64 · 아이콘 상자 32(모서리 8) · 이름 12/500 · 선택 = 상자만 보라 + 이름 보라 */
+    #mainDashboard[data-officer] .sidebar { width: 84px; min-width: 84px; background: var(--ofc-frame); border-right: 1px solid var(--ofc-line); padding: 0 0 12px; }
     #mainDashboard[data-officer] :is(.sb6-site, .sb6-div, .sb6-fs, .sb6-pw, .sb6-user-av, .sb6-user-role, .sb6-badge) { display: none !important; }
     #mainDashboard[data-officer] .sb6-brand { height: 52px; padding: 0; justify-content: center; }
     #mainDashboard[data-officer] .sb6-brandname { font-size: 0; width: 24px; height: 24px; border-radius: 6px; background: var(--primary); }
     #mainDashboard[data-officer] .sb6-nav { padding: 8px 8px 0; display: flex; flex-direction: column; gap: 4px; }
-    #mainDashboard[data-officer] .sb6-item { flex-direction: column; gap: 4px; padding: 8px 4px; font-size: 12px; font-weight: 500; line-height: 1.4; color: #C9C6E8; text-align: center; border-radius: 8px; }
-    #mainDashboard[data-officer] .sb6-item::before { content: ""; width: 20px; height: 20px; border: 1.5px solid currentColor; border-radius: 6px; box-sizing: border-box; }
-    #mainDashboard[data-officer] .sb6-item:hover { background: rgb(255 255 255 / 8%); }
-    #mainDashboard[data-officer] .sb6-item.active { background: rgb(255 255 255 / 14%); color: #fff; font-weight: 600; }
+    #mainDashboard[data-officer] .sb6-item { position: relative; flex-direction: column; justify-content: flex-start; min-height: 64px; padding: 40px 4px 8px; font-size: 12px; font-weight: 500; line-height: 1.4; color: #4A4B4C; text-align: center; background: none; border-radius: 0; }
+    /* 상자(::before) 위에 아이콘(::after, mask) — 마크업이 글자뿐이라 CSS 로 그린다. 아이콘은 hq.js ICONS 와 같은 Lucide 모양 */
+    #mainDashboard[data-officer] .sb6-item::before { content: ""; position: absolute; top: 6px; left: 50%; width: 32px; height: 32px; margin-left: -16px; border-radius: 8px; transition: background-color .12s; }
+    #mainDashboard[data-officer] .sb6-item::after { content: ""; position: absolute; top: 12px; left: 50%; width: 20px; height: 20px; margin-left: -10px; background: #1C1C1C; -webkit-mask: var(--ofc-ic) center / 20px no-repeat; mask: var(--ofc-ic) center / 20px no-repeat; }
+    #mainDashboard[data-officer] .sb6-item[data-tab="tabWeek"] { --ofc-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4'/%3E%3C/svg%3E"); }
+    #mainDashboard[data-officer] .sb6-item[data-tab="tab6"] { --ofc-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 12 2 2 4-4M12 3a3 3 0 0 1 3 3h4v16H5V6h4a3 3 0 0 1 3-3Z'/%3E%3C/svg%3E"); }
+    #mainDashboard[data-officer] .sb6-item[data-tab="tab7"] { --ofc-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M8 13h8M8 17h8'/%3E%3C/svg%3E"); }
+    #mainDashboard[data-officer] .sb6-item:hover { background: none; color: #1C1C1C; }
+    #mainDashboard[data-officer] .sb6-item:hover::before { background: #EFEDFD; }
+    #mainDashboard[data-officer] .sb6-item.active { background: none; color: #3D2DB8; font-weight: 600; }
+    #mainDashboard[data-officer] .sb6-item.active::before { background: #5B47E0; }
+    #mainDashboard[data-officer] .sb6-item.active::after { background: #fff; }
     #mainDashboard[data-officer] .sb6-bottom { border-top: 0; padding: 0 8px; }
     #mainDashboard[data-officer] .sb6-user { justify-content: center; }
-    #mainDashboard[data-officer] .sb6-logout { min-height: 44px; font-size: 12px; color: #C9C6E8; background: none; border: 0; }
+    #mainDashboard[data-officer] .sb6-logout { min-height: 44px; font-size: 12px; color: #4A4B4C; background: none; border: 0; }
 
-    /* 위 막대 */
+    /* 위 막대 — 레일과 같은 연한 색 + 아래 선 하나(본사 .hqm-appbar) */
     #mainDashboard[data-officer] .main-content { background: #fff; }
-    #mainDashboard[data-officer] .app-topbar { background: var(--ofc-frame); border-bottom: 0; color: #fff; }
-    #mainDashboard[data-officer] .app-topbar :is(.topbar-label, .topbar-date, .topbar-icon-btn) { color: #fff; }
+    #mainDashboard[data-officer] .app-topbar { background: var(--ofc-frame); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--ofc-line); color: #1C1C1C; }
+    #mainDashboard[data-officer] .app-topbar :is(.topbar-label, .topbar-date, .topbar-icon-btn) { color: #1C1C1C; }
 
     /* 결재함: 왼쪽 묶음 메뉴 열 + 오른쪽 표. 카드 틀을 걷고(display:contents) 한 격자로 다시 놓는다 */
     #mainDashboard[data-officer] #tab6.tab-pane { max-width: none; padding: 0; }
     #mainDashboard[data-officer] #tab6 .hub-tabs { display: none; }
     #mainDashboard[data-officer] #tab6 .appr-two-pane { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 32px; row-gap: 0; min-height: calc(100vh - 52px); align-items: start;
-        background: linear-gradient(90deg, var(--ofc-menu) 232px, var(--ofc-line) 232px, var(--ofc-line) 233px, transparent 233px); }
+        background: linear-gradient(90deg, transparent 232px, var(--ofc-line) 232px, var(--ofc-line) 233px, transparent 233px); }
     #mainDashboard[data-officer] #tab6 :is(.appr-left, #apprListCard) { display: contents; }
     #mainDashboard[data-officer] #tab6 .appr-placeholder { display: none; }
     /* 메뉴 열 */
@@ -5770,7 +5778,7 @@ input.appr-search[hidden] { display: none; }
     #mainDashboard[data-officer] #tab6 :is(.record-complaint-tab, .appr-type-chip) { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 36px; padding: 0 8px; border: 0; border-radius: 6px; background: none; box-shadow: none; font-size: 14px; font-weight: 400; color: var(--text-main); text-align: left; }
     #mainDashboard[data-officer] #tab6 :is(.record-complaint-tab, .appr-type-chip):hover { background: #EFEEF7; }
     #mainDashboard[data-officer] #tab6 :is(.record-complaint-tab, .appr-type-chip).active { background: var(--primary-bg); color: var(--primary-text); font-weight: 600; }
-    #mainDashboard[data-officer] #tab6 .record-tab-count { font-size: 12px; opacity: 1; padding: 0 6px; border-radius: 4px; background: #fff; }
+    #mainDashboard[data-officer] #tab6 .record-tab-count { font-size: 13px; opacity: 1; padding: 0; background: none; color: #6B6C70; }   /* 건수는 칩 없이 회색 13(본사 앱 메뉴 열과 같게) */
     /* 오른쪽 작업면 */
     #mainDashboard[data-officer] #tab6 .appr-list-head { display: block; grid-column: 2; grid-row: 1; margin: 0; padding: 24px 32px 16px 0; font-size: 20px; font-weight: 700; line-height: 1.4; }
     #mainDashboard[data-officer] #tab6 .appr-list-head small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--text-sub); }
@@ -5808,8 +5816,6 @@ input.appr-search[hidden] { display: none; }
     #mainDashboard[data-officer] #tab6 .appr-btn.pri { background: var(--primary); border-color: var(--primary); color: #fff; }
 }
 @media (min-width: 761px) {
-    /* 어두운 위 막대 위의 주 넘기기 — 흰 알약에 흰 글자가 되던 것(12-06 실측) */
-    #mainDashboard[data-officer] .app-topbar :is(.topbar-icon-btn, .topbar-date) { background: rgb(255 255 255 / 10%); border-color: transparent; color: #fff; }
     /* 회의록은 레일에 따로 있다 — 결재함↔회의록 탭줄은 데스크톱 관리단에선 겹친다 */
     #mainDashboard[data-officer] #tab7 .hub-tabs { display: none; }
 }
@@ -5826,15 +5832,15 @@ input.appr-search[hidden] { display: none; }
     #mainDashboard[data-officer] .main-content { padding-top: 52px; box-sizing: border-box; }
     #mainDashboard[data-officer] .sb6-brand { display: none; }
     #mainDashboard[data-officer] .topbar-label { display: none; }
-    #mainDashboard[data-officer] .topbar-ofc-brand { flex: 1; display: flex; align-items: center; gap: 12px; color: #fff; font-size: 14px; }
+    #mainDashboard[data-officer] .topbar-ofc-brand { flex: 1; display: flex; align-items: center; gap: 12px; color: #1C1C1C; font-size: 14px; }
     #mainDashboard[data-officer] .topbar-ofc-brand i { width: 24px; height: 24px; border-radius: 6px; flex: none;
-        background: var(--primary) radial-gradient(circle, #fff 0 0) no-repeat; 
-        background-image: linear-gradient(#fff,#fff), linear-gradient(#fff,#fff), linear-gradient(#fff,#fff), linear-gradient(#fff,#fff);
+        background: transparent no-repeat;   /* 본사 위 막대 로고처럼 연한 막대 위 보라 네 칸(12-07) */
+        background-image: linear-gradient(var(--primary),var(--primary)), linear-gradient(var(--primary),var(--primary)), linear-gradient(var(--primary),var(--primary)), linear-gradient(var(--primary),var(--primary));
         background-size: 7px 7px; background-position: 5px 5px, 12px 5px, 5px 12px, 12px 12px; }
     #mainDashboard[data-officer] .topbar-ofc-brand b { font-size: 16px; font-weight: 700; }
-    #mainDashboard[data-officer] .topbar-ofc-brand span { padding-left: 12px; border-left: 1px solid rgb(255 255 255 / 25%); font-size: 13px; color: #D9D6F2; }
-    #mainDashboard[data-officer] .topbar-ofc-user { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #fff; }
-    #mainDashboard[data-officer] .topbar-ofc-user .av { width: 28px; height: 28px; border-radius: 50%; background: rgb(255 255 255 / 16%); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+    #mainDashboard[data-officer] .topbar-ofc-brand span { padding-left: 12px; border-left: 1px solid var(--ofc-line); font-size: 13px; color: #4A4B4C; }
+    #mainDashboard[data-officer] .topbar-ofc-user { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #1C1C1C; }
+    #mainDashboard[data-officer] .topbar-ofc-user .av { width: 28px; height: 28px; border-radius: 50%; background: #EFEDFD; color: #3D2DB8; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
     /* 레일 아래 '로그아웃'(시안 말) — 휴대폰은 그대로 '나가기' */
     #mainDashboard[data-officer] .sb6-logout { font-size: 0; }
     #mainDashboard[data-officer] .sb6-logout::after { content: "로그아웃"; font-size: 12px; }
@@ -5985,7 +5991,7 @@ input.appr-search[hidden] { display: none; }
     #mainDashboard[data-officer] #tab6 :is(.appr-c-date, .appr-thead span:nth-child(4)) { display: none; }
 }
 @media (min-width: 761px) and (max-width: 1279px) {
-    #mainDashboard[data-officer] #tab6 .appr-two-pane { grid-template-columns: 200px minmax(0, 1fr); background: linear-gradient(90deg, var(--ofc-menu) 200px, var(--ofc-line) 200px, var(--ofc-line) 201px, transparent 201px); }
+    #mainDashboard[data-officer] #tab6 .appr-two-pane { grid-template-columns: 200px minmax(0, 1fr); background: linear-gradient(90deg, transparent 200px, var(--ofc-line) 200px, var(--ofc-line) 201px, transparent 201px); }
     /* 금액도 빼고 결재선은 원만 */
     #mainDashboard[data-officer] #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 80px minmax(160px, 1fr) 112px 128px; }
     #mainDashboard[data-officer] #tab6 :is(.appr-c-amt, .appr-thead span:nth-child(3)) { display: none; }
