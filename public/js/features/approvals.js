@@ -151,7 +151,7 @@ function loadApprovals() {
                         </div>
                         <span class="appr-c appr-c-amt">${Number(data.rawData?.expAmount) ? Number(data.rawData.expAmount).toLocaleString('ko-KR') + '원' : '—'}</span>
                         <span class="appr-c appr-c-date">${dateKo(data.date)}</span>
-                        <span class="appr-side">${html.raw(chainHtml(data))}<span class="appr-stat${myTurn ? ' mine' : ''}">${statusText}</span></span>
+                        <span class="appr-side">${html.raw(['president', 'vp'].includes(state.currentUserRole) ? chainHtml(data) : '')}<span class="appr-stat${myTurn ? ' mine' : ''}">${statusText}</span></span>
                         ${html.raw(ofcStatusHtml(data, myTurn, done, statusText))}
                     </div>`;
 
@@ -249,7 +249,7 @@ function autoCreateMaintFromApprovals() {
     }).catch(e => console.error('보수 이력 자동 생성 실패:', e));   // 결재함 렌더를 막지 않는다
 }
 
-// 결재선 원(12-06 시안): 소장(올림) → 부회장 → 회장. 초록 체크 = 승인 · 고리 = 기다림 · 빈 회색 = 반려로 멈춤.
+// 결재선 원(12-06 시안): 소장(올림) → 부회장 → 회장. 관리단(회장·부회장) 목록에만 — 소장 목록은 글자 상태만(12-07 사용자 "너무 정신없다"). 초록 체크 = 승인 · 고리 = 기다림 · 빈 회색 = 반려로 멈춤.
 //   글자 없이 원만 두면 색맹·스크린리더가 못 읽으므로 aria-label 에 같은 말을 적는다.
 //   ponytail: 결재선이 부회장·회장 두 칸으로 고정이다(데이터가 vpStatus/presStatus 뿐). 결재자가 늘면 결재선 배열 필드가 먼저 필요하다.
 //   들어가는 값은 전부 고정 글자라 사용자 입력이 섞이지 않는다(html.raw 로 넣는다).

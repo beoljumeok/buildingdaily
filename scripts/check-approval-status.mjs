@@ -25,8 +25,8 @@ const cases = [
     [대기,   '반려', 'president', '반려',            false, true ],
     // 소장은 올린 쪽 — 내 차례가 없고, 누가 안 했는지를 읽는다
     [대기,   대기,   'manager',   '결재 대기중',     false, false],
-    ['승인', 대기,   'manager',   '회장 결재 대기',   false, false],
-    [대기,   '승인', 'manager',   '부회장 결재 대기', false, false],
+    ['승인', 대기,   'manager',   '회장 결재 대기중',   false, false],
+    [대기,   '승인', 'manager',   '부회장 결재 대기중', false, false],
     ['승인', '승인', 'manager',   '최종 승인',       false, true ],
 ];
 for (const [vp, pres, role, text, myTurn, done] of cases) {
@@ -69,6 +69,10 @@ assert.ok(flat.includes('pendingCount.textContent=myTurnCards.length+pendingCard
     '진행중 건수가 내 차례 묶음을 빠뜨린다 — 사이드바 배지와 목록이 어긋난다');
 assert.ok(flat.includes('constn=myTurnCards.length+pendingCards.length'),
     '사이드바/탭 배지 건수가 내 차례 묶음을 빠뜨린다');
+
+// ── ④ 결재선 원은 관리단 목록에만(12-07 사용자: 소장 목록엔 글자 상태만 — "너무 정신없다") ──
+assert.ok(flat.includes("['president','vp'].includes(state.currentUserRole)?chainHtml(data):''"),
+    '소장 목록에 결재선 원·1/3 이 다시 붙는다 — 관리단 역할일 때만 그려야 한다');
 
 console.log(`OK — 결재 상태 ${cases.length}케이스 판정 / 렌더에 생 색상 0 / 내 차례 우선 · 건수 합산`);
 

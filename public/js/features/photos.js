@@ -587,7 +587,10 @@ async function sealPngFromPhoto(file) {
     const img = ctx.getImageData(0, 0, w, h), d = img.data;
     let x0 = w, y0 = h, x1 = -1, y1 = -1, n = 0;
     for (let i = 0; i < d.length; i += 4) {
-        const red = Math.min(d[i] - d[i + 1], d[i] - d[i + 2] + 30);
+        // 주황·살구색(초록 > 파랑)은 깎는다 — 12-07 한빛 사진: 옆의 주황 천(G−B 29~72)이 도장(G−B −19~−8)보다 커서 직인이 구석에 작게 잘렸다.
+        //   15 까지는 봐준다(주홍 인주). 어두운 갈색(R<100 · 천 가장자리 그늘)도 잉크가 아니다(도장 잉크 실측 R 150 이상).
+        //   ponytail: 색만 본다 — 빨간 물건(빨간 펜 글씨·빨간 표지)이 같이 찍히면 여전히 섞인다. 그땐 가장 큰 둥근 덩어리만 남기기로.
+        const red = d[i] < 100 ? 0 : Math.min(d[i] - d[i + 1], d[i] - d[i + 2] + 30) - Math.max(0, d[i + 1] - d[i + 2] - 15) * 3;
         const a = Math.max(0, Math.min(255, (red - 20) * 6));
         d[i] = 200; d[i + 1] = 25; d[i + 2] = 60; d[i + 3] = a;
         if (a > 128) { const p = i / 4, x = p % w, y = (p - x) / w; n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
