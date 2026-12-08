@@ -522,6 +522,8 @@ async function enterApp(user) {
         try {
             const aptDoc = await db.collection('apartments').doc(aptId).get();
             if (aptDoc.exists) aptName = aptDoc.data().name || '';
+            // 소장 휴대폰 그룹웨어식(12-08) — 현장 문서에 uiV2:true 인 현장만(또는 주소 ?ui=v2 미리보기). 없으면 옛 화면 그대로 = 파일럿 무변경
+            document.body.classList.toggle('ui-v2', aptDoc.data()?.uiV2 === true || new URLSearchParams(location.search).get('ui') === 'v2');
         } catch (err) {
             // 아파트 문서 못 읽어도 로그인은 진행 (단지명만 비어보임)
             console.warn('apartments doc 읽기 실패:', err);

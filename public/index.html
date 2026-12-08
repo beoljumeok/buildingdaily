@@ -1716,6 +1716,17 @@
 
             <!-- Tab 6: 전자결재함 -->
             <div id="tab6" class="tab-pane">
+                <!-- 소장 휴대폰 그룹웨어식(12-08) — ＋ 새 문서 → 종류 고르기 시트(popover · JS 없음). body.ui-v2 휴대폰에서만 보인다(styles.css) -->
+                <button type="button" class="v2-fab admin-only" popovertarget="v2NewDoc" aria-label="새 문서"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+                <div id="v2NewDoc" class="v2-sheet" popover>
+                    <div class="v2-sheet-t">새 문서</div>
+                    <button type="button" data-action="changeTab" data-tab="tab4" popovertarget="v2NewDoc" popovertargetaction="hide">기안</button>
+                    <button type="button" data-action="changeTab" data-tab="tabNotice" popovertarget="v2NewDoc" popovertargetaction="hide">공고문</button>
+                    <button type="button" data-action="changeTab" data-tab="tab8" popovertarget="v2NewDoc" popovertargetaction="hide">지출품의</button>
+                    <button type="button" data-action="changeTab" data-tab="tab5" popovertarget="v2NewDoc" popovertargetaction="hide">회의록 쓰기</button>
+                    <button type="button" data-action="changeTab" data-tab="tab7" popovertarget="v2NewDoc" popovertargetaction="hide">회의록 목록</button>
+                    <button type="button" data-action="changeTab" data-tab="tabMonthly" popovertarget="v2NewDoc" popovertargetaction="hide">월별 보고서</button>
+                </div>
                 <div class="hub-tabs docs-hub">
                     <div class="hub-tab on">결재함 <span class="hub-badge" id="hubApprovalBadge"></span></div>
                     <h2 class="mgr-only mgr-hub-title">작성·열람</h2>
