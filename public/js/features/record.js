@@ -39,6 +39,8 @@ function setRecordDate(dateStr, opts = {}) {
     if (picker) picker.value = state.recordDate;
     if (dateEl) dateEl.textContent = `${y}년 ${m}월 ${d}일`;
     if (wkEl) wkEl.textContent = WEEKDAYS[dt.getDay()];
+    const shortEl = document.getElementById('recordDateShort');   // 데스크톱 그룹웨어식(ui-v2) 제목줄 — 연도 없이 '12월 9일 (수)'
+    if (shortEl) shortEl.textContent = `${m}월 ${d}일 (${WEEKDAYS[dt.getDay()][0]})`;
     if (miniEl) miniEl.textContent = `${m}월 ${d}일`;
     // ★① 날짜가 바뀌면 편집 대상을 **먼저** 끊는다 (사건 B, 2026-08-27).
     //   logDate 는 이 줄에서 즉시 바뀌는데 editingLogId 는 아래 checkExistingLog() 의

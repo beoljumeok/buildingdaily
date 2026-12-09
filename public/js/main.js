@@ -46,6 +46,7 @@ import { isManagerPhone, renderManagerComplaint, renderManagerDocumentSummary, s
 import { bindStaticEvents } from './formEvents.js';
 import * as usage from './usage.js';
 import * as habit from './features/habit.js';
+import { initDeskMenu } from './features/deskMenu.js';
 
 // Initialize state values that depend on imported functions.
 state.selectedDate = date.getTodayStr();
@@ -76,7 +77,7 @@ function applyFontSize(size) {
     if (size !== 'large' && size !== 'xlarge') size = 'normal';
     if (size === 'normal') delete document.documentElement.dataset.fontsize;
     else document.documentElement.dataset.fontsize = size;
-    document.querySelectorAll('.sb-fs-btn').forEach(btn => {
+    document.querySelectorAll('.sb-fs-btn, .v2-fs-btn').forEach(btn => {   // v2-fs-btn = 데스크톱 그룹웨어식 설정 화면의 같은 단추
         btn.classList.toggle('active', btn.dataset.size === size);
     });
     try { localStorage.setItem('danjion_font_size', size); } catch (e) {}
@@ -99,6 +100,7 @@ registerActions({
         if (w) w.style.display = mode === 'work' ? '' : 'none';
         if (c) c.style.display = mode === 'comp' ? '' : 'none';
     },
+    setMoaV2Kind: (el) => wl.setMoaV2Kind(el),   // 데스크톱 그룹웨어식 모아보기 '전체 · 업무일지 · 민원'
     weekShift: (el) => officerWeek.shiftWeek(el),   // 관리단 '이번 주' 상단바 ‹ › (2026-11-19)
     loginPickCard: (el) => authMod.loginPickCard(el),
     loginToggleEye: (el) => authMod.loginToggleEye(el),
@@ -148,6 +150,7 @@ registerActions({
     prevMaintStep: () => dash.prevMaintStep(),
     nextMaintStep: () => dash.nextMaintStep(),
     moveMonth: (el) => cal.moveMonth(Number(el.dataset.delta || 0)),
+    goCalToday: () => cal.goCalToday(),
     addEvent: () => cal.addEvent(),
     importEvents: () => cal.importEvents(),
     saveWorkLog: () => wl.saveWorkLog(),
@@ -206,6 +209,8 @@ registerActions({
     delMeetAgenda: (el) => meet.delMeetAgenda(Number(el.dataset.i)),
     loadPrevAcc: () => meet.loadPrevAccCarry(),
     shiftStdLog: (el) => stdlog.shiftStdLogDate(Number(el.dataset.delta || 0)),
+    shiftStdLogMonth: (el) => stdlog.shiftStdLogMonth(Number(el.dataset.delta || 0)),
+    openStdLogDay: (el) => stdlog.onStdLogTabEnter(el.dataset.date),
     printStdLog: () => stdlog.printStdLog(),
     printStdLogRange: () => stdlog.printStdLogRange(),
     openStdLogRange: (el) => stdlog.openStdLogRange(el),
@@ -276,7 +281,8 @@ registerActions({
     viewApproval: (el) => {
         const { id, type = 'approval' } = el.dataset;
         appr.viewApproval(id, type);
-        if (!isManagerPhone()) return;
+        // 휴대폰 소장 + 데스크톱 그룹웨어식(ui-v2) '크게 보기' 오른쪽 요약이 같은 칸(mgrApprovalSummary)을 쓴다
+        if (!isManagerPhone() && !document.body.classList.contains('ui-v2')) return;
         const documents = type === 'meeting' ? state.meetingsData : state.approvalsData;
         const doc = documents.find(item => item.id === id);
         if (doc) renderManagerDocumentSummary(doc, type);
@@ -411,6 +417,7 @@ registerActions({
   });
 
 initNavigation();
+initDeskMenu();
 registerAction('changeTab', (el) => {
     const { tab, complaintScope } = el.dataset;
     changeTabAction(el);

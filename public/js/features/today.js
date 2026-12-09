@@ -1902,12 +1902,17 @@ export function renderTodayFeed() {
     //   좁은 칸에서 두 글자 손해를 보더라도 읽고 바로 아는 쪽을 택한다.
     const md = dateKo;
     // ref=참고 묶음(지금 할 일이 아님) — 배경 톤을 달리해 '할 일'과 성격을 가른다
-    const sec = (key, label, n, rows, more, ref, extra, group) => { const markup = html`<div class="tdy-sec${ref ? ' ref' : ''}${extra ? ' ' + extra : ''}">
+    const sec = (key, label, n, rows, more, ref, extra, group) => { const markup = html`<div class="tdy-sec${ref ? ' ref' : ''}${extra ? ' ' + extra : ''}" data-k="${key}">
             <div class="tdy-sec-hd">
                 <span>${label}</span>${n ? html`<span class="tdy-sec-n">${n}건</span>` : ''}
             </div>
             ${rows}${more || ''}
         </div>`; groups[group || (ref ? 'reference' : 'today')].push(markup); return markup; };
+    // 소장 데스크톱 그룹웨어식(ui-v2)은 묶음 없이 한 표로(시안 '먼저 확인할 일') — 예정된 점검도 접지 않는다
+    // ponytail: 창 폭이 901px 을 넘나들면 다음 그리기 때 바뀐다(구독이 자주 다시 그려 실사용엔 충분). 즉시가 필요하면 matchMedia change 에 renderTodayFeed 를 건다
+    // 한 표에선 묶음마다 2줄로 자르지 않고 5줄까지 — 넘치면 '나머지 N건' 길은 그대로 남는다
+    const flat = document.body.classList.contains('ui-v2') && matchMedia('(min-width: 901px)').matches;
+    const LIM = flat ? 5 : 2;
     const GO = html.raw('<span class="tdy-r-go">›</span>');
     // ★잘라낸 나머지는 반드시 길을 남긴다. 섹션 제목의 건수와 보이는 줄 수가 어긋나면
     //   "4건이라더니 2줄뿐"인 화면이 된다 — 소장은 나머지가 어디 갔는지 알 수 없다.
@@ -1944,13 +1949,13 @@ export function renderTodayFeed() {
 
     // 0) 오늘 잡힌 일정 — 오늘 하루가 어떻게 생겼는지가 맨 위에 와야 한다
     if ((state.todayEvents || []).length) {
-        const rows = state.todayEvents.slice(0, 2).map(e => {
+        const rows = state.todayEvents.slice(0, LIM).map(e => {
             return html`<button type="button" class="tdy-r" data-action="changeTab" data-tab="tab1">
                 <span class="tdy-r-t">${e.text}</span>${GO}
             </button>`;
         });
         secs.push(sec('일정', '오늘 일정', state.todayEvents.length, rows,
-                      moreLink(state.todayEvents.length, 2, 'tab1')));
+                      moreLink(state.todayEvents.length, LIM, 'tab1')));
     }
 
     // 1) 미해결 민원 (최근 3건)
@@ -1958,7 +1963,7 @@ export function renderTodayFeed() {
     //   ① 누를 수 있다는 걸 모르고 ② 알더라도 제목을 읽으려다 잘못 눌러 완료돼 버릴 수 있었다.
     //   민원 완료는 되돌리기가 비싼 상태 변경이라 "명시적으로 누른 것"이어야 한다.
     if (state.todayComplaints.length) {
-        const rows = state.todayComplaints.slice(0, 2).map(c => {
+        const rows = state.todayComplaints.slice(0, LIM).map(c => {
             return html`<div class="tdy-r tdy-r-act">
                 <span class="tdy-r-body">
                     <span class="tdy-r-t">${c.title}</span>
@@ -1967,7 +1972,7 @@ export function renderTodayFeed() {
                 <button type="button" class="tdy-r-done" data-action="resolveTodayComplaint" data-id="${c.id}" data-title="${c.title}">완료</button>
             </div>`;
         });
-        const more = moreLink(state.todayComplaints.length, 2, 'tab2');
+        const more = moreLink(state.todayComplaints.length, LIM, 'tab2');
         secs.push(sec('민원', '진행 중 민원', state.todayComplaints.length, rows, more));
     }
 
@@ -1976,9 +1981,9 @@ export function renderTodayFeed() {
     const todayChecks = state.todaySafety.filter(s => diffFromToday(s.date) === 0);
     const upcomingAll = state.todaySafety.filter(s => diffFromToday(s.date) > 0);
     for (const [group, items] of [['overdue', overdue], ['today', todayChecks], ['upcoming', upcomingAll]]) {
-        const safetyRows = items.slice(0, 2).map(s => {
+        const safetyRows = items.slice(0, LIM).map(s => {
             const diff = diffFromToday(s.date);
-            return html`<button type="button" class="tdy-r" data-action="workflowAction" data-op="evidence" data-id="${s.id}"><span class="tdy-r-body"><span class="tdy-r-t">${s.name}</span><span class="tdy-r-sub">기한 ${md(s.date)}</span></span><span class="tdy-r-m ${diff <= 7 ? 'urgent' : ''}">${diff < 0 ? '기한 지남' : diff === 0 ? '오늘 마감' : 'D-' + diff}</span>${GO}</button>`;
+            return html`<button type="button" class="tdy-r" data-action="workflowAction" data-op="evidence" data-id="${s.id}"><span class="tdy-r-body"><span class="tdy-r-t">${s.name}</span><span class="tdy-r-sub"><span class="tdy-pre">기한 </span>${md(s.date)}</span></span><span class="tdy-r-m ${diff <= 7 ? 'urgent' : ''}">${diff < 0 ? '기한 지남' : diff === 0 ? '오늘 마감' : 'D-' + diff}</span>${GO}</button>`;
         });
         if (safetyRows.length) secs.push(sec('점검', '법정 점검', items.length, safetyRows, moreLink(items.length, safetyRows.length, 'tabSafety'), false, '', group));
     }
@@ -2035,7 +2040,7 @@ export function renderTodayFeed() {
     }
     const groupLabels = { overdue: '기한이 지난 일', today: '오늘 확인할 일', upcoming: '예정된 일', reference: '참고할 기록' };
     const grouped = Object.entries(groups).filter(([, rows]) => rows.length);
-    feed.innerHTML = grouped.length ? html`${grouped.map(([group, rows]) => group === 'upcoming' || group === 'reference'
+    feed.innerHTML = grouped.length && !flat ? html`${grouped.map(([group, rows]) => group === 'upcoming' || group === 'reference'
         ? html`<details class="wf-feed-group wf-${group}" data-feed-group="${group}" ${openGroups.has(group) ? html.raw('open') : ''}><summary>${groupLabels[group]}</summary>${rows}</details>`
         : html`<section class="wf-feed-group wf-${group}"><h3>${groupLabels[group]}</h3>${rows}</section>`)}` : html`${secs}`;
     if (focusedGroup) feed.querySelector(`details[data-feed-group="${CSS.escape(focusedGroup)}"] > summary`)?.focus({ preventScroll: true });
@@ -2054,6 +2059,23 @@ export function renderTodayFeed() {
     const dot = document.getElementById('todayNoticeDot');
     if (dot) dot.style.display = count > 0 ? '' : 'none';
     renderTodayChips(examplesOff()); // 민원·점검·일지 구독이 늦게 도착해도 칩이 상황을 반영하도록
+    renderTodayKpis();
+}
+
+// 데스크톱 그룹웨어식(ui-v2) 숫자 네 칸 — 오늘 일정·진행 중 민원·결재 대기·다음 법정 점검. 보이기는 CSS 가 정한다(.v2-kpis).
+//   피드와 같은 state 를 읽는다 — 숫자가 아래 목록과 어긋나면 안 믿는다. 못 읽은 칸은 '—'(0 이라고 단정하지 않는다)
+function renderTodayKpis() {
+    const box = document.getElementById('todayKpis');
+    if (!box) return;
+    const ok = k => state.todayFeedState?.[k] === 'ok';
+    const ev = state.todayEvents || [], cp = state.todayComplaints || [];
+    const next = (state.todaySafety || []).filter(s => s.date).sort((a, b) => a.date.localeCompare(b.date))[0];
+    const d = next ? diffFromToday(next.date) : null;
+    const kpi = (tab, l, v, unit, f, pri) => html`<button type="button" class="v2-kpi" data-action="changeTab" data-tab="${tab}"><span class="l">${l}</span><span class="v${pri ? ' p' : ''}">${v}${unit ? html`<small>${unit}</small>` : ''}</span><span class="f">${f}</span></button>`;
+    box.innerHTML = html`${kpi('tab1', '오늘 일정', ok('events') ? ev.length : '—', ok('events') ? '건' : '', ev[0] ? '다음 · ' + ev[0].text : '오늘 잡힌 일정 없음', ev.length > 0)}
+        ${kpi('tab2', '진행 중 민원', ok('complaints') ? cp.length : '—', ok('complaints') ? '건' : '', '오늘 접수 ' + cp.filter(c => c.date === getTodayStr()).length)}
+        ${kpi('tab6', '결재 대기', ok('approvals') ? state.todayApprovalCount : '—', ok('approvals') ? '건' : '', '결재함에서 보기')}
+        ${kpi('tabSafety', '다음 법정 점검', !ok('safety') ? '—' : !next ? '없음' : d < 0 ? '기한 지남' : d === 0 ? '오늘' : 'D-' + d, '', next ? next.name + ' · ' + dateKo(next.date) : '등록된 점검 없음')}`;
 }
 
 // ── 탭/진입 ──────────────────────────────────────

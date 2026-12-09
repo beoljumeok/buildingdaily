@@ -584,6 +584,8 @@ async function enterApp(user) {
         // 사이드바 단지명 동적 갱신
         const sbLogoSub = document.getElementById('sbLogoSub');
         if (sbLogoSub) sbLogoSub.textContent = aptName;
+        document.getElementById('topbarOfcSite').textContent = aptName || '';
+    document.getElementById('v2LogAuthor').textContent = document.getElementById('v2SetMe').textContent = '관리소장' + (aptName ? ' · ' + aptName : '');   // 업무일지 '작성자' 칸(ui-v2 데스크톱)   // 데스크톱 그룹웨어식 위 막대(ui-v2) 현장명 — 관리단은 아래에서 '관리단'을 붙여 덮어쓴다
 
         // 현황판 날짜 및 인사말
         const now = new Date();

@@ -75,7 +75,9 @@ function renderCalendar() {
         cells.push(html`<div class="cal-day-name" style="color:${i===0?'var(--danger)':i===6?'var(--primary)':''}">${d}</div>`);
     });
 
-    for(let i=0; i<firstDay; i++) cells.push(html`<div class="cal-cell" style="background:var(--bg);"></div>`);
+    // 앞뒤 빈 칸 — 데스크톱 그룹웨어식(ui-v2)만 지난달·다음 달 날짜를 흐리게(.v2d). 평소엔 빈 칸 그대로
+    const prevLast = new Date(year, month, 0).getDate();
+    for(let i=0; i<firstDay; i++) cells.push(html`<div class="cal-cell" style="background:var(--bg);"><span class="v2d cal-out">${prevLast - firstDay + 1 + i}</span></div>`);
 
     for(let i=1; i<=lastDay; i++) {
         const dateKey = `${year}-${String(month+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`;
@@ -112,9 +114,30 @@ function renderCalendar() {
             <span style="font-weight:800; font-size:16px; color:${dateColor}">${i}</span>${evParts}
         </div>`);
     }
+    for (let i = 1; (firstDay + lastDay + i - 1) % 7; i++) cells.push(html`<div class="cal-cell v2d"><span class="cal-out">${i}</span></div>`);
     grid.innerHTML = html`${cells}`;
     renderSelectedDay();
     renderWeeklySchedule();
+    renderSafetyMiniCal();
+}
+
+// 데스크톱 그룹웨어식(ui-v2) '다가오는 점검' 아래 두 주 달력 — 이번 주 일요일부터 14일. 평소엔 .v2d 로 숨는다
+function renderSafetyMiniCal() {
+    const box = document.getElementById('safetyMiniCal');
+    if (!box) return;
+    const today = getTodayStr();
+    const start = new Date(today + 'T12:00:00');
+    start.setDate(start.getDate() - start.getDay());
+    const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
+    const t = document.getElementById('safetyMiniCalTitle');
+    if (t) t.textContent = `${new Date(today + 'T12:00:00').getMonth() + 1}월`;
+    box.innerHTML = html`${['일', '월', '화', '수', '목', '금', '토'].map(d => html`<div class="v2-mcal-dn">${d}</div>`)}${days.map(d => {
+        const key = d.toLocaleDateString('sv-SE');
+        const own = state.eventsData[key] || [];   // 같은 이름 일정이 이미 있으면 점검은 한 번만
+        const evs = [...own.map(e => html`<span class="v2-mcal-ev">${e.text}</span>`),
+            ...(state.calendarSafety || []).filter(s => s.date === key && !s.completed && !own.some(e => e.text === s.name)).map(s => html`<span class="v2-mcal-ev is-chk">${s.name}</span>`)];
+        return html`<div class="v2-mcal-c ${key < today ? 'past' : ''}" data-action="changeTab" data-tab="tab1"><span class="v2-mcal-n ${key === today ? 'today' : ''}">${d.getDate()}</span>${evs}</div>`;
+    })}`;
 }
 
 // 화면 낭독기가 읽는 날짜 칸 이름 — 예전엔 '2026-10-21 일정 선택' 이라 숫자를 하나씩 읽고 그날 일정은 안 읽었다(10-19)
@@ -126,6 +149,11 @@ function cellLabel(dateKey, isToday, holiday, checks) {
 function renderSelectedDay() {
     let area = document.getElementById('calendarAgenda');
     if (!area) { area = document.createElement('div'); area.id = 'calendarAgenda'; area.className = 'wf-cal-agenda'; document.getElementById('calGrid').after(area); }
+    // 데스크톱 그룹웨어식(ui-v2)은 고른 날 일정이 오른쪽 칸 맨 위 — 자리(.v2d)가 보일 때만 옮기고, 아니면 달력 아래로 되돌린다
+    const slot = document.getElementById('calAgendaSlot');
+    const host = slot && getComputedStyle(slot).display !== 'none' ? slot : null;
+    if (host && area.parentElement !== host) host.append(area);
+    else if (!host && area.parentElement === slot) document.getElementById('calGrid').after(area);
     const date = state.selectedDate || getTodayStr();
     const events = state.eventsData[date] || [], checks = (state.calendarSafety || []).filter(s => s.date === date);
     area.innerHTML = html`<h3>${dateKo(date)} 일정</h3>${events.map(e => html`<button type="button" data-action="openEventModal" data-id="${e.id}">${e.text}</button>`)}${checks.map(s => html`<button type="button" data-action="workflowAction" data-op="evidence" data-id="${s.id}">법정 점검 · ${s.name}${s.completed ? ' · 완료' : ''}</button>`)}${!events.length && !checks.length ? html`<p class="wf-meta">등록된 일정이 없습니다.</p>` : ''}`;
@@ -202,7 +230,8 @@ function renderWeeklySchedule() {
     if(weekTitle) {
         // 날짜 표기는 앱 공용 dateKo 하나 — 여기만 "08-24" 였다(2026-08-22 통일에서 누락)
         const span = dateKo(strStart) + " ~ " + dateKo(strEnd);
-        weekTitle.textContent = (isNextWeek ? "차주 업무 일정 " : "이번 주 업무 일정 ") + "(" + span + ")";
+        // 데스크톱 그룹웨어식(ui-v2)은 '이번 주'까지만 — 뒤쪽은 .cal-wk-rest 로 숨긴다(읽는 글자는 그대로)
+        weekTitle.innerHTML = html`${isNextWeek ? '차주' : '이번 주'}<span class="cal-wk-rest"> 업무 일정 (${span})</span>`;
     }
 
     const rows = [];
@@ -283,4 +312,5 @@ function loadEvents() {
     }, err => console.error('events 로드 오류:', err)));
 }
 
-export { getHolidays, renderCalendar, openEventModal, updateEvent, renderWeeklySchedule, moveMonth, selectDate, addEvent, deleteEvent, importEvents, loadEvents };
+function goCalToday() { state.currentViewMonth = new Date(); moveMonth(0); }   // 데스크톱 그룹웨어식 '오늘'
+export { goCalToday, getHolidays, renderCalendar, openEventModal, updateEvent, renderWeeklySchedule, moveMonth, selectDate, addEvent, deleteEvent, importEvents, loadEvents };

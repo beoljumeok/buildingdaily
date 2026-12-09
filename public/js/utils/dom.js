@@ -1,6 +1,7 @@
 // DOM / UI helpers: escHtml, tab change, modal alert/confirm, loading overlay, image viewer, toast.
 
 import { renderManagerMobileFrame, setManagerMobileView } from '../features/managerMobile.js';
+import { renderDeskMenu } from '../features/deskMenu.js';
 
 function escHtml(str) {
     if (!str) return '';
@@ -104,6 +105,7 @@ function changeTab(tabId, el) {
     if (lbl) lbl.textContent = TAB_LABELS[tabId] || tabId;
     if (changed && ['tab4', 'tab5', 'tab8', 'tabNotice'].includes(tabId)) setManagerMobileView(tabId, 'write');
     renderManagerMobileFrame(tabId);
+    renderDeskMenu(tabId);   // 소장 데스크톱 그룹웨어식 메뉴 열(ui-v2 · CSS 가 보이기를 정한다)
     // 모바일에서 탭 선택 시 사이드바 닫기
     const sidebar = document.getElementById('sidebar');
     const overlay = document.getElementById('sidebarOverlay');

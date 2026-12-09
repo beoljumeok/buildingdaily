@@ -772,6 +772,10 @@ function loadMeetings() {
             return saved && saved !== d.date ? `회의일 ${dateKo(d.date)} · 마지막 저장 ${dateKo(saved)}` : `회의일 ${dateKo(d.date)}`;
         };
 
+        // 데스크톱 그룹웨어식(ui-v2) 표 칸 — 회의일 · 구분. 평소엔 .v2d 로 숨는다
+        const v2Cols = (d) => html`<span class="meet-card-d v2d">${dateKo(d.date)}</span><span class="meet-card-k v2d">${(d.rawData?.meetType || 'regular') === 'temp' ? '임시회의' : '정기회의'}</span>`;
+        const v2n = document.getElementById('meetV2Sub');
+        if (v2n) v2n.textContent = `관리단과 공유된 ${state.meetingsData.filter(d => d.status !== '임시저장').length}건`;
         state.meetingsData.forEach(data => {
             if (data.status === '임시저장') {
                 if (state.currentUserRole === 'manager') {
@@ -781,6 +785,7 @@ function loadMeetings() {
                                 <div class="meet-card-ttl">${data.title}</div>
                                 <div class="meet-card-meta">${when(data)}</div>
                             </div>
+                            ${v2Cols(data)}
                             <span class="meet-badge">임시저장</span>
                         </div>`);
                 }
@@ -791,6 +796,7 @@ function loadMeetings() {
                             <div class="meet-card-ttl">${data.title}</div>
                             <div class="meet-card-meta">${when(data)}</div>
                         </div>
+                        ${v2Cols(data)}
                         <span class="meet-badge">공유됨</span>
                     </div>`);
             }

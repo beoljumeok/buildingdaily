@@ -91,7 +91,7 @@ export async function bootApp(page) {
                 get: async () => snapOf(docs),
                 onSnapshot: (cb) => { try { cb(snapOf(docs)); } catch (e) { console.error('snap', e); } return () => {}; },
                 doc: (id) => ({
-                    get: async () => ({ exists: !!DOCS[id], data: () => DOCS[id] || {} }),
+                    get: async () => { const d = DOCS[id] || docs.find((x) => x._id === id); return { exists: !!d, data: () => d || {} }; },   // 컬렉션 안 _id 도 찾는다(점검 증빙 창)
                     update: async () => {}, set: async () => {}, collection: () => chain([]),
                 }),
                 add: async () => ({ id: 'new' }),

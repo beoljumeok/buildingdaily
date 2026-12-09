@@ -6344,3 +6344,944 @@ input.appr-search[hidden] { display: none; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-composer textarea { border: 1px solid #D5D6D8; border-radius: 8px; background: #fff; color: var(--text-main); }
     .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-send { border-radius: 8px; background: var(--primary); color: #fff; }
 }
+
+/* ══ 소장 데스크톱 — 그룹웨어식 틀(12-09 사용자 "데스크톱 화면 전체" · 시안 scratch/mobile-gw-1207/소장-데스크톱-시안.html) ══
+   ★body.ui-v2 + 901px 이상만 — 파일럿(샘플위탁사)·휴대폰·태블릿 무변경. 관리단 B안 틀(위 막대·아이콘 레일)과 같은 값, 색만 소장 파랑.
+   1단계 = 틀만: 위 막대(로고·현장명·사용자) · 72 레일(아이콘+이름) · 220 메뉴 열(= 허브탭을 세로로) · 탭 하나짜리 화면은 큰 제목.
+   ponytail: 마크업은 그대로 두고 CSS 로만 겹쳐 입힌다. 화면별 속(표·KPI 줄)은 다음 단계 */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) { --primary: #2F5BEA; --primary-bg: #EDF2FE; --primary-text: #1F43B8; --primary-light: #EDF2FE; --v2-frame: #F6F8FE; --v2-line: #EAECEF;
+        --text-main: #1C1C1C; --text-sub: #4A4B4C; color: var(--text-main); }
+
+    /* 위 막대 — 레일 위까지 가로지른다(시안). 관리단 로고 칸을 같이 쓴다 */
+    .ui-v2 #mainDashboard:not([data-officer]) .app-topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 40; padding: 0 24px; gap: 16px; background: var(--v2-frame); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(.topbar-label, .topbar-date) { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) .topbar-ofc-brand { flex: 1; display: flex !important; align-items: center; gap: 12px; color: #1C1C1C; font-size: 14px; }
+    .ui-v2 #mainDashboard:not([data-officer]) .topbar-ofc-brand i { width: 24px; height: 24px; flex: none; background: transparent no-repeat;
+        background-image: linear-gradient(var(--primary),var(--primary)), linear-gradient(var(--primary),var(--primary)), linear-gradient(var(--primary),var(--primary)), linear-gradient(var(--primary),var(--primary));
+        background-size: 8px 8px; background-position: 3px 3px, 13px 3px, 3px 13px, 13px 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) .topbar-ofc-brand b { font-size: 18px; font-weight: 700; }
+    .ui-v2 #mainDashboard:not([data-officer]) .topbar-ofc-brand span { padding-left: 16px; border-left: 1px solid var(--v2-line); font-size: 14px; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) .topbar-user-pill { background: none; border: 0; padding: 0; gap: 8px; }
+    .ui-v2 #mainDashboard:not([data-officer]) .topbar-user-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--primary-bg); color: var(--primary-text); font-size: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) .topbar-user-avatar::after { content: "소"; font-size: 12px; font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) .topbar-user-name { font-size: 13px; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) .main-content { padding-top: 52px; box-sizing: border-box; background: #fff; }
+
+    /* 레일 72 — 항목 64 · 아이콘 상자 32(모서리 8) · 이름 12/500 · 선택 = 상자 파랑 + 이름 파랑 */
+    .ui-v2 #mainDashboard:not([data-officer]) .sidebar { width: 72px; min-width: 72px; padding: 60px 0 12px; background: var(--v2-frame); border-right: 1px solid var(--v2-line); align-items: center; overflow: visible; }
+    .ui-v2 #mainDashboard:not([data-officer]) .sidebar > * { width: 100%; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(.sb6-brand, .sb6-site > span, .sb6-user-av, .sb-user-av, .sb6-user-role) { display: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-nav { order: 1; padding: 0; display: flex; flex-direction: column; gap: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-div { order: 2; width: 32px; height: 1px; margin: 8px auto; background: var(--v2-line); border: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-sub { order: 3; }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-site { order: 4; margin: 0; padding: 0; border: 0; background: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-bottom { order: 5; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(.sb6-item, .sb6-dash-link) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; width: 64px; min-height: 64px; margin: 0 auto; padding: 44px 0 0;
+        gap: 0; font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--text-sub); text-align: center; white-space: nowrap; background: none; border: 0; border-radius: 0; cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(.sb6-item, .sb6-dash-link)::before { content: ""; position: absolute; top: 8px; left: 16px; width: 32px; height: 32px; border-radius: 8px; transition: background-color .12s; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(.sb6-item, .sb6-dash-link)::after { content: ""; position: absolute; top: 14px; left: 22px; width: 20px; height: 20px; background: #1C1C1C; -webkit-mask: var(--ofc-ic) center / 20px no-repeat; mask: var(--ofc-ic) center / 20px no-repeat; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(.sb6-item, .sb6-dash-link):hover { background: none; color: #1C1C1C; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(.sb6-item, .sb6-dash-link):hover::before { background: var(--primary-bg); }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-item.active, .ui-v2:has(#tabDash.active) #mainDashboard:not([data-officer]) .sb6-dash-link { background: none; color: var(--primary-text); font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-item.active::before, .ui-v2:has(#tabDash.active) #mainDashboard:not([data-officer]) .sb6-dash-link::before { background: var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-item.active::after, .ui-v2:has(#tabDash.active) #mainDashboard:not([data-officer]) .sb6-dash-link::after { background: #fff; }
+    /* 현황판 › → 레일 항목 '현황판'(글자는 font-size 0 으로 숨기고 이름을 다시 쓴다) */
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-dash-link { font-size: 0; --ofc-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E"); }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-site { display: block; position: relative; }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-site::after { content: "현황판"; position: absolute; top: 44px; left: 0; right: 0; font-size: 12px; font-weight: 500; line-height: 1.3; text-align: center; color: var(--text-sub); pointer-events: none; }
+    .ui-v2:has(#tabDash.active) #mainDashboard:not([data-officer]) .sb6-site::after { color: var(--primary-text); font-weight: 600; }
+
+    /* 문서·결재 건수 — 아이콘 오른쪽 위 빨간 점(시안) */
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-badge { position: absolute; top: 4px; left: 40px; z-index: 1; min-width: 16px; height: 16px; padding: 0 4px; margin: 0; border-radius: 8px; background: #E5484D; color: #fff; font-size: 11px; font-weight: 600; line-height: 16px; }
+    /* 레일 아래 설정 — 글자 크기·나가기·카톡·비밀번호를 작게 */
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-bottom { margin-top: auto; padding: 8px 4px 0; border-top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-fs { display: flex; gap: 2px; padding: 0; margin: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-fs-label { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb-fs-btn { width: 20px; height: 24px; min-height: 0; padding: 0; font-size: 11px; }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-user { justify-content: center; padding: 0; margin: 0; border: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(.sb6-logout, .sb6-pw) { min-height: 28px; padding: 0; border: 0; background: none; font-size: 11px; color: var(--text-sub); text-decoration: none; white-space: nowrap; }
+
+    /* 메뉴 열 220 = nav#v2Menu(deskMenu.js) — 레일 옆 고정 열. 탭이 여럿인 화면의 옛 허브탭은 이 열이 대신한다 */
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-menu:not([hidden]) { display: flex; flex-direction: column; flex: none; width: 220px; padding: 76px 12px 24px; box-sizing: border-box; border-right: 1px solid var(--v2-line); background: #fff; overflow-y: auto; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-menu h2 { margin: 0; padding: 0 8px 16px; font-size: 18px; font-weight: 700; line-height: 1.4; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-menu .v2m-new { height: 36px; margin: 0 0 16px; border: 0; border-radius: 6px; background: var(--primary); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-menu .v2m-g { padding: 12px 8px 4px; font-size: 12px; font-weight: 500; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-menu .v2m-i { display: flex; align-items: center; height: 36px; padding: 0 8px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 14px; color: var(--text-main); text-align: left; cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-menu .v2m-i:hover { background: #F2F4F8; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-menu .v2m-i.on { background: var(--primary-bg); color: var(--primary-text); font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-menu .v2m-i span { margin-left: auto; font-size: 12px; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-menu .v2m-i.on span { color: var(--primary-text); }
+    .ui-v2 #mainDashboard:not([data-officer]) .tab-pane > .hub-tabs:not(.sub):has(> .hub-tab + .hub-tab) { display: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) .tab-pane.active { padding-top: 24px; }
+    /* 탭 하나짜리(오늘 적기·표준 관리일지·분쟁 도우미·현황판) = 메뉴 열 없이 큰 제목 20/700 */
+    .ui-v2 #mainDashboard:not([data-officer]) .tab-pane.active:not(:has(> .hub-tabs:not(.sub) > .hub-tab + .hub-tab)) { padding-top: 24px; }
+    .ui-v2 #mainDashboard:not([data-officer]) .tab-pane > .hub-tabs:not(.sub):not(:has(> .hub-tab + .hub-tab)) { border: 0; margin-bottom: 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) .tab-pane > .hub-tabs:not(.sub):not(:has(> .hub-tab + .hub-tab)) > .hub-tab { padding: 0 !important; border: 0; font-size: 20px; font-weight: 700; line-height: 1.4; min-height: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) .tab-pane > .hub-tabs:not(.sub):not(:has(> .hub-tab + .hub-tab)) > .hub-tab.on { background: none; color: var(--text-main); }
+}
+
+/* ── 소장 데스크톱 그룹웨어식 2단계 — ① 오늘 적기 (시안 '오늘': 숫자 네 칸 · 왼쪽 기록 · 오른쪽 440 먼저 확인할 일) ── */
+.v2-kpis { display: none; }
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .v2-kpis { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 24px; border: 1px solid var(--v2-line); border-radius: 8px; background: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-kpi { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; padding: 16px; border: 0; border-right: 1px solid var(--v2-line); background: none; text-align: left; cursor: pointer; font: inherit; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-kpi:last-child { border-right: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-kpi:hover { background: #F7F8FB; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-kpi .l { font-size: 13px; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-kpi .v { margin-top: 4px; font-size: 20px; font-weight: 700; line-height: 1.4; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-kpi .v.p { color: var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-kpi .v small { margin-left: 2px; font-size: 13px; font-weight: 400; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-kpi .f { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #6B6C70; }
+
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-grid { grid-template-columns: minmax(0, 1fr) 440px; gap: 24px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-panel { border: 1px solid var(--v2-line); border-radius: 8px; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-hd { border-bottom: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-hd-date { font-size: 16px; font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday :is(.tdy6-stream, .tdy6-sugs) { background: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-ai { border: 0; border-radius: 8px; background: #F5F6F8; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-me { border-radius: 8px; background: var(--primary-bg); color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-me-t { color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-inbar { margin: 0 16px 16px; border: 1px solid #D5D6D8; border-radius: 8px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-send { height: 36px; border-radius: 6px; }
+    /* 오른쪽 = 카드 없이 표처럼(시안): 제목 16/600 + 굵은 윗선 아래 줄들 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not { border: 0; border-radius: 0; background: none; overflow: visible; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-panel-hd { padding: 0 0 8px; border-bottom: 1px solid #9B9C9E; font-size: 16px; font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-panel-hd .today-count { font-size: 16px; color: var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-panel-hd .tdy-hd-link { font-size: 13px; font-weight: 500; color: var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-feed { padding: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy-sec-hd { padding: 12px 0 6px; border-bottom-color: var(--v2-line); font-size: 13px; font-weight: 600; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy-r { min-height: 48px; border-bottom: 1px solid var(--v2-line); }
+}
+
+/* ── 소장 데스크톱 그룹웨어식 2단계 — ② 업무 기록 (시안 '업무': 머리 한 줄 · 얇은 선 · 표 같은 최근 일지) ──
+   ponytail: 시안의 '+ 민원 접수 → 접수 창' 은 민원 칸을 창으로 옮기는 JS 가 필요해 이번엔 안 했다 — 민원 칸은 오른쪽에 그대로 */
+@media (min-width: 901px) {
+    /* 카드 공통 — 그림자 없이 얇은 선 · 모서리 8 · 흰 바탕(화면 전부) */
+    .ui-v2 #mainDashboard:not([data-officer]) :is(.record-card, .dash-card) { border: 1px solid var(--v2-line); border-radius: 8px; box-shadow: none; background: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) .record-card-head { border-bottom: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) .record-card-head-title { font-size: 16px; font-weight: 600; color: var(--text-main); }
+
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-dateheader { align-items: center; margin-bottom: 16px; padding: 0 0 16px; border: 0; border-bottom: 1px solid #9B9C9E; border-radius: 0; background: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-date-picker { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-date-picker input { height: 32px; font-size: 14px; border-color: #D5D6D8; border-radius: 6px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-date-title { font-size: 20px; font-weight: 700; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-date-sub { font-size: 13px; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 :is(.record-date-nav, .record-today-btn) { width: auto; min-width: 32px; height: 32px; min-height: 32px; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; color: var(--text-main); font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-layout { gap: 24px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-btn-primary { background: var(--primary); border-color: var(--primary); border-radius: 6px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 :is(.record-btn-ghost, .record-attach-btn) { border-color: #D5D6D8; border-radius: 6px; background: #fff; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 :is(input, textarea):is(.record-input, .record-hyphen-textarea) { border-color: #D5D6D8; border-radius: 8px; background: #fff; }   /* input/textarea 까지 붙여야 전역 input 규칙을 이긴다(§4.18) */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-date-picker { white-space: nowrap; }
+    /* 최근 업무일지 — 표 머리 회색 · 줄 52 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-recent-head { height: 40px; padding: 0 16px; border-top: 1px solid #9B9C9E; background: #F5F6F8; font-size: 13px; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-recent-action { font-size: 13px; color: var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-recent-row { align-items: center; min-height: 52px; padding: 0 16px; border-top: 0; border-bottom: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-recent-date { padding: 0; font-size: 14px; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-recent-summary { font-size: 14px; color: var(--text-main); }
+    /* 민원 상태 탭(접수·처리 중·완료) — 알약 대신 밑줄 없는 글자 탭 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-subj-btn { border-color: #D5D6D8; border-radius: 6px; background: #fff; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-subj-btn.active { border-color: var(--primary); background: var(--primary-bg); color: var(--primary-text); font-weight: 600; }
+}
+
+/* ── 소장 데스크톱 그룹웨어식 2단계 — ③ 문서·결재 (시안 '문서결재': 왼쪽 목록 표 · 오른쪽 회색 미리보기 판) ──
+   ponytail: 시안의 메뉴 열 '결재(진행중·완료·반려) / 종류' 묶음은 관리단 B안처럼 격자를 다시 짜야 해서 이번엔 목록 위 탭을 얇게만 — 다음 차례 */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-two-pane { gap: 24px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .card { border: 1px solid var(--v2-line); border-radius: 8px; box-shadow: none; background: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .dash-card-title { font-size: 16px; font-weight: 600; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .dash-card-title .dash-card-dot { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 :is(.appr-type-chip, .record-complaint-tab) { min-height: 32px; height: 32px; padding: 0 12px; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; box-shadow: none; font-size: 13px; font-weight: 500; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 :is(.appr-type-chip, .record-complaint-tab).active { border-color: var(--primary); background: var(--primary-bg); color: var(--primary-text); font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-type-filter { padding: 0; background: none; border: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 :is(#approvalPendingContainer, #approvalFinalizedContainer, #approvalRejectedContainer) { border-top: 1px solid #9B9C9E; margin-top: 12px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-row { min-height: 52px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--v2-line); border-radius: 0; background: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-row:hover { background: #F7F8FB; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-ttl { font-size: 14px; font-weight: 600; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-meta { font-size: 13px; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-right { border: 0; border-radius: 8px; background: #F5F6F8; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-placeholder { color: var(--text-sub); }
+}
+
+/* ── 소장 데스크톱 그룹웨어식 3단계 — 민원 창 · 문서·결재 메뉴 연결 (메뉴 열 = js/features/deskMenu.js) ── */
+.v2-c-close, .v2-menu, .v2-lv, .v2-lv-v, .v2d { display: none; }
+.record-save-btns { display: contents; }
+.v2-u { font-size: inherit; font-weight: inherit; color: inherit; }   /* 단위 글자 — 평소엔 숫자와 똑같다(현황판) */
+.v2-set-item { display: none; }   /* 데스크톱 그룹웨어식(ui-v2·901px+) 밖에서는 메뉴 열·창 닫기 단추 없음 */
+@media (min-width: 901px) {
+    /* 업무 기록: 업무일지가 한 판을 다 쓰고, 민원 칸은 메뉴의 '+ 민원 접수'·'진행중'·'완료'로 여는 창이 된다(#tab2[data-v2c]) */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-layout { grid-template-columns: minmax(0, 1fr); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2:not([data-v2c]) .record-complaint { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c]::before { content: ""; position: fixed; inset: 0; z-index: 900; background: rgba(28,28,28,.4); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c] .record-complaint { position: fixed; inset: 0; z-index: 901; width: 560px; height: fit-content; max-height: 76vh; margin: auto; overflow-y: auto; border: 0; border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,.2); }
+    /* 창이 떠 있는 동안 레일·메뉴 열도 어둡게, 못 누르게(막은 main-content 안이라 그 둘을 못 덮는다) */
+    .ui-v2:has(#tab2[data-v2c]) #mainDashboard:not([data-officer]) :is(.sidebar, .v2-menu) { filter: brightness(.6); pointer-events: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c] .record-complaint .record-card-head { position: sticky; top: 0; z-index: 1; padding: 20px 24px; background: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c] .record-complaint .record-card-head-title { font-size: 18px; font-weight: 700; }
+    /* 목록 창 제목 — 창 안에서 진행중↔완료를 바꿀 수 있어 '민원 목록' 하나로 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2:not([data-v2c="new"]) .record-complaint .record-card-head-title { font-size: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2:not([data-v2c="new"]) .record-complaint .record-card-head-title::after { content: "민원 목록"; font-size: 18px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c] .v2-c-close { display: grid; place-items: center; width: 32px; height: 32px; margin-left: auto; border: 0; border-radius: 6px; background: none; font-size: 22px; color: var(--text-main); cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c] .v2-c-close:hover { background: #F2F4F8; }
+    /* 접수 창은 접수 칸만, 목록 창은 목록만 — 단 목록에서 '수정'을 누르면 칸이 차므로 그때는 접수 칸도 보인다(편집 중 표시 = 취소 단추 라벨) */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] :is(.record-complaint-tabs, #recordComplaintList) { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2:is([data-v2c="진행중"], [data-v2c="완료"]) .record-complaint-form:not(:has(#complaintContent:not(:placeholder-shown))) { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c] :is(.record-complaint-form, .record-complaint-tabs, #recordComplaintList) { padding-left: 24px; padding-right: 24px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c] #recordComplaintList { padding-bottom: 24px; }
+
+    /* 문서·결재: 진행중·완료·반려는 메뉴 열이 한다 — 목록 위 상태 단추는 숨김(종류 거르기 '전체·기안·지출'은 남김) */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #apprListCard .record-complaint-tabs { display: none; }
+    /* '+ 새 문서' — 휴대폰 아래 시트(v2NewDoc)를 데스크톱에선 가운데 작은 창으로 */
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-sheet:popover-open { position: fixed; inset: 0; margin: auto; height: fit-content; display: flex; flex-direction: column; width: 320px; padding: 16px 20px; border: 0; border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,.2); }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-sheet::backdrop { background: rgba(28,28,28,.4); }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-sheet-t { margin-bottom: 8px; font-size: 18px; font-weight: 700; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-sheet button { display: flex; align-items: center; min-height: 44px; padding: 0 8px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 14px; color: var(--text-main); text-align: left; cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-sheet button:hover { background: #F2F4F8; }
+}
+
+/* ── 소장 데스크톱 그룹웨어식 4단계 — 업무일지를 시안 '업무'대로: 제목줄(업무일지 ‹ 날짜 › 오늘 … 임시 저장·저장) · 항목|값 표 · 최근 업무일지 표 ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 { position: relative; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-dateheader { justify-content: flex-start; gap: 8px; min-height: 36px; margin: 0 0 16px; padding: 0 180px 0 0; border: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-dateheader::before { content: "업무일지"; margin-right: 8px; font-size: 20px; font-weight: 700; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 :is(.record-date-main, .record-date-main > div, .record-date-actions) { display: contents; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 [data-action="recordPrevDay"] { order: 1; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-date-title { order: 2; margin: 0 8px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 [data-action="recordNextDay"] { order: 3; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-today-btn { order: 4; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-date-picker { order: 5; margin-left: 8px; font-size: 0; }   /* '날짜 선택' 글자만 숨김 — 날짜 바로 가기는 남긴다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-date-sub { display: none; }
+    /* 저장 단추는 시안처럼 제목줄 오른쪽 — 칸은 일지 아래에 있지만 #tab2 기준으로 올린다 */
+    /* 항목|값 표 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-journal { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-journal > .record-card-head { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-journal-body { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 0; padding: 0; border-top: 1px solid #9B9C9E; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .v2-lv { display: block; padding: 14px 12px; border-bottom: 1px solid var(--v2-line); background: #F5F6F8; font-size: 13px; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .v2-lv-v { display: block; padding: 14px 12px; border-bottom: 1px solid var(--v2-line); font-size: 14px; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-info-banner { grid-column: 1 / -1; margin: 12px 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-hyphen-wrap { margin: 12px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-journal-footer { margin: 0; padding: 10px 12px; border-top: 1px solid var(--v2-line); border-bottom: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 #workPreview { grid-column: 2; }
+    /* 최근 업무일지 = 날짜|내용 표 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-recent-head { height: auto; margin: 32px 0 12px; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 700; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-recent-action { font-weight: 400; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 #journalRecentList:empty { display: none; }
+}
+
+/* ── 소장 데스크톱 그룹웨어식 5단계 — 오늘 적기를 시안 '오늘'대로: 제목 옆 날짜 · 오른쪽 위 '표준 관리일지 보기' · '먼저 확인할 일' 평평한 표 ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday { position: relative; }
+    /* 날짜·표준 관리일지 단추는 왼쪽 판 머리에 있지만 화면 머리줄로 올린다(판은 위치 기준이 아니라 잘리지 않는다) */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday #todayHdDate { position: absolute; top: 31px; left: 116px; font-size: 14px; font-weight: 400; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-hd-link { position: absolute; top: 24px; right: 32px; display: inline-flex; align-items: center; height: 36px; padding: 0 12px; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; font-size: 0; cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-hd-link::after { content: "표준 관리일지 보기"; font-size: 13px; font-weight: 600; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-hd::before { content: "오늘 기록"; font-size: 15px; font-weight: 700; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-hd::after { content: "말하거나 적으면 업무일지로 정리해 드려요"; font-size: 13px; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-hd { border-bottom: 0; }
+    /* 오른쪽: '먼저 확인할 일 N' — 칸 제목·묶음 제목을 걷고 줄만(시안). 줄 = 이름 | 날짜·구분 | 상태·단추 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-panel-hd { font-size: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-panel-hd::before { content: "먼저 확인할 일"; font-size: 15px; font-weight: 700; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .wf-feed-group > h3,
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-sec-hd,
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r-go { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--v2-line); border-radius: 0; background: none; font-size: 14px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r-body { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) 120px; align-items: center; gap: 12px; min-width: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r-t { flex: 1; font-weight: 600; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not :is(.tdy-r-sub, .tdy-r-m) { font-size: 13px; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r-m.urgent { color: var(--primary-text); font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not :is(.tdy-r-done, .tdy-r-drop) { height: 30px; min-height: 30px; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; font-size: 13px; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not details.wf-feed-group > summary { padding: 12px 16px; border-bottom: 1px solid var(--v2-line); font-size: 13px; color: var(--text-sub); cursor: pointer; }
+}
+
+/* ── 소장 데스크톱 그룹웨어식 6단계 — 문서·결재를 시안 '문서결재'대로: '진행중 N건' 제목 · 구분|제목|상태 표 · 회색 미리보기 판.
+   표 머리(.appr-thead)·구분 칸(.appr-c-kind)은 관리단 B안이 이미 그리고 있어 소장 쪽은 보이기만 한다(approvals.js 무변경) ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-two-pane { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 24px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #apprListCard { order: 1; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #draftSection { order: 2; }   /* 임시 저장함은 시안에 없지만 기능이라 남긴다 — 표 아래로 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #apprListCard > .dash-card-title { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-list-head { display: block; margin: 0 0 16px; font-size: 20px; font-weight: 700; line-height: 1.4; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-list-head small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 :is(#approvalPendingContainer, #approvalFinalizedContainer, #approvalRejectedContainer) { border-top: 1px solid #9B9C9E; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 :is(.appr-row, .appr-thead) { display: grid; grid-template-columns: 64px minmax(0, 1fr) 96px; align-items: center; gap: 0 12px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--v2-line); border-radius: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-thead { height: 40px; background: #F5F6F8; font-size: 13px; font-weight: 600; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-thead span:is(:nth-child(3), :nth-child(4)) { display: none; }   /* 금액·기안일 칸은 관리단 표에만 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-row { min-height: 52px; padding-top: 8px; padding-bottom: 8px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-row:hover { background: #F7F8FB; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-c-kind { display: block; font-size: 13px; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-ttl { font-size: 14px; font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-meta { font-size: 12px; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-stat { padding: 0; background: none; font-size: 13px; font-weight: 600; color: var(--primary-text); }
+    /* 임시 저장 줄은 구분 칸이 없어 두 칸 — 제목 | 상태 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #draftListContainer .appr-row { grid-template-columns: minmax(0, 1fr) 96px; }
+}
+
+
+/* ── 7단계 — 오늘 '먼저 확인할 일'을 시안 표 그대로: 이름 | 날짜·구분 | 상태(점) · 채팅 판 시안 치수 ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r { display: grid; grid-template-columns: minmax(0, 1fr) 110px 96px; gap: 0 12px; height: 48px; min-height: 48px; padding: 0 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-sec-raw .tdy-r { grid-template-columns: minmax(0, 1fr) 110px auto auto; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r-body { display: contents; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r-t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not :is(.tdy-r-m, .tdy-r-done) { grid-column: 3; justify-self: start; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-pre { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not [data-k="민원"] .tdy-r-sub { font-size: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not [data-k="민원"] .tdy-r-sub::after { content: "민원"; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not [data-k="결재"] .tdy-r::after { content: "결재"; grid-column: 2; grid-row: 1; font-size: 13px; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not [data-k="일정"] .tdy-r::after { content: "오늘"; grid-column: 3; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r-m::before,
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not [data-k="일정"] .tdy-r::after { box-sizing: border-box; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r-m::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border: 1.5px solid #B5B6B9; border-radius: 50%; vertical-align: 1px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r-m.urgent::before { border-color: var(--primary); background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); }
+    /* 채팅 판 — 머리는 판 밖(시안), 판 테두리는 머리 아래부터 · 말풍선 앞 로고 없음 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-rec .tdy6-hd { height: 30px; margin-bottom: 8px; padding: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream { padding: 16px 16px 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream > .tdy6-ai { margin-left: 0; max-width: 560px; padding: 10px 14px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream > .tdy6-ai::before { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-tool svg { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-tool { height: 32px; padding: 0 12px; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; font-size: 13px; }
+    /* 판 테두리는 판(.today-rec)이 아니라 안쪽 칸들이 나눠 그린다 — 판에 position 을 주면 위로 올린 날짜·단추가 판 기준으로 내려앉는다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-rec { border: 0; border-radius: 0; background: none; overflow: visible; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-hd-count { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream { border: 1px solid var(--v2-line); border-bottom: 0; border-radius: 8px 8px 0 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday :is(.tdy6-sugs, .tdy6-photos) { border-left: 1px solid var(--v2-line); border-right: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-inbar { margin: 0; padding: 0 16px 16px; border: 1px solid var(--v2-line); border-top: 0; border-radius: 0 0 8px 8px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-compose { padding: 12px; border: 1px solid #D5D6D8; border-radius: 8px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not :is(.tdy-sec, .wf-feed-group) { margin: 0; padding: 0; border: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r { align-items: center; margin: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r-done { align-self: center; margin: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-more { padding: 10px 16px; font-size: 13px; color: var(--primary); }
+    /* 일정 줄 상태 = 반쯤 찬 파란 점 + '오늘'(시안 .st.now) — 숨겨 둔 › 자리를 점으로 쓴다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not [data-k="일정"] .tdy-r-go { display: block; grid-column: 3; grid-row: 1; justify-self: start; width: 8px; height: 8px; border: 1.5px solid var(--primary); border-radius: 50%; background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); font-size: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not [data-k="일정"] .tdy-r::after { grid-row: 1; padding-left: 14px; color: var(--text-main); }
+}
+
+/* ── 8단계 — 업무 남은 차이: '12월 9일 (수)' · 내용 칸 220 · '파일 추가' · 최근 표 날짜|내용|사진 ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) .v2d { display: revert; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 :is(#recordDateLabel, #recordDateWeekday) { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-date-title { padding: 0 8px; margin: 0; font-size: 20px; font-weight: 700; cursor: pointer; }
+    /* 날짜 바로 가기 칸은 숨기고 날짜 글자를 누르면 같은 달력이 열린다(deskMenu.js) */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-date-picker { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-date-nav { width: 32px; padding: 0; justify-content: center; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 textarea.record-hyphen-textarea { height: 220px; min-height: 220px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-attach-btn { height: 32px; padding: 0 12px; font-size: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-attach-btn svg { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-attach-btn::after { content: "파일 추가"; font-size: 13px; font-weight: 500; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 #journalRecentChevron { display: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 #journalRecentList { border-top: 1px solid #9B9C9E; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-recent-row { display: grid; grid-template-columns: 140px minmax(0, 1fr) 100px; align-items: center; gap: 0; height: 52px; min-height: 52px; padding: 0 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-recent-row.record-recent-thead { display: grid; height: 40px; min-height: 40px; background: #F5F6F8; font-size: 13px; font-weight: 600; color: var(--text-sub); cursor: default; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-recent-thead > div:not(:first-child) { padding-left: 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-recent-more { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-recent-ph { padding-left: 16px; font-size: 14px; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-recent-summary { padding-left: 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-save-btns { position: absolute; top: 24px; right: 32px; display: flex; gap: 8px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-save-btns > button { height: 36px; min-height: 36px; margin: 0 !important; padding: 0 12px; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 label.record-attach-btn { min-height: 32px; height: 32px; padding: 0 12px; line-height: 1; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-journal-footer { padding: 12px; }
+}
+
+/* ── 9단계 — 틀: 위 막대 종 · 레일 맨 아래 '설정' · 설정 화면(시안 '설정') ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #topbarBellBtn { display: grid !important; place-items: center; width: 32px; height: 32px; margin-left: auto; border: 0; background: none; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #topbarBellBtn svg { width: 20px; height: 20px; }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-bottom > :not(.v2-set-item) { display: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) .sb6-bottom > .v2-set-item { display: flex; }
+    .ui-v2 #mainDashboard .sb6-item[data-tab="tabSettings"] { --ofc-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1'/%3E%3C/svg%3E"); }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-set { display: grid; grid-template-columns: 140px minmax(0, 1fr); max-width: 720px; border-top: 1px solid #9B9C9E; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-set-k { padding: 12px; border-bottom: 1px solid var(--v2-line); background: #F5F6F8; font-size: 13px; font-weight: 600; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-set-v { display: flex; align-items: center; padding: 12px; border-bottom: 1px solid var(--v2-line); font-size: 14px; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-seg { display: inline-flex; overflow: hidden; border: 1px solid #D5D6D8; border-radius: 6px; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-seg > button { height: 30px; padding: 0 14px; border: 0; border-right: 1px solid #D5D6D8; background: #fff; font: inherit; font-size: 13px; color: var(--text-main); cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-seg > button:last-child { border-right: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-seg > button.active { background: var(--primary-bg); color: var(--primary-text); font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-btn-sm { height: 28px; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; font: inherit; font-size: 13px; font-weight: 500; color: var(--text-main); cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-seg > button.v2-fs-btn { width: auto; min-width: 0; white-space: nowrap; border-radius: 0; }
+}
+
+/* ── 10단계 — 분쟁 도우미를 시안 '분쟁'대로: 흰 판 860 가운데 · 제목줄(분쟁 도우미 + 부제 + 새 상담) · 'Q' 질문 줄 · 아래 입력칸 ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal > .hub-tabs { display: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-panel.dsp-page { height: calc(100vh / var(--v2-zoom, 1) - 52px - 48px); max-width: 860px; padding: 0; border: 0; border-radius: 0; background: #fff; box-shadow: none; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-head { display: flex; align-items: center; gap: 12px; min-height: 36px; margin-bottom: 16px; padding: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-head::before { content: "분쟁 도우미"; font-size: 20px; font-weight: 700; line-height: 1.4; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-head-title { font-size: 13px; font-weight: 400; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-new-btn { height: 32px; margin-left: auto; padding: 0 12px; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; font-size: 13px; font-weight: 500; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-disclaimer { margin: -8px 0 24px; padding: 0; font-size: 12px; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-scroll { padding: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-empty { padding: 0; text-align: left; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-empty > p { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-examples { display: block; max-width: none; margin: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-examples::before { content: "자주 묻는 질문"; display: block; margin: 0 0 8px; font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-examples button { display: flex; align-items: center; width: 100%; height: 48px; margin: 0 0 8px; padding: 0 16px; border: 1px solid var(--v2-line); border-radius: 8px; background: #fff; font-size: 14px; font-weight: 400; color: var(--text-main); text-align: left; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-examples button::before { content: "Q"; margin-right: 12px; font-weight: 700; color: var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-examples button:hover { border-color: var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-bubble.assistant { border: 1px solid var(--v2-line); background: #F5F6F8; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-refs, .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-refs summary { color: var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-refs li { color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-composer { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 8px 8px 8px 16px; border: 1px solid #D5D6D8; border-radius: 8px; background: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-composer textarea { flex: 1; min-height: 0; padding: 0; border: 0; background: none; font-size: 14px; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-send { width: auto; height: 36px; padding: 0 12px; border-radius: 6px; background: var(--primary); font-size: 0; color: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-send svg { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-page .dsp-send::after { content: "보내기"; font-size: 13px; font-weight: 600; }
+}
+
+/* zoom 안의 100vh 는 배율만큼 커진다(§4.12) — 아래 .main-content zoom 과 한 쌍. 배율을 바꾸면 같이 바꿀 것 */
+html[data-fontsize="large"] { --v2-zoom: 1.13; }
+html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
+
+/* ── 11단계 — 현황판을 시안대로: 제목줄 한 줄 · 숫자 4칸 · 표 3개(법정 점검 | 최근 민원 | 오늘 일정) ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash.active { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; column-gap: 12px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash > :not(.hub-tabs, .dash-header) { grid-column: 1 / -1; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash > .hub-tabs { align-self: center; margin: 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-header { display: flex; align-items: center; min-height: 36px; margin: 0; padding: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash > .hub-tabs > .hub-tab { line-height: 36px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-header > div { flex: 1; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash :is(.dash-title, .dash-sub:not(.v2d)) { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-v2sub { font-size: 13px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-cta { height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 600; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 0 0 24px; border: 1px solid var(--v2-line); border-radius: 8px; overflow: hidden; }   /* 제목줄(hub-tabs) 아래 여백 16 이 이미 있다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-metric { padding: 16px; border: 0; border-right: 1px solid var(--v2-line); border-radius: 0; background: #fff; box-shadow: none; min-height: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-metric:last-child { border-right: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-metric-label { margin: 0 0 6px; font-size: 13px; font-weight: 400; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-metric-value { font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--text-main) !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-metric.urgent .dash-metric-value { color: var(--primary) !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .v2-u { margin-left: 3px; font-size: 13px; font-weight: 400; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-metric-sub { display: block; margin-top: 4px; font-size: 12px; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-stack { display: contents; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-card { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; min-height: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash :is(.dash-card-head, .dash-today-head) { display: flex; align-items: center; gap: 0; margin: 0; padding: 0 0 12px; border-bottom: 1px solid #9B9C9E; font-size: 16px; font-weight: 600; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-card-title { font-size: 16px; font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-n { margin-left: 8px; font-size: 16px; font-weight: 600; color: var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-card-action { margin-left: auto; font-size: 0; color: var(--primary); cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-card-action::after { content: "전체 보기 ›"; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-today-head .dash-card-action::after { content: "캘린더 ›"; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash :is(.dash-insp-row, .dash-comp-row, .dash-today-row) { display: grid; align-items: center; height: 52px; margin: 0; padding: 0 16px; border: 0; border-bottom: 1px solid var(--v2-line); border-radius: 0; background: none; font-size: 14px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-insp-row { grid-template-columns: minmax(0, 1fr) 110px 80px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-insp-info { display: contents; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-insp-name { grid-column: 1; grid-row: 1; font-size: 14px; font-weight: 600; color: var(--text-main); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-insp-date { grid-column: 2; grid-row: 1; margin: 0; font-size: 14px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-insp-dday { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0; background: none; font-size: 14px; font-weight: 400; color: var(--text-main) !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash :is(.dash-insp-dday, .dash-comp-st)::before { content: ""; flex: none; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #B5B6B9; border-radius: 50%; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash :is(.dash-insp-dday.urgent, .dash-comp-st)::before { border-color: var(--primary); background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-pill-urgent { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-comp-row { grid-template-columns: minmax(0, 1fr) 110px 80px; cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-comp-dot, .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-comp-meta { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-comp-text { font-size: 14px; font-weight: 600; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-comp-d { display: block; font-size: 14px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-comp-st { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-today-row { grid-template-columns: minmax(0, 1fr) 140px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-today-text { grid-column: 1; grid-row: 1; font-size: 14px; font-weight: 600; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-today-time { grid-column: 2; grid-row: 1; font-size: 14px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-empty { padding: 16px; text-align: left; font-size: 13px; color: #6B6C70; }
+}
+
+/* ── 12단계 — 문서 작성 3종(기안·지출품의·공고문)을 시안대로: 제목줄 + 오른쪽 단추 · 결재칸 · 왼쪽 이름 칸 표 · 미리보기는 단추로 여는 창(공고문만 오른쪽에 둔다) ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice).active { position: relative; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-dochd { display: flex; align-items: center; min-height: 36px; margin: 0 0 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-dochd h1 { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.4; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-stamp { display: table; margin: 0 0 16px; border-collapse: collapse; font-size: 12px; text-align: center; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-stamp :is(th, td) { width: 72px; border: 1px solid #D5D6D8; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-stamp th { height: 22px; background: #F5F6F8; font-weight: 600; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-stamp th[rowspan] { width: 28px; line-height: 1.3; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-stamp td { height: 64px; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-2pane { display: block; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-2pane > div:last-child { display: contents; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-2pane { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 24px; align-items: start; }
+    /* 단추 — 제목줄 오른쪽 */
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-actions { position: absolute; top: 24px; right: 32px; display: flex; flex-direction: row; align-items: center; gap: 8px; width: auto; margin: 0; padding: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-actions > div:not([id], .approved-edit-note), .ui-v2 #mainDashboard:not([data-officer]) #tab8 #expActionBtns { display: contents !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-actions .btn { flex: none; width: auto !important; height: 36px !important; min-height: 36px; margin: 0; padding: 0 12px; border-radius: 6px; font-size: 13px !important; font-weight: 500 !important; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-actions .btn.btn-accent { font-weight: 600 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-actions [data-status="임시저장"] { order: 1; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-actions .v2-prevbtn { order: 2; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-actions .df-submit { order: 3; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-actions #noticeSubmitBtn { order: 3; width: auto !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-actions [data-action="printDoc"] { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-actions .approved-edit-note { order: 0; margin: 0; font-size: 12px; }
+    /* 미리보기 창 */
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .v2-prevwrap { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8)[data-v2prev]::before { content: ""; position: fixed; inset: 0; z-index: 900; background: rgba(28,28,28,.4); }
+    .ui-v2:has(.tab-pane[data-v2prev]) #mainDashboard:not([data-officer]) :is(.sidebar, .v2-menu) { filter: brightness(.6); pointer-events: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8)[data-v2prev] .v2-prevwrap { display: block; position: fixed; inset: 0; z-index: 901; width: 760px; height: fit-content; max-height: 88vh; margin: auto; padding: 0 24px 24px; overflow-y: auto; border-radius: 8px; background: #fff; box-shadow: 0 8px 32px rgba(0,0,0,.2); }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-prevwrap .df-cap { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-prevwrap .v2-prevbar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; height: 56px; margin: 0 -24px 0; padding: 0 16px 0 24px; background: #fff; border-bottom: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-prevbar b { margin-right: auto; font-size: 16px; font-weight: 700; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-x { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: none; font-size: 22px; color: var(--text-main); cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-prevwrap .hwp-preview { margin: 16px 0 0 !important; padding: 16px; border: 0; border-radius: 8px; background: #F5F6F8; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-2pane > div:last-child { padding: 16px; border-radius: 8px; background: #F5F6F8; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .df-cap { margin: 0 0 8px; font-size: 12px; font-weight: 400; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .hwp-preview { padding: 0; border: 0; border-radius: 0; background: #fff; box-shadow: none; }
+    /* 폼 = 왼쪽 이름 칸(140) 표 */
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form { display: block; padding: 0; border: 0; border-top: 1px solid #9B9C9E; border-radius: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form :is(.df-grid2, .notice-row3, .notice-segs) { display: contents; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form .df-sec:has(.df-label) { display: contents; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form .df-sec:has(.df-label) > .df-sec-hd { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form :is(.df-sec:not(:has(.df-label)), div:has(> .df-label)) { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: start; gap: 0; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--v2-line); border-radius: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form :is(.df-sec-hd, .df-label) { grid-column: 1; grid-row: 1 / span 20; align-self: stretch; display: block; margin: 0; padding: 12px; background: #F5F6F8; font-size: 13px; font-weight: 600; line-height: 1.5; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form .df-label .df-act { display: block; margin: 6px 0 0; font-size: 12px; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form .df-label .df-hint { font-size: 12px; font-weight: 400; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form :is(.df-sec:not(:has(.df-label)), div:has(> .df-label)) > :not(.df-sec-hd, .df-label) { grid-column: 2; margin: 12px 12px 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form :is(.df-sec:not(:has(.df-label)), div:has(> .df-label)) > :not(.df-sec-hd, .df-label):last-child { margin-bottom: 12px; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form :is(.df-sec:not(:has(.df-label)), div:has(> .df-label)) > :is(input[type="file"], [style*="display:none"], [style*="display: none"]) { margin: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form :is(input[type="text"], input[type="date"], input[type="time"], input:not([type])) { height: 32px; min-height: 32px; padding: 0 12px; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; box-shadow: none; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form :is(input[type="date"], input[type="time"]) { width: 160px; justify-self: start; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form :is(.df-sec:not(:has(.df-label)), div:has(> .df-label)) > :is(input:not([type="date"], [type="time"]), textarea, div) { width: auto; justify-self: stretch; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form textarea { padding: 10px 12px; border: 1px solid #D5D6D8; border-radius: 6px; box-shadow: none; font-size: 13px; line-height: 1.6; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 #docPurpose { height: 250px; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form :is(.df-ai, .df-textbtn[data-action="aiRefineNotice"]) { justify-self: end; height: 28px; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; font-size: 13px; font-weight: 500; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form .df-dropzone { padding: 16px; border-radius: 8px; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form :is(.wf-paste-button, .wl-photo-add) { height: 32px; min-height: 32px; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 500; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form .notice-chips { gap: 8px; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form .notice-chip { height: 32px; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 400; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form .notice-seg > button { height: 32px; padding: 0 14px; font-size: 13px; font-weight: 400; }
+    /* 기안: 기안 일자 · 시행 일자 · 문서 번호를 한 줄로(시안) — 기안자는 다음 줄. 위 일반 규칙이 더 세서 !important */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 { display: grid !important; grid-template-columns: 140px auto auto auto auto minmax(0, 1fr); align-items: center; border-bottom: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:not(:nth-child(2)) { display: contents !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(1) > .df-label { grid-column: 1 !important; grid-row: 1 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(1) > input { grid-column: 2 !important; grid-row: 1; margin: 12px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(3) > .df-label { grid-column: 3 !important; grid-row: 1 !important; align-self: center !important; padding: 0 12px !important; background: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(3) > input { grid-column: 4 !important; grid-row: 1; margin: 12px 12px 12px 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(4) > .df-label { grid-column: 5 !important; grid-row: 1 !important; align-self: center !important; padding: 0 12px !important; background: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(4) > input { grid-column: 6 !important; grid-row: 1; width: 160px !important; justify-self: start !important; margin: 12px 12px 12px 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(2) { grid-column: 1 / -1; grid-row: 2; border-top: 1px solid var(--v2-line); border-bottom: 0 !important; }
+    /* 공고문: '종류' · '뼈대 · 모양' 한 줄 · '일시' 날짜 시작 ~ 끝 한 줄(시안). 칸 숨김은 notice.js 가 style 로 하므로 :not([style*="none"]) 를 지킨다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form > div:first-child > .df-label { font-size: 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form > div:first-child > .df-label::before { content: "종류"; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form :is(.notice-segs, .notice-row3) { display: grid !important; grid-template-columns: 140px auto auto auto auto auto minmax(0, 1fr); align-items: center; border-bottom: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form :is(.notice-segs, .notice-row3) > div:not([style*="none"]) { display: contents !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form :is(.notice-segs, .notice-row3) > div > .df-label { grid-row: 1 !important; align-self: center !important; padding: 0 12px !important; background: none !important; font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form :is(.notice-segs, .notice-row3) > div > :not(.df-label) { grid-row: 1; margin: 12px 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form :is(.notice-segs, .notice-row3) > div:first-child > .df-label { grid-column: 1 !important; align-self: stretch !important; padding: 12px !important; background: #F5F6F8 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form :is(.notice-segs, .notice-row3) > div:first-child > :not(.df-label) { grid-column: 2; margin: 12px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-segs > div:first-child > .df-label, .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3[data-sk-only] > div:first-child > .df-label { font-size: 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-segs > div:first-child > .df-label::before { content: "뼈대 · 모양"; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3[data-sk-only] > div:first-child > .df-label::before { content: "일시"; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-segs > div:nth-child(2) > .df-label, .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3[data-sk-only] > div:nth-child(2) > .df-label { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-segs > div:nth-child(2) > :not(.df-label) { grid-column: 3; margin-left: 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3[data-sk-only] > div:nth-child(2) > input { grid-column: 3; margin-left: 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3[data-sk-only] > div:nth-child(3) > .df-label { grid-column: 4 !important; font-size: 0 !important; padding: 0 8px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3[data-sk-only] > div:nth-child(3) > .df-label::before { content: "~"; font-size: 13px; font-weight: 400; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3[data-sk-only] > div:nth-child(3) > input { grid-column: 5; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only]) > div:nth-child(2) > .df-label { grid-column: 3 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only]) > div:nth-child(2) > input { grid-column: 4; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only]) > div:nth-child(3) > .df-label { grid-column: 5 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only]) > div:nth-child(3) > input { grid-column: 6; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3 input { width: 120px !important; padding: 0 8px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3 input[type="time"] { width: 88px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-seg { display: inline-flex !important; width: max-content !important; min-width: max-content; justify-self: start; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form > div:first-child .df-hint { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-seg > button { flex: none; width: auto; white-space: nowrap; }
+    /* 회의록: 미리보기 창 없이 머리의 '인쇄 / PDF'(시안) · 정기/임시는 제목 옆 · 일시·장소 한 줄 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .v2-prevwrap, .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-2pane .df-cap, .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-2pane .hwp-preview { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-actions [data-action="printDoc"] { display: inline-flex; align-items: center; order: 2; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-actions [data-status="최종저장"] { order: 3; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .meet-type-row { position: absolute; top: 24px; left: 160px; display: inline-flex !important; gap: 0 !important; height: 36px; align-items: center; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .meet-type-row > .meet-type-btn { height: 32px; min-height: 32px; margin: 0; padding: 0 14px; border: 1px solid #D5D6D8; border-radius: 0; background: #fff; box-shadow: none; font-size: 13px; font-weight: 400; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .meet-type-row > .meet-type-btn:first-child { border-radius: 6px 0 0 6px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .meet-type-row > .meet-type-btn:last-child { border-left: 0; border-radius: 0 6px 6px 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .meet-type-row > .meet-type-btn.on { background: var(--primary-bg); color: var(--primary-text); font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row { display: grid !important; grid-template-columns: 140px auto auto minmax(0, 1fr); align-items: center; border-bottom: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div { display: contents !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(1) > .df-label { grid-column: 1 !important; grid-row: 1 !important; font-size: 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(1) > .df-label::before { content: "일시 · 장소"; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:not(:first-child) > .df-label { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(1) > input { grid-column: 2 !important; grid-row: 1; margin: 12px 8px 12px 12px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(2) > input { grid-column: 3 !important; grid-row: 1; width: 120px !important; margin: 12px 8px 12px 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(3) > input { grid-column: 4 !important; grid-row: 1; width: auto !important; margin: 12px 12px 12px 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .df-label .df-hint { display: none; }
+}
+
+/* ── 13단계 — 기록 모아보기를 시안대로: 제목 ‹ 달 › 건수 … 엑셀 · 검색 + 전체|업무일지|민원 · 한 표(worklog.js renderMoaV2) ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-h1 { display: block; margin: 0; font-size: 20px; font-weight: 700; line-height: 1.4; color: var(--text-main); white-space: nowrap; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 :is(#moaTabs, #moaPaneWork, #moaPaneComp) { display: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .page-header { display: flex; align-items: center; gap: 12px; min-height: 36px; margin: 0 0 16px; padding: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .moa-header-right { display: flex; flex: 1; align-items: center; gap: 8px; margin: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .month-nav { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .month-nav-btn { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .month-nav-btn svg { width: 14px; height: 14px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .month-nav-label { min-width: 0; padding: 0 4px; font-size: 16px; font-weight: 700; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 :is(.moa-stat, .moa-divider) { font-size: 13px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .moa-stat b { font-weight: 400; color: inherit; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .moa-stat-sub { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .moa-excel-btn { height: 32px; min-height: 32px; margin-left: auto; padding: 0 12px; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; box-shadow: none; font-size: 13px; font-weight: 500; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .moa-excel-btn svg { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .moa-search { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; background: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .log-search { flex: 1; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .log-search input { height: 32px; min-height: 32px; border: 1px solid #D5D6D8; border-radius: 6px; box-shadow: none; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-seg > button { height: 30px; padding: 0 14px; border: 0; border-right: 1px solid #D5D6D8; background: #fff; font: inherit; font-size: 13px; color: var(--text-main); white-space: nowrap; cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-seg > button.on { background: var(--primary-bg); color: var(--primary-text); font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa { display: block; border-top: 1px solid #9B9C9E; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-row { display: grid; grid-template-columns: 130px 90px minmax(0, 1fr) 110px 110px; align-items: center; height: 52px; padding: 0 16px; border-bottom: 1px solid var(--v2-line); font-size: 14px; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-row > div { min-width: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-row > div:nth-child(-n+2) { color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-th { height: 40px; background: #F5F6F8; font-size: 13px; font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-th > div { color: #4A4B4C !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-t b { font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-st { display: flex; align-items: center; gap: 6px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-st:is(.now, .done)::before { content: ""; flex: none; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--primary); border-radius: 50%; background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-st.done { color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-st.done::before { border: 0; background: #B5B6B9; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-a { font-size: 13px; color: #6B6C70; text-align: right; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-a button { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-a button:hover { color: var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-moa-empty { padding: 24px 16px; font-size: 13px; color: #6B6C70; }
+}
+
+/* ── 14단계 — 보수 이력을 시안대로: 제목줄 + '+ 새 작업 기록' · 숫자 4칸 · 표(날짜|작업명|업체|금액|분류|수정·삭제) ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint.active { position: relative; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-sub { margin-left: 12px; font-size: 13px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-top-row { display: block; margin: 0 0 24px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-new-btn-v2 { position: absolute; top: 24px; right: 32px; height: 36px; min-height: 36px; padding: 0 12px; border-radius: 6px; box-shadow: none; font-size: 13px; font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid var(--v2-line); border-radius: 8px; overflow: hidden; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stat-card { display: block; min-width: 0; padding: 16px; border: 0; border-right: 1px solid var(--v2-line); border-radius: 0; background: #fff; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stat-card:last-child { border-right: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stat-label { margin: 0 0 6px; font-size: 13px; font-weight: 400; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stat-value { font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint #maintTopCat { font-size: 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .v2-u { margin-left: 3px; font-size: 13px; font-weight: 400; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint :is(.maint-table-head, .maint-record-row) { display: grid; grid-template-columns: 120px minmax(0, 1fr) 140px 140px 90px 110px; align-items: center; gap: 0; padding: 0 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-table-head { height: 40px; margin: 0; border: 0; border-top: 1px solid #9B9C9E; border-radius: 0; background: #F5F6F8; font-size: 13px; font-weight: 600; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-table-head > div:nth-child(2) { font-size: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-table-head > div:nth-child(2)::after { content: "작업명"; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-table-head > div:nth-child(4) { text-align: right; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-table-head > div:nth-child(5) { padding-left: 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-table-head > div:last-child { font-size: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-record-list { border: 0; border-radius: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-record-item { border: 0; border-bottom: 1px solid var(--v2-line); border-radius: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-record-row { height: 52px; min-height: 52px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-row-date { font-size: 14px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-row-info { display: contents; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-row-name { grid-column: 2; overflow: hidden; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 600; color: var(--text-main); text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-row-company { grid-column: 3; margin: 0; font-size: 14px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-row-amount { grid-column: 4; font-size: 14px; font-weight: 400; color: var(--text-main); text-align: right; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-row-cat { grid-column: 5; padding-left: 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-row-cat-chip { padding: 0; border: 0; background: none; font-size: 13px; font-weight: 400; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-row-actions { grid-column: 6; display: flex; justify-content: flex-end; gap: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-row-act-btn { height: auto; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; font-size: 13px; font-weight: 400; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-row-act-btn + .maint-row-act-btn::before { content: "·"; margin: 0 4px; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-row-act-btn:hover { color: var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-shell { position: static !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint :is(#maintRecordPane, .maint-list-pane, .maint-record-list) { margin: 0; padding: 0; border: 0 !important; border-radius: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-record-item { margin: 0; padding: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint :is(.maint-table-head, .maint-record-row) { padding: 0 16px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-record-item:last-child { border-bottom: 1px solid var(--v2-line) !important; }
+}
+
+/* ── 15단계 — 회의록 목록을 시안대로: 제목줄 + '+ 새 회의록' · 표(회의|회의일|구분|상태) · 열람은 가운데 창 ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7.active { position: relative; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-two-pane { display: block; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-left { gap: 24px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-left > .card { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-left .dash-card-dot { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-left .dash-card-title { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-left > .card:last-child .dash-card-title { margin: 0; font-size: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-left [data-action="newMeeting"] { position: absolute; top: 24px; right: 32px; height: 36px !important; padding: 0 12px !important; border: 0; border-radius: 6px; background: var(--primary); box-shadow: none; font-size: 0 !important; color: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-left [data-action="newMeeting"]::after { content: "+ 새 회의록"; font-size: 13px; font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 :is(.v2-mth, .meet-card) { display: grid; grid-template-columns: minmax(0, 1fr) 140px 140px 160px; align-items: center; padding: 0 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .v2-mth { height: 40px; border-top: 1px solid #9B9C9E; background: #F5F6F8; font-size: 13px; font-weight: 600; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-list { display: block; gap: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 #meetDraftListContainer { border-top: 1px solid #9B9C9E; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-card { height: 52px; margin: 0; border: 0; border-bottom: 1px solid var(--v2-line); border-radius: 0; background: none; box-shadow: none; transform: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-card:hover { background: #F8F9FB; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-card-ttl { overflow: hidden; font-size: 14px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-card-meta { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 :is(.meet-card-d, .meet-card-k) { display: block; font-size: 14px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-badge { display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 400; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #B5B6B9; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-placeholder { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7:has(#meetViewArea[style*="display: block"])::before { content: ""; position: fixed; inset: 0; z-index: 900; background: rgba(28,28,28,.4); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 #meetViewArea[style*="display: block"] { position: fixed; inset: 0; z-index: 901; width: 800px; height: fit-content; max-height: 88vh; margin: auto !important; overflow-y: auto; border: 0; border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,.2); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-card { gap: 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab7 .meet-left [data-action="newMeeting"] { min-height: 36px !important; }
+}
+
+/* ── 16단계 — 다가오는 점검을 시안대로: 제목줄 · 표(점검명|예정일|남은 날|증빙|완료) · 아래 두 주 달력.
+   등록 폼·지난 점검·설비로 만들기는 메뉴에서 열 때(open)만 보인다(deskMenu.js afterGo 가 open 을 건다) ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety #habitCal { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety :is(#safetyEditForm, .wf-inspection, .insp-completed):not([open]) { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety #inspectionProfile { margin: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety :is(.v2-ith, .insp-row) { display: grid; grid-template-columns: minmax(0, 1fr) 160px 120px 120px 130px; align-items: center; column-gap: 0; padding: 0 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-ith { height: 40px; border-top: 1px solid #9B9C9E; background: #F5F6F8; font-size: 13px; font-weight: 600; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-list { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-row { height: 52px; min-height: 52px; padding: 0 16px; border-bottom: 1px solid var(--v2-line); background: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-row:hover { background: #F8F9FB; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-name { grid-column: 1; grid-row: 1; overflow: hidden; padding: 0; font-size: 14px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-date { grid-column: 2; grid-row: 1; padding: 0; font-size: 14px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-dday { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; font-size: 14px; font-weight: 400; color: var(--text-main); text-align: left; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-dday::before { content: ""; flex: none; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #9B9C9E; border-radius: 50%; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-dday:is(.soon, .over)::before { border-color: var(--primary); background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-dday.over { color: var(--danger); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-ev { grid-column: 4; grid-row: 1; font-size: 14px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-acts { grid-column: 5; grid-row: 1; display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-done-btn { height: 28px; min-height: 28px; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 4px; background: #fff; font-size: 13px; font-weight: 500; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-more > summary { height: auto; min-height: 0; min-width: 0; padding: 0 4px; border: 0; font-size: 13px; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-row.done .insp-ev { color: var(--text-muted); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-mcal-hd { display: flex; align-items: center; justify-content: space-between; margin: 32px 0 8px; font-size: 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-mcal-hd .dash-card-action { font-size: 13px; color: var(--primary); cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-mcal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid #9B9C9E; border-left: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-mcal > div { border-right: 1px solid var(--v2-line); border-bottom: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-mcal-dn { height: 32px; background: #F5F6F8; font-size: 13px; line-height: 32px; text-align: center; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-mcal-c { display: flex; flex-direction: column; gap: 4px; min-height: 92px; padding: 8px; overflow: hidden; cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-mcal-n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 13px; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-mcal-c.past .v2-mcal-n { color: #B5B6B9; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-mcal-n.today { background: var(--primary); color: #fff; font-weight: 700; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-mcal-ev { overflow: hidden; padding: 2px 6px; border-radius: 3px; background: var(--primary-bg); font-size: 12px; color: var(--primary-text); white-space: nowrap; text-overflow: ellipsis; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-mcal-ev.is-chk { background: #FFF3E0; color: #9A5B00; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-mcal-hd .dash-card-action { height: auto; padding: 0; border: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-more > summary::marker { content: ""; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-more > summary::before { content: none; }
+}
+
+/* ── 17단계 — 캘린더를 시안대로: '2026년 12월 ‹ › 오늘 … + 일정 추가' · 칸 왼쪽 위 작은 날짜 · 오른쪽 칸(고른 날 · 이번 주 · 범례) ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1.active { position: relative; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-legend { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .calendar-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .calendar-layout > .card { margin: 0; padding: 0; border: 0; border-radius: 0; background: none !important; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .pane-head { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 0; border: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 #calTitle { order: -1; margin-right: 8px; font-size: 20px !important; font-weight: 700 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .month-nav-btn { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .month-nav-btn svg { width: 14px; height: 14px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .v2-cal-today { height: 32px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .v2-cal-add { position: absolute; top: 24px; right: 32px; height: 36px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--primary); font: inherit; font-size: 13px; font-weight: 600; color: #fff; cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .calendar-grid { gap: 0; border: 0; border-top: 1px solid #9B9C9E; border-left: 1px solid var(--v2-line); border-radius: 0; background: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .calendar-grid > div { border-right: 1px solid var(--v2-line); border-bottom: 1px solid var(--v2-line); border-radius: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-day-name { height: 32px; padding: 0; background: #F5F6F8 !important; font-size: 13px; font-weight: 400; line-height: 32px; text-align: center; color: #4A4B4C !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; height: auto; min-height: 104px; padding: 8px; border: 0; background: #fff !important; box-shadow: none !important; filter: none !important; overflow: hidden; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-cell:hover { background: #F8F9FB !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-cell.selected { background: #F3F6FD !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-cell > span:first-child { display: grid; place-items: center; min-width: 22px; height: 22px; font-size: 13px !important; font-weight: 400 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-cell > span[style*="--primary"]:first-child { color: var(--text-main) !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-cell.today > span:first-child { border-radius: 50%; background: var(--primary); font-weight: 700 !important; color: #fff !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-out { font-size: 13px; color: #B5B6B9; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-event { display: block; max-width: 100%; margin: 0; padding: 2px 6px; overflow: hidden; border: 0; border-radius: 3px; background: #F0F1F3; font-size: 12px; font-weight: 400; line-height: 1.5; color: #4A4B4C; white-space: nowrap; text-overflow: ellipsis; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-event[data-op="evidence"] { background: var(--primary-bg); color: var(--primary-text); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-event.is-holiday { padding: 0; background: none; color: var(--danger); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 #calGrid ~ div[style*="margin-top:20px"] { display: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1[data-v2add] #calGrid ~ div[style*="margin-top:20px"] { display: flex !important; margin-top: 12px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 #calGrid ~ div input { height: 36px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 #calGrid ~ div .btn { height: 36px !important; border-radius: 6px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 #calendarAgenda { margin: 0 0 24px; padding: 0; border: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 #calendarAgenda h3 { margin: 0; padding: 0 0 8px; border-bottom: 1px solid #9B9C9E; font-size: 15px; font-weight: 700; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 #calendarAgenda > button { display: block; width: 100%; height: 44px; margin: 0; padding: 0 4px; border: 0; border-bottom: 1px solid var(--v2-line); border-radius: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; text-align: left; color: var(--text-main); cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 #calendarAgenda .wf-meta { padding: 12px 4px; font-size: 13px; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 #calAgendaSlot + div { margin: 0 !important; padding: 0 0 8px !important; border-bottom: 1px solid #9B9C9E !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 #calAgendaSlot + div .dash-card-dot { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 #calAgendaSlot + div .dash-card-title { margin: 0; font-size: 15px; font-weight: 700; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 #weeklySchedule > div { padding: 10px 4px !important; font-size: 14px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 #weeklySchedule b { font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .v2-cal-legend { margin: 16px 0 0; font-size: 12px; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .pane-head { justify-content: flex-start; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .v2-cal-add { position: static; order: 9; margin-left: auto; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-wk-rest { display: none; }
+}
+
+/* ── 18단계 — 민원 접수 창을 시안대로: 항목|값 표(민원 주체 · 호수·성명 · 민원 내용 · 사진·메모) · 아래 취소 / 접수 ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint { width: 560px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form { display: grid; grid-template-columns: 120px minmax(0, 1fr); margin: 0 24px; padding: 0 !important; border-top: 1px solid #9B9C9E; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form > :is(.record-field-label, .v2-cl) { grid-column: 1; display: flex; align-items: flex-start; margin: 0; padding: 14px 12px; border-bottom: 1px solid var(--v2-line); background: #F5F6F8; font-size: 13px; font-weight: 600; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form > :is(.record-subj-row, .record-subj-inputs, #complaintContent, .record-complaint-more) { grid-column: 2; margin: 0 !important; padding: 8px 12px; border-bottom: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form > .record-field-label { grid-row: 1; } .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form > .record-subj-row { grid-row: 1; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form > .v2-cl-who { grid-row: 2; } .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form > .record-subj-inputs { grid-row: 2; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form > .v2-cl-txt { grid-row: 3; } .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form > #complaintContent { grid-row: 3; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form > .v2-cl-more { grid-row: 4; } .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form > .record-complaint-more { grid-row: 4; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .record-subj-row { display: flex; gap: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .record-subj-btn { flex: none; height: 30px; min-height: 30px; margin: 0; padding: 0 12px; border: 1px solid #D5D6D8; border-radius: 0; background: #fff; box-shadow: none; font-size: 13px; font-weight: 400; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .record-subj-btn + .record-subj-btn { margin-left: -1px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .record-subj-btn:first-child { border-radius: 4px 0 0 4px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .record-subj-btn:last-child { border-radius: 0 4px 4px 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .record-subj-btn.active { position: relative; border-color: var(--primary); background: var(--primary-bg); font-weight: 600; color: var(--primary-text); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .record-subj-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .record-subj-inputs input.record-input { height: 32px; min-height: 32px; margin: 0; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 4px; box-shadow: none; outline: 0; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form > #complaintContent { box-sizing: border-box; height: auto; min-height: 0; border-left: 0; border-right: 0; border-top: 0; border-radius: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form textarea#complaintContent.record-input { width: auto; margin: 8px 12px !important; padding: 8px 10px; border: 1px solid #D5D6D8; border-radius: 4px; height: 76px; min-height: 76px; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .record-complaint-more > summary { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0; list-style: none; font-size: 0; cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .record-complaint-more > summary::-webkit-details-marker { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .record-complaint-more > summary::before { content: "사진 추가"; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 4px; background: #fff; font-size: 13px; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .record-complaint-more > summary::after { content: "선택"; font-size: 12px; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .record-complaint-actions { grid-column: 1 / -1; grid-row: 5; display: flex; justify-content: flex-end; gap: 8px; margin: 0 -24px; padding: 16px 24px; border-top: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .v2-c-cancel { grid-column: 1 / -1; grid-row: 5; justify-self: end; align-self: center; margin-right: 64px; display: block !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form #btnCancelComplaint { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form :is(.v2-c-cancel, #btnSaveComplaint) { height: 32px; min-height: 32px; padding: 0 12px; border-radius: 4px; box-shadow: none; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .v2-c-cancel { border: 1px solid #D5D6D8; background: #fff; color: var(--text-main); cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form #btnSaveComplaint:has(svg) { font-size: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form #btnSaveComplaint:has(svg) svg { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form #btnSaveComplaint:has(svg)::after { content: "접수"; font-size: 13px; font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form, .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form .record-complaint-actions { background: #fff !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form textarea#complaintContent.record-input { margin-bottom: 8px !important; align-self: start; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form > :is(.v2-cl-more, .record-complaint-more) { border-top: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2[data-v2c="new"] .record-complaint-form > .v2-cl-txt { border-bottom: 0; }
+}
+
+/* ── 19단계 — 점검 완료(증빙) 창을 시안대로: 제목 '점검 완료 처리' × · 항목|값 표(점검명 · 완료일 · 처리 내용 · 증빙) · 취소 / 완료 처리.
+   창은 #mainDashboard 밖(body 의 dialog)이라 범위를 body 로 건다. 관리단 화면은 제외 ── */
+@media (min-width: 901px) {
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) { width: 560px; padding: 0; border: 0; border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,.2); }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .v2d { display: revert; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-head { margin: 0; padding: 20px 24px 16px; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-head h2 { font-size: 18px; font-weight: 700; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate):has(.wf-ev[data-mark]) .wf-head h2 { font-size: 0; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate):has(.wf-ev[data-mark]) .wf-head h2::before { content: "점검 완료 처리"; font-size: 18px; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-head [data-op="close"] { width: 32px; min-height: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: none; font-size: 0; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-head [data-op="close"]::before { content: "×"; font-size: 22px; color: var(--text-main); }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) :is(label:not(.wf-site), .wf-evidence) { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: start; margin: 0 24px; padding: 0; border-bottom: 1px solid var(--v2-line); background: linear-gradient(90deg, #F5F6F8 120px, #fff 120px); font-size: 13px; font-weight: 600; color: #4A4B4C; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-ev { margin: 0 24px; border-top: 1px solid #9B9C9E; border-bottom: 1px solid var(--v2-line); background: linear-gradient(90deg, #F5F6F8 120px, #fff 120px); font-size: 13px; padding: 14px 12px 14px 132px; font-weight: 400; color: #6B6C70; position: relative; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-ev::before { content: "점검명"; position: absolute; left: 12px; top: 14px; font-weight: 600; color: #4A4B4C; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-ev-name { font-weight: 600; color: var(--text-main); }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-ev { display: block; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) label:not(.wf-site) { padding: 14px 0 14px 12px; font-size: 0; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) label:not(.wf-site)::before { font-size: 13px; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) label:has(#wfEvidenceDate)::before { content: "완료일"; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) label:has(#wfEvidenceNote)::before { content: "처리 내용"; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) label :is(input, textarea) { margin: -6px 12px -6px 12px !important; width: auto !important; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 4px; background: #fff; font-size: 13px !important; font-weight: 400; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) #wfEvidenceDate { width: 160px !important; height: 32px; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) #wfEvidenceNote { height: 76px; padding: 8px 10px; resize: vertical; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-evidence { grid-template-columns: 120px auto 1fr; align-items: center; padding: 10px 0; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-evidence-hd { grid-column: 1; grid-row: 1 / 3; align-self: start; padding: 4px 12px; font-size: 0; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-evidence-hd::before { content: "증빙"; font-size: 13px; font-weight: 600; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-evidence > :not(.wf-evidence-hd, input) { grid-column: 2 / -1; margin: 0 12px 6px; font-size: 13px; font-weight: 400; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-evidence > p.wf-meta { display: none; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) #wfEvidenceFiles { grid-column: 2 / -1; margin: 0 12px; font-size: 12px; font-weight: 400; color: #6B6C70; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) #wfEvidenceFiles::file-selector-button { height: 28px; margin-right: 8px; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 4px; background: #fff; font: inherit; font-size: 13px; color: var(--text-main); }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 24px 0 0; padding: 16px 24px; border-top: 1px solid var(--v2-line); }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-foot .wf-site { margin: 0 auto 0 0; font-size: 13px; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-foot .wf-site input { width: 16px; height: 16px; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-foot button { min-height: 32px; height: 32px; padding: 0 12px; border-radius: 4px; font-size: 13px; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-foot .wf-ev-cancel { border: 1px solid #D5D6D8; background: #fff; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate):has(#wfEvidenceComplete:checked) [data-op="saveEvidence"] { font-size: 0; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate):has(#wfEvidenceComplete:checked) [data-op="saveEvidence"]::after { content: "완료 처리"; font-size: 13px; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-error { margin: 0 24px; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-error:empty { display: none; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) label:not(.wf-site)::before { grid-column: 1; grid-row: 1; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) label :is(input, textarea) { grid-column: 2; grid-row: 1; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-evidence-hd .wf-meta { display: none; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) { --primary: #2F5BEA; --primary-bg: #EDF2FE; --primary-text: #1F43B8; --v2-line: #EAECEF; --text-main: #1C1C1C; --text-sub: #4A4B4C; }   /* 창이 #mainDashboard 밖이라 같은 색 값을 다시 준다 */
+}
+
+/* ── 20단계 — 문서·결재 남은 차이: 머리 오른쪽 찾기 · 종류 칩 숨김 · 상태 점+일수 · 고른 줄 · '미리보기' 머리(크게 보기 · 인쇄)
+   · 크게 보기(#tab6[data-v2big]) = 메뉴 열·목록을 걷고 문서 + 오른쪽 요약(mgrApprovalSummary) ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6.active { position: relative; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #approvalSearch { display: block !important; position: absolute; top: 24px; right: 32px; z-index: 2; width: 240px; height: 32px; min-height: 32px; margin: 0; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 6px; box-shadow: none; font-size: 13px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-type-filter { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-side { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-c-st { display: block; font-size: 13px; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-c-st b { display: flex; align-items: center; gap: 6px; font-weight: 400; color: var(--primary-text); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-c-st b::before { content: ""; flex: none; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--primary); border-radius: 50%; background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-c-st small { display: block; padding-left: 14px; font-size: 12px; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 80px minmax(0, 1fr) 130px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-row[aria-current] { background: #F3F6FD; box-shadow: inset 3px 0 0 var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #approvalViewArea .pane-head { display: flex; align-items: center; gap: 8px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #approvalViewArea .dash-card-dot { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #approvalViewArea .pane-head .dash-card-title { margin-right: auto !important; font-size: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #approvalViewArea .pane-head .dash-card-title::after { content: "미리보기"; font-size: 15px; font-weight: 700; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #approvalViewArea .pane-head .btn { height: 30px; min-height: 30px; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 4px; background: #fff; box-shadow: none; font-size: 13px; font-weight: 400; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #approvalViewArea .pane-close, .ui-v2 #mainDashboard:not([data-officer]) #tab6:not([data-v2big]) .v2-big-back, .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] .v2-big-open { display: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6:not([data-v2big]) .v2-big-print { font-size: 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6:not([data-v2big]) .v2-big-print::after { content: "인쇄"; font-size: 13px; }
+
+    .ui-v2:has(#tab6[data-v2big].active) #mainDashboard:not([data-officer]) .v2-menu { display: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] :is(#apprListCard, #draftSection, .appr-placeholder, .appr-list-head) { display: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] .appr-two-pane { display: block; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] .appr-right { background: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalViewArea { display: grid !important; grid-template-columns: minmax(0, 1fr) 320px; column-gap: 32px; margin: -24px -32px -24px 0; padding: 24px 0 24px 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalViewArea > * { grid-column: 1; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalViewArea .pane-head { order: -2; padding: 0 0 16px; margin: 0 0 24px; border-bottom: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalViewArea .pane-head .dash-card-title { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] .v2-big-back { order: -1; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalActionArea { order: -1; display: flex; justify-content: flex-start; gap: 8px; margin: -60px 0 32px 220px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalDocScaler { max-width: 600px; margin: 0 auto; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary { display: block !important; grid-column: 2; grid-row: 1 / span 20; align-self: stretch; min-height: calc(100vh / var(--v2-zoom, 1) - 52px); margin: -24px 0; padding: 32px 24px; border-left: 1px solid var(--v2-line); background: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary h2 { margin: 0 0 6px; font-size: 18px; font-weight: 700; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary .mgr-doc-meta { display: flex; gap: 6px; font-size: 13px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary .mgr-doc-meta span + span::before { content: "· "; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary .mgr-amount { margin-top: 4px; font-size: 13px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary .mgr-amount span { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary [data-mgr-doc-body] { margin: 12px 0 0; font-size: 13px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary h3 { margin: 28px 0 12px; font-size: 12px; font-weight: 400; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary dl { margin: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary dl > div { position: relative; display: flex; gap: 6px; margin: 0 0 20px; padding-left: 24px; font-size: 14px; font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary dl > div::before { content: ""; position: absolute; left: 4px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary :is(dt, dd) { margin: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6:not([data-v2big]) .appr-right { margin-top: 52px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #approvalSearch { padding-left: 32px !important; background-position: 10px center; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6:not([data-v2big]) #approvalViewArea { border: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6:not([data-v2big]) #approvalDocContent { background: #fff; }
+}
+@media (min-width: 901px) { .ui-v2 #mainDashboard:not([data-officer]) #tab3 #moaV2Seg { flex: none; } }
+
+/* ── 21단계 — 월별 보고서 화면판(시안): 제목 ‹ 달 › … 인쇄 · 숫자 네 칸 · 주요 업무 | 민원. 인쇄본(printMonthlyReport)은 그대로 ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly #monthlyReportPrintArea { display: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .rep-toolbar { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 0 0 16px; padding: 0; border: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .v2-h1 { margin-right: 4px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-nav { display: grid; place-items: center; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; box-shadow: none; font-size: 14px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .rep-month { padding: 0 4px; font-size: 16px; font-weight: 700; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .rep-actions { margin-left: auto; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .rep-actions .btn { height: 36px; min-height: 36px; padding: 0 12px; border-radius: 6px; box-shadow: none; font-size: 13px; font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-kpi { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 32px; border: 1px solid var(--v2-line); border-radius: 8px; overflow: hidden; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-kpi > div { padding: 16px; border-right: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-kpi > div:last-child { border-right: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-l { margin: 0 0 6px; font-size: 13px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-n { font-size: 20px; font-weight: 700; line-height: 1.3; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-n small { margin-left: 3px; font-size: 13px; font-weight: 400; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-s { margin-top: 2px; font-size: 12px; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-cols h3 { margin: 0; padding: 0 0 8px; border-bottom: 1px solid #9B9C9E; font-size: 15px; font-weight: 700; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-row { display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 8px; border-bottom: 1px solid var(--v2-line); font-size: 14px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-d { flex: none; width: 70px; color: #4A4B4C; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-t b { font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-st { flex: none; display: flex; align-items: center; gap: 6px; width: 90px; font-size: 13px; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-st::before { content: ""; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; background: #B5B6B9; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-st.now { color: var(--primary-text); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-st.now::before { border: 1.5px solid var(--primary); background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-empty { padding: 16px 8px; font-size: 13px; color: #6B6C70; }
+}
+
+/* ── 22단계 — 표준 관리일지 둘레를 시안대로: 제목 ‹ 달 › … 기간 인쇄 · 인쇄 / 왼쪽 달 목록(stdlog.js renderStdLogMonth) | 오른쪽 미리보기.
+   ★서식(.stdlog-doc) 안쪽은 손대지 않는다 — 줄여 보여 주기(zoom)와 둘레 회색 틀(outline)만. 인쇄 창은 .ui-v2 가 없어 이 규칙이 안 걸린다 ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog.active { display: grid; grid-template-columns: minmax(0, 1fr) 600px; column-gap: 24px; align-items: start; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog > * { grid-column: 1 / -1; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-bar { justify-content: flex-start; gap: 8px; min-height: 36px; margin: 0 0 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-bar > .stdlog-back, .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-datenav { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-mnav { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-mnav:disabled { opacity: .4; cursor: default; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-mlabel { padding: 0 4px; font-size: 16px; font-weight: 700; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-out { margin-left: auto; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog :is(.stdlog-range > summary, .stdlog-out > .stdlog-print) { height: 36px; min-height: 36px; padding: 0 12px; border-radius: 6px; box-shadow: none; font-size: 13px; font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-range > summary { border: 1px solid #D5D6D8; background: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml { grid-column: 1; grid-row: 3 / span 2; border-top: 1px solid #9B9C9E; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml-row { display: grid; grid-template-columns: 150px 1fr 1fr 1fr; align-items: center; width: 100%; height: 52px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--v2-line); background: none; font: inherit; font-size: 14px; color: #4A4B4C; text-align: left; cursor: pointer; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml-row > span:first-child { color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog button.sl-ml-row:hover { background: #F8F9FB; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml-row.on { background: #F3F6FD; box-shadow: inset 3px 0 0 var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml-row.on > span:first-child { font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml-row .bad { color: var(--danger); font-weight: 600; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml-th { height: 40px; background: #F5F6F8; font-size: 13px; font-weight: 600; cursor: default; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog :is(.sl-ml-foot, .sl-ml-empty) { margin: 12px 0 0; padding: 0 4px; font-size: 12px; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-prevhd { grid-column: 2; grid-row: 3; display: flex; align-items: baseline; gap: 8px; padding: 14px 20px 0; border-radius: 8px 8px 0 0; background: #F5F6F8; font-size: 13px; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-prevhd b { font-size: 14px; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-doc { grid-column: 2; grid-row: 4; zoom: .7; max-width: none; margin: 0; outline: 28px solid #F5F6F8; outline-offset: 0; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog { padding-bottom: 32px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .hub-tabs { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml-row { grid-template-columns: 140px 90px minmax(0, 1fr) minmax(0, 1fr); white-space: nowrap; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-prevhd { padding: 14px 20px 34px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-doc { width: calc((600px - 56px) / .7); box-sizing: border-box; margin: 0 28px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog.active { grid-template-columns: minmax(0, 1fr) 500px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-bar { max-width: none; width: auto; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-doc { zoom: .6; width: calc((500px - 34px) / .6); }
+}
+

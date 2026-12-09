@@ -288,7 +288,7 @@ function renderApprovalHead() {
 // 완료·반려 찾기 — 화면에서만 거른다(저장 없음). 진행중 묶음은 건드리지 않는다.
 function applyApprovalSearch() {
     const q = (document.getElementById('approvalSearch')?.value || '').trim().toLowerCase();
-    ['approvalFinalizedContainer', 'approvalRejectedContainer'].forEach((id) => {
+    ['approvalPendingContainer', 'approvalFinalizedContainer', 'approvalRejectedContainer'].forEach((id) => {   // 진행중 찾기 칸은 데스크톱 그룹웨어식(ui-v2)에서만 보인다
         const box = document.getElementById(id); if (!box) return;
         const rows = [...box.querySelectorAll('.appr-row')];
         rows.forEach((r) => { r.style.display = !q || r.dataset.q.includes(q) ? '' : 'none'; });

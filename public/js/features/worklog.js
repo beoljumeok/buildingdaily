@@ -507,10 +507,12 @@ function renderJournalRecent() {
             <div class="record-recent-date">${dateLabel}</div>
             <div class="record-recent-summary">${summary}</div>
             ${more > 0 ? html`<div class="record-recent-more">외 ${more}줄</div>` : ''}
+            <div class="record-recent-ph v2d">${(d.workPhotos || []).length || '—'}</div>
             ${tagChip}
         </div>`;
     });
-    list.innerHTML = html`${rows}`;
+    // 표 머리는 데스크톱 그룹웨어식(ui-v2)에서만 보인다(.v2d) — 날짜 | 내용 | 사진
+    list.innerHTML = rows.length ? html`<div class="record-recent-row record-recent-thead v2d"><div>날짜</div><div>내용</div><div>사진</div></div>${rows}` : '';
     if (empty) empty.style.display = rows.length ? 'none' : 'block';
     if (chevron) {
         chevron.style.display = all.length > 3 ? 'inline-flex' : 'none';
@@ -725,7 +727,43 @@ function renderLogsFiltered() {
         } else {
             complaintContainer.innerHTML = html`${cards.map(card => renderComplaintCard(card))}`;
         }
+        moaV2Data = { logs: filtered, comps: cards };
+        renderMoaV2();
     }
+}
+
+// 데스크톱 그룹웨어식(ui-v2) 모아보기 — 일지·민원을 한 표로(시안 '기록모아보기'). 위 카드와 같은 데이터(filtered·cards)를 쓴다.
+//   평소엔 #moaV2 가 .v2d 로 숨어 있어 그려도 안 보인다.
+let moaV2Data = { logs: [], comps: [] };
+let moaV2Kind = 'all';
+function setMoaV2Kind(el) { moaV2Kind = el.dataset.kind || 'all'; renderMoaV2(); }
+function renderMoaV2() {
+    const box = document.getElementById('moaV2');
+    const seg = document.getElementById('moaV2Seg');
+    if (!box) return;
+    const { logs, comps } = moaV2Data;
+    if (seg) seg.innerHTML = html`${[['all', '전체'], ['log', `업무일지 ${logs.length}`], ['comp', `민원 ${comps.length}`]].map(([k, label]) =>
+        html`<button type="button" data-action="setMoaV2Kind" data-kind="${k}" class="${moaV2Kind === k ? 'on' : ''}" aria-pressed="${moaV2Kind === k}">${label}</button>`)}`;
+    const rows = [
+        ...(moaV2Kind === 'comp' ? [] : logs.map(d => {
+            const lines = (d.content || '').split('\n').map(s => s.trim().replace(/^[-—–•·]\s*/, '')).filter(Boolean);
+            return { date: d.date, kind: '업무일지', text: lines[0] + (lines.length > 1 ? ` 외 ${lines.length - 1}건` : ''), st: '',
+                acts: html`<button type="button" data-action="editLogFromList" data-date="${d.date}">수정</button> · <button type="button" data-action="deleteLogEntry" data-id="${d.id}">삭제</button>` };
+        })),
+        ...(moaV2Kind === 'log' ? [] : comps.map(c => ({
+            date: c.date, kind: '민원', subj: `${c.subjectMain || ''} ${c.subjectSub || ''}`.trim(), text: c.subItems[0]?.text || '',
+            st: c.status === '완료' ? '완료' : '진행중',
+            acts: c._legacy ? html`<button type="button" data-action="migrateOneWorkLog" data-id="${c._realId}">이관</button>`
+                : html`<button type="button" data-action="editComplaint" data-id="${c._id}">수정</button> · <button type="button" data-action="deleteComplaint" data-id="${c._id}">삭제</button>`,
+        }))),
+    ].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    box.innerHTML = html`<div class="v2-moa-row v2-moa-th"><div>날짜</div><div>구분</div><div>내용</div><div>상태</div><div></div></div>
+        ${rows.length ? rows.map(r => html`<div class="v2-moa-row">
+            <div>${r.date ? dateKo(r.date, { weekday: true }) : '—'}</div><div>${r.kind}</div>
+            <div class="v2-moa-t">${r.subj ? html`<b>${r.subj}</b> ` : ''}${r.text}</div>
+            <div class="v2-moa-st ${r.st === '완료' ? 'done' : r.st ? 'now' : ''}">${r.st}</div>
+            <div class="v2-moa-a">${r.acts}</div>
+        </div>`) : html`<div class="v2-moa-empty">조건에 맞는 기록이 없습니다.</div>`}`;
 }
 
 function toggleLogMore(id, btn) {
@@ -1151,4 +1189,4 @@ document.addEventListener('logs:refresh', () => renderLogsFiltered());
 const _logContent = document.getElementById('logContent');
 if (_logContent) _logContent.addEventListener('input', () => entryStart('form'));
 
-export { checkExistingLog, refreshLogIfUntouched, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, renderJournalRecent, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange, toggleJournalRecent, viewLogInMoa, printTimeline, searchTimeline, openRepeatTimeline };
+export { setMoaV2Kind, checkExistingLog, refreshLogIfUntouched, saveWorkLog, editLogFromList, deleteLogEntry, loadLogs, renderLogsFiltered, renderJournalRecent, toggleLogMore, shiftMonth, updateMonthLabel, onMonthInputChange, toggleJournalRecent, viewLogInMoa, printTimeline, searchTimeline, openRepeatTimeline };

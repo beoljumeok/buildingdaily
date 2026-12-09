@@ -1,5 +1,5 @@
 import { state } from '../store.js';
-import { aptCol } from '../api/firebase.js';
+import { aptCol, getAptName } from '../api/firebase.js';
 import { escHtml, html, uiAlert, uiConfirm, showLoading, hideLoading, changeTab, uiToast } from '../utils/dom.js';
 import { getTodayStr, getMonthStr, formatNumber, withTimeout, dateKo } from '../utils/date.js';
 import './tags.js'; // 지우면 drafts·print·meetings 모듈의 평가 순서가 바뀐다.
@@ -73,7 +73,7 @@ function initDashboardListeners() {
 
         // 메트릭 카드
         const pc = document.getElementById('dashPendingCount');
-        if (pc) pc.innerText = pending + "건";
+        if (pc) pc.innerHTML = html`${pending}<small class="v2-u">건</small>`;   // innerText 는 그대로 'N건' — 단위만 데스크톱 그룹웨어식(ui-v2)에서 작게
         // 큰 숫자는 '급한 것'이라는 뜻 — 결재·법정점검 카드와 같은 규칙. 예전엔 HTML 에 urgent 가 박혀 0건도 크게 보였다.
         const pcCard = document.getElementById('dashMetricComplaint');
         if (pcCard) pcCard.classList.toggle('urgent', pending > 0);
@@ -81,6 +81,11 @@ function initDashboardListeners() {
         if (pb) pb.textContent = pending + "건";
         const ph = document.getElementById('dashHeaderPendingCount');
         if (ph) ph.textContent = pending + "건";
+        // 데스크톱 그룹웨어식(ui-v2) 제목 옆 한 줄 · 표 제목 옆 건수 — 평소엔 .v2d 로 숨는다
+        const v2sub = document.getElementById('dashV2Sub');
+        if (v2sub) { const [, m, d] = todayStr.split('-').map(Number); v2sub.textContent = `${getAptName() ? getAptName() + ' · ' : ''}${m}월 ${d}일 (${'일월화수목금토'[new Date(todayStr + 'T12:00:00').getDay()]}) · 미해결 ${pending}건`; }
+        const compN = document.getElementById('dashCompN');
+        if (compN) compN.textContent = pending;
         const ps = document.getElementById('dashPendingSub');
         if (ps) ps.textContent = todayNew ? `오늘 ${todayNew}건 신규` : '오늘 신규 없음';
 
@@ -100,6 +105,8 @@ function initDashboardListeners() {
                     <div class="dash-comp-text" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${it.title}</div>
                     <div class="dash-comp-meta">${meta}</div>
                 </div>
+                <span class="dash-comp-d v2d">${it.date ? dateKo(it.date) : '—'}</span>
+                <span class="dash-comp-st v2d ${isUrgent ? 'new' : ''}">${it.status}</span>
             </div>`;
         });
         const compList = document.getElementById('dashRecentComp');
@@ -119,6 +126,7 @@ function initDashboardListeners() {
         const today = new Date();
         today.setHours(0,0,0,0);
         let dashCount = 0;
+        let openCount = 0;
 
         snap.forEach(doc => {
             const d = doc.data();
@@ -153,6 +161,7 @@ function initDashboardListeners() {
                 <span class="insp-name">${d.name || ''}</span>
                 <span class="insp-date">${dateKo(d.date)}</span>
                 <span class="insp-dday ${ddayCls}">${ddayText}</span>
+                <span class="insp-ev v2d">${(d.evidence || []).length || '—'}</span>
                 <span class="insp-acts">
                     ${completeBtn}<details class="insp-more"><summary>관리</summary><div class="insp-more-actions">${evidenceBtn}
                     <button type="button" class="insp-txt" data-action="editSafetyCheck" data-id="${doc.id}">수정</button>
@@ -162,6 +171,7 @@ function initDashboardListeners() {
 
             // 대시보드 — 미완료 4건. 날짜 오름차순이라 기한 지난 것이 맨 앞에 온다
             //   (2026-10-14 QA U07 — 예전엔 diff >= 0 으로 빠져서 지연된 점검이 현황판에서 안 보였다)
+            if (!isCompleted) openCount++;
             if (!isCompleted && dashCount < 4) {
                 const isUrgent = diff <= 7;
                 dashRows.push(html`<div class="dash-insp-row">
@@ -186,6 +196,10 @@ function initDashboardListeners() {
         const nameEl = document.getElementById('dashSafetyName');
         if (nameEl) nameEl.textContent = closestName || '등록된 점검 일정';
 
+        const sv2 = document.getElementById('safetyV2Sub');
+        if (sv2) sv2.textContent = `${openCount}건` + (closest !== Infinity ? ` · 가장 가까운 것 D-${closest}` : '');
+        const inspN = document.getElementById('dashInspN');
+        if (inspN) inspN.textContent = openCount;
         const inspList = document.getElementById('dashInspList');
         if (inspList) inspList.innerHTML = html`${dashRows}`;
         const inspEmpty = document.getElementById('dashInspEmpty');
@@ -221,7 +235,7 @@ function initDashboardListeners() {
         });
 
         const costEl = document.getElementById('dashMaintCost');
-        if (costEl) costEl.innerText = formatNumber(monthTotal) + '원';
+        if (costEl) costEl.innerHTML = html`${formatNumber(monthTotal)}<small class="v2-u">원</small>`;
         const mAmt = document.getElementById('maintMonthlyAmount');
         if (mAmt) mAmt.textContent = formatNumber(monthTotal) + '원';
         const mCnt = document.getElementById('maintMonthlyCount');
@@ -229,6 +243,17 @@ function initDashboardListeners() {
         // — 소장이 이 숫자를 그대로 회장에게 말하는 자리라 몇 건이 빠진 합계인지 병기한다.
         const noAmtCount = state.maintHistoryData.filter(d => d.autoFromApproval === true && !Number(d.amount) && d.date && d.date.startsWith(thisMonth)).length;
         if (mCnt) mCnt.textContent = monthCount + '건' + (noAmtCount ? ` (금액 안 적은 ${noAmtCount}건 포함)` : '');
+        // 데스크톱 그룹웨어식(ui-v2) 숫자 칸 둘 · 제목 옆 건수 — 평소엔 .v2d 로 숨는다
+        const year = thisMonth.slice(0, 4);
+        const yAmt = document.getElementById('maintYearAmount');
+        if (yAmt) yAmt.innerHTML = html`${formatNumber(state.maintHistoryData.filter(d => (d.date || '').startsWith(year)).reduce((a, d) => a + (Number(d.amount) || 0), 0))}<small class="v2-u">원</small>`;
+        const catN = {};
+        state.maintHistoryData.forEach(d => { const c = (d.reasonTags || [])[0]; if (c) catN[c] = (catN[c] || 0) + 1; });
+        const top = Object.entries(catN).sort((a, b) => b[1] - a[1])[0];
+        const topEl = document.getElementById('maintTopCat');
+        if (topEl) topEl.textContent = top ? `${top[0]} · ${top[1]}건` : '—';
+        const v2sub = document.getElementById('maintV2Sub');
+        if (v2sub) v2sub.textContent = `전체 ${state.maintHistoryData.length}건`;
         renderMaintHistoryList();
         renderMaintVendorSummaryList();
         renderMaintCompanySuggestions();
@@ -247,7 +272,7 @@ function initDashboardListeners() {
             if ((d.status || '대기') === '대기' && d.status !== '임시저장') pending++;
         });
         const el = document.getElementById('dashApprovalCount');
-        if (el) el.textContent = pending + '건';
+        if (el) el.innerHTML = html`${pending}<small class="v2-u">건</small>`;
         const card = document.getElementById('dashMetricApproval');
         if (card) card.classList.toggle('urgent', pending > 0);
     }, err => console.error('현황판 결재 오류:', err)));
@@ -271,6 +296,8 @@ function initDashboardListeners() {
             <span class="dash-today-time">${p.time || '·'}</span>
             <span class="dash-today-text">${p.text}</span>
         </div>`);
+        const todayN = document.getElementById('dashTodayN');
+        if (todayN) todayN.textContent = parsed.length;
         const list = document.getElementById('dashTodayList');
         if (list) list.innerHTML = html`${rows}`;
         const empty = document.getElementById('dashTodayEmpty');
