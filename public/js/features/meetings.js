@@ -48,6 +48,183 @@ function setMeetType(type) {
 }
 
 // ============================================
+// 회의록 새 서식(12-09) — 안건마다 제안 사유·추진 내용·의결 요청·기대 효과·회의 결과. 회계표 없음.
+//   ui-v2 현장(소장 그룹웨어식)만 새 서식으로 쓴다 — 파일럿 현장은 옛 서식 그대로.
+//   저장본은 rawData.agendas 가 있으면 새 서식, 없으면 옛 서식으로 되살린다(어느 현장이든 옛 회의록은 옛 칸으로 고친다).
+//   입력값은 화면(#meetAgendaList)이 원본이다 — 따로 든 배열이 없어 화면과 저장값이 어긋날 일이 없다.
+// ============================================
+let _meetV2 = null;   // null = 현장 설정(body.ui-v2)을 따른다 · true/false = 불러온 회의록의 서식
+const meetV2 = () => _meetV2 ?? document.body.classList.contains('ui-v2');
+const AG_FIELDS = [['reason', '제안 사유'], ['plan', '추진 내용'], ['request', '의결 요청 사항'], ['effect', '기대 효과']];
+const AG_RESULTS = ['원안 가결', '수정 가결', '부결', '보류'];
+const circ = i => '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'[i] || `${i + 1}.`;
+
+function syncMeetMode() {
+    document.querySelector('#tab5 .doc-form')?.classList.toggle('meet-v2', meetV2());
+    if (meetV2() && !document.querySelector('#meetAgendaList .meet-ag')) renderAgendas([{}]);
+}
+
+function readAgendas() {
+    return [...document.querySelectorAll('#meetAgendaList .meet-ag')].map(card => {
+        const v = f => card.querySelector(`[data-f="${f}"]`)?.value || '';
+        return { title: v('title'), reason: v('reason'), plan: v('plan'), request: v('request'), effect: v('effect'),
+            result: card.querySelector('input[type="radio"]:checked')?.value || '', note: v('note') };
+    });
+}
+
+function renderAgendas(list) {
+    const box = document.getElementById('meetAgendaList');
+    if (!box) return;
+    const n = list.length;
+    box.innerHTML = html`${list.map((_, i) => html`
+        <div class="meet-ag" data-i="${i}">
+            <div class="meet-ag-h">
+                <span class="meet-ag-no">${i + 1}</span>
+                <input type="text" id="meetAg${i}_title" data-f="title" placeholder="안건 제목 (예: 화장실 벽면 균열 보수공사의 건)" aria-label="안건 ${i + 1} 제목">
+                ${n > 1 ? html`<button type="button" class="meet-ag-btn" data-action="moveMeetAgenda" data-i="${i}" data-d="-1" aria-label="안건 ${i + 1} 위로" ${i ? '' : 'disabled'}>↑</button>
+                <button type="button" class="meet-ag-btn" data-action="moveMeetAgenda" data-i="${i}" data-d="1" aria-label="안건 ${i + 1} 아래로" ${i < n - 1 ? '' : 'disabled'}>↓</button>
+                <button type="button" class="meet-ag-btn" data-action="delMeetAgenda" data-i="${i}">삭제</button>` : ''}
+            </div>
+            <div class="meet-ag-f">
+                ${AG_FIELDS.map(([f, label]) => html`
+                    <label class="k" for="meetAg${i}_${f}">${label}${f === 'effect' ? html` <small>선택</small>` : ''}</label>
+                    <div><textarea id="meetAg${i}_${f}" data-f="${f}" rows="2"></textarea>
+                    ${f === 'reason' || f === 'plan' ? html`<button type="button" class="df-ai" data-action="aiRefineMeet" data-target="meetAg${i}_${f}">AI로 다듬기</button>` : ''}</div>`)}
+                <span class="k">회의 결과</span>
+                <div><div class="meet-ag-res" role="radiogroup" aria-label="안건 ${i + 1} 회의 결과">
+                    ${AG_RESULTS.map(r => html`<label><input type="radio" name="meetAg${i}_res" value="${r}">${r}</label>`)}
+                </div><input type="text" data-f="note" placeholder="결과 메모 (선택) — 회의 전엔 비워 두세요" aria-label="안건 ${i + 1} 결과 메모"></div>
+            </div>
+        </div>`)}`;
+    // 값은 그린 뒤 넣는다 — 줄바꿈이 든 글을 속성으로 옮기지 않는다
+    list.forEach((a, i) => {
+        const card = box.children[i];
+        ['title', 'note', ...AG_FIELDS.map(([f]) => f)].forEach(f => { card.querySelector(`[data-f="${f}"]`).value = a[f] || ''; });
+        const r = card.querySelector(`input[type="radio"][value="${a.result}"]`);
+        if (r) r.checked = true;
+    });
+}
+
+function addMeetAgenda() {
+    renderAgendas([...readAgendas(), {}]);
+    document.querySelector('#meetAgendaList .meet-ag:last-child input')?.focus();
+}
+function moveMeetAgenda(i, d) {
+    const list = readAgendas(), j = i + d;
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    renderAgendas(list);
+    document.querySelector(`#meetAgendaList [data-action="moveMeetAgenda"][data-i="${j}"][data-d="${d}"]`)?.focus();
+}
+function delMeetAgenda(i) {
+    const list = readAgendas();
+    const drop = () => { list.splice(i, 1); renderAgendas(list.length ? list : [{}]); document.getElementById('meetAgendaList').dispatchEvent(new Event('input', { bubbles: true })); };
+    if (!Object.values(list[i] || {}).some(Boolean)) return drop();
+    uiConfirm({ ok: '삭제', msg: html`안건 ${i + 1}을 지울까요?<br><span class="modal-note">${list[i].title || '제목 없는 안건'}</span>` }, drop);
+}
+
+// 전월 기록에서 골라 넣기(12-09) — 일지 전체를 붙이던 '전월 일지에서 초안 생성'을 새 서식에선 이걸로.
+//   법정 점검(완료) · 보수(합친 한 줄 + 건별) · 민원(합친 한 줄 + 처리 중) · 일지(매일 하는 일 뺀 줄)를 보여 주고 고른 줄만 넣는다.
+//   처음 체크: 점검 · 보수 합계 · 민원 합계 — 관리단 보고에 들어가는 줄. 건별·일지는 골라야 들어간다.
+async function pickPrevRecords() {
+    const prevStr = prevMonthStr(), prevMonthNum = Number(prevStr.split('-')[1]);
+    const inMonth = col => aptCol(col).where('date', '>=', prevStr + '-01').where('date', '<=', prevStr + '-31').get();
+    const md = d => d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '';
+    showLoading(`${prevMonthNum}월 기록 불러오는 중...`);
+    let groups;
+    try {
+        const [chk, mt, cp, wl] = await Promise.all(['legalCheckups', 'maintHistory', 'complaints', 'workLogs'].map(inMonth));
+        const rows = snap => { const a = []; snap.forEach(d => a.push(d.data())); return a.sort((x, y) => String(x.date || '').localeCompare(String(y.date || ''))); };
+        const checks = rows(chk).filter(c => c.completed && c.name);
+        const maints = rows(mt).filter(m => m.name);
+        const comps = rows(cp);
+        const sum = maints.reduce((t, m) => t + (Number(m.amount) || 0), 0);
+        // 매일 하는 일 거르기 — 같은 줄이 3일 이상 나오면 일과로 본다(순찰·청소 입회 등)
+        // ponytail: 글자가 조금만 달라도 다른 줄로 센다. 일과가 새어 나오면 비슷한 줄 묶기(앞 10자 비교 등)로
+        const days = new Map();
+        rows(wl).forEach(l => new Set(String(l.content || '').split('\n').map(t => t.replace(/^[\s\-•·*①-⑳\d.)]+/, '').trim()).filter(t => t.length >= 4))
+            .forEach(t => days.set(t, [...(days.get(t) || []), l.date])));
+        const extra = [...days].filter(([, ds]) => ds.length < 3).slice(0, 10);
+        groups = [
+            ['법정 점검', checks.map(c => ({ t: `${c.name} 완료 (${md(c.date)})`, on: true }))],
+            ['시설 보수', maints.length ? [{ t: maints.length === 1 ? `${maints[0].name} · ${formatNumber(sum)}원` : `${maints[0].name} 외 보수 ${maints.length - 1}건 · ${formatNumber(sum)}원`, on: true },
+                ...(maints.length > 1 ? maints.map(m => ({ t: `${m.name} · ${formatNumber(Number(m.amount) || 0)}원`, sub: true })) : [])] : []],
+            ['민원', comps.length ? [{ t: `민원 ${comps.length}건 접수 · ${comps.filter(c => c.status === '완료').length}건 처리 완료`, on: true },
+                ...comps.filter(c => c.status !== '완료').slice(0, 5).map(c => ({ t: `${c.title || c.content || '민원'} — 처리 중`, sub: true }))] : []],
+            ['업무일지 (매일 하는 일은 뺐어요)', extra.map(([t, ds]) => ({ t: `${t} (${md(ds[0])})` }))],
+        ].filter(([, items]) => items.length);
+    } catch (e) { return uiAlert('기록을 불러오지 못했습니다: ' + escHtml(e.message)); } finally { hideLoading(); }
+    if (!groups.length) return uiAlert(`${prevMonthNum}월 점검·보수·민원·일지 기록이 없습니다.`);
+    const items = groups.flatMap(([, it]) => it);
+    let k = 0;
+    uiConfirm({ ok: '고른 줄 넣기', msg: html`<b>${prevMonthNum}월 기록에서 골라 넣기</b><div class="meet-pick">${groups.map(([g, it]) => html`<h4>${g}</h4>${it.map(x => html`
+        <label class="${x.sub ? 'sub' : ''}"><input type="checkbox" data-k="${k++}" ${x.on ? 'checked' : ''}><span>${x.t}</span></label>`)}`)}</div>` }, () => {
+        const picked = [...document.querySelectorAll('#uiModal .meet-pick input:checked')].map(c => items[Number(c.dataset.k)].t);
+        if (!picked.length) return;
+        const ta = document.getElementById('lastMonthReport');
+        const put = () => { ta.value = picked.map((t, i) => `${circ(i)} ${t}`).join('\n'); ta.dispatchEvent(new Event('input', { bubbles: true })); };
+        if (ta.value.trim()) uiConfirm({ ok: '덮어쓰기', msg: '전월 업무보고를 고른 줄로 바꿀까요?<br><span class="modal-note">지금 적힌 내용은 지워져요.</span>' }, put);
+        else put();
+    });
+}
+
+// 새 서식 인쇄본 — 옛 서식과 같은 머리표(회의일시·참석자) + 전월 업무보고 + 안건 목록 + 안건별 표.
+//   안건 하나(제목+표)는 쪽 사이에서 안 쪼개진다(break-inside). 한 장 맞추기(fitMeetOnePage)는 안 한다 — 안건 수만큼 쪽이 는다.
+//   meet-v2 class 가 그 표시다(저장본 정제에서 class 는 남는다 · approvals.js sanitizeStoredHtml).
+function meetDocV2Html({ docTitle, meetDateStr, meetTime, meetPlace, room, isTemp, attachedImagesHtml }) {
+    const H = 'background-color: #E8EAF6; border: 1px solid #000; text-align: center; padding: 7px; font-weight: bold; vertical-align: middle; -webkit-print-color-adjust: exact; print-color-adjust: exact;';
+    const D = 'border: 1px solid #000; padding: 7px 10px; vertical-align: top; text-align: left;';
+    const agendas = readAgendas().filter(a => Object.values(a).some(v => String(v).trim()));
+    const boxes = a => AG_RESULTS.map(r => `${a.result === r ? '■' : '□'} ${r}`).join(' &nbsp; ');
+    const lastReport = formatIndent(document.getElementById('lastMonthReport').value);
+    const agendaTables = agendas.map((a, i) => `
+        <div style="break-inside: avoid; page-break-inside: avoid; margin-top: 16px;">
+            <div style="font-size: 12pt; font-weight: bold; padding: 4px 0 6px; border-bottom: 2px solid #000; margin-bottom: -1px;"><span style="display: inline-block; background: #000; color: #fff; padding: 1px 8px; margin-right: 8px; -webkit-print-color-adjust: exact; print-color-adjust: exact;">안건 ${i + 1}</span>${escHtml(a.title)}</div>
+            <table style="width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 11pt; table-layout: fixed;">
+                ${AG_FIELDS.filter(([f]) => f !== 'effect' || a.effect.trim()).map(([f, label]) => `<tr><td style="${H} width: 16%;">${label === '의결 요청 사항' ? '의결<br>요청 사항' : label}</td><td style="${D}">${formatIndent(a[f])}</td></tr>`).join('')}
+                <tr><td style="${H} width: 16%;">회의 결과</td><td style="${D}"><div>${boxes(a)}</div>${a.note.trim() ? `<div style="margin-top: 4px;">${formatIndent(a.note)}</div>` : '<div style="border-bottom: 1px dotted #000; height: 24px;"></div>'}</td></tr>
+            </table>
+        </div>`).join('');
+    return `
+        <div id="meetDocInner" class="meet-v2" style="padding: 0 3mm; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; word-break: keep-all; overflow-wrap: anywhere; width: 100%; max-width: 210mm; margin: 0 auto; box-sizing: border-box;">
+            <div style="text-align: center; font-size: 18pt; font-weight: bold; background-color: #E8EAF6; border: 1px solid #000; padding: 12px; margin-bottom: 16px; -webkit-print-color-adjust: exact; print-color-adjust: exact;">${docTitle}</div>
+            <table style="width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 11pt; table-layout: fixed;">
+                <tr>
+                    <td style="${H} width: 16%;">회의일시</td><td style="${D} width: 28%; text-align: center; vertical-align: middle;">${meetDateStr}</td>
+                    <td style="${H} width: 10%;">시 간</td><td style="${D} width: 14%; text-align: center; vertical-align: middle;">${meetTime}</td>
+                    <td style="${H} width: 14%;">회의장소</td><td style="${D} width: 18%; text-align: center; vertical-align: middle;">${meetPlace}</td>
+                </tr>
+                <tr>
+                    <td style="${H}">참석자</td>
+                    <td colspan="5" style="border: 1px solid #000; padding: 0;">
+                        <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 11pt; border: none;">
+                            <tr><td style="width: 50%; padding: 6px; border-right: 1px solid #000; border-bottom: 1px solid #000; font-weight: bold;">■ 회장${room.chair}</td><td style="width: 50%; padding: 6px; border-bottom: 1px solid #000; font-weight: bold;">■ 부회장${room.vice}</td></tr>
+                            <tr><td style="padding: 14px 6px; border-right: 1px solid #000; color: #999;">(서 명)</td><td style="padding: 14px 6px; color: #999;">(서 명)</td></tr>
+                        </table>
+                    </td>
+                </tr>
+                ${isTemp ? '' : `<tr><td style="${H}">전월<br>업무보고</td><td colspan="5" style="${D}">${lastReport}</td></tr>`}
+                <tr>
+                    <td style="${H}">회의안건</td>
+                    <td colspan="5" style="border: 1px solid #000; padding: 0;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 11pt; border: none;">
+                            <tr><td style="width: 66%; padding: 5px; border-right: 1px solid #000; border-bottom: 1px solid #000; text-align: center; font-weight: bold;">안 건</td><td style="padding: 5px; border-bottom: 1px solid #000; text-align: center; font-weight: bold;">회의 결과</td></tr>
+                            ${agendas.map((a, i) => `<tr><td style="padding: 5px 8px; border-right: 1px solid #000; ${i < agendas.length - 1 ? 'border-bottom: 1px solid #000;' : ''}">${circ(i)} ${escHtml(a.title)}</td><td style="padding: 5px; text-align: center; ${i < agendas.length - 1 ? 'border-bottom: 1px solid #000;' : ''}">${a.result ? `■ ${escHtml(a.result)}` : '□가결 □수정 □부결'}</td></tr>`).join('')}
+                        </table>
+                    </td>
+                </tr>
+            </table>
+            ${agendaTables}
+            <div style="margin-top: 28px; text-align: center; break-inside: avoid; break-before: avoid; page-break-before: avoid;">
+                <div style="font-size: 12pt;">${meetDateStr}</div>
+                <div style="margin-top: 6px; font-size: 18pt; font-weight: bold; letter-spacing: 4px;">${escHtml(getAptName())}</div>
+            </div>
+        </div>
+        ${attachedImagesHtml}
+    `;
+}
+
+// ============================================
 // 13c: 전월 데이터 불러오기 — "기록이 문서가 됨"
 // ============================================
 // 기준 월: 회의 일자가 있으면 그 전 달, 없으면 오늘 기준 전 달
@@ -272,7 +449,7 @@ function generateMeetDoc() {
     //   1쪽 아래가 28mm 비었다(위는 10mm). break-before:avoid — 그래도 안 들어가면 혼자 넘어가지 말고 앞 칸(회계보고)과 같이 간다.
     //   approvals.js viewApproval 이 옛 저장본에도 같은 값을 건다(한 쌍)
 
-    const meetDocHtml = `
+    const meetDocHtml = meetV2() ? meetDocV2Html({ docTitle, meetDateStr, meetTime, meetPlace, room, isTemp, attachedImagesHtml }) : `
         <div id="meetDocInner" style="padding: 0 3mm; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; word-break: keep-all; overflow-wrap: anywhere; width: 100%; max-width: 210mm; min-height: calc(297mm - 24mm); margin: 0 auto; box-sizing: border-box;">
             
             <div style="text-align: center; font-size: 18pt; font-weight: bold; background-color: #E8EAF6; border: 1px solid #000; padding: 12px; margin-bottom: 20px; -webkit-print-color-adjust: exact;">
@@ -431,7 +608,7 @@ function generateMeetDoc() {
 const MEET_PAGE_H = 277 * 96 / 25.4, MEET_MIN_ZOOM = 0.8;
 let meetFitFrame = null;
 function fitMeetOnePage(inner) {
-    if (!inner) return;
+    if (!inner || inner.classList.contains('meet-v2')) return;   // 새 서식은 줄이지 않고 쪽을 늘린다(meetDocV2Html)
     // max-width(210mm)도 같이 푼다 — 안 풀면 배율 0.9 아래에서 폭이 210mm×배율로 묶여 표가 종이보다 좁아진다(10-19 실측 163mm)
     const zoomTo = (el, z) => { el.style.zoom = z; el.style.maxWidth = z ? 'none' : ''; };
     zoomTo(inner, '');
@@ -474,13 +651,22 @@ function readMeetingForm() {
         exp5_cur: getAccVal('exp5_cur'), exp5_acc: getAccVal('exp5_acc'), exp5_label: (document.getElementById('exp5_label')?.value || ''),
         exp6_cur: getAccVal('exp6_cur'), exp6_acc: getAccVal('exp6_acc'),   // 법인세
         meetPhotos: [...state.currentMeetPhotos],
-        photoPerPage: _meetPhotoPerPage   // 사진 배치(자동·1·2·4장) — 문서 수정에서 되살림
+        photoPerPage: _meetPhotoPerPage,   // 사진 배치(자동·1·2·4장) — 문서 수정에서 되살림
+        ...(meetV2() ? meetV2Raw() : {})
     };
+}
+// 새 서식 저장값 — agendaTitle(목록 제목)·thisMonthResolution(소장 휴대폰 요약 managerMobile.js)은 안건에서 만든다
+function meetV2Raw() {
+    const agendas = readAgendas();
+    const named = agendas.filter(a => a.title.trim());
+    return { fmt: 'v2', agendas, agendaTitle: named[0]?.title.trim() || '',
+        thisMonthResolution: named.map((a, i) => `${circ(i)} ${a.title.trim()}${a.result ? ` — ${a.result}` : ''}`).join('\n') };
 }
 
 export function readMeetingDraft() {
     const d = readMeetingForm();
     return d.agendaTitle || d.lastMonthReport || d.thisMonthResolution || d.meetPhotos.length ||
+        d.agendas?.some(a => Object.values(a).some(v => String(v).trim())) ||
         Object.entries(d).some(([key, value]) => /^(inc|exp)\d+_(cur|acc|label)$/.test(key) && value)
         ? { ...d, fromExisting: !!state.editingMeetId } : null;
 }
@@ -491,7 +677,7 @@ function submitMeeting(action) {
     const docHtml = document.getElementById('meetPreviewArea').innerHTML;
     if(docHtml.includes("실시간으로 나타납니다")) return uiAlert('문서 내용이 비어 있습니다. 내용을 입력해 주세요.');
     
-    const title = document.getElementById('agendaTitle').value || "정기운영 회의록";
+    const title = readMeetingForm().agendaTitle || "정기운영 회의록";
     // M4: 목록·월별 집계·누적액 이월이 전부 이 date를 쓰므로 '저장한 날'이 아니라 '회의일'로.
     // (7월 회의록을 8월에 저장해도 7월로 집계. 기존 문서는 소급되지 않음)
     const date = document.getElementById('meetDate').value || getTodayStr();
@@ -650,6 +836,9 @@ function deleteMeeting(id) {
 }
 
 function restoreMeetingForm(rawData) {
+    _meetV2 = Array.isArray(rawData.agendas);   // 불러온 회의록의 서식대로(옛 회의록은 옛 칸으로)
+    renderAgendas(_meetV2 && rawData.agendas.length ? rawData.agendas : [{}]);
+    syncMeetMode();
     setMeetType(rawData.meetType || 'regular');
     setMeetPhotoPerPage(rawData.photoPerPage || 'auto');
     document.getElementById('meetDate').value = rawData.meetDate || '';
@@ -802,6 +991,11 @@ function clearMeetForm() {
         state.editingMeetId = null;
         setMeetSaveLabel(false);
 
+        // 서식: 현장 설정으로 되돌리고 안건 칸 하나로
+        _meetV2 = null;
+        renderAgendas([{}]);
+        syncMeetMode();
+
         // localStorage 초안 삭제
         clearLocalStorageDraft('meet');
 }
@@ -836,4 +1030,4 @@ function fitMeetDocPreview() {
     window.addEventListener('resize', fitMeetDocPreview);
 })();
 
-export { setMeetType, setMeetPhotoPerPage, fitMeetOnePage, newMeeting, formatAccInput, parseAccValue, calcAcc, getAccVal, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, publishMeetingDraft, editMeeting, aiRefineMeet, resetMeetForm, loadWorklogsToReport, loadPrevAccCarry };
+export { syncMeetMode, addMeetAgenda, moveMeetAgenda, delMeetAgenda, pickPrevRecords, setMeetType, setMeetPhotoPerPage, fitMeetOnePage, newMeeting, formatAccInput, parseAccValue, calcAcc, getAccVal, generateMeetDoc, submitMeeting, loadMeetings, deleteMeeting, publishMeetingDraft, editMeeting, aiRefineMeet, resetMeetForm, loadWorklogsToReport, loadPrevAccCarry };

@@ -4363,6 +4363,28 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .df-ai { display: block; margin: 6px 0 0 auto; background: none; border: none;
     font-family: inherit; font-size: 13px; font-weight: 700; color: var(--text-sub); cursor: pointer; padding: 2px 0; }
 .df-ai:hover { color: var(--primary-text); text-decoration: underline; }
+/* 회의록 새 서식(12-09) — ui-v2 현장만(meetings.js syncMeetMode 가 .doc-form 에 meet-v2 를 건다). 옛 칸(.meet-old)과 새 칸(.meet-new)을 맞바꾼다 */
+.doc-form:not(.meet-v2) .meet-new, .doc-form.meet-v2 .meet-old { display: none !important; }
+.meet-ag { border: 1px solid #DDE1E8; border-radius: 10px; padding: 12px; margin-top: 10px; background: #fff; }
+.meet-ag-h { display: flex; align-items: center; gap: 6px; }
+.meet-ag-no { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #EDF2FE; color: #1F43B8; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+.meet-ag-h input { flex: 1; min-width: 0; font-weight: 700; }
+.meet-ag-btn { flex: none; height: 34px; min-width: 34px; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; font: inherit; font-size: 13px; color: #4A4B4C; cursor: pointer; }
+.meet-ag-f { display: grid; grid-template-columns: 92px 1fr; gap: 8px 10px; margin-top: 10px; align-items: start; }
+.meet-ag-f > .k { font-size: 13px; font-weight: 700; color: #3A4150; padding-top: 9px; }
+.meet-ag-f > .k small { font-weight: 400; color: #6B6C70; }
+.meet-ag-f textarea { min-height: 64px; }
+.meet-ag-res { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; min-height: 36px; font-size: 14px; }
+.meet-ag-res label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.meet-ag-res + input { margin-top: 6px; }
+.meet-ag-add { width: 100%; height: 44px; margin-top: 10px; border: 1px dashed #9B9C9E; border-radius: 10px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--primary); cursor: pointer; }
+.meet-pick { max-height: 56vh; overflow: auto; text-align: left; margin-top: 10px; }
+.meet-pick h4 { margin: 12px 0 4px; font-size: 13px; color: #4A4B4C; }
+.meet-pick label { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid #EAECEF; font-size: 14px; font-weight: 400; cursor: pointer; }
+.meet-pick label.sub { padding-left: 22px; color: #4A4B4C; }
+.meet-pick input { width: 18px; height: 18px; min-height: 0; margin: 1px 0 0; padding: 0; flex: none; }
+@media (max-width: 640px) { .meet-ag-f { grid-template-columns: 1fr; gap: 4px; } .meet-ag-f > .k { padding-top: 6px; }
+    .meet-ag-h { flex-wrap: wrap; } .meet-ag-h input { flex: 1 1 calc(100% - 32px); } .meet-ag-h .meet-ag-btn:first-of-type { margin-left: auto; } }
 .doc-form input[type="text"], .doc-form input[type="date"], .doc-form input[type="time"], .doc-form textarea {
     background: #fff; border: 1.5px solid var(--line-input); border-radius: var(--ds-radius-input); padding: 10px 12px;
     font-size: 16px; color: var(--text-main); font-family: inherit; width: 100%; box-sizing: border-box; outline: none;

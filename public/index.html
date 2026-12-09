@@ -1493,7 +1493,7 @@
                         <div><div class="df-label">회의 장소</div><input type="text" id="meetPlace" value="관리실"></div>
                     </div>
 
-                    <div>
+                    <div class="meet-old">
                         <!-- AI는 각 입력칸 아래 조용한 글자로 — 라벨 옆마다 파란 링크가 붙으면
                              "회의록을 쓰는 화면"이 아니라 "AI 기능을 고르는 화면"이 된다(2026-08-22). -->
                         <div class="df-label">회의 안건</div>
@@ -1504,22 +1504,30 @@
                     <!-- 전월 업무보고 -->
                     <div id="meetRegularSection">
                         <div class="df-label">전월 업무보고 <span class="df-hint">· 엔터를 치면 ① ② ③ 번호 자동</span>
-                            <button type="button" id="btnLoadToReport" data-action="loadWorklogsToReport" class="df-act">전월 일지에서 초안 생성</button>
+                            <button type="button" id="btnLoadToReport" data-action="loadWorklogsToReport" class="df-act meet-old">전월 일지에서 초안 생성</button>
+                            <button type="button" data-action="pickPrevRecords" class="df-act meet-new">전월 기록에서 골라 넣기</button>
                         </div>
                         <textarea id="lastMonthReport" rows="4" placeholder="내용을 입력하세요"></textarea>
                         <button type="button" class="df-ai" data-action="aiRefineMeet" data-target="lastMonthReport">AI로 다듬기</button>
                     </div>
 
                     <!-- 당월 의결사항 -->
-                    <div>
+                    <div class="meet-old">
                         <div class="df-label"><span id="meetResolutionLabel">당월 의결사항</span> <span class="df-hint">· 엔터를 치면 ① ② ③ 번호 자동</span>
                         </div>
                         <textarea id="thisMonthResolution" rows="4" placeholder="내용을 입력하세요"></textarea>
                         <button type="button" class="df-ai" data-action="aiRefineMeet" data-target="thisMonthResolution">AI로 다듬기</button>
                     </div>
 
+                    <!-- 회의록 새 서식(12-09) — 안건마다 제안 사유·추진 내용·의결 요청·결과. ui-v2 현장만(meetings.js meetV2) -->
+                    <div id="meetAgendaSection" class="meet-new">
+                        <div class="df-label">회의 안건 <span class="df-hint">· 회의 전엔 결과를 비워 두고 인쇄, 회의 뒤 결과를 골라 저장</span></div>
+                        <div id="meetAgendaList"></div>
+                        <button type="button" data-action="addMeetAgenda" class="meet-ag-add">+ 안건 추가</button>
+                    </div>
+
                     <!-- 전월 회계보고 -->
-                    <div id="meetAccSection">
+                    <div id="meetAccSection" class="meet-old">
                         <!-- 펼친 채로 둔다 — 접었더니 실사용 반발이 컸다(2026-08-26).
                              ★id 는 그대로 둬야 한다 — meetings.js 가 meetAccDetails 로 이 영역을 찾는다. -->
                         <div id="meetAccDetails" class="df-sec">

@@ -34,7 +34,8 @@ const LIVE_PREVIEW = {
         } else { docs.generateHWPDoc(); docs.fitDocPhotos().catch(e => console.error('사진 1쪽 맞추기', e)); }
     },
     tab5: () => {
-        if (formEmpty(['agendaTitle', 'lastMonthReport', 'thisMonthResolution'])) {
+        meet.syncMeetMode();   // 새 서식(ui-v2 현장)이면 안건 칸으로 — 탭에 들어올 때마다 맞춘다
+        if (formEmpty(['agendaTitle', 'lastMonthReport', 'thisMonthResolution'], '#tab5 .meet-v2 #meetAgendaList :is(input[type="text"], textarea)')) {
             document.getElementById('meetPreviewArea').innerHTML = skeletonHtml('회 의 록', '안건·보고 내용을 적으면 회의록 서식으로 나타납니다');
         } else meet.generateMeetDoc();
     },
