@@ -25,7 +25,7 @@ await page.evaluate(() => {
   put('legalCheckups', [{ name: '소방시설 작동점검', date: '2026-11-10', completed: true }, { name: '승강기 정기검사', date: '2026-11-28', completed: false }]);
   put('maintHistory', [{ name: '복도등 LED 교체', date: '2026-11-04', amount: 860000 }, { name: '옥상 방수 보수', date: '2026-11-12', amount: 2800000 }]);
   put('complaints', [{ date: '2026-11-03', title: '누수', status: '완료' }, { date: '2026-11-05', title: '502호 배수 지연', status: '처리중' }]);
-  put('workLogs', [1, 2, 3, 4].map(d => ({ date: `2026-11-0${d}`, content: d === 2 ? '- 단지 순찰\n- 보온재 점검' : '- 단지 순찰' })));
+  put('workLogs', [1, 2, 3, 4].map(d => ({ date: `2026-11-0${d}`, content: d === 2 ? '- 단지 순찰\n- 보온재 점검\n1. 305호 누수 점검' : '- 단지 순찰' })));
   const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
   set('meetDate', '2026-12-12'); set('lastMonthReport', '');
 });
@@ -33,7 +33,7 @@ await page.click('[data-action="pickPrevRecords"]');
 await page.waitForSelector('#uiModal .meet-pick');
 const pick = await page.evaluate(() => [...document.querySelectorAll('#uiModal .meet-pick label')].map(l => (l.querySelector('input').checked ? '✓' : '·') + l.textContent.trim()));
 ok(JSON.stringify(pick) === JSON.stringify(['✓소방시설 작동점검 완료 (11/10)', '✓복도등 LED 교체 외 보수 1건 · 3,660,000원', '·복도등 LED 교체 · 860,000원', '·옥상 방수 보수 · 2,800,000원',
-  '✓민원 2건 접수 · 1건 처리 완료', '·502호 배수 지연 — 처리 중', '·보온재 점검 (11/2)']), '③ 골라 넣기 목록·처음 체크 (순찰=일과 빠짐) ' + JSON.stringify(pick));
+  '✓민원 2건 접수 · 1건 처리 완료', '·502호 배수 지연 — 처리 중', '·보온재 점검 (11/2)', '·305호 누수 점검 (11/2)']), '③ 골라 넣기 목록·처음 체크 (순찰=일과 빠짐 · 글머리만 지우고 305호는 남김) ' + JSON.stringify(pick));
 await page.click('#modalConfirm');
 ok(await page.inputValue('#lastMonthReport') === '① 소방시설 작동점검 완료 (11/10)\n② 복도등 LED 교체 외 보수 1건 · 3,660,000원\n③ 민원 2건 접수 · 1건 처리 완료', '③ 고른 줄만 번호 붙여 넣음');
 

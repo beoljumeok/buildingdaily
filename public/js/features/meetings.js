@@ -141,10 +141,11 @@ async function pickPrevRecords() {
         const sum = maints.reduce((t, m) => t + (Number(m.amount) || 0), 0);
         // 매일 하는 일 거르기 — 같은 줄이 3일 이상 나오면 일과로 본다(순찰·청소 입회 등)
         // ponytail: 글자가 조금만 달라도 다른 줄로 센다. 일과가 새어 나오면 비슷한 줄 묶기(앞 10자 비교 등)로
+        // 줄머리는 글머리(- · ① 1.)만 지운다 — 숫자째 지우면 '305호'·'5층'이 '호'·'층'이 됐다(12-09 확인)
         const days = new Map();
-        rows(wl).forEach(l => new Set(String(l.content || '').split('\n').map(t => t.replace(/^[\s\-•·*①-⑳\d.)]+/, '').trim()).filter(t => t.length >= 4))
+        rows(wl).forEach(l => new Set(String(l.content || '').split('\n').map(t => t.replace(/^\s*(?:[-•·*]|[①-⑳]|\d{1,2}[.)])\s*/, '').trim()).filter(t => t.length >= 4))
             .forEach(t => days.set(t, [...(days.get(t) || []), l.date])));
-        const extra = [...days].filter(([, ds]) => ds.length < 3).slice(0, 10);
+        const extra = [...days].filter(([, ds]) => ds.length < 3);   // 자르지 않는다 — 10줄로 잘랐더니 달 초 이틀치만 보였다(12-09 한빛). 창이 스크롤된다
         groups = [
             ['법정 점검', checks.map(c => ({ t: `${c.name} 완료 (${md(c.date)})`, on: true }))],
             ['시설 보수', maints.length ? [{ t: maints.length === 1 ? `${maints[0].name} · ${formatNumber(sum)}원` : `${maints[0].name} 외 보수 ${maints.length - 1}건 · ${formatNumber(sum)}원`, on: true },
