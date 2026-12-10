@@ -7379,7 +7379,9 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(2) > input { box-sizing: border-box; width: 100% !important; max-width: 136px; min-width: 0; margin: 12px 0 !important; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(3) > input { box-sizing: border-box; width: calc(100% - 12px) !important; min-width: 0; margin: 12px 12px 12px 0 !important; }
     /* 오늘 '먼저 확인할 일' — 건수에 안 드는 예정·참고 줄 작은 제목(today.js flatRows) */
-    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-flat-sub { margin: 0; padding: 16px 16px 6px; border-bottom: 1px solid var(--v2-line); font-size: 13px; font-weight: 600; color: var(--text-sub); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-flat-sub { margin: 0; padding: 9px 16px; border-bottom: 1px solid var(--v2-line); background: #F5F6F8; font-size: 13px; font-weight: 600; color: var(--text-sub); }   /* 회색 칸 = 칸 이름(업무일지·설정)과 같은 #F5F6F8 — 흰 줄과 묶음 제목을 가른다(12-10 사용자) */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-feed { overflow-x: hidden; }   /* 긴 안내 글이 가로 스크롤바를 만들던 것 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r-m { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     /* 목록이 상자 안에서만 스크롤된다 — 겹쳐 그리는(숨는) 스크롤바면 아래에 더 있는 줄 모르게 된다 */
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-feed { scrollbar-width: thin; scrollbar-color: #C4C6CA transparent; }
     /* '몇 달째 반복' 줄 — 설명이 셋째 칸(96px)을 넘쳐 잘렸다: 둘째·셋째 칸을 같이 쓴다 */
