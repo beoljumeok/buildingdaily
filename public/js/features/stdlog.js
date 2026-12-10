@@ -196,8 +196,6 @@ export async function onStdLogTabEnter(dateStr) {
     //   보험사가 특정 날짜 기록을 요구하는 게 실제 수요라(모델 v3 §6 D군) 그 경로가 막혀 있었다.
     const jump = document.getElementById('stdlogJump');
     if (jump) { jump.value = date; jump.max = today; }
-    // 데스크톱 그룹웨어식(ui-v2) 왼쪽 달 목록 — 서식과 따로 그린다(서식 렌더를 기다리지도, 건드리지도 않는다)
-    renderStdLogMonth(!dateStr).catch((e) => console.error('표준일지 달 목록', e));
 
     // 그 날짜의 일지 문서(내용 + 설비 점검 + 날씨)를 서버에서 직접 읽음
     let logDoc = null, logRef = null;
@@ -520,68 +518,6 @@ function writePrintWindow(w, bodyHtml) {
     const go = () => { if (printed) return; printed = true; w.focus(); w.print(); };
     w.onload = go;
     setTimeout(go, 700);
-}
-
-// ── 데스크톱 그룹웨어식(ui-v2) 왼쪽 달 목록: 일자 | 금일 업무 | 민원 | 시설 점검 ──
-//   화면에서만 센다(저장 없음). 목록 칸(#stdlogMonthList)이 안 보이면(파일럿·휴대폰) 조회도 하지 않는다.
-//   옛 일지(inspection·content 없는 문서)는 '—' 로 둔다 — 서식의 '기재 없음'과 같은 뜻이다.
-let monthListSeq = 0, monthListCache = null;   // { month, logs: Map(date → workLogs 문서) }
-export async function renderStdLogMonth(refresh = false, follow = true) {
-    const box = document.getElementById('stdlogMonthList');
-    if (!box || getComputedStyle(box).display === 'none') return;
-    const today = getTodayStr(), date = state.stdlogDate || today;
-    if (follow || !state.stdlogListMonth) state.stdlogListMonth = date.slice(0, 7);   // 날짜를 열면 목록도 그 달로
-    const month = state.stdlogListMonth;
-    const [y, m] = month.split('-').map(Number);
-    const lbl = document.getElementById('stdlogMonthLabel');
-    if (lbl) lbl.textContent = `${y}년 ${m}월`;
-    const nextBtn = document.getElementById('stdlogMonthNext');
-    if (nextBtn) nextBtn.disabled = month >= today.slice(0, 7);
-    const dd = new Date(date + 'T00:00:00');
-    const hd = document.getElementById('stdlogPrevDate');
-    if (hd) hd.textContent = `${dd.getMonth() + 1}월 ${dd.getDate()}일 (${WD[dd.getDay()]})`;
-    const seq = ++monthListSeq;
-    if (refresh || monthListCache?.month !== month) {
-        box.innerHTML = html`<p class="sl-ml-empty">불러오는 중…</p>`;
-        const snap = await withTimeout(aptCol('workLogs').where('date', '>=', month + '-01').where('date', '<=', month + '-31').get(), 12000, '일지 목록을 불러오지 못했습니다.')
-            .catch((e) => { if (seq === monthListSeq) box.innerHTML = html`<p class="sl-ml-empty">${e.message || '일지 목록을 불러오지 못했습니다.'}</p>`; throw e; });
-        if (seq !== monthListSeq) return;
-        const logs = new Map();
-        snap.forEach((d) => { const v = d.data(); if (v.date && !logs.has(v.date)) logs.set(v.date, v); });
-        monthListCache = { month, logs };
-    }
-    const { logs } = monthListCache;
-    const dayOf = (ts) => ts?.toDate?.()?.toLocaleDateString('sv-SE') || '';
-    const last = month === today.slice(0, 7) ? Number(today.slice(8, 10)) : new Date(y, m, 0).getDate();
-    let missing = 0;
-    const rows = [];
-    for (let d = last; d >= 1; d--) {
-        const key = `${month}-${String(d).padStart(2, '0')}`;
-        const log = logs.get(key);
-        const lines = log ? String(log.content || '').split('\n').map((s) => s.replace(/^[-—•\s]+/, '').trim()).filter(Boolean).length : 0;
-        const insp = Array.isArray(log?.inspection) ? log.inspection : [];
-        // 서식 ①과 같은 규칙 — 옛 분야명은 mergeFacilities 로 4분야에 접고, 기록 한 줄 없는 날만 '—'(facilityState 주석 11-09)
-        const byFac = mergeFacilities(insp.filter(Boolean));
-        const bad = STD_FACILITIES.filter((fac) => byFac[fac]?.status === '이상').length;
-        const inspText = bad ? `이상 ${bad}` : (!lines && !insp.length) ? '—' : '이상 무';
-        const newC = (state.complaintsData || []).filter((c) => c.date === key).length;
-        const doneC = (state.complaintsData || []).filter((c) => c.status === '완료' && dayOf(c.resolvedAt) === key).length;
-        const compText = [newC && `신규 ${newC}`, doneC && `처리 ${doneC}`].filter(Boolean).join(' · ') || '—';
-        if (!lines && !insp.length) missing++;
-        const wd = new Date(key + 'T00:00:00').getDay();
-        rows.push(html`<button type="button" class="sl-ml-row${key === date ? ' on' : ''}" data-action="openStdLogDay" data-date="${key}">
-            <span>${m}월 ${d}일 (${WD[wd]})</span><span>${lines ? lines + '건' : '—'}</span><span>${compText}</span><span class="${bad ? 'bad' : ''}">${inspText}</span></button>`);
-    }
-    box.innerHTML = html`<div class="sl-ml-row sl-ml-th"><span>일자</span><span>금일 업무</span><span>민원</span><span>시설 점검</span></div>${rows}
-        <p class="sl-ml-foot">날짜를 누르면 오른쪽에 그날 일지가 보여요${missing ? ` · 빠진 날 ${missing}일` : ''}</p>`;
-}
-export function shiftStdLogMonth(delta) {
-    const [y, m] = (state.stdlogListMonth || getTodayStr().slice(0, 7)).split('-').map(Number);
-    const t = new Date(y, m - 1 + delta, 1);
-    const next = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`;
-    if (next > getTodayStr().slice(0, 7)) return;
-    state.stdlogListMonth = next;
-    renderStdLogMonth(false, false).catch((e) => console.error('표준일지 달 목록', e));
 }
 
 // ‹ 전날 / 다음 › — 오늘 이후로는 못 감

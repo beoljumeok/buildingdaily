@@ -121,7 +121,7 @@ export function renderManagerDocumentSummary(doc, kind) {
     }
     for (const role of ['vp', 'pres']) {
         const el = summary.querySelector('[data-mgr-approval="' + role + '"]');
-        if (el) el.textContent = doc[role + 'Status'] || '대기';
+        if (el) el.parentElement.dataset.st = el.textContent = doc[role + 'Status'] || '대기';   // data-st = 데스크톱 결재 진행 점 색(대기는 빈 점)
     }
     document.querySelector('.main-content')?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 }

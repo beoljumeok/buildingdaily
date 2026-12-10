@@ -273,7 +273,7 @@ function ofcStatusHtml(data, myTurn, done, statusText) {
     const who = myTurn ? (state.currentUserRole === 'vp' ? '부회장' : '회장') : data.vpStatus !== '승인' ? '부회장' : '회장';
     const days = data.date ? Math.max(0, Math.floor((Date.now() - new Date(data.date + 'T00:00:00').getTime()) / 864e5)) : NaN;
     const cls = myTurn ? (days >= 30 ? 'late mine' : 'mine') : '';
-    return `<span class="appr-c appr-c-st ${cls}"><b>${who} 결재 대기</b>${isNaN(days) ? '' : `<small> · ${days}일</small>`}</span>`;
+    return `<span class="appr-c appr-c-st ${cls}"><b>${who} 결재 대기</b>${isNaN(days) ? '' : `<small data-d="${days}일째"> · ${days}일</small>`}</span>`;
 }
 
 // 표 머리 — 관리단 데스크톱에서만 보인다(styles.css '관리단 B안'). 소장 목록에선 숨는다.

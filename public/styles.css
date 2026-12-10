@@ -6784,14 +6784,9 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice).active { position: relative; }
     .ui-v2 #mainDashboard:not([data-officer]) .v2-dochd { display: flex; align-items: center; min-height: 36px; margin: 0 0 16px; }
     .ui-v2 #mainDashboard:not([data-officer]) .v2-dochd h1 { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.4; color: var(--text-main); }
-    .ui-v2 #mainDashboard:not([data-officer]) .v2-stamp { display: table; margin: 0 0 16px; border-collapse: collapse; font-size: 12px; text-align: center; }
-    .ui-v2 #mainDashboard:not([data-officer]) .v2-stamp :is(th, td) { width: 72px; border: 1px solid #D5D6D8; }
-    .ui-v2 #mainDashboard:not([data-officer]) .v2-stamp th { height: 22px; background: #F5F6F8; font-weight: 600; color: #4A4B4C; }
-    .ui-v2 #mainDashboard:not([data-officer]) .v2-stamp th[rowspan] { width: 28px; line-height: 1.3; }
-    .ui-v2 #mainDashboard:not([data-officer]) .v2-stamp td { height: 64px; color: var(--text-main); }
     .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-2pane { display: block; }
     .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-2pane > div:last-child { display: contents; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-2pane { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 24px; align-items: start; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-2pane { display: grid; grid-template-columns: minmax(0, 1fr) min(420px, 34%); gap: 24px; align-items: start; }
     /* 단추 — 제목줄 오른쪽 */
     .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-actions { position: absolute; top: 24px; right: 32px; display: flex; flex-direction: row; align-items: center; gap: 8px; width: auto; margin: 0; padding: 0; }
     .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-actions > div:not([id], .approved-edit-note), .ui-v2 #mainDashboard:not([data-officer]) #tab8 #expActionBtns { display: contents !important; }
@@ -6947,7 +6942,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stat-value { font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--text-main); }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMaint #maintTopCat { font-size: 16px; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .v2-u { margin-left: 3px; font-size: 13px; font-weight: 400; color: #4A4B4C; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint :is(.maint-table-head, .maint-record-row) { display: grid; grid-template-columns: 120px minmax(0, 1fr) 140px 140px 90px 110px; align-items: center; gap: 0; padding: 0 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint :is(.maint-table-head, .maint-record-row) { display: grid; grid-template-columns: 100px minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 2fr) 100px; align-items: center; gap: 0 16px; padding: 0 16px; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-table-head { height: 40px; margin: 0; border: 0; border-top: 1px solid #9B9C9E; border-radius: 0; background: #F5F6F8; font-size: 13px; font-weight: 600; color: #4A4B4C; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-table-head > div:nth-child(2) { font-size: 0; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-table-head > div:nth-child(2)::after { content: "작업명"; font-size: 13px; }
@@ -7140,23 +7135,24 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-ev::before { content: "점검명"; position: absolute; left: 12px; top: 14px; font-weight: 600; color: #4A4B4C; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-ev-name { font-weight: 600; color: var(--text-main); }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-ev { display: block; }
-    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) label:not(.wf-site) { padding: 14px 0 14px 12px; font-size: 0; }
-    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) label:not(.wf-site)::before { font-size: 13px; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) label:not(.wf-site) { padding: 14px 0; font-size: 0; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) label:not(.wf-site)::before { padding: 0 12px; font-size: 13px; }   /* 칸 안쪽 여백은 제목에만 — 입력칸이 점검명 글자와 같은 줄에 선다 */
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) label:has(#wfEvidenceDate)::before { content: "완료일"; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) label:has(#wfEvidenceNote)::before { content: "처리 내용"; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) label :is(input, textarea) { margin: -6px 12px -6px 12px !important; width: auto !important; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 4px; background: #fff; font-size: 13px !important; font-weight: 400; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) #wfEvidenceDate { width: 160px !important; height: 32px; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) #wfEvidenceNote { height: 76px; padding: 8px 10px; resize: vertical; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-evidence { grid-template-columns: 120px auto 1fr; align-items: center; padding: 10px 0; }
-    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-evidence-hd { grid-column: 1; grid-row: 1 / 3; align-self: start; padding: 4px 12px; font-size: 0; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-evidence-hd { grid-column: 1; grid-row: 1 / 3; align-self: start; padding: 6px 12px; font-size: 0; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-evidence-hd::before { content: "증빙"; font-size: 13px; font-weight: 600; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-evidence > :not(.wf-evidence-hd, input) { grid-column: 2 / -1; margin: 0 12px 6px; font-size: 13px; font-weight: 400; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-evidence > p.wf-meta { display: none; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) #wfEvidenceFiles { grid-column: 2 / -1; margin: 0 12px; font-size: 12px; font-weight: 400; color: #6B6C70; }
-    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) #wfEvidenceFiles::file-selector-button { height: 28px; margin-right: 8px; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 4px; background: #fff; font: inherit; font-size: 13px; color: var(--text-main); }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) #wfEvidenceFiles::file-selector-button { height: 32px; margin-right: 8px; padding: 0 12px; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; font: inherit; font-size: 13px; font-weight: 500; color: var(--text-main); cursor: pointer; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 24px 0 0; padding: 16px 24px; border-top: 1px solid var(--v2-line); }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-foot .wf-site { margin: 0 auto 0 0; font-size: 13px; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-foot .wf-site input { width: 16px; height: 16px; }
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate):has(.wf-ev[data-mark]) .wf-foot .wf-site { visibility: hidden; }   /* '완료'로 연 창 — 제목·단추가 이미 완료 처리라 체크칸이 겹말이었다('관리'로 열면 그대로 보인다) */
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-foot button { min-height: 32px; height: 32px; padding: 0 12px; border-radius: 4px; font-size: 13px; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-foot .wf-ev-cancel { border: 1px solid #D5D6D8; background: #fff; }
     .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate):has(#wfEvidenceComplete:checked) [data-op="saveEvidence"] { font-size: 0; }
@@ -7181,7 +7177,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-c-st b::before { content: ""; flex: none; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--primary); border-radius: 50%; background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-c-st small { display: block; padding-left: 14px; font-size: 12px; color: #6B6C70; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 :is(.appr-row, .appr-thead) { grid-template-columns: 80px minmax(0, 1fr) 130px; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-row[aria-current] { background: #F3F6FD; box-shadow: inset 3px 0 0 var(--primary); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-row[aria-current] { background: #F3F6FD; }   /* 왼쪽 색 막대 금지(사용자 2026-12-10) — 선택은 바탕색만 */
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 #approvalViewArea .pane-head { display: flex; align-items: center; gap: 8px; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 #approvalViewArea .dash-card-dot { display: none; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 #approvalViewArea .pane-head .dash-card-title { margin-right: auto !important; font-size: 0; }
@@ -7250,38 +7246,162 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-empty { padding: 16px 8px; font-size: 13px; color: #6B6C70; }
 }
 
-/* ── 22단계 — 표준 관리일지 둘레를 시안대로: 제목 ‹ 달 › … 기간 인쇄 · 인쇄 / 왼쪽 달 목록(stdlog.js renderStdLogMonth) | 오른쪽 미리보기.
-   ★서식(.stdlog-doc) 안쪽은 손대지 않는다 — 줄여 보여 주기(zoom)와 둘레 회색 틀(outline)만. 인쇄 창은 .ui-v2 가 없어 이 규칙이 안 걸린다 ── */
+/* ── 22단계 — 표준 관리일지: 제목 · ‹ 날짜 › … 기간 인쇄 · 인쇄 / 그 아래 서식을 크게.
+   ★서식(.stdlog-doc) 안쪽은 손대지 않는다 — 폭만 넓힌다. 인쇄 창에는 .ui-v2 가 없어 이 규칙이 안 걸린다.
+   (12-09 사용자 "일자 목록 지우고 일지를 크게" — 왼쪽 달 목록·미리보기 배치는 걷었다) ── */
 @media (min-width: 901px) {
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog.active { display: grid; grid-template-columns: minmax(0, 1fr) 600px; column-gap: 24px; align-items: start; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog > * { grid-column: 1 / -1; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-bar { justify-content: flex-start; gap: 8px; min-height: 36px; margin: 0 0 16px; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-bar > .stdlog-back, .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-datenav { display: none; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-mnav { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid #D5D6D8; border-radius: 6px; background: #fff; font: inherit; font-size: 14px; cursor: pointer; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-mnav:disabled { opacity: .4; cursor: default; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-mlabel { padding: 0 4px; font-size: 16px; font-weight: 700; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .hub-tabs, .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-bar > .stdlog-back { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-bar { justify-content: flex-start; gap: 12px; max-width: 1000px; margin: 0 auto 16px; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-out { margin-left: auto; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog :is(.stdlog-range > summary, .stdlog-out > .stdlog-print) { height: 36px; min-height: 36px; padding: 0 12px; border-radius: 6px; box-shadow: none; font-size: 13px; font-weight: 600; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-range > summary { border: 1px solid #D5D6D8; background: #fff; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml { grid-column: 1; grid-row: 3 / span 2; border-top: 1px solid #9B9C9E; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml-row { display: grid; grid-template-columns: 150px 1fr 1fr 1fr; align-items: center; width: 100%; height: 52px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--v2-line); background: none; font: inherit; font-size: 14px; color: #4A4B4C; text-align: left; cursor: pointer; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml-row > span:first-child { color: var(--text-main); }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog button.sl-ml-row:hover { background: #F8F9FB; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml-row.on { background: #F3F6FD; box-shadow: inset 3px 0 0 var(--primary); }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml-row.on > span:first-child { font-weight: 600; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml-row .bad { color: var(--danger); font-weight: 600; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml-th { height: 40px; background: #F5F6F8; font-size: 13px; font-weight: 600; cursor: default; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog :is(.sl-ml-foot, .sl-ml-empty) { margin: 12px 0 0; padding: 0 4px; font-size: 12px; color: #6B6C70; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-prevhd { grid-column: 2; grid-row: 3; display: flex; align-items: baseline; gap: 8px; padding: 14px 20px 0; border-radius: 8px 8px 0 0; background: #F5F6F8; font-size: 13px; color: #6B6C70; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-prevhd b { font-size: 14px; color: var(--text-main); }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-doc { grid-column: 2; grid-row: 4; zoom: .7; max-width: none; margin: 0; outline: 28px solid #F5F6F8; outline-offset: 0; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-doc { max-width: 1000px; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog { padding-bottom: 32px; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .hub-tabs { display: none; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-ml-row { grid-template-columns: 140px 90px minmax(0, 1fr) minmax(0, 1fr); white-space: nowrap; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .sl-prevhd { padding: 14px 20px 34px; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-doc { width: calc((600px - 56px) / .7); box-sizing: border-box; margin: 0 28px; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog.active { grid-template-columns: minmax(0, 1fr) 500px; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-bar { max-width: none; width: auto; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-doc { zoom: .6; width: calc((500px - 34px) / .6); }
 }
 
+/* ── 23단계 — 공문·지출품의서·회의록도 공고문처럼 오른쪽에 미리보기를 늘 띄운다(12-09 사용자 "공고문 미리보기처럼").
+   예전엔 '미리보기' 단추로 여는 창이었다(시안). 단추·창 머리는 걷고, 상자는 공고문(#tabNotice) 규칙을 그대로 옮겼다 ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-2pane { display: grid; grid-template-columns: minmax(0, 1fr) min(420px, 34%); gap: 24px; align-items: start; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-2pane > div:last-child { display: block; padding: 16px; border-radius: 8px; background: #F5F6F8; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .v2-prevwrap, .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-2pane .df-cap, .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-2pane .hwp-preview { display: block; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) :is(.v2-prevbar, .v2-prevbtn) { display: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-2pane .df-cap { margin: 0 0 8px; font-size: 12px; font-weight: 400; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-2pane .hwp-preview { margin: 0 !important; padding: 0; border: 0; border-radius: 0; background: #fff; box-shadow: none; }
+    /* 공문 '문서 정보' — 미리보기 옆에선 한 줄에 세 칸이 안 들어간다: 문서 번호를 셋째 줄로 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 { grid-template-columns: 140px auto auto minmax(0, 1fr) !important; gap: 0 !important; }   /* 원래 묶음 간격(8px)이 남아 줄 사이가 벌어졌다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(2) { border-bottom: 1px solid var(--v2-line) !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(4) > .df-label { grid-column: 1 !important; grid-row: 3 !important; align-self: stretch !important; padding: 12px !important; background: #F5F6F8 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(4) > input { grid-column: 2 / -1 !important; grid-row: 3; width: auto !important; justify-self: stretch !important; margin: 12px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .meet-ag-add { width: auto; justify-self: stretch; }   /* 폭 100% + 칸 여백 12px 로 오른쪽이 14px 삐져나왔다 */
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab8) .doc-actions [data-action="printDoc"] { display: inline-flex; align-items: center; order: 2; }   /* 미리보기 창 머리의 인쇄 단추를 걷었으니 제목줄 단추로 */
+    /* 기안·지출품의: 미리보기를 제목 바로 아래부터 세운다(결재칸은 미리보기 문서에 이미 있어 화면 도장표는 걷었다).
+       탭 자체를 두 칸으로 나누고 .doc-2pane 은 풀어 준다. 보이는 줄 = 제목(1) · 양식(2) */
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab8).active { display: grid; grid-template-columns: minmax(0, 1fr) min(420px, 34%); column-gap: 24px; align-items: start; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab8).active > * { grid-column: 1 / -1; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab8) .doc-2pane { display: contents; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab8) .doc-2pane > div:first-child { grid-column: 1; grid-row: 2; min-width: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab8) .doc-2pane > div:last-child { grid-column: 2; grid-row: 2; }
+    /* 짧은 문서도 종이 한 장 모양으로(A4 비율) — 긴 문서는 그대로 늘어난다 */
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-2pane .hwp-preview { aspect-ratio: 210 / 297; }
+}
+
+
+
+/* ── 24단계(12-10) — 그룹웨어식으로 덜 맞춘 곳: 고른 단추 색 · 날짜 넘기기 단추 · 결재함 목록 폭 · 오늘 기록 카드 · 결재 진행 점 · 보수 이력 */
+@media (min-width: 901px) {
+    /* 공고문 뼈대·모양 — 고른 단추가 검정 바탕이었다. 다른 화면(민원 주체·글자 크기)처럼 파랑 테두리 + 연파랑 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-seg > button.on { position: relative; background: #EDF2FE; box-shadow: inset 0 0 0 1px #2F5BEA; font-weight: 600; color: #1F43B8; }
+    /* 날짜 넘기기 — 업무일지(‹ 날짜 › 오늘, 32px · 6px 모서리 · 보통 굵기)에 맞춘다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-nav { font-size: 18px; font-weight: 400; line-height: 1; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog :is(.stdlog-back, .stdlog-jump) { height: 32px; min-height: 32px; padding: 0 12px; border: 1px solid #D5D6D8; border-radius: 6px; font-size: 13px; font-weight: 400; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-jump { width: 140px; padding: 0 10px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .pane-head > .month-nav-btn[data-delta="-1"] { order: -1; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .pane-head > .month-nav-btn[data-delta="1"] { order: 1; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .pane-head > .v2-cal-today { order: 2; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .pane-head > .v2-cal-add { order: 3; }
+    /* 결재함 — 목록이 반쪽이라 제목·상태가 두 줄로 꺾였다. 미리보기는 문서 작성 화면과 같은 폭 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6:not([data-v2big]) .appr-two-pane { grid-template-columns: minmax(0, 1fr) min(420px, 36%); }
+    /* 결재 진행 — 끝난 단계만 채운 점, 남은 단계는 빈 점, 반려는 빨강 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary dl > div[data-st="대기"]::before { box-sizing: border-box; border: 1.5px solid #B5B6B9; background: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary dl > div[data-st="대기"] { font-weight: 400; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary dl > div[data-st="반려"]::before { background: #D93025; }
+    /* 보수 이력 — 단추마다 최소 폭이 남아 '수정   · 삭제' 로 벌어졌다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-row-act-btn { width: auto; min-width: 0; }
+    /* 결재함 상태 — 칸이 오른쪽 정렬이라 '· 1일'이 상태 글자 밑에서 어긋났다. 시안대로 왼쪽 · 둘째 줄 '1일째' */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-c-st { text-align: left; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-c-st small[data-d] { font-size: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-c-st small[data-d]::after { content: attr(data-d); font-size: 12px; }
+    /* 오늘 기록 — 메신저 모양(12-10 사용자 "카톡 같은 느낌"): 옅은 대화창 바탕 · 내 말 = 오른쪽 파랑 · 정리 결과 = 왼쪽 흰 말풍선 + 앱 아이콘(묶음 첫 칸만).
+       한 건 = 한 줄(내용 … 분류 ×). '✓ 저장됨'은 모든 건에 같아 걷고, 고치기·바꾸기는 마우스를 올리거나 키보드로 들어갈 때만 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream { gap: 6px; padding: 20px 20px 16px; background: #EEF2F8; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream > .tdy6-ai { position: relative; margin-left: 44px; max-width: calc(80% - 44px); border: 0; border-radius: 4px 14px 14px 14px; background: #fff; box-shadow: 0 1px 1px rgba(0,0,0,.04); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream > .tdy6-ai:first-child::before,
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream > :not(.tdy6-ai) + .tdy6-ai::before { display: block; left: -44px; width: 34px; height: 34px; border-radius: 12px; background-size: 18px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream > :not(.tdy6-ai) + .tdy6-ai { margin-top: 10px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream > .tdy6-me { max-width: 70%; margin: 10px 0 4px; padding: 9px 14px; border-radius: 14px 4px 14px 14px; background: var(--primary); font-size: 14px; line-height: 1.55; color: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream > .tdy6-me .tdy6-me-t { font-size: 11px; color: rgba(255,255,255,.75); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream > .tdy6-saved { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; min-width: 0; padding: 9px 8px 9px 14px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-top { display: contents; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-line { grid-column: 1; grid-row: 1; font-size: 14px; line-height: 1.5; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-meta { grid-column: 2; grid-row: 1; margin: 0; font-size: 12px; color: #6B6C70; white-space: nowrap; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-ok { display: none; }
+    /* 분류 표시 — 일지는 아무 표시 없이, 민원만 '민원' 한 칸(12-10 사용자 확정). 접수·완료·세부 분류는 민원 목록에서 본다.
+       날짜가 밀렸거나 · 카톡 · 자동 정리 안 됨처럼 예외일 때만 붙는 표시는 남긴다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-meta { display: flex; gap: 4px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-kc, .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-ex i { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-meta[data-kind="민원"]::before, .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-ex { padding: 1px 6px; border-radius: 4px; font-size: 12px; line-height: 18px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-meta[data-kind="민원"]::before { content: "민원"; background: #EDF2FE; font-weight: 600; color: #1F43B8; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-ex { background: #F1F2F4; color: #6B6C70; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-x { grid-column: 3; grid-row: 1; width: 24px; height: 24px; min-height: 24px; margin: 0; color: #9B9C9E; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved .tdy6-acts { grid-column: 1 / -1; grid-row: 2; gap: 14px; margin: 6px 0 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved .tdy6-acts button { min-height: 0; padding: 0; border-radius: 0; background: none; font-size: 13px; font-weight: 400; color: var(--primary-text); }
+    @media (hover: hover) {
+        .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved:not(:hover, :focus-within) .tdy6-acts { display: none; }
+    }
+    /* 입력칸 — 시안은 한두 줄 높이(빈 칸 140px 이 대화 칸을 절반으로 줄였다). 적기 시작하면 글 길이만큼 늘어난다(today.js 자동 높이) */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-compose #todayInput { height: 52px; min-height: 52px; padding: 2px 2px 0; font-size: 14px; line-height: 1.6; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-compose .tdy6-tools { margin-top: 10px; }   /* 길게 적으면 글이 단추에 붙었다 */
+    /* 입력칸 — 대화창 아래 붙은 메신저 입력줄로. 흰 띠 안에 상자가 또 있던 '상자 속 상자'를 걷는다(12-10) */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-inbar { padding: 0; border-top: 1px solid var(--v2-line); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-compose { padding: 12px 16px; border: 0; border-radius: 0 0 8px 8px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-compose:focus-within { box-shadow: none; }
+    /* 두 제목 줄을 같은 높이로 — 오른쪽은 '이달 전체 현황' 단추의 터치 높이(49px)가 줄을 키워 아래로 밀려 있었다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-panel-hd { box-sizing: border-box; height: 38px; align-items: flex-start; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-panel-hd .tdy-hd-link { min-height: 0; height: 30px; padding: 0; line-height: 30px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-panel-hd::before, .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-panel-hd .today-count { line-height: 30px; }
+    /* '정리 안 된 기록' 줄 — 날짜·사유가 두 줄로 꺾이고 '지우기'만 위로 떠 '일지로'와 높이가 어긋났다(12-10) */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-sec-raw .tdy-r { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-sec-raw .tdy-r-sub { white-space: nowrap; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-sec-raw :is(.tdy-r-done, .tdy-r-drop) { grid-column: auto; align-self: center; margin: 0; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-send { height: 32px; min-height: 32px; padding: 0 16px; font-size: 13px; }   /* 시안 보내기 = 옆 단추들과 같은 32px */
+    /* 점검 완료 창 증빙 — 파일 단추 높이를 다른 입력칸(32px)에 */
+    .ui-v2:not(:has(#mainDashboard[data-officer])) .wf-dialog:has(#wfEvidenceDate) #wfEvidenceFiles { height: auto; min-height: 0; padding: 0; border: 0; background: none; line-height: 32px; }
+}
+
+/* ── 25단계: 정렬 손질 (2026-12-10 실측) ── */
+@media (min-width: 901px) {
+    /* 오늘 '먼저 확인할 일' 일정 줄 — 반원(◐ = 진행 중)은 '오늘' 글자와 뜻이 겹치고 일정엔 진행 상태가 없어 뺀다.
+       글자는 padding-left 14px 그대로 두어 아래 ○ D-9 의 글자와 같은 선에 선다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not [data-k="일정"] .tdy-r-go { display: none; }
+    /* 공고문 일시 · 회의록 일시·장소 — 옛 grid gap 8px 이 남아 첫 칸만 다른 줄 입력칸보다 안으로 들어갔다(간격은 margin 이 맡는다) */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form :is(.notice-segs, .notice-row3),
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row { gap: 0; }
+    /* 기안 '기안 일자 · 시행 일자' 한 줄 — 날짜 칸 160px 고정이라 1280px 노트북·'아주 크게'에서 시행 일자가 미리보기 밑으로 삐져나갔다.
+       칸이 줄어들 수 있게(최대 160px). ponytail: 아주 좁으면(1280px+아주 크게) 날짜 글자가 칸 안에서 잘린다 — 그때는 두 줄로 나누는 게 다음 단계 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 { grid-template-columns: 140px minmax(0, 1fr) auto minmax(0, 1fr) !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > :is(div:nth-child(1), div:nth-child(3)) > input { width: auto !important; min-width: 0; max-width: 160px; justify-self: stretch !important; }
+    /* 회의록 '일시·장소' — 날짜·시간 칸이 고정 폭이라 '아주 크게'에서 장소 칸이 '관리실'도 안 들어갈 만큼 찌그러졌다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row { grid-template-columns: 140px minmax(112px, 1.2fr) minmax(128px, 1fr) minmax(0, 1fr); }   /* ponytail: 1280px+'아주 크게'에선 장소 칸만 좁아진다(넘치진 않음) — 그 조합까지 넉넉하려면 장소를 둘째 줄로 */
+    /* 칸 사이는 column-gap 이 맡는다 — 입력칸 너비 100% 에 margin 을 더하면 옆 칸을 덮는다. 원래 규칙(nth-child · !important)과 같은 특이도로 덮는다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row { column-gap: 12px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(1) > input { box-sizing: border-box; width: 100% !important; max-width: 160px; min-width: 0; margin: 12px 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(2) > input { box-sizing: border-box; width: 100% !important; max-width: 136px; min-width: 0; margin: 12px 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(3) > input { box-sizing: border-box; width: calc(100% - 12px) !important; min-width: 0; margin: 12px 12px 12px 0 !important; }
+    /* 오늘 '먼저 확인할 일' — 건수에 안 드는 예정·참고 줄 작은 제목(today.js flatRows) */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-flat-sub { margin: 0; padding: 16px 16px 6px; border-bottom: 1px solid var(--v2-line); font-size: 13px; font-weight: 600; color: var(--text-sub); }
+    /* 목록이 상자 안에서만 스크롤된다 — 겹쳐 그리는(숨는) 스크롤바면 아래에 더 있는 줄 모르게 된다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-feed { scrollbar-width: thin; scrollbar-color: #C4C6CA transparent; }
+    /* '몇 달째 반복' 줄 — 설명이 셋째 칸(96px)을 넘쳐 잘렸다: 둘째·셋째 칸을 같이 쓴다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not [data-k="반복"] .tdy-r-m { grid-column: 2 / -1; justify-self: start; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not [data-k="반복"] .tdy-r-m::before { display: none; }
+    /* 말풍선 지우기 × — 대비 2.7(#9B9C9E)이라 잘 안 보였다 → 4.5 넘게 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-x { color: #6B6E73; }
+    /* 글자 단추 누름 영역 — 높이 16~18px 라 마우스로 맞히기 어려웠다. 보이는 글자는 그대로, 누르는 칸만 32px */
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tabMaint .maint-row-act-btn, #tab3 .v2-moa-a button) { display: inline-flex; align-items: center; min-height: 32px; padding: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) .doc-form .df-act { display: inline-flex; align-items: center; min-height: 32px; padding: 0 6px; }
+    .ui-v2 #mainDashboard:not([data-officer]) .doc-form .df-label .df-act { display: flex; width: fit-content; margin: 6px -6px 0; }
+    /* 칸 이름 세로 위치 — 이름은 칸 맨 위(12px)에, 오른쪽 입력칸(32px)은 12px 아래에서 시작해 글자 중심이 6~8px 어긋났다.
+       이름 첫 줄 중심을 입력칸 중심(12 + 16 = 28px)에 맞춘다: 위 여백 18px + 줄높이 19.5px 의 절반 */
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form :is(.df-sec-hd, .df-label) { padding-top: 18px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form :is(.notice-segs, .notice-row3) > div:first-child > .df-label,
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(4) > .df-label { padding-top: 18px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) .doc-form div:has(> :is(.df-label, .df-sec-hd) + textarea) > :is(.df-label, .df-sec-hd) { padding-top: 24px; }   /* 긴 글 칸은 첫 줄이 6px 더 아래 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .v2-lv { padding-top: 18px; line-height: 19.5px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .v2-lv:has(+ .record-hyphen-wrap) { padding-top: 30px; }   /* 업무 내용 첫 줄은 12px 더 아래 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-attach-btn { margin-top: 0; }   /* 20px 위 여백이 남아 '사진·파일' 이름보다 30px 아래에 있었다 */
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-set-k { padding-top: 18px; line-height: 19.5px; }
+    .ui-v2 #mainDashboard:not([data-officer]) .v2-set-v { box-sizing: border-box; min-height: 56px; }   /* 글만 있는 줄(내 정보)도 단추 줄과 같은 중심 */
+    /* 결재함 제목 줄 높이를 다른 화면 머리(단추 36px)에 맞춰 표 윗선을 같은 높이로 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-list-head { display: flex; align-items: center; min-height: 36px; }
+}

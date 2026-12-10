@@ -237,7 +237,7 @@ function initDashboardListeners() {
         const costEl = document.getElementById('dashMaintCost');
         if (costEl) costEl.innerHTML = html`${formatNumber(monthTotal)}<small class="v2-u">원</small>`;
         const mAmt = document.getElementById('maintMonthlyAmount');
-        if (mAmt) mAmt.textContent = formatNumber(monthTotal) + '원';
+        if (mAmt) mAmt.innerHTML = html`${formatNumber(monthTotal)}<small class="v2-u">원</small>`;   // 옆 칸(올해 보수비)과 같은 단위 글자 — 평소엔 .v2-u 가 숫자와 똑같다
         const mCnt = document.getElementById('maintMonthlyCount');
         // 자동 생성분(금액 미입력)이 섞이면 "5건 / 320,000원"처럼 건수와 합계가 어긋나 보인다
         // — 소장이 이 숫자를 그대로 회장에게 말하는 자리라 몇 건이 빠진 합계인지 병기한다.

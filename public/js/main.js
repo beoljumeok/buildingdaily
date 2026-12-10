@@ -209,8 +209,6 @@ registerActions({
     delMeetAgenda: (el) => meet.delMeetAgenda(Number(el.dataset.i)),
     loadPrevAcc: () => meet.loadPrevAccCarry(),
     shiftStdLog: (el) => stdlog.shiftStdLogDate(Number(el.dataset.delta || 0)),
-    shiftStdLogMonth: (el) => stdlog.shiftStdLogMonth(Number(el.dataset.delta || 0)),
-    openStdLogDay: (el) => stdlog.onStdLogTabEnter(el.dataset.date),
     printStdLog: () => stdlog.printStdLog(),
     printStdLogRange: () => stdlog.printStdLogRange(),
     openStdLogRange: (el) => stdlog.openStdLogRange(el),

@@ -515,11 +515,8 @@
             <div id="tabStdLog" class="tab-pane admin-only" data-mgr-view="summary">
                 <div class="hub-tabs"><div class="hub-tab on" aria-current="page">표준 관리일지</div></div>
                 <div class="stdlog-bar">
-                    <!-- 데스크톱 그룹웨어식(ui-v2) 제목 ‹ 달 › — stdlog.js renderStdLogMonth -->
+                    <!-- 데스크톱 그룹웨어식(ui-v2) 제목 -->
                     <h1 class="v2d v2-h1">표준 관리일지</h1>
-                    <button type="button" class="v2d sl-mnav" data-action="shiftStdLogMonth" data-delta="-1" aria-label="지난 달">‹</button>
-                    <b class="v2d sl-mlabel" id="stdlogMonthLabel"></b>
-                    <button type="button" class="v2d sl-mnav" id="stdlogMonthNext" data-action="shiftStdLogMonth" data-delta="1" aria-label="다음 달">›</button>
                     <!-- 성격이 셋이라 셋으로 묶는다(2026-08-22): 화면 이동 / 날짜 탐색 / 출력.
                          예전엔 넷이 같은 간격으로 늘어서 '오늘 적기'가 날짜 버튼처럼 읽혔다. -->
                     <button type="button" class="stdlog-back" data-action="changeTab" data-tab="tabToday">‹ 오늘 적기</button>
@@ -547,8 +544,6 @@
                     </div>
                 </div>
                 <h2 class="mgr-only mgr-standard-title">오늘 기록 요약</h2>
-                <div class="v2d sl-ml" id="stdlogMonthList"></div><!-- 데스크톱 그룹웨어식(ui-v2) 달 목록 -->
-                <div class="v2d sl-prevhd"><b>미리보기</b> <span id="stdlogPrevDate"></span></div>
                 <div class="stdlog-doc">
                     <div class="stdlog-title">관리일지</div>
                     <!-- 날씨 — 누수·동파·정전은 기상과 직결된다. 보험 청구에서 그날의 강수·한파가 인과관계다.
@@ -1313,7 +1308,6 @@
                 <div class="mgr-only mgr-segment mgr-doc-stage" role="group" aria-label="문서 작성 단계"><button type="button" data-action="managerMobileView" data-view="write" aria-pressed="true">작성</button><button type="button" data-action="managerMobileView" data-view="preview" aria-pressed="false">미리보기·결재</button></div>
                 <!-- 데스크톱 그룹웨어식(ui-v2) 제목줄 · 결재칸 — 평소엔 .v2d 로 숨는다 -->
                 <div class="v2d v2-dochd"><h1>기안 작성</h1></div>
-                <table class="v2d v2-stamp" aria-label="결재선"><tr><th rowspan="2">결<br>재</th><th>관리소장</th><th>부회장</th><th>회장</th></tr><tr><td>기안</td><td></td><td></td></tr></table><!-- 기안용지의 결재칸(docs.js)과 같은 줄 — 결재선은 고정이다 -->
                 <div class="doc-2pane">
                 <!-- 13a 폼 — 시안 밀도(df-* 토큰). 모든 입력 id·data-action은 기존 그대로 -->
                 <div class="doc-form">
@@ -1471,7 +1465,6 @@
                 <div class="mgr-only mgr-segment mgr-doc-stage" role="group" aria-label="문서 작성 단계"><button type="button" data-action="managerMobileView" data-view="write" aria-pressed="true">작성</button><button type="button" data-action="managerMobileView" data-view="preview" aria-pressed="false">미리보기·결재</button></div>
                 <!-- 데스크톱 그룹웨어식(ui-v2) 제목줄 · 결재칸 — 평소엔 .v2d 로 숨는다 -->
                 <div class="v2d v2-dochd"><h1>지출품의 작성</h1></div>
-                <table class="v2d v2-stamp" aria-label="결재선"><tr><th rowspan="2">결<br>재</th><th>관리소장</th><th>부회장</th><th>회장</th></tr><tr><td>기안</td><td></td><td></td></tr></table><!-- 기안용지의 결재칸(docs.js)과 같은 줄 — 결재선은 고정이다 -->
                 <div class="doc-2pane">
                 <!-- 13b 폼 — 시안 밀도(df-* 토큰). 첨부가 본문이라 드롭존을 가장 크게 -->
                 <div class="doc-form">

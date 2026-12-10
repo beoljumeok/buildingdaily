@@ -14,7 +14,7 @@ import { getTodayStr, fetchWithTimeout, withTimeout, dateKo } from '../utils/dat
 import {
     buildRecord, dualWriteRecords,
     openPendingRecord, markRecordAi, closePendingRecords,
-    softDeleteRecords, updateRecordText, isOnlyWorkLog, discardRecord, unsortedQueries,
+    softDeleteRecords, updateRecordText, isOnlyWorkLog, discardRecord, unsortedQueries, normLine,
     commitComplaintStatus, commitComplaintCreate, commitComplaintUpdate, commitComplaintDelete,
 } from '../api/records.js';
 import { setSubscription } from '../subscriptions.js';
@@ -275,9 +275,9 @@ function examplesOff() {
 //   오늘이 아닌 날짜로 들어간 줄 · 카톡에서 온 줄 · 자동 정리가 안 돼 쓰신 그대로 들어간 줄.
 function savedExtra(a) {
     const d = a.logDate || a.date || '';
-    return (d && d !== getTodayStr() ? ' · ' + dateLabel(d) : '')
-        + (a.origin === 'kakao' ? ' · 카톡' : '')
-        + (a.fallback ? ' · 쓰신 그대로(자동 정리 안 됨)' : '');
+    // 글자는 그대로(' · 어제' …) — 조각마다 감싸 두면 데스크톱 그룹웨어식(ui-v2)이 작은 표시로 따로 그린다
+    const ex = (t) => html`<span class="tdy6-saved-ex"><i> · </i>${t}</span>`;
+    return html`${d && d !== getTodayStr() ? ex(dateLabel(d)) : ''}${a.origin === 'kakao' ? ex('카톡') : ''}${a.fallback ? ex('쓰신 그대로(자동 정리 안 됨)') : ''}`;
 }
 
 // ── 기록: 챗 렌더 ────────────────────────────────
@@ -313,8 +313,8 @@ function renderThread() {
                         <button type="button" class="tdy6-saved-x" data-action="deleteSavedItem" data-k="${a.k}"
                                 aria-label="이 기록 지우기" title="지우기">×</button>
                     </div>
-                    <div class="tdy6-saved-meta">${a.kind}${a.category ? ' · ' + a.category : ''}${a.kind === '민원' ? (a.status === '완료' ? ' · 완료' : ' · 접수') : ''}${savedExtra(a)}<span class="tdy6-saved-ok">✓ 저장됨</span></div>
-                    ${mi === lastSavedIdx ? html`<div class="tdy6-acts">
+                    <div class="tdy6-saved-meta" data-kind="${a.kind}"><span class="tdy6-saved-kc">${a.kind}${a.category ? ' · ' + a.category : ''}${a.kind === '민원' ? (a.status === '완료' ? ' · 완료' : ' · 접수') : ''}</span>${savedExtra(a)}<span class="tdy6-saved-ok">✓ 저장됨</span></div>
+                    ${mi === lastSavedIdx || (m.restored && state.todayMsgs[lastSavedIdx]?.restored) ? html`<div class="tdy6-acts">
                         <button type="button" data-action="editSavedItem" data-k="${a.k}">고치기</button>
                         <button type="button" data-action="switchSavedKind" data-k="${a.k}">${a.kind === '민원' ? '일지로 바꾸기' : '민원으로 바꾸기'}</button>
                         ${a.kind === '민원' ? html`<button type="button" data-action="toggleComplaintStatus" data-k="${a.k}">${a.status === '완료' ? '접수로 되돌리기' : '완료 표시'}</button>` : ''}
@@ -2040,7 +2040,10 @@ export function renderTodayFeed() {
     }
     const groupLabels = { overdue: '기한이 지난 일', today: '오늘 확인할 일', upcoming: '예정된 일', reference: '참고할 기록' };
     const grouped = Object.entries(groups).filter(([, rows]) => rows.length);
-    feed.innerHTML = grouped.length && !flat ? html`${grouped.map(([group, rows]) => group === 'upcoming' || group === 'reference'
+    // 데스크톱 한 표(flat)도 머리 'N건'에 안 세는 예정·참고 줄은 작은 제목 아래로 뺀다 — 예전엔 '6건' 아래 11줄이 섞여 나왔다(12-10 점검)
+    const later = [...groups.upcoming, ...groups.reference];
+    const flatRows = () => html`${secs.filter(s => !later.includes(s))}${['upcoming', 'reference'].map(g => groups[g].length ? html`<h3 class="tdy-flat-sub">${groupLabels[g]}</h3>${groups[g]}` : '')}`;
+    feed.innerHTML = flat ? flatRows() : grouped.length ? html`${grouped.map(([group, rows]) => group === 'upcoming' || group === 'reference'
         ? html`<details class="wf-feed-group wf-${group}" data-feed-group="${group}" ${openGroups.has(group) ? html.raw('open') : ''}><summary>${groupLabels[group]}</summary>${rows}</details>`
         : html`<section class="wf-feed-group wf-${group}"><h3>${groupLabels[group]}</h3>${rows}</section>`)}` : html`${secs}`;
     if (focusedGroup) feed.querySelector(`details[data-feed-group="${CSS.escape(focusedGroup)}"] > summary`)?.focus({ preventScroll: true });
@@ -2118,27 +2121,55 @@ async function syncElevatorCheckups() {
 async function restoreTodayThread() {
     if (state.todayMsgs.length || state.todayDrafts.length) return;   // 이미 대화가 있으면 건드리지 않는다
     const date = getTodayStr();
-    const [logSnap, compSnap] = await Promise.all([
+    const [logSnap, compSnap, recs] = await Promise.all([
         aptCol('workLogs').where('date', '==', date).limit(1).get(),
         aptCol('complaints').where('date', '==', date).get(),
+        // 원문 말풍선용(12-10). ★덤이다 — 못 읽으면 예전처럼 정리된 줄만 되살린다
+        withTimeout(aptCol('records').where('date', '==', date).get(), 8000, '오늘 원문 불러오기 지연')
+            .then(snap => snap.docs.map(d => ({ id: d.id, ...d.data() })))
+            .catch(e => { console.warn('오늘 원문 말풍선 건너뜀:', e.message); return []; }),
     ]);
-    const keys = [];
+    const anchors = [];
     if (!logSnap.empty) {
         const meta = logSnap.docs[0].data().meta;
         const byLine = new Map((Array.isArray(meta) ? meta : []).map(m => [m && m.line, m || {}]));
         for (const line of String(logSnap.docs[0].data().content || '').split('\n').map(s => s.trim()).filter(Boolean)) {
             const m = byLine.get(line) || {};
-            keys.push(mkAnchor({ kind: '일지', logId: logSnap.docs[0].id, logDate: date, line, category: m.cat || '', date, at: m.at || '' }).k);
+            anchors.push(mkAnchor({ kind: '일지', logId: logSnap.docs[0].id, logDate: date, line, category: m.cat || '', date, at: m.at || '' }));
         }
     }
     compSnap.forEach(doc => {
         const c = doc.data();
         const ts = c.createdAt && typeof c.createdAt.toDate === 'function' ? c.createdAt.toDate() : null;
-        keys.push(mkAnchor({ kind: '민원', id: doc.id, line: c.content || c.title || '',
-                             category: c.category || '', date, status: c.status || '처리중', at: ts ? timeLabel(ts) : '' }).k);
+        anchors.push(mkAnchor({ kind: '민원', id: doc.id, line: c.content || c.title || '',
+                             category: c.category || '', date, status: c.status || '처리중', at: ts ? timeLabel(ts) : '' }));
     });
-    if (!keys.length) return;
-    state.todayMsgs.push({ role: 'saved', head: '오늘 적어 두신 것이에요.', keys });
+    if (!anchors.length) return;
+    // ★원문 말풍선도 되살린다(12-10 사용자 "카톡 같은 메신저"). 적은 직후엔 '내 말 → 정리 결과'로 보이다가
+    //   다시 열면 정리 결과만 남아 대화가 반쪽이었다.
+    //   원문 = '원본 즉시 저장' 기록(kind null · inputId 가 자기 ID)의 text — 분류 전이라 친 그대로다(records.js).
+    //   정리된 줄은 같은 inputId 를 단 records 로 짝짓는다: 민원은 legacyRef, 일지는 줄 글자.
+    //   ★짝이 없는 줄(P0-4 이전 옛 기록·손으로 고친 줄·업무 기록 탭에서 적은 줄)은 예전처럼 맨 위 한 묶음으로 —
+    //     원문을 추측해 붙이지 않는다. 그래서 records 가 비면 화면은 예전과 똑같다.
+    // ponytail: 같은 글자의 일지 줄이 둘이면 먼저 온 짝부터 쓴다 — 순서가 바뀌어도 둘 다 같은 줄이라 보이는 건 같다.
+    const ts = (r) => (r.createdAt && typeof r.createdAt.toDate === 'function' ? r.createdAt.toDate() : null);
+    const inputs = new Map(recs.filter(r => r.kind == null && r.inputId === r.id && r.text && !r.deletedAt).map(r => [r.id, r]));
+    const kids = recs.filter(r => r.kind && inputs.has(r.inputId) && !r.deletedAt && !r.supersededAt);
+    const groups = new Map(), loose = [];
+    for (const a of anchors) {
+        const i = kids.findIndex(r => r.kind === a.kind
+            && (a.kind === '민원' ? r.legacyRef === `complaints/${a.id}` : normLine(r.text) === normLine(a.line)));
+        if (i < 0) { loose.push(a.k); continue; }
+        const [r] = kids.splice(i, 1);
+        if (!groups.has(r.inputId)) groups.set(r.inputId, []);
+        groups.get(r.inputId).push(a.k);
+    }
+    if (loose.length) state.todayMsgs.push({ role: 'saved', head: '오늘 적어 두신 것이에요.', keys: loose, restored: true });
+    [...groups.keys()].map(id => inputs.get(id)).sort((x, y) => (ts(x) || 0) - (ts(y) || 0)).forEach(r => {
+        const t = ts(r);
+        state.todayMsgs.push({ role: 'user', content: r.text, t: t ? timeLabel(t) : '' });
+        state.todayMsgs.push({ role: 'saved', head: '', keys: groups.get(r.id), restored: true });
+    });
     renderThread();
 }
 
