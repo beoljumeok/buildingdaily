@@ -6598,7 +6598,11 @@ input.appr-search[hidden] { display: none; }
 @media (min-width: 901px) {
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-two-pane { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 24px; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 #apprListCard { order: 1; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #draftSection { order: 2; }   /* 임시 저장함은 시안에 없지만 기능이라 남긴다 — 표 아래로 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #draftSection { order: -1; }   /* 임시 저장함은 시안에 없지만 기능이라 남긴다 — 맨 위로(12-10 사용자). 비면 auth.js 가 숨긴다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #draftSection { margin: 0 0 32px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }   /* 아래 '진행중' 표와 같은 꼴 — 둥근 상자 대신 제목 + 윗선 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #draftSection .dash-card-title { margin: 0 0 16px; font-size: 20px; font-weight: 700; line-height: 1.4; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #draftSection .dash-card-dot { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6 #draftSection #draftListContainer { border-top: 1px solid #9B9C9E; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 #apprListCard > .dash-card-title { display: none; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-list-head { display: block; margin: 0 0 16px; font-size: 20px; font-weight: 700; line-height: 1.4; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-list-head small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--text-sub); }
@@ -7196,7 +7200,13 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalViewArea .pane-head { order: -2; padding: 0 0 16px; margin: 0 0 24px; border-bottom: 1px solid var(--v2-line); }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalViewArea .pane-head .dash-card-title { display: none; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] .v2-big-back { order: -1; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalActionArea { order: -1; display: flex; justify-content: flex-start; gap: 8px; margin: -60px 0 32px 220px; }
+    /* 크게 보기 단추 줄 — 머리 줄의 '인쇄 / PDF' 왼쪽에 같은 크기로 붙인다(12-10 사용자 "이상하다": 큰 회색 단추가 머리선에 걸쳐 떠 있었다).
+       상태 글은 오른쪽 '결재 진행'이, 인쇄는 머리 줄 단추가 이미 말하므로 여기선 뺀다. 86px = 인쇄 단추 폭 + 간격 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalActionArea { order: -1; display: flex; justify-content: flex-end; align-items: center; gap: 8px; height: 30px; margin: -71px 86px 41px 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalActionArea > div { display: contents !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalActionArea :is(.appr-stat-chip, .appr-wait, [data-action="printApproval"]) { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalActionArea .appr-btn { flex: none; height: 30px; min-height: 0; margin: 0; padding: 0 10px; border: 1px solid #D5D6D8; border-radius: 4px; background: #fff; font-size: 13px; font-weight: 400; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalActionArea .appr-btn.pri { border-color: var(--primary); background: var(--primary); color: #fff; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalDocScaler { max-width: 600px; margin: 0 auto; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary { display: block !important; grid-column: 2; grid-row: 1 / span 20; align-self: stretch; min-height: calc(100vh / var(--v2-zoom, 1) - 52px); margin: -24px 0; padding: 32px 24px; border-left: 1px solid var(--v2-line); background: #fff; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #mgrApprovalSummary h2 { margin: 0 0 6px; font-size: 18px; font-weight: 700; }
