@@ -11,7 +11,33 @@ import { createRequire } from 'node:module';
 
 const ROOT = new URL('..', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
-const { _lookbackDates } = createRequire(import.meta.url)('../functions/weather.js');
+const { _lookbackDates, _parseAsosItem, _parseHourRow } = createRequire(import.meta.url)('../functions/weather.js');
+
+// ── ⓪ 기상청 응답 해석 (2026-12-10 실측 모양) ────────────────────────
+// 다음 날 07시의 미확정 행: 기온·강수 전부 빈 문자열. 저장하면 "맑음/흐림·기온 없음"으로 굳는다.
+assert.strictEqual(_parseAsosItem({ tm: '2026-12-07', avgTa: '', minTa: '', maxTa: '', sumRn: '' }, '108'), null,
+    '★미확정 빈 행을 날씨로 받았다 — 비 온 날이 "맑음/흐림"으로 영구 저장된다');
+const rainy = _parseAsosItem({ avgTa: '9.5', minTa: '6.0', maxTa: '12.8', sumRn: '27.0' }, '108');
+assert.strictEqual(rainy.summary, '비 27mm'); assert.strictEqual(rainy.ta, 9.5);
+// "0.0" = 0.1mm 미만 강수(빈 값이 '안 옴') — 12-09 종일 비가 왔는데 sumRn 은 "0.0" 이었다
+assert.strictEqual(_parseAsosItem({ avgTa: '6.8', minTa: '6.1', maxTa: '7.3', sumRn: '0.0' }, '108').summary, '비(0.1mm 미만)');
+assert.strictEqual(_parseAsosItem({ avgTa: '9.1', minTa: '5.8', maxTa: '13.0', sumRn: '' }, '108').summary, '맑음/흐림');
+
+// 당일 시간 관측(kma_sfctm2) — 실제 응답 행(46칸). 결측 = -9.0, RN_DAY 0.0 = 미량
+const row = (tm, ta, rnDay, ca) => `#7777\n${tm}  112  32  2.1  -9  -9.0  -9  1015.2 1016.1  -9  -9.0  ${ta}  1.0  90  6.0  -9.0  ${rnDay}  -9.0  -9.0  -9.0  -9.0  -9.0 61 -9 01  ${ca}  10  5 St  -9 -9 -9  100  0.0  0.0  -9  5.0  5.0  5.0  5.0  5.0  -9  -9.0 -9 1 4\n#7777END`;
+const live = _parseHourRow(row('202612101000', '4.0', '6.9', '10'));
+assert.deepStrictEqual([live.summary, live.ta, live.live], ['비 6.9mm(10시 관측)', 4, true]);
+assert.strictEqual(_parseHourRow(row('202612091500', '7.2', '0.0', '10')).summary, '비(0.1mm 미만)(15시 관측)');
+assert.strictEqual(_parseHourRow(row('202612021500', '15.3', '-9.0', '8')).summary, '구름많음(15시 관측)', '비 안 온 날(-9.0)을 비로 읽었다');
+assert.strictEqual(_parseHourRow(row('202612040600', '3.5', '-9.0', '2')).summary, '맑음(6시 관측)');
+const miss = _parseHourRow(row('202612021500', '-9.0', '-9.0', '8'));
+assert.deepStrictEqual([miss.ta, miss.rn], [null, 0], '결측(-9.0)을 -9℃ / -9mm 로 읽었다');
+assert.strictEqual(_parseHourRow('#7777\n#7777END'), null, '빈 응답(정시 직후)을 관측으로 읽었다');
+// ★잠정값은 저장하지 않는다(관문 4) — 화면의 fetchWeather 가 live 를 걸러야 한다
+const fw = read('public/js/features/stdlog.js');
+const fwBody = fw.slice(fw.indexOf('async function fetchWeather'), fw.indexOf('function renderSummary'));
+assert.ok(fwBody.indexOf('data.weather.live) return') > -1 && fwBody.indexOf('data.weather.live) return') < fwBody.indexOf(".set("),
+    '★당일 잠정 날씨를 weatherLog 에 저장한다 — 비가 더 와도 낮 시각 값으로 굳는다');
 
 // ── ① KST 날짜 계산 ──────────────────────────────────────────────────
 // 2026-08-22 07:00 KST = 2026-08-21 22:00 UTC. 이 시각에 UTC로 세면 '어제'가 8/20이 되어

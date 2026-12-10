@@ -17,6 +17,9 @@ const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 
 const dataGoKey = defineSecret("DATA_GO_KEY");
+// 기상청 API허브 인증키 — 당일 시간자료(kma_sfctm2)용. 일자료는 다음 날에야 확정돼 저녁에 쓰는 일지에 날씨가 비었다.
+const kmaHubKey = defineSecret("KMA_HUB_KEY");
+const HUB_HOURLY = "https://apihub.kma.go.kr/api/typ01/url/kma_sfctm2.php";
 
 const BASE = "http://apis.data.go.kr/1360000/AsosDalyInfoService/getWthrDataList";
 const ALLOWED_ORIGINS = new Set([
@@ -54,8 +57,10 @@ const num = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
-function summarize(rn, ddMes) {
+function summarize(rn, ddMes, trace = false) {
   if (ddMes !== null && ddMes > 0) return `눈 ${ddMes}cm`;
+  // ★"0.0" 은 '비 안 옴'이 아니라 0.1mm 미만 강수다(빈 값이 '안 옴'). 2026-12-09 실측: sumRn "0.0" 인데 일기현상엔 종일 {비}.
+  if (trace) return "비(0.1mm 미만)";
   if (rn === null || rn === 0) return "맑음/흐림";   // 강수 없음. 하늘 상태는 일자료에 없다
   if (rn >= 80) return `폭우 ${rn}mm`;
   if (rn >= 20) return `비 ${rn}mm`;
@@ -77,16 +82,66 @@ async function fetchAsos(rawKey, stn, date) {
   if (!text.trim().startsWith("{")) throw new Error("non-json: " + text.slice(0, 120));
   const j = JSON.parse(text);
   if (j.OpenAPI_ServiceResponse) throw new Error(JSON.stringify(j).slice(0, 160));
-  const item = j?.response?.body?.items?.item?.[0];
+  return parseAsosItem(j?.response?.body?.items?.item?.[0], stn);
+}
+
+// ★다음 날 아침(07시)의 일자료는 줄만 있고 기온·강수가 전부 빈 문자열인 '미확정 행'이다.
+//   그대로 받으면 강수 빈 값 → 0 → "맑음/흐림", 기온 없음으로 굳는다(2026-12-10 실측:
+//   12-07 27mm 비가 "맑음/흐림"). 기온 셋이 모두 비면 자료 없음(null)으로 돌려 저장하지 않는다 —
+//   다음 날 백필이 다시 받는다.
+function parseAsosItem(item, stn) {
   if (!item) return null;                          // 당일 자료는 아직 확정 전일 수 있다
+  const ta = num(item.avgTa), taMin = num(item.minTa), taMax = num(item.maxTa);
+  if (ta === null && taMin === null && taMax === null) return null;
 
   const rn = num(item.sumRn) ?? 0;                 // 빈 문자열 = 강수 없음
+  const trace = String(item.sumRn ?? "").trim() !== "" && rn === 0;   // "0.0" = 미량
   const ddMes = num(item.ddMes);
-  return {
-    summary: summarize(rn, ddMes),
-    ta: num(item.avgTa), taMin: num(item.minTa), taMax: num(item.maxTa),
-    rn, stn,
-  };
+  return { summary: summarize(rn, ddMes, trace), ta, taMin, taMax, rn, stn };
+}
+exports._parseAsosItem = parseAsosItem;   // 검사 전용. index.js가 이름으로만 내보내므로 배포되지 않는다
+
+// ── 당일 관측(잠정) ─────────────────────────────────────────────────────
+// 같은 ASOS 지점의 매시 관측. 일자료와 지점이 같아 저녁 값과 다음 날 확정값이 어긋나지 않는다.
+// ★잠정값이다 — 화면에만 보이고 저장하지 않는다(live:true). 확정값은 다음 날 백필이 저장한다.
+// 응답은 고정폭 텍스트(EUC-KR). 칸 번호는 help=1 머리말 기준(2026-12-10 실측, 46칸):
+//   0 TM · 11 TA · 16 RN_DAY(그 시각까지 일강수) · 20 SD_DAY(일 신적설) · 25 CA_TOT(전운량 1/10)
+// RN_DAY: 비 안 옴 = -9.0 · 0.1mm 미만 = 0.0 (12-02 맑은 날 / 12-09 이슬비로 확인)
+// ponytail: 결측 표시를 -9 계열 문자열로 거른다 — 실제 기온이 정확히 -9.0℃ 인 시각도 '없음'이 된다(드묾).
+const MISSING = /^-9+(\.0+)?$/;
+function parseHourRow(text) {
+  const line = String(text).split(/\r?\n/).find((l) => /^\d{12}\s/.test(l.trim()));
+  if (!line) return null;
+  const c = line.trim().split(/\s+/);
+  if (c.length < 26) return null;
+  const v = (i) => (MISSING.test(c[i]) ? null : num(c[i]));
+  const ta = v(11), rnDay = v(16), sdDay = v(20), ca = v(25);
+  const until = `${Number(c[0].slice(8, 10))}시 관측`;
+  let summary;
+  if (sdDay !== null && sdDay > 0) summary = `눈 ${sdDay}cm`;
+  else if (rnDay !== null && rnDay > 0) summary = `비 ${rnDay}mm`;
+  else if (rnDay === 0) summary = "비(0.1mm 미만)";
+  else if (ca === null) summary = "맑음/흐림";
+  else summary = ca <= 5 ? "맑음" : ca <= 8 ? "구름많음" : "흐림";   // 기상청 하늘상태 구분
+  return { summary: `${summary}(${until})`, ta, rn: rnDay ?? 0, tm: c[0], live: true };
+}
+exports._parseHourRow = parseHourRow;   // 검사 전용
+
+const kstToday = (ms = Date.now()) => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);
+
+// 가장 최근 정시부터 거슬러 3시간 안에서 첫 관측 행. 정시 자료는 몇십 분 늦게 올라온다(실측: 현재 정시는 빈 응답).
+async function fetchLive(key, stn, nowMs = Date.now()) {
+  for (let back = 0; back < 3; back++) {
+    const t = new Date(nowMs + 9 * 3600000 - back * 3600000).toISOString();
+    if (t.slice(0, 10) !== kstToday(nowMs)) break;   // 자정 직후엔 어제 관측을 오늘로 쓰지 않는다
+    const tm = t.slice(0, 13).replace(/[-T]/g, "") + "00";
+    const r = await fetch(`${HUB_HOURLY}?${new URLSearchParams({ tm, stn, help: "0", authKey: key })}`,
+      { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`hub ${r.status}`);
+    const row = parseHourRow(new TextDecoder("euc-kr").decode(await r.arrayBuffer()));
+    if (row) return { ...row, stn };
+  }
+  return null;
 }
 
 // 현장 → ASOS 관측지점. 설정 문서 우선, 없으면 기본표. 둘 다 없으면 날씨를 붙이지 않는다.
@@ -99,7 +154,7 @@ async function resolveStn(aptId) {
   return stn;
 }
 
-exports.getWeather = onRequest({ secrets: [dataGoKey], timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
+exports.getWeather = onRequest({ secrets: [dataGoKey, kmaHubKey], timeoutSeconds: 30, memory: "256MiB", invoker: "public" }, async (req, res) => {
   const origin = req.headers.origin;
   if (origin && ALLOWED_ORIGINS.has(origin)) {
     res.set("Access-Control-Allow-Origin", origin);
@@ -126,6 +181,10 @@ exports.getWeather = onRequest({ secrets: [dataGoKey], timeoutSeconds: 30, memor
   if (!stn) return res.json({ weather: null });
 
   try {
+    // 오늘은 일자료가 없다(다음 날 확정) → 시간 관측으로 잠정값. 미래 날짜는 아무것도 없다.
+    if (date >= kstToday()) {
+      return res.json({ weather: date === kstToday() ? await fetchLive(kmaHubKey.value(), stn) : null });
+    }
     return res.json({ weather: await fetchAsos(dataGoKey.value(), stn, date) });
   } catch (e) {
     // 날씨를 못 받아도 일지는 살아야 한다 — 무중단 원칙(§4.11). 화면은 빈칸으로 둔다.
@@ -147,7 +206,9 @@ exports.getWeather = onRequest({ secrets: [dataGoKey], timeoutSeconds: 30, memor
 const LOOKBACK_DAYS = 7;
 // 저장본 형식 판. 읽는 규칙이 바뀌면 올린다 — 백필이 낡은 판을 다시 받아 스스로 고친다.
 //   2 = 빈 값을 0 으로 읽던 버그를 고친 뒤(2026-08-26).
-const WEATHER_V = 2;
+//   3 = 미확정 빈 행을 저장하던 버그를 고친 뒤(2026-12-10). ponytail: 판을 올리면 최근 LOOKBACK_DAYS 만 다시 받는다 —
+//       그보다 오래된 v2 빈 행(8~11월분)은 따로 복구해야 한다.
+const WEATHER_V = 3;
 
 // 백필 대상 날짜 — KST 기준 '어제'부터 거슬러 N일. 순수 함수라 검사에서 고정 시각으로 재현한다.
 // ★UTC로 계산하면 안 된다: 07시 실행은 UTC로 전날 22시라 하루가 통째로 밀린다.

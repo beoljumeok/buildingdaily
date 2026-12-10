@@ -330,8 +330,8 @@ export async function onStdLogTabEnter(dateStr) {
     state.stdlogBlank = noRecord && !logPhotos && !(logDoc && logDoc.directive) && !comps.some(c => c.date === date);
 
     // 날씨 — 문서에 없으면 한 번만 받아와 박아둔다(그날 값 고정 = 증빙).
-    //   ★오늘은 조회하지 않는다 — ASOS 일자료는 익일 확정이라 당일엔 항상 빈 응답이다(2026-08-07 실측).
-    //     오늘 일지의 날씨는 내일 그 일지를 열 때 채워진다. 확정값만 박는 편이 증빙에도 맞다.
+    //   ★오늘은 ASOS 일자료가 없다(익일 확정). 대신 서버가 같은 지점의 시간 관측을 '잠정값'으로 주고(2026-12-10),
+    //     화면에만 보인다. 저장되는 건 다음 날 백필의 확정값뿐이다 — 확정값만 박는 편이 증빙에도 맞다.
     //   못 받아오면 빈칸. 추측으로 채우지 않는다.
     //   읽는 순서: ① 일지 문서에 박힌 값(옛 기록) ② weatherLog/{date}(매일 07시 자동 기록)
     //   ★예전엔 '일지 문서가 있을 때만' 저장했다. 그래서 주말·연차처럼 일지를 안 쓴 날은
@@ -347,8 +347,9 @@ export async function onStdLogTabEnter(dateStr) {
     if (stale()) return;
     renderWeather(w);
     state.stdlogLoading = false;   // 날씨까지 그린 뒤에 인쇄를 연다
-    if (!w && date < today && !weatherTried.has(date)) {
-        weatherTried.add(date);   // 자료가 없는 날짜를 탭 열 때마다 다시 부르지 않는다
+    // 오늘은 서버가 시간 관측(잠정)을 준다 — 저녁에 다시 열면 그때 값으로 갱신되도록 '시도함'에 넣지 않는다.
+    if (!w && date <= today && !weatherTried.has(date)) {
+        if (date < today) weatherTried.add(date);   // 자료가 없는 날짜를 탭 열 때마다 다시 부르지 않는다
         fetchWeather(date);
     }
 }
@@ -379,6 +380,8 @@ async function fetchWeather(date) {
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.weather) return;
         if (state.stdlogDate === date) renderWeather(data.weather);   // 그새 날짜를 옮겼으면 그리지 않는다
+        // ★당일 관측(live)은 잠정값이라 저장하지 않는다 — 확정값은 다음 날 백필이 weatherLog 에 쓴다(관문 4).
+        if (data.weather.live) return;
         // 어느 날짜든 저장한다 — weatherLog 는 일지와 별개 컬렉션이라 문서가 생겨도
         // 본사 관제의 'N일째 기록 없음' 판정에 영향이 없다(그래서 옛 제약이 풀렸다).
         await aptCol('weatherLog').doc(date).set({ ...data.weather, date });
