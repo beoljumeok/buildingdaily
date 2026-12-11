@@ -408,11 +408,9 @@ exports.seedDemoData = onRequest(
     }
 
     // 날짜 헬퍼 — KST 기준 YYYY-MM-DD
-    const today = new Date();
     const dayStr = (offset) => {
-      const d = new Date(today);
-      d.setDate(d.getDate() + offset);
-      return d.toISOString().slice(0, 10);
+      const kst = new Date(Date.now() + 9 * 3600 * 1000 + offset * 86400 * 1000);
+      return kst.toISOString().slice(0, 10);
     };
 
     // ── 시드 데이터 정의 ────────────────────────────────────────────────────

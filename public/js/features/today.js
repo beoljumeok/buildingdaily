@@ -921,8 +921,13 @@ async function _sendTodayMsg() {
     if (mobile) {
         input.readOnly = false;
         state.todayBusyMsg = '';
-        if (auth.currentUser?.uid !== mobile.uid || APT_ID !== mobile.aptId) return;
+        if (auth.currentUser?.uid !== mobile.uid || APT_ID !== mobile.aptId) {
+            state.todayBusy = false;
+            renderThread();
+            return;
+        }
         if (!inputRecId) {
+            state.todayBusy = false;
             resumeMobileDraftAttempt(input, mobile, message, inputRecId === false);
             return;
         }
@@ -1236,7 +1241,13 @@ async function saveInspectionDraft(date, slots) {
     }
     if (!write) {
         // 대기 상한 이후에도 서버 쓰기는 끝날 수 있다. 다시 눌러도 먼저 같은 응답을 확인한다.
-        write = { slots, result: persistInspection(date, slots).then(() => ({ ok: true }), error => ({ error })) };
+        // 실패로 끝나면 캐시를 바로 비워, 다음 재시도가 옛 에러를 되돌려 주지 않게 한다.
+        const entry = { slots, result: null };
+        entry.result = persistInspection(date, slots).then(
+            () => ({ ok: true }),
+            error => { if (inspectionWrites.get(date) === entry) inspectionWrites.delete(date); return { error }; }
+        );
+        write = entry;
         inspectionWrites.set(date, write);
     }
     const result = await withTimeout(write.result, INSPECTION_CAP_MS, INSPECTION_SLOW);
@@ -1463,8 +1474,9 @@ export async function saveTodayDraft() {
     await markDuplicateComplaints(drafts);
     renderThread();
     // 어느 한 건이라도 사흘 이상 과거면 확인 (오인식으로 과거 일지가 조용히 바뀌는 사고 방지)
-    const oldest = Object.keys(state.todayInspection || {}).reduce((a, date) => Math.min(a, diffFromToday(date)),
-        drafts.reduce((a, d) => Math.min(a, diffFromToday(d.date)), 0));
+    const minDiff = (a, date) => { const d = diffFromToday(date); return Number.isFinite(d) ? Math.min(a, d) : a; };
+    const oldest = Object.keys(state.todayInspection || {}).reduce(minDiff,
+        drafts.reduce((a, d) => minDiff(a, d.date), 0));
     const saveWithDateGate = () => (oldest < -2
         ? uiConfirm({ ok: '저장', msg: '사흘 이상 지난 날짜가 있어요. 그대로 저장할까요?' }, () => doSaveCore())
         : doSaveCore());
@@ -1885,7 +1897,7 @@ export async function toggleComplaintStatus(el) {
 export function keepUnsortedRecord(el) {
     const r = (state.todayUnsorted || []).find(x => x.id === el.dataset.id);
     if (!r || state.todayBusy) return;
-    uiConfirm({ ok: '저장', msg: `"${escHtml(r.text)}"<br>이 내용을 ${dateKo(r.date)} 일지로 저장할까요?` }, async () => {
+    uiConfirm({ ok: '저장', msg: `"${escHtml(r.text)}"<br>이 내용을 ${escHtml(dateKo(r.date))} 일지로 저장할까요?` }, async () => {
         state.todayBusy = true;
         renderThread();
         try {
@@ -2275,59 +2287,66 @@ async function syncElevatorCheckups() {
 //   ★앵커를 같이 만든다 — 그래야 되살린 줄에서도 '고치기·지우기'가 그대로 동작한다
 //     원본 일지 ID를 함께 보관해야 같은 날짜의 다른 일지와 섞이지 않는다.
 //   ponytail: 오늘 것만 읽는다(일지 1문서 + 그날 민원). 과거는 '모아보기'가 할 일이다.
+let restoreInFlight = false;
 async function restoreTodayThread() {
-    if (state.todayMsgs.length || state.todayDrafts.length) return;   // 이미 대화가 있으면 건드리지 않는다
-    const date = getTodayStr();
-    const [logSnap, compSnap, recs] = await Promise.all([
-        aptCol('workLogs').where('date', '==', date).limit(1).get(),
-        aptCol('complaints').where('date', '==', date).get(),
-        // 원문 말풍선용(12-10). ★덤이다 — 못 읽으면 예전처럼 정리된 줄만 되살린다
-        withTimeout(aptCol('records').where('date', '==', date).get(), 8000, '오늘 원문 불러오기 지연')
-            .then(snap => snap.docs.map(d => ({ id: d.id, ...d.data() })))
-            .catch(e => { console.warn('오늘 원문 말풍선 건너뜀:', e.message); return []; }),
-    ]);
-    const anchors = [];
-    if (!logSnap.empty) {
-        const meta = logSnap.docs[0].data().meta;
-        const byLine = new Map((Array.isArray(meta) ? meta : []).map(m => [m && m.line, m || {}]));
-        for (const line of String(logSnap.docs[0].data().content || '').split('\n').map(s => s.trim()).filter(Boolean)) {
-            const m = byLine.get(line) || {};
-            anchors.push(mkAnchor({ kind: '일지', logId: logSnap.docs[0].id, logDate: date, line, category: m.cat || '', date, at: m.at || '' }));
+    if (restoreInFlight || state.todayMsgs.length || state.todayDrafts.length) return;   // 이미 대화가 있거나 복원 중이면 건드리지 않는다
+    restoreInFlight = true;
+    try {
+        const date = getTodayStr();
+        const [logSnap, compSnap, recs] = await Promise.all([
+            aptCol('workLogs').where('date', '==', date).limit(1).get(),
+            aptCol('complaints').where('date', '==', date).get(),
+            // 원문 말풍선용(12-10). ★덤이다 — 못 읽으면 예전처럼 정리된 줄만 되살린다
+            withTimeout(aptCol('records').where('date', '==', date).get(), 8000, '오늘 원문 불러오기 지연')
+                .then(snap => snap.docs.map(d => ({ id: d.id, ...d.data() })))
+                .catch(e => { console.warn('오늘 원문 말풍선 건너뜀:', e.message); return []; }),
+        ]);
+        if (state.todayMsgs.length || state.todayDrafts.length) return;   // 기다리는 동안 새 입력이 왔으면 끼어들지 않는다
+        const anchors = [];
+        if (!logSnap.empty) {
+            const meta = logSnap.docs[0].data().meta;
+            const byLine = new Map((Array.isArray(meta) ? meta : []).map(m => [m && m.line, m || {}]));
+            for (const line of String(logSnap.docs[0].data().content || '').split('\n').map(s => s.trim()).filter(Boolean)) {
+                const m = byLine.get(line) || {};
+                anchors.push(mkAnchor({ kind: '일지', logId: logSnap.docs[0].id, logDate: date, line, category: m.cat || '', date, at: m.at || '' }));
+            }
         }
+        compSnap.forEach(doc => {
+            const c = doc.data();
+            const ts = c.createdAt && typeof c.createdAt.toDate === 'function' ? c.createdAt.toDate() : null;
+            anchors.push(mkAnchor({ kind: '민원', id: doc.id, line: c.content || c.title || '',
+                                 category: c.category || '', date, status: c.status || '처리중', at: ts ? timeLabel(ts) : '' }));
+        });
+        if (!anchors.length) return;
+        // ★원문 말풍선도 되살린다(12-10 사용자 "카톡 같은 메신저"). 적은 직후엔 '내 말 → 정리 결과'로 보이다가
+        //   다시 열면 정리 결과만 남아 대화가 반쪽이었다.
+        //   원문 = '원본 즉시 저장' 기록(kind null · inputId 가 자기 ID)의 text — 분류 전이라 친 그대로다(records.js).
+        //   정리된 줄은 같은 inputId 를 단 records 로 짝짓는다: 민원은 legacyRef, 일지는 줄 글자.
+        //   ★짝이 없는 줄(P0-4 이전 옛 기록·손으로 고친 줄·업무 기록 탭에서 적은 줄)은 예전처럼 맨 위 한 묶음으로 —
+        //     원문을 추측해 붙이지 않는다. 그래서 records 가 비면 화면은 예전과 똑같다.
+        // ponytail: 같은 글자의 일지 줄이 둘이면 먼저 온 짝부터 쓴다 — 순서가 바뀌어도 둘 다 같은 줄이라 보이는 건 같다.
+        const ts = (r) => (r.createdAt && typeof r.createdAt.toDate === 'function' ? r.createdAt.toDate() : null);
+        const inputs = new Map(recs.filter(r => r.kind == null && r.inputId === r.id && r.text && !r.deletedAt).map(r => [r.id, r]));
+        const kids = recs.filter(r => r.kind && inputs.has(r.inputId) && !r.deletedAt && !r.supersededAt);
+        const groups = new Map(), loose = [];
+        for (const a of anchors) {
+            const i = kids.findIndex(r => r.kind === a.kind
+                && (a.kind === '민원' ? r.legacyRef === `complaints/${a.id}` : normLine(r.text) === normLine(a.line)));
+            if (i < 0) { loose.push(a.k); continue; }
+            const [r] = kids.splice(i, 1);
+            if (!groups.has(r.inputId)) groups.set(r.inputId, []);
+            groups.get(r.inputId).push(a.k);
+        }
+        if (loose.length) state.todayMsgs.push({ role: 'saved', head: '오늘 적어 두신 것이에요.', keys: loose, restored: true });
+        [...groups.keys()].map(id => inputs.get(id)).sort((x, y) => (ts(x) || 0) - (ts(y) || 0)).forEach(r => {
+            const t = ts(r);
+            state.todayMsgs.push({ role: 'user', content: r.text, t: t ? timeLabel(t) : '' });
+            state.todayMsgs.push({ role: 'saved', head: '', keys: groups.get(r.id), restored: true });
+        });
+        renderThread();
+    } finally {
+        restoreInFlight = false;
     }
-    compSnap.forEach(doc => {
-        const c = doc.data();
-        const ts = c.createdAt && typeof c.createdAt.toDate === 'function' ? c.createdAt.toDate() : null;
-        anchors.push(mkAnchor({ kind: '민원', id: doc.id, line: c.content || c.title || '',
-                             category: c.category || '', date, status: c.status || '처리중', at: ts ? timeLabel(ts) : '' }));
-    });
-    if (!anchors.length) return;
-    // ★원문 말풍선도 되살린다(12-10 사용자 "카톡 같은 메신저"). 적은 직후엔 '내 말 → 정리 결과'로 보이다가
-    //   다시 열면 정리 결과만 남아 대화가 반쪽이었다.
-    //   원문 = '원본 즉시 저장' 기록(kind null · inputId 가 자기 ID)의 text — 분류 전이라 친 그대로다(records.js).
-    //   정리된 줄은 같은 inputId 를 단 records 로 짝짓는다: 민원은 legacyRef, 일지는 줄 글자.
-    //   ★짝이 없는 줄(P0-4 이전 옛 기록·손으로 고친 줄·업무 기록 탭에서 적은 줄)은 예전처럼 맨 위 한 묶음으로 —
-    //     원문을 추측해 붙이지 않는다. 그래서 records 가 비면 화면은 예전과 똑같다.
-    // ponytail: 같은 글자의 일지 줄이 둘이면 먼저 온 짝부터 쓴다 — 순서가 바뀌어도 둘 다 같은 줄이라 보이는 건 같다.
-    const ts = (r) => (r.createdAt && typeof r.createdAt.toDate === 'function' ? r.createdAt.toDate() : null);
-    const inputs = new Map(recs.filter(r => r.kind == null && r.inputId === r.id && r.text && !r.deletedAt).map(r => [r.id, r]));
-    const kids = recs.filter(r => r.kind && inputs.has(r.inputId) && !r.deletedAt && !r.supersededAt);
-    const groups = new Map(), loose = [];
-    for (const a of anchors) {
-        const i = kids.findIndex(r => r.kind === a.kind
-            && (a.kind === '민원' ? r.legacyRef === `complaints/${a.id}` : normLine(r.text) === normLine(a.line)));
-        if (i < 0) { loose.push(a.k); continue; }
-        const [r] = kids.splice(i, 1);
-        if (!groups.has(r.inputId)) groups.set(r.inputId, []);
-        groups.get(r.inputId).push(a.k);
-    }
-    if (loose.length) state.todayMsgs.push({ role: 'saved', head: '오늘 적어 두신 것이에요.', keys: loose, restored: true });
-    [...groups.keys()].map(id => inputs.get(id)).sort((x, y) => (ts(x) || 0) - (ts(y) || 0)).forEach(r => {
-        const t = ts(r);
-        state.todayMsgs.push({ role: 'user', content: r.text, t: t ? timeLabel(t) : '' });
-        state.todayMsgs.push({ role: 'saved', head: '', keys: groups.get(r.id), restored: true });
-    });
-    renderThread();
 }
 
 export function onTodayTabEnter() {
@@ -2895,9 +2914,11 @@ function micTakeSend() {
     return true;
 }
 
+let micStarting = false;
 export async function toggleTodayMic() {
-    if (micBusy) return;
+    if (micBusy || micStarting) return;
     if (micRec) { micRec.stop(); return; }
+    micStarting = true;
     // 파형용 AudioContext 는 누른 그 순간(await 전)에 만든다 — 사파리는 사용자 동작 밖에서 만든 걸 잠가 둔다
     let ctx = null;
     try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* 파형 없이 간다 */ }
@@ -2905,11 +2926,13 @@ export async function toggleTodayMic() {
     try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
+        micStarting = false;
         if (ctx) ctx.close().catch(() => {});
         uiToast(e && e.name === 'NotFoundError' ? '마이크를 찾지 못했어요. 마이크가 연결돼 있는지 확인해 주세요.'
             : '마이크 사용이 막혀 있어요. 브라우저 설정에서 이 사이트의 마이크를 허용해 주세요.', 'error', 5000);
         return;
     }
+    micStarting = false;
     const rec = new MediaRecorder(stream, { audioBitsPerSecond: 32000 });   // 말소리엔 충분 — 1분 ≈ 240KB
     const chunks = [];
     const t0 = Date.now();

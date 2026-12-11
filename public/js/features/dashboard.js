@@ -875,7 +875,9 @@ function renderMaintHistoryList() {
         const fileLinks = files.map((url, idx) => {
             const name = maintFileName(url, idx);
             const displayName = name.length > 18 ? name.substring(0, 15) + '...' : name;
-            return html`<a href="${url}" target="_blank" style="padding:6px 10px; border-radius: var(--ds-radius-input); background:var(--ds-bg); color:var(--ds-accent); font-size:12px; font-weight:500;">${displayName}</a>`;
+            return /^https:\/\//.test(url || '')
+                ? html`<a href="${url}" target="_blank" rel="noopener noreferrer" style="padding:6px 10px; border-radius: var(--ds-radius-input); background:var(--ds-bg); color:var(--ds-accent); font-size:12px; font-weight:500;">${displayName}</a>`
+                : html`<span style="padding:6px 10px; border-radius: var(--ds-radius-input); background:var(--ds-bg); color:var(--text-sub); font-size:12px;">${displayName}</span>`;
         });
         const beforeImages = beforePhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" class="maint-d-img">`);
         const afterImages = afterPhotos.map((src) => html`<img src="${src}" data-action="openImageViewer" class="maint-d-img">`);

@@ -168,7 +168,7 @@ exports.getWeather = onRequest({ secrets: [dataGoKey, kmaHubKey], timeoutSeconds
   try {
     const idToken = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
     const decoded = await admin.auth().verifyIdToken(idToken, true);
-    if (!decoded.aptId) return res.status(403).json({ error: "권한이 없습니다." });
+    if (decoded.mustChangePw === true || !decoded.aptId) return res.status(403).json({ error: "권한이 없습니다." });
     aptId = decoded.aptId;
   } catch (e) {
     return res.status(401).json({ error: "로그인이 만료되었습니다. 새로고침 후 다시 로그인해 주세요." });

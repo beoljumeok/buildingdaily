@@ -203,7 +203,7 @@ const KEY = (s) => html`<span class="k">□ ${s}</span>: `;
 export function buildNoticeHtml(f, aptName, extras = {}) {
     const site = aptName || '';
     const signer = f.signer || '관리사무소장';
-    const logo = extras.logoUrl ? html`<img src="${extras.logoUrl}" alt="로고">` : '';
+    const logo = /^https:\/\//.test(extras.logoUrl || '') ? html`<img src="${extras.logoUrl}" alt="로고">` : '';
     const signLine = html`${logo}${site} ${signer}<span class="in">(직인생략)</span>`;
     const isMeeting = f.sk === 'meeting', isAsk = f.sk === 'ask';
     const when = isMeeting

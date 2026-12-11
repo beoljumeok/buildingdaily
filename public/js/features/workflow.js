@@ -615,6 +615,7 @@ function dutyForm(id) {
 // 기한 저장·보내기·다음 회차·그만 챙김 — 누른 단추를 잠그고, 끝나면 목록을 새로 받는다
 async function dutyAction(op, el) {
     if (busy) return; busy = true; error('');
+    const ticket = viewSeq;
     const user = auth.currentUser; if (el) el.disabled = true;
     try {
         if (op === 'dutySave') {
@@ -628,7 +629,7 @@ async function dutyAction(op, el) {
             await request({ action: 'create', requestId: dutyMessageId(d.id, d.nextDue), kind: 'task', title: d.title, due: d.nextDue, aptIds: d.aptIds, files: [],
                 body: d.note.trim() || `${d.title} · 기한 ${dateKo(d.nextDue)} · 완료 후 '처리 완료 보고'` });
         } else await request({ action: op, id: el.dataset.id, ...(op === 'dutyNext' ? { from: duties.find(x => x.id === el.dataset.id)?.nextDue } : {}) });   // dutyNext · dutyStop — 다음 회차는 화면이 본 회차(from)일 때만 넘어간다(messages.js)
-        if (auth.currentUser === user && dialog.open) { busy = false; await openDuties(); }
+        if (auth.currentUser === user && dialog.open && ticket === viewSeq) { busy = false; await openDuties(); }
     } catch (e) { error(e.message); } finally { busy = false; if (el?.isConnected) el.disabled = false; }
 }
 
@@ -758,7 +759,7 @@ async function inspectionEvidence(id, markComplete = false) {
 
 async function saveEvidence(id) {
     if (busy) return; busy = true;
-    const btn = dialog.querySelector('[data-op=saveEvidence]'); btn.disabled = true;
+    const btn = dialog.querySelector('[data-op=saveEvidence]'); if (btn) btn.disabled = true;
     try {
         const checkedDate = document.getElementById('wfEvidenceDate').value, note = document.getElementById('wfEvidenceNote').value;
         const completed = document.getElementById('wfEvidenceComplete').checked;
@@ -789,8 +790,8 @@ async function saveEvidence(id) {
         try {
             for (const f of files) {
                 const ref = aptStorageRef(`inspectionEvidence/${id}/${crypto.randomUUID()}_${f.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`);
-                await ref.put(f); uploaded.push(ref);
-                evidence.push({ name: f.name, url: await ref.getDownloadURL(), size: f.size });
+                await withTimeout(ref.put(f), 45000, '증빙 파일 업로드가 지연되고 있습니다. 다시 시도해 주세요.'); uploaded.push(ref);
+                evidence.push({ name: f.name, url: await withTimeout(ref.getDownloadURL(), 15000, '증빙 파일 주소를 확인하지 못했습니다.'), size: f.size });
             }
             // 다른 기기의 증빙 추가를 덮지 않도록 arrayUnion 으로 더한다
             if (evidence.length) data.evidence = firebase.firestore.FieldValue.arrayUnion(...evidence);
@@ -803,7 +804,7 @@ async function saveEvidence(id) {
         }
         refreshSiteSummary().catch(() => {});   // 본사 관제뷰 캐시 갱신
         dialog.close();
-    } catch (e) { error(e.message); } finally { busy = false; if (btn.isConnected) btn.disabled = false; }
+    } catch (e) { error(e.message); } finally { busy = false; if (btn?.isConnected) btn.disabled = false; }
 }
 
 export function initWorkflow() {

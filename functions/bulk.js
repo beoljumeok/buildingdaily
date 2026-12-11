@@ -275,6 +275,14 @@ exports.resetUserPassword = onRequest(
       // 콘솔 육안 확인용 사본 — 진실원본은 claims다
       if (userSnap.exists) await userSnap.ref.update({ mustChangePw: true });
 
+      // 비번 초기화 시 연결된 카톡 봇 권한도 함께 끊는다 — 초기화 전 계정이 카톡으로 계속 쓰는 구멍 차단
+      const kakaoSnap = await db.collection("kakaoLinks").where("uid", "==", user.uid).get();
+      if (!kakaoSnap.empty) {
+        const kb = db.batch();
+        kakaoSnap.docs.forEach((d) => kb.delete(d.ref));
+        await kb.commit();
+      }
+
       // ★비밀번호는 로그에 남기지 않는다
       logger.info("reset_done", { uid: user.uid, aptId: who.aptId, role: who.role });
 

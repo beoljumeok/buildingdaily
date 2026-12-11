@@ -503,11 +503,11 @@ export function buildOfficialDocHtml(rawData, siteName, blocksHtml = '') {
 
     let attachedImagesHtml = '';
     if (rawData.docPhotos && rawData.docPhotos.length > 0) {
-        attachedImagesHtml = `<div style="width: 100%; max-width: 210mm; margin: 0 auto; padding: 20px 0; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; page-break-before: always; page-break-inside: avoid;">
+        attachedImagesHtml = `<div style="width: 100%; max-width: 210mm; margin: 0 auto; padding: 20px 0; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; page-break-before: always;">
             <p style="font-weight:bold; font-size:18px; text-align:left; margin-top: 0; margin-bottom: 20px;">※ 첨부 증빙 자료</p>
-            <div style="display:flex; flex-direction:column; gap:15px; align-items:center;">`;
+            <div style="text-align:center;">`;
         rawData.docPhotos.forEach(src => {
-            attachedImagesHtml += `<img src="${escHtml(src)}" style="width: 100%; max-width: 750px; max-height: 230mm; object-fit: contain; border: 1px solid #ccc; border-radius: var(--ds-radius-pill); page-break-inside: avoid;">`;
+            attachedImagesHtml += `<img src="${escHtml(src)}" style="display:block; margin: 0 auto 15px; width: 100%; max-width: 750px; max-height: 230mm; object-fit: contain; border: 1px solid #ccc; border-radius: var(--ds-radius-pill); break-inside: avoid; page-break-inside: avoid;">`;
         });
         attachedImagesHtml += `</div></div>`;
     }

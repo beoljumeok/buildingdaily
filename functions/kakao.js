@@ -99,6 +99,9 @@ exports.issueKakaoLinkCode = onRequest(
     try {
       const idToken = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
       const decoded = await getAuth().verifyIdToken(idToken, true);
+      if (decoded.mustChangePw === true) {
+        return res.status(403).json({ error: "비밀번호를 먼저 변경한 뒤 연결해 주세요." });
+      }
       if (!decoded.aptId) return res.status(403).json({ error: "현장 정보가 없는 계정입니다." });
       // ★소장(staff)만 (2026-10-07 · 2-28). 연결되면 kakaoSkill 이 admin SDK 로 이 현장에 쓴다 —
       //   보안규칙을 거치지 않는다. 규칙의 isStaff 와 같은 claim 을 봐서, 규칙상 쓸 수 없는
@@ -467,6 +470,7 @@ function isPhotoUrl(s) {
   if (!t || /\s/.test(t)) return false;
   try {
     const x = new URL(t);
+    if (x.protocol !== "https:") return false;
     if (!PHOTO_HOSTS.has(x.host)) return false;         // ★정확히 일치. endsWith 로 바꾸지 말 것
     return PHOTO_SIG.every((k) => x.searchParams.get(k));
   } catch { return false; }

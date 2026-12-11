@@ -166,6 +166,7 @@ exports.disputeChat = onRequest({ secrets: [geminiKey], timeoutSeconds: 120, mem
     const idToken = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
     // 보안(F-2): checkRevoked=true — 계정 차단(revoke) 즉시 반영 (hq.js와 동일 수준, +50~100ms 허용)
     const decoded = await admin.auth().verifyIdToken(idToken, true);
+    if (decoded.mustChangePw === true) return res.status(403).json({ error: "must change password" });
     if (!decoded.aptId) return res.status(403).json({ error: "no aptId claim" });
     aptId = decoded.aptId;
   } catch (e) {
