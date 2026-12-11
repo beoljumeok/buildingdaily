@@ -302,6 +302,7 @@ async function saveComplaint() {
     // 제목은 내용의 첫 줄(검색/요약용)로 자동 생성
     const title = (content.split('\n')[0] || '').substring(0, 80);
 
+    const editingId = state.editingComplaintId;
     showLoading('사진 업로드 중...');
     try {
         const photoUrls = await uploadPhotosToStorage(state.currentComplaintPhotos, 'complaints');
@@ -320,16 +321,16 @@ async function saveComplaint() {
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         };
 
-        if (state.editingComplaintId) {
+        if (editingId) {
             // 덮어쓰기 전 원본을 이력에 남긴다 (목록에 이미 있는 데이터라 추가 읽기 없음)
-            const prev = (state.complaintsData || []).find(x => x.id === state.editingComplaintId);
-            if (prev) logChange(`complaints/${state.editingComplaintId}`, prev.content || prev.title || '', content,
+            const prev = (state.complaintsData || []).find(x => x.id === editingId);
+            if (prev) logChange(`complaints/${editingId}`, prev.content || prev.title || '', content,
                 { date: prev.date || '', kind: '민원', op: 'update' });
             // ★status 를 쓰지 않는다(2026-09-14). 이 폼의 status 는 숨은 입력(#complaintStatus) =
             //   **폼을 연 때의 값**이라, 그 사이 다른 화면·기기에서 완료된 민원을 '처리중'으로 되돌렸다.
             //   상태는 목록의 점 · 상태 선택 · 완료 버튼(commitComplaintStatus)만 바꾼다.
             //   내용·날짜·접수 주체는 대응 record 도 같은 batch 로 따라간다(api/records.js).
-            const up = await commitComplaintUpdate(state.editingComplaintId, obj);
+            const up = await commitComplaintUpdate(editingId, obj);
             uiAlert(up.slow ? SLOW_SAVE_MSG : '민원이 수정되었습니다.');
         } else {
             obj.status = status;   // 새 민원은 언제나 폼 기본값('처리중')으로 시작한다
@@ -442,21 +443,27 @@ async function toggleComplaintSubResolved(id, newStatus, subIdx) {
         // 총 서브 개수 계산
         const parts = splitComplaintContent(d.content || d.title || '');
         const total = parts.length > 0 ? parts.length : 1;
-        let arr = Array.isArray(d.subResolvedIdx) ? [...d.subResolvedIdx] : [];
+        let arr = Array.isArray(d.subResolvedIdx)
+            ? [...new Set(d.subResolvedIdx.filter(i => Number.isInteger(i) && i >= 0 && i < total))]
+            : [];
         // 기존 부모 status 로부터 초기값 추정 (subResolvedIdx 없었을 때 최초 진입)
         if (arr.length === 0 && d.status === '완료' && total > 1) {
             for (let i = 0; i < total; i++) arr.push(i);
         }
         const pos = arr.indexOf(idx);
-        if (newStatus === '완료' && pos === -1) arr.push(idx);
+        if (newStatus === '완료' && pos === -1 && idx >= 0 && idx < total) arr.push(idx);
         if (newStatus === '처리중' && pos !== -1) arr.splice(pos, 1);
         // 부모 status 자동 동기화
         const parentStatus = (arr.length === total) ? '완료' : '처리중';
         await commitComplaintStatus(id, {     // records 에는 부모 상태만 따라간다(2-20)
             subResolvedIdx: arr,
             status: parentStatus,
+            resolvedAt: parentStatus === '완료'
+                ? firebase.firestore.FieldValue.serverTimestamp()
+                : firebase.firestore.FieldValue.delete(),
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
+        refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
     } catch (e) { uiAlert('오류: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
 

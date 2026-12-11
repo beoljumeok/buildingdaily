@@ -279,8 +279,9 @@ async function doPwChange(forced) {
             await saveUserName(user, (document.getElementById('pwName') || {}).value);
             try {
                 const token = await withTimeout(user.getIdToken(true), 10000, '로그인 확인 지연');
-                await fetchWithTimeout(CLEAR_PW_FN,
+                const res = await fetchWithTimeout(CLEAR_PW_FN,
                     { method: 'POST', headers: { Authorization: 'Bearer ' + token } }, 20000);
+                if (!res.ok) console.error('비밀번호 변경 플래그 해제 응답 오류:', res.status);
             } catch (e) { console.error('비밀번호 변경 플래그 해제 실패:', e); }
             hideLoading();
             closeModal();
@@ -486,7 +487,7 @@ function initAuthWatch() {
 async function enterApp(user) {
     {
         // 토큰 갱신 + Custom Claims 읽기
-        const tokenResult = await user.getIdTokenResult(true);
+        const tokenResult = await withTimeout(user.getIdTokenResult(true), 15000, '로그인 확인이 지연되고 있습니다. 네트워크를 확인해 주세요.');
         if (!isCurrentSession(user)) return;
         const aptId = tokenResult.claims.aptId;
 
@@ -520,7 +521,7 @@ async function enterApp(user) {
         // 아파트 메타 (이름) 읽기 — 사이드바/양식 동적 표시용
         let aptName = '';
         try {
-            const aptDoc = await db.collection('apartments').doc(aptId).get();
+            const aptDoc = await withTimeout(db.collection('apartments').doc(aptId).get(), 10000, '단지 정보 조회 지연');
             if (aptDoc.exists) aptName = aptDoc.data().name || '';
             // 소장 휴대폰 그룹웨어식(12-08) — 현장 문서에 uiV2:true 인 현장만(또는 주소 ?ui=v2 미리보기). 없으면 옛 화면 그대로 = 파일럿 무변경
             document.body.classList.toggle('ui-v2', aptDoc.data()?.uiV2 === true || new URLSearchParams(location.search).get('ui') === 'v2');
@@ -530,7 +531,7 @@ async function enterApp(user) {
         }
         if (!isCurrentSession(user)) return;
 
-        const userDoc = await db.collection('users').doc(user.uid).get();
+        const userDoc = await withTimeout(db.collection('users').doc(user.uid).get(), 10000, '사용자 정보 조회가 지연되고 있습니다. 다시 로그인해 주세요.');
         if (!isCurrentSession(user)) return;
         
         if (!userDoc.exists) {

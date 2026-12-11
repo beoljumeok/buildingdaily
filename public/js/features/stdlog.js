@@ -394,10 +394,11 @@ function renderSummary(date, insp, excluded, comps, workCount, plans, baseMs, no
     // '미기재'가 없어졌으므로(전부 이상/정상/이상 무/해당없음) 옛 "N분야 확인" 카운터는
     // 항상 만점이 되어 의미를 잃는다. 대신 **실제로 기록을 남긴 분야 수**를 센다 —
     // 이게 그날 소장이 무엇을 구체적으로 봤는지를 나타내는 유일한 값이다.
-    const states = STD_FACILITIES.map(f => facilityState(insp.find(x => x.facility === f), excluded.includes(f), noRecord));
-    const logged = STD_FACILITIES.filter(f => facilityLogged(insp.find(x => x.facility === f))).length;
+    const byFac = mergeFacilities(insp || []);
+    const states = STD_FACILITIES.map(f => facilityState(byFac[f], excluded.includes(f), noRecord));
+    const logged = STD_FACILITIES.filter(f => facilityLogged(byFac[f])).length;
     const inScope = states.filter(st => st !== '해당없음').length;
-    const bad = insp.filter(f => f.status === '이상').length;
+    const bad = STD_FACILITIES.filter(f => byFac[f]?.status === '이상').length;
     const open = comps.filter(c => c.status !== '완료');
     const stale = open.filter(c => c.date &&
         Math.round((baseMs - new Date(c.date + 'T00:00:00').getTime()) / 86400000) >= STALE_COMPLAINT_DAYS).length;

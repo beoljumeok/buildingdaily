@@ -679,44 +679,47 @@ function submitMeeting(action) {
     const docHtml = document.getElementById('meetPreviewArea').innerHTML;
     if(docHtml.includes("실시간으로 나타납니다")) return uiAlert('문서 내용이 비어 있습니다. 내용을 입력해 주세요.');
     
-    const title = readMeetingForm().agendaTitle || "정기운영 회의록";
+    const formSnap = readMeetingForm();
+    const editingId = state.editingMeetId;
+    const photosSnap = [...(state.currentMeetPhotos || [])];
+    const title = formSnap.agendaTitle || "정기운영 회의록";
     // M4: 목록·월별 집계·누적액 이월이 전부 이 date를 쓰므로 '저장한 날'이 아니라 '회의일'로.
     // (7월 회의록을 8월에 저장해도 7월로 집계. 기존 문서는 소급되지 않음)
     const date = document.getElementById('meetDate').value || getTodayStr();
     // 고치는 중이면 무엇을 바꾸는지 밝힌다(10-19 — '공유하시겠습니까?'만 보고 저장해 옛 회의록이 덮였다)
     // 방금 저장한 것과 글자까지 같은 새 회의록이면 한 번 더 묻는다 — 공유 뒤 폼이 남아 있어 다시 누르면
     //   같은 제목·날짜 공유본이 두 건 생겼다(QA 12-01 §3). 막지는 않는다(일부러 하나 더 만들 수도 있다).
-    const fp = JSON.stringify([title, date, action, readMeetingForm()]);
-    const again = !state.editingMeetId && state.lastMeetSavedFp === fp;
-    const msg = state.editingMeetId
+    const fp = JSON.stringify([title, date, action, formSnap]);
+    const again = !editingId && state.lastMeetSavedFp === fp;
+    const msg = editingId
         ? html`${editingMeetName()}을 지금 내용으로 바꿀까요?<br><span class="modal-note">${action === '임시저장' ? '임시 저장만 하고 공유는 안 해요.' : '바꾼 내용이 관리단과 공유돼요.'}</span>`
         : again ? html`방금 ${action === '임시저장' ? '임시 저장한' : '공유한'} 회의록과 내용이 같아요.<br><span class="modal-note">계속하면 같은 회의록이 하나 더 생겨요.</span>`
         : action === '임시저장' ? '회의록을 임시 저장할까요?' : '회의록을 관리단과 공유할까요?';
 
-    uiConfirm({ msg, ok: state.editingMeetId ? '바꾸기' : again ? '하나 더 만들기' : action === '임시저장' ? '임시 저장' : '공유' }, async () => {
+    uiConfirm({ msg, ok: editingId ? '바꾸기' : again ? '하나 더 만들기' : action === '임시저장' ? '임시 저장' : '공유' }, async () => {
         const attempted = autoSaveToLocalStorage('meet', true);
         showLoading('사진 업로드 중...');
         try {
             // 사진을 Storage에 업로드
-            const meetPhotoUrls = await uploadPhotosToStorage(state.currentMeetPhotos, 'meetings');
+            const meetPhotoUrls = await uploadPhotosToStorage(photosSnap, 'meetings');
             
-            const rawData = { ...readMeetingForm(), meetPhotos: meetPhotoUrls };
+            const rawData = { ...formSnap, meetPhotos: meetPhotoUrls };
             
             // HTML에서도 Base64를 URL로 교체
             let finalHtml = docHtml;
-            for (let i = 0; i < state.currentMeetPhotos.length; i++) {
-                if (state.currentMeetPhotos[i].startsWith('data:') && meetPhotoUrls[i]) {
-                    finalHtml = finalHtml.replaceAll(state.currentMeetPhotos[i], meetPhotoUrls[i]);
+            for (let i = 0; i < photosSnap.length; i++) {
+                if (photosSnap[i].startsWith('data:') && meetPhotoUrls[i]) {
+                    finalHtml = finalHtml.replaceAll(photosSnap[i], meetPhotoUrls[i]);
                 }
             }
 
             showLoading('저장 중...');
-            if (state.editingMeetId) {
-                await aptCol("meetings").doc(state.editingMeetId).update({ 
+            if (editingId) {
+                await aptCol("meetings").doc(editingId).update({ 
                     title: title, html: finalHtml, date: date, status: action, rawData: rawData,
                     timestamp: firebase.firestore.FieldValue.serverTimestamp() 
                 });
-                state.editingMeetId = null;
+                if (state.editingMeetId === editingId) state.editingMeetId = null;
             } else {
                 await aptCol("meetings").add({
                     title: title, html: finalHtml, date: date, status: action, rawData: rawData,

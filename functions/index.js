@@ -271,8 +271,9 @@ exports.provisionApartment = onRequest(
       res.status(400).json({ ok: false, error: "aptId는 소문자 영숫자와 하이픈만 허용" });
       return;
     }
-    if (!VALID_ROLES.includes(role)) {
-      res.status(400).json({ ok: false, error: `role은 ${VALID_ROLES.join(", ")} 중 하나여야 함` });
+    const SITE_ROLES = ["staff", "officer", "viewer"];
+    if (!SITE_ROLES.includes(role)) {
+      res.status(400).json({ ok: false, error: `role은 ${SITE_ROLES.join(", ")} 중 하나여야 함` });
       return;
     }
     const planValue = plan ?? "standard";

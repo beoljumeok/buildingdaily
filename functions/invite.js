@@ -197,6 +197,22 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
       return res.status(404).json({ error: "코드 사용 횟수를 모두 썼습니다. 관리자에게 새 코드를 받아 주세요." });
     }
 
+    const consumeUse = () => db.runTransaction(async (tx) => {
+      const s = await tx.get(codeSnap.ref);
+      if (!s.exists || s.get("revoked") === true) return { ok: false, error: NOT_FOUND };
+      const exp = s.get("expiresAt");
+      if (exp && exp.toMillis && exp.toMillis() < Date.now()) {
+        return { ok: false, error: "코드 유효기간이 지났습니다. 관리자에게 새 코드를 받아 주세요." };
+      }
+      const cur = s.get("uses") || 0;
+      const cap = s.get("maxUses") || CODE_MAX_USES;
+      if (cur >= cap) {
+        return { ok: false, error: "코드 사용 횟수를 모두 썼습니다. 관리자에게 새 코드를 받아 주세요." };
+      }
+      tx.set(codeSnap.ref, { uses: cur + 1, lastUsedAt: FieldValue.serverTimestamp() }, { merge: true });
+      return { ok: true, uses: cur + 1, maxUses: cap };
+    });
+
     // ── 개발자 코드: 전 현장 관제(읽기 전용). 소속 개념이 없다 ──
     if (isDev) {
       const devSnap = await db.collection("users").where("role", "==", "dev").get();
@@ -205,7 +221,8 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
         org: "전체 관제", av: "lp-av-blue", avt: "개발",
       })).filter((u) => u.email);
       if (!devUsers.length) return res.status(404).json({ error: NOT_FOUND });
-      await codeSnap.ref.set({ uses: uses + 1, lastUsedAt: FieldValue.serverTimestamp() }, { merge: true });
+      const used = await consumeUse();
+      if (!used.ok) return res.status(404).json({ error: used.error });
       logger.info("invite_ok_dev", { code, users: devUsers.length });
       return res.json({ site: { id: "dev", name: "전체 관제 (개발자)", sub: "모든 현장 · 읽기 전용",
                                 kind: "control", control: true, users: devUsers } });
@@ -223,7 +240,8 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
         org: orgSnap.get("name") || "위탁 본사", av: "lp-av-blue", avt: "본사",
       })).filter((u) => u.email);
       if (!hqUsers.length) return res.status(404).json({ error: NOT_FOUND });
-      await codeSnap.ref.set({ uses: uses + 1, lastUsedAt: FieldValue.serverTimestamp() }, { merge: true });
+      const used = await consumeUse();
+      if (!used.ok) return res.status(404).json({ error: used.error });
       logger.info("invite_ok_org", { code, orgId, users: hqUsers.length });
       return res.json({ site: { id: "org:" + orgId, name: orgSnap.get("name") || orgId,
                                 sub: "본사 관제뷰", kind: "control", control: true, users: hqUsers } });
@@ -262,9 +280,10 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
       }));
 
     // 기기 등록 1회로 센다. 실패한 시도는 안 센다 — 오타로 횟수가 닳으면 안 된다.
-    await codeSnap.ref.set({ uses: uses + 1, lastUsedAt: FieldValue.serverTimestamp() }, { merge: true });
+    const used = await consumeUse();
+    if (!used.ok) return res.status(404).json({ error: used.error });
 
-    logger.info("invite_ok", { code, aptId, users: users.length, uses: uses + 1, maxUses });
+    logger.info("invite_ok", { code, aptId, users: users.length, uses: used.uses, maxUses: used.maxUses });
     res.json({
       site: {
         id: aptId,
@@ -349,7 +368,8 @@ exports.issueInviteCode = onRequest({ secrets: [adminSecret], invoker: "public" 
     }
     if (!code) return res.status(500).json({ ok: false, error: "코드 생성 실패, 다시 시도해 주세요" });
 
-    const days = Number(req.body?.days) > 0 ? Number(req.body.days) : CODE_TTL_DAYS;
+    const rawDays = Number(req.body?.days);
+    const days = Number.isFinite(rawDays) && rawDays > 0 ? Math.min(365, Math.ceil(rawDays)) : CODE_TTL_DAYS;
     const expiresAt = new Date(Date.now() + days * 86400000);
     const payload = { uses: 0, maxUses: CODE_MAX_USES, expiresAt, createdAt: FieldValue.serverTimestamp() };
     if (target === "dev") payload.dev = true;
