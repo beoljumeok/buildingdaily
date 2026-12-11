@@ -207,10 +207,13 @@ async function saveWorkLog() {
             if (!editingId) {
                 if (serverContent) nextContent = serverContent + '\n' + content;
             } else if (serverContent !== loaded && serverContent !== content) {
-                if (!content.startsWith(loaded)) {
+                if (!loaded) {
+                    nextContent = serverContent ? serverContent + '\n' + content : content;
+                } else if (!content.startsWith(loaded + '\n')) {
                     throw Object.assign(new Error('업무일지 내용이 바뀌었습니다.'), { code: 'worklog-content-changed' });
+                } else {
+                    nextContent = serverContent + content.slice(loaded.length);
                 }
-                nextContent = serverContent + content.slice(loaded.length);
             }
 
             const remotePhotos = new Set(current?.workPhotos || current?.photos || []);

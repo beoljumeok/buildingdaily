@@ -87,12 +87,17 @@ function timingSafeCompare(a, b) {
 /** 지우기 전에 무엇이 있는지 전부 센다. confirm 없이 부르면 여기까지만 하고 끝난다. */
 async function takeInventory(db, aptId) {
   const aptRef = db.collection("apartments").doc(aptId);
-  const [aptSnap, subCols, userSnap, codeSnap, orgSnap] = await Promise.all([
+  const rawRef = db.collection("recordRaw").doc(aptId);
+  const inboxRef = db.collection("hqInbox").doc(aptId);
+  const [aptSnap, subCols, userSnap, codeSnap, kakaoSnap, orgSnap, rawCountSnap, inboxCountSnap] = await Promise.all([
     aptRef.get(),
     aptRef.listCollections(),
     db.collection("users").where("aptId", "==", aptId).get(),
     db.collection("inviteCodes").where("aptId", "==", aptId).get(),
+    db.collection("kakaoLinks").where("aptId", "==", aptId).get(),
     db.collection("orgs").get(),
+    rawRef.collection("items").count().get(),
+    inboxRef.collection("messages").count().get(),
   ]);
 
   // count() 집계는 서버에서 세므로 문서를 읽어 내리지 않는다 — 기록이 많아도 싸고 빠르다
@@ -127,8 +132,11 @@ async function takeInventory(db, aptId) {
       role: d.get("role") ?? null,
     })),
     inviteCodes: codeSnap.size,
+    kakaoLinks: kakaoSnap.size,
+    recordRaw: rawCountSnap.data().count,
+    hqInbox: inboxCountSnap.data().count,
     orgLinks,
-    _refs: { aptRef, userSnap, codeSnap },
+    _refs: { aptRef, rawRef, inboxRef, userSnap, codeSnap, kakaoSnap },
   };
 }
 
@@ -151,7 +159,7 @@ exports.purgeApartment = onRequest(
 
     try {
       const inv = await takeInventory(db, aptId);
-      const { aptRef, userSnap, codeSnap } = inv._refs;
+      const { aptRef, rawRef, inboxRef, userSnap, codeSnap, kakaoSnap } = inv._refs;
       delete inv._refs;
 
       // ── 확인 문자열이 안 맞으면 여기서 끝. 기본 동작은 언제나 "안 지움" ──
@@ -168,7 +176,8 @@ exports.purgeApartment = onRequest(
       }
 
       if (!inv.exists && inv.firestore.total === 0 && inv.storage.files === 0 &&
-          inv.accounts.length === 0 && inv.inviteCodes === 0 && inv.orgLinks.length === 0) {
+          inv.accounts.length === 0 && inv.inviteCodes === 0 && inv.kakaoLinks === 0 &&
+          inv.recordRaw === 0 && inv.hqInbox === 0 && inv.orgLinks.length === 0) {
         return res.status(404).json({ ok: false, error: `지울 것이 없습니다: ${aptId}` });
       }
 
@@ -183,17 +192,20 @@ exports.purgeApartment = onRequest(
         if (r.failureCount) logger.error("purge_auth_partial", { aptId, errors: r.errors });
       }
 
-      // ② 흩어진 문서들 — users / inviteCodes / 본사 소속
+      // ② 흩어진 문서들 — users / inviteCodes / kakaoLinks / 본사 소속
       const batch = db.batch();
       userSnap.docs.forEach((d) => batch.delete(d.ref));
       codeSnap.docs.forEach((d) => batch.delete(d.ref));
+      kakaoSnap.docs.forEach((d) => batch.delete(d.ref));
       inv.orgLinks.forEach((orgId) =>
         batch.delete(db.collection("orgs").doc(orgId).collection("buildings").doc(aptId)));
       await batch.commit();
 
-      // ③ 기록 본체 — 하위 컬렉션까지 통째로. history의 append-only 규칙은 admin SDK에
-      //    적용되지 않으므로(규칙은 클라이언트용) 보안규칙을 건드릴 필요가 없다
+      // ③ 기록 본체 — 하위 컬렉션까지 통째로. recordRaw(원문 PII)·hqInbox 도 함께 파기.
+      //    history의 append-only 규칙은 admin SDK에 적용되지 않으므로 보안규칙을 건드릴 필요가 없다
       await db.recursiveDelete(aptRef);
+      await db.recursiveDelete(rawRef);
+      await db.recursiveDelete(inboxRef);
 
       // ④ 사진 원본
       await getStorage().bucket().deleteFiles({ prefix: inv.storage.prefix, force: true });
@@ -210,6 +222,9 @@ exports.purgeApartment = onRequest(
         accounts: inv.accounts,        // uid + 가린 이메일만
         authDeleted: authResult,
         inviteCodes: inv.inviteCodes,
+        kakaoLinks: inv.kakaoLinks,
+        recordRaw: inv.recordRaw,
+        hqInbox: inv.hqInbox,
         orgLinks: inv.orgLinks,
         elapsedMs: Date.now() - startedAt,
         backupNote:

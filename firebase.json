@@ -12,7 +12,9 @@
       "**/.*",
       "**/.*/**",
       "**/node_modules/**",
-      "**/worktrees/**"
+      "**/worktrees/**",
+      "**/*.bak",
+      "**/*.bat"
     ],
     "headers": [
       {

@@ -27,6 +27,7 @@ export const printHtml = content => `
 function printDoc(areaId) {
     const content = document.getElementById(areaId).innerHTML;
     const printWindow = window.open('', '_blank');
+    if (!printWindow) { uiAlert('팝업이 차단되어 인쇄할 수 없습니다. 브라우저 팝업 차단을 해제해 주세요.'); return; }
     printWindow.document.write(printHtml(content));
     printWindow.document.close();
     printWindow.onload = async function() {

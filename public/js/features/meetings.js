@@ -100,7 +100,8 @@ function renderAgendas(list) {
     list.forEach((a, i) => {
         const card = box.children[i];
         ['title', 'note', ...AG_FIELDS.map(([f]) => f)].forEach(f => { card.querySelector(`[data-f="${f}"]`).value = a[f] || ''; });
-        const r = card.querySelector(`input[type="radio"][value="${a.result}"]`);
+        const resVal = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(String(a.result || '')) : String(a.result || '').replace(/["\\]/g, '\\$&');
+        const r = a.result ? card.querySelector(`input[type="radio"][value="${resVal}"]`) : null;
         if (r) r.checked = true;
     });
 }
@@ -435,7 +436,7 @@ function generateMeetDoc() {
         const cols = per ? (per >= 4 ? 2 : 1) : n <= 2 ? 1 : 2;
         const rows = per ? (per === 1 ? 1 : 2) : n === 1 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 4;
         const maxH = { 1: 230, 2: 126, 3: 82, 4: 61 }[rows];
-        const cell = src => `<td style="width: ${100 / cols}%; padding: 2mm; text-align: center; vertical-align: middle;"><img src="${src}" style="display: block; margin: 0 auto; max-width: 100%; max-height: ${maxH}mm; object-fit: contain; border: 1px solid #ccc;"></td>`;
+        const cell = src => `<td style="width: ${100 / cols}%; padding: 2mm; text-align: center; vertical-align: middle;"><img src="${escHtml(src)}" style="display: block; margin: 0 auto; max-width: 100%; max-height: ${maxH}mm; object-fit: contain; border: 1px solid #ccc;"></td>`;
         let photoRows = '';
         for (let i = 0; i < n; i += cols) photoRows += `<tr style="break-inside: avoid; page-break-inside: avoid;">${meetPhotos.slice(i, i + cols).map(cell).join('')}${i + cols > n ? '<td></td>' : ''}</tr>`;
         attachedImagesHtml = `<div style="width: 100%; max-width: 210mm; margin: 0 auto; padding: 20px 0 0; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; page-break-before: always;">

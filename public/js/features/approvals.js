@@ -515,6 +515,7 @@ function deleteApproval(id) {
 function printApproval() {
     const content = document.getElementById('approvalDocContent').innerHTML;
     const printWindow = window.open('', '_blank');
+    if (!printWindow) { uiAlert('팝업이 차단되어 인쇄할 수 없습니다. 브라우저 팝업 차단을 해제해 주세요.'); return; }
     printWindow.document.write(`
         <html>
         <head>
@@ -535,7 +536,7 @@ function printApproval() {
         if (printed) return;
         printed = true;
         try { await fitExpensePaper(printWindow.document.body); printWindow.print(); }
-        catch (error) { uiAlert(error.message); }
+        catch (error) { uiAlert(escHtml(error.message)); }
     };
     printWindow.onload = go;
     setTimeout(go, 700);

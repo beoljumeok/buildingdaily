@@ -148,18 +148,19 @@ async function provisionUser(auth, db, aptId, u) {
     user = await auth.createUser({ email: u.email, password: tempPassword, displayName: u.title });
   }
 
+  const userRef = db.collection("users").doc(user.uid);
+  const userSnap = await userRef.get();
+
   // claims는 **전체 교체**다(merge 아님) — 기존 것을 읽어 펼친 뒤 덮어쓴다(운영 가이드 §3.5)
   const existingClaims = user.customClaims ?? {};
-  // 최초 로그인 때 반드시 바꾸게 한다 — claims가 진실원본(§B5).
-  //   ★withPwBase 가 mustChangePw:true 와 기준점(pwBase = 지금 비밀번호 시각)을 같이 적는다(invite.js 2-28)
-  await auth.setCustomUserClaims(user.uid, await withPwBase(user.uid, {
-    ...existingClaims,
-    aptId,
-    role: u.role,
-  }));
+  // 신규 계정·미완료 개설만 강제 비번 변경을 건다 — 이미 비번을 바꾼 기존 활성 계정은 재실행해도 잠그지 않는다.
+  const baseClaims = { ...existingClaims, aptId, role: u.role };
+  const needPwChange = tempPassword !== null || !userSnap.exists
+    || (existingClaims.mustChangePw === true && !existingClaims.pwBase);
+  const nextClaims = needPwChange ? await withPwBase(user.uid, baseClaims) : baseClaims;
+  await auth.setCustomUserClaims(user.uid, nextClaims);
 
-  const userRef = db.collection("users").doc(user.uid);
-  if (!(await userRef.get()).exists) {
+  if (!userSnap.exists) {
     await userRef.set({
       mustChangePw: true,
       aptId,

@@ -1387,8 +1387,14 @@ async function doSaveCore() {
             const logDates = [...logsByDate.keys()];
             const photoDate = logDates.length === 1 ? logDates[0] : getTodayStr();
             let nPhoto = 0;
-            try { if (drafts.length) nPhoto = await flushTodayPhotos(photoDate); }
-            catch (e) { console.error('사진 저장 실패:', e); uiToast('글은 저장했지만 사진은 못 올렸어요. 다시 눌러 주세요.', 'error'); }
+            try { if (drafts.length) nPhoto = await withTimeout(flushTodayPhotos(photoDate), PHOTO_CAP_MS, '__CAPPED__'); }
+            catch (e) {
+                console.error('사진 저장 실패:', e);
+                const capped = String(e && e.message) === '__CAPPED__';
+                uiToast(capped
+                    ? '글은 저장했지만 사진이 아직 올라가는 중이에요. 업무 기록에서 확인해 주세요.'
+                    : '글은 저장했지만 사진은 못 올렸어요. 다시 눌러 주세요.', capped ? 'info' : 'error', 6000);
+            }
 
             const nComp = drafts.filter(d => d.kind === '민원').length;
             const nLog = drafts.length - nComp;

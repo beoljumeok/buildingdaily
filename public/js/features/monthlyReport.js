@@ -312,7 +312,7 @@ function collectMonthPhotos({ complaints, worklogs, maint, meetings, approvedExp
         pushAll(m.beforePhotos, '보수 전');
         pushAll(m.afterPhotos, '보수 후');
     });
-    meetings.forEach(mt => pushAll(mt.photos, '회의'));
+    meetings.forEach(mt => pushAll(mt.photos?.length ? mt.photos : mt.rawData?.meetPhotos, '회의'));
     approvedExpenses.forEach(e => pushAll(e.raw.expPhotos, '영수증'));
     return collected;
 }
@@ -387,7 +387,7 @@ function printMonthlyReport() {
     complaints.forEach(c => pushAll(c.photos, '민원'));
     worklogs.forEach(w => { pushAll(w.photos, '일지'); pushAll(w.workPhotos, '일지'); });
     maint.forEach(m => { pushAll(m.beforePhotos, '보수 전'); pushAll(m.afterPhotos, '보수 후'); });
-    meetings.forEach(mt => pushAll(mt.photos, '회의'));
+    meetings.forEach(mt => pushAll(mt.photos?.length ? mt.photos : mt.rawData?.meetPhotos, '회의'));
     approvedExpenses.forEach(e => pushAll(e.raw?.expPhotos || e.rawData?.expPhotos, '영수증'));
 
     // 표 행 빌더
@@ -608,6 +608,7 @@ ${photoSection}
 </html>`;
 
     const win = window.open('', '_blank');
+    if (!win) { uiAlert('팝업이 차단되어 인쇄할 수 없습니다. 브라우저 팝업 차단을 해제해 주세요.'); return; }
     win.document.write(html);
     win.document.close();
     // L7: document.close() 후 onload가 안 오는 드문 케이스 — 타이머 폴백 병행 (중복 인쇄 가드)

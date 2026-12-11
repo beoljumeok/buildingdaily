@@ -493,7 +493,10 @@ export function buildOfficialDocHtml(rawData, siteName, blocksHtml = '') {
             const note = (row.note || '').trim();
             const isHighlight = !!row.highlight;
             const bg = isHighlight ? 'background:#dce8f8;' : '';
-            tableHtml += `<tr style="${bg}"><td style="border:1px solid #000; border-left:none; padding:5px;">${ri+1}</td><td style="border:1px solid #000; padding:5px;">${escHtml(name)}</td><td style="border:1px solid #000; padding:5px;">${amt ? formatNumber(amt) : '-'}</td><td style="border:1px solid #000; border-right:none; padding:5px;">${escHtml(note)}</td></tr>`;
+            const isPureAmt = /^-?[\d,]+(?:\.\d+)?\s*원?$/.test(amt);
+            const rawAmt = isPureAmt ? amt.replace(/[^\d.-]/g, '') : '';
+            const fmtAmt = amt ? (rawAmt !== '' && !Number.isNaN(Number(rawAmt)) ? formatNumber(rawAmt) : escHtml(amt)) : '-';
+            tableHtml += `<tr style="${bg}"><td style="border:1px solid #000; border-left:none; padding:5px;">${ri+1}</td><td style="border:1px solid #000; padding:5px;">${escHtml(name)}</td><td style="border:1px solid #000; padding:5px;">${fmtAmt}</td><td style="border:1px solid #000; border-right:none; padding:5px;">${escHtml(note)}</td></tr>`;
         });
         tableHtml += `</table>`;
     }

@@ -1,6 +1,6 @@
 const CACHE_NAME = 'sample-v3';
 const ASSETS = ['/index.html', '/styles.css', '/manifest.json'];
-const STATIC_FILES = new Set([...ASSETS, '/', '/privacy.html', '/hq.css', '/workflow.css', '/hq-web.css', '/og.png']);
+const STATIC_FILES = new Set([...ASSETS, '/', '/privacy.html', '/hq.css', '/workflow.css', '/hq-web.css', '/manager-mobile.css', '/og.png']);
 
 function isStaticAsset(url) {
     if (url.origin !== self.location.origin) return false;

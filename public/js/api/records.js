@@ -199,9 +199,16 @@ export async function openPendingRecord({ date, rawText, source = 'today', attem
             createdAt: sv(),
         };
         if (!attempt) {
-            // ① 원문 먼저 — dualWriteRecords 와 같은 순서. 뒤집으면 원문 없는 기록이 남는다.
-            await cap(origin.set(original), 'openPending raw');
-            await cap(record.set(pending), 'openPending rec');
+            // ① 원문 먼저 — batch 로 묶어 첫 쓰기가 천장에 걸려도 두 문서가 함께 큐에 들어간다.
+            if (typeof db !== 'undefined' && typeof db.batch === 'function') {
+                const batch = db.batch();
+                batch.set(origin, original);
+                batch.set(record, pending);
+                await cap(batch.commit(), 'openPending');
+            } else {
+                await cap(origin.set(original), 'openPending raw');
+                await cap(record.set(pending), 'openPending rec');
+            }
         } else if (!attempt.retry) {
             // 모바일은 두 문서를 한 번에 확정한다. 이전 창의 쓰기가 늦게 도착해도 원문은 생성만 가능하다.
             const batch = db.batch();

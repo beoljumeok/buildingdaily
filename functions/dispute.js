@@ -85,7 +85,7 @@ async function embedQuery(query, key) {
       }),
     }
   );
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`embed ${res.status}: ${JSON.stringify(data).slice(0, 200)}`);
   const v = data.embedding.values;
   const n = Math.hypot(...v) || 1;
@@ -249,7 +249,7 @@ exports.disputeChat = onRequest({ secrets: [geminiKey], timeoutSeconds: 120, mem
           }),
         }
       );
-      data = await gen.json();
+      data = await gen.json().catch(() => ({}));
       if (gen.ok || gen.status !== 503 || attempt >= 2) break;
       await new Promise((r) => setTimeout(r, 5000));
     }

@@ -314,16 +314,17 @@ exports.provisionApartment = onRequest(
     }
 
     // 2) Custom Claims merge — 항상 set (멱등, 같은 값이어도 OK)
+    const userRef = db.collection("users").doc(user.uid);
+    const userSnap = await userRef.get();
     const existingClaims = (await auth.getUser(user.uid)).customClaims ?? {};
-    // 신규 계정은 최초 로그인 때 비밀번호를 반드시 바꾸게 한다(claims가 진실원본)
-    //   ★withPwBase — 지금의 비밀번호 시각을 기준점으로 같이 적는다. 해제는 그보다 뒤에 바꿨을 때만(invite.js 2-28)
-    const newClaims = await require("./invite").withPwBase(user.uid, { ...existingClaims, aptId, role });
+    // 신규 계정(users 문서 없음)만 최초 로그인 비번 변경을 건다 — 이미 비번을 바꾼 기존 계정은 재실행해도 잠그지 않는다.
+    const baseClaims = { ...existingClaims, aptId, role };
+    const needPwChange = !userSnap.exists || (existingClaims.mustChangePw === true && !existingClaims.pwBase);
+    const newClaims = needPwChange ? await require("./invite").withPwBase(user.uid, baseClaims) : baseClaims;
     await auth.setCustomUserClaims(user.uid, newClaims);
     steps.claims = { status: "set", claims: newClaims };
 
     // 3) users/{uid} 문서 — 이미 있으면 스킵
-    const userRef = db.collection("users").doc(user.uid);
-    const userSnap = await userRef.get();
     if (userSnap.exists) {
       steps.userDoc = { status: "exists" };
     } else {

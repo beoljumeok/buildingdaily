@@ -85,7 +85,9 @@ function applyFontSize(size) {
 // 페이지 로드 시 active 표시 동기화 (zoom 적용은 head의 inline script가 이미 처리)
 // ★기본값은 head 의 인라인 스크립트와 **같아야 한다**(둘 다 'large').
 //   다르면 화면은 커져 있는데 '가 가 가' 활성 표시가 엉뚱한 칸에 붙는다.
-applyFontSize(localStorage.getItem('danjion_font_size') || 'large');
+let _savedFontSize = 'large';
+try { _savedFontSize = localStorage.getItem('danjion_font_size') || 'large'; } catch (e) {}
+applyFontSize(_savedFontSize);
 
 registerActions({
     blockEdit,

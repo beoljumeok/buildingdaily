@@ -635,7 +635,7 @@ export function renderHq() {
             }
         });
     }
-    if (selection) { const input = document.getElementById('hqmSearch'); input.focus(); input.setSelectionRange(...selection); }
+    if (selection) { const input = document.getElementById('hqmSearch'); if (input) { input.focus(); input.setSelectionRange(...selection); } }
     else if (focusData) {
         const match = Object.keys(focusData).length ? [...root.querySelectorAll('[data-action], [data-hq-field]')]
             .find(el => Object.entries(focusData).every(([key, value]) => el.dataset[key] === value)) : null;
@@ -697,7 +697,7 @@ function showRecord(r, opener, as, aptId, siteName) {
     //   새 창의 사진 받기를 조용히 끊었다(2026-11-17 검사 U7 에서 재현 · 결재 첨부도 같았다). 다시 열려 있으면 무시한다.
     const onClose = () => { if (dialog.open) return; dialog.removeEventListener('close', onClose); closeDrawerFiles(); if (opener.isConnected) opener.focus(); if (renderPending) renderHq(); };
     dialog.addEventListener('close', onClose);
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     const frame = dialog.querySelector('.hqm-document-frame');
     if (frame) {
         const paper = dialog.querySelector('.hqm-paper-window'), size = dialog.querySelector('.hqm-paper-size');

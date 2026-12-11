@@ -186,7 +186,7 @@ function openEventModal(id, text) {
     document.getElementById('modalConfirm').textContent = '수정';
     document.getElementById('modalConfirm').onclick = () => { updateEvent(); };
     document.getElementById('uiModal').style.display = 'flex';
-    setTimeout(() => document.getElementById('editEventInput').focus(), 100);
+    setTimeout(() => document.getElementById('editEventInput')?.focus(), 100);
 }
 
 async function updateEvent() {

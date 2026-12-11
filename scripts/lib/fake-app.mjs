@@ -98,7 +98,15 @@ async function installLocalStubs(page) {
         fb.db.collection = (top) => (top === 'apartments'
             ? { doc: () => ({ collection: colRef, get: async () => ({ exists: true, data: () => ({ name: '예시현장' }) }) }) }
             : colRef(top));
-        fb.db.batch = () => ({ set() {}, update() {}, delete() {}, commit: async () => {} });
+        fb.db.batch = () => {
+            const ops = [];
+            return {
+                set: (ref, data) => ops.push(() => ref.set(data)),
+                update: (ref, data) => ops.push(() => ref.update(data)),
+                delete: (ref) => ops.push(() => ref.delete()),
+                commit: async () => { for (const op of ops) await op(); },
+            };
+        };
         // 화면 검사는 트랜잭션의 보이는 결과만 확인한다. 충돌·재시도는 check-worklog-concurrent가 따로 잰다.
         let transaction = Promise.resolve();
         fb.db.runTransaction = (operation) => {
