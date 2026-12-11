@@ -53,6 +53,9 @@ async function run(browser, mut) {
         input.value = '';
         editBtn()?.click(); await sleep(100);
         out.l02open = { input: input.value, pending: !!store.state.todayPending };
+        // ★고치기는 '…안했음' 같은 말끝이면 추출을 탄다(2026-12-11 applySmartEdit · check-smart-edit).
+        //   여기선 '아니' 떼기만 재므로 AI 를 실패시켜 예전처럼 그대로 들어가게 한다 — 안 비우면 앞의 엘리베이터 응답이 재사용된다.
+        window.__model = null;
         await send('아니 전화만 한거고 점검 부탁은 아직 안했음');
         out.l02fix = { content: window.__doc(T)?.content || '', ai: lastAi() };
         editBtn()?.click(); await sleep(100);
