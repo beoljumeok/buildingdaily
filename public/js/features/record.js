@@ -216,7 +216,10 @@ function updateRecordCounts() {
     const sum = document.getElementById('recordCountsSummary');
     if (!sum) return;
     const date = state.recordDate;
-    const wlCount = (state.logsData || []).filter(l => l.date === date && (l.content || '').trim()).length;
+    const logPool = (Array.isArray(state.currentMonthLogs) && date && date.startsWith(state.currentMonthLogsMonth || ''))
+        ? state.currentMonthLogs
+        : (state.logsData || []);
+    const wlCount = logPool.filter(l => l.date === date && (l.content || '').trim()).length;
     const cpCount = (state.complaintsData || []).filter(c => c.date === date).length;
     sum.textContent = `업무일지 ${wlCount}건 · 민원 ${cpCount}건`;
     const complaintCount = document.getElementById('mgrComplaintCount');

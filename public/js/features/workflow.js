@@ -388,7 +388,7 @@ const UNIT = { photo: '장', log: '줄', approval: '건' };
 const evidenceText = (req, got) => '제출 항목: ' + req.map(k => `${reqLabel(k)} ${got[k] || 0}${UNIT[k]} ${got[k] ? '✓' : '— 필요'}`).join(' · ');
 function myRecords(req) {
     const photos = d => (d.workPhotos || d.photos || []).length;
-    const logs = (state.logsData || []).slice(0, 14).flatMap(d => logLines(d.content).map((t, i) => ({ d, t, i }))).slice(0, 30);
+    const logs = (state.currentMonthLogs || state.logsData || []).slice(0, 14).flatMap(d => logLines(d.content).map((t, i) => ({ d, t, i }))).slice(0, 30);
     const docs = (state.approvalsData || []).filter(r => r.status !== '임시저장').slice(0, 10);
     return html`<details class="wf-more-fields"${html.raw(req.length ? ' open' : '')}><summary>내 기록에서 가져오기 · 사진·파일</summary>
         ${logs.length || docs.length ? html`<div class="wf-table-scroll"><table class="wf-receipts wf-evi"><thead><tr><th><span class="sr-only">고르기</span></th><th>날짜</th><th>내 기록</th><th>사진</th></tr></thead><tbody>

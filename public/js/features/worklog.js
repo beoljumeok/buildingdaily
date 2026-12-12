@@ -269,6 +269,12 @@ async function saveWorkLog() {
             setTags('log', []);
             checkExistingLog();
         }
+        if (Array.isArray(state.currentMonthLogs) && state.currentMonthLogsMonth === date.slice(0, 7)) {
+            const idx = state.currentMonthLogs.findIndex(d => d.id === id || d.date === date);
+            const entry = { ...(idx >= 0 ? state.currentMonthLogs[idx] : {}), id, date, content: patch.content, workPhotos: patch.workPhotos };
+            if (idx >= 0) state.currentMonthLogs[idx] = entry;
+            else state.currentMonthLogs.unshift(entry);
+        }
         clearLocalStorageDraft('log', attempted);
         loadLogs();
         refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
@@ -465,12 +471,17 @@ function loadLogs() {
         .orderBy("date", "desc")
         .limit(50)
         .onSnapshot(snapshot => {
+            state.logsMonth = month;
             state.logsData = [];
             snapshot.forEach(doc => {
                 const data = doc.data(); data.id = doc.id; state.logsData.push(data);
             });
+            if (month === getTodayStr().slice(0, 7)) {
+                state.currentMonthLogs = [...state.logsData];
+                state.currentMonthLogsMonth = month;
+            }
             renderLogsFiltered();
-        renderTodayFeed();  // '오늘' 화면의 어제 일지 카드도 같이 갱신
+            renderTodayFeed();  // '오늘' 화면의 어제 일지 카드도 같이 갱신
         })
     );
 }
@@ -482,15 +493,16 @@ function renderJournalRecent() {
     // 띄우는 건 자리만 먹는다(2026-08-22). localStorage 플래그 없이 이미 있는 데이터로 판단한다.
     // ponytail: 이 달 구독분만 본다. 매월 1일 잠깐 다시 보일 수 있는데, 그 값에 전체 조회를
     //   더할 값어치는 없다. 거슬리면 users/{uid}에 'seenJournalTip' 한 칸.
+    const recentLogs = state.currentMonthLogs || state.logsData || [];
     const banner = document.getElementById('recordInfoBanner');
-    if (banner) banner.style.display = (state.logsData || []).some(d => (d.content || '').trim()) ? 'none' : '';
+    if (banner) banner.style.display = recentLogs.some(d => (d.content || '').trim()) ? 'none' : '';
 
     const list = document.getElementById('journalRecentList');
     const empty = document.getElementById('journalRecentEmpty');
     const chevron = document.getElementById('journalRecentChevron');
     if (!list) return;
     const today = state.recordDate;
-    const all = (state.logsData || [])
+    const all = recentLogs
         .filter(d => d.content && d.content.trim() && d.date !== today)
         .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     const limit = journalRecentExpanded ? 20 : 3;

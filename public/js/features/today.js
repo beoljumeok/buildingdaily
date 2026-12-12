@@ -1288,7 +1288,7 @@ async function appendLogLines(date, items) {
     const at = timeLabel();
     const meta = items.flatMap(x => String(x.line).split('\n').map(s => s.trim()).filter(Boolean)
         .map(line => ({ line, cat: x.category || '', loc: (x.src && x.src.location) || '', at })));
-    const { id: logId } = await writeWorkLogDay(date, before => {
+    const { id: logId, patch } = await writeWorkLogDay(date, before => {
         const prev = (before?.content || '').trim();
         return {
             content: prev ? prev + '\n' + joined : joined,
@@ -1296,6 +1296,12 @@ async function appendLogLines(date, items) {
             timestamp: sv(),
         };
     });
+    if (Array.isArray(state.currentMonthLogs) && state.currentMonthLogsMonth === String(date || '').slice(0, 7)) {
+        const idx = state.currentMonthLogs.findIndex(d => d.id === logId || d.date === date);
+        const entry = { ...(idx >= 0 ? state.currentMonthLogs[idx] : {}), id: logId, date, content: patch.content };
+        if (idx >= 0) state.currentMonthLogs[idx] = entry;
+        else state.currentMonthLogs.unshift(entry);
+    }
 
     // ── P0-3 dual-write ──────────────────────────────────────────────
     // ★기존 저장이 끝난 뒤에 부른다. 이 호출은 절대 throw 하지 않으며,
@@ -2178,13 +2184,17 @@ export function renderTodayFeed() {
     // 줄마다 안내를 달면 회색 글자만 늘어난다(실사용 지적).
     if (hintRows.length) secs.push(sec('반복', '몇 달째 반복', 0, hintRows, '', true));
 
-    // 5) 어제 일지 (logsData는 worklog 'logs' 구독이 채움 — 월 범위)
+    // 5) 어제 일지 (모아보기에서 지난 달을 보고 있어도 이번 달 캐시 currentMonthLogs 를 우선 본다)
     const yesterday = shiftDateStr(getTodayStr(), -1);
-    const ylog = (state.logsData || []).find(l => l.date === yesterday && (l.content || '').trim());
+    const yMonth = yesterday.slice(0, 7);
+    const recentLogs = (Array.isArray(state.currentMonthLogs) && state.currentMonthLogsMonth === yMonth)
+        ? state.currentMonthLogs
+        : (!state.logsMonth || state.logsMonth === yMonth ? (state.logsData || []) : []);
+    const ylog = recentLogs.find(l => l.date === yesterday && (l.content || '').trim());
     // ★어제 일지가 '있다'는 건 오늘 할 일이 아니다 — 채워져 있으면 줄 자체를 내지 않는다.
     //   오른쪽은 참고 패널이라, 처리할 게 없는 줄이 자리를 먹으면 기록이 밀린다(2026-08-22).
     // 데스크톱 그룹웨어식(flat)에선 뺀다 — 할 일이 아닌 안내 줄이다(12-10 사용자 "이거 빼주삼"). 휴대폰은 그대로.
-    if (!flat && !ylog && (state.logsData || []).length) {
+    if (!flat && !ylog && recentLogs.length) {
         // ponytail: logsData는 worklog의 월 범위 구독이 채운다. 아직 비었으면(로그인 직후·매월 1일)
         //   '비어 있어요'가 오탐이라 줄 자체를 생략. 정확히 하려면 어제 날짜 단건 get 추가.
         secs.push(sec('일지', '어제 일지', 0, html`<div class="tdy-r quiet">
