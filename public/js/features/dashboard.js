@@ -163,6 +163,8 @@ function initDashboardListeners() {
                 <span class="insp-date">${dateKo(d.date)}</span>
                 <span class="insp-dday ${ddayCls}">${ddayText}</span>
                 <span class="insp-ev v2d">${(d.evidence || []).length || '—'}</span>
+                <span class="insp-evm">${(d.evidence || []).length ? `증빙 ${d.evidence.length}` : '증빙 없음'}</span>
+                <button type="button" class="insp-open" data-action="workflowAction" data-op="evidence" ${isCompleted ? '' : html.raw('data-complete="1"')} data-id="${doc.id}" aria-label="${d.name || '점검'} ${isCompleted ? '증빙·처리 기록 보기' : '완료 처리'}">›</button>
                 <span class="insp-acts">
                     ${completeBtn}<details class="insp-more"><summary>관리</summary><div class="insp-more-actions">${evidenceBtn}
                     <button type="button" class="insp-txt" data-action="editSafetyCheck" data-id="${doc.id}">수정</button>

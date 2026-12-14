@@ -45,6 +45,7 @@ function clearLogForm() {
     setTags('log', []);
     const btn = document.getElementById('btnSaveLog');
     if (btn) { btn.innerHTML = '저장'; btn.style.background = ''; }
+    document.querySelector('.record-journal')?.removeAttribute('data-saved');   // 불러오는 중 — 저장됨도 작성 전도 단정하지 않는다
     if (typeof window.updateHyphenOverlay === 'function') window.updateHyphenOverlay();
 }
 
@@ -98,6 +99,7 @@ async function checkExistingLog() {
         setTags('log', doc.data().tags || []);
 
         btn.innerHTML = '수정 저장';
+        document.querySelector('.record-journal')?.setAttribute('data-saved', '1');   // 휴대폰 그룹웨어식 '저장됨' 표시(CSS)
         btn.style.background = '';
     } else {
         state.editingLogId = null;
@@ -108,6 +110,7 @@ async function checkExistingLog() {
 
         btn.innerHTML = '저장';
         btn.style.background = '';
+        document.querySelector('.record-journal')?.setAttribute('data-saved', '0');
     }
     // S1: 서버에서 마지막으로 불러온 내용 스냅샷 — 진입 새로고침·저장 가드가 "사용자가 손댔는지" 판단 기준
     //   ★칸 값이 아니라 서버본이다. 칸에는 사용자가 친 글이 붙어 있을 수 있다.
