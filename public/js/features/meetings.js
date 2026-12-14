@@ -879,7 +879,7 @@ function restoreMeetingForm(rawData) {
     // ★회계표는 이제 항상 펼쳐져 있다(2026-08-26).
     //   예전엔 여기서 accDetails.open 을 켰다. <details> 가 <div> 로 바뀌어 죽은 줄이라 지웠다.
 
-    state.currentMeetPhotos = rawData.meetPhotos || [];
+    state.currentMeetPhotos = [...(rawData.meetPhotos || [])];
     renderPhotos('meet');
 
     document.getElementById('meetViewArea').style.display = 'none';

@@ -426,7 +426,6 @@ function printMonthlyReport() {
         : '';
 
     // 전후 비교 — 한 행에 전·후 두 칸. flex/grid 가 아니라 table 이라 행 단위로 쪽이 나뉜다(§4.9).
-    //   ★이 함수 안에서는 html`` 태그를 쓰지 말 것 — 아래 `const html = …` 가 그 이름을 가린다(TDZ).
     const cmpItems = data.comparisons || [];
     const compareSection = cmpItems.length
         ? `<h2>전후 비교 <span class="count">${cmpItems.length}건</span></h2>
@@ -444,7 +443,7 @@ function printMonthlyReport() {
            ${photoMore}`
         : '';
 
-    const html = `<!DOCTYPE html>
+    const reportHtml = `<!DOCTYPE html>
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -609,7 +608,7 @@ ${photoSection}
 
     const win = window.open('', '_blank');
     if (!win) { uiAlert('팝업이 차단되어 인쇄할 수 없습니다. 브라우저 팝업 차단을 해제해 주세요.'); return; }
-    win.document.write(html);
+    win.document.write(reportHtml);
     win.document.close();
     // L7: document.close() 후 onload가 안 오는 드문 케이스 — 타이머 폴백 병행 (중복 인쇄 가드)
     let printed = false;

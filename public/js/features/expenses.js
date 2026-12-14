@@ -415,7 +415,7 @@ function restoreExpenseFromRawData(rawData) {
     document.getElementById('expTitle').value = rawData.expTitle || '';
     document.getElementById('expNote').value  = rawData.expNote  || '';
     fillExpAmount(rawData.expAmount);   // 금액 칸 생기기 전 문서는 undefined → 빈칸
-    state.currentExpPhotos = rawData.expPhotos || [];
+    state.currentExpPhotos = [...(rawData.expPhotos || [])];
     renderExpPhotos();
     changeTab('tab8');
     // 13b: dom.changeTab 직접 호출이라 main.js 탭 진입 렌더를 안 거침 — 불러온 데이터로 즉시 렌더

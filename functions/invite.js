@@ -87,10 +87,11 @@ function clientIp(req) {
 
 function cors(req, res) {
   const origin = req.headers.origin;
+  res.set("Vary", "Origin");
   if (origin && ALLOWED_ORIGINS.has(origin)) {
     res.set("Access-Control-Allow-Origin", origin);
     res.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
-    res.set("Access-Control-Allow-Methods", "POST");
+    res.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   }
 }
 

@@ -132,9 +132,9 @@ function initDashboardListeners() {
             const d = doc.data();
             const checkDate = new Date(d.date);
             // 'YYYY-MM-DD' 는 UTC 자정으로 읽힌다 → KST 오늘 자정과 9시간 어긋나 ceil 이면 하루 더해졌다(10-05 '오늘'은 D-3 · 여기는 D-4). round 로 맞춘다
-            const diff = Math.round((checkDate - today) / (1000*60*60*24));
+            const diff = Number.isFinite(checkDate.getTime()) ? Math.round((checkDate - today) / (1000*60*60*24)) : NaN;
             const isCompleted = d.completed === true;
-            if (!isCompleted && diff >= 0 && diff < closest) {
+            if (!isCompleted && Number.isFinite(diff) && diff < closest) {
                 closest = diff;
                 closestName = d.name || '';
             }
@@ -142,9 +142,10 @@ function initDashboardListeners() {
             // D-day 임박도 — 색은 '경고'에만 쓴다. '주의'는 굵기가 말한다.
             //   기한 지남·D-3 이하 → 빨강 / D-7 이하 → 진한 글자 + 굵게 / 그 밖 → 기본 회색
             //   (색을 세 단계로 쓰면 소장이 색의 의미를 외워야 한다 — 그건 이 앱의 금지사항)
-            let ddayText = `D-${diff}`;
+            let ddayText = Number.isFinite(diff) ? `D-${diff}` : '-';
             let ddayCls = '';
             if (isCompleted)      ddayText = '완료';
+            else if (!Number.isFinite(diff)) ddayText = '-';
             else if (diff < 0)  { ddayText = '기한 지남'; ddayCls = 'over'; }
             else if (diff <= 3)   ddayCls = 'over';
             else if (diff <= 7)   ddayCls = 'soon';
@@ -173,9 +174,9 @@ function initDashboardListeners() {
             //   (2026-10-14 QA U07 — 예전엔 diff >= 0 으로 빠져서 지연된 점검이 현황판에서 안 보였다)
             if (!isCompleted) openCount++;
             if (!isCompleted && dashCount < 4) {
-                const isUrgent = diff <= 7;
+                const isUrgent = Number.isFinite(diff) && diff <= 7;
                 dashRows.push(html`<div class="dash-insp-row">
-                    <div class="dash-insp-dday ${isUrgent ? 'urgent' : ''}">${diff < 0 ? `D+${-diff}` : `D-${diff}`}</div>
+                    <div class="dash-insp-dday ${isUrgent ? 'urgent' : ''}">${!Number.isFinite(diff) ? '-' : (diff < 0 ? `D+${-diff}` : `D-${diff}`)}</div>
                     <div class="dash-insp-info">
                         <div class="dash-insp-name">${d.name || ''}</div>
                         <div class="dash-insp-date">${dateKo(d.date)}</div>
@@ -186,10 +187,10 @@ function initDashboardListeners() {
             }
         });
 
+        const closestLabel = closest === Infinity ? '' : (closest < 0 ? `D+${-closest}` : `D-${closest}`);
         const ddayEl = document.getElementById('dashSafetyDday');
         if (ddayEl) {
-            if (closest === Infinity) ddayEl.innerText = '일정없음';
-            else ddayEl.innerText = 'D-' + closest;
+            ddayEl.innerText = closest === Infinity ? '일정없음' : closestLabel;
         }
         const safetyMetric = document.getElementById('dashMetricSafety');
         if (safetyMetric) safetyMetric.classList.toggle('urgent', closest !== Infinity && closest <= 7);
@@ -197,7 +198,7 @@ function initDashboardListeners() {
         if (nameEl) nameEl.textContent = closestName || '등록된 점검 일정';
 
         const sv2 = document.getElementById('safetyV2Sub');
-        if (sv2) sv2.textContent = `${openCount}건` + (closest !== Infinity ? ` · 가장 가까운 것 D-${closest}` : '');
+        if (sv2) sv2.textContent = `${openCount}건` + (closest !== Infinity ? ` · 가장 가까운 것 ${closestLabel}` : '');
         const inspN = document.getElementById('dashInspN');
         if (inspN) inspN.textContent = openCount;
         const inspList = document.getElementById('dashInspList');

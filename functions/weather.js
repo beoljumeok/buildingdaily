@@ -21,7 +21,7 @@ const dataGoKey = defineSecret("DATA_GO_KEY");
 const kmaHubKey = defineSecret("KMA_HUB_KEY");
 const HUB_HOURLY = "https://apihub.kma.go.kr/api/typ01/url/kma_sfctm2.php";
 
-const BASE = "http://apis.data.go.kr/1360000/AsosDalyInfoService/getWthrDataList";
+const BASE = "https://apis.data.go.kr/1360000/AsosDalyInfoService/getWthrDataList";
 const ALLOWED_ORIGINS = new Set([
   "https://buildingdaily-app.web.app",
   "https://buildingdaily-app.firebaseapp.com",

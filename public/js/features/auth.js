@@ -144,7 +144,7 @@ function openPwChange() {
     cancelBtn.textContent = '취소';
     cancelBtn.onclick = closeModal;
     confirmBtn.textContent = '변경하기';
-    confirmBtn.onclick = doPwChange;
+    confirmBtn.onclick = () => doPwChange(false);
     document.getElementById('uiModal').style.display = 'flex';
 
     // Enter로 제출. 입력칸은 열 때마다 새로 그려지므로 리스너가 쌓이지 않는다(#uiModalMsg에 걸면 쌓임)

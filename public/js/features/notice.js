@@ -259,6 +259,7 @@ export function buildNoticeHtml(f, aptName, extras = {}) {
             ${isAsk ? (f.what ? html`<div class="bdn-sub">${f.what}</div>` : '') : (f.what ? html`<div class="bdn-why">${f.what}</div>` : '')}
             ${isMeeting ? html`<div class="bdn-h">안건</div>` : ''}
             ${listItems.length ? html`<div class="bdn-list">${listItems.map((a, i) => html`<div class="bdn-li"><span class="n">${i + 1}</span>${a}</div>`)}</div>` : (isMeeting ? html`<div class="bdn-why ph">안건을 한 줄에 하나씩</div>` : '')}
+            ${html.raw(extras.blocksHtml || '')}
             ${isMeeting && f.asks.length ? html`<div class="bdn-notes">${f.asks.map((a) => html`※ ${a}<br>`)}</div>` : ''}
             ${f.contact ? html`<div class="bdn-contact">문의 · ${f.contact}</div>` : ''}
             <div class="bdn-foot"><div class="thx">${isAsk ? '함께 지켜 주셔서 감사합니다.' : isMeeting ? '많은 참석을 바랍니다.' : '양해와 협조 부탁드립니다.'}</div>

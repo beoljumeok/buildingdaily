@@ -1,5 +1,5 @@
 import { state } from '../store.js';
-import { uiAlert, showLoading, hideLoading, loadExcelLib } from '../utils/dom.js';
+import { escHtml, uiAlert, showLoading, hideLoading, loadExcelLib } from '../utils/dom.js';
 import { fetchWithTimeout } from '../utils/date.js';
 
 // ============================================
@@ -21,7 +21,7 @@ function normalizeLogHyphen(text) {
 
 async function downloadExcel() {
     const month = document.getElementById('searchMonth').value;
-    const sortedLogs = state.logsData.filter(l => l.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date));
+    const sortedLogs = (state.logsData || []).filter(l => typeof l.date === 'string' && l.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date));
     
     if(sortedLogs.length === 0) { uiAlert('그달에 저장된 일지가 없어요.'); return; }
     
@@ -33,10 +33,11 @@ async function downloadExcel() {
         await loadExcelLib();
     } catch (e) {
         hideLoading();
-        uiAlert(e.message);
+        uiAlert(escHtml(e.message));
         return;
     }
 
+    try {
     const yearStr = month.split('-')[0];
     const monthStr = month.split('-')[1];
 
@@ -62,7 +63,7 @@ async function downloadExcel() {
     subTitleCell.alignment = { vertical: 'middle', horizontal: 'left' };
 
     const authorCell = ws.getCell('C4');
-    authorCell.value = "작성자 : 관리소장";
+    authorCell.value = '작성자 : ' + (state.currentUserName || '관리소장');
     authorCell.font = { name: '맑은 고딕', size: 11, bold: true };
     authorCell.alignment = { vertical: 'middle', horizontal: 'right' };
 
@@ -170,6 +171,7 @@ async function downloadExcel() {
             try {
                 // 사진 한 장이 안 오면 엑셀 저장 전체가 멎는다(showLoading 이 덮인 채로) — 장당 상한
                 const response = await fetchWithTimeout(photoUrl, {}, 20000);
+                if (!response.ok) continue;
                 const blob = await response.blob();
                 const arrayBuffer = await blob.arrayBuffer();
                 const base64 = btoa(new Uint8Array(arrayBuffer).reduce((data, byte) => data + String.fromCharCode(byte), ''));
@@ -195,7 +197,12 @@ async function downloadExcel() {
 
     const buffer = await wb.xlsx.writeBuffer();
     saveAs(new Blob([buffer]), `업무일지_${month}.xlsx`);
-    hideLoading();
+    } catch (e) {
+        console.error('엑셀 생성 실패:', e);
+        uiAlert('엑셀 파일을 만들지 못했습니다: ' + escHtml(e.message));
+    } finally {
+        hideLoading();
+    }
 }
 
 export { downloadExcel };

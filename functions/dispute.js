@@ -168,6 +168,7 @@ exports.disputeChat = onRequest({ secrets: [geminiKey], timeoutSeconds: 120, mem
     const decoded = await admin.auth().verifyIdToken(idToken, true);
     if (decoded.mustChangePw === true) return res.status(403).json({ error: "must change password" });
     if (!decoded.aptId) return res.status(403).json({ error: "no aptId claim" });
+    if (decoded.role !== "staff") return res.status(403).json({ error: "staff only" });
     aptId = decoded.aptId;
   } catch (e) {
     return res.status(401).json({ error: "unauthorized" });

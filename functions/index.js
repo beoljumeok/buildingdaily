@@ -467,7 +467,7 @@ exports.seedDemoData = onRequest(
       // 2) 결재중 (vp 승인, pres 대기) — 공문
       {
         title: "정기 방역소독 시행 안내",
-        date: dayStr(-3), status: "상신",
+        date: dayStr(-3), status: "대기",
         vpStatus: "승인", presStatus: "대기",
         html: docHtml("정기 방역소독 시행 안내", "다음과 같이 공용부 정기 방역소독을 시행합니다.\n\n- 일시: 매월 둘째 주 화요일 오전 10시 (영업 시작 전)\n- 대상: 공용부 전체 (계단, 복도, 공용화장실, 지하 주차장)\n- 식당가 입점 매장은 별도 일정 협의\n- 업체: (주)○○방역\n\n입점주 여러분의 협조 부탁드립니다."),
         rawData: {},
@@ -475,7 +475,7 @@ exports.seedDemoData = onRequest(
       // 3) 새로 상신 (둘 다 대기) — 공문
       {
         title: "소방시설 종합점검 협조 공지",
-        date: dayStr(-1), status: "상신",
+        date: dayStr(-1), status: "대기",
         vpStatus: "대기", presStatus: "대기",
         html: docHtml("소방시설 종합점검 협조 공지", "법정 소방시설 종합점검을 다음과 같이 실시합니다.\n\n- 일시: 다음 주 월요일 오전 9시 ~ 오후 6시\n- 점검 중 일부 층 화재 셔터·스프링클러 작동 시험\n- 각 매장 내 소화기 및 피난통로 확보 점검 동반\n\n점검 시 입점 매장 출입이 필요하니 협조 부탁드립니다."),
         rawData: {},
@@ -493,7 +493,7 @@ exports.seedDemoData = onRequest(
       {
         type: "expense",
         title: "[지출품의] 옥상 방수 보수 공사",
-        date: dayStr(-2), status: "상신",
+        date: dayStr(-2), status: "대기",
         vpStatus: "승인", presStatus: "대기",
         html: expHtml("옥상 방수 보수 공사", "₩ 5,500,000원", "옥상 균열 1곳 발견.\n장마철 최상층 매장 누수 방지를 위해 시급한 보수 필요.\n\n- 업체: (주)○○방수\n- 견적: 550만원\n- 작업 기간: 약 3일"),
         rawData: { expDate: dayStr(-2), expTitle: "옥상 방수 보수 공사", expNote: "장마 전 시급한 작업", expPhotos: [] },
