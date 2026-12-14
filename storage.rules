@@ -16,7 +16,8 @@ service firebase.storage {
     // Custom Claims 검증
     function isAptMember(aptId) {
       return request.auth != null
-        && request.auth.token.aptId == aptId;
+        && request.auth.token.aptId == aptId
+        && request.auth.token.get('mustChangePw', false) != true;
     }
     // 소장(staff)만 — Firestore와 같은 분리(2026-06-22)를 Storage에도 적용
     function isStaff(aptId) {
@@ -24,13 +25,17 @@ service firebase.storage {
         && request.auth.token.role == 'staff';
     }
 
-    // 아파트 스코프 경로 — 읽기는 단지 멤버(결재자가 첨부 사진을 봐야 함), 쓰기는 소장만.
+    // 아파트 스코프 경로 — 읽기는 단지 멤버(결재자가 첨부 사진을 봐야 함), 쓰기/삭제는 소장만.
     // ★write를 isAptMember로 두면 officer(회장·부회장)가 증거 사진을 쓰레기 파일로
     //   덮어쓸 수 있다(실측: update ALLOW). 업로드 경로는 전부 소장 화면이라 회귀 없음.
+    // ★create, update 와 delete 를 분리한다(2026-12-14): allow write 에 request.resource.size 를
+    //   걸면 delete 시 request.resource == null 이라 모든 삭제가 거부되어, workflow.js 의
+    //   업로드 실패 롤백(ref.delete())이 조용히 실패하고 고아 파일이 쌓였다.
     match /apartments/{aptId}/{allPaths=**} {
       allow read: if isAptMember(aptId);
-      allow write: if isStaff(aptId)
-                   && request.resource.size < 20 * 1024 * 1024;
+      allow create, update: if isStaff(aptId)
+                            && request.resource.size < 20 * 1024 * 1024;
+      allow delete: if isStaff(aptId);
     }
 
     // 옛날 경로 — 전면 차단

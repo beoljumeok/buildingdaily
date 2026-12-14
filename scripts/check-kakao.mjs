@@ -433,7 +433,7 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
     const events = [];
     const document = (path, id) => ({
         id,
-        get: async () => ({ exists: linked && path === 'kakaoLinks', data: () => ({ aptId: 'fixture-site' }) }),
+        get: async () => ({ exists: linked && path === 'kakaoLinks', data: () => ({ aptId: 'fixture-site', uid: 'fixture-uid' }) }),
         set: async data => events.push({ write: path, data }),
         collection: name => collection(path + '/' + id + '/' + name),
     });
@@ -449,7 +449,7 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
             reads++;
             return { collection, runTransaction: fn => fn({ get: ref => ref.get(), set() {} }) };
         } },
-        'firebase-admin/auth': {},
+        'firebase-admin/auth': { getAuth: () => ({ getUser: async () => ({ disabled: false, customClaims: { role: 'staff', aptId: 'fixture-site' } }) }) },
         'firebase-admin/storage': {},
         'node:crypto': { timingSafeEqual },
     };

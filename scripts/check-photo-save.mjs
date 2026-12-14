@@ -115,18 +115,20 @@ async function main() {
     });
     const build = (fetchImpl, section = photoSection) => new Function(
         'logger', 'FieldValue', 'SCHEMA', 'DAILY_LINE_LIMIT', 'MAX_UTTERANCE',
-        'getStorage', 'randomUUID', 'fetch', 'Buffer',
+        'getAuth', 'getStorage', 'randomUUID', 'fetch', 'Buffer',
         `const kstDay = () => '2026-09-07';   // 날짜를 고정한다 — 자정 경계에 검사가 흔들리지 않게
          ${grab('appendWorkPhotos')}
          ${grab('openPendingRecord')}
+         ${grab('verifyLinkedStaff')}
          ${grab('handleUtterance')}
          ${grab('safeHandle')}
          ${section}
          return { handleUtterance, safeHandle, isPhotoUrl, extractPhotoUrls, urlList, fetchPhoto,
                   storePhoto, savePhotos, sniffImage, PHOTO_MAX_BYTES, PHOTO_HOSTS };`
-    )({ info() { }, error() { } }, { serverTimestamp: () => 'TS' }, 'v0.3',
+    )({ info() { }, warn() { }, error() { } }, { serverTimestamp: () => 'TS' }, 'v0.3',
         Number(/DAILY_LINE_LIMIT = (\d+)/.exec(src)[1]),
         Number(/MAX_UTTERANCE = (\d+)/.exec(src)[1]),
+        () => ({ async getUser() { return { disabled: false, customClaims: { role: 'staff', aptId: 'demo-apt' } }; } }),
         fakeStorage, () => 'uuid-' + Math.random().toString(36).slice(2, 10), fetchImpl, Buffer);
 
     const P = build(async () => body());
@@ -157,7 +159,7 @@ async function main() {
 
     // ── ③~⑦ 사진 저장을 실제로 돌린다 (사진 2장) ──────────────────
     const db = makeDb();
-    await db.collection('kakaoLinks').doc('U1').set({ aptId: 'demo-apt' });
+    await db.collection('kakaoLinks').doc('U1').set({ aptId: 'demo-apt', uid: 'u-staff' });
     await P.safeHandle(db, 'U1', TALK, [TALK, SECURE]);
 
     const recs = [...db.docs.entries()].filter(([k]) => k.includes('/records/')).map(([k, d]) => ({ k, ...d }));
@@ -222,7 +224,7 @@ async function main() {
 
     // ⑦-b ★저장이 실패하면 "적었습니다"라고 하지 않는다 — 이제 이게 유일한 저장이라 삼키면 거짓말이 된다
     const dbF = makeDb(/\/records\//);
-    await dbF.collection('kakaoLinks').doc('U5').set({ aptId: 'demo-apt' });
+    await dbF.collection('kakaoLinks').doc('U5').set({ aptId: 'demo-apt', uid: 'u-staff' });
     const failSaid = await P.safeHandle(dbF, 'U5', '3층 천장 누수', []);
     assert.ok(!/적었습니다/.test(failSaid) && /저장하지 못했/.test(failSaid),
         `★기록 저장이 터졌는데 답장이 성공이다: ${failSaid}`);
@@ -230,7 +232,7 @@ async function main() {
     // ── ⑩ 다운로드 실패 — 본문에 아무것도 안 남기고 답장으로 알린다 ────────
     const F = build(async () => body(0, '', 404));
     const db2 = makeDb();
-    await db2.collection('kakaoLinks').doc('U2').set({ aptId: 'demo-apt' });
+    await db2.collection('kakaoLinks').doc('U2').set({ aptId: 'demo-apt', uid: 'u-staff' });
     const msg = await F.safeHandle(db2, 'U2', TALK, [TALK]);
     const wl2 = [...db2.docs.entries()].filter(([k]) => k.includes('/workLogs/'));
     assert.strictEqual(wl2.length, 0, `★실패했는데 workLogs 가 생겼다: ${JSON.stringify(wl2)}`);
@@ -279,14 +281,14 @@ async function main() {
     // 그때 사용자에게 실패를 알린다(본문엔 안 남긴다)
     const J = build(async () => bodyOf('junk', 2000, 'image/png'));
     const db3 = makeDb();
-    await db3.collection('kakaoLinks').doc('U3').set({ aptId: 'demo-apt' });
+    await db3.collection('kakaoLinks').doc('U3').set({ aptId: 'demo-apt', uid: 'u-staff' });
     assert.ok(/저장하지 못했습니다/.test(await J.safeHandle(db3, 'U3', TALK, [TALK])),
         '★알 수 없는 형식일 때 실패를 안 알린다');
     // ★Storage 파일명·contentType 이 판정 결과를 따르는가
     stored.length = 0;
     const S2 = build(async () => bodyOf('jpg', 2000, 'image/png'));
     const db4 = makeDb();
-    await db4.collection('kakaoLinks').doc('U4').set({ aptId: 'demo-apt' });
+    await db4.collection('kakaoLinks').doc('U4').set({ aptId: 'demo-apt', uid: 'u-staff' });
     await S2.safeHandle(db4, 'U4', TALK, [TALK]);
     assert.ok(stored[0].name.endsWith('.jpg'), `★Storage 파일명이 바이트 판정과 다르다: ${stored[0].name}`);
     assert.strictEqual(stored[0].type, 'image/jpeg', `★Storage contentType 이 바이트 판정과 다르다: ${stored[0].type}`);
@@ -309,7 +311,7 @@ async function main() {
         inFlight--; return body();
     });
     const db5 = makeDb();
-    await db5.collection('kakaoLinks').doc('U6').set({ aptId: 'demo-apt' });
+    await db5.collection('kakaoLinks').doc('U6').set({ aptId: 'demo-apt', uid: 'u-staff' });
     await PAR.safeHandle(db5, 'U6', '', [TALK, SECURE, TALK]);
     assert.ok(peak > 1, `★여러 장을 한 장씩 받는다(동시 ${peak}장) — 장당 천장 × 장수로 60초를 넘는다`);
     // ⑬-c 한 장이 멎어도 천장에서 끊고, 받은 장은 붙이고, 못 받은 장을 알린다
@@ -318,7 +320,7 @@ async function main() {
     let nth = 0;
     const HANG = build(async () => (++nth === 1 ? new Promise(() => { }) : body()), shortCap);
     const db6 = makeDb();
-    await db6.collection('kakaoLinks').doc('U7').set({ aptId: 'demo-apt' });
+    await db6.collection('kakaoLinks').doc('U7').set({ aptId: 'demo-apt', uid: 'u-staff' });
     let guard;   // ★unref 하지 않는다 — 멎은 약속은 이벤트 루프를 안 붙잡아서, unref 면 검사가 조용히 exit 0 으로 끝난다
     const hungSaid = await Promise.race([
         HANG.safeHandle(db6, 'U7', '', [TALK, SECURE]),

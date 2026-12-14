@@ -89,8 +89,17 @@ const kstDay = (d = new Date()) =>
 
 // ── 1) 앱에서 연결코드 발급 ────────────────────────────────────
 // 로그인한 소장이 자기 화면에서 누른다. ID 토큰으로 본인·현장을 확인한다.
+const ALLOWED_ORIGINS = [
+  "https://buildingdaily-app.web.app",
+  "https://buildingdaily-app.firebaseapp.com",
+  "https://buildingdaily.co.kr",
+  "https://www.buildingdaily.co.kr",
+  "http://localhost:5000",
+  "http://localhost:5599",
+];
+
 exports.issueKakaoLinkCode = onRequest(
-  { invoker: "public", timeoutSeconds: 30, memory: "256MiB", cors: true },
+  { invoker: "public", timeoutSeconds: 30, memory: "256MiB", cors: ALLOWED_ORIGINS },
   async (req, res) => {
     if (req.method === "OPTIONS") return res.status(204).send("");
     if (req.method !== "POST") return res.status(405).json({ error: "POST만 허용" });
@@ -273,6 +282,25 @@ async function safeLink(db, code, botUserKey) {
   }
 }
 
+// 연결된 계정이 지금도 유효한 해당 현장 소장인지 Auth 에서 재확인한다 (2026-12-14).
+//   kakaoSkill 은 Admin SDK 로 Firestore/Storage 에 직접 쓰므로, kakaoLinks 매핑만 믿으면
+//   비활성화·삭제·비번초기화·현장변경·역할변경된 계정이 계속 기록을 밀어 넣을 수 있다.
+async function verifyLinkedStaff(uid, aptId) {
+  if (!uid || !aptId) return { ok: false, reason: "missing" };
+  let user;
+  try {
+    user = await getAuth().getUser(uid);
+  } catch (e) {
+    if (e?.code === "auth/user-not-found") return { ok: false, reason: "not_found" };
+    throw e; // 일시적 Auth 장애는 상위로 던져 fail-closed ("잠시 뒤 다시 보내 주세요")
+  }
+  if (user.disabled) return { ok: false, reason: "disabled" };
+  const claims = user.customClaims || {};
+  if (claims.mustChangePw === true) return { ok: false, reason: "must_change_pw" };
+  if (claims.role !== "staff" || claims.aptId !== aptId) return { ok: false, reason: "claims_mismatch" };
+  return { ok: true };
+}
+
 // 실제 일. 답장 문구를 **반환**한다 — 어떻게 보낼지는 호출부가 정한다(동기 res.json / 콜백 POST).
 async function handleUtterance(db, botUserKey, utterance, photos = []) {
   // 그 밖의 말은 기록으로 본다 — 연결돼 있어야 한다
@@ -280,7 +308,18 @@ async function handleUtterance(db, botUserKey, utterance, photos = []) {
   if (!link.exists) {
     return "아직 연결되지 않았어요.\n건물데일리 앱에서 '카톡 연결'을 눌러 6자리 숫자를 받은 뒤, 여기로 그 숫자만 보내 주세요.";
   }
-  const { aptId } = link.data();
+  const { aptId, uid } = link.data();
+  const authCheck = await verifyLinkedStaff(uid, aptId);
+  if (!authCheck.ok) {
+    logger.warn("kakao_link_revoked_or_invalid", { aptId, uid: uid || null, reason: authCheck.reason });
+    if (authCheck.reason === "must_change_pw") {
+      return "앱에서 비밀번호를 먼저 변경한 뒤 이용해 주세요.";
+    }
+    try { await db.collection("kakaoLinks").doc(botUserKey).delete(); } catch (e) {
+      logger.error("kakao_link_cleanup_error", { err: String(e) });
+    }
+    return "연결이 만료되었어요.\n건물데일리 앱에서 '카톡 연결'을 눌러 다시 연결해 주세요.";
+  }
 
   // 하루 상한 — 잘못된 자동화나 오작동이 기록을 뒤덮는 것을 막는다
   const day = kstDay();
