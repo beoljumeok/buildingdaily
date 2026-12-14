@@ -602,7 +602,9 @@ async function enterApp(user) {
 
         document.getElementById('loginScreen').style.display = 'none';
         const dashboard = document.getElementById('mainDashboard');
-        dashboard.toggleAttribute('data-manager-mobile', state.currentUserRole === 'manager');
+        // ★ui-v2 현장은 11월 소장 모바일판(manager-mobile.css)을 끈다 — 둘이 같이 켜지면 머리·메뉴·즐겨찾기가 겹쳐 깨진다
+        //   (2026-12-14 한빛 실기기. 12-08 ui-v2 는 이 표시 없이 검증됐다). 검사: scripts/check-v2-no-mgr-mobile.mjs
+        dashboard.toggleAttribute('data-manager-mobile', state.currentUserRole === 'manager' && !document.body.classList.contains('ui-v2'));
         // 12-06 관리단 B안(본사 틀과 같은 남보라 레일 + 표 목록) — 데스크톱 스타일만 이 표시에 건다(styles.css 끝)
         dashboard.toggleAttribute('data-officer', ['president', 'vp'].includes(state.currentUserRole));
         dashboard.style.display = 'flex';
