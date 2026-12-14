@@ -400,11 +400,13 @@ function askDeleteLinkedComplaints(items) {
             let slow = false;
             for (const it of items) {
                 const c = (state.complaintsData || []).find((x) => x.id === it.id);
-                logChange(`complaints/${it.id}`, (c && (c.content || c.title)) || it.text || '', '',
-                    { date: (c && c.date) || it.date || '', kind: '민원', op: 'delete' });
+                const prevText = (c && (c.content || c.title)) || it.text || '';
+                const prevDate = (c && c.date) || it.date || '';
                 // 민원 삭제와 대응 record 닫기를 batch 한 번에(api/records.js) — 둘을 따로 기다리면
                 // 그 사이 창이 닫힐 때 원본 없는 record 가 남는다.
                 if ((await commitComplaintDelete(it.id, { reason: '업무일지와 함께 삭제' })).slow) slow = true;
+                logChange(`complaints/${it.id}`, prevText, '',
+                    { date: prevDate, kind: '민원', op: 'delete' });
             }
             uiToast(slow ? `민원 ${items.length}건은 지우는 중이에요. 연결이 느려 확인이 늦어요.` : `민원 ${items.length}건도 지웠어요.`);
         } catch (e) { uiAlert('민원 삭제 오류: ' + escHtml(e.message)); } finally { hideLoading(); }

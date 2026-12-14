@@ -73,10 +73,10 @@ function extractTerms(q) {
 
 async function embedQuery(query, key) {
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${EMBED_MODEL}:embedContent?key=${key}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${EMBED_MODEL}:embedContent`,
     {
       method: "POST",
-      headers: { "Content-Type": "application/json", Referer: REFERER },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key, Referer: REFERER },
       body: JSON.stringify({
         model: `models/${EMBED_MODEL}`,
         content: { parts: [{ text: query.slice(0, 2000) }] },
@@ -238,10 +238,10 @@ exports.disputeChat = onRequest({ secrets: [geminiKey], timeoutSeconds: 120, mem
     let gen, data;
     for (let attempt = 1; ; attempt++) {
       gen = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${CHAT_MODEL}:generateContent?key=${key}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${CHAT_MODEL}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json", Referer: REFERER },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key, Referer: REFERER },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: `${SYSTEM_PROMPT}\n\n[참고자료]\n${refBlock}` }] },
             contents,

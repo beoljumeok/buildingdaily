@@ -562,9 +562,9 @@ async function enterApp(user) {
         // 로딩 숨기고 화면 먼저 보여주기
         hideLoading();
         
-        const roleNames    = { manager: '관리소장님', vp: '부회장님', president: '회장님' };
-        const avatarLabels = { manager: '소장', vp: '부회장', president: '회장' };
-        const avatarColors = { manager: 'lp-av-teal', vp: 'lp-av-blue', president: 'lp-av-blue' };
+        const roleNames    = { manager: '관리소장님', vp: '부회장님', president: '회장님', viewer: '열람자' };
+        const avatarLabels = { manager: '소장', vp: '부회장', president: '회장', viewer: '열람' };
+        const avatarColors = { manager: 'lp-av-teal', vp: 'lp-av-blue', president: 'lp-av-blue', viewer: 'lp-av-blue' };
 
         const roleName = roleNames[state.currentUserRole] || state.currentUserRole;
         document.getElementById('userRoleTitle').innerText = roleName;
@@ -645,8 +645,8 @@ async function enterApp(user) {
             // 관리단 첫 화면 = '이번 주'(2026-11-18 · 1단계). 결재함은 사이드바·하단 탭에 그대로 있다.
             // 되돌리기 = 아래 세 줄을 예전 한 줄 changeTab('tab6', document.getElementById('navApproval')) 로.
             document.querySelectorAll('.officer-only').forEach(t => t.style.display = '');
-            // B안 위 막대(데스크톱): '현장 관리단' · 오른쪽 직함
-            const ofcTitle = state.currentUserRole === 'president' ? '회장' : '부회장';
+            // B안 위 막대(데스크톱): '현장 관리단' · 오른쪽 직함 (viewer 가 '부회장'으로 잘못 표시되지 않게 분리)
+            const ofcTitle = state.currentUserRole === 'president' ? '회장' : state.currentUserRole === 'vp' ? '부회장' : (userData.title || '열람');
             document.getElementById('topbarOfcSite').textContent = aptName ? `${aptName} 관리단` : '관리단';
             document.getElementById('topbarOfcAv').textContent = ofcTitle;
             document.getElementById('topbarOfcName').textContent = `${ofcTitle}님`;

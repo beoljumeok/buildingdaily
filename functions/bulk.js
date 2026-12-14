@@ -32,7 +32,7 @@
  *   { "sites": [
  *     { "aptId":"hanul-1", "name":"예시빌딩", "users":[
  *         {"email":"site.staff@example.com","role":"staff","title":"관리소장"},
- *         {"email":"hq.lead@example.com","role":"officer","title":"관리단 회장"}
+ *         {"email":"hq.lead@example.com","role":"officer","title":"회장"}
  *     ]}
  *   ]}
  *   EOF

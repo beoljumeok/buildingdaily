@@ -182,18 +182,23 @@ exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async 
     const orgId = codeSnap.get("orgId");
     const isDev = codeSnap.get("dev") === true;
     if (!aptId && !orgId && !isDev) return res.status(404).json({ error: NOT_FOUND });
-    if (codeSnap.get("revoked") === true) return res.status(404).json({ error: NOT_FOUND });
+    if (codeSnap.get("revoked") === true) {
+      await bumpGlobalMiss(db, bucket);
+      return res.status(404).json({ error: NOT_FOUND });
+    }
 
     // 만료·사용횟수 — 6자리 숫자를 안전하게 만드는 축이다. 여기를 빼지 말 것.
     const expiresAt = codeSnap.get("expiresAt");
     if (expiresAt && expiresAt.toMillis && expiresAt.toMillis() < Date.now()) {
       logger.info("invite_expired", { code, aptId });
+      await bumpGlobalMiss(db, bucket);
       return res.status(404).json({ error: "코드 유효기간이 지났습니다. 관리자에게 새 코드를 받아 주세요." });
     }
     const uses = codeSnap.get("uses") || 0;
     const maxUses = codeSnap.get("maxUses") || CODE_MAX_USES;
     if (uses >= maxUses) {
       logger.info("invite_exhausted", { code, aptId, uses });
+      await bumpGlobalMiss(db, bucket);
       return res.status(404).json({ error: "코드 사용 횟수를 모두 썼습니다. 관리자에게 새 코드를 받아 주세요." });
     }
 
@@ -391,9 +396,17 @@ exports.issueInviteCode = onRequest({ secrets: [adminSecret], invoker: "public" 
  *   실제 마찰이다. 실계정·실현장은 여기에 절대 섞이지 않는다 — plan=="demo" 인 아파트와
  *   demo==true 인 org만 나간다. 비밀번호는 그대로 필요하다.
  */
-exports.listDemoSites = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
+// 데모 목록 인메모리 캐시(60초) — 무인증 공개 엔드포인트라 반복 조회 시 Firestore 읽기 폭증 방지
+const DEMO_CACHE_TTL_MS = 60 * 1000;
+let demoSitesCache = { at: 0, demos: null };
+
+exports.listDemoSites = onRequest({ invoker: "public", timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.status(204).send("");
+  if (demoSitesCache.demos && (Date.now() - demoSitesCache.at) < DEMO_CACHE_TTL_MS) {
+    res.set("Cache-Control", "public, max-age=60");
+    return res.json({ demos: demoSitesCache.demos });
+  }
   // GET으로 연다 — 목록 조회이고, 본문 없는 POST는 일부 클라이언트에서 411을 받는다
   try {
     const db = getFirestore();
@@ -431,6 +444,8 @@ exports.listDemoSites = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, asyn
       })).filter((u) => u.email);
       if (users.length) out.push({ id: "org:" + o.id, name: o.get("name") || o.id, sub: "데모 본사 관제뷰", kind: "demo", control: true, users });
     }
+    demoSitesCache = { at: Date.now(), demos: out };
+    res.set("Cache-Control", "public, max-age=60");
     res.json({ demos: out });
   } catch (e) {
     logger.error("listDemoSites 오류", e);

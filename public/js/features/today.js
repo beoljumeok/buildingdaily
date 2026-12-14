@@ -1553,12 +1553,12 @@ async function applyEdit(a, newText, confirmFirst, extra = {}) {
         renderThread();
         try {
             if (a.kind === '민원') {
-                logChange(`complaints/${a.id}`, a.line, newText, { date: extra.date || a.date || '', kind: '민원', op: 'update' });
                 // 민원 문서와 대응 record 를 batch 한 번에 고친다(api/records.js) — 예전엔 record 쪽을
                 // 기다리지 않고 넘어가, 그 사이 창이 닫히면 record 에 옛 문장이 남았다(모아보기가 그걸 읽는다).
                 const up = await commitComplaintUpdate(a.id, {
                     content: newText, title: newText.split('\n')[0].substring(0, 80), ...extra, updatedAt: svNow(),
                 });
+                logChange(`complaints/${a.id}`, a.line, newText, { date: extra.date || a.date || '', kind: '민원', op: 'update' });
                 if (extra.date) a.date = extra.date;
                 if (extra.category) a.category = extra.category;
                 if (up.slow) uiToast('연결이 느려 확인이 늦어요. 잠시 뒤 목록에서 확인해 주세요.', 'info', 6000);

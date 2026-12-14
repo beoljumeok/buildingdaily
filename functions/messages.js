@@ -159,12 +159,17 @@ exports.hqMessages = onRequest({ region: ['us-central1', 'asia-northeast3'], inv
                 query = query.startAfter(cursor);
             }
             const page = await query.limit(31).get(), messages = [];
-            for (const entry of page.docs.slice(0, 30)) {
-                if (me.role === 'hq') messages.push(dto(entry, null, true));
-                else {
+            const slice = page.docs.slice(0, 30);
+            if (me.role === 'hq') {
+                for (const entry of slice) messages.push(dto(entry, null, true));
+            } else {
+                const member = new Map(), refs = [];
+                for (const entry of slice) {
                     const orgId = entry.data().orgId;
-                    if (!await readSiteMembership(db, orgId, me.aptId)) continue;
-                    const snap = await db.doc(`orgs/${orgId}/messages/${entry.id}`).get();
+                    if (!member.has(orgId)) member.set(orgId, Boolean(await readSiteMembership(db, orgId, me.aptId)));
+                    if (member.get(orgId)) refs.push(db.doc(`orgs/${orgId}/messages/${entry.id}`));
+                }
+                for (const snap of refs.length ? await db.getAll(...refs) : []) {
                     if (snap.exists && snap.data().receipts?.[me.aptId]) messages.push(dto(snap, me.aptId, true));
                 }
             }
@@ -223,11 +228,12 @@ exports.hqMessages = onRequest({ region: ['us-central1', 'asia-northeast3'], inv
             const col = db.collection(`orgs/${me.orgId}/duties`);
             if (input.action === 'duties') {
                 const docs = (await col.where('archived', '==', false).limit(200).get()).docs;
-                const duties = [];
-                for (const d of docs) {
-                    const v = d.data(), msg = await db.doc(`orgs/${me.orgId}/messages/${dutyMessageId(d.id, v.nextDue)}`).get();
-                    duties.push({ id: d.id, title: v.title, note: v.note || '', cycleMonths: v.cycleMonths, nextDue: v.nextDue, aptIds: v.aptIds || [], sent: msg.exists ? dto(msg, null, true) : null });
-                }
+                const msgRefs = docs.map(d => db.doc(`orgs/${me.orgId}/messages/${dutyMessageId(d.id, d.data().nextDue)}`));
+                const msgSnaps = msgRefs.length ? await db.getAll(...msgRefs) : [];
+                const duties = docs.map((d, idx) => {
+                    const v = d.data(), msg = msgSnaps[idx];
+                    return { id: d.id, title: v.title, note: v.note || '', cycleMonths: v.cycleMonths, nextDue: v.nextDue, aptIds: v.aptIds || [], sent: msg?.exists ? dto(msg, null, true) : null };
+                });
                 duties.sort((a, b) => a.nextDue.localeCompare(b.nextDue));
                 return res.json({ duties });
             }

@@ -387,12 +387,15 @@ function confirmDeadline(f, go) {
     }
     return go();
 }
-const savedKey = (f) => JSON.stringify(f);
+const safeHistoryBlocks = (blocks) => (Array.isArray(blocks) ? blocks : [])
+    .filter((b) => b && (b.type !== 'image' || /^https:\/\//.test(b.src || '')));
+const savedKey = (f, blocks = state.noticeBodyBlocks) => JSON.stringify({ f, blocks: blocks || [] });
 // 지난 공고 불러오기용으로 남긴다. 같은 내용을 여러 번 인쇄해도 한 번만 남긴다.
 async function saveNotice(f, extra = {}) {
-    const key = savedKey(f);
+    const blocks = extra.bodyBlocks ?? safeHistoryBlocks(state.noticeBodyBlocks);
+    const key = savedKey(f, extra.bodyBlocks ?? state.noticeBodyBlocks);
     if (state.notice.lastSavedKey === key && !extra.approvalId) return;
-    await aptCol('notices').add({ ...f, ...extra, createdBy: auth.currentUser ? auth.currentUser.uid : '',
+    await aptCol('notices').add({ ...f, ...extra, bodyBlocks: blocks, createdBy: auth.currentUser ? auth.currentUser.uid : '',
         createdAt: firebase.firestore.FieldValue.serverTimestamp() });
     state.notice.lastSavedKey = key;
 }
@@ -434,8 +437,8 @@ export function submitNotice() {
                 timestamp: firebase.firestore.FieldValue.serverTimestamp(),
             }));
             await finishDraftReplace('notice');   // 반려된 공고를 고쳐 다시 올렸으면 그 원본은 이제 지운다(U04)
-            state.notice.submittedKey = savedKey(f);
-            saveNotice(f, { approvalId: ref.id }).catch((e) => console.error('공고문 저장 실패(결재는 올라감):', e));
+            state.notice.submittedKey = savedKey(f, body.blocks);
+            saveNotice(f, { approvalId: ref.id, bodyBlocks: body.blocks }).catch((e) => console.error('공고문 저장 실패(결재는 올라감):', e));
             uiAlert('결재권자에게 올렸습니다. 승인되면 결재함에서 인쇄하세요.');
         } catch (e) {
             uiAlert('오류가 발생했습니다: ' + escHtml(e.message));
@@ -471,7 +474,7 @@ export function useNotice(el) {
         Object.assign(state.notice, { sk: SK_LABEL[n.sk] ? n.sk : 'event', style: n.style === 'b' ? 'b' : 'a', preset: n.preset || '', signer: n.signer || '관리사무소장', lastSavedKey: '' });
         fillFields(n, { keepDates: false });   // ★날짜·시각 비움
         state.replaceDraft = null;   // 지난 공고로 갈아 끼웠다 — 이어 쓰던 원본을 지울 근거가 없어진다(U04)
-        restoreDocumentBlocks([], 'noticeBodyEditor');
+        restoreDocumentBlocks(n.bodyBlocks || [], 'noticeBodyEditor');
         const pd = $('noticePostDate'); if (pd) pd.value = getTodayStr();
         const box = $('noticeHistory'); if (box) box.style.display = 'none';
         renderNoticePreview();

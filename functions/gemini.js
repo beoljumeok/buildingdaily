@@ -80,8 +80,9 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
     // 보안(F-2): checkRevoked=true — 계정 차단(revoke) 즉시 반영 (hq.js와 동일 수준, +50~100ms 허용)
     const decoded = await admin.auth().verifyIdToken(idToken, true);
     if (decoded.mustChangePw === true) return res.status(403).json({ error: AUTH_MSG });
+    const siteStaff = Boolean(decoded.aptId) && decoded.role === "staff";
     const hq = !decoded.aptId && decoded.role === "hq" && /^[a-zA-Z0-9_-]{1,64}$/.test(decoded.orgId || "");
-    if (!decoded.aptId && !hq) return res.status(403).json({ error: AUTH_MSG });
+    if (!siteStaff && !hq) return res.status(403).json({ error: AUTH_MSG });
     aptId = decoded.aptId || `org_${decoded.orgId}`;
   } catch (e) {
     return res.status(401).json({ error: AUTH_MSG });
@@ -185,10 +186,10 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
     let gen, data;
     for (let attempt = 1; ; attempt++) {
       gen = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${key}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json", Referer: REFERER },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key, Referer: REFERER },
           body: JSON.stringify(body),
         }
       );

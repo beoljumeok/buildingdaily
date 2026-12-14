@@ -63,7 +63,7 @@ const SUBJECT_LABELS = { tenant: '임차인', visitor: '건물이용자', agency
 function renderSubjectLine(card) {
     const t = card.subjectType;
     const main = (card.subjectMain || '').trim();
-    const sub  = (card.subjectSub  || '').trim();
+    const sub = (card.subjectSub || '').trim();
     if (!t && !main && !sub) return '';
     const parts = [];
     if (t && SUBJECT_LABELS[t]) parts.push(SUBJECT_LABELS[t]);
@@ -171,7 +171,7 @@ function splitOnOuterDashes(str) {
         const ch = str[i];
         if (ch === '(' || ch === '[') depth++;
         else if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
-        if (depth === 0 && ch === ' ' && (str[i+1] === '-' || str[i+1] === '•' || str[i+1] === '·') && str[i+2] === ' ') {
+        if (depth === 0 && ch === ' ' && (str[i + 1] === '-' || str[i + 1] === '•' || str[i + 1] === '·') && str[i + 2] === ' ') {
             result.push(cur);
             cur = '';
             i += 2;
@@ -294,7 +294,7 @@ async function saveComplaint() {
     const subjectEl = document.getElementById('complaintSubjectType');
     const subjectType = subjectEl ? subjectEl.value : 'tenant';   // '' = 주체를 안 적은 옛 민원 그대로(setComplaintSubject)
     const subjectMain = (document.getElementById('complaintSubjectMain') || {}).value || '';
-    const subjectSub  = (document.getElementById('complaintSubjectSub') || {}).value || '';
+    const subjectSub = (document.getElementById('complaintSubjectSub') || {}).value || '';
 
     if (!date) return uiAlert('접수 일자를 선택해주세요.');
     if (!content) return uiAlert('민원 내용을 입력해주세요.');
@@ -322,15 +322,17 @@ async function saveComplaint() {
         };
 
         if (editingId) {
-            // 덮어쓰기 전 원본을 이력에 남긴다 (목록에 이미 있는 데이터라 추가 읽기 없음)
+            // 덮어쓰기 전 원본 스냅샷만 확보하고, 이력은 DB 쓰기 성공 뒤에 남긴다(실패 시 가짜 이력 방지)
             const prev = (state.complaintsData || []).find(x => x.id === editingId);
-            if (prev) logChange(`complaints/${editingId}`, prev.content || prev.title || '', content,
-                { date: prev.date || '', kind: '민원', op: 'update' });
+            const prevText = prev ? (prev.content || prev.title || '') : '';
+            const prevDate = prev ? (prev.date || '') : '';
             // ★status 를 쓰지 않는다(2026-09-14). 이 폼의 status 는 숨은 입력(#complaintStatus) =
             //   **폼을 연 때의 값**이라, 그 사이 다른 화면·기기에서 완료된 민원을 '처리중'으로 되돌렸다.
             //   상태는 목록의 점 · 상태 선택 · 완료 버튼(commitComplaintStatus)만 바꾼다.
             //   내용·날짜·접수 주체는 대응 record 도 같은 batch 로 따라간다(api/records.js).
             const up = await commitComplaintUpdate(editingId, obj);
+            if (prev) logChange(`complaints/${editingId}`, prevText, content,
+                { date: prevDate, kind: '민원', op: 'update' });
             uiAlert(up.slow ? SLOW_SAVE_MSG : '민원이 수정되었습니다.');
         } else {
             obj.status = status;   // 새 민원은 언제나 폼 기본값('처리중')으로 시작한다
@@ -339,7 +341,7 @@ async function saveComplaint() {
             uiAlert(made.slow ? SLOW_SAVE_MSG : '민원이 접수되었습니다.');
         }
         cancelComplaintEdit();
-        refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
+        refreshSiteSummary().catch(() => { }); // 본사 관제뷰 캐시 갱신
     } catch (err) {
         uiAlert('저장 오류: ' + escHtml(err.message));
     } finally { hideLoading(); }
@@ -409,7 +411,7 @@ function deleteComplaint(id) {
             const del = await commitComplaintDelete(id, { reason: '원본 민원 삭제' });
             if (del.slow) uiToast('연결이 느려 확인이 늦어요. 목록에서 사라졌으면 지워진 거예요.', 'info', 6000);
             if (state.editingComplaintId === id) cancelComplaintEdit();
-            refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
+            refreshSiteSummary().catch(() => { }); // 본사 관제뷰 캐시 갱신
         } catch (e) { uiAlert('오류: ' + escHtml(e.message)); } finally { hideLoading(); }
     });
 }
@@ -427,7 +429,7 @@ async function updateComplaintStatus(id, newStatus) {
             updateData.resolvedAt = firebase.firestore.FieldValue.delete();
         }
         await commitComplaintStatus(id, updateData);     // records 상태도 같은 batch 로 따라간다(2-20)
-        refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
+        refreshSiteSummary().catch(() => { }); // 본사 관제뷰 캐시 갱신
     } catch (e) { uiAlert('오류: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
 
@@ -463,7 +465,7 @@ async function toggleComplaintSubResolved(id, newStatus, subIdx) {
                 : firebase.firestore.FieldValue.delete(),
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
-        refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
+        refreshSiteSummary().catch(() => { }); // 본사 관제뷰 캐시 갱신
     } catch (e) { uiAlert('오류: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
 

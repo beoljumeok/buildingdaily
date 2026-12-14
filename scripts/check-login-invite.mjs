@@ -81,9 +81,10 @@ assert.ok(/const NOT_FOUND/.test(fn), 'resolveSite가 실패 문구를 하나로
 const resolveBody = fn.slice(fn.indexOf('exports.resolveSite'), fn.indexOf('exports.issueInviteCode'));
 const ALLOWED_DISTINCT = ['코드 유효기간이 지났습니다', '코드 사용 횟수를 모두 썼습니다'];
 const notFound404 = (resolveBody.match(/status\(404\)\.json\(\{ error: NOT_FOUND \}\)/g) || []).length;
+const txUsed404 = (resolveBody.match(/status\(404\)\.json\(\{ error: used\.error \}\)/g) || []).length;
 const all404 = (resolveBody.match(/status\(404\)/g) || []).length;
-assert.equal(notFound404 + ALLOWED_DISTINCT.length, all404,
-    `404 응답 ${all404}개 중 공통문구 ${notFound404} + 허용 예외 ${ALLOWED_DISTINCT.length}가 안 맞는다 — 새 404가 실패 이유를 흘린다`);
+assert.equal(notFound404 + txUsed404 + ALLOWED_DISTINCT.length, all404,
+    `404 응답 ${all404}개 중 공통문구 ${notFound404} + 트랜잭션반환 ${txUsed404} + 허용 예외 ${ALLOWED_DISTINCT.length}가 안 맞는다 — 새 404가 실패 이유를 흘린다`);
 for (const msg of ALLOWED_DISTINCT) {
     assert.ok(resolveBody.includes(msg), `예외 문구가 사라졌다: ${msg}`);
 }
@@ -106,7 +107,7 @@ assert.ok(/const CODE_RE = \/\^\[0-9\]\{6\}\$\//.test(fn), '코드 형식이 숫
 assert.ok(/expiresAt[\s\S]{0,200}toMillis\(\) < Date\.now\(\)/.test(fn), '만료를 검사하지 않는다');
 assert.ok(/uses >= maxUses/.test(fn), '사용횟수 상한을 검사하지 않는다');
 assert.ok(/ATTEMPTS_PER_MIN/.test(fn) && /status\(429\)/.test(fn), '시도 횟수 제한이 없다');
-assert.ok(/uses: uses \+ 1/.test(fn), '성공 시 사용횟수를 올리지 않는다 — 상한이 무의미해진다');
+assert.ok(/uses: (uses|cur) \+ 1/.test(fn), '성공 시 사용횟수를 올리지 않는다 — 상한이 무의미해진다');
 // 클라이언트: 숫자 키패드가 뜨고, 받아 적은 하이픈·공백을 흡수해야 한다
 assert.ok(/inputmode="numeric"/.test(lm), '코드 입력칸에 숫자 키패드가 안 뜬다');
 assert.ok(/replace\(\/\\D\/g, ''\)/.test(lm), '코드에서 숫자 외 문자를 걸러내지 않는다');
