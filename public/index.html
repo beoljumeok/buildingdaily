@@ -372,20 +372,37 @@
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>메뉴
                     </button>
                 </div>
-                <div class="tdm-home-heading">
-                    <div class="tdm-date"><span id="tdmSite"></span><span aria-hidden="true"> · </span><span data-tdm-date></span></div>
-                    <h1 class="tdm-title">오늘 적기</h1>
-                </div>
-                <div class="tdm-card tdm-start">
-                    <div class="tdm-card-hd" id="tdmStartTitle">오늘 한 일 적기</div>
-                    <p class="tdm-resume" id="tdmResume" hidden></p>
-                    <div class="tdm-pill">
-                        <button type="button" class="tdm-pill-mic" id="tdmPillMic" data-action="openTodayVoice" hidden>
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0014 0v-1M12 18v4"/></svg>말로 적기
-                        </button>
-                        <button type="button" class="tdm-pill-btn" id="tdmPillText" data-action="openTodayWrite">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16zm10-10 4 4"/></svg><span id="tdmPillTextLabel">글로 적기</span>
-                        </button>
+                <div class="tdm-c-hero" data-cslide="0">
+                    <div class="tdm-c-slide" data-slide="0">
+                        <div class="tdm-home-heading">
+                            <div class="tdm-date"><span id="tdmSite"></span><span aria-hidden="true"> · </span><span data-tdm-date></span></div>
+                            <h1 class="tdm-title">오늘 적기</h1>
+                        </div>
+                        <div class="tdm-card tdm-start">
+                            <div class="tdm-card-hd" id="tdmStartTitle">오늘 한 일 적기</div>
+                            <p class="tdm-resume" id="tdmResume" hidden></p>
+                            <div class="tdm-pill">
+                                <button type="button" class="tdm-pill-mic" id="tdmPillMic" data-action="openTodayVoice" hidden>
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0014 0v-1M12 18v4"/></svg>말로 적기
+                                </button>
+                                <button type="button" class="tdm-pill-btn" id="tdmPillText" data-action="openTodayWrite">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16zm10-10 4 4"/></svg><span id="tdmPillTextLabel">글로 적기</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tdm-c-slide tdm-c-slide2" data-slide="1" hidden>
+                        <div class="tdm-c2-kicker">본사 지시 · 점검·결재</div>
+                        <div class="tdm-c2-title" id="tdmC2Title">확인할 업무가 없어요</div>
+                        <div class="tdm-c2-sub" id="tdmC2Sub"></div>
+                        <div class="tdm-c2-acts">
+                            <button type="button" class="tdm-c2-btn sub" data-action="changeTab" data-tab="tabSafety">법정점검</button>
+                            <button type="button" class="tdm-c2-btn" data-action="changeTab" data-tab="tab6">문서·결재</button>
+                        </div>
+                    </div>
+                    <div class="tdm-c-dots" role="tablist" aria-label="홈 요약 전환">
+                        <button type="button" class="tdm-c-dot on" data-action="setTodayHeroSlide" data-slide="0" aria-label="오늘 한 일 적기" aria-selected="true"></button>
+                        <button type="button" class="tdm-c-dot" data-action="setTodayHeroSlide" data-slide="1" aria-label="본사 지시와 결재" aria-selected="false"></button>
                     </div>
                 </div>
                 <div class="today-grid">
@@ -1474,7 +1491,7 @@
                     </div>
                     <!-- 2-30: 금액은 글자로도 남긴다 — 첨부만 있으면 본사가 목록에서 금액을 못 본다(선택 입력) -->
                     <div class="df-grid2">
-                        <div><div class="df-label">금액 <span class="df-hint">· 선택 사항 · 합계</span></div><input type="text" id="expAmount" inputmode="numeric" autocomplete="off" placeholder="예: 1,980,000"></div>
+                        <div><div class="df-label">금액 <span class="df-hint">· 선택 사항 · 합계</span></div><input type="text" id="expAmount" inputmode="numeric" autocomplete="off" placeholder="예: 1,980,000"><div class="v3-inc-bar" role="group" aria-label="금액 빠르게 더하기"><button type="button" data-action="addExpAmount" data-add="10000">+1만</button><button type="button" data-action="addExpAmount" data-add="50000">+5만</button><button type="button" data-action="addExpAmount" data-add="100000">+10만</button><button type="button" data-action="addExpAmount" data-add="1000000">+100만</button></div></div>
                     </div>
                     <!-- 12-06 소장 직인 — 등록하면 결재 올릴 때 찍힌다(photos.js renderSealSlots · 파일 입력은 하나 #sealInput 을 공문·지출이 같이 쓴다) -->
                     <div><div class="df-label">소장 직인</div><div class="seal-slot"><span class="df-hint">직인 불러오는 중…</span></div></div>

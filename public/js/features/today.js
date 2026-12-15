@@ -2494,6 +2494,32 @@ function setMScreen(s) {
 function mobileSent() { if (isPhone()) setMScreen('review'); }
 function clearUndo() { if (mUndo) clearTimeout(mUndo.timer); mUndo = null; }
 
+let mHeroSlide = 0;
+export function setTodayHeroSlide(el) {
+    const idx = Number(el?.dataset?.slide);
+    mHeroSlide = idx === 1 ? 1 : 0;
+    renderMobile();
+}
+function bindHeroSwipe(pane) {
+    const hero = pane.querySelector('.tdm-c-hero');
+    if (!hero || hero.dataset.swipeBound) return;
+    hero.dataset.swipeBound = '1';
+    let startX = null, startY = null;
+    hero.addEventListener('touchstart', (e) => { startX = e.touches?.[0]?.clientX ?? null; startY = e.touches?.[0]?.clientY ?? null; }, { passive: true });
+    hero.addEventListener('touchend', (e) => {
+        if (startX == null) return;
+        const dx = (e.changedTouches?.[0]?.clientX ?? startX) - startX;
+        const dy = (e.changedTouches?.[0]?.clientY ?? startY) - startY;
+        startX = startY = null;
+        // 두 번째 장·점 단추는 ui-v2 현장에만 보인다 — 다른 현장에서 넘기면 적기 카드가 사라지고 돌아올 길이 없다
+        if (!document.body.classList.contains('ui-v2')) return;
+        // 세로 스크롤 중 옆으로 흘러도 넘기지 않는다 — 가로가 세로보다 확실히 클 때만
+        if (Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy)) return;
+        mHeroSlide = dx < 0 ? 1 : 0;
+        renderMobile();
+    }, { passive: true });
+}
+
 function renderMobile() {
     const pane = document.getElementById('tabToday');
     const body = document.getElementById('tdmReviewBody');
@@ -2523,6 +2549,25 @@ function renderMobile() {
     set('tdmSite', (document.getElementById('sbLogoSub')?.textContent || '').trim());
     const day = dayTitle();
     pane.querySelectorAll('[data-tdm-date]').forEach(el => { el.textContent = day; });
+    bindHeroSwipe(pane);
+    const hero = pane.querySelector('.tdm-c-hero');
+    if (hero) {
+        hero.dataset.cslide = String(mHeroSlide);
+        hero.querySelectorAll('.tdm-c-slide').forEach((s) => { s.hidden = Number(s.dataset.slide) !== mHeroSlide; });
+        hero.querySelectorAll('.tdm-c-dot').forEach((d) => {
+            const on = Number(d.dataset.slide) === mHeroSlide;
+            d.classList.toggle('on', on);
+            d.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+    }
+    const hqCnt = pendingInbox().length;
+    const apprCnt = state.todayApprovalCount || 0;
+    const safetyOver = (state.todaySafety || []).filter((s) => diffFromToday(s.date) < 0).length;
+    const c2Parts = [];
+    if (hqCnt) c2Parts.push(`본사 지시 ${hqCnt}건`);
+    if (apprCnt) c2Parts.push(`결재 대기 ${apprCnt}건`);
+    set('tdmC2Title', c2Parts.length ? c2Parts.join(' · ') : safetyOver ? `기한 지난 점검 ${safetyOver}건` : '오늘 확인할 주요 알림이 없어요');
+    set('tdmC2Sub', safetyOver ? `저수조·법정점검 ${safetyOver}건 함께 확인하세요` : '본사 공지·결재·법정점검을 바로 이동할 수 있어요');
     const typed = (document.getElementById('todayInput')?.value || '').trim();
     const resume = document.getElementById('tdmResume');
     if (resume) { resume.textContent = typed; resume.hidden = !typed; }
@@ -2623,7 +2668,7 @@ function renderMReview(body) {
     if (drafts.length) {
         const n = drafts.length;
         parts.push(html`<div class="tdm-review-intro">
-            <div class="tdm-sub">${n}건으로 나눴어요. 항목을 눌러 내용을 고칠 수 있어요.</div>
+            <div class="tdm-sub">그냥 나가셔도 자동 저장돼요 · 항목을 누르면 고칠 수 있어요</div>
             ${state.todayDraftRaw ? html`<details class="tdm-src" ${srcOpen ? html.raw('open') : ''}><summary>내가 적은 말</summary><div>${state.todayDraftRaw}</div></details>` : ''}</div>`);
         for (const kind of ['일지', '민원']) {
             const rows = drafts.map((d, i) => [d, i]).filter(([d]) => d.kind === kind);

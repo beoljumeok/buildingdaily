@@ -7704,3 +7704,579 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-evm { padding: 4px 10px; border-radius: 8px; }
     :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .appr-filter-chip:not(.active), :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) [data-action="setApprovalTypeFilter"]:not(.active) { border-color: transparent !important; background: #fff !important; }
 }
+
+/* ── 35단계: V3 모바일 전면 개편 — wwit.design 5대 레퍼런스 + C안 홈 (2026-12-15) ──
+   순백(#FFFFFF) 단일 캔버스 + 전폭 8px(#F2F4F6) 슬랩 + 카드 최대 1장(C안은 풀블리드 히어로 + 순백 시트 상승)
+   데스크톱(>640px)은 영향 없음. 기존 테스트(check-mobile-layout / check-today-mobile / check-officer-mobile-menu) 불변식 유지. */
+.tdm-c-hero, .tdm-c-slide2, .tdm-c-dots, .ow-c-hero { display: none; }
+
+@media (max-width: 640px) {
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) {
+        --pg: #FFFFFF;
+        --soft: #F2F4F6;
+        --soft-blue: #EBF2FF;
+        --soft-red: #FFF1F2;
+        --v3-slab: #F2F4F6;
+        --v3-text: #191F28;
+        --v3-text-2: #4E5968;
+        --v3-text-3: #8B95A1;
+        --v3-blue: #2F5BEA;
+        --v3-purple: #5B47E0;
+    }
+
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) :is(.main-content, .app-topbar, .sidebar) {
+        background: #FFFFFF !important;
+    }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .tab-pane.active {
+        background: #FFFFFF;
+    }
+
+    /* 목록 카드 박스 걷어내고 순백 + 8px 슬랩으로 분리 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday :is(.tdm-card, .today-panel),
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-card,
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .card.is-lined,
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint #maintRecordPane,
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 .appr-left,
+    #mainDashboard[data-officer] #tab7 .meet-left,
+    #mainDashboard[data-officer] #tabWeek .ow-card {
+        margin: 0 -14px !important;
+        padding: 20px !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: #FFFFFF !important;
+        box-shadow: none !important;
+        border-top: 8px solid var(--v3-slab) !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety :is(.v2-dochd, #safetyListArea, #safetyEditForm, #inspectionProfile) {
+        margin: 0 -14px !important;
+        padding-left: 20px !important;
+        padding-right: 20px !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: #FFFFFF !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety #safetyListArea {
+        border-top: 8px solid var(--v3-slab) !important;
+        padding-top: 16px !important;
+    }
+
+    /* ── C안 소장 홈 (#tabToday[data-mscreen="home"]) ── */
+    #tabToday[data-mscreen="home"] .tdm-c-hero {
+        display: block;
+    }
+    #tabToday:not([data-mscreen="home"]) .tdm-c-hero {
+        display: none !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-c-hero {
+        margin: -8px -14px 0;
+        padding: 20px 20px 38px;
+        background: linear-gradient(160deg, #0F172A 0%, #1E293B 100%);
+        color: #FFFFFF;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-home-heading {
+        display: flex !important;
+        flex-direction: column-reverse;
+        gap: 4px;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-date {
+        color: rgba(255, 255, 255, 0.72) !important;
+        font-size: 13px !important;
+        font-weight: 500 !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-title {
+        color: #FFFFFF !important;
+        font-size: 21px !important;
+        font-weight: 800 !important;
+        letter-spacing: -0.025em;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-card.tdm-start {
+        display: block !important;
+        background: transparent !important;
+        padding: 0 !important;
+        margin: 14px 0 0 !important;
+        border: 0 !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-card.tdm-start .tdm-card-hd {
+        color: #93C5FD !important;
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        margin-bottom: 8px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-card.tdm-start .tdm-resume {
+        color: rgba(255, 255, 255, 0.85) !important;
+        font-size: 14px;
+        margin-bottom: 10px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-start .tdm-pill {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        gap: 8px;
+        margin-top: 8px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-start .tdm-pill svg {
+        display: none !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-start .tdm-pill button {
+        height: 48px;
+        min-height: 48px;
+        border-radius: 12px !important;
+        border: 0 !important;
+        font-size: 15px !important;
+        font-weight: 700 !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-start .tdm-pill .tdm-pill-mic {
+        background: rgba(255, 255, 255, 0.14) !important;
+        color: #FFFFFF !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-start .tdm-pill .tdm-pill-btn {
+        background: var(--v3-blue) !important;
+        color: #FFFFFF !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-c-slide2:not([hidden]) {
+        display: block;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-c2-kicker {
+        font-size: 12px; font-weight: 600; color: #93C5FD;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-c2-title {
+        font-size: 21px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.025em; margin-top: 4px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-c2-sub {
+        font-size: 13px; color: rgba(255, 255, 255, 0.72); margin-top: 4px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-c2-acts {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-c2-btn {
+        height: 44px; border-radius: 10px; border: 0;
+        background: var(--v3-blue); color: #FFFFFF; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-c2-btn.sub {
+        background: rgba(255, 255, 255, 0.14); color: #FFFFFF;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-c-dots {
+        display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 16px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-c-dot {
+        width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px;
+        background: rgba(255, 255, 255, 0.28); cursor: pointer;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-c-dot.on {
+        background: #3B82F6;
+    }
+
+    /* 상승하는 순백 시트 + 홈 일정 제거 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .today-grid {
+        position: relative; z-index: 2;
+        margin: -22px -14px 0 !important;
+        padding: 4px 0 0 !important;
+        border-radius: 24px 24px 0 0;
+        background: #FFFFFF;
+        overflow: hidden;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .today-grid > section:first-of-type {
+        border-top: 0 !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .today-not {
+        margin: 0 !important; border-top: 0 !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-saved {
+        margin: 0 !important; border-top: 8px solid var(--v3-slab) !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy-sec[data-k="일정"] {
+        display: none !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r-done {
+        border-radius: 8px !important;
+        background: var(--soft-blue) !important;
+        color: var(--v3-blue) !important;
+        font-weight: 600 !important;
+        border: 0 !important;
+    }
+
+    /* ── 04 몰입형 딥네이비 녹음 + 05 자동저장 안심 배너 ── */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="write"]:is([data-mvoice="on"], [data-mvoice="busy"]) .today-rec {
+        background: linear-gradient(165deg, #0F172A 0%, #1E293B 100%) !important;
+        color: #FFFFFF;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="write"]:is([data-mvoice="on"], [data-mvoice="busy"]) .tdm-write-title .tdm-title,
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="write"]:is([data-mvoice="on"], [data-mvoice="busy"]) .tdm-write-title .tdm-date {
+        color: #FFFFFF !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="write"] .tdm-voice-card {
+        background: linear-gradient(160deg, #0F172A 0%, #1E293B 100%) !important;
+        color: #FFFFFF !important;
+        border-radius: 20px !important;
+        margin: 8px 18px 14px !important;
+        padding: 26px 20px !important;
+        border: 0 !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="write"] .tdm-voice-card :is(strong, span, time) {
+        color: #FFFFFF !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="write"] #tdmRecordingTime {
+        font-size: 40px !important;
+        font-weight: 800 !important;
+        font-variant-numeric: tabular-nums;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="review"] .tdm-review-intro {
+        background: var(--soft-blue);
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin: 0 0 14px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="review"] .tdm-review-intro .tdm-sub {
+        margin-top: 0;
+        color: #1E40AF;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    /* ── C안 관리단 이번 주 (#mainDashboard[data-officer] #tabWeek) ── */
+    #mainDashboard[data-officer] #tabWeek .ow-ttl { display: none; }
+    #mainDashboard[data-officer] #tabWeek .ow-c-hero {
+        display: block;
+        margin: -8px -14px 0;
+        padding: 20px 20px 38px;
+        background: linear-gradient(160deg, #161333 0%, #24204D 100%);
+        color: #FFFFFF;
+    }
+    #mainDashboard[data-officer] #tabWeek .ow-c-top {
+        display: flex; align-items: baseline; justify-content: space-between;
+    }
+    #mainDashboard[data-officer] #tabWeek .ow-c-site {
+        font-size: 19px; font-weight: 800; letter-spacing: -0.03em; color: #FFFFFF;
+    }
+    #mainDashboard[data-officer] #tabWeek .ow-c-range {
+        font-size: 13px; font-weight: 600; color: #C4B5FD;
+    }
+    #mainDashboard[data-officer] #tabWeek .ow-c-kicker {
+        font-size: 12px; font-weight: 600; color: #C4B5FD; margin-top: 18px;
+    }
+    #mainDashboard[data-officer] #tabWeek .ow-c-title {
+        font-size: 21px; font-weight: 800; letter-spacing: -0.025em; color: #FFFFFF; margin-top: 4px;
+    }
+    #mainDashboard[data-officer] #tabWeek .ow-c-sub {
+        font-size: 13px; color: rgba(255, 255, 255, 0.72); margin-top: 4px;
+    }
+    #mainDashboard[data-officer] #tabWeek .ow-grid {
+        position: relative; z-index: 2;
+        margin: -22px -14px 0;
+        padding: 4px 14px 0;
+        border-radius: 24px 24px 0 0;
+        background: #FFFFFF;
+        overflow: hidden;
+    }
+    #mainDashboard[data-officer] #tabWeek .ow-card[style*="order:1"] {
+        border-top: 0 !important;
+    }
+
+    /* ── 08 보수이력 · 09 법정점검 · 10 캘린더 · 11/26 결재함 ── */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stats {
+        grid-template-columns: 1fr 1fr !important;
+        gap: 0 !important;
+        padding: 18px 20px !important;
+        border-radius: 18px !important;
+        background: linear-gradient(155deg, #0F172A 0%, #1E293B 100%) !important;
+        color: #FFFFFF !important;
+        margin-bottom: 16px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stat-card {
+        background: transparent !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        color: #FFFFFF !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stat-card:nth-child(2) {
+        border-left: 1px solid rgba(255, 255, 255, 0.14) !important;
+        padding-left: 16px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stat-card :is(.maint-stat-label, .stat-label, small, span) {
+        color: rgba(255, 255, 255, 0.72) !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stat-card :is(.maint-stat-value, .maint-stat-val, .stat-value, strong, b) {
+        color: #FFFFFF !important;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-dday {
+        padding: 0 !important; background: none !important; font-size: 13px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-dday.over {
+        background: none !important; color: #E11D48 !important; font-weight: 700 !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-evm {
+        background: var(--soft) !important; color: var(--v3-text-2) !important; border-radius: 8px !important;
+    }
+
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-grid,
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .calendar-grid {
+        border: 0 !important; background: #FFFFFF !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 :is(.cal-cell, .cal-day) {
+        border-color: transparent !important;
+    }
+
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 .appr-filter-chip.active,
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 [data-action="setApprovalTypeFilter"].active {
+        background: var(--v3-text) !important; border-color: var(--v3-text) !important; color: #FFFFFF !important;
+    }
+    #mainDashboard[data-officer] #tab6 .appr-filter-chip.active,
+    #mainDashboard[data-officer] #tab6 [data-action="setApprovalTypeFilter"].active {
+        background: var(--v3-purple) !important; border-color: var(--v3-purple) !important;
+    }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 .appr-filter-chip:not(.active),
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 [data-action="setApprovalTypeFilter"]:not(.active) {
+        border: 1px solid #E5E8EB !important; background: #FFFFFF !important; color: var(--v3-text-2) !important;
+    }
+
+    /* ── 21/29 메뉴 (.sidebar): 순백 캔버스 + 단일 다크 프로필 카드 + 8px 슬랩 ── */
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar {
+        background: #FFFFFF !important;
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) .sidebar .sb6-user {
+        margin: 8px 0 0 !important; padding: 16px 18px 4px !important;
+        border-radius: 18px 18px 0 0 !important;
+        background: linear-gradient(155deg, #0F172A 0%, #1E293B 100%) !important;
+        color: #FFFFFF !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) .sidebar .sb6-site {
+        margin: 0 0 12px !important; padding: 2px 18px 16px 56px !important;
+        border: 0 !important; border-radius: 0 0 18px 18px !important;
+        background: #1E293B !important;
+        color: rgba(255, 255, 255, 0.8) !important;
+    }
+    #mainDashboard[data-officer] .admin-only,
+    #mainDashboard[data-officer] .sidebar .sb6-sub.admin-only {
+        display: none !important;
+    }
+    #mainDashboard[data-officer] .sidebar .sb6-user {
+        margin: 8px 0 0 !important; padding: 16px 18px 4px !important;
+        border-radius: 18px 18px 0 0 !important;
+        background: linear-gradient(155deg, #161333 0%, #24204D 100%) !important;
+        color: #FFFFFF !important;
+    }
+    #mainDashboard[data-officer] .sidebar .sb6-site {
+        margin: 0 0 12px !important; padding: 2px 18px 16px 56px !important;
+        border: 0 !important; border-radius: 0 0 18px 18px !important;
+        background: #24204D !important;
+        color: #C4B5FD !important;
+    }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-user :is(span, b, strong, .sb6-user-role) {
+        color: #FFFFFF !important;
+    }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-user-av {
+        background: rgba(255, 255, 255, 0.16) !important; color: #FFFFFF !important;
+    }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-logout {
+        background: rgba(255, 255, 255, 0.14) !important; color: #FFFFFF !important;
+        border-radius: 8px !important; padding: 6px 10px !important;
+    }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar :is(.sb6-sub, .sb6-fs, .sb6-pw) {
+        background: #FFFFFF !important; border-radius: 0 !important;
+        border-bottom: 1px solid #F2F4F6 !important;
+    }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-fs {
+        border-top: 8px solid var(--v3-slab) !important;
+        height: 60px !important;
+    }
+
+    /* ── 22/23 딤드 바텀시트 ── */
+    .ui-v2:has(#mainDashboard:not([data-officer])) .wf-dialog:has(#wfEvidenceDate)::backdrop,
+    .ui-v2 .tdm-sheet:not([hidden]) {
+        background: rgba(15, 23, 42, 0.48) !important;
+    }
+    .ui-v2 .tdm-sheet-box, .ui-v2 .tdm-sheet-panel {
+        border-radius: 20px 20px 0 0 !important;
+        background: #FFFFFF !important;
+    }
+}
+
+/* ── 36단계: V3 모바일 Phase 4 — 로그인·작성폼·보고서·현황판·분쟁도우미 (2026-12-15) ── */
+.v3-inc-bar { display: none; }
+
+@media (max-width: 640px) {
+    /* 01 로그인 — 겉모양만 다듬고 카드·입력 흐름은 불변 */
+    #loginScreen {
+        background: #FFFFFF !important;
+    }
+    #loginScreen .brand-panel {
+        background: linear-gradient(160deg, #0F172A 0%, #1E293B 100%) !important;
+        padding: 28px 20px 38px !important;
+        color: #FFFFFF !important;
+    }
+    #loginScreen .login-panel {
+        position: relative; z-index: 2;
+        margin-top: -20px !important;
+        border-radius: 24px 24px 0 0 !important;
+        background: #FFFFFF !important;
+        padding: 24px 20px 32px !important;
+    }
+
+    /* 13~16 작성 폼 (당근 헤어라인 적층 + 네이버페이 금액 밑줄 & 4등분 증액 바) */
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tabNotice, #tab8, #tab5) .doc-form {
+        background: #FFFFFF !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        padding: 14px 4px 20px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tabNotice, #tab8, #tab5) .doc-form :is(input[type="text"]:not(#expAmount), input[type="date"], input[type="time"], select) {
+        border: 0 !important;
+        border-bottom: 1px solid #E5E8EB !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        padding: 10px 2px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tabNotice, #tab8, #tab5) :is(#docTitle, #expTitle) {
+        font-size: 18px !important;
+        font-weight: 700 !important;
+        color: #191F28 !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab8 .df-grid2:has(#expAmount) {
+        grid-template-columns: 1fr !important;
+    }
+    #tab8 #expAmount {
+        border: 0 !important;
+        border-bottom: 2px solid #191F28 !important;
+        border-radius: 0 !important;
+        padding: 8px 0 10px !important;
+        font-size: 28px !important;
+        font-weight: 800 !important;
+        letter-spacing: -0.02em;
+        color: #191F28 !important;
+        background: transparent !important;
+        font-variant-numeric: tabular-nums;
+    }
+    .v3-inc-bar {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        margin-top: 10px;
+        border: 1px solid #E5E8EB;
+        border-radius: 8px;
+        overflow: hidden;
+        height: 38px;
+        background: #FFFFFF;
+    }
+    .v3-inc-bar button {
+        border: 0;
+        background: #FFFFFF;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        color: #4E5968;
+        cursor: pointer;
+    }
+    .v3-inc-bar button + button {
+        border-left: 1px solid #E5E8EB;
+    }
+    .v3-inc-bar button:active {
+        background: #F2F4F6;
+    }
+    #tab5 [data-action="pickPrevRecords"] {
+        background: #EBF2FF !important;
+        color: #2F5BEA !important;
+        border: 0 !important;
+        border-radius: 10px !important;
+        padding: 8px 12px !important;
+        font-weight: 700 !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tabNotice, #tab8, #tab5) .doc-actions .df-submit {
+        height: 52px;
+        border-radius: 12px !important;
+        background: #2F5BEA !important;
+        font-size: 16px !important;
+        font-weight: 700 !important;
+    }
+
+    /* 17 월별보고서 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly #monthlyReportPrintArea {
+        background: #FFFFFF !important;
+        padding: 0 !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly #monthlyReportPrintArea > .mr-box:first-child {
+        background: linear-gradient(155deg, #0F172A 0%, #1E293B 100%) !important;
+        border: 0 !important;
+        border-radius: 18px !important;
+        color: #FFFFFF !important;
+        margin: 4px 0 14px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly #monthlyReportPrintArea > .mr-box:first-child * {
+        color: #FFFFFF !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly #monthlyReportPrintArea > .mr-box:not(:first-child) {
+        border: 0 !important;
+        border-radius: 0 !important;
+        border-top: 8px solid #F2F4F6 !important;
+        margin: 0 -14px !important;
+        padding: 20px !important;
+        background: #FFFFFF !important;
+    }
+
+    /* 18 표준관리일지 (인쇄 컨테이너에 display:flex 절대 금지) */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-doc {
+        background: #FFFFFF !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        padding: 16px 4px !important;
+    }
+
+    /* 19 이달 현황판 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-metrics {
+        background: linear-gradient(155deg, #0F172A 0%, #1E293B 100%) !important;
+        border-radius: 18px !important;
+        padding: 16px !important;
+        gap: 12px !important;
+        margin-bottom: 16px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-metric {
+        background: rgba(255, 255, 255, 0.08) !important;
+        border: 0 !important;
+        border-radius: 12px !important;
+        padding: 12px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-metric-label,
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-metric-sub {
+        color: rgba(255, 255, 255, 0.72) !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-metric-value {
+        color: #FFFFFF !important;
+        font-variant-numeric: tabular-nums;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-card {
+        margin: 0 -14px !important;
+        padding: 20px !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        border-top: 8px solid #F2F4F6 !important;
+        background: #FFFFFF !important;
+        box-shadow: none !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabDash .dash-card-tight {
+        display: none !important;
+    }
+
+    /* 20 분쟁 도우미 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal :is(.dsp-panel, .dsp-scroll) {
+        background: #FFFFFF !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-composer {
+        background: #FFFFFF !important;
+        border-top: 1px solid #F2F4F6 !important;
+        padding: 10px 14px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabLegal #dspInput {
+        background: #F2F4F6 !important;
+        border: 0 !important;
+        border-radius: 999px !important;
+        padding: 10px 16px !important;
+    }
+}
+
+

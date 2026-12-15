@@ -195,6 +195,7 @@ registerActions({
     previewExpDoc: () => exp.previewExpDoc(),
     pickSeal: () => document.getElementById('sealInput').click(),   // 12-06 소장 직인 — 공문·지출 칸이 같은 입력 하나를 연다
     submitExpDoc: (el) => exp.submitExpDoc(el.dataset.status),
+    addExpAmount: (el) => exp.addExpAmount(el),
     updateApprovedExp: () => exp.updateApprovedExp(),
     setMeetType: (el) => meet.setMeetType(el.dataset.type),
     setMeetPhotoPerPage: (el) => meet.setMeetPhotoPerPage(el.dataset.n),   // 미리보기는 LIVE_PREVIEW(tab5 click)가 다시 그린다
@@ -373,6 +374,7 @@ registerActions({
     // 휴대폰 '오늘' 화면 단계(홈 → 적기 → 분류 확인 → 완료)와 아래에서 올라오는 창 — 오늘 모듈의 '휴대폰 화면' 절
     openTodayWrite: () => today.openTodayWrite(),
     openTodayVoice: () => today.openTodayVoice(),
+    setTodayHeroSlide: (el) => today.setTodayHeroSlide(el),
     closeTodayWrite: () => today.closeTodayWrite(),
     todayReviewBack: () => today.todayReviewBack(),
     todayDoneOk: () => today.todayDoneOk(),

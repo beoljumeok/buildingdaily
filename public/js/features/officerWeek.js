@@ -197,8 +197,21 @@ function renderWeek(m) {
     const schedRows = m.upcoming.map((u) =>
         item(html`<span class="ow-dblk"><b>${md(u.date)}</b><small>${u.kind}</small></span>`, u.title, '', dday(u.dday)));
 
+    const siteName = (document.getElementById('sbLogoSub')?.textContent || '관리단').trim();
+    const heroTitle = m.ask.length ? `결재 기다리는 문서 ${m.ask.length}건` : '결재 기다리는 문서가 없어요';
+    const heroSub = m.ask.length ? '확인 후 바로 승인·반려하실 수 있어요' : '새 결재가 올라오면 여기에 표시돼요';
+
     // 페이지 제목 줄은 두지 않는다 — 상단바가 이미 '이번 주'라 두 번 나왔다(11-18 시안 검토)
     return html`<div class="ow">${titleRow(m)}
+        <div class="ow-c-hero">
+            <div class="ow-c-top">
+                <span class="ow-c-site">${siteName}</span>
+                <span class="ow-c-range">${mdKo(m.start)} – ${mdKo(m.end)}</span>
+            </div>
+            <div class="ow-c-kicker">이번 주 결재 브리핑</div>
+            <div class="ow-c-title">${heroTitle}</div>
+            <div class="ow-c-sub">${heroSub}</div>
+        </div>
         <div class="ow-kpis">
             ${kpi('결재 대기', k.pending, k.pending ? `가장 오래된 것 ${k.oldest}일` : '—', true)}
             ${kpi('이번 주 민원', k.received, `완료 ${k.resolved}`)}
