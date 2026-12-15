@@ -58,7 +58,8 @@ export function initDispatcher() {
         }
 
         try {
-            handler(el, ev);
+            // async 핸들러의 거부도 같은 자리에서 기록한다(동기 try 로는 안 잡힌다)
+            Promise.resolve(handler(el, ev)).catch(err => console.error(`[dispatch] action "${name}" 실행 중 오류:`, err));
         } catch (err) {
             console.error(`[dispatch] action "${name}" 실행 중 오류:`, err);
         }

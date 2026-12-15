@@ -1,6 +1,6 @@
 const CACHE_NAME = 'sample-v3';
 const ASSETS = ['/index.html', '/styles.css', '/manifest.json'];
-const STATIC_FILES = new Set([...ASSETS, '/', '/privacy.html', '/hq.css', '/workflow.css', '/hq-web.css', '/manager-mobile.css', '/og.png']);
+const STATIC_FILES = new Set([...ASSETS, '/', '/privacy.html', '/hq.css', '/workflow.css', '/hq-web.css', '/manager-mobile.css', '/og.png', '/config.js']);
 
 function isStaticAsset(url) {
     if (url.origin !== self.location.origin) return false;
@@ -56,7 +56,8 @@ self.addEventListener('fetch', event => {
             return response;
         }, async () => {
             const cache = await caches.open(CACHE_NAME);
-            const saved = await cache.match(request);
+            // index.html 은 styles.css?v=N 을 부르는데 설치 때는 /styles.css 로 받아 둔다 — 정확한 판이 없으면 그걸로.
+            const saved = (await cache.match(request)) || (url.search ? await cache.match(url.pathname) : undefined);
             if (saved) return saved;
             if (url.pathname === '/' && !url.search) return (await cache.match('/index.html')) || Response.error();
             return Response.error();
