@@ -7418,6 +7418,18 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-list-head { display: flex; align-items: center; min-height: 36px; }
 }
 
+/* ── 26단계: 오늘 화면 바탕 구분 (2026-12-10 사용자 "배경이 다 흰색이라 구분 안 된다") ──
+   바탕을 옅은 회색으로 깔고 숫자 칸·기록·먼저 확인할 일을 흰 칸으로 띄운다. 제목은 칸 밖(바탕 위)에 둔다.
+   ponytail: 오늘 화면만 — 다른 화면에도 같은 꼴을 원하면 .main-content:has(...) 대상을 늘린다 */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) .main-content:has(#tabToday.active) { background: #F4F5F7; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .v2-kpis { border-color: #E3E5E8; border-radius: 8px; background: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream { border-color: #E3E5E8; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-inbar { border-color: #E3E5E8; background: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-feed { border: 1px solid #E3E5E8; border-radius: 8px; background: #fff; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-panel-hd { border-bottom: 0; }   /* 흰 칸 테두리와 겹치는 진한 줄 */
+}
+
 /* ── 27단계: 휴대폰 점검·일정을 시안대로 (2026-12-14 사용자 "바뀐 것도 정렬·UX 개판") ──
    기준 scratch/mobile-gw-1207/시안폰-점검일정.png — 달력 → '다가오는 점검 N' → 목록 → 등록·설비는 아래.
    줄 전체가 '완료'(투명 단추를 줄 위로 펼침) · 남은 날 알약 폭 고정(완료·관리 열이 줄마다 흔들렸다) · 달력은 빨간 글자만.
@@ -7537,4 +7549,158 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-journal[data-saved] .record-card-head::after { margin-left: auto; font-size: 13px; color: var(--text-sub); }
     .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-journal[data-saved="0"] .record-card-head::after { content: "작성 전"; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-journal[data-saved="1"] .record-card-head::after { content: "저장됨"; color: var(--primary-text, #1D4ED8); font-weight: 600; }
+}
+
+/* ── 31단계: 관리단 휴대폰 메뉴·이번 주 배치 (2026-12-14 사용자 "이런 거 너무 신경 쓰여 · 정보 배치도 잘 안 된 것 같고") ──
+   메뉴: 즐겨찾기 격자는 아래 탭줄과 같은 세 칸이라 뺀다(뜬 숫자 배지도 같이 사라진다). 프로필 → 설정 두 줄만.
+   이번 주: 숫자 카드 4개는 바로 아래 목록과 같은 숫자라 뺀다. 오른쪽 상자 글자('3일')는 글자로, 결재 대기 줄은 누르면 그 문서. */
+#tabWeek .ow-tap { cursor: pointer; }
+@media (max-width: 640px) {
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-nav { display: none; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-user { padding-top: 4px; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-site { margin: 0; padding: 2px 0 20px 60px; font-size: 14px; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-fs { position: static; height: 64px; margin: 0 -16px; padding: 0 16px; border-top: 8px solid var(--ofc-gray); border-bottom: 1px solid var(--ofc-line); }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-fs::before { content: none; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-fs-label { font-size: 16px; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb-fs-btn { width: 52px; height: 40px; color: var(--text-main); }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb-fs-btn[data-size="normal"] .mgr-letter { font-size: 14px; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb-fs-btn[data-size="large"] .mgr-letter { font-size: 17px; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb-fs-btn[data-size="xlarge"] .mgr-letter { font-size: 20px; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb-fs-btn.active { position: relative; z-index: 1; background: var(--primary-bg); border-color: var(--primary); color: var(--primary-text); font-weight: 700; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-pw { height: 64px; margin: 0 -16px; padding: 0 16px; border-bottom: 1px solid var(--ofc-line); font-size: 16px; }
+
+    #mainDashboard[data-officer] .topbar-week .topbar-icon-btn { width: 32px; height: 32px; border: 0; background: none; box-shadow: none; font-size: 22px; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tabWeek .ow-kpis { display: none; }
+    #mainDashboard[data-officer] #tabWeek .ow-card:first-of-type, #mainDashboard[data-officer] #tabWeek .ow-card[style*="order:1"] { border-top: 0; padding-top: 8px; }
+    #mainDashboard[data-officer] #tabWeek .ow-item-r { align-items: baseline; gap: 0; }
+    #mainDashboard[data-officer] #tabWeek .ow-item-r .ow-tag { height: auto; padding: 0; border: 0; border-radius: 0; background: none; font-size: 12px; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tabWeek .ow-item-r .ow-tag:not(:first-child)::before { content: "·"; margin: 0 4px; }
+    #mainDashboard[data-officer] #tabWeek .ow-item-r .ow-tag.warn { color: var(--danger); }
+    #mainDashboard[data-officer] #tabWeek .ow-tap .ow-item-r .ow-tag::after { content: "\00a0대기"; }
+    #mainDashboard[data-officer] #tabWeek .ow-tap { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto 12px; column-gap: 8px; align-items: center; }
+    #mainDashboard[data-officer] #tabWeek .ow-tap::after { content: "›"; justify-self: end; font-size: 18px; color: var(--text-muted); }
+    #mainDashboard[data-officer] #tabWeek .ow-tap:active { background: rgba(0, 0, 0, .04); }
+    /* 0건 묶음은 제목 줄 하나로 — 숫자 0 아래 '없음'이 또 한 줄을 먹었다 */
+    #mainDashboard[data-officer] #tabWeek .ow-card > p.ow-none { display: none; }
+    #mainDashboard[data-officer] #tabWeek .ow-card:has(> p.ow-none) { padding-top: 16px; padding-bottom: 8px; }
+    #mainDashboard[data-officer] #tabWeek .ow-card:has(> p.ow-none) .ow-card-h h3 { font-size: 16px; font-weight: 600; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tabWeek .ow-card:has(> p.ow-none) .ow-count { font-size: 16px; color: var(--text-sub); }
+}
+
+/* ── 32단계: 휴대폰 점검 창 = 아래에서 올라오는 시트 (2026-12-14 · 참고 wwit.design 바텀시트 19개 앱) ──
+   공통 꼴: 위 모서리만 둥글게 · 제목 왼쪽 굵게 · 맨 아래 꽉 찬 주 버튼. 손잡이 막대는 끌어 닫기가 없어 넣지 않는다(가짜 손잡이).
+   바깥 누르기로 닫지 않는다 — 메모를 쓰다 잘못 누르면 날아간다. 닫기는 '닫기' 글자 하나. */
+@media (max-width: 640px) {
+    .ui-v2:has(#mainDashboard:not([data-officer])) .wf-dialog:has(#wfEvidenceDate) { position: fixed; inset: auto 0 0 0; box-sizing: border-box; width: 100%; max-width: none; max-height: 92dvh; margin: 0; padding: 4px 20px calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; border: 0; border-radius: 20px 20px 0 0; box-shadow: none; animation: wfSheetUp .22s ease-out; }
+    .ui-v2:has(#mainDashboard:not([data-officer])) .wf-dialog:has(#wfEvidenceDate)::backdrop { background: rgba(0, 0, 0, .45); }
+    .ui-v2:has(#mainDashboard:not([data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-head { position: sticky; top: -4px; z-index: 1; display: flex; align-items: center; margin: 0 -20px; padding: 20px 20px 12px; background: #fff; }
+    .ui-v2:has(#mainDashboard:not([data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-head h2 { flex: 1; margin: 0; font-size: 20px; font-weight: 700; }
+    .ui-v2:has(#mainDashboard:not([data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-head [data-op="close"] { min-height: 44px; padding: 0 0 0 12px; border: 0; background: none; box-shadow: none; font-size: 15px; color: var(--text-sub); }
+    .ui-v2:has(#mainDashboard:not([data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-foot { flex-wrap: wrap; gap: 12px; margin-top: 16px; padding-top: 16px; }
+    .ui-v2:has(#mainDashboard:not([data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-foot .wf-site { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; }
+    .ui-v2:has(#mainDashboard:not([data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-foot .wf-site input { width: 22px; height: 22px; }
+    .ui-v2:has(#mainDashboard:not([data-officer])) .wf-dialog:has(#wfEvidenceDate) .wf-foot [data-op="saveEvidence"] { flex: 1 0 100%; height: 52px; border-radius: 12px; font-size: 17px; font-weight: 700; }
+}
+@keyframes wfSheetUp { from { transform: translateY(100%); } to { transform: none; } }
+
+/* ── 33단계: 휴대폰 전 화면 한 규칙으로 (2026-12-15 사용자 "전체적인 모바일 디자인을 다듬으라니까") ──
+   14화면을 한 장에 놓고 화면끼리 어긋난 것만 고쳤다(scratch/mobile-gw-1207/all-1215.mjs).
+   ① 머리 오른쪽 '소장' 동그라미 — 혼자 쓰는 앱에서 내 역할 표시는 정보가 없다. 관리단 머리에는 원래 없다
+   ② 메뉴 — 프로필 아래 8px 회색 띠 하나, 그 아래는 전부 64px 줄 + 1px 선(분쟁 도우미·글자 크기·카톡 연결·비밀번호)
+   ③ 오늘 민원 '완료' — 상자 단추를 점검·결재와 같은 둥근 테두리 알약으로
+   ④ 점검 — 업무일지 달력은 데스크톱처럼 뺀다(점검 화면인데 일지 쓴 날을 보여 줬다)
+   ⑤ 관리단 회의록 — 카드 안 카드를 결재함과 같은 한 줄 목록으로, 전부 '공유됨'인 표시는 뺀다 */
+@media (max-width: 640px) {
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .topbar-user-avatar { display: none; }
+
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-site { display: flex; align-items: center; margin: 0 -16px; padding: 2px 16px 20px 76px; border-bottom: 8px solid var(--ofc-gray); }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-dash-link { margin-left: auto; font-size: 14px; color: var(--text-sub); }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-fs { border-top: 0; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-sub { order: 3; display: flex !important; flex-direction: row; align-items: center; height: 64px; margin: 0 -16px; padding: 0 16px; border-bottom: 1px solid var(--ofc-line); font-size: 16px; font-weight: 400; text-align: left; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-sub::before { content: none; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-sub::after { content: "›"; position: static; width: auto; height: auto; margin: 0 0 0 auto; background: none; -webkit-mask: none; mask: none; font-size: 18px; color: #9B9C9E; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .mgr-settings-title { display: none; }
+
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r-done { height: 32px; min-height: 32px; padding: 0 14px; border: 1px solid #D5D6D8; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 500; color: var(--text-main); }
+
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety > #habitCal { display: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-dochd { margin-top: 0; border-top: 0; padding-top: 12px; }   /* 달력이 빠져 남은 빈 회색 띠 */
+
+    /* 문서 열람 — 누르면 크게(0.85배) · 옆으로 밀어 보기. approvals.js fitApprovalDocPreview */
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #approvalDocScaler { position: relative; cursor: zoom-in; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #approvalDocScaler[data-zoom="1"] { overflow: auto !important; cursor: zoom-out; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #approvalDocScaler:not([data-zoom="1"])::after { content: "누르면 크게 보기"; position: sticky; float: right; bottom: 12px; margin: -44px 12px 0 0; padding: 6px 12px; border-radius: 999px; background: rgba(28, 28, 28, .75); font-size: 13px; color: #fff; pointer-events: none; }
+
+    #mainDashboard[data-officer] #tab7 .card { margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
+    #mainDashboard[data-officer] #tab7 .dash-card-title { display: none; }
+    #mainDashboard[data-officer] #tab7 .meet-list { display: block; }
+    #mainDashboard[data-officer] #tab7 .meet-card { display: flex; align-items: center; min-height: 64px; margin: 0; padding: 12px 0; border: 0; border-bottom: 1px solid var(--ofc-line); border-radius: 0; box-shadow: none; background: none; }
+    #mainDashboard[data-officer] #tab7 .meet-card-ttl { font-size: 15px; font-weight: 600; }
+    #mainDashboard[data-officer] #tab7 .meet-card-meta { margin-top: 2px; font-size: 12px; color: var(--text-sub); }
+    #mainDashboard[data-officer] #tab7 .meet-badge { display: none; }
+    #mainDashboard[data-officer] #tab7 .meet-card::after { content: "›"; margin-left: auto; font-size: 18px; color: var(--text-muted); }
+}
+
+/* ── 34단계: 휴대폰 = 국내 금융앱식 카드 화면 (2026-12-15 사용자 "윗 보고 UI 고치라고") ──
+   기준: wwit.design 홈 — 삼쩜삼·뱅크샐러드·카카오페이·토스. 공통 규칙 넷만 옮긴다.
+   ① 연회색 바탕(#F2F4F6) 위에 흰 카드(모서리 20px) — 8px 회색 띠로 가르던 것을 카드 사이 틈으로
+   ② 제목은 굵고 크게(18px), 값은 굵게, 이름표는 작은 회색
+   ③ 보조 단추·알약은 테두리 없이 옅은 바탕 — 테두리 상자가 화면마다 제각각이던 근원
+   ④ 아이콘은 붙이지 않는다(글자와 뜻이 겹치는 아이콘 금지 — 사용자 규칙) */
+@media (max-width: 640px) {
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) { --pg: #F2F4F6; --soft: #F2F4F6; --soft-blue: #E8F1FF; --soft-red: #FFEDEE; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) :is(.main-content, .app-topbar) { background: var(--pg) !important; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .tab-pane.active { background: none; }
+
+    /* ① 카드 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday :is(.tdm-card, .today-panel),
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-card,
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .card.is-lined,
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint #maintRecordPane,
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 .appr-left,
+    #mainDashboard[data-officer] #tab7 .meet-left,
+    #mainDashboard[data-officer] #tabWeek .ow-card { box-sizing: border-box; margin: 0 0 12px !important; padding: 20px !important; border: 0 !important; border-radius: 20px !important; background: #fff !important; box-shadow: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-grid { display: block; margin: 0; padding: 0; border: 0; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdm-card.tdm-start { margin-top: 4px !important; }
+    #mainDashboard[data-officer] #tabWeek .ow-card[style*="order:1"] { padding-top: 20px !important; }
+    #mainDashboard[data-officer] #tabWeek .ow-card:has(> p.ow-none) { padding: 18px 20px !important; }
+    #mainDashboard[data-officer] #tabWeek .ow-tap { grid-template-columns: 44px minmax(0, 1fr) auto 10px; column-gap: 6px; }
+    #mainDashboard[data-officer] #tabWeek .ow-item-t { white-space: normal; overflow: visible; text-overflow: clip; }
+    #mainDashboard[data-officer] #tab7 .meet-card:last-child, :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 .appr-row:last-child { border-bottom: 0; }
+
+    /* 점검 — 제목·목록·등록·설비가 한 카드 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety :is(.v2-dochd, #safetyListArea, #safetyEditForm, #inspectionProfile) { margin: 0 !important; padding-left: 20px !important; padding-right: 20px !important; border: 0 !important; background: #fff !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .v2-dochd { padding-top: 20px !important; border-radius: 20px 20px 0 0 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety #inspectionProfile { padding-bottom: 8px !important; border-radius: 0 0 20px 20px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety #safetyEditForm { padding-top: 4px !important; padding-bottom: 4px !important; }
+
+    /* 보수 이력 숫자 칸 = 흰 카드 둘 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stats { gap: 12px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stat-card { border: 0; border-radius: 20px; background: #fff; }
+
+    /* 메뉴 — 바탕 회색, 프로필 카드 하나 · 설정 줄 카드 하나 */
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar { background: var(--pg); }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-user { margin: 0; padding: 20px 20px 4px; border-radius: 20px 20px 0 0; background: #fff; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-site { margin: 0 0 12px; padding: 0 20px 20px 80px; border: 0; border-radius: 0 0 20px 20px; background: #fff; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar :is(.sb6-sub, .sb6-fs, .sb6-pw) { margin: 0 !important; padding: 0 20px !important; background: #fff; border-top: 0; border-bottom: 1px solid #F2F4F6; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-sub { border-radius: 20px 20px 0 0; }
+    #mainDashboard[data-officer] .sidebar .sb6-fs { border-radius: 20px 20px 0 0; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-pw:last-child { border-bottom: 0; border-radius: 0 0 20px 20px; }
+
+    /* ② 제목 */
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) :is(.ow-card-h h3, .v2-dochd h1, .record-card-title, .today-panel-hd h2, .today-panel-hd h3) { font-size: 18px !important; font-weight: 700 !important; }
+
+    /* ③ 보조 단추·알약 — 테두리 없이 옅은 바탕 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-r-done,
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-add-fold > summary,
+    .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-journal-footer :is(.record-btn-secondary, .record-attach-btn, label),
+    .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdm-start .tdm-pill > :last-child,
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-logout { border: 0 !important; background: var(--soft) !important; box-shadow: none !important; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-dday,
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-evm,
+    #mainDashboard[data-officer] #tabWeek .ow-dblk { border: 0 !important; background: var(--soft) !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-dday { padding: 4px 10px; border-radius: 8px; font-weight: 600; color: var(--text-main); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-dday.over { background: var(--soft-red) !important; color: var(--danger); }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabSafety .insp-evm { padding: 4px 10px; border-radius: 8px; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .appr-filter-chip:not(.active), :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) [data-action="setApprovalTypeFilter"]:not(.active) { border-color: transparent !important; background: #fff !important; }
 }

@@ -700,8 +700,12 @@ function fitApprovalDocPreview() {
     if (!avail) return;
     doc.style.width = APPR_PREVIEW_PAGE_W + 'px';
     doc.style.transformOrigin = 'top left';
-    const scale = Math.min(1, avail / APPR_PREVIEW_PAGE_W);
+    // 휴대폰은 폭에 맞추면 0.39배 = 본문 6px 이라 못 읽는다(12-15 실측, 공문 기안용지). 누르면 0.85배로 키우고 옆으로 밀어 본다.
+    //   글을 흘려 다시 짜지 않는 이유: 기안용지·지출품의서는 표 서식이라 폭을 줄이면 칸이 깨진다.
+    const big = scaler.dataset.zoom === '1' && matchMedia('(max-width: 640px)').matches;
+    const scale = big ? 0.85 : Math.min(1, avail / APPR_PREVIEW_PAGE_W);
     doc.style.transform = 'scale(' + scale + ')';
+    doc.style.marginRight = big ? -(APPR_PREVIEW_PAGE_W * (1 - scale)) + 'px' : '';   // transform 은 자리를 안 줄인다 — 오른쪽 빈 스크롤을 걷는다
     scaler.style.height = (doc.offsetHeight * scale) + 'px';
 }
 (function initApprovalDocScaler() {
@@ -712,6 +716,13 @@ function fitApprovalDocPreview() {
         doc.querySelectorAll('img').forEach(img => { if (!img.complete) img.addEventListener('load', fitApprovalDocPreview, { once: true }); });
     }).observe(doc, { childList: true });
     window.addEventListener('resize', fitApprovalDocPreview);
+    const scaler = document.getElementById('approvalDocScaler');
+    scaler?.addEventListener('click', (e) => {
+        if (!matchMedia('(max-width: 640px)').matches || e.target.closest('a, button, img')) return;
+        scaler.dataset.zoom = scaler.dataset.zoom === '1' ? '0' : '1';
+        fitApprovalDocPreview();
+    });
+    new MutationObserver(() => { scaler.dataset.zoom = '0'; fitApprovalDocPreview(); }).observe(doc, { childList: true });   // 다른 문서를 열면 다시 작게
 })();
 
 // setSanitizedHtml 는 검사(scripts/check-stored-html.mjs)가 부른다 —

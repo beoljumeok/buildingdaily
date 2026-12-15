@@ -188,8 +188,8 @@ function renderWeek(m) {
     const ln = k.legalNext;
     const legalValue = !ln ? '—' : ln.dday < 0 ? `D+${-ln.dday}` : ln.dday === 0 ? 'D-day' : `D-${ln.dday}`;
 
-    const askRows = m.ask.slice(0, ASK_SHOW).map((a) =>
-        item(kindTag(a.kind), a.title, '', html`<span class="ow-date">${mdKo(a.date)}</span>${a.days == null ? '' : tag(`${a.days}일`, a.days >= ASK_STALE_DAYS ? ' warn' : '')}`));
+    // 줄을 누르면 그 문서가 바로 열린다(12-14 사용자 "정보 배치") — 목록만 보이고 못 누르던 줄이었다
+    const askRows = m.ask.slice(0, ASK_SHOW).map((a) => html`<li class="ow-item ow-tap" role="button" tabindex="0" data-action="changeTab" data-tab="tab6" data-approval-tab="pending" data-open-id="${a.id}">${rowInner(kindTag(a.kind), a.title, '', html`<span class="ow-date">${mdKo(a.date)}</span>${a.days == null ? '' : tag(`${a.days}일`, a.days >= ASK_STALE_DAYS ? ' warn' : '')}`)}</li>`);
     // 민원·보수 — 상태 태그는 '완료'만. 처리중·신규는 붙이지 않는다(11-18 사용자) — 진행 중인 건 '진행 중' 칸이 따로 보여 준다
     const issueRows = m.issues.map(issueRow);
     const carryRows = m.carry.slice(0, CARRY_SHOW).map((c) =>

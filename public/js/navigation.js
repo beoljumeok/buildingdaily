@@ -103,6 +103,7 @@ function enterAppTab(tabId, el) {
         document.getElementById('approvalViewArea').style.display = 'none';
     }
     changeTab(tabId, navItem);
+    if (tabId === 'tab6' && el?.dataset.openId) appr.viewApproval(el.dataset.openId);   // 관리단 '이번 주' 결재 대기 줄 — 결재함을 거치지 않고 그 문서로(12-14)
     usage.tabEnter(tabId);   // 화면별 체류 시간 — 어느 기능이 실제로 쓰이는지
     refreshSiteTab(tabId);
 
