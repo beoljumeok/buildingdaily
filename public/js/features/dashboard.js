@@ -14,6 +14,153 @@ import { commitComplaintStatus } from '../api/records.js';
 // 종합 현황판 / 법정 점검 / 보수 이력
 // ============================================
 state.currentMaintFiles = [];
+let safetyV3Filter = 'all';
+let safetyItemsCache = [];
+
+function shortMd(dateStr) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(dateStr || '') ? dateStr.slice(5).replace('-', '.') : dateKo(dateStr);
+}
+
+function dotDate(dateStr) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(dateStr || '') ? dateStr.replace(/-/g, '.') : dateKo(dateStr);
+}
+
+function setSafetyFilter(filter) {
+    safetyV3Filter = ['all', 'over', 'upcoming', 'done'].includes(filter) ? filter : 'all';
+    renderSafetyList();
+}
+
+function toggleSafetyAddForm() {
+    const form = document.getElementById('safetyEditForm');
+    if (!form) return;
+    form.open = !form.open;
+    const addBtn = document.getElementById('safetyV3AddBtn');
+    if (addBtn) addBtn.setAttribute('aria-expanded', form.open ? 'true' : 'false');
+    if (form.open) {
+        form.scrollIntoView({ block: 'nearest' });
+        document.getElementById('safetyName')?.focus();
+    }
+}
+
+function renderSafetyList() {
+    const activeItems = safetyItemsCache.filter(it => !it.isCompleted);
+    const doneItems = safetyItemsCache.filter(it => it.isCompleted);
+    const overItems = activeItems.filter(it => Number.isFinite(it.diff) && it.diff < 0);
+    const upcomingItems = activeItems.filter(it => !Number.isFinite(it.diff) || it.diff >= 0);
+
+    const barEl = document.getElementById('safetyV3Bar');
+    if (barEl) {
+        const chips = [
+            ['all', `전체 ${activeItems.length}`],
+            ['over', `기한 지남 ${overItems.length}`],
+            ['upcoming', `다가오는 ${upcomingItems.length}`],
+            ['done', `완료 ${doneItems.length}`]
+        ];
+        barEl.innerHTML = html`${chips.map(([k, lbl]) =>
+            html`<button type="button" class="safety-v3-chip${safetyV3Filter === k ? ' on' : ''}" data-action="setSafetyFilter" data-filter="${k}" aria-pressed="${safetyV3Filter === k ? 'true' : 'false'}">${lbl}</button>`
+        )}`;
+    }
+
+    const titleEl = document.getElementById('safetyV3ListTitle');
+    if (titleEl) {
+        const titleMap = {
+            all: `점검 목록 ${activeItems.length}`,
+            over: `기한 지난 점검 ${overItems.length}`,
+            upcoming: `다가오는 점검 ${upcomingItems.length}`,
+            done: `완료된 점검 ${doneItems.length}`
+        };
+        titleEl.textContent = titleMap[safetyV3Filter] || titleMap.all;
+    }
+
+    const buildRow = (it) => {
+        const { id, d, diff, isCompleted, ddayText, ddayCls } = it;
+        const bucket = isCompleted ? 'done' : (Number.isFinite(diff) && diff < 0 ? 'over' : 'upcoming');
+        const evidenceCount = (d.evidence || []).length;
+        const evidenceBtn = html`<button type="button" class="insp-txt" data-action="workflowAction" data-op="evidence" data-id="${id}">증빙${evidenceCount ? ' ' + evidenceCount : ''}</button>`;
+        const completeBtn = isCompleted
+            ? html`<button type="button" class="insp-done-btn" data-action="reopenSafetyCheck" data-id="${id}">재개</button>`
+            : html`<button type="button" class="insp-done-btn" data-action="workflowAction" data-op="evidence" data-complete="1" data-id="${id}">완료</button>`;
+
+        let v3RowMeta = '';
+        if (isCompleted) {
+            const doneDate = d.checkedDate ? dotDate(d.checkedDate) : (d.date ? dotDate(d.date) : '');
+            v3RowMeta = html`<span class="insp-v3-done-meta">${doneDate ? `${doneDate} 완료` : '완료'}</span>`;
+        } else {
+            const md = shortMd(d.date);
+            let kickerText = md ? `예정 ${md}` : '예정일 미지정';
+            let kickerCls = 'later';
+            if (Number.isFinite(diff)) {
+                if (diff < 0) {
+                    kickerText = `기한 ${-diff}일 지남${md ? ` · 예정 ${md}` : ''}`;
+                    kickerCls = 'over';
+                } else if (diff === 0) {
+                    kickerText = `오늘까지${md ? ` · 예정 ${md}` : ''}`;
+                    kickerCls = 'over';
+                } else if (diff <= 7) {
+                    kickerText = `D-${diff}${md ? ` · 예정 ${md}` : ''}`;
+                    kickerCls = 'soon';
+                } else {
+                    kickerText = `D-${diff}${md ? ` · 예정 ${md}` : ''}`;
+                    kickerCls = 'later';
+                }
+            }
+            const subText = [
+                String(d.evidenceNote || '').trim().slice(0, 44),
+                String(d.basis || '').trim().slice(0, 32),
+                evidenceCount ? `증빙 ${evidenceCount}건` : ''
+            ].filter(Boolean).join(' · ');
+
+            let pillHtml = '';
+            if (Number.isFinite(diff) && diff <= 0) {
+                pillHtml = html`<span class="insp-v3-pill blue">결과 기록</span>`;
+            } else if (evidenceCount > 0) {
+                pillHtml = html`<span class="insp-v3-pill">증빙 ${evidenceCount}</span>`;
+            } else if (Number.isFinite(diff) && diff <= 7) {
+                pillHtml = html`<span class="insp-v3-pill">결과 기록</span>`;
+            } else {
+                pillHtml = html`<span class="insp-v3-go" aria-hidden="true">›</span>`;
+            }
+
+            v3RowMeta = html`<span class="insp-v3-kicker ${kickerCls}">${kickerText}</span>${subText ? html`<span class="insp-v3-sub">${subText}</span>` : ''}${pillHtml}`;
+        }
+
+        return html`<div class="insp-row${isCompleted ? ' done' : ''}" data-v3-bucket="${bucket}">
+            ${v3RowMeta}
+            <span class="insp-name">${d.name || ''}</span>
+            <span class="insp-date">${dateKo(d.date)}</span>
+            <span class="insp-dday ${ddayCls}">${ddayText}</span>
+            <span class="insp-ev v2d">${evidenceCount || '—'}</span>
+            <span class="insp-evm">${evidenceCount ? `증빙 ${evidenceCount}` : '증빙 없음'}</span>
+            <button type="button" class="insp-open" data-action="workflowAction" data-op="evidence" ${isCompleted ? '' : html.raw('data-complete="1"')} data-id="${id}" aria-label="${d.name || '점검'} ${isCompleted ? '증빙·처리 기록 보기' : '완료 처리'}">›</button>
+            <span class="insp-acts">
+                ${completeBtn}<details class="insp-more"><summary>관리</summary><div class="insp-more-actions">${evidenceBtn}
+                <button type="button" class="insp-txt" data-action="editSafetyCheck" data-id="${id}">수정</button>
+                <button type="button" class="insp-txt del" data-action="deleteSafetyCheck" data-id="${id}">삭제</button></div></details>
+            </span>
+        </div>`;
+    };
+
+    const rows = activeItems.map(buildRow);
+    const completedRows = doneItems.map(buildRow);
+
+    const listEl = document.getElementById('safetyListArea');
+    if (!listEl) return;
+    const existingDetails = listEl.querySelector('.insp-completed');
+    const isMobileV2 = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches && document.body.classList.contains('ui-v2');
+    const completedOpen = isMobileV2
+        ? (existingDetails ? (existingDetails.open || safetyV3Filter === 'done') : true)
+        : (existingDetails?.open === true);
+
+    const filterEmptyMap = {
+        over: overItems.length === 0 ? '기한 지난 점검이 없어요' : '',
+        upcoming: upcomingItems.length === 0 ? '다가오는 점검이 없어요' : '',
+        done: doneItems.length === 0 ? '완료된 점검이 없어요' : ''
+    };
+    const filterEmptyMsg = filterEmptyMap[safetyV3Filter] || '';
+
+    listEl.dataset.v3Filter = safetyV3Filter;
+    listEl.innerHTML = html`${rows.length ? rows : html`<p class="insp-empty">${completedRows.length ? '진행할 점검이 없습니다.' : '등록된 점검 일정이 없습니다.'}</p>`}${filterEmptyMsg ? html`<p class="insp-v3-empty">${filterEmptyMsg}</p>` : ''}${completedRows.length ? html`<details class="insp-completed" ${completedOpen ? html.raw('open') : ''}><summary>완료된 점검 ${completedRows.length}건</summary>${completedRows}</details>` : ''}`;
+}
 
 function setMaintDrawerOpen(open) {
     const overlay = document.getElementById('maintWizardOverlay');
@@ -117,14 +264,12 @@ function initDashboardListeners() {
 
     // 2. 법정 점검
     setSubscription('dashSafety', aptCol("legalCheckups").orderBy("date", "asc").onSnapshot(snap => {   // 상한 없음 — 최근 N건만 읽으면 그 뒤의 미결이 사라진다(QA 12-01 §9 · approvals.js 주석)
-        const rows = [];
+        const cacheItems = [];
         const dashRows = [];
-        const completedRows = [];
-        const completedOpen = document.querySelector('#safetyListArea .insp-completed')?.open === true;
         let closest = Infinity;
         let closestName = '';
         const today = new Date();
-        today.setHours(0,0,0,0);
+        today.setHours(0, 0, 0, 0);
         let dashCount = 0;
         let openCount = 0;
 
@@ -132,7 +277,7 @@ function initDashboardListeners() {
             const d = doc.data();
             const checkDate = new Date(d.date);
             // 'YYYY-MM-DD' 는 UTC 자정으로 읽힌다 → KST 오늘 자정과 9시간 어긋나 ceil 이면 하루 더해졌다(10-05 '오늘'은 D-3 · 여기는 D-4). round 로 맞춘다
-            const diff = Number.isFinite(checkDate.getTime()) ? Math.round((checkDate - today) / (1000*60*60*24)) : NaN;
+            const diff = Number.isFinite(checkDate.getTime()) ? Math.round((checkDate - today) / (1000 * 60 * 60 * 24)) : NaN;
             const isCompleted = d.completed === true;
             if (!isCompleted && Number.isFinite(diff) && diff < closest) {
                 closest = diff;
@@ -144,33 +289,13 @@ function initDashboardListeners() {
             //   (색을 세 단계로 쓰면 소장이 색의 의미를 외워야 한다 — 그건 이 앱의 금지사항)
             let ddayText = Number.isFinite(diff) ? `D-${diff}` : '-';
             let ddayCls = '';
-            if (isCompleted)      ddayText = '완료';
+            if (isCompleted) ddayText = '완료';
             else if (!Number.isFinite(diff)) ddayText = '-';
-            else if (diff < 0)  { ddayText = '기한 지남'; ddayCls = 'over'; }
-            else if (diff <= 3)   ddayCls = 'over';
-            else if (diff <= 7)   ddayCls = 'soon';
+            else if (diff < 0) { ddayText = '기한 지남'; ddayCls = 'over'; }
+            else if (diff <= 3) ddayCls = 'over';
+            else if (diff <= 7) ddayCls = 'soon';
 
-            // 완료만 버튼, 수정·삭제는 글자 — 이 화면에서 실제로 누르는 건 '완료' 하나다
-            const evidenceBtn = html`<button type="button" class="insp-txt" data-action="workflowAction" data-op="evidence" data-id="${doc.id}">증빙${(d.evidence || []).length ? ' ' + d.evidence.length : ''}</button>`;
-            const completeBtn = isCompleted
-                ? html`<button type="button" class="insp-done-btn" data-action="reopenSafetyCheck" data-id="${doc.id}">재개</button>`
-                : html`<button type="button" class="insp-done-btn" data-action="workflowAction" data-op="evidence" data-complete="1" data-id="${doc.id}">완료</button>`;
-
-            // 같은 속성을 가진 일정의 목록이라 카드가 아니라 행이다(2026-08-22).
-            // 정보는 네 조각(이름·날짜·남은 일수·조치)뿐인데 카드가 120px을 먹고 있었다.
-            (isCompleted ? completedRows : rows).push(html`<div class="insp-row${isCompleted ? ' done' : ''}">
-                <span class="insp-name">${d.name || ''}</span>
-                <span class="insp-date">${dateKo(d.date)}</span>
-                <span class="insp-dday ${ddayCls}">${ddayText}</span>
-                <span class="insp-ev v2d">${(d.evidence || []).length || '—'}</span>
-                <span class="insp-evm">${(d.evidence || []).length ? `증빙 ${d.evidence.length}` : '증빙 없음'}</span>
-                <button type="button" class="insp-open" data-action="workflowAction" data-op="evidence" ${isCompleted ? '' : html.raw('data-complete="1"')} data-id="${doc.id}" aria-label="${d.name || '점검'} ${isCompleted ? '증빙·처리 기록 보기' : '완료 처리'}">›</button>
-                <span class="insp-acts">
-                    ${completeBtn}<details class="insp-more"><summary>관리</summary><div class="insp-more-actions">${evidenceBtn}
-                    <button type="button" class="insp-txt" data-action="editSafetyCheck" data-id="${doc.id}">수정</button>
-                    <button type="button" class="insp-txt del" data-action="deleteSafetyCheck" data-id="${doc.id}">삭제</button></div></details>
-                </span>
-            </div>`);
+            cacheItems.push({ id: doc.id, d, diff, isCompleted, ddayText, ddayCls });
 
             // 대시보드 — 미완료 4건. 날짜 오름차순이라 기한 지난 것이 맨 앞에 온다
             //   (2026-10-14 QA U07 — 예전엔 diff >= 0 으로 빠져서 지연된 점검이 현황판에서 안 보였다)
@@ -188,6 +313,8 @@ function initDashboardListeners() {
                 dashCount++;
             }
         });
+
+        safetyItemsCache = cacheItems;
 
         const closestLabel = closest === Infinity ? '' : (closest < 0 ? `D+${-closest}` : `D-${closest}`);
         const ddayEl = document.getElementById('dashSafetyDday');
@@ -208,8 +335,7 @@ function initDashboardListeners() {
         const inspEmpty = document.getElementById('dashInspEmpty');
         if (inspEmpty) inspEmpty.style.display = dashRows.length ? 'none' : 'block';
 
-        const listEl = document.getElementById('safetyListArea');
-        if (listEl) listEl.innerHTML = html`${rows.length ? rows : html`<p class="insp-empty">${completedRows.length ? '진행할 점검이 없습니다.' : '등록된 점검 일정이 없습니다.'}</p>`}${completedRows.length ? html`<details class="insp-completed" ${completedOpen ? html.raw('open') : ''}><summary>완료된 점검 ${completedRows.length}건</summary>${completedRows}</details>` : ''}`;
+        renderSafetyList();
     }, err => {
         console.error('법정점검 오류:', err);
         const list = document.getElementById('safetyListArea');
@@ -291,7 +417,7 @@ function initDashboardListeners() {
         // 시간 prefix(HH:MM) 있으면 정렬에 사용
         const parsed = todays.map(t => {
             const m = t.match(/^(\d{1,2}):(\d{2})\s*(.*)$/);
-            if (m) return { time: `${m[1].padStart(2,'0')}:${m[2]}`, text: m[3] || t, sortKey: parseInt(m[1])*60 + parseInt(m[2]) };
+            if (m) return { time: `${m[1].padStart(2, '0')}:${m[2]}`, text: m[3] || t, sortKey: parseInt(m[1]) * 60 + parseInt(m[2]) };
             return { time: '', text: t, sortKey: 9999 };
         }).sort((a, b) => a.sortKey - b.sortKey);
 
@@ -341,7 +467,7 @@ async function addSafetyCheck() {
             uiAlert('점검 일정이 등록되었습니다.');
         }
         cancelSafetyEdit();
-        refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
+        refreshSiteSummary().catch(() => { }); // 본사 관제뷰 캐시 갱신
     } catch (e) { uiAlert('저장 오류: ' + escHtml(e.message)); } finally { hideLoading(); }
 }
 
@@ -379,7 +505,7 @@ async function completeSafetyCheck(id) {
             completedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
         uiAlert('완료 처리되었습니다.');
-        refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
+        refreshSiteSummary().catch(() => { }); // 본사 관제뷰 캐시 갱신
     } catch (e) { uiAlert('오류: ' + escHtml(e.message)); }
 }
 
@@ -390,7 +516,7 @@ async function reopenSafetyCheck(id) {
             completedAt: null
         });
         uiAlert('재개되었습니다.');
-        refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
+        refreshSiteSummary().catch(() => { }); // 본사 관제뷰 캐시 갱신
     } catch (e) { uiAlert('오류: ' + escHtml(e.message)); }
 }
 
@@ -399,7 +525,7 @@ function deleteSafetyCheck(id) {
         showLoading('삭제 중...');
         try {
             await aptCol('legalCheckups').doc(id).delete();
-            refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
+            refreshSiteSummary().catch(() => { }); // 본사 관제뷰 캐시 갱신
         }
         catch (e) { uiAlert('오류: ' + escHtml(e.message)); } finally { hideLoading(); }
     });
@@ -1021,7 +1147,7 @@ async function addMaintHistory() {
 }
 
 function clearMaintForm() {
-    ['maintName','maintCompany','maintDate','maintAmt','maintMemo','maintPhotoMemo','editingMaintId'].forEach(id => {
+    ['maintName', 'maintCompany', 'maintDate', 'maintAmt', 'maintMemo', 'maintPhotoMemo', 'editingMaintId'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
     });
@@ -1097,4 +1223,4 @@ function deleteMaintHistory(id) {
     });
 }
 
-export { initDashboardListeners, resolveComplaintFromDash, addSafetyCheck, editSafetyCheck, cancelSafetyEdit, deleteSafetyCheck, completeSafetyCheck, reopenSafetyCheck, handleMaintFiles, renderMaintFileList, removeMaintFile, handleMaintPhotoFiles, removeMaintPhoto, openMaintPhotoPicker, toggleMaintPickPhoto, confirmMaintPhotoPick, closeMaintPhotoPicker, toggleMaintReasonTag, renderMaintVendorHistory, openMaintWizard, nextMaintStep, prevMaintStep, toggleMaintCardDetail, applyMaintVendor, addMaintHistory, clearMaintForm, cancelMaintEdit, editMaintHistory, deleteMaintHistory, setMaintListTab };
+export { initDashboardListeners, resolveComplaintFromDash, setSafetyFilter, toggleSafetyAddForm, addSafetyCheck, editSafetyCheck, cancelSafetyEdit, deleteSafetyCheck, completeSafetyCheck, reopenSafetyCheck, handleMaintFiles, renderMaintFileList, removeMaintFile, handleMaintPhotoFiles, removeMaintPhoto, openMaintPhotoPicker, toggleMaintPickPhoto, confirmMaintPhotoPick, closeMaintPhotoPicker, toggleMaintReasonTag, renderMaintVendorHistory, openMaintWizard, nextMaintStep, prevMaintStep, toggleMaintCardDetail, applyMaintVendor, addMaintHistory, clearMaintForm, cancelMaintEdit, editMaintHistory, deleteMaintHistory, setMaintListTab };

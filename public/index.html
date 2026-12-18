@@ -62,7 +62,7 @@
 
     <!-- 설정 및 스타일 -->
     <script src="config.js"></script>
-    <link rel="stylesheet" href="styles.css?v=46">
+    <link rel="stylesheet" href="styles.css?v=51">
     <link rel="stylesheet" href="hq.css?v=1">
     <link rel="stylesheet" href="workflow.css">
     <link rel="stylesheet" href="hq-web.css">   <!-- 본사 웹 테마 — workflow.css 다음이어야 한다(12-06) -->
@@ -373,13 +373,15 @@
                     </button>
                 </div>
                 <div class="tdm-c-hero" data-cslide="0">
+                    <div class="tdm-home-heading">
+                        <div class="tdm-date"><span id="tdmSite"></span><span aria-hidden="true"> · </span><span data-tdm-date></span></div>
+                        <h1 class="tdm-title">오늘 적기</h1>
+                    </div>
                     <div class="tdm-c-slide" data-slide="0">
-                        <div class="tdm-home-heading">
-                            <div class="tdm-date"><span id="tdmSite"></span><span aria-hidden="true"> · </span><span data-tdm-date></span></div>
-                            <h1 class="tdm-title">오늘 적기</h1>
-                        </div>
                         <div class="tdm-card tdm-start">
                             <div class="tdm-card-hd" id="tdmStartTitle">오늘 한 일 적기</div>
+                            <div class="tdm-c-headline" id="tdmCHeadline">말로 편하게 남겨보세요</div>
+                            <p class="tdm-c-preview" id="tdmCPreview" hidden></p>
                             <p class="tdm-resume" id="tdmResume" hidden></p>
                             <div class="tdm-pill">
                                 <button type="button" class="tdm-pill-mic" id="tdmPillMic" data-action="openTodayVoice" hidden>
@@ -397,12 +399,13 @@
                         <div class="tdm-c2-sub" id="tdmC2Sub"></div>
                         <div class="tdm-c2-acts">
                             <button type="button" class="tdm-c2-btn sub" data-action="changeTab" data-tab="tabSafety">법정점검</button>
-                            <button type="button" class="tdm-c2-btn" data-action="changeTab" data-tab="tab6">문서·결재</button>
+                            <button type="button" class="tdm-c2-btn" id="tdmC2SecondaryBtn" data-action="workflowAction" data-op="messages">본사 지시</button>
                         </div>
                     </div>
                     <div class="tdm-c-dots" role="tablist" aria-label="홈 요약 전환">
                         <button type="button" class="tdm-c-dot on" data-action="setTodayHeroSlide" data-slide="0" aria-label="오늘 한 일 적기" aria-selected="true"></button>
                         <button type="button" class="tdm-c-dot" data-action="setTodayHeroSlide" data-slide="1" aria-label="본사 지시와 결재" aria-selected="false"></button>
+                        <span class="tdm-c-urgent" id="tdmCUrgent" hidden aria-label="긴급 및 기한 지난 항목"></span>
                     </div>
                 </div>
                 <div class="today-grid">
@@ -474,6 +477,7 @@
                           </div>
                         </div>
                     </section>
+                    <section class="tdm-v3-sec" id="tdmV3P1"></section>
                     <section class="today-panel today-not">
                         <div class="tdm-notice-heading"><h2>먼저 확인할 일</h2><span id="tdmFeedCount"></span></div>
                         <div class="today-panel-hd">오늘 챙길 일 <span class="today-count" id="todayFeedCount"></span><button type="button" class="tdy-hd-link" data-action="changeTab" data-tab="tabDash">이달 전체 현황 ›</button></div>
@@ -482,9 +486,10 @@
                     </section>
                     <!-- 휴대폰 홈 — 오늘 적은 기록. 줄을 누르면 고치기·구분 바꾸기·완료·지우기(today.js openSavedSheet) -->
                     <section class="tdm-card tdm-saved">
-                        <div class="tdm-card-hd">오늘 적은 기록 <span class="tdm-n" id="tdmSavedCount"></span></div>
+                        <div class="tdm-card-hd"><span class="tdm-saved-ttl">오늘 적은 기록</span> <span class="tdm-n" id="tdmSavedCount"></span><button type="button" class="tdm-v3-more" data-action="changeTab" data-tab="tab2">업무기록 ›</button></div>
                         <div id="tdmSavedList"></div>
                     </section>
+                    <section class="tdm-v3-sec" id="tdmV3P2" hidden></section>
                 </div>
                 <!-- 휴대폰 '분류 확인'(5c) · '저장 완료' · 아래에서 올라오는 창 — 내용은 today.js renderMobile 이 그린다 -->
                 <div class="tdm-review">
@@ -714,11 +719,13 @@
                 <div class="hub-tabs">
                     <div class="hub-tab on">법정 점검</div>
                     <div class="hub-tab" data-action="changeTab" data-tab="tab1">캘린더</div>
+                    <button type="button" class="safety-v3-add" id="safetyV3AddBtn" data-action="toggleSafetyAddForm">+ 등록</button>
                 </div>
+                <div id="safetyV3Bar" class="safety-v3-bar" role="group" aria-label="점검 상태 필터"></div>
                 <!-- 습관 달력 — 모바일 전용(CSS 가 641px 이상에서 감춘다).
                      데스크톱엔 바로 위 '캘린더' 허브탭에 일정 캘린더가 따로 있어 둘이 겹친다.
                      내용은 features/habit.js 가 채운다. -->
-                <div class="v2d v2-dochd"><h1>다가오는 점검</h1><span class="v2-sub" id="safetyV2Sub"></span></div><!-- 데스크톱 그룹웨어식(ui-v2) 제목줄 -->
+                <div class="v2d v2-dochd" id="safetyDochd"><h1>다가오는 점검</h1><span class="v2-sub" id="safetyV2Sub"></span><span class="safety-v3-list-title" id="safetyV3ListTitle">점검 목록</span><span class="safety-v3-sort">예정일 순</span></div><!-- 데스크톱 그룹웨어식(ui-v2) 제목줄 -->
                 <div id="habitCal" class="hc"></div>
                 <div id="inspectionProfile"></div>
 
@@ -1491,7 +1498,7 @@
                     </div>
                     <!-- 2-30: 금액은 글자로도 남긴다 — 첨부만 있으면 본사가 목록에서 금액을 못 본다(선택 입력) -->
                     <div class="df-grid2">
-                        <div><div class="df-label">금액 <span class="df-hint">· 선택 사항 · 합계</span></div><input type="text" id="expAmount" inputmode="numeric" autocomplete="off" placeholder="예: 1,980,000"><div class="v3-inc-bar" role="group" aria-label="금액 빠르게 더하기"><button type="button" data-action="addExpAmount" data-add="10000">+1만</button><button type="button" data-action="addExpAmount" data-add="50000">+5만</button><button type="button" data-action="addExpAmount" data-add="100000">+10만</button><button type="button" data-action="addExpAmount" data-add="1000000">+100만</button></div></div>
+                        <div><div class="df-label">금액 <span class="df-hint">· 선택 사항 · 합계</span></div><input type="text" id="expAmount" inputmode="numeric" autocomplete="off" placeholder="예: 1,980,000"></div>
                     </div>
                     <!-- 12-06 소장 직인 — 등록하면 결재 올릴 때 찍힌다(photos.js renderSealSlots · 파일 입력은 하나 #sealInput 을 공문·지출이 같이 쓴다) -->
                     <div><div class="df-label">소장 직인</div><div class="seal-slot"><span class="df-hint">직인 불러오는 중…</span></div></div>
@@ -1920,6 +1927,7 @@
                             </div>
                             <!-- 2-30: '승인 후 수정됨 · 이전 판 보기' 안내 줄 — 문서 영역 밖에 둬야 인쇄에 안 찍힌다 -->
                             <div id="approvalRevNote"></div>
+                            <div id="apprV3Summary" class="appr-v3-summary" hidden></div>
 
                             <div class="mgr-only mgr-document-summary" id="mgrApprovalSummary">
                                 <h2></h2>
@@ -2244,7 +2252,7 @@
     </button>
 
     <!-- 앱 스크립트 -->
-    <script type="module" src="./js/main.js?v=17"></script>
+    <script type="module" src="./js/main.js?v=22"></script>
     
     <!-- PWA 서비스워커 등록 -->
     <script>

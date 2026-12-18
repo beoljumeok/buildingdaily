@@ -141,18 +141,50 @@ function loadApprovals() {
                 const rejected = done && statusText === '반려';
                 // 찾기 칸이 보는 글 — 화면에서만 계산한다(저장하지 않는다)
                 const q = [data.title, data.rawData?.docNo, kindLabel, data.date, dateKo(data.date)].filter(Boolean).join(' ').toLowerCase();
+                const isOfficer = state.currentUserRole === 'vp' || state.currentUserRole === 'president';
+                const kindFull = isExpense ? '지출품의' : isNotice ? '공고' : isOfficer ? '공문' : '공문 기안';
+                const v3State = rejected ? 'rejected' : done ? 'done' : myTurn ? 'mine' : 'pending';
+                const v3Md = /^\d{4}-\d{2}-\d{2}$/.test(data.date || '') ? data.date.slice(5).replace('-', '.') : dateKo(data.date);
+                const v3Days = data.date ? Math.max(0, Math.floor((Date.now() - new Date(data.date + 'T00:00:00').getTime()) / 864e5)) : NaN;
+                const v3DayLbl = Number.isFinite(v3Days) ? (v3Days === 0 ? '오늘' : `${v3Days}일`) : '';
+                const waitWho = myTurn ? (state.currentUserRole === 'vp' ? '부회장' : '회장') : (data.vpStatus !== '승인' ? '부회장' : '회장');
+                let v3KickerText = '';
+                let v3KickerCls = '';
+                if (rejected) {
+                    v3KickerText = `반려 · ${kindFull}`;
+                    v3KickerCls = 'late';
+                } else if (!done) {
+                    if (isOfficer && myTurn) {
+                        v3KickerText = `내 차례${v3DayLbl ? ' ' + v3DayLbl : ''} · ${kindFull}`;
+                        v3KickerCls = v3Days >= 30 ? 'mine late' : 'mine';
+                    } else {
+                        v3KickerText = `${kindFull} · ${waitWho} 대기${v3DayLbl ? ' ' + v3DayLbl : ''}`;
+                    }
+                }
+                const v3SubText = done
+                    ? `${rejected ? '반려 · 기안 ' : '최종 승인 '}${v3Md}${data.editedAfterApproval ? ' · 승인 후 수정됨' : ''}`
+                    : `${isOfficer ? '기안 관리소장 · ' : '기안 '}${v3Md}${data.editedAfterApproval ? ' · 승인 후 수정됨' : ''}`;
+                const v3Amt = Number(String(data.rawData?.expAmount ?? '').replace(/[^0-9.-]/g, ''));
+                const v3Right = (Number.isFinite(v3Amt) && v3Amt > 0)
+                    ? html`<span class="appr-v3-amt">${v3Amt.toLocaleString('ko-KR')}원</span>`
+                    : (!done
+                        ? html`<span class="appr-v3-pill${isOfficer && myTurn ? ' mine' : ''}">${isOfficer && myTurn ? '승인하기' : '열기'}</span>`
+                        : html`<span class="appr-v3-go" aria-hidden="true">›</span>`);
 
                 const card = html`
-                    <div class="appr-row" role="button" tabindex="0" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}" data-q="${q}">
+                    <div class="appr-row" role="button" tabindex="0" data-action="viewApproval" data-id="${data.id}" data-kind="${kind}" data-q="${q}" data-v3-state="${v3State}">
                         <span class="appr-c appr-c-kind">${isExpense ? '지출품의' : isNotice ? '공고' : '공문'}</span>
                         <div style="min-width:0;">
+                            ${v3KickerText ? html`<div class="appr-v3-kicker ${v3KickerCls}">${v3KickerText}</div>` : ''}
                             <div class="appr-ttl">${data.title}</div>
                             <div class="appr-meta">${kindLabel} · ${dateKo(data.date)}${data.editedAfterApproval ? ' · 승인 후 수정됨' : ''}</div>
+                            <div class="appr-v3-sub">${v3SubText}</div>
                         </div>
                         <span class="appr-c appr-c-amt">${Number(data.rawData?.expAmount) ? Number(data.rawData.expAmount).toLocaleString('ko-KR') + '원' : '—'}</span>
                         <span class="appr-c appr-c-date">${dateKo(data.date)}</span>
                         <span class="appr-side"><span class="appr-stat${myTurn ? ' mine' : ''}">${statusText}</span></span>
                         ${html.raw(ofcStatusHtml(data, myTurn, done, statusText))}
+                        <span class="appr-v3-right">${v3Right}</span>
                     </div>`;
 
                 if (rejected)             rejectedCards.push(card);
@@ -273,7 +305,7 @@ function ofcStatusHtml(data, myTurn, done, statusText) {
     const who = myTurn ? (state.currentUserRole === 'vp' ? '부회장' : '회장') : data.vpStatus !== '승인' ? '부회장' : '회장';
     const days = data.date ? Math.max(0, Math.floor((Date.now() - new Date(data.date + 'T00:00:00').getTime()) / 864e5)) : NaN;
     const cls = myTurn ? (days >= 30 ? 'late mine' : 'mine') : '';
-    return `<span class="appr-c appr-c-st ${cls}"><b>${who} 결재 대기</b>${isNaN(days) ? '' : `<small data-d="${days}일째"> · ${days}일</small>`}</span>`;
+    return `<span class="appr-c appr-c-st ${cls}"><b>${who} 결재 대기</b>${isNaN(days) ? '' : `<small data-d="${days === 0 ? '오늘' : `${days}일째`}"> · ${days === 0 ? '오늘' : `${days}일`}</small>`}</span>`;
 }
 
 // 표 머리 — 관리단 데스크톱에서만 보인다(styles.css '관리단 B안'). 소장 목록에선 숨는다.
@@ -431,6 +463,7 @@ function viewApproval(id, type = 'approval') {
             actionArea.innerHTML = actionHtml;
             document.getElementById('approvalViewArea').dataset.openId = id;   // closeApprovalIfHidden 이 본다
             document.getElementById('approvalViewArea').style.display = 'block';
+            renderApprovalV3Summary(doc);
             document.getElementById('approvalViewArea').scrollIntoView({ behavior: 'smooth' });
         }
     }
@@ -484,6 +517,11 @@ function showApprovalRevision(i) {
     const when = fmtAt(r.savedAt, true);
     setSanitizedHtml('approvalDocContent', r.html);
     keepWordsInDoc('approvalDocContent');
+    const viewArea = document.getElementById('approvalViewArea');
+    const sumEl = document.getElementById('apprV3Summary');
+    if (viewArea) viewArea.dataset.v3Mode = 'legacy';
+    if (sumEl) { sumEl.hidden = true; sumEl.innerHTML = ''; }
+    requestAnimationFrame(() => fitApprovalDocPreview());
     // 옛 판을 보는 동안엔 승인·수정·삭제 버튼을 감춘다 — 옛 판을 보며 지금 문서를 처리하는 일이 없게.
     //   '지금 판으로'(viewApproval)가 버튼을 다시 그린다.
     const act = document.getElementById('approvalActionArea');
@@ -724,6 +762,78 @@ function fitApprovalDocPreview() {
     });
     new MutationObserver(() => { scaler.dataset.zoom = '0'; fitApprovalDocPreview(); }).observe(doc, { childList: true });   // 다른 문서를 열면 다시 작게
 })();
+
+function hasStructuredRawData(doc) {
+    const r = doc?.rawData;
+    if (!r || typeof r !== 'object') return false;
+    return !!(r.expTitle || r.expNote || (Number(r.expAmount) > 0)
+        || r.docTitle || r.docPurpose || r.docNo
+        || (Array.isArray(r.docItems) && r.docItems.some(x => x && (x.label || x.value)))
+        || (Array.isArray(r.docBodyBlocks) && r.docBodyBlocks.length > 0)
+        || r.type === 'notice' || r.title || r.what
+        || (Array.isArray(r.asks) && r.asks.length > 0)
+        || (Array.isArray(r.bodyBlocks) && r.bodyBlocks.length > 0));
+}
+
+function renderApprovalV3Summary(doc) {
+    const viewArea = document.getElementById('approvalViewArea');
+    const sumEl = document.getElementById('apprV3Summary');
+    if (!viewArea || !sumEl) return;
+
+    if (!hasStructuredRawData(doc)) {
+        viewArea.dataset.v3Mode = 'legacy';
+        sumEl.hidden = true;
+        sumEl.innerHTML = '';
+        requestAnimationFrame(() => fitApprovalDocPreview());
+        return;
+    }
+
+    const raw = doc.rawData || {};
+    const isOfficer = state.currentUserRole === 'vp' || state.currentUserRole === 'president';
+    const { statusText, myTurn, done } = approvalStatus(doc, state.currentUserRole);
+    const rejected = done && statusText === '반려';
+    const isExpense = !!(raw.expTitle) || doc.type === 'expense';
+    const isNotice = doc.type === 'notice' || raw.type === 'notice';
+    const kindFull = isExpense ? '지출품의서' : isNotice ? '관리단 공고' : '공문 기안';
+
+    const kickerCls = rejected ? 'late' : (isOfficer && myTurn ? 'mine' : done ? 'done' : '');
+    const kickerText = done
+        ? `${statusText} · ${kindFull}`
+        : (isOfficer && myTurn ? `내 차례 · ${statusText}` : `${kindFull} · ${statusText}`);
+    const title = doc.title || raw.docTitle || raw.expTitle || raw.title || '문서';
+    const expAmt = Number(String(raw.expAmount ?? doc.amount ?? '').replace(/[^0-9.-]/g, ''));
+    const hasAmt = Number.isFinite(expAmt) && expAmt > 0;
+
+    const metaRows = [];
+    const docNo = raw.docNo || raw.no;
+    if (docNo) metaRows.push(['문서번호', docNo]);
+    if (raw.docDrafter) metaRows.push(['기안자', raw.docDrafter]);
+    else if (isNotice && raw.signer) metaRows.push(['명의', raw.signer]);
+    if (raw.docExecuteDate) metaRows.push(['시행일', dateKo(raw.docExecuteDate)]);
+    const draftDate = doc.date || raw.expDate || raw.docDraftDate || raw.postDate;
+    if (draftDate) metaRows.push(['기안일', dateKo(draftDate)]);
+    metaRows.push(['결재선', `부회장(${doc.vpStatus || '대기'}) → 회장(${doc.presStatus || '대기'})`]);
+    const attCnt = (Array.isArray(raw.docPhotos) ? raw.docPhotos.length : 0)
+        + (Array.isArray(raw.expPhotos) ? raw.expPhotos.length : 0)
+        + (Array.isArray(doc.files) ? doc.files.length : 0);
+    if (attCnt > 0) metaRows.push(['첨부', `${attCnt}건`]);
+
+    sumEl.innerHTML = html`
+        <div class="appr-v3-sum-top">
+            <div class="appr-v3-sum-kicker ${kickerCls}">${kickerText}</div>
+            <h2 class="appr-v3-sum-title">${title}</h2>
+            ${hasAmt ? html`<div class="appr-v3-sum-amt">${expAmt.toLocaleString('ko-KR')}원</div>` : ''}
+        </div>
+        <div class="appr-v3-sum-slab"></div>
+        <dl class="appr-v3-sum-dl">
+            ${metaRows.map(([k, v]) => html`<div class="appr-v3-sum-kv"><dt>${k}</dt><dd>${v}</dd></div>`)}
+        </dl>
+        <div class="appr-v3-sum-slab"></div>
+    `;
+    sumEl.hidden = false;
+    viewArea.dataset.v3Mode = 'summary';
+    requestAnimationFrame(() => fitApprovalDocPreview());
+}
 
 // setSanitizedHtml 는 검사(scripts/check-stored-html.mjs)가 부른다 —
 // 저장 HTML 정화는 눈으로 확인하기 어려운 자리라 자동 점검이 붙어 있다.

@@ -422,12 +422,4 @@ function restoreExpenseFromRawData(rawData) {
     previewExpDoc(true);
 }
 
-function addExpAmount(el) {
-    const delta = Number(el?.dataset?.add || 0);
-    if (!delta) return;
-    const cur = readExpAmount() || 0;
-    fillExpAmount(cur + delta);
-    previewExpDoc(true);
-}
-
-export { addExpAmount, addExpPhotos, renderExpPhotos, removeExpPhoto, previewExpDoc, submitExpDoc, updateApprovedExp, restoreExpenseFromRawData, resetExpForm, defaultExpDate };
+export { addExpPhotos, renderExpPhotos, removeExpPhoto, previewExpDoc, submitExpDoc, updateApprovedExp, restoreExpenseFromRawData, resetExpForm, defaultExpDate };

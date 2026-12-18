@@ -195,7 +195,6 @@ registerActions({
     previewExpDoc: () => exp.previewExpDoc(),
     pickSeal: () => document.getElementById('sealInput').click(),   // 12-06 소장 직인 — 공문·지출 칸이 같은 입력 하나를 연다
     submitExpDoc: (el) => exp.submitExpDoc(el.dataset.status),
-    addExpAmount: (el) => exp.addExpAmount(el),
     updateApprovedExp: () => exp.updateApprovedExp(),
     setMeetType: (el) => meet.setMeetType(el.dataset.type),
     setMeetPhotoPerPage: (el) => meet.setMeetPhotoPerPage(el.dataset.n),   // 미리보기는 LIVE_PREVIEW(tab5 click)가 다시 그린다
@@ -332,6 +331,8 @@ registerActions({
 
     // --- dashboard ---
     resolveComplaintFromDash: (el) => dash.resolveComplaintFromDash(el.dataset.id),
+    setSafetyFilter: (el) => dash.setSafetyFilter(el.dataset.filter),
+    toggleSafetyAddForm: () => dash.toggleSafetyAddForm(),
     editSafetyCheck: (el) => dash.editSafetyCheck(el.dataset.id),
     cancelSafetyEdit: () => dash.cancelSafetyEdit(),
     deleteSafetyCheck: (el) => dash.deleteSafetyCheck(el.dataset.id),
@@ -380,6 +381,9 @@ registerActions({
     todayDoneOk: () => today.todayDoneOk(),
     openDraftSheet: (el) => today.openDraftSheet(el),
     openSavedSheet: (el) => today.openSavedSheet(el),
+    openComplaintSheet: (el) => today.openComplaintSheet(el),
+    sheetComplaintStatus: (el) => today.sheetComplaintStatus(el),
+    sheetComplaintSave: () => today.sheetComplaintSave(),
     closeTodaySheet: () => today.closeTodaySheet(),
     sheetDraftKind: (el) => today.sheetDraftKind(el),
     sheetDraftSave: () => today.sheetDraftSave(),
