@@ -1,37 +1,76 @@
-# 단지ON
+# 건물데일리
 
-꼬마빌딩 · 집합건물 관리사무소 소장 업무 전용 웹앱.
+집합건물·꼬마빌딩 관리소장을 위한 업무 웹앱.
+말하듯 적으면 AI가 업무일지와 민원으로 나눠 담고, 그 기록이 법정 서식의 관리일지와 결재 문서로 이어집니다.
 
-## 기능
+<p>
+  <img src="docs/readme/desktop-today.png" width="72%" alt="오늘 적기 — 한 문장 입력이 민원과 일지로 나뉜 화면">
+  <img src="docs/readme/mobile-today.png" width="24%" alt="휴대폰 오늘 적기 화면">
+</p>
 
-- 업무일지 / 민원 접수·처리
-- 공문 기안 · 결재 (관리단 연동)
-- 회의록 · 지출품의서
-- 월간 달력 · 일정 관리
-- AI 초안 생성 (Gemini API)
+> 화면의 현장·내용은 모두 예시 데이터입니다.
 
-## 스택
+## 무엇을 하나
 
-- 순수 HTML / CSS / ES Modules (빌드 도구 없음)
-- Firebase — Auth, Firestore, Storage, Cloud Functions
-- Gemini API
+| 기능 | 설명 |
+|---|---|
+| **오늘 적기** | 한 덩어리로 적은 글을 AI가 일지·민원으로 나눔. AI가 실패해도 원문 그대로 저장 |
+| **카카오톡 기록** | 카톡 채널로 보낸 글은 받아 두었다가 앱에서 같은 경로로 분류, 사진은 그날 일지에 첨부 |
+| **관리일지** | 설비 4분야 점검·금일 업무·민원·지시사항을 법정 서식으로 자동 작성, 인쇄·PDF |
+| **타임라인** | 날짜 축으로 모은 기록, 처리 중 민원 경과일, 같은 호실 반복 민원 |
+| **법정 점검** | 승강기·소방·전기 등 점검 기한(D-day)과 증빙 |
+| **전자결재** | 공문·지출품의서·공고문 기안 → 관리단 결재, 반려·수정 이력 |
+| **본사 관제** | 위탁관리 본사가 여러 현장을 한 화면에서 보고 지시 |
+| **분쟁 도우미** | 집합건물 법령·판례·조정 사례 1,400여 건 기반 검색형 안내 (법률 자문 아님) |
 
-## 멀티테넌시
+<img src="docs/readme/desktop-stdlog.png" width="80%" alt="법정 서식 관리일지 — 시설 점검·금일 업무·민원이 자동으로 채워진 화면">
 
-1 Firebase 프로젝트 안에서 `apartments/{aptId}/` 경로로 건물 격리.  
-Custom Claims(`aptId`, `role`)로 접근 제어.
+## 왜 이렇게 만들었나
 
-## 배포
+**빌드 없는 ES Modules + Firebase.** 프레임워크를 일부러 쓰지 않았습니다.
 
-```bash
-# 프로덕션
-firebase deploy --only hosting,firestore,storage
+- **사용자**: 실사용자는 50~60대 관리소장입니다. 오래된 휴대폰에서도 빠르게 떠야 하고, 번들·하이드레이션 비용을 낼 이유가 없습니다.
+- **운영**: 1인이 개발과 운영을 합니다. 빌드 파이프라인이 없으니 배포 경로에서 깨질 곳이 하나 줄고, 커밋한 파일이 그대로 운영 파일입니다(배포 후 바이트 대조로 확인).
+- **판단 기준**: 빠름 > 편함 > 예쁨. 셋 중 어느 것에도 보탬이 안 되는 기능과 도구는 넣지 않습니다.
 
-# Functions (변경 시에만)
-firebase deploy --only functions
+## 구조
 
-# 미리보기 채널
-firebase hosting:channel:deploy preview --expires 2d
+```
+public/            앱 (HTML · CSS · ES Modules)
+  js/features/     화면별 모듈 — 오늘·일지·민원·결재·점검·본사 …
+  js/api/          Firestore·AI 호출 헬퍼
+functions/         Cloud Functions — AI 프록시 · 카카오 스킬 · 초대코드 · 본사 관제 · 관리용 함수
+scripts/           회귀 검사 · 운영 점검 스크립트
+firestore.rules    보안 규칙 (Custom Claims 기반 현장 격리)
 ```
 
-배포 URL: https://buildingdaily-app.web.app
+- **멀티테넌시**: 프로젝트 하나에서 `apartments/{aptId}/` 경로로 현장을 격리하고, Custom Claims(`aptId`, `role`)를 보안 규칙이 강제합니다.
+- **AI**: 클라이언트에 API 키가 없습니다. 모든 호출은 Cloud Function 프록시를 거치고, 모델 선택·입출력 상한·재시도는 서버가 정합니다. AI가 응답하지 않으면 기능이 멈추지 않고 원문 저장으로 강등됩니다.
+- **기록 보존**: 원문을 먼저 쓰고 AI 분류는 그 뒤에 합니다. 기록은 지우지 않고 표시만 합니다(증빙용).
+- **보안**: 사용자 입력이 들어가는 HTML은 자동 이스케이프 태그드 템플릿으로만 만듭니다.
+
+## 품질 관리
+
+`scripts/check-*.mjs` — 회귀 검사 160여 개. 대부분 실제 사고나 실측에서 나왔습니다.
+
+- 결함을 되돌렸을 때 검사가 실제로 빨개지는지 **머테이션**으로 확인합니다.
+- 상한·재시도·타임아웃은 문자열이 아니라 **동작을 재서** 검사합니다(멈춘 서버를 실제로 세움).
+- 화면을 바꾸면 운영 데이터 모양(옛 필드가 없는 기록 포함)으로 그려 본 뒤 배포합니다.
+
+```bash
+node scripts/check-today-mobile.mjs
+node scripts/check-approval-search.mjs
+```
+
+## 개발·배포
+
+```bash
+# 로컬 — 정적 서버 아무거나
+python -m http.server 5599 --directory public
+
+# 함수 → hosting 순서 (앱 AI 가 함수에 의존)
+firebase deploy --only functions:geminiText
+firebase deploy --only hosting
+```
+
+작업 규칙은 [운영 가이드](운영 가이드), 진행 상황은 [운영 가이드](운영 가이드).
