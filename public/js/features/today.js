@@ -119,6 +119,16 @@ const DEVICE_FACILITY = [
     ['소방설비', ['유도등', '화재감지기', '연기감지기', '열감지기', '수신반', '스프링클러', '소화기', '소화전']],
     ['전기설비', ['복도등', '등기구', '센서등', '차단기']],
 ];
+// 줄 분류(category) 바로잡기 — 모델이 설비로 분류했는데 글에 다른 한 설비의 낱말만 보이면 그 설비로 (2026-12-18).
+//   실사용: "새빛전기 정기점검 동행" 이 기계설비로 찍힘. 글에 '전기' 하나만 있으니 전기설비다.
+//   두 설비 낱말이 같이 보이거나("새빛전기 소방점검") 모델이 설비가 아닌 분류(점검·순찰 등)를 냈으면 손대지 않는다.
+// ponytail: FACILITY_ALIAS 낱말 포함 여부만 본다 — 업체명이 작업과 다른 설비를 가리키면("○○전기 펌프 수리" 는 두 설비라 안전)
+//   한 설비 낱말만 있는 오판은 못 거른다. 사례가 나오면 낱말표를 좁힐 것. 검사: node scripts/check-line-facility.mjs
+function lineFacility(cat, text) {
+    if (!STD_FACILITIES.includes(cat)) return cat;
+    const hits = FACILITY_ALIAS.filter(([, words]) => words.some(w => String(text || '').includes(w)));
+    return hits.length === 1 ? hits[0][0] : cat;
+}
 function deviceFacility(note) {
     const hits = DEVICE_FACILITY.filter(([, words]) => words.some(w => String(note || '').includes(w)));
     return hits.length === 1 ? hits[0][0] : null;
@@ -785,7 +795,7 @@ function toDraft(x, rawInput, inputId, base) {
         kind: x.kind === '민원' ? '민원' : '일지',
         summary: String(x.summary).trim().slice(0, 300),
         location: String(x.location || '').trim().slice(0, 40),
-        category: String(x.category || '').trim().slice(0, 12),
+        category: lineFacility(String(x.category || '').trim().slice(0, 12), `${x.summary} ${x.location || ''}`),
         ask: String(x.ask || '').trim().slice(0, 120), // 중의성 확인 질문 — 초안 카드 힌트로만 쓰고 저장 안 함
         date,
         // 화면에는 안 쓴다. records dual-write 가 recordRaw 로 보낼 원문이다.

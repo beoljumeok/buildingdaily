@@ -135,6 +135,21 @@ export function toSingleParagraph(text) {
 
 }
 
+// 공문 본문(기안 사유)의 줄을 문단으로 묶는다. 한글·워드에서 복사하면 원래 문서의 줄 끝마다
+// 엔터가 딸려 와서, 한 문장이 문단 여러 개로 쪼개지고 줄마다 들여쓰기가 걸렸다(2026-12-18 한빛26-39).
+// 앞 줄이 문장 끝(. ! ? : 다 요 )으로 끝나거나 다음 줄이 항목 기호로 시작하면 문단을 나누고, 아니면 잇는다.
+// ponytail: 문장 끝 판정은 끝 글자만 보는 휴리스틱 — "…합니다" 처럼 마침표 없이 끝난 문단은 끊기지만,
+//   "…하오니 아래" 처럼 진짜 줄 중간은 잇는다. 오판 사례가 나오면 여기 규칙만 넓힌다.
+export function joinSoftBreaks(text) {
+    const lines = String(text ?? "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const out = [];
+    for (const s of lines) {
+        const prev = out[out.length - 1];
+        const cont = prev && !/[.!?:：)\]」』다요]$/.test(prev) && !/^(\d+[.)]|[-•·※□○ㅇ#*]|[가-하][.)])/.test(s);
+        if (cont) out[out.length - 1] = prev + " " + s; else out.push(s);
+    }
+    return out;
+}
 export { initHyphen, handleKeydownHyphen, initCircleNum, handleKeydownCircleNum, formatIndent, numToKorean };
 
 // 위치를 요약 앞에 붙이되, 이미 들어 있으면 붙이지 않는다.

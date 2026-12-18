@@ -3,7 +3,7 @@ import { saveDocumentBlocks, checkedDocument, restoreDocumentBlocks, renderDocum
 import { db, auth, aptCol, getAptName } from '../api/firebase.js';
 import { escHtml, uiAlert, uiConfirm, showLoading, hideLoading, changeTab, uiToast } from '../utils/dom.js';
 import { getTodayStr, formatNumber, withTimeout } from '../utils/date.js';
-import { numToKorean } from '../utils/text.js';
+import { numToKorean, joinSoftBreaks } from '../utils/text.js';
 import { uploadPhotosToStorage, renderPhotos, readQuoteFromPhoto } from './photos.js';
 import { autoSaveToLocalStorage, clearLocalStorageDraft, rememberDraftForm } from './drafts.js';
 import { framePages } from './print.js';
@@ -385,9 +385,7 @@ export function buildOfficialDocHtml(rawData, siteName, blocksHtml = '') {
     // 그래서 문단 단위 <div>로 쪼개고 각 문단 첫 줄만 한 칸 들여쓴다(공문서 관행).
     // ★예전엔 `\n → <br>` + 바깥 div에 text-indent:15px 하나였다. text-indent는 첫 줄에만
     //   걸리므로 둘째 문단부터는 들여쓰기가 아예 없었고, 문단 사이 간격도 <br> 개수에 좌우됐다.
-    const purpose = (rawData.docPurpose || '')
-        .split('\n')
-        .filter(line => line.trim())
+    const purpose = joinSoftBreaks(rawData.docPurpose)
         .map(line => `<div style="text-indent:15px; margin-bottom:6px;">${escHtml(line)}</div>`)
         .join('');
 

@@ -15,7 +15,7 @@ const pad2 = (n) => String(n).padStart(2, '0');
 export function loadInspection(src = readFileSync(SRC_URL, 'utf8')) {
     const m = src.match(/const STD_FACILITIES[\s\S]*?\r?\nfunction normalizeInspection\([^)]*\) \{\r?\n[\s\S]*?\r?\n\}/);
     if (!m) throw new Error('today.js 에서 normalizeInspection 을 못 찾음 — 코드 구조가 바뀌었는지 확인');
-    return new Function(`${m[0]}\nreturn { normalizeInspection };`)();
+    return new Function(`${m[0]}\nreturn { normalizeInspection, lineFacility };`)();
 }
 
 // geminiText 를 넘기면 그걸 쓴다 — 네트워크 없이 폴백·원문 대조를 재는 검사용(check-extract-items).
@@ -63,9 +63,9 @@ export function loadTodayApp({ key, model, todayIso, referer = 'https://building
     };
     // eslint-disable-next-line no-new-func
     const gt = fake ? (...a) => { calls++; return fake(...a); } : geminiText;
-    const app = new Function('geminiText', 'getTodayStr', 'diffFromToday', 'shiftDateStr', 'EXTRACT_TIMEOUT_MS', 'SPLIT_TIMEOUT_MS',
+    const app = new Function('lineFacility', 'geminiText', 'getTodayStr', 'diffFromToday', 'shiftDateStr', 'EXTRACT_TIMEOUT_MS', 'SPLIT_TIMEOUT_MS',
         `${NAMES.map(sliceFn).join('\n')}\nreturn { ${NAMES.join(', ')} };`)(
-        gt, getTodayStr, diffFromToday, shiftDateStr, constOf('EXTRACT_TIMEOUT_MS'), constOf('SPLIT_TIMEOUT_MS'));
+        loadInspection(src).lineFacility, gt, getTodayStr, diffFromToday, shiftDateStr, constOf('EXTRACT_TIMEOUT_MS'), constOf('SPLIT_TIMEOUT_MS'));
 
     // 앱이 **실제로 저장할** 모양으로 돌려준다 — 모델의 dateOffset 이 아니라 toDraft 를 거친 날짜.
     //   판정기가 dateOffset 을 보는 검사들(extract-hard 등)이 그대로 쓸 수 있게 dateOffset 에
