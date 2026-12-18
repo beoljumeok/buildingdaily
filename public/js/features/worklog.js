@@ -714,7 +714,8 @@ function renderLogsFiltered() {
                 tags: c.tags || [], memo: c.memo,
                 subjectType: c.subjectType,
                 subjectMain: c.subjectMain,
-                subjectSub: c.subjectSub
+                subjectSub: c.subjectSub,
+                photos: Array.isArray(c.photos) ? c.photos : []
             });
         });
 
@@ -752,38 +753,217 @@ function renderLogsFiltered() {
     }
 }
 
-// 데스크톱 그룹웨어식(ui-v2) 모아보기 — 일지·민원을 한 표로(시안 '기록모아보기'). 위 카드와 같은 데이터(filtered·cards)를 쓴다.
-//   평소엔 #moaV2 가 .v2d 로 숨어 있어 그려도 안 보인다.
+// ui-v2 타임라인(모바일 안 1 + PC-1) — 날짜 축 타임라인 + PC 우측 요약 패널.
+//   기존 #logWorkContainer / #logComplaintContainer 와 같은 데이터(filtered·cards)를 쓴다.
+//   비-v2 파일럿 현장은 CSS(.v2d)로 #moaV2 가 숨겨져 기존 화면이 0픽셀 그대로 유지된다.
 let moaV2Data = { logs: [], comps: [] };
 let moaV2Kind = 'all';
+let moaRepeatChips = [];
+const REPEAT_SVG = '<svg class="v2-tl-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>';
+
+function syncTimelineHeading() {
+    if (!document.body.classList.contains('ui-v2')) return;
+    const site = (getAptName() || document.getElementById('sbLogoSub')?.textContent || '').trim();
+    const title = site ? `${site} 타임라인` : '타임라인';
+    const h1 = document.getElementById('moaV2Title');
+    if (h1 && h1.textContent !== title) h1.textContent = title;
+    if (document.getElementById('tab3')?.classList.contains('active')) {
+        const lbl = document.getElementById('topbarLabel');
+        if (lbl && lbl.textContent !== title) lbl.textContent = title;
+    }
+    document.querySelectorAll('#tab2 .hub-tab[data-tab="tab3"], #tabMaint .hub-tab[data-tab="tab3"], #tab3 > .hub-tabs .hub-tab.on')
+        .forEach(t => { if (t.textContent !== '타임라인') t.textContent = '타임라인'; });
+}
+
+function parseTlDay(dateStr, todayStr) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+    if (!m) return { num: '—', wk: '날짜 없음', shortDate: '', isToday: false };
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const wks = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+    const isToday = dateStr === todayStr;
+    return {
+        num: String(Number(m[3])),
+        wk: wks[d.getDay()] || '',
+        shortDate: `${Number(m[2])}/${Number(m[3])}`,
+        isToday,
+    };
+}
+
+function elapsedDaysLabel(dateStr, todayStr) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return '';
+    const diff = Math.floor((new Date(todayStr + 'T00:00:00') - new Date(dateStr + 'T00:00:00')) / 86400000);
+    if (!Number.isFinite(diff) || diff <= 0) return '오늘';
+    return `${diff}일째`;
+}
+
+function findRepeatMatch(subj, text) {
+    if (!moaRepeatChips.length) return null;
+    const hay = `${subj || ''} ${text || ''}`.toLowerCase();
+    return moaRepeatChips.find(c => c && c.key && hay.includes(String(c.key).toLowerCase())) || null;
+}
+
 function setMoaV2Kind(el) { moaV2Kind = el.dataset.kind || 'all'; renderMoaV2(); }
+
 function renderMoaV2() {
+    syncTimelineHeading();
     const box = document.getElementById('moaV2');
     const seg = document.getElementById('moaV2Seg');
     if (!box) return;
+    if (!box.dataset.jumpBound) {
+        box.dataset.jumpBound = '1';
+        box.addEventListener('click', (e) => {
+            const btn = e.target.closest('.v2-tl-jump[data-jump-date]');
+            if (!btn) return;
+            const dateStr = btn.dataset.jumpDate;
+            if (!dateStr) return;
+            if (moaV2Kind === 'log') { moaV2Kind = 'all'; renderMoaV2(); }
+            const target = box.querySelector(`.v2-tl-day[data-logdate="${CSS.escape(dateStr)}"]`);
+            if (target) {
+                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                target.classList.add('log-item-flash');
+                setTimeout(() => target.classList.remove('log-item-flash'), 1600);
+            }
+        });
+    }
+
     const { logs, comps } = moaV2Data;
-    if (seg) seg.innerHTML = html`${[['all', '전체'], ['log', `업무일지 ${logs.length}`], ['comp', `민원 ${comps.length}`]].map(([k, label]) =>
-        html`<button type="button" data-action="setMoaV2Kind" data-kind="${k}" class="${moaV2Kind === k ? 'on' : ''}" aria-pressed="${moaV2Kind === k}">${label}</button>`)}`;
-    const rows = [
-        ...(moaV2Kind === 'comp' ? [] : logs.map(d => {
-            const lines = (d.content || '').split('\n').map(s => s.trim().replace(/^[-—–•·]\s*/, '')).filter(Boolean);
-            return { date: d.date, kind: '업무일지', text: lines[0] + (lines.length > 1 ? ` 외 ${lines.length - 1}건` : ''), st: '',
-                acts: html`<button type="button" data-action="editLogFromList" data-date="${d.date}">수정</button> · <button type="button" data-action="deleteLogEntry" data-id="${d.id}">삭제</button>` };
-        })),
-        ...(moaV2Kind === 'log' ? [] : comps.map(c => ({
-            date: c.date, kind: '민원', subj: `${c.subjectMain || ''} ${c.subjectSub || ''}`.trim(), text: c.subItems[0]?.text || '',
-            st: c.status === '완료' ? '완료' : '진행중',
-            acts: c._legacy ? html`<button type="button" data-action="migrateOneWorkLog" data-id="${c._realId}">이관</button>`
-                : html`<button type="button" data-action="editComplaint" data-id="${c._id}">수정</button> · <button type="button" data-action="deleteComplaint" data-id="${c._id}">삭제</button>`,
-        }))),
-    ].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    box.innerHTML = html`<div class="v2-moa-row v2-moa-th"><div>날짜</div><div>구분</div><div>내용</div><div>상태</div><div></div></div>
-        ${rows.length ? rows.map(r => html`<div class="v2-moa-row">
-            <div>${r.date ? dateKo(r.date, { weekday: true }) : '—'}</div><div>${r.kind}</div>
-            <div class="v2-moa-t">${r.subj ? html`<b>${r.subj}</b> ` : ''}${r.text}</div>
-            <div class="v2-moa-st ${r.st === '완료' ? 'done' : r.st ? 'now' : ''}">${r.st}</div>
-            <div class="v2-moa-a">${r.acts}</div>
-        </div>`) : html`<div class="v2-moa-empty">조건에 맞는 기록이 없습니다.</div>`}`;
+    const totalCount = logs.length + comps.length;
+    if (seg) {
+        const segItems = [['all', `전체 ${totalCount}`], ['log', `업무 ${logs.length}`], ['comp', `민원 ${comps.length}`]];
+        seg.innerHTML = html`${segItems.map(([k, label]) =>
+            html`<button type="button" data-action="setMoaV2Kind" data-kind="${k}" class="${moaV2Kind === k ? 'on' : ''}" aria-pressed="${moaV2Kind === k}">${label}</button>`)}`;
+    }
+
+    const todayStr = getTodayStr();
+    const byDate = new Map();
+    const ensureDay = (dateKey) => {
+        const k = dateKey || '';
+        if (!byDate.has(k)) byDate.set(k, { date: k, logs: [], comps: [] });
+        return byDate.get(k);
+    };
+    if (moaV2Kind !== 'comp') logs.forEach(d => ensureDay(d.date).logs.push(d));
+    if (moaV2Kind !== 'log') comps.forEach(c => ensureDay(c.date).comps.push(c));
+    const days = [...byDate.values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+    const dayBlocks = days.map(g => {
+        const dp = parseTlDay(g.date, todayStr);
+        const compNodes = g.comps.map(c => {
+            const isPending = c.status !== '완료';
+            const subj = `${c.subjectMain || ''} ${c.subjectSub || ''}`.trim();
+            const firstText = c.subItems[0]?.text || '';
+            const rep = findRepeatMatch(subj, firstText);
+            const subLines = c.subItems.map(s => html`<div class="v2-tl-cline${isPending && c._multiSub && s.done ? ' is-done' : ''}">${s.text}</div>`);
+            const cPhotos = (c.photos || []).map(p => html`<img src="${p}" alt="현장 사진" data-action="openImageViewer">`);
+            const acts = c._legacy
+                ? html`<button type="button" data-action="migrateOneWorkLog" data-id="${c._realId}">이관</button>`
+                : html`<button type="button" data-action="editComplaint" data-id="${c._id}">수정</button><span class="v2-tl-dotsep">·</span><button type="button" data-action="deleteComplaint" data-id="${c._id}">삭제</button>`;
+            return html`<div class="v2-tl-cbox${isPending ? ' is-hot' : ''}">
+                <div class="v2-tl-ctop">
+                    <div class="v2-tl-ctop-l">
+                        <span class="v2-tl-clab">민원${subj ? ` · ${subj}` : ''}</span>
+                        ${rep ? html`<button type="button" class="v2-tl-rtag" data-action="searchTimeline" data-q="${rep.key}">${html.raw(REPEAT_SVG)}${rep.hits}회</button>` : ''}
+                    </div>
+                    <div class="v2-tl-ctop-r">
+                        <span class="v2-tl-acts">${acts}</span>
+                        <span class="v2-tl-st ${isPending ? 'is-now' : 'is-done'}">${isPending ? '진행중' : '완료'}</span>
+                    </div>
+                </div>
+                <div class="v2-tl-cbody">${subLines}</div>
+                ${c.memo ? html`<div class="v2-tl-cmemo">${c.memo}</div>` : ''}
+                ${cPhotos.length ? html`<div class="v2-tl-thumbs">${cPhotos}</div>` : ''}
+                <div class="v2-tl-macts">${acts}</div>
+            </div>`;
+        });
+
+        const logNodes = g.logs.map(d => {
+            const lineMeta = Array.isArray(d.meta) ? d.meta : [];
+            const catOf = (key) => {
+                const m = lineMeta.find((x) => x && x.line === key);
+                return (m && m.cat) ? m.cat : '';
+            };
+            const rows = (d.content || '').split('\n')
+                .map((s) => s.trim()).filter(Boolean)
+                .map((raw) => {
+                    const key = raw.replace(/^[-—–•·]\s*/, '');
+                    const cat = catOf(key);
+                    return html`<div class="v2-tl-wrow">
+                        <span class="v2-tl-wdot" aria-hidden="true"></span>
+                        <div class="v2-tl-wtxt">${key}${cat ? html`<span class="v2-tl-cat">${cat}</span>` : ''}</div>
+                    </div>`;
+                });
+            const MAX_LINES = 4;
+            const listPart = rows.length > MAX_LINES
+                ? html`${rows.slice(0, MAX_LINES)}<div id="logMore_v2_${d.id}" style="display:none">${rows.slice(MAX_LINES)}</div><button type="button" class="log-expand-btn v2-tl-more" data-action="toggleLogMore" data-id="v2_${d.id}">더 보기 ▾</button>`
+                : rows;
+            const wPhotos = (d.workPhotos || d.photos || []).map(p => html`<img src="${p}" alt="현장 사진" data-action="openImageViewer">`);
+            const acts = html`<button type="button" data-action="editLogFromList" data-date="${d.date}">수정</button><span class="v2-tl-dotsep">·</span><button type="button" data-action="deleteLogEntry" data-id="${d.id}">삭제</button>`;
+            return html`<div class="v2-tl-wgroup">
+                <div class="v2-tl-wacts">${acts}</div>
+                <div class="v2-tl-wlist">${listPart}</div>
+                ${wPhotos.length ? html`<div class="v2-tl-thumbs">${wPhotos}</div>` : ''}
+                <div class="v2-tl-macts">${acts}</div>
+            </div>`;
+        });
+
+        return html`<div class="v2-tl-day${dp.isToday ? ' is-today' : ''}" data-logdate="${g.date}">
+            <div class="v2-tl-dcol">
+                <div class="v2-tl-dnum">${dp.num}</div>
+                <div class="v2-tl-dwk">${dp.isToday ? '오늘' : dp.wk}</div>
+            </div>
+            <div class="v2-tl-items">${compNodes}${logNodes}</div>
+        </div>`;
+    });
+
+    // PC 우측 요약 패널 (12월 현황 · 처리 중 민원 · 반복 이력)
+    const monthVal = document.getElementById('searchMonth')?.value || '';
+    const monthNum = /^\d{4}-(\d{2})$/.test(monthVal) ? Number(monthVal.slice(5, 7)) : null;
+    const pendingComps = comps.filter(c => c.status !== '완료');
+    const pendingRows = pendingComps.slice(0, 8).map(c => {
+        const subj = `${c.subjectMain || ''} ${c.subjectSub || ''}`.trim();
+        const firstText = c.subItems[0]?.text || '';
+        const showSubj = subj && !firstText.startsWith(subj);
+        const dp = parseTlDay(c.date, todayStr);
+        const elap = elapsedDaysLabel(c.date, todayStr);
+        return html`<button type="button" class="v2-tl-srow v2-tl-jump" data-jump-date="${c.date}">
+            <div class="v2-tl-srow-l">
+                <div class="v2-tl-srow-t">${showSubj ? html`<b>${subj}</b> ` : ''}${firstText}</div>
+                <div class="v2-tl-srow-s">${dp.shortDate ? `${dp.shortDate} 접수` : '접수'}${c.memo ? ` · ${c.memo}` : ''}</div>
+            </div>
+            ${elap ? html`<span class="v2-tl-st is-now">${elap}</span>` : ''}
+        </button>`;
+    });
+    const repRows = moaRepeatChips.map(c => {
+        const label = c.kind === 'vendor' && !c.key.endsWith('업체') ? `${c.key} 업체` : c.key;
+        return html`<button type="button" class="v2-tl-srep" data-action="searchTimeline" data-q="${c.key}">
+            <b>${label}</b><span>${c.hits}회 · ${c.months}달</span>
+        </button>`;
+    });
+
+    const feedContent = days.length
+        ? html`<div class="v2-tl-feed">${dayBlocks}</div>`
+        : html`<div class="v2-moa-empty">조건에 맞는 기록이 없습니다.</div>`;
+
+    box.innerHTML = html`<div class="v2-tl-layout">
+        <div class="v2-tl-main">${feedContent}</div>
+        <aside class="v2-tl-side" aria-label="이달 타임라인 요약">
+            <div class="v2-tl-sbox">
+                <h3>${monthNum ? `${monthNum}월 현황` : '이달 현황'}</h3>
+                <div class="v2-tl-nums">
+                    <div><b>${logs.length}</b><span>업무일지</span></div>
+                    <div><b>${comps.length}</b><span>민원</span></div>
+                    <div class="${pendingComps.length ? 'is-hot' : ''}"><b>${pendingComps.length}</b><span>처리 중</span></div>
+                </div>
+            </div>
+            <div class="v2-tl-sbox">
+                <h3>처리 중 민원</h3>
+                ${pendingRows.length ? html`<div class="v2-tl-slist">${pendingRows}</div>` : html`<div class="v2-tl-sempty">처리 중인 민원이 없습니다.</div>`}
+            </div>
+            ${repRows.length ? html`<div class="v2-tl-sbox">
+                <h3>${html.raw(REPEAT_SVG)}반복 이력</h3>
+                <div class="v2-tl-slist">${repRows}</div>
+            </div>` : ''}
+        </aside>
+    </div>`;
 }
 
 function toggleLogMore(id, btn) {
@@ -812,7 +992,9 @@ function viewLogInMoa(dateStr) {
     // 구독 렌더가 비동기라 카드가 생길 때까지 짧게 재시도 후 스크롤 + 잠깐 강조
     let tries = 0;
     const seek = () => {
-        const el = document.querySelector(`#logWorkContainer .log-item[data-logdate="${dateStr}"]`);
+        const isV2 = document.body.classList.contains('ui-v2');
+        const el = (isV2 && document.querySelector(`#moaV2 .v2-tl-day[data-logdate="${dateStr}"]`))
+            || document.querySelector(`#logWorkContainer .log-item[data-logdate="${dateStr}"]`);
         if (el) {
             el.scrollIntoView({ behavior: 'smooth', block: 'start' });
             el.classList.add('log-item-flash');
@@ -1081,14 +1263,15 @@ async function timelineChips() {
 
 async function renderTimelineChips(box) {
     state.timeline = null;
-    try { await ensureTlCache(); } catch (e) { box.innerHTML = ''; return; }   // 조용히 접기 — 아래 목록은 멀쩡하다
+    try { await ensureTlCache(); } catch (e) { moaRepeatChips = []; box.innerHTML = ''; renderMoaV2(); return; }   // 조용히 접기 — 아래 목록은 멀쩡하다
     if ((document.getElementById('logSearchInput')?.value || '').trim().length >= 2) return;
     const chips = await timelineChips();
+    moaRepeatChips = chips;
+    renderMoaV2();
     if (!chips.length) { box.innerHTML = ''; return; }   // 기록이 얕은 신규 건물은 아예 안 띄운다
     box.innerHTML = html`<div class="tl-chips">
-        <span class="tl-chips-lb">여러 달에 걸쳐 반복된 건</span>
-        ${chips.map(c => html`<button type="button" class="tl-chip ${c.kind}" data-action="searchTimeline" data-q="${c.key}">
-            ${c.kind === 'vendor' && !c.key.endsWith('업체') ? c.key + ' 업체' : c.key}<em>${c.hits}건 · ${c.months}개월</em></button>`)}
+        ${chips.map(c => html`<button type="button" class="tl-chip ${c.kind}" data-action="searchTimeline" data-q="${c.key}" title="여러 달에 걸쳐 반복된 기록 보기">
+            ${html.raw(REPEAT_SVG)}<b>${c.kind === 'vendor' && !c.key.endsWith('업체') ? c.key + ' 업체' : c.key}</b><em>${c.hits}회·${c.months}달</em></button>`)}
     </div>`;
 }
 

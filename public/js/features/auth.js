@@ -587,6 +587,13 @@ async function enterApp(user) {
         if (sbLogoSub) sbLogoSub.textContent = aptName;
         document.getElementById('topbarOfcSite').textContent = aptName || '';
     document.getElementById('v2LogAuthor').textContent = document.getElementById('v2SetMe').textContent = '관리소장' + (aptName ? ' · ' + aptName : '');   // 업무일지 '작성자' 칸(ui-v2 데스크톱)   // 데스크톱 그룹웨어식 위 막대(ui-v2) 현장명 — 관리단은 아래에서 '관리단'을 붙여 덮어쓴다
+        // ui-v2 소장 타임라인 제목·허브 탭 동기화 (비-v2 파일럿 현장은 기존 '기록 모아보기' 유지)
+        if (document.body.classList.contains('ui-v2')) {
+            const tlTitle = document.getElementById('moaV2Title');
+            if (tlTitle) tlTitle.textContent = aptName ? `${aptName} 타임라인` : '타임라인';
+            document.querySelectorAll('#tab2 .hub-tab[data-tab="tab3"], #tabMaint .hub-tab[data-tab="tab3"], #tab3 > .hub-tabs .hub-tab.on')
+                .forEach(t => { t.textContent = '타임라인'; });
+        }
 
         // 현황판 날짜 및 인사말
         const now = new Date();

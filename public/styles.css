@@ -9965,3 +9965,688 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
         padding: 10px 16px !important;
     }
 }
+
+/* ══ 37단계 — 소장 타임라인 개편 (ui-v2 한정 · 모바일 안 1 + PC-1 · 차분한 흑백 + 오늘 파랑/처리중 빨강 2포인트) ══ */
+.v2-tl-ic { width: 13px; height: 13px; flex: none; vertical-align: -2px; }
+.tl-chip { display: inline-flex; align-items: center; gap: 4px; }
+.tl-chip b { font-weight: 700; color: inherit; }
+
+/* 공용 토큰 & 컴포넌트 (ui-v2 소장 #tab3 내부 한정) */
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 {
+    --tl-ink: #111827;
+    --tl-ink2: #374151;
+    --tl-sub: #6B7280;
+    --tl-mute: #9CA3AF;
+    --tl-line: #E5E7EB;
+    --tl-line2: #F1F3F5;
+    --tl-bg: #F5F6F8;
+    --tl-pri: #2563EB;
+    --tl-hot: #DC2626;
+    --tl-hot-bg: #FEF2F2;
+    --tl-hot-bd: #FECACA;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 :is(#moaTabs, #moaPaneWork, #moaPaneComp) {
+    display: none !important;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 #moaV2 {
+    display: block !important;
+    border-top: 0 !important;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 #moaV2Seg {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: none !important;
+    overflow: visible !important;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 #moaV2Seg > button {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--tl-line);
+    border-radius: 999px;
+    background: #FFFFFF;
+    color: var(--tl-sub);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 #moaV2Seg > button.on {
+    background: var(--tl-ink);
+    border-color: var(--tl-ink);
+    color: #FFFFFF;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-st {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 5px;
+    white-space: nowrap;
+    flex: none;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-st.is-now {
+    background: var(--tl-hot-bg);
+    color: var(--tl-hot);
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-st.is-now::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--tl-hot);
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-st.is-done {
+    background: var(--tl-line2);
+    color: var(--tl-sub);
+    font-weight: 600;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-cbox {
+    position: relative;
+    background: #FAFAFB;
+    border: 1px solid var(--tl-line);
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-cbox.is-hot {
+    background: #FFFBFB;
+    border-color: var(--tl-hot-bd);
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-ctop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-ctop-l,
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-ctop-r {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-clab {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--tl-ink2);
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-cbox.is-hot .v2-tl-clab {
+    color: var(--tl-hot);
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-rtag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border: 1px solid var(--tl-line);
+    border-radius: 999px;
+    background: #FFFFFF;
+    color: var(--tl-ink2);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-cbody {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-cline {
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--tl-ink);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-cline.is-done {
+    color: var(--tl-sub);
+    text-decoration: line-through;
+    font-weight: 500;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-cmemo {
+    margin-top: 4px;
+    font-size: 12.5px;
+    color: var(--tl-sub);
+    line-height: 1.4;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-wgroup {
+    position: relative;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-wlist {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-wrow {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 14.5px;
+    line-height: 1.48;
+    color: var(--tl-ink);
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-wdot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #9CA3AF;
+    margin-top: 8px;
+    flex: none;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-wtxt {
+    flex: 1;
+    min-width: 0;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-cat {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--tl-line2);
+    color: var(--tl-sub);
+    font-size: 11px;
+    font-weight: 600;
+    vertical-align: 1px;
+    white-space: nowrap;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-more {
+    align-self: flex-start;
+    margin-top: 2px;
+    margin-left: 13px;
+    font-size: 12.5px;
+    color: var(--tl-sub);
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-thumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-thumbs img {
+    width: 58px;
+    height: 46px;
+    object-fit: cover;
+    border-radius: 7px;
+    border: 1px solid var(--tl-line);
+    cursor: pointer;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-dotsep {
+    color: #D1D5DB;
+    margin: 0 4px;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 :is(.v2-tl-acts, .v2-tl-wacts, .v2-tl-macts) button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 12px;
+    color: var(--tl-sub);
+    cursor: pointer;
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 :is(.v2-tl-acts, .v2-tl-wacts, .v2-tl-macts) button:hover {
+    color: var(--tl-pri);
+}
+.ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-day.log-item-flash {
+    background: #EFF6FF;
+    border-radius: 10px;
+    transition: background-color .4s ease;
+}
+
+/* ── PC (901px 이상): PC-1 날짜 축 타임라인 + 우측 고정 요약 패널 ── */
+@media (min-width: 901px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .page-header {
+        margin: 0 0 14px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 :is(.moa-stat, .moa-divider, .moa-stat-sub) {
+        display: none !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .month-nav {
+        margin-left: auto;
+        background: var(--tl-bg);
+        padding: 2px 6px;
+        border-radius: 8px;
+        gap: 4px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .month-nav-btn {
+        width: 28px;
+        height: 28px;
+        border: 0;
+        background: transparent;
+        color: var(--tl-sub);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .month-nav-label {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--tl-ink);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .moa-excel-btn {
+        margin-left: 6px;
+        border-radius: 999px;
+        padding: 0 14px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .moa-search {
+        gap: 10px;
+        margin: 0 0 16px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--tl-line2);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .log-search {
+        flex: 0 1 360px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .log-search input {
+        height: 36px;
+        min-height: 36px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--tl-bg);
+        font-size: 13.5px;
+    }
+    /* PC에서는 우측 패널에 '반복 이력' 카드가 있으므로 상단 중복 칩줄 숨김 (검색 카드 .tl-card 는 유지) */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 #moaTimeline .tl-chips {
+        display: none;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        gap: 24px;
+        align-items: start;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-day {
+        display: grid;
+        grid-template-columns: 78px minmax(0, 1fr);
+        padding: 16px 0;
+        border-bottom: 1px solid var(--tl-line2);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-day:first-child {
+        padding-top: 6px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-dcol {
+        padding-right: 12px;
+        padding-top: 2px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-dnum {
+        font-size: 26px;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -.8px;
+        color: var(--tl-ink);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-dwk {
+        margin-top: 4px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--tl-sub);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-day.is-today .v2-tl-dnum,
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-day.is-today .v2-tl-dwk {
+        color: var(--tl-pri);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-items {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding-left: 18px;
+        border-left: 1.5px solid var(--tl-line);
+        min-width: 0;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-wgroup {
+        padding: 4px 8px;
+        margin: 0 -8px;
+        border-radius: 8px;
+        transition: background-color .15s ease;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-wgroup:hover {
+        background: #F9FAFB;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-wlist {
+        padding-right: 78px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-wacts {
+        position: absolute;
+        top: 4px;
+        right: 8px;
+        opacity: 0;
+        transition: opacity .12s ease;
+        background: #F9FAFB;
+        padding-left: 8px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-wgroup:is(:hover, :focus-within) .v2-tl-wacts {
+        opacity: 1;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-acts {
+        opacity: 0;
+        transition: opacity .12s ease;
+        margin-right: 4px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-cbox:is(:hover, :focus-within) .v2-tl-acts {
+        opacity: 1;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-macts {
+        display: none;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-side {
+        position: sticky;
+        top: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-sbox {
+        background: #FFFFFF;
+        border: 1px solid var(--tl-line);
+        border-radius: 12px;
+        padding: 15px 16px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-sbox h3 {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        margin: 0 0 12px;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--tl-sub);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-nums {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-nums b {
+        display: block;
+        font-size: 23px;
+        font-weight: 800;
+        line-height: 1.15;
+        letter-spacing: -.5px;
+        color: var(--tl-ink);
+        font-variant-numeric: tabular-nums;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-nums span {
+        font-size: 12px;
+        color: var(--tl-sub);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-nums .is-hot b {
+        color: var(--tl-hot);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-slist {
+        display: flex;
+        flex-direction: column;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-srow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        padding: 9px 0;
+        border: 0;
+        border-top: 1px solid var(--tl-line2);
+        background: none;
+        text-align: left;
+        font: inherit;
+        cursor: pointer;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-srow:first-child {
+        border-top: 0;
+        padding-top: 2px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-srow-l {
+        min-width: 0;
+        flex: 1;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-srow-t {
+        font-size: 13.5px;
+        color: var(--tl-ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-srow-t b {
+        font-weight: 700;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-srow-s {
+        margin-top: 2px;
+        font-size: 12px;
+        color: var(--tl-sub);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-srow:hover .v2-tl-srow-t {
+        color: var(--tl-pri);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-srep {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        padding: 8px 0;
+        border: 0;
+        border-top: 1px solid var(--tl-line2);
+        background: none;
+        font: inherit;
+        font-size: 13.5px;
+        color: var(--tl-ink);
+        cursor: pointer;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-srep:first-child {
+        border-top: 0;
+        padding-top: 2px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-srep span {
+        font-size: 12.5px;
+        color: var(--tl-sub);
+        font-variant-numeric: tabular-nums;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-srep:hover b {
+        color: var(--tl-pri);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-sempty {
+        font-size: 13px;
+        color: var(--tl-mute);
+        padding: 2px 0;
+    }
+}
+
+/* ── 모바일·태블릿 (900px 이하): 모바일 안 1 날짜 축 타임라인 ── */
+@media (max-width: 900px) {
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-side {
+        display: none !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .page-header {
+        margin: 8px 0 8px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .moa-header-right {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 :is(.moa-stat, .moa-divider, .moa-stat-sub) {
+        display: none !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .month-nav {
+        flex: 0 0 auto !important;
+        flex-basis: auto !important;
+        height: 36px !important;
+        padding: 0 6px !important;
+        border-radius: 9px !important;
+        background: var(--tl-bg) !important;
+        gap: 4px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .month-nav-btn {
+        width: 28px !important;
+        height: 28px !important;
+        min-height: 28px !important;
+        border: 0 !important;
+        background: transparent !important;
+        color: var(--tl-sub) !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .month-nav-label {
+        font-size: 14.5px !important;
+        font-weight: 700 !important;
+        color: var(--tl-ink) !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .moa-excel-btn {
+        height: 34px !important;
+        min-height: 34px !important;
+        padding: 0 12px !important;
+        border: 1px solid var(--tl-line) !important;
+        border-radius: 999px !important;
+        background: #FFFFFF !important;
+        color: var(--tl-ink2) !important;
+        font-size: 12.5px !important;
+        font-weight: 600 !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .moa-search {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 10px !important;
+        margin: 0 0 10px !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: none !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .log-search {
+        width: 100%;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 #logSearchInput {
+        height: 42px !important;
+        min-height: 42px !important;
+        border: 0 !important;
+        border-radius: 10px !important;
+        background: var(--tl-bg) !important;
+        font-size: 14px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 #moaTimeline .tl-chips {
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        margin: 0 -14px 10px !important;
+        padding: 0 14px !important;
+        gap: 6px !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 #moaTimeline .tl-chips::-webkit-scrollbar {
+        display: none;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 #moaTimeline .tl-chip {
+        flex: none !important;
+        white-space: nowrap !important;
+        min-height: 30px !important;
+        padding: 3px 10px !important;
+        border: 1px solid var(--tl-line) !important;
+        border-radius: 999px !important;
+        background: var(--tl-bg) !important;
+        color: var(--tl-ink2) !important;
+        font-size: 12px !important;
+        font-weight: 600 !important;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 #moaTimeline .tl-chip em {
+        font-style: normal;
+        color: var(--tl-sub);
+        font-weight: 500;
+        margin-left: 2px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-feed {
+        margin: 0 -14px;
+        border-top: 1px solid var(--tl-line2);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-day {
+        display: grid;
+        grid-template-columns: 56px minmax(0, 1fr);
+        padding: 14px 16px 14px 8px;
+        border-bottom: 1px solid var(--tl-line2);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-dcol {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding-top: 1px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-dcol::after {
+        content: "";
+        position: absolute;
+        top: 48px;
+        bottom: -14px;
+        left: 50%;
+        width: 1.5px;
+        background: var(--tl-line);
+        transform: translateX(-50%);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-day:last-child .v2-tl-dcol::after {
+        display: none;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-dnum {
+        font-size: 22px;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -.6px;
+        color: var(--tl-ink);
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-dwk {
+        margin-top: 3px;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--tl-sub);
+        white-space: nowrap;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-day.is-today .v2-tl-dnum {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: var(--tl-pri);
+        color: #FFFFFF;
+        font-size: 17px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-day.is-today .v2-tl-dwk {
+        color: var(--tl-pri);
+        font-weight: 700;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-items {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        padding-left: 6px;
+        min-width: 0;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 :is(.v2-tl-acts, .v2-tl-wacts) {
+        display: none;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-macts {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        margin-top: 6px;
+    }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab3 .v2-tl-macts button {
+        min-height: 26px;
+        padding: 0 2px;
+        font-size: 12px;
+        color: var(--tl-mute);
+    }
+}
+
+
+
+

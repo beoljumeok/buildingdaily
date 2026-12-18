@@ -102,7 +102,14 @@ function changeTab(tabId, el) {
     el?.closest('details')?.setAttribute('open', '');
     // 탑바 라벨 갱신
     const lbl = document.getElementById('topbarLabel');
-    if (lbl) lbl.textContent = TAB_LABELS[tabId] || tabId;
+    if (lbl) {
+        if (tabId === 'tab3' && document.body.classList.contains('ui-v2')) {
+            const site = (document.getElementById('sbLogoSub')?.textContent || '').trim();
+            lbl.textContent = site ? `${site} 타임라인` : '타임라인';
+        } else {
+            lbl.textContent = TAB_LABELS[tabId] || tabId;
+        }
+    }
     if (changed && ['tab4', 'tab5', 'tab8', 'tabNotice'].includes(tabId)) setManagerMobileView(tabId, 'write');
     renderManagerMobileFrame(tabId);
     renderDeskMenu(tabId);   // 소장 데스크톱 그룹웨어식 메뉴 열(ui-v2 · CSS 가 보이기를 정한다)

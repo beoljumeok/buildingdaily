@@ -8,7 +8,7 @@ import { html } from '../utils/dom.js';
 const GROUPS = [
     { rail: 'tab2', title: '업무 기록', tabs: ['tab2', 'tabStdLog', 'tab3', 'tabMaint'],
       btn: { label: '+ 민원 접수', tab: 'tab2', v2: 'c:new' },
-      sec: [['기록', [['업무일지', 'tab2'], ['표준 관리일지', 'tabStdLog'], ['기록 모아보기', 'tab3'], ['보수 이력', 'tabMaint']]],
+      sec: [['기록', [['업무일지', 'tab2'], ['표준 관리일지', 'tabStdLog'], ['타임라인', 'tab3'], ['보수 이력', 'tabMaint']]],
             ['민원', [['진행중', 'tab2', 'c:진행중', () => state.todayComplaints?.length], ['완료', 'tab2', 'c:완료']]]] },
     { rail: 'tabSafety', title: '점검·일정', tabs: ['tabSafety', 'tab1'],
       btn: { label: '+ 새 점검 일정', tab: 'tabSafety', v2: 's:new' },
