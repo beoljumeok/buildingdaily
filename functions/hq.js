@@ -67,11 +67,12 @@ const isBodyImage = b => b?.type === "image" && typeof b.src === "string";
 //   ★열 수 60 은 documentBlocks.js LIMIT_COLS 와 한 쌍 — 여기만 작으면 본사 화면에서 표 오른쪽이 잘린다.
 const tableShape = b => ({ widths: list(b.widths).slice(0, 60).map(Number).filter(Number.isFinite), merges: list(b.merges).slice(0, 2000).filter(m => Array.isArray(m) && m.length === 4 && m.every(Number.isInteger)),
   fmt: Object.fromEntries(Object.entries(b.fmt && typeof b.fmt === "object" ? b.fmt : {}).slice(0, 5000).map(([k, v]) => [String(k).slice(0, 9), { ...(["left", "center", "right"].includes(v?.a) ? { a: v.a } : {}), ...(v?.b === true ? { b: true } : {}) }])) });
-const bodyImages = r => list(r.docBodyBlocks).slice(0, 30).filter(isBodyImage).map(b => b.src);
+const rawBodyBlocks = r => { const d = list(r.docBodyBlocks); return d.length ? d : list(r.bodyBlocks); };
+const bodyImages = r => rawBodyBlocks(r).slice(0, 30).filter(isBodyImage).map(b => b.src);
 function bodyBlocks(r) {
   const at = attachList({ rawData: r }).length;
   let k = 0;
-  return list(r.docBodyBlocks).slice(0, 30).flatMap(b => b?.type === "text" ? [{ type: "text", text: text(b.text).slice(0, 20000) }]
+  return rawBodyBlocks(r).slice(0, 30).flatMap(b => b?.type === "text" ? [{ type: "text", text: text(b.text).slice(0, 20000) }]
     : b?.type === "table" ? [{ type: "table", rows: list(b.rows).slice(0, 150).map(row => list(row).slice(0, 60).map(c => text(c).slice(0, 4000))), ...tableShape(b) }]
     : isBodyImage(b) ? [{ type: "image", caption: text(b.caption).slice(0, 500), fileIdx: at + k++ }] : []);
 }
@@ -92,13 +93,14 @@ function approvalDto(d) {
     editCount: Number.isInteger(a.editCount) ? a.editCount : 0,
     fileCount: attachList(a).length,
     hasBody: expense ? !!(r.expTitle || r.expNote || typeof r.expAmount === "number")
-      : notice ? !!(r.what || r.date || list(r.agenda).length || list(r.asks).length)
+      : notice ? !!(r.what || r.date || list(r.agenda).length || list(r.asks).length || list(r.bodyBlocks).length)
       : !!(r.docTitle || r.docPurpose || list(r.docBodyBlocks).length || list(r.docItems).length || list(r.docTableRows).length),
     body: expense ? {
       title: text(r.expTitle), note: text(r.expNote), photoCount: list(r.expPhotos).length, expDate: text(r.expDate),
       // 금액은 2-30 의 숫자 칸(expAmount)이 있을 때만 — 없으면 키를 안 둔다(모르는 금액을 0원으로 만들지 않는다)
       ...(typeof r.expAmount === "number" && Number.isFinite(r.expAmount) ? { amount: r.expAmount } : {}),
     } : notice ? {
+      blocks: bodyBlocks(r),
       title: text(r.title), skeleton: text(r.sk), date: text(r.date), start: text(r.start), end: text(r.end),
       target: text(r.target), place: text(r.place), what: text(r.what),
       agenda: list(r.agenda).slice(0, 20).map(text), asks: list(r.asks).slice(0, 20).map(text),
@@ -274,7 +276,7 @@ exports.hqSiteData = onRequest({ region: ["us-central1", "asia-northeast3"], inv
   const kind = (req.body || {}).kind;
   const cursor = (req.body || {}).cursor;
   if ((kind !== undefined && (typeof kind !== "string" || !Object.hasOwn(SITE_RECORDS, kind))) ||
-      (cursor !== undefined && (typeof cursor !== "string" || !/^[^/]{1,1500}$/.test(cursor) || !kind))) {
+      (cursor !== undefined && (typeof cursor !== "string" || cursor === "." || cursor === ".." || !/^[^/]{1,1500}$/.test(cursor) || !kind))) {
     return res.status(400).json({ error: "조회 범위가 올바르지 않습니다." });
   }
 
@@ -409,7 +411,7 @@ exports.hqWeekly = onRequest({ region: ["us-central1", "asia-northeast3"], invok
   const aptId = body.aptId;
   const start = String(body.start || "");
   const t = Date.parse(start + "T00:00:00Z");
-  if (!isDocumentId(aptId) || !/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(t) || new Date(t).getUTCDay() !== 1) {
+  if (!isDocumentId(aptId) || !/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== start || new Date(t).getUTCDay() !== 1) {
     return res.status(400).json({ error: "현장이나 주(월요일)가 올바르지 않습니다." });
   }
   const day = n => new Date(t + n * 864e5).toISOString().slice(0, 10);

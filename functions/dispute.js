@@ -83,6 +83,7 @@ async function embedQuery(query, key) {
         outputDimensionality: 768,
         taskType: "RETRIEVAL_QUERY",
       }),
+      signal: AbortSignal.timeout(15000),
     }
   );
   const data = await res.json().catch(() => ({}));
@@ -150,7 +151,7 @@ const SYSTEM_PROMPT = `당신은 "건물데일리 분쟁 도우미"입니다. �
 12. ★자료끼리 충돌하면 '법령 조문'을 우선하세요. 특히 정족수·기간 같은 숫자가 법령 조문과 사례집·판례에서 다르면, 사례집·판례는 작성 당시(법 개정 전) 기준일 수 있으니 법령 조문의 숫자를 따르고, 필요하면 "종전 기준과 다르다"고 한 줄 덧붙이세요.`;
 
 // ── 엔드포인트 ───────────────────────────────────────────────────
-exports.disputeChat = onRequest({ secrets: [geminiKey], timeoutSeconds: 120, memory: "512MiB" }, async (req, res) => {
+exports.disputeChat = onRequest({ invoker: "public", secrets: [geminiKey], timeoutSeconds: 120, memory: "512MiB" }, async (req, res) => {
   const origin = req.headers.origin;
   if (origin && ALLOWED_ORIGINS.has(origin)) {
     res.set("Access-Control-Allow-Origin", origin);
@@ -249,6 +250,7 @@ exports.disputeChat = onRequest({ secrets: [geminiKey], timeoutSeconds: 120, mem
             // Gemini 3계열은 thinking 토큰이 이 예산에서 차감됨 — 1024면 본문이 중간에 잘림
             generationConfig: { maxOutputTokens: 8192, temperature: 0.3 },
           }),
+          signal: AbortSignal.timeout(45000),
         }
       );
       data = await gen.json().catch(() => ({}));

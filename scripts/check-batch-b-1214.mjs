@@ -118,12 +118,12 @@ const checks = [
                 'messages.js list·older·duties 경로에 db.getAll 일괄 조회가 부족하다');
             const dIdx = m.indexOf("if (input.action === 'duties')");
             const dutiesBlk = m.slice(dIdx, m.indexOf('if (!isDocumentId(input.id))', dIdx));
-            assert.ok(dutiesBlk.includes('db.getAll(...msgRefs)'), 'duties 경로가 db.getAll 을 쓰지 않는다');
+            assert.ok(dutiesBlk.includes('db.getAll(...msgRefs'), 'duties 경로가 db.getAll 을 쓰지 않는다');
         },
         mutate(f) {
             return {
                 ...f,
-                'functions/messages.js': f['functions/messages.js'].replace('db.getAll(...msgRefs)', 'Promise.all([])'),
+                'functions/messages.js': f['functions/messages.js'].replace('db.getAll(...msgRefs, SUMMARY_MASK)', 'Promise.all([])'),
             };
         },
     },

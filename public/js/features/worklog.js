@@ -276,7 +276,10 @@ async function saveWorkLog() {
             const idx = state.currentMonthLogs.findIndex(d => d.id === id || d.date === date);
             const entry = { ...(idx >= 0 ? state.currentMonthLogs[idx] : {}), id, date, content: patch.content, workPhotos: patch.workPhotos };
             if (idx >= 0) state.currentMonthLogs[idx] = entry;
-            else state.currentMonthLogs.unshift(entry);
+            else {
+                state.currentMonthLogs.push(entry);
+                state.currentMonthLogs.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+            }
         }
         clearLocalStorageDraft('log', attempted);
         loadLogs();
@@ -434,6 +437,10 @@ function deleteLogEntry(id) {
             const [linked, soleSource] = await Promise.all([todayComplaintsLinkedTo(log), isOnlyWorkLog(log.date, id)]);
             const legacyRef = `workLogs/${id}`;
             const { before } = await writeWorkLogDay(log.date, () => null, id);
+            if (Array.isArray(state.currentMonthLogs)) {
+                const ci = state.currentMonthLogs.findIndex(d => d.id === id);
+                if (ci >= 0) state.currentMonthLogs.splice(ci, 1);
+            }
             logChange(legacyRef, before.content || '', '', { date: log.date, kind: '일지', op: 'delete' });
             await softDeleteRecords({ date: log.date, legacyRef, before: before.content, soleSource, reason: '원본 일지 문서 삭제', kind: '일지' });
             checkExistingLog();

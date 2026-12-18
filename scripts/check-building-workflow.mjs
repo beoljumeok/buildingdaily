@@ -41,7 +41,7 @@ const col = (path, cfg = {}) => ({
         return { docs: page, empty: !page.length, size: page.length };   // ★실서버 QuerySnapshot 처럼 empty·size 도 — 없으면 "없음" 판정이 늘 통과한다
     },
 });
-const db = { doc, collection: col, getAll: (...refs) => Promise.all(refs.map(ref => ref.get())), async runTransaction(fn) {
+const db = { doc, collection: col, getAll: (...refs) => Promise.all(refs.filter(r => typeof r?.get === 'function').map(ref => ref.get())), async runTransaction(fn) {
     const writes = [];
     await fn({ get: ref => ref.get(), set: (ref, value) => writes.push([ref.path, value]), update: (ref, value) => writes.push([ref.path, { ...data.get(ref.path), ...value }]) });
     writes.forEach(([path, value]) => data.set(path, value));

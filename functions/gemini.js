@@ -58,7 +58,7 @@ const AUDIO_MIME = /^audio\/(webm|ogg|mp4|aac|mpeg|mp3|wav|x-wav|flac)$/;
 //   (클라 규칙 default-deny)에 둬 소장이 자기 카운터를 리셋하는 우회를 원천 차단한다.
 const DAILY_AI_LIMIT = 100;
 
-exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
+exports.geminiText = onRequest({ invoker: "public", secrets: [geminiKey], timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   const origin = req.headers.origin;
   if (origin && ALLOWED_ORIGINS.has(origin)) {
     res.set("Access-Control-Allow-Origin", origin);
@@ -191,6 +191,7 @@ exports.geminiText = onRequest({ secrets: [geminiKey], timeoutSeconds: 60, memor
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": key, Referer: REFERER },
           body: JSON.stringify(body),
+          signal: AbortSignal.timeout(25000),
         }
       );
       // 인프라 레벨 503은 HTML/빈 본문일 수 있어 json()이 throw → 재시도 판정 전에 죽지 않게 방어

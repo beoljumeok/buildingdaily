@@ -68,7 +68,7 @@ async function fetchExpiry(key, no, deadline, tries = 3) {
 }
 
 exports.syncElevatorCheckups = onRequest(
-  { secrets: [dataGoKey], timeoutSeconds: 60, memory: "256MiB" },
+  { invoker: "public", secrets: [dataGoKey], timeoutSeconds: 60, memory: "256MiB" },
   async (req, res) => {
     const origin = req.headers.origin;
     if (origin && ALLOWED_ORIGINS.has(origin)) {

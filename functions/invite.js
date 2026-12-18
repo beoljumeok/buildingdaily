@@ -121,7 +121,7 @@ const OFFICER_AV = { "회장": "lp-av-indigo", "부회장": "lp-av-blue" };
  * 초대코드 → 현장 1곳 (로그인 화면이 쓸 최소 정보)
  * 인증 없음 — 코드 자체가 열쇠다. 비밀번호는 그다음 단계에서 검증된다.
  */
-exports.resolveSite = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
+exports.resolveSite = onRequest({ invoker: "public", timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.status(204).send("");
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
@@ -515,7 +515,7 @@ exports.withPwBase = withPwBase;   // index.js·bulk.js 가 플래그를 세울 
  * 호출 조건: 본인 ID 토큰 + **실제로 비밀번호를 바꾼 뒤**여야 한다(위 pwChangedAfterFlag).
  *   토큰의 auth_time 5분 조건은 그대로 둔다 — 그것만으로는 증거가 아니지만, 오래된 세션을 거르는 몫은 한다.
  */
-exports.clearMustChangePw = onRequest({ timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
+exports.clearMustChangePw = onRequest({ invoker: "public", timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.status(204).send("");
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });

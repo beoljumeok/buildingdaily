@@ -50,6 +50,9 @@ const str = (value, max, required = false) => {
     return value.trim();
 };
 
+// 목록/요약 DTO 에 필요한 필드만 선택 조회(body·files·replies 최대 800KB 제외 → 256MiB OOM 방지)
+const SUMMARY_MASK = { fieldMask: ['orgId', 'title', 'kind', 'due', 'key', 'require', 'urgent', 'createdAt', 'receipts', 'recipientNames'] };
+
 function dto(snap, aptId, summary = false) {
     const d = snap.data(), receipts = d.receipts || {};
     return { id: snap.id, orgId: d.orgId, title: d.title, ...(summary ? {} : { body: d.body }), kind: d.kind, due: d.due, ...(d.key ? { key: d.key } : {}), ...(PREVIEW_ORGS.has(d.orgId) ? { preview: true } : {}),
@@ -125,7 +128,7 @@ async function* receivedStandards(db, aptId, pageSize = 100) {
             if (orgs.get(orgId)) refs.push(db.doc(`orgs/${orgId}/messages/${entry.id}`));
         }
         if (refs.length) {
-            for (const snap of await db.getAll(...refs)) {
+            for (const snap of await db.getAll(...refs, SUMMARY_MASK)) {
                 const d = snap.data();
                 if (d?.kind === 'standard' && d.key && d.receipts?.[aptId]) yield snap;
             }
@@ -169,7 +172,7 @@ exports.hqMessages = onRequest({ region: ['us-central1', 'asia-northeast3'], inv
                     if (!member.has(orgId)) member.set(orgId, Boolean(await readSiteMembership(db, orgId, me.aptId)));
                     if (member.get(orgId)) refs.push(db.doc(`orgs/${orgId}/messages/${entry.id}`));
                 }
-                for (const snap of refs.length ? await db.getAll(...refs) : []) {
+                for (const snap of refs.length ? await db.getAll(...refs, SUMMARY_MASK) : []) {
                     if (snap.exists && snap.data().receipts?.[me.aptId]) messages.push(dto(snap, me.aptId, true));
                 }
             }
@@ -188,7 +191,7 @@ exports.hqMessages = onRequest({ region: ['us-central1', 'asia-northeast3'], inv
                     if (!member.has(orgId)) member.set(orgId, Boolean(await readSiteMembership(db, orgId, me.aptId)));
                     if (member.get(orgId)) refs.push(db.doc(`orgs/${orgId}/messages/${entry.id}`));
                 }
-                for (const snap of refs.length ? await db.getAll(...refs) : []) {
+                for (const snap of refs.length ? await db.getAll(...refs, SUMMARY_MASK) : []) {
                     const r = snap.exists ? snap.data().receipts?.[me.aptId] : null;
                     if (r && (!r.readAt || (snap.data().kind === 'task' && r.status !== 'done'))) older.push(dto(snap, me.aptId, true));
                 }
@@ -229,7 +232,7 @@ exports.hqMessages = onRequest({ region: ['us-central1', 'asia-northeast3'], inv
             if (input.action === 'duties') {
                 const docs = (await col.where('archived', '==', false).limit(200).get()).docs;
                 const msgRefs = docs.map(d => db.doc(`orgs/${me.orgId}/messages/${dutyMessageId(d.id, d.data().nextDue)}`));
-                const msgSnaps = msgRefs.length ? await db.getAll(...msgRefs) : [];
+                const msgSnaps = msgRefs.length ? await db.getAll(...msgRefs, SUMMARY_MASK) : [];
                 const duties = docs.map((d, idx) => {
                     const v = d.data(), msg = msgSnaps[idx];
                     return { id: d.id, title: v.title, note: v.note || '', cycleMonths: v.cycleMonths, nextDue: v.nextDue, aptIds: v.aptIds || [], sent: msg?.exists ? dto(msg, null, true) : null };
@@ -346,7 +349,7 @@ exports.hqMessages = onRequest({ region: ['us-central1', 'asia-northeast3'], inv
             // 순수 텍스트만 제공. 결재 HTML·원본 다운로드 URL은 반환하지 않는다.
             return res.json({ record: { title: collection === 'workLogs' ? '업무일지' : String(d.title || ''), date: String(d.date || ''), ...(Number.isInteger(line) ? { line } : {}),
                 content: String(collection === 'workLogs' ? d.content || '' : raw.docPurpose || raw.expNote || raw.what || ''),
-                blocks: plainBlocks(raw.docBodyBlocks) } });
+                blocks: plainBlocks(raw.docBodyBlocks?.length ? raw.docBodyBlocks : raw.bodyBlocks) } });
         }
         if (input.action === 'file') {
             const data = snap.data(), files = [...(data.files || []), ...(data.replies || []).filter(r => me.role === 'hq' || r.aptId === me.aptId).flatMap(r => r.files || [])];

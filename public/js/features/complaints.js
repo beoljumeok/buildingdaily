@@ -406,9 +406,11 @@ function deleteComplaint(id) {
         showLoading('삭제 중...');
         try {
             const gone = (state.complaintsData || []).find(x => x.id === id);
-            if (gone) logChange(`complaints/${id}`, gone.content || gone.title || '', '', { date: gone.date || '', kind: '민원', op: 'delete' });
+            const goneText = gone ? (gone.content || gone.title || '') : '';
+            const goneDate = gone ? (gone.date || '') : '';
             // 민원 삭제와 대응 record 닫기를 batch 한 번에 — 따로 하면 그 사이 창이 닫힐 때 원본 없는 record 가 남는다
             const del = await commitComplaintDelete(id, { reason: '원본 민원 삭제' });
+            if (gone) logChange(`complaints/${id}`, goneText, '', { date: goneDate, kind: '민원', op: 'delete' });
             if (del.slow) uiToast('연결이 느려 확인이 늦어요. 목록에서 사라졌으면 지워진 거예요.', 'info', 6000);
             if (state.editingComplaintId === id) cancelComplaintEdit();
             refreshSiteSummary().catch(() => { }); // 본사 관제뷰 캐시 갱신

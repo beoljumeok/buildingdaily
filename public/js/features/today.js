@@ -1267,14 +1267,31 @@ async function saveInspectionDraft(date, slots) {
 //   자리도 같다. 어느 줄의 사진인지까지 나누려면 스키마를 바꿔야 하는데, 소장이 하루에
 //   찍는 사진은 그날 일의 증빙이지 특정 문장의 증빙이 아니라 그럴 값어치가 없다.
 // 실패해도 글은 이미 저장된 뒤다 — 사진만 초안에 남겨 다시 시도할 수 있게 둔다.
+// 모아보기가 과거 월을 보고 있어도 당월 캐시(currentMonthLogs)가 어긋나지 않게 갱신·내림차순 유지한다(2026-12-18).
+function syncCurrentMonthLog(id, date, patch) {
+    if (!Array.isArray(state.currentMonthLogs) || state.currentMonthLogsMonth !== String(date || '').slice(0, 7)) return;
+    const idx = state.currentMonthLogs.findIndex(d => (id && d.id === id) || d.date === date);
+    if (patch === null) {
+        if (idx >= 0) state.currentMonthLogs.splice(idx, 1);
+        return;
+    }
+    const entry = { ...(idx >= 0 ? state.currentMonthLogs[idx] : {}), ...(id ? { id } : {}), date, ...patch };
+    if (idx >= 0) state.currentMonthLogs[idx] = entry;
+    else {
+        state.currentMonthLogs.push(entry);
+        state.currentMonthLogs.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    }
+}
+
 async function flushTodayPhotos(date) {
     const arr = state.currentTodayPhotos || [];
     if (!arr.length) return 0;
     const urls = await uploadPhotosToStorage(arr, 'worklogs');
-    await writeWorkLogDay(date, before => {
+    const { id: logId, patch } = await writeWorkLogDay(date, before => {
         const photos = before?.workPhotos || before?.photos;
         return { workPhotos: [...(Array.isArray(photos) ? photos : []), ...urls] };
     });
+    syncCurrentMonthLog(logId, date, { workPhotos: patch.workPhotos });
     state.currentTodayPhotos = [];
     renderPhotos('today');
     return urls.length;
@@ -1298,12 +1315,7 @@ async function appendLogLines(date, items) {
             timestamp: sv(),
         };
     });
-    if (Array.isArray(state.currentMonthLogs) && state.currentMonthLogsMonth === String(date || '').slice(0, 7)) {
-        const idx = state.currentMonthLogs.findIndex(d => d.id === logId || d.date === date);
-        const entry = { ...(idx >= 0 ? state.currentMonthLogs[idx] : {}), id: logId, date, content: patch.content };
-        if (idx >= 0) state.currentMonthLogs[idx] = entry;
-        else state.currentMonthLogs.unshift(entry);
-    }
+    syncCurrentMonthLog(logId, date, { content: patch.content });
 
     // ── P0-3 dual-write ──────────────────────────────────────────────
     // ★기존 저장이 끝난 뒤에 부른다. 이 호출은 절대 throw 하지 않으며,
@@ -1577,6 +1589,7 @@ async function applyEdit(a, newText, confirmFirst, extra = {}) {
                         ? { meta: data.meta.map(m => (m && m.line === wasLine.trim() ? { ...m, line: newText.trim() } : m)) } : {};
                     return { content: lines.join('\n'), ...meta, timestamp: svNow() };
                 }, logId);
+                syncCurrentMonthLog(logId, date, { content: patch.content });
                 logChange(legacyRef, a.line, newText, { date, kind: '일지', op: 'update' });
                 await updateRecordText({ date, legacyRef, before: before.content, after: patch.content, oldText: a.line, newText, kind: '일지' });
             }
@@ -1746,11 +1759,11 @@ async function commitSmartEdit(a, main, mainLine, extras, origDate) {
 // 일지 줄 스플라이스는 사진·태그·설비점검을 보존해야 해서, 복제하면 한쪽만 고쳐지기 쉽다.
 async function removeStored(a) {
     if (a.kind === '민원') {
-        logChange(`complaints/${a.id}`, a.line, '', { date: a.date || '', kind: '민원', op: 'delete' });
         // ★민원 삭제와 대응 record 닫기를 batch 한 번에(api/records.js). 예전엔 record 쪽을
         //   기다리지 않아, 그 사이 창이 닫히면 원본 없는 record(고아)가 남았다.
         //   record 는 지우지 않고 닫는다 — 증거 시스템에서는 '지웠다'는 사실도 기록이어야 한다.
         const del = await commitComplaintDelete(a.id, { reason: '원본 민원 삭제' });
+        logChange(`complaints/${a.id}`, a.line, '', { date: a.date || '', kind: '민원', op: 'delete' });
         if (del.slow) uiToast('연결이 느려 확인이 늦어요. 목록에서 사라졌으면 지워진 거예요.', 'info', 6000);
 
         return;
@@ -1769,6 +1782,7 @@ async function removeStored(a) {
         }
         return null;
     }, logId);
+    syncCurrentMonthLog(logId, date, patch === null ? null : { content: patch.content });
     logChange(legacyRef, a.line, '', { date, kind: '일지', op: 'delete' });
     await softDeleteRecords({ date, text: a.line, legacyRef, before: before.content, after: patch?.content, soleSource,
         reason: '원본 일지 줄 삭제', kind: '일지' });

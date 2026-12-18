@@ -665,16 +665,17 @@ function approvalBody(r) {
         return html`<article class="hqm-demo-document"><div class="hqm-document-toolbar"><p class="hqm-muted">데모 문서 · 현행 양식 미리보기</p><button type="button" class="hqm-quiet hqm-document-size" aria-pressed="false">원본 크기</button></div><div class="hqm-paper-window"><div class="hqm-paper-size"><iframe class="hqm-document-frame" title="${r.kind === 'notice' ? '공고문' : r.kind === 'expense' ? '지출품의서' : '기안문서'} 현행 양식" sandbox="allow-same-origin" srcdoc="${String(source)}"></iframe></div></div></article>`;
     }
     const list = fields => html`<dl>${fields.filter(([, value]) => value).map(([label, value]) => html`<dt>${label}</dt><dd>${value}</dd>`)}</dl>`;
+    const renderBlocks = blocks => (blocks || []).map(block => block.type === 'text' ? html`<p class="hqm-raw">${block.text}</p>` : block.type === 'image' ? html`<div class="hqm-file" id="hqmFile${block.fileIdx}"><p class="hqm-muted">본문 사진 불러오는 중…</p></div>${block.caption ? html`<p class="hqm-muted">${block.caption}</p>` : ''}` : html`<div class="hqm-table-wrap">${renderTableHtml(block)}</div>`);
     if (r.kind === 'notice') {
         const when = [b.date ? shortDate(b.date) : '', [b.start, b.end].filter(Boolean).join(' ~ ')].filter(Boolean).join(' ');
         return html`<article class="hqm-document"><h3>공고문</h3><h4>${b.title || r.title}</h4>${list([['게시일', b.postDate ? shortDate(b.postDate) : ''], ['일시', when], ['장소', b.place], ['대상', b.target], ['명의', b.signer], ['문의', b.contact]])}
-            <div class="hqm-raw">${b.what || ''}</div>${b.agenda?.length ? html`<h5>안건</h5><ol>${b.agenda.map(x => html`<li>${x}</li>`)}</ol>` : ''}${b.asks?.length ? html`<h5>당부</h5><ul>${b.asks.map(x => html`<li>${x}</li>`)}</ul>` : ''}
+            <div class="hqm-raw">${b.what || ''}</div>${renderBlocks(b.blocks)}${b.agenda?.length ? html`<h5>안건</h5><ol>${b.agenda.map(x => html`<li>${x}</li>`)}</ol>` : ''}${b.asks?.length ? html`<h5>당부</h5><ul>${b.asks.map(x => html`<li>${x}</li>`)}</ul>` : ''}
             <p class="hqm-muted">저장된 본문 텍스트</p></article>`;
     }
     const expense = r.kind === 'expense';
     const fields = expense ? [['품의일자', shortDate(b.expDate || r.date)], ['금액', won(b.amount) || '적지 않음']] : [['기안자', b.drafter], ['문서번호', b.number], ['기안일', b.draftDate], ['시행일', b.executeDate], ['보존기간', b.retention], ['첨부', b.attachment]];
     return html`<article class="hqm-document"><h3>${expense ? '지출품의서' : '기안'}</h3><h4>${b.title || r.title}</h4>${list(fields)}
-        <div class="hqm-raw">${b.note || b.purpose || ''}</div>${(b.blocks || []).map(block => block.type === 'text' ? html`<p class="hqm-raw">${block.text}</p>` : block.type === 'image' ? html`<div class="hqm-file" id="hqmFile${block.fileIdx}"><p class="hqm-muted">본문 사진 불러오는 중…</p></div>${block.caption ? html`<p class="hqm-muted">${block.caption}</p>` : ''}` : html`<div class="hqm-table-wrap">${renderTableHtml(block)}</div>`)}${b.items?.length ? html`<dl>${b.items.map(i => html`<dt>${i.label}</dt><dd>${i.value}${i.vatSeparate ? ' (VAT 별도)' : ''}</dd>`)}</dl>` : ''}
+        <div class="hqm-raw">${b.note || b.purpose || ''}</div>${renderBlocks(b.blocks)}${b.items?.length ? html`<dl>${b.items.map(i => html`<dt>${i.label}</dt><dd>${i.value}${i.vatSeparate ? ' (VAT 별도)' : ''}</dd>`)}</dl>` : ''}
         ${b.table?.length ? html`<div class="hqm-table-wrap"><table><caption>비교 견적</caption><thead><tr><th>업체</th><th>금액</th><th>비고</th></tr></thead><tbody>${b.table.map(i => html`<tr><td>${i.name}${i.highlight ? ' (선택)' : ''}</td><td>${i.amount || '미기재'}</td><td>${i.note}</td></tr>`)}</tbody></table></div>` : ''}
         ${expense && !won(b.amount) ? html`<p class="hqm-muted">금액 칸이 비어 있습니다(예전 문서이거나 적지 않음). 첨부 원본에서 확인해 주세요.</p>` : ''}<p class="hqm-muted">저장된 본문 텍스트</p></article>`;
 }
@@ -729,7 +730,7 @@ function showRecord(r, opener, as, aptId, siteName) {
         fit();
     }
     // 본문 사진(공문 본문 블록)은 첨부 뒤 번호(fileIdx)로 같은 길을 탄다 — 첨부 건수(fileCount)에는 안 들어간다
-    if (as === 'approval') loadDrawerFiles(aptId, r.fileCount + (r.body?.blocks || []).filter(b => b.type === 'image').length, i => fetchHqFile(aptId, r.id, i));
+    if (as === 'approval') loadDrawerFiles(aptId, (r.fileCount || 0) + (r.body?.blocks || []).filter(b => b.type === 'image').length, i => fetchHqFile(aptId, r.id, i));
     else loadDrawerFiles(aptId, r.photoCount, i => fetchHqRecordFile(aptId, KEYS[as], r.id, i), '사진');
 }
 // 닫기 버튼은 첨부를 **바로** 푼다 — dialog 의 close 이벤트는 한 박자 늦게 와서, 그 사이 도착한 첨부가 주소로 만들어질 수 있다(Escape 는 close 이벤트가 받는다)

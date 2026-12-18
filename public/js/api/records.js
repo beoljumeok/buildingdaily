@@ -347,14 +347,13 @@ export async function softDeleteRecords({ date, text, legacyRef, before, after, 
             ? await findRecords({ legacyRef })
             : await findWorkLogRecords({ date, text, legacyRef, before, after, soleSource });
         if (!docs.length) return 0;
-        await cap(Promise.all(docs.map((d) => {
-            logChange(`records/${d.id}`, d.data().text || '', '', { date: date || '', kind, op: 'delete' });
-            return d.ref.update({
-                deletedAt: sv(),
-                deletedReason: String(reason || '원본 삭제'),
-                deletedSource: legacyRef || '',
-            });
-        })), 'softDelete');
+        const updates = docs.map((d) => ({ id: d.id, before: d.data().text || '', ref: d.ref }));
+        await cap(Promise.all(updates.map((u) => u.ref.update({
+            deletedAt: sv(),
+            deletedReason: String(reason || '원본 삭제'),
+            deletedSource: legacyRef || '',
+        }))), 'softDelete');
+        updates.forEach((u) => logChange(`records/${u.id}`, u.before, '', { date: date || '', kind, op: 'delete' }));
         return docs.length;
     } catch (e) { console.error('record 소프트 삭제 실패(P0-9 고아로 잡힌다):', e); return 0; }
 }
@@ -368,10 +367,9 @@ export async function updateRecordText({ date, oldText, newText, legacyRef, befo
             ? await findRecords({ legacyRef })
             : await findWorkLogRecords({ date, text: oldText, legacyRef, before, after });
         if (!docs.length) return 0;
-        await cap(Promise.all(docs.map((d) => {
-            logChange(`records/${d.id}`, d.data().text || '', to, { date: date || '', kind, op: 'update' });
-            return d.ref.update({ text: to, updatedAt: sv() });
-        })), 'updateText');
+        const updates = docs.map((d) => ({ id: d.id, before: d.data().text || '', ref: d.ref }));
+        await cap(Promise.all(updates.map((u) => u.ref.update({ text: to, updatedAt: sv() }))), 'updateText');
+        updates.forEach((u) => logChange(`records/${u.id}`, u.before, to, { date: date || '', kind, op: 'update' }));
         return docs.length;
     } catch (e) { console.error('record 수정 반영 실패(P0-9 어긋남으로 잡힌다):', e); return 0; }
 }
@@ -577,18 +575,22 @@ export async function discardRecord(id, reason = '소장이 버림') {
     try {
         const ref = aptCol('records').doc(id);
         const snap = await cap(ref.get(), 'discard get');
-        if (snap.exists) logChange(`records/${id}`, snap.data().text || '', '', { date: snap.data().date || '', kind: '미분류', op: 'delete' });
+        const prevText = snap.exists ? (snap.data().text || '') : '';
+        const prevDate = snap.exists ? (snap.data().date || '') : '';
         await cap(ref.update({ deletedAt: sv(), deletedReason: String(reason) }), 'discard');
+        if (snap.exists) logChange(`records/${id}`, prevText, '', { date: prevDate, kind: '미분류', op: 'delete' });
         return true;
     } catch (e) { console.error('기록 버리기 실패:', e); return false; }
 }
 
-/** 정리 안 된 기록 질의 — aiStatus 가 pending/failed 이거나 kind 가 null. */
+/** 정리 안 된 기록 질의 — aiStatus 가 pending/failed 이거나 kind 가 null.
+ *  ★limit(50) 을 두지 않는다 (2026-12-18): 닫힌/버린 문서도 kind:null·aiStatus 를 유지하므로
+ *    orderBy 없는 limit(50) 은 누적 50건 초과 시 신규 카톡·미분류 기록을 영구 누락한다. */
 export function unsortedQueries() {
     return {
-        byStatus: aptCol('records').where('aiStatus', 'in', ['pending', 'failed']).limit(50),
+        byStatus: aptCol('records').where('aiStatus', 'in', ['pending', 'failed']),
         // ★kind == null 을 따로 본다. 이걸 빼면 '분류가 안 된 기록'이 어느 목록에도 안 걸려
         //   null 이 개선이 아니라 새로운 유실 경로가 된다(v0.3 ②의 전제).
-        byKind: aptCol('records').where('kind', '==', null).limit(50),
+        byKind: aptCol('records').where('kind', '==', null),
     };
 }

@@ -65,7 +65,7 @@ function checkAdminAuth(req, res) {
  * 멱등성: aptId가 이미 존재하면 409 반환 (중복 생성 방지)
  */
 exports.createApartment = onRequest(
-  { secrets: [adminSecret] },
+  { invoker: "public", secrets: [adminSecret] },
   async (req, res) => {
     if (!checkAdminAuth(req, res)) return;
     if (req.method !== "POST") {
@@ -124,7 +124,7 @@ exports.createApartment = onRequest(
  * 완료 후: 사용자가 로그아웃 → 재로그인해야 토큰에 반영됨
  */
 exports.assignUserClaims = onRequest(
-  { secrets: [adminSecret] },
+  { invoker: "public", secrets: [adminSecret] },
   async (req, res) => {
     if (!checkAdminAuth(req, res)) return;
     if (req.method !== "POST") {
@@ -183,7 +183,7 @@ exports.assignUserClaims = onRequest(
  * 이미 존재하면 409 반환 (실수로 덮어쓰기 방지)
  */
 exports.createUserDoc = onRequest(
-  { secrets: [adminSecret] },
+  { invoker: "public", secrets: [adminSecret] },
   async (req, res) => {
     if (!checkAdminAuth(req, res)) return;
     if (req.method !== "POST") {
@@ -252,7 +252,7 @@ exports.createUserDoc = onRequest(
  * 응답 예: { ok: true, steps: { apartment: {status:"created"}, claims: {...}, userDoc: {status:"created"} } }
  */
 exports.provisionApartment = onRequest(
-  { secrets: [adminSecret] },
+  { invoker: "public", secrets: [adminSecret] },
   async (req, res) => {
     if (!checkAdminAuth(req, res)) return;
     if (req.method !== "POST") {
@@ -372,7 +372,7 @@ exports.provisionApartment = onRequest(
  * 응답: { ok: true, seeded: {...추가된 컬렉션}, skipped: {...이미 있어 건너뛴 컬렉션} }
  */
 exports.seedDemoData = onRequest(
-  { secrets: [adminSecret] },
+  { invoker: "public", secrets: [adminSecret] },
   async (req, res) => {
     if (!checkAdminAuth(req, res)) return;
     if (req.method !== "POST") {
@@ -615,7 +615,7 @@ exports.ping = onRequest((req, res) => {
  * 멱등성: 같은 값으로 다시 호출해도 안전(merge/set). 건물 연결은 추가만 하고 기존 것을 지우지 않는다.
  *   연결 해제는 orgs/{orgId}/buildings/{aptId} 문서를 콘솔에서 삭제.
  */
-exports.provisionOrg = onRequest({ secrets: [adminSecret] }, async (req, res) => {
+exports.provisionOrg = onRequest({ invoker: "public", secrets: [adminSecret] }, async (req, res) => {
   if (!checkAdminAuth(req, res)) return;   // ★첫 줄. 절대 빼지 말 것
 
   const { orgId, name, email, aptIds, types } = req.body ?? {};
@@ -729,7 +729,7 @@ exports.issueKakaoLinkCode = require("./kakao").issueKakaoLinkCode;
  *   curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json"  *        -d '{"email":"staff@example.com"}' .../setMustChangePw
  *   해제하려면 {"email":"...","value":false}
  */
-exports.setMustChangePw = onRequest({ secrets: [adminSecret] }, async (req, res) => {
+exports.setMustChangePw = onRequest({ invoker: "public", secrets: [adminSecret] }, async (req, res) => {
   if (!checkAdminAuth(req, res)) return;
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "POST만 허용" });
 
