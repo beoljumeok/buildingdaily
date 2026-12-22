@@ -6,7 +6,8 @@
     "rules": "storage.rules"
   },
   "hosting": {
-    "public": "public",
+    "public": "dist",
+    "predeploy": "node scripts/build-hosting.mjs",
     "ignore": [
       "firebase.json",
       "**/.*",

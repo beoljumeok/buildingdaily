@@ -10,6 +10,9 @@ firebase-debug.*.log*
 # Firebase cache
 .firebase/
 
+# 배포용으로 만들어 내는 화면 파일 — 원본은 public/ (scripts/build-hosting.mjs)
+/dist/
+
 # Firebase config
 
 # Uncomment this if you'd like others to create their own Firebase project.

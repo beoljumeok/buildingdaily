@@ -92,7 +92,8 @@ async function addPhotos(input, type) {
             if (file.type === 'application/pdf') {
                 await loadPdfLib();      // 쓰는 순간 받는다 (workerSrc 설정 포함)
                 const arrayBuffer = await file.arrayBuffer();
-                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                // ★isEvalSupported:false 를 빼지 말 것 — 악성 PDF 가 앱 권한으로 코드를 실행한다(CVE-2024-4367, pdf.js 4.2 미만)
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
                 
                 for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
                     const page = await pdf.getPage(pageNum);

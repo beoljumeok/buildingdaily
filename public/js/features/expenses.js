@@ -66,7 +66,8 @@ async function addExpPhotos(input) {
             if (file.size > 20 * 1024 * 1024) throw new Error('파일은 한 장당 20MB 이하로 넣어 주세요.');
             if (file.type === 'application/pdf') {
                 await loadPdfLib();
-                const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+                // ★isEvalSupported:false 를 빼지 말 것 — 악성 PDF 의 코드 실행 차단(CVE-2024-4367)
+                const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer(), isEvalSupported: false}).promise;
                 for (let i = 1; i <= pdf.numPages; i++) {
                     const page = await pdf.getPage(i), viewport = page.getViewport({scale:2});
                     const canvas = document.createElement('canvas');
