@@ -9,7 +9,7 @@ import { uploadPhotosToStorage, renderPhotos } from './photos.js';
 
 import { renderComplaintCard, splitComplaintContent } from './complaints.js';
 import { setSubscription } from '../subscriptions.js';
-import { renderTodayFeed } from './today.js';
+import { renderTodayFeed, lineFacility } from './today.js';
 import { entryStart, entryDone } from '../usage.js';
 import { refreshSiteSummary } from './summary.js';
 import { setRecordDate } from './record.js';
@@ -620,7 +620,7 @@ function renderLogsFiltered() {
             const lineMeta = Array.isArray(data.meta) ? data.meta : [];
             const subOf = (key) => {
                 const m = lineMeta.find((x) => x && x.line === key);
-                return m ? [m.at, m.cat].filter(Boolean).join(' · ') : '';
+                return m ? [m.at, lineFacility(m.cat || '', `${key} ${m.loc || ''}`)].filter(Boolean).join(' · ') : '';
             };
             const rows = (data.content || '').split('\n')
                 .map((s) => s.trim()).filter(Boolean)
@@ -886,7 +886,7 @@ function renderMoaV2() {
             const lineMeta = Array.isArray(d.meta) ? d.meta : [];
             const catOf = (key) => {
                 const m = lineMeta.find((x) => x && x.line === key);
-                return (m && m.cat) ? m.cat : '';
+                return (m && m.cat) ? lineFacility(m.cat, `${key} ${m.loc || ''}`) : '';
             };
             const rows = (d.content || '').split('\n')
                 .map((s) => s.trim()).filter(Boolean)
@@ -1085,9 +1085,10 @@ async function timelineRows(q) {
             const line = raw.trim().replace(/^[-—•·]\s*/, '');
             if (!line || isRoutineOnly(line)) return;
             const m = meta.find(x => x && x.line === line);
+            const cat = (m && m.cat) ? lineFacility(m.cat, `${line} ${m.loc || ''}`) : '';
             // 줄 본문 + (있으면) AI가 남긴 위치·분류까지 훑는다 — meta가 없어도 본문만으로 동작
-            if (hitsAll(`${line} ${m ? m.loc + ' ' + m.cat : ''}`)) {
-                rows.push({ date: d.date || '', kind: '일지', line, cat: (m && m.cat) || '' });
+            if (hitsAll(`${line} ${m ? m.loc + ' ' + cat : ''}`)) {
+                rows.push({ date: d.date || '', kind: '일지', line, cat });
             }
         });
     });
@@ -1144,10 +1145,11 @@ async function recordsTimelineRows(q) {
     const hitsAll = (hay) => { const h = hay.toLowerCase(); return needles.every((n) => h.includes(n)); };
     const rows = [];
     for (const r of recCache.rows) {
-        const cat = r.legacyCategory || '';
+        const rawCat = r.legacyCategory || '';
         if (r.kind === '민원') {
             const rawText = String(r.text || '').trim();
             if (!rawText) continue;
+            const cat = rawCat ? lineFacility(rawCat, `${rawText} ${subjText(r.loc)}`) : '';
             const push = (line) => rows.push({ date: r.date || '', kind: '민원', line, cat, status: r.status || '' });
             // 민원 한 건에 여러 항목이 뭉쳐 있는 실데이터가 많다 — 모아보기 카드와 같은 기준으로 쪼갠다.
             const hits = splitComplaintContent(rawText).filter(hitsAll);
@@ -1159,6 +1161,7 @@ async function recordsTimelineRows(q) {
         // 일지 — 줄머리는 저장 때 이미 벗겨져 있지만, 옛 손입력분을 위해 한 번 더 훑는다
         const line = String(r.text || '').trim().replace(/^[-—•·]\s*/, '');
         if (!line || isRoutineOnly(line)) continue;
+        const cat = rawCat ? lineFacility(rawCat, `${line} ${r.loc || ''}`) : '';
         if (hitsAll(`${line} ${r.loc || ''} ${cat}`)) {
             rows.push({ date: r.date || '', kind: '일지', line, cat });
         }

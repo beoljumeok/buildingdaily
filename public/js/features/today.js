@@ -102,10 +102,11 @@ const STD_FACILITIES = ['승강기', '소방설비', '기계설비', '전기설�
 // includes 매칭이라 순서가 곧 우선순위다(먼저 걸리는 쪽이 이긴다).
 const FACILITY_ALIAS = [
     ['승강기', ['승강기', '엘리베이터', '엘베', 'E/V', 'EV']],
-    ['소방설비', ['소방', '방화', '화재', '스프링클러', '감지기', '수신반', '소화', '피난', '유도등']],
+    ['소방설비', ['소방', '방화', '화재', '스프링클러', '감지기', '수신반', '소화', '피난', '유도등', '비상벨', '제연']],
     ['기계설비', ['기계', '급배수', '급수', '배수', '펌프', '저수조', '물탱크', '집수정', '정화조',
-        '냉난방', '보일러', '공조', '환기', '인버터', '배관', '난방', '냉방', '에어컨']],
-    ['전기설비', ['전기', 'EPS', '등기구', '복도등', '콘센트', '배전', '수전', '분전', '누전', '차단기', '센서등']],
+        '냉난방', '보일러', '공조', '환기', '인버터', '배관', '난방', '냉방', '에어컨', '열교환기', '냉동기', '칠러', '팬코일']],
+    ['전기설비', ['전기', 'EPS', '등기구', '복도등', '콘센트', '배전', '수전', '분전', '누전', '차단기', '센서등',
+        '변압기', '한전', '발전기', '형광등', 'LED', '전등', '안정기']],
 ];
 // ★장치가 설비를 정한다 — 놓인 곳이 아니다 (2026-11-09 실사용: "기계실 출입문 유도등 미점등"이 기계설비 이상으로 찍힘).
 //   모델은 '기계실'을 보고 facility 를 기계설비로, 비고를 "출입문 유도등 미점등"으로 냈다. 비고에 놓인 곳과 상관없이
@@ -125,7 +126,7 @@ const DEVICE_FACILITY = [
 // ponytail: FACILITY_ALIAS 낱말 포함 여부만 본다 — 업체명이 작업과 다른 설비를 가리키면("○○전기 펌프 수리" 는 두 설비라 안전)
 //   한 설비 낱말만 있는 오판은 못 거른다. 사례가 나오면 낱말표를 좁힐 것. 검사: node scripts/check-line-facility.mjs
 function lineFacility(cat, text) {
-    if (!STD_FACILITIES.includes(cat)) return cat;
+    if (!STD_FACILITIES.includes(cat) && cat !== '기타') return cat;
     const hits = FACILITY_ALIAS.filter(([, words]) => words.some(w => String(text || '').includes(w)));
     return hits.length === 1 ? hits[0][0] : cat;
 }
@@ -2363,14 +2364,15 @@ async function restoreTodayThread() {
             const byLine = new Map((Array.isArray(meta) ? meta : []).map(m => [m && m.line, m || {}]));
             for (const line of String(logSnap.docs[0].data().content || '').split('\n').map(s => s.trim()).filter(Boolean)) {
                 const m = byLine.get(line) || {};
-                anchors.push(mkAnchor({ kind: '일지', logId: logSnap.docs[0].id, logDate: date, line, category: m.cat || '', date, at: m.at || '' }));
+                anchors.push(mkAnchor({ kind: '일지', logId: logSnap.docs[0].id, logDate: date, line, category: lineFacility(m.cat || '', `${line} ${m.loc || ''}`), date, at: m.at || '' }));
             }
         }
         compSnap.forEach(doc => {
             const c = doc.data();
             const ts = c.createdAt && typeof c.createdAt.toDate === 'function' ? c.createdAt.toDate() : null;
-            anchors.push(mkAnchor({ kind: '민원', id: doc.id, line: c.content || c.title || '',
-                                 category: c.category || '', date, status: c.status || '처리중', at: ts ? timeLabel(ts) : '' }));
+            const cLine = c.content || c.title || '';
+            anchors.push(mkAnchor({ kind: '민원', id: doc.id, line: cLine,
+                                 category: lineFacility(c.category || '', `${cLine} ${c.subjectMain || ''}`), date, status: c.status || '처리중', at: ts ? timeLabel(ts) : '' }));
         });
         if (!anchors.length) return;
         // ★원문 말풍선도 되살린다(12-10 사용자 "카톡 같은 메신저"). 적은 직후엔 '내 말 → 정리 결과'로 보이다가
@@ -3360,3 +3362,4 @@ const _micBtn = document.getElementById('todayMicBtn');
 if (_micBtn && micOk()) { _micBtn.hidden = false; micUi('off'); }
 const _pillMic = document.getElementById('tdmPillMic');   // 휴대폰 홈 카드의 마이크 — 같은 조건으로만 보인다
 if (_pillMic && micOk()) _pillMic.hidden = false;
+export { lineFacility };
