@@ -11,6 +11,7 @@
 
 import { readFileSync } from 'node:fs';
 import { loadTodayApp, loadInspection } from './lib/today-app.mjs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 // 제공자 전환 — 같은 프롬프트·같은 케이스·같은 판정으로 모델만 갈아끼운다.
 //   PROVIDER=claude 를 주면 Anthropic 으로 간다. 이사 비용을 숫자로 재기 위한 것이다
@@ -35,14 +36,13 @@ if (!key) {
 // 문체 작업(공문 다듬기)을 견주려면 CLAUDE_MODEL=claude-sonnet-5 로 덮어쓸 것.
 const CLAUDE_MODEL = process.env.CLAUDE_MODEL || 'claude-haiku-4-5';
 
-const SRC = new URL('../public/js/features/today.js', import.meta.url);
 const GEM = new URL('../functions/gemini.js', import.meta.url);
 const MODEL = (readFileSync(GEM, 'utf8').match(/^const MODEL = "([^"]+)"/m) || [])[1];
 if (!MODEL) { console.error('functions/gemini.js에서 MODEL 핀을 못 읽음'); process.exit(1); }
 const REFERER = 'https://buildingdaily-app.web.app/';   // 키 referrer 제한 대비(§4.11)
 
 // today.js의 `const prompt = \`…\`;` 백틱 블록을 통째로 가져와 ${text}만 채운다
-const src = readFileSync(SRC, 'utf8');
+const src = readTodaySrc();
 // 이 저장소는 CRLF다 — 종결자를 `;\n으로 잡으면 못 찾는다(실측)
 const m = src.match(/const prompt = `([\s\S]*?)`;\r?\n/);
 if (!m) { console.error('today.js에서 프롬프트 블록을 못 찾음 — 코드 구조가 바뀌었는지 확인'); process.exit(1); }

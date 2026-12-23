@@ -10,6 +10,7 @@
 import { chromium } from 'playwright-core';
 import { parse } from 'acorn';
 import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const fail = [];
 const ok = (c, m) => { console.log((c ? '  OK   ' : '  FAIL ') + m); if (!c) fail.push(m); };
@@ -155,7 +156,7 @@ await browser.close();
 // ══════════════════ [배선] ══════════════════
 console.log('\n[배선] 생성 경로마다 dual-write 가 걸렸는가');
 const read = (p) => readFileSync(p, 'utf8');
-const today = read('public/js/features/today.js');
+const today = readTodaySrc();
 const worklog = read('public/js/features/worklog.js');
 const recjs = read('public/js/api/records.js');
 

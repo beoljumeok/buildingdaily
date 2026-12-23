@@ -11,6 +11,7 @@
 //   왕복 시간'을 없는 모델(404)로 잰다. 503도 생성을 안 하고 즉시 거절이라 왕복 구조가 같다.
 //   ★이건 근사다. 그렇게 적어 둔다 — 추측을 실측처럼 보고하지 않기 위해.
 import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const KEY = process.env.GEMINI_KEY;
 if (!KEY) {
@@ -28,12 +29,12 @@ const MODEL_HIGH = pick(/const MODEL_HIGH = "([^"]+)"/);
 const RETRY_WAIT = Number(pick(/setTimeout\(r, (\d+)\)/, '600'));
 
 // today.js 의 진짜 프롬프트 — 길이가 지연에 영향을 준다. CRLF 라 \r? 필수(§8-9)
-const todaySrc = readFileSync('public/js/features/today.js', 'utf8');
+const todaySrc = readTodaySrc();
 const m = todaySrc.match(/const prompt = `([\s\S]*?)`;\r?\n/);
 if (!m) { console.error('today.js 프롬프트 블록을 못 찾음'); process.exit(1); }
 const PROMPT = m[1].replace('${text}', '어제 501호 누수 신고 받고 배관 잠갔고 오늘 승강기 점검 업체 불렀어');
 
-const clientCeil = Number((readFileSync('public/js/features/today.js', 'utf8')
+const clientCeil = Number((readTodaySrc()
     .match(/EXTRACT_TIMEOUT_MS\s*=\s*(\d+)/) || [])[1] || 0);
 
 async function call(model) {

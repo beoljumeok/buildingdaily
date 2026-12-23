@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bootApp } from './boot-fake-app.mjs';
+import { TODAY_FILES } from './today-src.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'public');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -21,7 +22,8 @@ export async function openFakeApp(browser, mut = null) {
             const file = parts.length ? join(ROOT, ...parts) : join(ROOT, 'index.html');
             if (!file.startsWith(ROOT)) { res.writeHead(403).end(); return; }
             let body = await readFile(file);
-            if (mut && file.endsWith(join('features', mut[0]))) {
+            // 'today.js' 는 나뉜 파일 전부를 뜻한다 — 고칠 글자가 있는 파일에서만 바뀐다
+            if (mut && (mut[0] === 'today.js' ? TODAY_FILES : [mut[0]]).some((f) => file.endsWith(join('features', f)))) {
                 const s = String(body);
                 if (s.includes(mut[1])) { body = Buffer.from(s.replace(mut[1], mut[2])); hit = true; }
             }

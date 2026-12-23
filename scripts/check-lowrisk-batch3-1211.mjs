@@ -1,6 +1,7 @@
 // 2026-12-11 3차 묶음(프론트 경합·인쇄·보안 + 백엔드 mustChangePw·카톡 보안) 검증 + 머테이션(--mutate) 테스트
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const mutate = process.argv.includes('--mutate');
@@ -27,7 +28,7 @@ async function test(name, fn) {
 
 // 1. today.js: restoreTodayThread 진입 락 + await 후 재검사 + toggleTodayMic 더블탭 방지 + saveInspectionDraft 에러 캐시 제거 + diffFromToday NaN 방어 + escHtml(dateKo)
 await test('1a. today.js restoreTodayThread 중복 진입 락 및 await 뒤 재검사', () => {
-    let src = read('public/js/features/today.js');
+    let src = readTodaySrc().replace(/\r\n/g, '\n');
     if (mutate) src = src.replace('if (restoreInFlight || state.todayMsgs.length || state.todayDrafts.length) return;', 'if (state.todayMsgs.length || state.todayDrafts.length) return;');
     const body = src.slice(src.indexOf('let restoreInFlight'), src.indexOf('export function onTodayTabEnter'));
     assert.ok(body.includes('if (restoreInFlight || state.todayMsgs.length || state.todayDrafts.length) return;'));
@@ -36,7 +37,7 @@ await test('1a. today.js restoreTodayThread 중복 진입 락 및 await 뒤 재�
 });
 
 await test('1b. today.js toggleTodayMic 더블탭 경합 방지 (micStarting)', () => {
-    let src = read('public/js/features/today.js');
+    let src = readTodaySrc().replace(/\r\n/g, '\n');
     if (mutate) src = src.replace('if (micBusy || micStarting) return;', 'if (micBusy) return;');
     const body = src.slice(src.indexOf('let micStarting'), src.indexOf('async function transcribe'));
     assert.ok(body.includes('if (micBusy || micStarting) return;'));
@@ -44,7 +45,7 @@ await test('1b. today.js toggleTodayMic 더블탭 경합 방지 (micStarting)', 
 });
 
 await test('1c. today.js saveInspectionDraft 실패 시 캐시 자동 삭제', async () => {
-    let src = read('public/js/features/today.js');
+    let src = readTodaySrc().replace(/\r\n/g, '\n');
     if (mutate) {
         src = src.replace(
             /const entry = \{ slots, result: null \};[\s\S]*?write = entry;/,
@@ -78,7 +79,7 @@ await test('1c. today.js saveInspectionDraft 실패 시 캐시 자동 삭제', a
 });
 
 await test('1d. today.js diffFromToday NaN 방어 + keepUnsortedRecord escHtml(dateKo) + mobile todayBusy 해제', () => {
-    let src = read('public/js/features/today.js');
+    let src = readTodaySrc().replace(/\r\n/g, '\n');
     if (mutate) {
         src = src.replace('Number.isFinite(d) ? Math.min(a, d) : a', 'Math.min(a, d)');
     }

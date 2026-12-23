@@ -12,6 +12,7 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { parse } from 'acorn';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const STALL_PORT = 5601;
 const fail = [];
@@ -73,7 +74,7 @@ stall.close();
 
 // ── ④ 세 신고 경로에 실제로 천장이 걸려 있는가 (소스 확인) ────────────
 const read = (p) => readFileSync(p, 'utf8');
-const today = read('public/js/features/today.js');
+const today = readTodaySrc();
 const gem = read('public/js/api/gemini.js');
 const dis = read('public/js/features/dispute.js');
 const dat = read('public/js/utils/date.js');

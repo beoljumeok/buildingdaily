@@ -12,12 +12,12 @@
 //   T3 뒤로 키: 적기 → 홈(쓰던 글 유지) · 분류 확인 → 적기(원문 복귀). 안 막으면 브라우저가 앱을 떠난다
 //   T4 앱 전환: 고치기 창에 쓰던 것이 자동 확정보다 먼저 초안에 들어간다
 //   T5 데스크톱: 같은 입력이 기록(history)을 늘리지 않고 화면 단계도 안 바뀐다 — 대화 줄 그대로
-import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const MUTATE = process.argv.includes('--mutate');
-const SRC = readFileSync(new URL('../public/js/features/today.js', import.meta.url), 'utf8');
+const SRC = readTodaySrc();
 const EOL = SRC.includes('\r\n') ? '\r\n' : '\n';
 // T2 머테이션은 '순서'라 한 줄 바꾸기로는 못 만든다 — 원문에서 그 구간을 잘라 mobileSent 를 앞으로 옮긴 사본을 만든다
 const A = '    await autoCommitPending({ waitForSend: false });';

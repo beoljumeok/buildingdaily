@@ -10,9 +10,9 @@
 //   (운영 가이드 — 범위를 좁히고 '무엇을 넘기나'를 볼 것). 실행하지 않으므로 실제 렌더 결과는
 //   못 본다. 천장이 걸리면 shot-proposal.mjs 로 눈으로 확인할 것.
 import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
-const src = readFileSync(new URL('../public/js/features/today.js', import.meta.url), 'utf8');
+const src = readTodaySrc();
 
 // renderTodayFeed 본문만 — 중괄호 균형으로 잘라낸다
 const body = (() => {

@@ -189,9 +189,9 @@ function staticChecks() {
     const need = [
         ['js/features/complaints.js', 'saveComplaint', ['commitComplaintCreate', 'commitComplaintUpdate']],
         ['js/features/complaints.js', 'deleteComplaint', ['commitComplaintDelete']],
-        ['js/features/today.js', 'addComplaint', ['commitComplaintCreate']],
-        ['js/features/today.js', 'applyEdit', ['commitComplaintUpdate']],
-        ['js/features/today.js', 'removeStored', ['commitComplaintDelete']],
+        ['js/features/todayStore.js', 'addComplaint', ['commitComplaintCreate']],
+        ['js/features/todayEdit.js', 'applyEdit', ['commitComplaintUpdate']],
+        ['js/features/todayStore.js', 'removeStored', ['commitComplaintDelete']],
     ];
     const has2_17 = readPub('js/features/worklog.js').includes('askDeleteLinkedComplaints');
     if (has2_17) need.push(['js/features/worklog.js', 'askDeleteLinkedComplaints', ['commitComplaintDelete']]);
@@ -232,7 +232,7 @@ function staticChecks() {
     // S6 — 민원 문서 저장 객체에 records 전용 필드가 안 섞였다(P0-3 승인 조건)
     const RECORD_ONLY = ['rawText', 'rawRef', 'aiStatus', 'schema', 'legacyRef', 'legacyCategory', 'inputId', 'workLogId'];
     const leak = [];
-    for (const [rel, names] of [['js/features/today.js', ['data']], ['js/features/complaints.js', ['obj']]]) {
+    for (const [rel, names] of [['js/features/todayStore.js', ['data']], ['js/features/complaints.js', ['obj']]]) {
         const src = readPub(rel);
         const tree = parse(src, { ecmaVersion: 'latest', sourceType: 'module' });
         walk(tree, (n) => {

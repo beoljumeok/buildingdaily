@@ -13,9 +13,10 @@
 //   W5 집계: 평일 빈 날 · 사진 수 · 주 시작이 월요일이 아니면 거절
 //   W6 ★낱말 표 한 쌍: 설비 4분야·장치 표가 today.js 와 같다(한쪽만 고치면 본사와 현장이 다르게 가른다)
 import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const SRC = readFileSync(new URL('../functions/weekly.js', import.meta.url), 'utf8');
-const TODAY = readFileSync(new URL('../public/js/features/today.js', import.meta.url), 'utf8');
+const TODAY = readTodaySrc();
 const MUTATE = process.argv.includes('--mutate');
 
 const MUTS = [

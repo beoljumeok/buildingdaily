@@ -13,10 +13,11 @@
 // ★사본을 두지 않는다. 원문에서 함수를 잘라 돌린다(운영 가이드 §8-4).
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const src = (p) => readFileSync(new URL(`../public/js/features/${p}`, import.meta.url), 'utf8');
 const WORKLOG = src('worklog.js');   // CRLF — 정규식에 \r? 필수
-const TODAY = src('today.js');
+const TODAY = readTodaySrc();
 const RECORDS = readFileSync(new URL('../public/js/api/records.js', import.meta.url), 'utf8');
 
 function sliceFn(text, name, where) {

@@ -12,12 +12,12 @@
 //   S3 보통 줄 → 덧붙는 말 없이 '✓ 저장됨'만 · 앞세우는 시스템 문장 없음
 //   S4 ★표시는 화면 전용 — 일지·민원·records 저장 문서에 origin·fallback 이 안 들어간다
 //   S5 오른쪽 결재 칸은 '관리단 결재 기다리는 문서'(소장은 올린 쪽이다)
-import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const MUTATE = process.argv.includes('--mutate');
-const SRC = readFileSync(new URL('../public/js/features/today.js', import.meta.url), 'utf8');
+const SRC = readTodaySrc();
 const MUTS = [
     ['카톡 표시를 안 붙인다', 'today.js', "            ex.items.forEach((it) => { it.origin = 'kakao'; });   // 2-30 — 저장 줄에 '카톡' 표시(화면 전용)", '', ['S1']],
     ['원문 강등 표시를 안 붙인다', 'today.js', "ex = { op: 'add', ref: '', newText: '', items: [{ kind: '일지', summary: text, location: '', category: '', dateOffset: 0, dateISO: null, fallback: true }] };",

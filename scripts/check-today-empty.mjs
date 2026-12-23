@@ -28,7 +28,7 @@ const server = createServer(async (req, res) => {
         const file = parts.length ? join(ROOT, ...parts) : join(ROOT, 'index.html');
         if (!file.startsWith(ROOT)) { res.writeHead(403).end(); return; }
         let body = await readFile(file);
-        if (MUTATE && file.endsWith(join('features', 'today.js'))) body = Buffer.from(String(body).replace(MUT_FROM, MUT_TO));
+        if (MUTATE && file.endsWith(join('features', 'todayFeed.js'))) body = Buffer.from(String(body).replace(MUT_FROM, MUT_TO));
         res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }).end(body);
     } catch { res.writeHead(404).end(); }
 });

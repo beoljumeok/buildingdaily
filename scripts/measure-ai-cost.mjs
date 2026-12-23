@@ -8,6 +8,7 @@
 // ponytail: 환율은 고정값으로 박는다. 소수점 둘째 자리 정확도를 위해 환율 API 를 붙일 이유가 없다 —
 //   자릿수(월 몇 백 원이냐 몇 만 원이냐)만 맞으면 결정이 갈린다.
 import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const GK = process.env.GEMINI_KEY;
 if (!GK) { console.error('GEMINI_KEY 없음'); process.exit(1); }
@@ -28,7 +29,7 @@ const HIGH = (fnSrc.match(/const MODEL_HIGH = "([^"]+)"/) || [])[1];
 // 실물 프롬프트 두 종 (사본 금지 — 소스에서 자른다)
 const aiSrc = readFileSync('public/js/features/ai.js', 'utf8');
 const DOC_T = (aiSrc.match(/const prompt = `([\s\S]*?)`;\r?\n/) || [])[1];
-const todaySrc = readFileSync('public/js/features/today.js', 'utf8');
+const todaySrc = readTodaySrc();
 const EXT_T = (todaySrc.match(/const prompt = `([\s\S]*?)`;\r?\n/) || [])[1];
 
 const DOC_IN = '주차장 차단기 자꾸 고장나서 수리 여러번 했는데 이번엔 노후라 교체가 나을듯. 업체말로는 320';

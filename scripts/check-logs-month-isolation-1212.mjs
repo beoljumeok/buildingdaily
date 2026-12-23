@@ -1,6 +1,7 @@
 // 2026-12-12 모아보기 월 이동 시 오늘·업무기록·본사회신 일지 오염 방지 검증 + 머테이션(--mutate)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const mutate = process.argv.includes('--mutate');
@@ -29,7 +30,7 @@ await test('1. worklog.js 이번 달 캐시 저장 및 최근 일지 격리', ()
 
 // 2. today.js: 모아보기에서 지난달 보고 있어도 '어제 일지' 오탐 방지 + 매월 1일 오탐 방지 + 기존 테스트(logsMonth 없음) 호환
 await test('2. today.js 어제 일지 오탐 방지 (지난달 열람 · 매월 1일 · 기존 테스트 호환)', () => {
-    let src = read('public/js/features/today.js');
+    let src = readTodaySrc().replace(/\r\n/g, '\n');
     if (mutate) {
         src = src.replace(
             /const yMonth = [\s\S]*?if \(!flat && !ylog && recentLogs\.length\)/,

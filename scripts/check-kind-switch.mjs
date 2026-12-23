@@ -14,9 +14,10 @@
 //   Firestore 동작 자체는 못 본다. 뮤테이션 확인법은 파일 맨 아래 주석 참고.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const today = read('public/js/features/today.js');
+const today = readTodaySrc();
 const main  = read('public/js/main.js');
 // 공백을 지우고 본다 — 들여쓰기·줄바꿈이 바뀌어도 헛경보가 나지 않게.
 const flat = (s) => s.replace(/\s+/g, '');

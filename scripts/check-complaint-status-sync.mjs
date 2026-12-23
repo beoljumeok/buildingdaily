@@ -35,8 +35,8 @@ const SLOW = ['U7', 'U10'];   // 천장(3초·8초)을 실제로 기다리는 �
 
 // 상태를 바꾸는 5경로 [파일(public 기준), 함수]  — 수정 폼은 2026-09-14 부터 status 를 안 쓴다(check-complaint-records-sync.mjs)
 const PATHS = [
-    ['js/features/today.js', 'resolveTodayComplaint'],
-    ['js/features/today.js', 'toggleComplaintStatus'],
+    ['js/features/todayFeed.js', 'resolveTodayComplaint'],
+    ['js/features/todayEdit.js', 'toggleComplaintStatus'],
     ['js/features/dashboard.js', 'resolveComplaintFromDash'],
     ['js/features/complaints.js', 'updateComplaintStatus'],
     ['js/features/complaints.js', 'toggleComplaintSubResolved'],
@@ -64,7 +64,7 @@ const MUTATIONS = [
         [['batch.update(d.ref, { status, updatedAt: sv() })', 'batch.set(d.ref, { ...d.data(), status, updatedAt: sv() })']], ['U11']],
     ['커밋이 천장에 걸려도 성공으로 돌려준다', 'js/api/records.js',
         [['        if (!e.capped) throw e;\n', '        if (!e.capped) throw e;\n        return { synced: 0, pending: true };\n']], ['U10']],
-    ['오늘 피드 완료: 알림을 커밋 전에 띄운다', 'js/features/today.js',
+    ['오늘 피드 완료: 알림을 커밋 전에 띄운다', 'js/features/todayFeed.js',
         [["            await commitComplaintStatus(id, {     // records 상태도 같은 batch 로 따라간다(2-20)",
           "            uiToast('완료 처리했습니다.');\n            await commitComplaintStatus(id, {"]], ['P1']],
     ['현황판 완료: 옛 직접 쓰기로 되돌린다', 'js/features/dashboard.js',

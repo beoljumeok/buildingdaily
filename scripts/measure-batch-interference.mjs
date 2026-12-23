@@ -19,13 +19,14 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { loadTodayApp } from './lib/today-app.mjs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const key = process.env.GEMINI_KEY;
 const REPS = Math.max(1, Number(process.env.REPS || 3));
 const R = (p) => new URL(`../${p}`, import.meta.url);
 const MODEL = (readFileSync(R('functions/gemini.js'), 'utf8').match(/^const MODEL = "([^"]+)"/m) || [])[1];
 // 이 저장소는 CRLF — 종결자를 `;\n 으로 잡으면 못 찾는다(§9)
-const TEMPLATE = (readFileSync(R('public/js/features/today.js'), 'utf8').match(/const prompt = `([\s\S]*?)`;\r?\n/) || [])[1];
+const TEMPLATE = (readTodaySrc().match(/const prompt = `([\s\S]*?)`;\r?\n/) || [])[1];
 // ★기준일을 고정한다. 날짜 문자열 하나로도 출력이 갈리는 프롬프트라(§4.14),
 //   날마다 다른 날짜로 재면 '입력 단위의 효과'와 '날짜의 효과'가 섞인다. 신고 당일로 고정.
 const TODAY = process.env.TODAY || '2026-09-10 (목요일)';

@@ -4,15 +4,14 @@
 // ★사본을 두지 않는다(운영 가이드 §8-4). 앱이 돌릴 코드와 여기서 재는 코드가 같다.
 // ★geminiText 는 프록시(functions/gemini.js)처럼 503 에 한 번 재시도한다. 교차 모델 강등과
 //   하루 상한(DAILY_AI_LIMIT)은 흉내 내지 않는다 — 재는 대상이 프롬프트·경계이지 프록시가 아니다.
-import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './today-src.mjs';
 
-const SRC_URL = new URL('../../public/js/features/today.js', import.meta.url);
 const NAMES = ['extractDraft', 'splitSpans', 'verifySpans', 'lastDateWord', 'extractItems', 'textDates', 'inputOffset', 'toDraft'];
 const pad2 = (n) => String(n).padStart(2, '0');
 
 // 설비 점검 정규화(normalizeInspection)를 그 낱말표째 원문에서 잘라 온다 — 순수 코드라 바꿔 끼울 의존이 없다.
 //   src 를 넘기면 그 원문으로(머테이션용).
-export function loadInspection(src = readFileSync(SRC_URL, 'utf8')) {
+export function loadInspection(src = readTodaySrc()) {
     const m = src.match(/const STD_FACILITIES[\s\S]*?\r?\nfunction normalizeInspection\([^)]*\) \{\r?\n[\s\S]*?\r?\n\}/);
     if (!m) throw new Error('today.js 에서 normalizeInspection 을 못 찾음 — 코드 구조가 바뀌었는지 확인');
     return new Function(`${m[0]}\nreturn { normalizeInspection, lineFacility };`)();
@@ -21,7 +20,7 @@ export function loadInspection(src = readFileSync(SRC_URL, 'utf8')) {
 // geminiText 를 넘기면 그걸 쓴다 — 네트워크 없이 폴백·원문 대조를 재는 검사용(check-extract-items).
 export function loadTodayApp({ key, model, todayIso, referer = 'https://buildingdaily-app.web.app/', geminiText: fake = null, src: srcOverride = null }) {
     // src 를 넘기면 그 원문을 쓴다 — 고친 것을 되돌려 검사가 빨개지는지 보는 머테이션용.
-    const src = srcOverride ?? readFileSync(SRC_URL, 'utf8');   // 이 저장소는 CRLF — 정규식에 \r? 필수(§9)
+    const src = srcOverride ?? readTodaySrc();   // 이 저장소는 CRLF — 정규식에 \r? 필수(§9)
     const sliceFn = (name) => {
         const m = src.match(new RegExp(`\\n(?:async )?function ${name}\\([^)]*\\) \\{\\r?\\n[\\s\\S]*?\\r?\\n\\}`));
         if (!m) throw new Error(`today.js 에서 ${name} 을 못 찾음 — 코드 구조가 바뀌었는지 확인`);

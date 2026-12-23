@@ -25,6 +25,7 @@
 // ★단독 실패는 exit 1(회귀), 섞임 실패는 exit 0 + 기록. **아직 못 고친 것을 빨간불로
 //   두면 검사가 양치기 소년이 된다**(§2-6 결정사항). 대신 아래 표에 그대로 남긴다.
 import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const key = process.env.GEMINI_KEY;
 if (!key) { console.error('GEMINI_KEY 없음 — firebase functions:secrets:access GEMINI_KEY'); process.exitCode = 1; }
@@ -32,7 +33,7 @@ if (!key) { console.error('GEMINI_KEY 없음 — firebase functions:secrets:acce
 const R = (p) => new URL(`../${p}`, import.meta.url);
 const MODEL = (readFileSync(R('functions/gemini.js'), 'utf8').match(/^const MODEL = "([^"]+)"/m) || [])[1];
 // 이 저장소는 CRLF — 종결자를 `;\n 으로 잡으면 못 찾는다(§9)
-const TEMPLATE = readFileSync(R('public/js/features/today.js'), 'utf8')
+const TEMPLATE = readTodaySrc()
     .match(/const prompt = `([\s\S]*?)`;\r?\n/)[1];
 
 const now = new Date();

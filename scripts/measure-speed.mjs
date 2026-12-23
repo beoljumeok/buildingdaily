@@ -11,6 +11,7 @@
 import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 import { bootApp } from './lib/boot-fake-app.mjs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const URL_BASE = 'http://localhost:5599';
 const ROOT = new URL('..', import.meta.url);
@@ -78,7 +79,7 @@ for (let i = 0; i < REPEAT; i++)
     for (const id of Object.keys(TABS)) tabTimes[id].push(await goTab(id));
 
 // ── ③ 코드에 박힌 상한값 ─────────────────────────────────────────────
-const todaySrc = read('public/js/features/today.js');
+const todaySrc = readTodaySrc();
 const gemCli = read('public/js/api/gemini.js');
 const gemFn = read('functions/gemini.js');
 const domSrc = read('public/js/utils/dom.js');

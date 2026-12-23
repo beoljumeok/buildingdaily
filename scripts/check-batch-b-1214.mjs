@@ -3,6 +3,7 @@
 // 머테이션: node scripts/check-batch-b-1214.mjs --mutate
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const ROOT = new URL('..', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
@@ -156,7 +157,7 @@ const checks = [
 const files = {
     'public/js/features/notice.js': read('public/js/features/notice.js'),
     'public/js/features/complaints.js': read('public/js/features/complaints.js'),
-    'public/js/features/today.js': read('public/js/features/today.js'),
+    'public/js/features/today.js': readTodaySrc(),
     'public/js/features/worklog.js': read('public/js/features/worklog.js'),
     'public/js/features/auth.js': read('public/js/features/auth.js'),
     'functions/gemini.js': read('functions/gemini.js'),

@@ -1,6 +1,7 @@
 // 2026-12-11 프론트엔드 초저위험 버그 8건 검증 + 머테이션(--mutate) 테스트
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const mutate = process.argv.includes('--mutate');
@@ -233,7 +234,7 @@ await test('7. records.js openPendingRecord 데스크톱 db.batch() 원자 큐�
 
 // 8. today.js: doSaveCore 사진 업로드 withTimeout 천장
 await test('8. today.js doSaveCore flushTodayPhotos 타임아웃 천장', () => {
-    let src = read('public/js/features/today.js');
+    let src = readTodaySrc().replace(/\r\n/g, '\n');
     if (mutate) src = src.replace('withTimeout(flushTodayPhotos(photoDate), PHOTO_CAP_MS, \'__CAPPED__\')', 'flushTodayPhotos(photoDate)');
     const start = src.indexOf('async function doSaveCore(');
     const end = src.indexOf('export async function saveTodayDraft(', start);

@@ -36,8 +36,8 @@ for (const [d, want] of cases) {
 }
 
 // 저장 경로가 실제로 이 함수를 쓰는가
-import { readFileSync } from 'node:fs';
-const src = readFileSync(new URL('../public/js/features/today.js', import.meta.url), 'utf8');
+import { readTodaySrc } from './lib/today-src.mjs';
+const src = readTodaySrc();
 assert.ok(/import \{ lineOf \} from '\.\.\/utils\/text\.js';/.test(src), 'today.js가 lineOf를 import하지 않는다');
 assert.ok(/const content = lineOf\(d\);/.test(src), '민원 저장이 lineOf를 안 거친다');
 

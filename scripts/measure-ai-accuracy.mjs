@@ -19,6 +19,7 @@
 // ponytail: check-extract-live.mjs의 프롬프트 추출·호출 방식을 그대로 따른다(사본 금지 원칙).
 //   표본추출은 고정 시드 없이 상위 N개를 날짜순으로 — 무작위 표본이 필요해지면 그때 시드 추가.
 import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const key = process.env.GEMINI_KEY;
 if (!key) {
@@ -28,11 +29,10 @@ if (!key) {
 const LOG_N = Number((process.argv.find(a => a.startsWith('--logs=')) || '--logs=120').split('=')[1]);
 
 // ── 프롬프트·모델은 원문에서 직접 (사본 두면 조용히 어긋난다) ──
-const SRC = new URL('../public/js/features/today.js', import.meta.url);
 const GEM = new URL('../functions/gemini.js', import.meta.url);
 const MODEL = (readFileSync(GEM, 'utf8').match(/^const MODEL = "([^"]+)"/m) || [])[1];
 if (!MODEL) { console.error('functions/gemini.js에서 MODEL 핀을 못 읽음'); process.exit(1); }
-const src = readFileSync(SRC, 'utf8');
+const src = readTodaySrc();
 const m = src.match(/const prompt = `([\s\S]*?)`;\r?\n/);   // CRLF 저장소 — \r? 필수(§8-9)
 if (!m) { console.error('today.js에서 프롬프트 블록을 못 찾음'); process.exit(1); }
 const TEMPLATE = m[1];

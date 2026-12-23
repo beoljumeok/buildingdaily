@@ -14,6 +14,7 @@
 import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 import { bootApp, mainJsReady, domQuiet } from './lib/boot-fake-app.mjs';
+import { TODAY_FILES } from './lib/today-src.mjs';
 
 const URL_BASE = 'http://localhost:5599';
 const ROOT = new URL('..', import.meta.url);
@@ -164,7 +165,7 @@ for (const id of TABS) {
 }
 
 // ── ⑤ 팝업 문구 이모지 ───────────────────────────────────────────────
-for (const f of ['public/js/features/today.js', 'public/js/features/docs.js', 'public/js/features/approvals.js',
+for (const f of [...TODAY_FILES.map((t) => 'public/js/features/' + t), 'public/js/features/docs.js', 'public/js/features/approvals.js',
                  'public/js/features/expenses.js', 'public/js/features/meetings.js', 'public/js/features/worklog.js',
                  'public/js/features/complaints.js', 'public/js/features/dashboard.js', 'public/js/features/auth.js',
                  'public/js/features/photos.js', 'public/js/utils/dom.js']) {

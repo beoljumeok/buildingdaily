@@ -12,11 +12,12 @@
 //   프록시의 교차 모델 강등과 하루 한도는 여기 없다.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { loadTodayApp } from './lib/today-app.mjs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const key = process.env.GEMINI_KEY;
 const R = (p) => new URL(`../${p}`, import.meta.url);
 const MODEL = (readFileSync(R('functions/gemini.js'), 'utf8').match(/^const MODEL = "([^"]+)"/m) || [])[1];
-const SRC = readFileSync(R('public/js/features/today.js'), 'utf8');
+const SRC = readTodaySrc();
 const pad2 = (n) => String(n).padStart(2, '0');
 const now = new Date();
 const TODAY = process.env.TODAY || `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;

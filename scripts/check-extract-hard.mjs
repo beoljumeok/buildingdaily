@@ -29,6 +29,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadTodayApp } from './lib/today-app.mjs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const PROVIDER = (process.env.PROVIDER || 'gemini').toLowerCase();
 const isClaude = PROVIDER === 'claude';
@@ -37,15 +38,16 @@ if (!key) { console.error(isClaude ? 'ANTHROPIC_API_KEY 없음' : 'GEMINI_KEY �
 const CLAUDE_MODEL = process.env.CLAUDE_MODEL || 'claude-haiku-4-5';
 const SHOW = !!process.env.SHOW;
 
-const SRC = new URL('../public/js/features/today.js', import.meta.url);
 const GEM = new URL('../functions/gemini.js', import.meta.url);
 const MODEL = (readFileSync(GEM, 'utf8').match(/^const MODEL = "([^"]+)"/m) || [])[1];
 const REFERER = 'https://buildingdaily-app.web.app/';
 // REF=HEAD — 작업 트리가 아니라 **커밋된 today.js** 로 잰다(2026-11-09). 다른 세션의 미커밋 프롬프트
 //   수정이 섞이면 '수정 전 기준선'이 아니게 된다. 배포본 = HEAD 인지는 따로 확인할 것(운영 파일 대조).
 const SRC_TEXT = process.env.REF
-    ? execFileSync('git', ['show', `${process.env.REF}:public/js/features/today.js`], { encoding: 'utf8', cwd: fileURLToPath(new URL('..', import.meta.url)) })
-    : readFileSync(SRC, 'utf8');
+    ? readTodaySrc((f) => {   // 나누기 전 커밋이면 today.js 하나뿐이다
+        try { return execFileSync('git', ['show', `${process.env.REF}:public/js/features/${f}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], cwd: fileURLToPath(new URL('..', import.meta.url)) }); } catch { return null; }
+    })
+    : readTodaySrc();
 // 프롬프트는 today.js 원문에서 잘라 쓴다(사본 금지). CRLF 라 \r? 필수(§8-9)
 const TEMPLATE = (SRC_TEXT.match(/const prompt = `([\s\S]*?)`;\r?\n/) || [])[1];
 if (!TEMPLATE) { console.error('today.js 프롬프트 블록을 못 찾음'); process.exit(1); }

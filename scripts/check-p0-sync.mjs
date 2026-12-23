@@ -11,12 +11,13 @@
 //        요구사항이라, 순서를 뒤집으면 여기서 깨져야 한다(정규식 창이 아니라 구문 트리로)
 import { readFileSync } from 'node:fs';
 import { parse } from 'acorn';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const fail = [];
 const ok = (c, m) => { console.log((c ? '  OK   ' : '  FAIL ') + m); if (!c) fail.push(m); };
 const src = (f) => readFileSync(f, 'utf8');
 
-const TODAY = src('public/js/features/today.js');
+const TODAY = readTodaySrc();
 const WORKLOG = src('public/js/features/worklog.js');
 const RECORDS = src('public/js/api/records.js');
 

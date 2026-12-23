@@ -11,6 +11,7 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { bootApp } from './lib/boot-fake-app.mjs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const browser = await chromium.launch({ channel: 'msedge' });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
@@ -93,7 +94,7 @@ console.log('check-today-autocommit OK — 분류가 늦게 끝나도 탭 이동
 // "1분 이상 걸린다"는 신고의 절반은 '끝나긴 하는데 오래'가 아니라 '끝났는데 화면이 안 풀림'이다.
 // todayBusy 가 true 로 굳으면 '적기' 버튼이 영영 안 눌리고 "정리하는 중…"만 남는다.
 {
-  const src = readFileSync(new URL('../public/js/features/today.js', import.meta.url), 'utf8');
+  const src = readTodaySrc();
   const i = src.indexOf('state.todayBusy = true;');
   const blk = src.slice(i, i + 1600);
   assert.ok(blk.includes('} finally {') && blk.includes('state.todayBusy = false;'),
@@ -132,7 +133,7 @@ console.log('  ↳ 추출 대기 상한 · busy 해제 보장 확인');
 // 그건 맞는 판단이지만, **아무 말 없이** 보류하면 소장은 "적었는데 없다"로 겪는다.
 // 2026-08-26 실사용에서 정확히 그 사고가 났다 — 침묵이 유실과 구별되지 않는다.
 {
-  const src = readFileSync(new URL('../public/js/features/today.js', import.meta.url), 'utf8');
+  const src = readTodaySrc();
   const i = src.indexOf('const oldest = state.todayDrafts.reduce');
   assert.ok(i > 0, 'autoCommitPending 의 과거날짜 판정부를 못 찾았다');
   const blk = src.slice(i, i + 700);

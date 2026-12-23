@@ -14,11 +14,11 @@
 //
 // ★사본을 두지 않는다 — today.js 원문에서 잘라 돌린다(scripts/lib/today-app.mjs).
 import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
 import { loadTodayApp } from './lib/today-app.mjs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const TODAY = '2026-09-10';
-const SRC = readFileSync(new URL('../public/js/features/today.js', import.meta.url), 'utf8');
+const SRC = readTodaySrc();
 // 1차 프롬프트는 문구가 바뀔 수 있다 — 응답 모양({"spans"})으로 알아본다
 const isSplit = (prompt) => prompt.includes('{"spans"');
 

@@ -4,8 +4,9 @@
 // 코드는 today.js 원문에서 잘라 온다(사본 없음). 모델 호출 없음.
 import { readFileSync } from 'node:fs';
 import { loadTodayApp } from './lib/today-app.mjs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
-const SRC = readFileSync(new URL('../public/js/features/today.js', import.meta.url), 'utf8');
+const SRC = readTodaySrc();
 const WL_SRC = readFileSync(new URL('../public/js/features/worklog.js', import.meta.url), 'utf8');
 const draft = (category, summary) => ({ kind: '일지', summary, location: '', category, dateOffset: 0, dateISO: null });
 

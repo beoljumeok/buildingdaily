@@ -1,6 +1,7 @@
 // 같은 날짜를 함께 읽는 두 저장 경로와 Firestore의 문서 충돌 재시도를 로컬에서 검사한다.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const grab = (source, name) => {
@@ -11,7 +12,7 @@ const grab = (source, name) => {
 const date = '2026-11-19';
 const fieldValue = { serverTimestamp: () => 'server-time' };
 const firebase = { firestore: { FieldValue: fieldValue } };
-const today = read('public/js/features/today.js');
+const today = readTodaySrc().replace(/\r\n/g, '\n');
 const api = read('public/js/api/firebase.js');
 const kakao = read('functions/kakao.js');
 const atomicSource = api.includes('async function writeWorkLogDay(') ? grab(api, 'writeWorkLogDay') : '';

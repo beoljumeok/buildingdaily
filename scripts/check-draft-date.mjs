@@ -6,10 +6,9 @@
 // ★머테이션도 같이 잰다. 가드를 옛 규칙으로 되돌렸을 때 이 검사가 실제로 빨개지는지
 //   확인하지 않으면, 통과가 '막고 있다'는 뜻인지 '아무것도 안 재고 있다'는 뜻인지 모른다.
 import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
-const SRC = new URL('../public/js/features/today.js', import.meta.url);
-const src = readFileSync(SRC, 'utf8');   // 이 저장소는 CRLF — 아래 정규식에 \r? 필수
+const src = readTodaySrc();   // 이 저장소는 CRLF — 아래 정규식에 \r? 필수
 
 // today.js 의 inputOffset · toDraft 를 통째로 잘라 온다. 참조하는 것은 전부 인자로 넣어 준다.
 function sliceFn(text, name) {

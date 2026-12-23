@@ -8,12 +8,12 @@
 //   I2 ★몇 번 써 본 사람(일지 3일치)에겐 예시를 안 띄우고, 일지 목록이 비어도(월초) 계속 안 띄운다
 //   I3 왼쪽 말풍선 아이콘은 연달아 오는 묶음의 첫 칸에만
 //   I4 ★저장 말풍선의 × 는 글과 같은 줄의 제 칸 — 긴 글을 덮지 않는다 · 짧은 글도 말풍선 폭은 넉넉히
-import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const MUTATE = process.argv.includes('--mutate');
-const SRC = readFileSync(new URL('../public/js/features/today.js', import.meta.url), 'utf8');
+const SRC = readTodaySrc();
 // [이름, 파일, 고친 뒤 글자, 되돌린 글자, 빨개져야 할 검사 머리들]
 const MUTS = [
     ['인사 말풍선 대신 옛 한 줄', 'today.js',

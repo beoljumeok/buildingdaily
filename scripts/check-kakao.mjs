@@ -10,6 +10,7 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { timingSafeEqual } from 'node:crypto';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const src = read('functions/kakao.js');
@@ -166,7 +167,7 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
     assert.strictEqual(rec.date, '2026-08-27', 'date(보낸 날 = 분류 기준일)가 안 담긴다');
 
     // ★앱이 집는 조건과 **실제로** 맞물리는가 — today.js 의 필터를 원문에서 읽어 이 기록에 대 본다
-    const todayJs = read('public/js/features/today.js');
+    const todayJs = readTodaySrc();
     // 줄 끝까지 잡는다 — 조건 안에 has(r.id) 괄호가 있어 [^)] 로는 중간에서 끊긴다
     const pick = /\.filter\(r => (r\.source === 'kakao' && r\.aiStatus === 'pending'[^\r\n]*)\)\r?\n/.exec(todayJs);
     assert.ok(pick, 'today.js classifyKakaoInbox 의 필터를 못 찾았다 — 검사가 낡았다');

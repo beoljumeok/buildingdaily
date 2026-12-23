@@ -6,10 +6,10 @@
 // 실사용 입력: "오늘 시설물 점검시 소방 3층, 기계실 출입문 유도등 미점등, 702호 방향 복도미점등 교체했어 …"
 //   모델은 '기계실'을 보고 기계설비 이상 "출입문 유도등 미점등"을 냈다. 유도등은 어디 있든 소방설비다.
 // 모델 응답은 그날 실제로 나온 꼴을 그대로 쓴다(실모델 호출 없음). 코드는 today.js 원문에서 잘라 온다(사본 없음).
-import { readFileSync } from 'node:fs';
 import { loadInspection } from './lib/today-app.mjs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
-const SRC = readFileSync(new URL('../public/js/features/today.js', import.meta.url), 'utf8');
+const SRC = readTodaySrc();
 const ins = (facility, status, note = '') => ({ facility, status, note });
 const slot = (out, f) => out.find((s) => s.facility === f);
 

@@ -9,6 +9,7 @@
 //
 // 프롬프트·모델 핀은 원문에서 직접 읽는다(사본 금지 — check-extract-live.mjs와 같은 방식).
 import { readFileSync } from 'node:fs';
+import { readTodaySrc } from './lib/today-src.mjs';
 
 const key = process.env.GEMINI_KEY;
 if (!key) {
@@ -16,11 +17,10 @@ if (!key) {
     process.exit(1);
 }
 
-const SRC = new URL('../public/js/features/today.js', import.meta.url);
 const GEM = new URL('../functions/gemini.js', import.meta.url);
 const MODEL = (readFileSync(GEM, 'utf8').match(/^const MODEL = "([^"]+)"/m) || [])[1];
 if (!MODEL) { console.error('functions/gemini.js에서 MODEL 핀을 못 읽음'); process.exit(1); }
-const src = readFileSync(SRC, 'utf8');
+const src = readTodaySrc();
 const m = src.match(/const prompt = `([\s\S]*?)`;\r?\n/);   // CRLF 저장소 — \r? 필수(§8-9)
 if (!m) { console.error('today.js에서 프롬프트 블록을 못 찾음'); process.exit(1); }
 const TEMPLATE = m[1];
