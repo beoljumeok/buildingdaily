@@ -105,27 +105,36 @@ export async function fitExpensePaper(root) {
     d.close();
     const paper = d.querySelector('.exp-doc'), copies = [...paper.querySelectorAll('.exp-doc-attach img')];
     paper.style.zoom = '';
-    let total = 0;
-    copies.forEach((img, i) => {
+    copies.forEach(img => {
         img.style.setProperty('width', '100%', 'important');
         img.style.setProperty('max-height', 'none', 'important');
-        total += img.getBoundingClientRect().width * images[i].naturalHeight / images[i].naturalWidth;
         img.style.setProperty('height', '0px', 'important');
     });
-    const available = Math.max(40 * MM, PAGE_H - paper.getBoundingClientRect().height);
-    const width = Math.min(100, total ? available / total * 100 : 100).toFixed(3) + '%';
-    copies.forEach((img, i) => {
-        for (const target of [img, images[i]]) {
-            target.style.setProperty('width', width, 'important');
-            target.style.setProperty('height', 'auto', 'important');
-            target.style.setProperty('max-height', 'none', 'important');
-            target.style.aspectRatio = `${images[i].naturalWidth} / ${images[i].naturalHeight}`;
-        }
-    });
-    // ponytail: 매우 긴 제목·비고도 잘라내지 않는다. 머리말만 한 쪽을 넘을 때는 문서 전체를 줄인다.
+    // 폭을 다 썼을 때 그림마다 높이
+    const fullHeights = () => copies.map((img, i) => img.getBoundingClientRect().width * images[i].naturalHeight / images[i].naturalWidth);
+    const sum = list => list.reduce((a, b) => a + b, 0);
+    // ponytail: 매우 긴 제목·비고도 잘라내지 않는다. 그림 자리 40mm 가 안 남을 때만 문서 전체를 줄인다.
+    const least = Math.min(40 * MM, sum(fullHeights()));
     let zoom = 1;
-    while (paper.getBoundingClientRect().height > PAGE_H && zoom > 0.01) {
+    while (paper.getBoundingClientRect().height + least > PAGE_H && zoom > 0.01) {
         zoom = Math.max(0.01, zoom - 0.02); paper.style.zoom = zoom.toFixed(2);
     }
     inner.style.zoom = zoom < 1 ? zoom.toFixed(2) : '';
+    // 한 장이거나, 줄이지 않고도 한 쪽에 다 들어가면 한 쪽. 여러 장이 넘치면 첫 장은 표 아래에 두고
+    //   둘째 장부터 새 쪽에 한 장씩 크게 — 한 쪽에 몰면 A4 두 장이 70×99mm 가 되어 금액이 안 읽혔다(12-23).
+    const heights = fullHeights(), total = sum(heights), box = paper.getBoundingClientRect();
+    const available = PAGE_H - box.height, split = copies.length > 1 && total > available;
+    const attach = copies[0]?.closest('.exp-doc-attach').getBoundingClientRect();
+    copies.forEach((img, i) => {
+        // 첫 쪽은 표가, 마지막 쪽은 명의·직인이 자리를 먹는다. 2 = 그림 테두리
+        const taken = i === 0 ? attach.top - box.top : i === copies.length - 1 ? box.bottom - attach.bottom : 0;
+        const width = Math.min(100, (split ? (PAGE_H - 2 - taken) / heights[i] : available / total) * 100).toFixed(3) + '%';
+        const target = images[i];
+        target.style.setProperty('width', width, 'important');
+        target.style.setProperty('height', 'auto', 'important');
+        target.style.setProperty('max-height', 'none', 'important');
+        target.style.aspectRatio = `${target.naturalWidth} / ${target.naturalHeight}`;
+        target.style.breakBefore = split && i ? 'page' : '';
+    });
+    root.dispatchEvent(new Event('refit'));   // 그림 크기가 바뀌었다 — 미리보기 틀이 높이를 다시 잡는다(안 잡으면 아래가 잘린다)
 }

@@ -754,6 +754,7 @@ function fitApprovalDocPreview() {
         doc.querySelectorAll('img').forEach(img => { if (!img.complete) img.addEventListener('load', fitApprovalDocPreview, { once: true }); });
     }).observe(doc, { childList: true });
     window.addEventListener('resize', fitApprovalDocPreview);
+    doc.addEventListener('refit', fitApprovalDocPreview);   // 지출품의서 그림 맞춤 뒤(expensePaper.js)
     const scaler = document.getElementById('approvalDocScaler');
     scaler?.addEventListener('click', (e) => {
         if (!matchMedia('(max-width: 640px)').matches || e.target.closest('a, button, img')) return;

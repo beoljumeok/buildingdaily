@@ -73,6 +73,7 @@ function initPreviewScaler(contentId, scalerId, afterFit) {
     // 탭 진입 시 renderDocumentPreview(tabId) 가 미리보기를 다시 그려 MutationObserver 가 fit() 을
     // 태운다 — 그래서 이 resize 리스너만으로 충분하다. (2026-08-20 확인)
     window.addEventListener('resize', fit);
+    doc.addEventListener('refit', fit);   // 지출품의서 그림 맞춤 뒤(expensePaper.js)
 }
 
 export function renderDocumentPreview(tabId) {

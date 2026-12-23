@@ -1,4 +1,5 @@
 // 실행: node scripts/check-expense-paper.mjs (설치된 playwright-core + Edge 사용)
+// 머테이션: --mutate=1 맞춤 제거 · 2 여러 장도 한 쪽에 몰기(12-23 이전) · 3 결재함 틀 높이 다시 안 잡기 — 셋 다 실패해야 정상
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -14,8 +15,13 @@ const pagesIn = pdf => (pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 let app;
 try {
-    const mutate = process.argv.includes('--mutate');
-    app = await openFakeApp(browser, mutate ? ['expensePaper.js', "const width = Math.min(100, total ? available / total * 100 : 100).toFixed(3) + '%';", "const width = '100%';"] : null);
+    const mutate = process.argv.find(a => a.startsWith('--mutate'));
+    const MUTATIONS = {
+        1: ['expensePaper.js', '(split ? (PAGE_H - 2 - taken) / heights[i] : available / total) * 100', '100'],
+        2: ['expensePaper.js', 'copies.length > 1 && total > available', 'false'],
+        3: ['approvals.js', "doc.addEventListener('refit', fitApprovalDocPreview);", ''],
+    };
+    app = await openFakeApp(browser, mutate ? MUTATIONS[mutate.split('=')[1] || 1] : null);
     const { page } = app;
     await page.context().addInitScript(() => { window.print = () => { window.__printed = true; }; });
     const fixture = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><style>td{font:11pt Arial;border:1px solid #333}.xl65{background:#ccc;text-align:center;font-weight:bold}</style><body><table width="600" style="border-collapse:collapse"><colgroup><col width="100"><col width="500"></colgroup><tr height="60"><td colspan="2" class="xl65">주 간 업 무 일 지</td></tr><tr height="300"><td>금액</td><td>1,980,000원<br>내용 보존</td></tr></table></body></html>`;
@@ -102,10 +108,17 @@ try {
 
     if (out) { await mkdir(out, { recursive: true }); await writeFile(join(out, 'clean-excel.png'), Buffer.from((await page.evaluate(() => window.__clean)).split(',')[1], 'base64')); }
     for (const spec of [
-        { name: 'portrait', w: 600, h: 1800, count: 1, note: '' },
-        { name: 'long-note', w: 600, h: 1800, count: 1, note: Array(20).fill('비고 내용을 줄마다 모두 보존합니다.').join('\n') },
-        { name: 'landscape', w: 1800, h: 600, count: 1, note: '가로 표' },
-        { name: 'two-images', w: 600, h: 1800, count: 2, note: '첨부 두 장' },
+        { name: 'portrait', w: 600, h: 1800, count: 1, pages: 1, note: '' },
+        { name: 'long-note', w: 600, h: 1800, count: 1, pages: 1, note: Array(20).fill('비고 내용을 줄마다 모두 보존합니다.').join('\n') },
+        { name: 'landscape', w: 1800, h: 600, count: 1, pages: 1, note: '가로 표' },
+        // 여러 장: 줄이지 않고 다 들어가면 한 쪽, 넘치면 둘째 장부터 새 쪽에 한 장씩(12-23)
+        { name: 'two-short', w: 1800, h: 600, count: 2, pages: 1, note: '짧은 표 두 장' },
+        { name: 'two-a4', w: 1240, h: 1754, count: 2, pages: 2, minMm: 140, note: '첨부 두 장' },
+        { name: 'three-a4', w: 1240, h: 1754, count: 3, pages: 3, minMm: 140, note: '' },
+        { name: 'two-tall', w: 600, h: 1800, count: 2, pages: 2, note: '아주 긴 그림 두 장' },
+        { name: 'two-a4-long-note', w: 1240, h: 1754, count: 2, pages: 2, note: Array(30).fill('비고 내용을 줄마다 모두 보존합니다.').join('\n') },
+        // 12-23 이전에 저장된 문서 — 한 쪽에 몰려고 줄인 폭이 그림에 박혀 있다
+        { name: 'two-a4-old-saved', w: 1240, h: 1754, count: 2, pages: 2, minMm: 140, note: '', oldWidth: '38.774%' },
     ]) {
         await page.evaluate(async spec => {
             const { buildExpenseDocHtml } = await import('/js/features/expenses.js');
@@ -114,6 +127,7 @@ try {
             cx.strokeStyle = '#333'; cx.strokeRect(2, 2, c.width - 4, c.height - 4);
             cx.fillStyle = '#000'; cx.font = '24px sans-serif'; cx.fillText('첨부 첫 줄', 20, 35); cx.fillText('첨부 마지막 줄', 20, c.height - 20);
             window.__expenseHtml = String(buildExpenseDocHtml({ expDate: new Date().toLocaleDateString('sv-SE'), expTitle: '지출품의서 자동 한 장 맞춤 검증', expNote: spec.note, expAmount: 1980000, expPhotos: Array(spec.count).fill(c.toDataURL()) }, '검증 현장'));
+            if (spec.oldWidth) window.__expenseHtml = window.__expenseHtml.replaceAll('style="display:block; width:100%; height:auto;', `style="display:block; width:${spec.oldWidth} !important; height:auto !important; max-height:none !important;`);
             document.getElementById('expPreviewArea').innerHTML = window.__expenseHtml;
             document.getElementById('approvalDocContent').innerHTML = window.__expenseHtml;
         }, spec);
@@ -126,12 +140,13 @@ try {
             const popup = await popupPromise;
             await popup.waitForFunction(() => window.__printed, { timeout: 12000 });
             const pdf = await popup.pdf({ preferCSSPageSize: true, printBackground: true });
-            assert.equal(pagesIn(pdf), 1, `${spec.name}/${route}: 실제 PDF 한 쪽`);
+            assert.equal(pagesIn(pdf), spec.pages, `${spec.name}/${route}: 실제 PDF ${spec.pages}쪽`);
             const bounds = await popup.evaluate(() => {
                 const doc = document.querySelector('.exp-doc');
                 return { width: doc.getBoundingClientRect().width, images: [...doc.querySelectorAll('img')].map(i => ({ w: i.getBoundingClientRect().width, h: i.getBoundingClientRect().height })), sign: !!doc.querySelector('.exp-doc-sign')?.textContent };
             });
             assert(bounds.sign && bounds.images.length === spec.count && bounds.images.every(i => i.w > 5 && i.h > 5), '첨부와 서명 유실 없음');
+            if (spec.minMm) assert(bounds.images.every(i => i.w / 96 * 25.4 >= spec.minMm), `${spec.name}/${route}: 그림 폭 ${spec.minMm}mm 이상 — ${JSON.stringify(bounds.images)}`);
             if (out) {
                 await writeFile(join(out, `${spec.name}-${route}.pdf`), pdf);
                 await popup.setViewportSize({ width: 718, height: 1047 });
@@ -140,7 +155,28 @@ try {
             }
             await popup.close();
         }
-        console.log(`PASS: ${spec.name} — 작성·결재함 인쇄 모두 A4 한 쪽, 첨부·서명 보존`);
+        console.log(`PASS: ${spec.name} — 작성·결재함 인쇄 모두 A4 ${spec.pages}쪽, 첨부·서명 보존`);
+    }
+    // 결재함에서 옛 저장본(작게 박힌 폭)을 열면 그림이 커진다 — 틀 높이가 같이 늘지 않으면 아래가 잘려 직인까지 못 내려간다
+    for (const [content, scaler, open] of [['approvalDocContent', 'approvalDocScaler', true], ['expPreviewArea', 'expPreviewScaler', false]]) {
+        const cut = await page.evaluate(async ({ content, scaler, open }) => {
+            const { state } = await import('/js/store.js');
+            const dom = await import('/js/utils/dom.js');
+            if (open) {
+                dom.changeTab('tab6');
+                state.approvalsData = [{ id: 'old2', type: 'expense', title: '[지출품의] 옛 저장본', status: '승인', vpStatus: '승인', presStatus: '승인', html: window.__expenseHtml, rawData: {} }];
+                (await import('/js/features/approvals.js')).viewApproval('old2', 'approval');
+            } else {
+                dom.changeTab('tab8');
+                state.currentExpPhotos = [...new DOMParser().parseFromString(window.__expenseHtml, 'text/html').images].map(i => i.src);
+                (await import('/js/features/expenses.js')).previewExpDoc(true);
+            }
+            await new Promise(r => setTimeout(r, 1500));
+            const doc = document.getElementById(content).getBoundingClientRect(), box = document.getElementById(scaler).getBoundingClientRect();
+            return { doc: Math.round(doc.height), box: Math.round(box.height), widths: [...document.querySelectorAll('#' + content + ' .exp-doc-attach img')].map(i => i.style.width) };
+        }, { content, scaler, open });
+        assert(cut.doc > 300 && Math.abs(cut.doc - cut.box) <= 3 && cut.widths.length === 2 && cut.widths.every(w => parseFloat(w) > 80), `${content}: 문서와 틀 높이 ${JSON.stringify(cut)}`);
+        console.log(`PASS: ${content} — 두 장이 크게 보이고 아래가 잘리지 않음 (${cut.widths.join(', ')})`);
     }
     assert(app.hit(), '머테이션 대상이 실제로 바뀌어야 한다');
     assert.equal(app.errs.length, 0, app.errs.join('\n'));
