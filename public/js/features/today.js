@@ -57,6 +57,7 @@ const PHOTO_CAP_MS = 45000;
 state.todayComplaints = [];  // 미해결 민원
 state.todaySafety = [];      // 미완료 점검
 state.todayApprovals = [];   // 진행 중 결재
+state.todayRejects = [];     // 반려된 결재 — 안 열어 본 것만 newRejects 로 걸러 쓴다
 state.todayApprovalCount = 0;
 
 // ── 말로 수정/삭제용 세션 맥락 ──

@@ -28,3 +28,24 @@ export function approvalStatus(data, role) {
 
     return { statusText, myTurn, done: approved || rejected };
 }
+
+// 소장이 아직 안 열어 본 반려(12-23) — '오늘'과 결재함 빨간 숫자가 같은 함수를 쓴다. 문서를 열면 빠지고, 결재함 '반려' 탭에는 그대로 남는다.
+//   다시 올렸다가 또 반려되면 상신 차수(approvalRound)가 달라져 새 반려로 잡힌다.
+// ponytail: 열어 봤는지는 이 기기에만 적는다 — 폰에서 연 반려가 PC '오늘'엔 한 번 더 뜬다. 거슬리면 approvals 문서에 적을 것.
+const REJECT_SEEN_KEY = 'bd_reject_seen';
+const rejectKey = (d) => `${d.id}:${d.approvalRound ?? 0}`;
+function seenRejects() {
+    try { const v = JSON.parse(localStorage.getItem(REJECT_SEEN_KEY)); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+export function isRejected(data) {
+    return data.status !== '임시저장' && approvalStatus(data, 'manager').statusText === '반려';
+}
+export function newRejects(list) {
+    const seen = seenRejects();
+    return (list || []).filter((d) => isRejected(d) && !seen.includes(rejectKey(d)));
+}
+export function markRejectSeen(data) {
+    const seen = seenRejects(), key = rejectKey(data);
+    if (seen.includes(key)) return;
+    try { localStorage.setItem(REJECT_SEEN_KEY, JSON.stringify([...seen, key].slice(-200))); } catch { /* 저장소 막힘 — 다음에도 뜬다(놓치는 것보다 낫다) */ }
+}

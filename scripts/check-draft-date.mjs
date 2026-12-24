@@ -16,8 +16,15 @@ function sliceFn(text, name) {
     if (!m) throw new Error(`today.js 에서 ${name} 을 못 찾음 — 코드 구조가 바뀌었는지 확인`);
     return m[0];
 }
+// toDraft 가 부르는 설비 분류(12-18)도 원문 그대로 — 가짜를 넣으면 낱말표가 바뀌어도 모른다
+function sliceConst(text, name) {
+    const m = text.match(new RegExp(`\\nconst ${name} = \\[[\\s\\S]*?\\];\\r?\\n`));
+    if (!m) throw new Error(`today 원문에서 ${name} 을 못 찾음`);
+    return m[0];
+}
 function sliceToDraft(text) {
-    const body = `${sliceFn(text, 'textDates')}
+    const body = `${sliceConst(text, 'STD_FACILITIES')}${sliceConst(text, 'FACILITY_ALIAS')}${sliceFn(text, 'lineFacility')}
+${sliceFn(text, 'textDates')}
 ${sliceFn(text, 'inputOffset')}\n${sliceFn(text, 'toDraft')}\nreturn toDraft(x, rawInput, inputId);`;
     // eslint-disable-next-line no-new-func
     return new Function('getTodayStr', 'diffFromToday', 'shiftDateStr', 'x', 'rawInput', 'inputId', body);

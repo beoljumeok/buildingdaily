@@ -91,7 +91,9 @@ try {
         await first.locator('[data-action="doLogin"]').click();
     };
     const signOut = async () => {
-        await first.getByRole('button', { name: '나가기', exact: true }).click();
+        // 새 디자인(12-25 전 현장 기본)의 나가기는 왼쪽 아래 '설정' 화면에 있다
+        await first.locator('.sb6-item[data-tab="tabSettings"]').click();
+        await first.locator('#tabSettings [data-action="doLogout"]').click();
         await first.locator('#modalConfirm').click();
     };
     const workScreen = page => page.locator('#mainDashboard');

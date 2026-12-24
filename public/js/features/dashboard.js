@@ -1031,7 +1031,7 @@ function renderMaintHistoryList() {
                 <div style="font-size:13px; color:var(--ds-text-sub);">
                     ${vatLabel} · ${reasonTags.length ? reasonTags.join(' · ') : '선정 이유 없음'} · 메모: ${item.memo || '없음'}
                 </div>
-                ${isAutoNeedsFill ? html`<div class="maint-auto-note">지출품의서로 자동으로 만든 항목입니다. 수정을 눌러 금액·업체를 채워 주세요.</div>` : ''}
+                ${isAutoNeedsFill ? html`<div class="maint-auto-note">지출품의서로 자동으로 만든 항목입니다. 수정을 눌러 빠진 칸(${[!Number(item.amount) && '금액', !(item.company || '').trim() && '업체'].filter(Boolean).join('·')})을 채워 주세요.</div>` : ''}
                 ${(beforePhotos.length || afterPhotos.length) ? html`<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
                     <div>
                         <div class="maint-cap">작업 전 사진 (${beforePhotos.length}장)</div>

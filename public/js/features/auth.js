@@ -520,16 +520,17 @@ async function enterApp(user) {
         }
         // 아파트 메타 (이름) 읽기 — 사이드바/양식 동적 표시용
         let aptName = '';
+        let uiV2 = true;   // 전 현장 새 디자인(2026-12-25 대표 결정). 현장 문서에 uiV2:false 인 곳만 옛 화면 — 배포 없이 되돌리는 길
         try {
             const aptDoc = await withTimeout(db.collection('apartments').doc(aptId).get(), 10000, '단지 정보 조회 지연');
             if (aptDoc.exists) aptName = aptDoc.data().name || '';
-            // 소장 휴대폰 그룹웨어식(12-08) — 현장 문서에 uiV2:true 인 현장만(또는 주소 ?ui=v2 미리보기). 없으면 옛 화면 그대로 = 파일럿 무변경
-            document.body.classList.toggle('ui-v2', aptDoc.data()?.uiV2 === true || new URLSearchParams(location.search).get('ui') === 'v2');
+            uiV2 = aptDoc.data()?.uiV2 !== false;
         } catch (err) {
             // 아파트 문서 못 읽어도 로그인은 진행 (단지명만 비어보임)
             console.warn('apartments doc 읽기 실패:', err);
         }
         if (!isCurrentSession(user)) return;
+        document.body.classList.toggle('ui-v2', uiV2);
 
         const userDoc = await withTimeout(db.collection('users').doc(user.uid).get(), 10000, '사용자 정보 조회가 지연되고 있습니다. 다시 로그인해 주세요.');
         if (!isCurrentSession(user)) return;
@@ -587,7 +588,7 @@ async function enterApp(user) {
         if (sbLogoSub) sbLogoSub.textContent = aptName;
         document.getElementById('topbarOfcSite').textContent = aptName || '';
     document.getElementById('v2LogAuthor').textContent = document.getElementById('v2SetMe').textContent = '관리소장' + (aptName ? ' · ' + aptName : '');   // 업무일지 '작성자' 칸(ui-v2 데스크톱)   // 데스크톱 그룹웨어식 위 막대(ui-v2) 현장명 — 관리단은 아래에서 '관리단'을 붙여 덮어쓴다
-        // ui-v2 소장 타임라인 제목·허브 탭 동기화 (비-v2 파일럿 현장은 기존 '기록 모아보기' 유지)
+        // ui-v2 소장 타임라인 제목·허브 탭 동기화 (uiV2:false 로 되돌린 현장은 기존 '기록 모아보기' 유지)
         if (document.body.classList.contains('ui-v2')) {
             const tlTitle = document.getElementById('moaV2Title');
             if (tlTitle) tlTitle.textContent = aptName ? `${aptName} 타임라인` : '타임라인';

@@ -147,7 +147,9 @@ async function downloadExcel() {
     subTitle2.alignment = { vertical: 'middle', horizontal: 'left' };
     
     let photoRow = 6;
-    
+    let missingPhotos = 0;
+    const PER_ROW = 5;   // B~F 칸 — 넘치면 같은 날짜 아래 줄로 잇는다(12-23 이전엔 6장째부터 말없이 빠졌다)
+
     for (const log of sortedLogs) {
         const allPhotos = [...(log.workPhotos || [])];
         if (allPhotos.length === 0) continue;
@@ -156,47 +158,53 @@ async function downloadExcel() {
         const dayStr = ["일", "월", "화", "수", "목", "금", "토"][d.getDay()];
         const formattedDate = `${String(d.getMonth()+1).padStart(2,'0')}월 ${String(d.getDate()).padStart(2,'0')}일 (${dayStr})`;
         
-        // 날짜 셀
+        // 날짜 셀 — 사진이 여러 줄이면 그 줄들을 합친다
+        const photoRows = Math.ceil(allPhotos.length / PER_ROW);
+        if (photoRows > 1) ws2.mergeCells(`A${photoRow}:A${photoRow + photoRows - 1}`);
         const dateCell2 = ws2.getCell(`A${photoRow}`);
         dateCell2.value = formattedDate;
         dateCell2.font = { name: '맑은 고딕', size: 11, bold: true };
         dateCell2.alignment = { vertical: 'middle', horizontal: 'center' };
         
         // 행 높이 설정 (사진 크기에 맞게)
-        ws2.getRow(photoRow).height = 225; // 약 300px
+        for (let r = 0; r < photoRows; r++) ws2.getRow(photoRow + r).height = 225; // 약 300px
         
-        // 사진 삽입 (가로로 나열, 최대 5장)
-        let colIndex = 1; // B열부터 시작
-        for (const photoUrl of allPhotos.slice(0, 5)) {
-            try {
-                // 사진 한 장이 안 오면 엑셀 저장 전체가 멎는다(showLoading 이 덮인 채로) — 장당 상한
-                const response = await fetchWithTimeout(photoUrl, {}, 20000);
-                if (!response.ok) continue;
-                const blob = await response.blob();
-                const arrayBuffer = await blob.arrayBuffer();
-                const base64 = btoa(new Uint8Array(arrayBuffer).reduce((data, byte) => data + String.fromCharCode(byte), ''));
-                
+        // 사진 삽입 (가로로 PER_ROW 장씩). 한 줄(5장)은 한꺼번에 받는다 — 장수 제한이 없어져 한 장씩 받으면 오래 걸린다
+        let placed = 0;
+        for (let i = 0; i < allPhotos.length; i += PER_ROW) {
+            const images = await Promise.all(allPhotos.slice(i, i + PER_ROW).map(async (photoUrl) => {
+                try {
+                    // 사진 한 장이 안 오면 엑셀 저장 전체가 멎는다(showLoading 이 덮인 채로) — 장당 상한
+                    const response = await fetchWithTimeout(photoUrl, {}, 20000);
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    const arrayBuffer = await (await response.blob()).arrayBuffer();
+                    return btoa(new Uint8Array(arrayBuffer).reduce((data, byte) => data + String.fromCharCode(byte), ''));
+                } catch (e) {
+                    console.error('이미지 로드 실패:', e);
+                    return null;
+                }
+            }));
+            for (const base64 of images) {
+                if (!base64) { missingPhotos++; continue; }
                 const imageId = wb.addImage({
                     base64: base64,
                     extension: 'jpeg'
                 });
                 
                 ws2.addImage(imageId, {
-                    tl: { col: colIndex, row: photoRow - 1 },
+                    tl: { col: 1 + placed % PER_ROW, row: photoRow - 1 + Math.floor(placed / PER_ROW) },
                     ext: { width: 300, height: 225 }
                 });
-                
-                colIndex++;
-            } catch (e) {
-                console.error('이미지 로드 실패:', e);
+                placed++;
             }
         }
         
-        photoRow += 2; // 다음 날짜로
+        photoRow += photoRows + 1; // 다음 날짜로
     }
 
     const buffer = await wb.xlsx.writeBuffer();
     saveAs(new Blob([buffer]), `업무일지_${month}.xlsx`);
+    if (missingPhotos) uiAlert(`엑셀을 저장했어요.<br>사진 ${missingPhotos}장은 불러오지 못해 빠졌으니, 잠시 후 다시 내려받아 주세요.`);
     } catch (e) {
         console.error('엑셀 생성 실패:', e);
         uiAlert('엑셀 파일을 만들지 못했습니다: ' + escHtml(e.message));

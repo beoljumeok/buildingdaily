@@ -41,14 +41,15 @@ const 참고 = (p) => /sec\('반복'/.test(p);
 const 문제 = [];
 for (const p of parts) {
     if (참고(p)) continue;
-    const caps = [...p.matchAll(/\.slice\(0, (\d+)\)/g)].map((m) => Number(m[1]));
+    // yesterday.slice(0, 7) 은 날짜에서 '년-월'만 떼는 것 — 줄 수를 자르는 게 아니다(12-18 부터 오인)
+    const caps = [...p.matchAll(/(?<!\byesterday)\.slice\(0, (\d+|LIM)\)/g)].map((m) => m[1]);   // LIM = 화면 폭에 따라 2·5줄
     if (!caps.length) continue;                       // 안 자르는 섹션은 볼 게 없다
     const shown = [...p.matchAll(/moreLink\([^,]+, ([^,]+),/g)].map((m) => m[1].trim());
     const 이름 = (p.match(/sec\('([^']+)'/) || [, '(이름 미상)'])[1];
     if (!shown.length) { 문제.push(`${이름}: ${caps[0]}건으로 자르는데 '더 보기'가 없다`); continue; }
     // 자른 수와 more 에 넘기는 '보이는 수'가 같아야 한다(숫자로 넘길 때만 대조 가능)
     for (const s of shown) {
-        if (/^\d+$/.test(s) && !caps.includes(Number(s)))
+        if (/^(\d+|LIM)$/.test(s) && !caps.includes(s))
             문제.push(`${이름}: ${caps.join('·')}건으로 자르는데 '더 보기'는 ${s}건 기준이다`);
     }
 }

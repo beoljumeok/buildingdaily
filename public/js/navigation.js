@@ -97,8 +97,8 @@ function enterAppTab(tabId, el) {
         document.getElementById('recordAllComplaintDates').checked = true;
         rec.setRecordComplaintTab('진행중');
     }
-    if (tabId === 'tab6' && el?.dataset.approvalTab === 'pending') {
-        appr.setApprovalTab('pending');
+    if (tabId === 'tab6' && el?.dataset.approvalTab) {   // 관리단 '이번 주' = pending · 소장 '오늘'의 반려 줄 = rejected
+        appr.setApprovalTab(el.dataset.approvalTab);
         appr.setApprovalTypeFilter('all');
         document.getElementById('approvalViewArea').style.display = 'none';
     }

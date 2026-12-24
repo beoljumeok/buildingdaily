@@ -68,7 +68,8 @@ const aptCol = (name) => {
 };
 
 const els = {};
-globalThis.document = { getElementById: (id) => (els[id] ||= { value: '', innerHTML: '', style: {}, textContent: '' }) };
+// 앱이 '저장됨' 표시를 querySelector 로 단다(12-14 ef3ef7f). 여기 없으면 첫 줄에서 죽어 아무것도 못 잰다.
+globalThis.document = { querySelector: () => null, querySelectorAll: () => [], getElementById: (id) => (els[id] ||= { value: '', innerHTML: '', style: {}, textContent: '' }) };
 globalThis.window = {};
 const logContent = () => document.getElementById('logContent').value;
 const saveBtn = () => document.getElementById('btnSaveLog').innerHTML;

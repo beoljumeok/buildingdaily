@@ -113,11 +113,12 @@ export function buildMaintDoc(data) {
     const name = String(raw.expTitle || String(data.title || '').replace(/^\[지출품의\]\s*/, '')).trim();
     return {
         name: name || '지출품의 보수 건',
-        // 지출품의서에는 업체 입력란이 없다(품의일자·제목·비고·첨부 스캔이 전부).
-        // 업체/금액은 첨부한 품의서 이미지 안에만 있어 여기서 채울 수 없다 → 소장이 보완.
+        // 지출품의서에는 업체 입력란이 없다 — 첨부한 품의서 이미지 안에만 있어 소장이 보완한다.
         company: '',
         date: raw.expDate || data.date || '',
-        amount: 0,
+        // 금액 칸(2-30)에 적은 값을 그대로 옮긴다. 선택 입력이라 안 적었으면 0 = 화면의 '금액 미입력'.
+        //   읽는 법은 결재함·오늘 화면과 같다(숫자로 저장되지만 옛 문자열 값도 받는다)
+        amount: Math.max(0, Number(String(raw.expAmount ?? '').replace(/[^0-9.-]/g, '')) || 0),
         memo: String(raw.expNote || '').trim(),
         photoMemo: '',
         vatIncluded: true,

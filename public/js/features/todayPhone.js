@@ -9,6 +9,7 @@ import { html, uiConfirm, uiToast } from '../utils/dom.js';
 import { getTodayStr, dateKo } from '../utils/date.js';
 import { commitComplaintStatus } from '../api/records.js';
 import { refreshSiteSummary } from './summary.js';
+import { newRejects } from './approvalStatus.js';
 import { autoSaveToLocalStorage, clearLocalStorageDraft, readLocalStorageDraft, rememberDraftForm } from './drafts.js';
 import { inspectionSaveNotice, inspChips, dayTitle, renderThread, sendTodayMsg, fixTodayDraft, autoGrow } from './today.js';
 import { diffFromToday, dateLabel } from './todayParse.js';
@@ -200,7 +201,8 @@ function syncMobileHeroHeader() {
     const apprCnt = apprList.length || state.todayApprovalCount || 0;
     const safetyOverList = (state.todaySafety || []).filter((s) => diffFromToday(s.date) < 0);
     const hqUrgent = hqPending.filter((m) => m.urgent || (m.preview && m.kind === 'task' && m.due && m.receipts?.[APT_ID]?.status !== 'done' && m.due < getTodayStr())).length;
-    const urgentTotal = hqUrgent + safetyOverList.length;
+    const rejects = newRejects(state.todayRejects);   // 안 열어 본 반려(approvalStatus.js)
+    const urgentTotal = hqUrgent + safetyOverList.length + rejects.length;
     const urgentEl = document.getElementById('tdmCUrgent');
     if (urgentEl) {
         urgentEl.textContent = urgentTotal > 0 ? String(urgentTotal) : '';
@@ -210,7 +212,9 @@ function syncMobileHeroHeader() {
     const kickerEl = pane.querySelector('.tdm-c2-kicker');
     if (kickerEl) kickerEl.textContent = hasHq ? '본사 지시 · 결재·점검' : '결재 · 법정점검';
     const c2Parts = [];
+    if (hasHq && state.hqInboxError) c2Parts.push('본사 알림 확인 못 함');   // 못 본 것이지 없는 게 아니다
     if (hqPending.length) c2Parts.push(`본사 지시 ${hqPending.length}건`);
+    if (rejects.length) c2Parts.push(`반려 ${rejects.length}건`);
     if (apprCnt) c2Parts.push(`결재 대기 ${apprCnt}건`);
     const hasAnyCare = c2Parts.length > 0 || safetyOverList.length > 0;
     set('tdmC2Title', c2Parts.length ? c2Parts.join(' · ') : safetyOverList.length ? `기한 지난 점검 ${safetyOverList.length}건` : '챙길 일이 없어요');
@@ -246,7 +250,7 @@ function syncMobileHeroHeader() {
     set('tdmPillTextLabel', typed && mDeviceSnapshot ? '이어서 쓰기' : '글로 적기');
     const savedTtl = pane.querySelector('.tdm-saved-ttl');
     if (savedTtl) savedTtl.textContent = isV2Phone ? '오늘 남긴 기록' : '오늘 적은 기록';
-    renderV3HomeSheets({ hasHq, hqPending, apprList, apprCnt, safetyOverList });
+    renderV3HomeSheets({ hasHq, hqPending, apprList, apprCnt, safetyOverList, rejects });
 }
 
 function normCompStatus(s) {
@@ -258,7 +262,7 @@ function compStatusLabel(s) {
     return { '신규': '접수', '처리중': '처리 중', '완료': '완료' }[normCompStatus(s)];
 }
 
-function renderV3HomeSheets({ hasHq, hqPending, apprList, apprCnt, safetyOverList }) {
+function renderV3HomeSheets({ hasHq, hqPending, apprList, apprCnt, safetyOverList, rejects }) {
     const p1 = document.getElementById('tdmV3P1');
     const p2 = document.getElementById('tdmV3P2');
     if (!p1 || !p2) return;
@@ -302,17 +306,20 @@ function renderV3HomeSheets({ hasHq, hqPending, apprList, apprCnt, safetyOverLis
     p1.innerHTML = html`${unsortedBlock}${compBlock}`;
 
     const hqAll = hasHq ? (hqPending.length ? hqPending : (state.hqInbox || [])) : [];
-    const totalCare = apprCnt + hqPending.length + safetyOverList.length;
-    if (totalCare === 0 && !hqAll.length) {
+    const totalCare = apprCnt + rejects.length + hqPending.length + safetyOverList.length;
+    if (totalCare === 0 && !hqAll.length && !(hasHq && state.hqInboxError)) {
         p2.innerHTML = html`<div class="tdm-v3-block"><div class="tdm-v3-empty tdm-v3-zero">지금 챙길 일이 없어요</div></div>`;
         p2.hidden = false;
         return;
     }
 
-    const apprRows = apprList.slice(0, 3).map(a => {
+    const kindOf = a => {
         const isExpense = !!(a.rawData && a.rawData.expTitle) || a.type === 'expense';
         const isNotice = a.type === 'notice' || !!(a.rawData && a.rawData.type === 'notice');
-        const kindLabel = isExpense ? '지출품의' : isNotice ? '공고' : '공문 기안';
+        return isExpense ? '지출품의' : isNotice ? '공고' : '공문 기안';
+    };
+    const apprRows = apprList.slice(0, 3).map(a => {
+        const kindLabel = kindOf(a);
         const stText = a._statusText || '결재 대기중';
         const amt = Number(a.rawData?.expAmount);
         const hasAmt = Number.isFinite(amt) && amt > 0;
@@ -369,7 +376,7 @@ function renderV3HomeSheets({ hasHq, hqPending, apprList, apprCnt, safetyOverLis
                     </span>
                 </button>`;
             })
-            : html`<div class="tdm-v3-empty">새 본사 공지·지시가 없어요</div>`}
+            : html`<div class="tdm-v3-empty">${state.hqInboxError ? '본사 알림을 불러오지 못했어요. ‘모두 보기’를 눌러 다시 확인해 주세요' : '새 본사 공지·지시가 없어요'}</div>`}
     </div>` : '';
 
     const safetyBlock = safetyOverList.length ? html`<div class="tdm-v3-slab"></div><div class="tdm-v3-block">
@@ -387,7 +394,18 @@ function renderV3HomeSheets({ hasHq, hqPending, apprList, apprCnt, safetyOverLis
         </button>`)}
     </div>` : '';
 
-    p2.innerHTML = html`${apprBlock}${hqBlock}${safetyBlock}`;
+    const rejectBlock = rejects.length ? html`<div class="tdm-v3-block">
+        <div class="tdm-v3-head"><h2>반려된 문서 <span class="tdm-v3-cnt urgent">${rejects.length}</span></h2></div>
+        ${rejects.map(a => html`<button type="button" class="tdm-v3-row" data-action="changeTab" data-tab="tab6" data-approval-tab="rejected" data-open-id="${a.id}">
+            <span class="tdm-v3-txt">
+                <span class="tdm-v3-t">${a.title || '(제목 없음)'}</span>
+                <span class="tdm-v3-m">${[kindOf(a), a.date ? `기안 ${dateKo(a.date)}` : ''].filter(Boolean).join(' · ')}</span>
+            </span>
+            <span class="tdm-v3-go" aria-hidden="true">›</span>
+        </button>`)}
+    </div><div class="tdm-v3-slab"></div>` : '';
+
+    p2.innerHTML = html`${rejectBlock}${apprBlock}${hqBlock}${safetyBlock}`;
     p2.hidden = false;
 }
 

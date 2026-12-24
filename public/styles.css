@@ -3362,6 +3362,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .sb6-badge { margin-left: auto; background: none; color: var(--text-sub); font-size: 13px; font-weight: 800; padding: 2px 0; }   /* 건수는 색이 아니라 숫자로 말한다(2026-08-22) — 알약 배경·빨강 제거 */
 .sb6-div { height: 1px; background: #EFEFEC; margin: 14px 6px; }
 .sb6-item.sb6-sub { font-size: 16px; color: var(--text-muted); }
+.v2-std-link { display: none !important; border: 0; font-family: inherit; }   /* 새 디자인 휴대폰 메뉴(.sb6-sub 규칙, 640px 이하)에서만 켜진다 */
 .sb6-bottom { display: flex; flex-direction: column; gap: 12px; }
 .sb6-fs { display: flex; align-items: center; gap: 6px; }
 .sb6-fs-label { font-size: 13px; color: var(--text-muted); margin-right: 2px; }
@@ -5968,10 +5969,17 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3[data-sk-only] > div:nth-child(3) > .df-label { grid-column: 4 !important; font-size: 0 !important; padding: 0 8px !important; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3[data-sk-only] > div:nth-child(3) > .df-label::before { content: "~"; font-size: 13px; font-weight: 400; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3[data-sk-only] > div:nth-child(3) > input { grid-column: 5; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only]) > div:nth-child(2) > .df-label { grid-column: 3 !important; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only]) > div:nth-child(2) > input { grid-column: 4; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only]) > div:nth-child(3) > .df-label { grid-column: 5 !important; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only]) > div:nth-child(3) > input { grid-column: 6; }
+    /* 공고번호 | 게시일 ~ 게시 끝 두 줄(12-23) — 한 줄에 여섯 칸이면 폭 1280·1440 에서 이름이 40px 로 눌려 한 글자씩 꺾였다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only]) > div:nth-child(2) > .df-label { grid-column: 1 !important; grid-row: 2 !important; align-self: stretch !important; padding: 12px !important; background: #F5F6F8 !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only]) > div:nth-child(2) > input { grid-column: 2; grid-row: 2; margin: 12px !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only]) > div:nth-child(3) > .df-label { grid-column: 3 !important; grid-row: 2 !important; white-space: nowrap; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only]) > div:nth-child(3) > input { grid-column: 4; grid-row: 2; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only])::after { content: ""; grid-column: 1 / -1; grid-row: 2; align-self: start; border-top: 1px solid var(--v2-line); }
+    @media (max-width: 1279px) {   /* 창이 좁으면 '게시 끝'도 제 줄로 — 옆에 두면 양식 밖으로 나간다 */
+        .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only]) > div:nth-child(3) > .df-label { grid-column: 1 !important; grid-row: 3 !important; align-self: stretch !important; padding: 12px !important; background: #F5F6F8 !important; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only]) > div:nth-child(3) > input { grid-column: 2; grid-row: 3; margin: 12px !important; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3:not([data-sk-only])::before { content: ""; grid-column: 1 / -1; grid-row: 3; align-self: start; border-top: 1px solid var(--v2-line); }
+    }
     .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3 input { width: 120px !important; padding: 0 8px !important; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-row3 input[type="time"] { width: 88px !important; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form .notice-seg { display: inline-flex !important; width: max-content !important; min-width: max-content; justify-self: start; }
@@ -6330,7 +6338,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-n { font-size: 20px; font-weight: 700; line-height: 1.3; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-n small { margin-left: 3px; font-size: 13px; font-weight: 400; color: #4A4B4C; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-s { margin-top: 2px; font-size: 12px; color: #6B6C70; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-cols h3 { margin: 0; padding: 0 0 8px; border-bottom: 1px solid #9B9C9E; font-size: 15px; font-weight: 700; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-row { display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 8px; border-bottom: 1px solid var(--v2-line); font-size: 14px; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMonthly .mr-v2-d { flex: none; width: 70px; color: #4A4B4C; }
@@ -6379,6 +6387,12 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab8) .doc-2pane { display: contents; }
     .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab8) .doc-2pane > div:first-child { grid-column: 1; grid-row: 2; min-width: 0; }
     .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab8) .doc-2pane > div:last-child { grid-column: 2; grid-row: 2; }
+    /* 문서 탭줄은 왼쪽 메뉴가 대신해 줄째 숨겼는데, 줄 끝의 '초안 복구 · 초기화'까지 사라졌다(12-25). 탭만 숨기고 두 단추는 제목 옆에 */
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) > .hub-tabs { display: flex !important; position: absolute; top: 24px; left: 116px; grid-column: auto; align-items: center; height: 36px; margin: 0; padding: 0; border: 0; background: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8, #tabNotice) > .hub-tabs :is(.hub-tab, .df-autosave) { display: none !important; }
+    .ui-v2 #mainDashboard:not([data-officer]) :is(#tab8, #tabNotice) > .hub-tabs { left: 150px; }   /* 제목 글자 수만큼 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 > .hub-tabs { left: 336px; }   /* 정기·임시회의 단추 다음 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .meet-type-row > .meet-type-btn { min-width: 0 !important; width: 84px !important; padding: 0 !important; }
     /* 짧은 문서도 종이 한 장 모양으로(A4 비율) — 긴 문서는 그대로 늘어난다 */
     .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-2pane .hwp-preview { aspect-ratio: 210 / 297; }
 }
@@ -7553,6 +7567,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday[data-mscreen="home"] .tdm-v3-qbtn {
         flex: none;
         height: 32px;
+        line-height: 32px;
         padding: 0 12px;
         border: 0;
         border-radius: 8px;

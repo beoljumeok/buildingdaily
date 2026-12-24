@@ -10,7 +10,7 @@ import { fitMeetOnePage } from './meetings.js';
 import { setSubscription } from '../subscriptions.js';
 import { syncMaintFromApprovals } from './maintAutogen.js';
 import { refreshSiteSummary } from './summary.js';
-import { approvalStatus } from './approvalStatus.js';
+import { approvalStatus, newRejects, isRejected, markRejectSeen } from './approvalStatus.js';
 import { approvalDocumentKind, snapshotApproval, logApprovalChange, listRevisions } from '../api/approvalRevisions.js';
 
 // ============================================
@@ -221,11 +221,7 @@ function loadApprovals() {
         if (finalizedCount) finalizedCount.textContent = finalizedCards.length;
         if (rejectedCount)  rejectedCount.textContent  = rejectedCards.length;
 
-        // 9d: 진행중 건수를 사이드바 '문서·결재' 배지 + 문서 탭바 배지에 반영 ('사람이 기다리는 일'만 색)
-        const n = myTurnCards.length + pendingCards.length;
-        const sbBadge = document.getElementById('navApprovalBadge');
-        if (sbBadge) { sbBadge.textContent = n; sbBadge.style.display = n ? 'inline-block' : 'none'; }
-        document.querySelectorAll('.hub-badge').forEach(b => { b.textContent = n; b.classList.toggle('on', n > 0); });
+        renderApprovalBadge();
 
         draftContainer.innerHTML = draftCards.length
             ? html`${draftCards}`
@@ -236,6 +232,15 @@ function loadApprovals() {
         // 최종 승인된 지출품의서 → 보수 이력 자동 생성 (아래 autoCreateMaintFromApprovals 주석 참고)
         autoCreateMaintFromApprovals();
     }));
+}
+
+// 9d: 진행중 건수를 사이드바 '문서·결재' 배지 + 문서 탭바 배지에 반영 ('사람이 기다리는 일'만 색)
+//   소장은 아직 안 열어 본 반려도 센다(12-23) — 진행중만 세면 반려되는 순간 숫자가 줄어 '끝난 일'처럼 보였다.
+function renderApprovalBadge() {
+    const n = (state.approvalCounts?.pending || 0) + (state.currentUserRole === 'manager' ? newRejects(state.approvalsData).length : 0);
+    const sbBadge = document.getElementById('navApprovalBadge');
+    if (sbBadge) { sbBadge.textContent = n; sbBadge.style.display = n ? 'inline-block' : 'none'; }
+    document.querySelectorAll('.hub-badge').forEach(b => { b.textContent = n; b.classList.toggle('on', n > 0); });
 }
 
 // 열어 둔 결재 문서가 지금 목록에서 안 보이면 상세(본문·승인 버튼)를 닫는다 (QA 12-01 §4).
@@ -277,7 +282,7 @@ function autoCreateMaintFromApprovals() {
         serverTimestamp: () => firebase.firestore.FieldValue.serverTimestamp(),
         since: MAINT_AUTOGEN_SINCE,
         tried: maintAutogenTried,
-        onCreated: (n) => uiToast(`지출품의서 ${n}건을 보수 이력에 옮겨 뒀어요. 금액과 업체를 채워 주세요.`, 'info', 6000)
+        onCreated: (n) => uiToast(`지출품의서 ${n}건을 보수 이력에 옮겨 뒀어요. 비어 있는 칸을 채워 주세요.`, 'info', 6000)
     }).catch(e => console.error('보수 이력 자동 생성 실패:', e));   // 결재함 렌더를 막지 않는다
 }
 
@@ -464,6 +469,7 @@ function viewApproval(id, type = 'approval') {
             document.getElementById('approvalViewArea').dataset.openId = id;   // closeApprovalIfHidden 이 본다
             document.getElementById('approvalViewArea').style.display = 'block';
             renderApprovalV3Summary(doc);
+            if (state.currentUserRole === 'manager' && isRejected(doc)) { markRejectSeen(doc); renderApprovalBadge(); }
             document.getElementById('approvalViewArea').scrollIntoView({ behavior: 'smooth' });
         }
     }

@@ -197,6 +197,7 @@ async function main() {
         const cell = (r, c, i = 0) => `#docBodyEditor td[data-i="${i}"][data-r="${r}"][data-c="${c}"]`;
         const blocksNow = () => page.evaluate(async () => JSON.parse(JSON.stringify((await import('/js/store.js')).state.docBodyBlocks)));
         const dragCells = async (from, to) => {   // 한글처럼 칸을 누른 채 끌어 범위 고르기(진짜 마우스)
+            for (const c of [to, from]) await page.locator(c).scrollIntoViewIfNeeded();   // 창 밖 좌표를 누르면 아무 칸도 안 잡힌다(새 디자인은 표가 더 아래)
             const a = await page.locator(from).boundingBox(), b = await page.locator(to).boundingBox();
             await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
             await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 }); await page.mouse.up();
@@ -450,6 +451,7 @@ async function main() {
             await page.evaluate(async d => (await import('/js/features/calendar.js')).selectDate(d), day(5));
             await page.click('#tab1 [data-action="moveMonth"][data-delta="1"]');
             await page.click('#tab1 [data-action="moveMonth"][data-delta="-1"]');
+            await page.click('#tab1 [data-v2-cal-add]');   // 새 디자인: 적는 칸은 '+ 일정 추가'를 눌러야 열린다
             const shown = await page.getAttribute('#eventInput', 'placeholder');
             await page.fill('#eventInput', '승강기 점검 입회');
             await page.click('#tab1 [data-action="addEvent"]'); await page.waitForTimeout(300);
@@ -461,6 +463,7 @@ async function main() {
         // ── I 설비 프로필 ──
         await page.evaluate(() => window.firebase.__write('apartments/sample-site', { elevators: [{ no: '9000001', label: '1호기' }, { no: '9000002', label: '2호기' }] }, true));
         await go(page, 'tabSafety');
+        await page.click('#v2Menu [data-v2="s:profile"]');   // 새 디자인: 왼쪽 메뉴 '설비로 일정 만들기'
         await page.waitForSelector('#inspectionProfile details');
         await page.evaluate(() => document.querySelector('#inspectionProfile details').open = true);
         await check('I 공단 동기화 현장 — 승강기 칸은 입력 없이 안내만', async () => {
@@ -498,9 +501,9 @@ async function main() {
 
         // ── J 휴대폰 폭 ──
         const mobile = await openApp(browser, { width: 390, height: 844 });
-        await check('J 휴대폰 — 점검·일정에 기록한 날 달력이 그려짐(숨김 아님)', async () => {
+        await check('J 휴대폰 — 점검·일정에 점검 목록이 그려짐(기록한 날 달력은 새 디자인 휴대폰에서 뺐다)', async () => {
             await go(mobile.page, 'tabSafety'); await mobile.page.waitForTimeout(800);
-            const info = await mobile.page.evaluate(() => { const h = document.getElementById('habitCal'); return { shown: getComputedStyle(h).display !== 'none', filled: h.children.length > 0 }; });
+            const info = await mobile.page.evaluate(() => { const h = document.getElementById('safetyListArea'); return { shown: h.checkVisibility() && h.offsetHeight > 0, filled: h.innerText.includes('소방시설 작동점검') }; });
             assert.deepEqual(info, { shown: true, filled: true });
         });
         await check('J 휴대폰 — 공문 본문 편집 입력칸 글자 16px 이상', async () => {
@@ -608,12 +611,13 @@ async function main() {
         const stdPhone = await openApp(browser, { width: 390, height: 844, apartment: { hqInboxAt: { seconds: 1 } } });
         await check('L 휴대폰 — 회사 기준 목록·상세가 화면 폭 안에(가로 넘침 없음)', async () => {
             const p = stdPhone.page;
-            await p.waitForSelector('#todayFeed [data-op="standards"]', { timeout: 8000 });
-            // 본사 상자 아래 글자 단추 둘(본사 알림 · 회사 기준)이 붙어 보이지 않는다 — 같은 줄이면 12px 이상 띄운다
-            const gap = await p.evaluate(() => { const b = document.querySelector('#todayFeed [data-op="standards"]'), a = b.previousElementSibling.getBoundingClientRect(), r = b.getBoundingClientRect(); b.scrollIntoView({ block: 'center' }); return Math.abs(a.top - r.top) < 4 ? r.left - a.right : 99; });
-            assert.ok(gap >= 12, '본사 알림·회사 기준 단추 간격 ' + gap + 'px');
+            // 새 디자인 휴대폰: 둘째 장 '본사 지시 · 모두 보기' → 알림 목록 안 '회사 기준 보기'
+            const all = p.locator('#tdmV3P2 [data-op="messages"]');
+            await all.waitFor({ state: 'attached', timeout: 8000 });
+            await p.locator('#tabToday [data-action="setTodayHeroSlide"][data-slide="1"]:visible').first().click(); await p.waitForTimeout(500);
             await p.screenshot({ path: join(OUT, '11-폰-오늘-본사상자.png') });
-            await p.locator('#todayFeed').getByRole('button', { name: '회사 기준 보기', exact: true }).click();
+            await all.click();
+            await p.locator('#workflowDialog').getByRole('button', { name: '회사 기준 보기', exact: true }).click();
             await p.waitForSelector('#workflowDialog .wf-std', { timeout: 8000 });
             await p.screenshot({ path: join(OUT, '11a-폰-회사기준-목록.png') });
             await p.click('#workflowDialog .wf-std [data-op="detail"]');

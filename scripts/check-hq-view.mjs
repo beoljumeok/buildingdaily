@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { classifySummary, isLogDay } from '../public/js/features/hqJudge.js';
 import { approvalStatus } from '../public/js/features/approvalStatus.js';
 import { demoSites, demoSiteData, DEMO_ORG, todayISO } from '../public/js/features/hq-demo.js';
-import { numToKorean } from '../public/js/utils/text.js';
+import { numToKorean, joinSoftBreaks } from '../public/js/utils/text.js';
 import { formatNumber } from '../public/js/utils/date.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -14,7 +14,7 @@ const root = { innerHTML: '', dataset: {}, addEventListener: (type, fn) => { eve
 const drawer = { innerHTML: '', addEventListener() {}, querySelector() { return null; }, showModal() { this.open = true; }, close() { this.open = false; } };
 const state = {};
 let fetchSite = async () => demoSiteData('demo-0');
-const ctx = { state, classifySummary, isLogDay, approvalStatus, demoSites, demoSiteData, DEMO_ORG, demoToday: todayISO, console, numToKorean, formatNumber,
+const ctx = { state, classifySummary, isLogDay, approvalStatus, demoSites, demoSiteData, DEMO_ORG, demoToday: todayISO, console, numToKorean, joinSoftBreaks, formatNumber,
     document: { getElementById: id => id === 'hqView' ? root : drawer },
     fetchHqSites: async () => { throw new Error('test error'); }, fetchHqSiteData: (...args) => fetchSite(...args) };
 runInNewContext(read('../public/js/utils/dom.js').split('const TAB_LABELS')[0].replace(/^import .*$/gm, ''), ctx);
@@ -26,7 +26,11 @@ for (const [file, begin, end] of [['docs.js', 'export function buildOfficialDocH
 }
 let source = read('../public/js/features/hq.js').replace(/^import .*;\r?$/gm, '').replace(/^export /gm, '');
 if (process.argv.includes('--mutation-race')) source = source.replaceAll('if (ticket !== request) return;', '');
-if (process.argv.includes('--mutation-priority')) source = source.replace(/const attention = sites\.filter[\s\S]*?\.slice\(0, 5\);/, "const attention = filteredSites().filter(s => judge(s).level !== '정상').slice(0, 5);");
+if (process.argv.includes('--mutation-priority')) {
+    const mutated = source.replace(/const flagged = sites\.filter[\s\S]*?\.slice\(0, 5\);/, "const flagged = filteredSites().filter(s => judge(s).level !== '정상'), attention = flagged.slice(0, 5);");
+    assert.notEqual(mutated, source, '머테이션 문장이 낡았다');
+    source = mutated;
+}
 runInNewContext(source, ctx);
 const markup = () => String(root.innerHTML);
 const action = (field, value) => ctx.hqControl({ dataset: { field, value } });
@@ -55,7 +59,7 @@ state.hqSites = makeSites(6).map((s, i) => ({ ...s, hasSummary: true, lastLogDat
     openComplaints: 1, staleComplaints: i === 5 ? 1 : 0 }));
 events.input({ target: { dataset: { hqField: 'query' }, value: '' } });
 events.change({ target: { dataset: { hqField: 'sort' }, value: 'name' } });
-assert.ok(markup().split('<section class="hqm-priority">')[1].includes('Site 05'), 'urgent site must stay in the top five even when comparison table sorts by name');
+assert.ok(markup().split('<section class="hqm-priority">')[1].split('</section>')[0].includes('Site 05'), 'urgent site must stay in the top five even when comparison table sorts by name');
 
 state.hqDemo = true; await ctx.onHqEnter();
 await ctx.openHqSite({ dataset: { aptId: 'demo-0' } });

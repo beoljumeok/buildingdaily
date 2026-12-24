@@ -3,6 +3,7 @@
 // 보이기는 CSS 가 정한다(body.ui-v2 · 901px 이상 · 관리단 제외). 휴대폰·파일럿에선 이 열이 그려져도 숨는다.
 // ponytail: 건수는 탭을 옮길 때만 다시 센다 — 같은 화면에 머무는 동안 새 민원·결재가 와도 옛 숫자. 실시간이 필요하면 today.js 구독에서 renderDeskMenu 를 부를 것
 import { state } from '../store.js';
+import { newRejects } from './approvalStatus.js';
 import { html } from '../utils/dom.js';
 
 const GROUPS = [
@@ -16,7 +17,7 @@ const GROUPS = [
             ['일정', [['캘린더', 'tab1']]]] },
     { rail: 'tab6', title: '문서·결재', tabs: ['tab6', 'tab4', 'tabNotice', 'tab8', 'tab5', 'tab7', 'tabMonthly'],
       btn: { label: '+ 새 문서', pop: 'v2NewDoc' },
-      sec: [['결재', [['진행중', 'tab6', 'a:pending', () => state.todayApprovalCount], ['완료', 'tab6', 'a:finalized'], ['반려', 'tab6', 'a:rejected']]],
+      sec: [['결재', [['진행중', 'tab6', 'a:pending', () => state.todayApprovalCount], ['완료', 'tab6', 'a:finalized'], ['반려', 'tab6', 'a:rejected', () => newRejects(state.todayRejects).length]]],
             ['종류', [['기안', 'tab4'], ['공고문', 'tabNotice'], ['지출품의', 'tab8'], ['회의록', 'tab7']]],
             ['보고서', [['월별 보고서', 'tabMonthly']]]] },
 ];

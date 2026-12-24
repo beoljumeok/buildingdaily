@@ -8,7 +8,7 @@
 //     운영 가이드: 사본을 재면 원본이 바뀌어도 검사가 통과한다).
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
-import { approvalStatus } from '../public/js/features/approvalStatus.js';
+import { approvalStatus, newRejects, markRejectSeen } from '../public/js/features/approvalStatus.js';
 
 const D = (vp, pres) => ({ vpStatus: vp, presStatus: pres });
 const 대기 = '대기';
@@ -67,8 +67,26 @@ assert.ok(순서, '내 차례 묶음이 나머지보다 뒤에 그려진다 — 
 const flat = 렌더.replace(/\s+/g, '');
 assert.ok(flat.includes('pendingCount.textContent=myTurnCards.length+pendingCards.length'),
     '진행중 건수가 내 차례 묶음을 빠뜨린다 — 사이드바 배지와 목록이 어긋난다');
-assert.ok(flat.includes('constn=myTurnCards.length+pendingCards.length'),
+assert.ok(flat.includes('state.approvalCounts={pending:myTurnCards.length+pendingCards.length') && flat.includes('renderApprovalBadge()'),
     '사이드바/탭 배지 건수가 내 차례 묶음을 빠뜨린다');
+const 배지 = src.slice(src.indexOf('function renderApprovalBadge'), src.indexOf('function closeApprovalIfHidden')).replace(/\s+/g, '');
+assert.ok(배지.includes("(state.approvalCounts?.pending||0)+(state.currentUserRole==='manager'?newRejects(state.approvalsData).length:0)"),
+    '배지는 진행중 + (소장만) 안 열어 본 반려여야 한다 — 반려를 빼면 반려되는 순간 숫자가 줄어 끝난 일처럼 보인다');
+
+// ── ③-2 안 열어 본 반려(12-23) — 옛 문서 모양(approvalRound 없음)으로도 본다 ──
+{
+    const store = {}; globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+    const 회장반려 = { id: 'a', status: '반려', vpStatus: '승인', presStatus: '반려' };
+    const 목록 = [회장반려, { id: 'b', status: '대기', vpStatus: '대기' }, { id: 'c', status: '임시저장', vpStatus: '반려' }, { id: 'd', status: '승인', vpStatus: '승인', presStatus: '승인' }];
+    const ids = (l) => newRejects(l).map((d) => d.id).join();
+    assert.strictEqual(ids(목록), 'a', '반려만 골라야 한다(대기·임시저장·승인 제외)');
+    markRejectSeen(회장반려); markRejectSeen(회장반려);
+    assert.strictEqual(ids(목록), '', '열어 본 반려는 빠져야 한다');
+    assert.strictEqual(ids([{ ...회장반려, approvalRound: 2 }]), 'a', '다시 올렸다가 또 반려되면 새로 떠야 한다');
+    globalThis.localStorage = { getItem: () => { throw new Error('막힘'); }, setItem: () => { throw new Error('막힘'); } };
+    markRejectSeen(회장반려); assert.strictEqual(ids(목록), 'a', '저장소가 막혀도 터지지 않고 반려를 보여 준다');
+    delete globalThis.localStorage;
+}
 
 // ── ④ 목록에 결재선 원 없음(12-07 사용자: 소장 "너무 정신없다" → 관리단도 ④ 상태 칸 한 줄) ──
 assert.ok(!src.includes('appr-chain'), '결재 목록에 결재선 원(appr-chain)이 돌아왔다 — 상태는 글자 한 줄로 말한다');

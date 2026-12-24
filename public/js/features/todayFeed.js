@@ -11,7 +11,7 @@ import { closePendingRecords, discardRecord, unsortedQueries, commitComplaintSta
 import { setSubscription } from '../subscriptions.js';
 import { renderCalendar } from './calendar.js';
 import { renderTodayChips } from './todayChips.js';
-import { approvalStatus } from './approvalStatus.js';
+import { approvalStatus, isRejected, newRejects } from './approvalStatus.js';
 import { examplesOff, renderThread, classifyKakaoInbox } from './today.js';
 import { shiftDateStr, diffFromToday } from './todayParse.js';
 import { appendLogLines } from './todayStore.js';
@@ -176,9 +176,10 @@ export function initTodayListeners() {
 
     setSubscription('todayApprovals', aptCol('approvals').onSnapshot(snap => {   // 상한 없음(approvals.js 주석)
         let n = 0;
-        const list = [];
+        const list = [], rejects = [];
         snap.forEach(doc => {
             const a = doc.data();
+            if (isRejected(a)) rejects.push({ id: doc.id, ...a });
             if ((a.status || '대기') === '대기' && a.status !== '임시저장') n++;
             if (a.status !== '임시저장' && a.status !== '완료' && a.status !== '반려') {
                 const st = approvalStatus(a, 'manager');
@@ -187,6 +188,7 @@ export function initTodayListeners() {
         });
         list.sort((a, b) => (b.timestamp?.seconds || b.timestamp || 0) - (a.timestamp?.seconds || a.timestamp || 0));
         state.todayApprovals = list;
+        state.todayRejects = rejects;
         state.todayApprovalCount = n;
         feedOk('approvals');
         renderTodayFeed();
@@ -298,6 +300,15 @@ export function renderTodayFeed() {
         if (safetyRows.length) secs.push(sec('점검', '법정 점검', items.length, safetyRows, moreLink(items.length, safetyRows.length, 'tabSafety'), false, '', group));
     }
 
+    // 3) 반려된 문서 — 소장이 고쳐 다시 올려야 하는데 결재함 '반려' 탭을 열어야만 알 수 있었다(12-23). 열어 보면 빠진다.
+    const rejects = newRejects(state.todayRejects);
+    if (rejects.length) {
+        const rows = rejects.slice(0, LIM).map(a => html`<button type="button" class="tdy-r" data-action="changeTab" data-tab="tab6" data-approval-tab="rejected" data-open-id="${a.id}">
+            <span class="tdy-r-t">${a.title || '(제목 없음)'}</span><span class="tdy-r-m urgent">반려</span>${GO}
+        </button>`);
+        secs.push(sec('결재', '반려된 문서', rejects.length, rows, moreLink(rejects.length, LIM, 'tab6')));
+    }
+
     // 3) 결재 대기
     if (state.todayApprovalCount > 0) {
         // 2-30: 소장은 결재하는 쪽이 아니라 올린 쪽이다 — '관리단이 아직 결재 안 한 문서'라고 말한다
@@ -369,7 +380,7 @@ export function renderTodayFeed() {
     //   '7건' 바로 아래에 '오늘 일정 4건 · 민원 2건 · 문서 2건'이 나왔다 — 합이 안 맞는 숫자는 믿지 않는다.
     //   접혀 있는 '예정된 일'·'참고할 기록'은 세지 않는다(오늘 챙길 일이 아니다).
     const count = pendingInbox().length + unsorted.length + (state.todayEvents || []).length + state.todayComplaints.length
-        + overdue.length + todayChecks.length + (state.todayApprovalCount > 0 ? state.todayApprovalCount : 0);
+        + overdue.length + todayChecks.length + rejects.length + (state.todayApprovalCount > 0 ? state.todayApprovalCount : 0);
     const evExcluded = isPhone() && document.body.classList.contains('ui-v2') ? (state.todayEvents || []).length : 0;
     const mobileTotal = Math.max(0, count - evExcluded);
     const cnt = document.getElementById('todayFeedCount');

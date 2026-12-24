@@ -74,13 +74,18 @@ if (before && !existsSync(resolve(before, navigationPath))) {
     assert(begin >= 0 && end > begin);
     navigation = main.slice(begin, end);
 }
-if (mutation === 'approval') navigation = navigation.replace("appr.setApprovalTab('pending');", '');
+if (mutation === 'approval') {
+    const call = 'appr.setApprovalTab(el.dataset.approvalTab);';
+    assert(navigation.includes(call), '머테이션 문장이 낡았다');
+    navigation = navigation.replace(call, '');
+}
 const calls = [];
 const nav = {
     auth: { currentUser: null }, changeTab: ctx.changeTab, dom: { changeTab: ctx.changeTab },
     usage: { tabEnter() {} }, today: { autoCommitPending: () => Promise.resolve() },
     wl: { refreshLogIfUntouched() {} }, renderDocumentPreview() {}, LIVE_PREVIEW: {}, rec: ctx,
     activeSiteMenu() {}, recordMenuMove() {},
+    stdlog: { onStdLogTabEnter() {}, holdForTodaySave() {} },
     appr: { setApprovalTab: v => calls.push(['tab', v]), setApprovalTypeFilter: v => calls.push(['type', v]) },
 };
 Object.assign(ctx, nav);

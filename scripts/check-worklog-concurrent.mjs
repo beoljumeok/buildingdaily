@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import { readTodaySrc } from './lib/today-src.mjs';
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const grab = (source, name) => {
-    const start = source.indexOf(`async function ${name}(`);
+const grab = (source, name, head = 'async function') => {
+    const start = source.indexOf(`${head} ${name}(`);
     assert.ok(start >= 0, name);
     return source.slice(start, source.indexOf('\n}', start) + 2);
 };
@@ -66,7 +66,7 @@ function store(initial, conflictCheck = true) {
 function web(db, photo = '') {
     const records = [];
     const make = new Function('aptCol', 'db', 'firebase', 'state', 'timeLabel', 'uploadPhotosToStorage', 'renderPhotos', 'buildRecord', 'dualWriteRecords',
-        `${atomicSource}\n${grab(today, 'appendLogLines')}\n${grab(today, 'flushTodayPhotos')}\nreturn { appendLogLines, flushTodayPhotos };`);
+        `${atomicSource}\n${grab(today, 'syncCurrentMonthLog', 'function')}\n${grab(today, 'appendLogLines')}\n${grab(today, 'flushTodayPhotos')}\nreturn { appendLogLines, flushTodayPhotos };`);
     return { ...make(() => db.col, db.db, firebase, { currentTodayPhotos: photo ? [photo] : [] }, () => '12:00', async urls => urls, () => {}, x => x, async r => records.push(...r)), records };
 }
 

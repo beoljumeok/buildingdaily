@@ -77,7 +77,7 @@ const checks = [
             assert.ok(!ex.includes('관리소장'), 'excel.js 에 실소장 성명 하드코딩이 남아 있다');
             assert.ok(ex.includes("state.currentUserName || '관리소장'"), 'excel.js 가 현재 사용자명/관리소장 폴백을 쓰지 않는다');
             assert.ok(/finally\s*\{\s*hideLoading\(\);/.test(ex), 'excel.js 에 try/finally hideLoading 이 없다');
-            assert.ok(ex.includes('if (!response.ok) continue;'), 'excel.js 사진 fetch response.ok 검사가 없다');
+            assert.ok(/if \(!response\.ok\) (continue|throw )/.test(ex), 'excel.js 사진 fetch response.ok 검사가 없다');
             assert.ok(ex.includes("typeof l.date === 'string'"), 'excel.js date 누락 가드가 없다');
         },
         mutate(f) {

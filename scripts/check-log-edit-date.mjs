@@ -60,7 +60,8 @@ const aptCol = (name) => {
     };
 };
 const els = {};
-globalThis.document = { getElementById: (id) => (els[id] ||= { value: '', innerHTML: '', style: {}, textContent: '' }) };
+// 앱이 '저장됨' 표시를 querySelector 로 단다(12-14 ef3ef7f). 여기 없으면 첫 줄에서 죽어 아무것도 못 잰다.
+globalThis.document = { querySelector: () => null, querySelectorAll: () => [], getElementById: (id) => (els[id] ||= { value: '', innerHTML: '', style: {}, textContent: '' }) };
 globalThis.window = {};
 
 // ── 원문에서 잘라 온 실제 함수들 ──────────────────────────────────
@@ -104,6 +105,16 @@ const openDay = async (d) => {
 };
 let fails = 0;
 const check = (cond, msg) => { console.log(`  ${cond ? 'OK  ' : 'FAIL'} ${msg}`); if (!cond) fails++; };
+
+// ①-0 조회 없이 날짜만 옮기는 길(기기 초안 복구 — worklog.js 의 skipLogLoad). 여기선 checkExistingLog 의 칸 비우기가
+//   안 돌아 record.js 의 '먼저 끊기' 하나뿐이다. 아래 ①만 재면 칸 비우기가 대신 막아 줘서 그 줄을 지워도 초록이 된다(12-25).
+{
+    reset(); DELAY = 0;
+    await openDay('2026-08-26');
+    setRecordDate('2026-08-27', { skipLogLoad: true });
+    console.log('\n[①-0 조회 없이 날짜만 옮길 때]');
+    check(state.editingLogId === null, '★8/26 문서를 놓는다 (record.js 의 먼저 끊기 단독)');
+}
 
 // ① 경합: 날짜를 넘긴 직후, 조회가 끝나기 전에 저장
 {

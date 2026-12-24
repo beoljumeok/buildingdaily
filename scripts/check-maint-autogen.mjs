@@ -156,7 +156,10 @@ for (const partial of [
     assert.strictEqual(d.date, '2026-08-06');
     assert.strictEqual(d.memo, '노후 카메라 2대 교체', '메모 = 품의서 비고');
     assert.strictEqual(d.company, '', '지출품의서에 업체란이 없다 → 빈 값');
-    assert.strictEqual(d.amount, 0, '지출품의서에 금액란이 없다 → 0');
+    assert.strictEqual(d.amount, 0, '금액을 안 적은 품의서(선택 입력)는 0 = 화면의 금액 미입력');
+    // 12-23: 금액 칸(expAmount)에 적은 값을 버리고 '금액을 채워 주세요'라고 다시 시켰다
+    for (const [적은값, 기대] of [[1980000, 1980000], ['1,980,000원', 1980000], [null, 0], ['', 0], ['미정', 0]])
+        assert.strictEqual(buildMaintDoc(approval({ rawData: { expTitle: 't', expAmount: 적은값 } })).amount, 기대, `품의 금액 ${적은값} → 보수 이력 ${기대}`);
     assert.deepStrictEqual(d.beforePhotos, [], '결재에 작업 전 사진 없음');
     assert.deepStrictEqual(d.afterPhotos, [], '결재에 작업 후 사진 없음');
     assert.strictEqual(d.autoFromApproval, true, '자동 생성 표시');
