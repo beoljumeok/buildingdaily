@@ -1,11 +1,11 @@
-// 오늘 적기 입력창 — Enter 는 줄바꿈, 전송은 '적기' 버튼으로만 (2026-09-11 사용자 지시)
+// 오늘 적기 입력창 — Enter 는 줄바꿈, 전송은 '적기' 버튼으로만
 //   실행: node scripts/check-today-enter.mjs   (로컬 서버 5599 필요)
 //
 // 왜: Enter=전송이던 시절엔 소장이 줄을 나눌 방법이 없어 여러 일을 한 덩어리로 쳤고,
 //     그 한 덩어리가 모델 안에서 서로 간섭해 뜻이 바뀌었다(2줄부터 깨짐 — measure-batch-interference).
 //     이제 줄바꿈이 소장이 직접 나눈 업무 경계이고, 그대로 AI 처리까지 가야 한다.
 //
-// ★실제 키를 누른다(Playwright keyboard). CDP 로 keyDown 만 쏘면 줄바꿈 문자가 안 들어가서
+// 실제 키를 누른다(Playwright keyboard). CDP 로 keyDown 만 쏘면 줄바꿈 문자가 안 들어가서
 //   **옛 코드에서도 막힌 적 없는 Shift+Enter 조차 실패**한다 — 그 도구로는 이걸 못 잰다(2026-09-11 실측).
 import assert from 'node:assert';
 import { chromium } from 'playwright-core';

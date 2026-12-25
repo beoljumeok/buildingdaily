@@ -1,4 +1,4 @@
-// 회의록 보고·의결 칸 들여쓰기 — utils/text.js formatIndent (2026-10-19 사용자 "-뒷부분도 원숫자처럼 들여쓰기가 되어야")
+// 회의록 보고·의결 칸 들여쓰기 — utils/text.js formatIndent
 //
 //   node scripts/check-meet-indent.mjs            정상 검사 (전부 PASS 여야 exit 0)
 //   node scripts/check-meet-indent.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0

@@ -72,8 +72,8 @@ async function loadMonthlyReport(monthStr) {
     const monthLbl = document.getElementById('monthlyReportMonthLabel');
     if (monthLbl) monthLbl.textContent = formatMonthLabel(monthStr);
 
-    // ★state.currentAptName은 어디에서도 할당된 적이 없는 죽은 변수였다 — 폴백이 항상 켜져서
-    //   어느 현장에서 뽑아도 보고서 제목·머리말·꼬리말에 '한빛프라자'가 박혔다(관리단 제출 문서).
+    // state.currentAptName은 어디에서도 할당된 적이 없는 죽은 변수였다 — 폴백이 항상 켜져서
+    //   어느 현장에서 뽑아도 보고서 제목·머리말·꼬리말에 첫 현장 이름이 박혔다(관리단 제출 문서).
     //   현장명의 진실원본은 로그인 시 apartments 문서에서 읽어 넣는 getAptName() 하나다.
     const aptName = getAptName() || '관리사무소';
     const aptEl = document.getElementById('monthlyReportApt');
@@ -95,7 +95,7 @@ async function loadMonthlyReport(monthStr) {
             monthQuery('maintHistory'),
             monthQuery('meetings'),
             monthQuery('approvals'),
-            // 전후 비교(compare.js) — ★저장 쪽이 date 를 KST 'YYYY-MM-DD' 로 쓰는 것과 한 쌍이다.
+            // 전후 비교(compare.js) — 저장 쪽이 date 를 KST 'YYYY-MM-DD' 로 쓰는 것과 한 쌍이다.
             //   'YYYY-MM' 로 쓰면 이 범위('>= YYYY-MM-01')에서 에러 없이 빠진다(아래 filterByMonth 는 통과시킨다)
             monthQuery('comparisons'),
         ]), 12000, '월별 보고서 조회 응답 지연');
@@ -137,7 +137,7 @@ async function loadMonthlyReport(monthStr) {
         renderPhotoGallery({ complaints, worklogs, maint, meetings, approvedExpenses });
 
         // 13d: 빈 달은 '0건' 카드 나열 대신 안내 한 줄 + 오늘 적기 버튼
-        // ★전후 비교도 센다 — 빼면 비교만 있는 달은 보고서 전체가 '기록이 없어요'로 숨는다
+        // 전후 비교도 센다 — 빼면 비교만 있는 달은 보고서 전체가 '기록이 없어요'로 숨는다
         const total = complaints.length + worklogs.length + maint.length + meetings.length + approvedExpenses.length + comparisons.length;
         document.getElementById('monthlyReportEmptyTitle').textContent = `${Number(monthStr.split('-')[1])}월엔 아직 기록이 없어요`;
         state.reportData = { complaints, worklogs, maint, maintPending, meetings, approvedExpenses, comparisons, monthStr };
@@ -279,7 +279,7 @@ function renderMaintSection(items, pending = 0) {
 }
 
 // 월 데이터 전체에서 사진 수집 — 갤러리와 13d 요약 카드('현장 사진')가 공유
-// 전후 비교(compare.js 로 저장한 것). ★목록 썸네일(56·90, cover) 규칙을 쓰지 않는다 — 한 건이 섹션 폭을
+// 전후 비교(compare.js 로 저장한 것). 목록 썸네일(56·90, cover) 규칙을 쓰지 않는다 — 한 건이 섹션 폭을
 //   다 쓰고, 사진 전체가 보이게 contain(styles.css .cmp-*). 누르면 compare.js 가 크게 연다(삭제도 거기서).
 function renderCompareSection(items) {
     const box = document.getElementById('monthlyReportCompare');
@@ -370,8 +370,8 @@ function printMonthlyReport() {
 
     const { complaints, worklogs, maint, maintPending, meetings, approvedExpenses, monthStr } = data;
     const monthLabel = formatMonthLabel(monthStr);
-    // ★state.currentAptName은 어디에서도 할당된 적이 없는 죽은 변수였다 — 폴백이 항상 켜져서
-    //   어느 현장에서 뽑아도 보고서 제목·머리말·꼬리말에 '한빛프라자'가 박혔다(관리단 제출 문서).
+    // state.currentAptName은 어디에서도 할당된 적이 없는 죽은 변수였다 — 폴백이 항상 켜져서
+    //   어느 현장에서 뽑아도 보고서 제목·머리말·꼬리말에 첫 현장 이름이 박혔다(관리단 제출 문서).
     //   현장명의 진실원본은 로그인 시 apartments 문서에서 읽어 넣는 getAptName() 하나다.
     const aptName = getAptName() || '관리사무소';
     const today = new Date().toLocaleDateString('ko-KR');

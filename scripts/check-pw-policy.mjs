@@ -9,7 +9,7 @@
 //
 // ponytail: DOM·Firebase 없이 validatePwChange 를 **원문에서 잘라 실제로 돌린다**(§8-4) —
 //   문자열 일치는 "값이 있다"까지만 증명하므로, 동작을 재야 정책이 산다.
-//   ★이 저장소는 CRLF다(§8-9). 줄바꿈에 기대지 않는다.
+//   이 저장소는 CRLF다(§8-9). 줄바꿈에 기대지 않는다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { MIN_PW_LEN, leaked } from './set-password.mjs';

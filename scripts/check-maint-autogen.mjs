@@ -169,7 +169,7 @@ for (const partial of [
     assert.strictEqual(legacy.name, '옥상 방수', 'title 의 [지출품의] 접두어 제거');
 }
 
-// ── 9. ★핵심: 자동 생성 → 소장이 삭제 → 다시 호출해도 되살아나지 않는다 ──
+// ── 9. 핵심: 자동 생성 → 소장이 삭제 → 다시 호출해도 되살아나지 않는다 ──
 {
     const store = fakeStore();
     await syncMaintFromApprovals([approval()], deps(store, new Set()));

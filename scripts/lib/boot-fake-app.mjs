@@ -1,11 +1,11 @@
 // 가짜 Firestore + 로그인 우회로 앱을 띄운다 — shot-proposal.mjs 와 audit-ui.mjs 가 공유한다.
 // 원본은 shot-proposal.mjs 안에 있었다(2026-08-22 분리). 표시 데이터는 전부 예시이고
-// ★실사용 현장(한빛프라자)의 민원·호실은 절대 넣지 않는다 — 제안서로 나간다.
+// 실사용 현장의 민원·호실은 절대 넣지 않는다 — 제안서로 나간다.
 export async function bootApp(page) {
     return page.evaluate(async () => {
         const store = await import('/js/store.js');
         const fb = await import('/js/api/firebase.js');
-        // ★이 컴퓨터의 날짜로 센다. toISOString 은 UTC 라 새벽 0~9시엔 '오늘'이 어제가 돼 검사가 저절로 깨졌다(12-25)
+        // 이 컴퓨터의 날짜로 센다. toISOString 은 UTC 라 새벽 0~9시엔 '오늘'이 어제가 돼 검사가 저절로 깨졌다(12-25)
         const noon = new Date().setHours(12, 0, 0, 0), iso = (n) => new Date(noon + n * 86400000).toLocaleDateString('sv-SE');
         const today = iso(0);
         const month = today.slice(0, 7);
@@ -31,7 +31,7 @@ export async function bootApp(page) {
                 WORKLOG_TODAY,
                 // meta = 줄별 { line, cat, loc, at } — today.js 가 저장할 때 남긴다.
                 //   모아보기가 이걸로 줄 아래에 '시각 · 분류'를 붙인다.
-                //   ★wl-2 는 일부러 meta 를 안 넣었다 — 옛 기록(뒤늦게 붙인 필드가 없는 문서)에서
+                //   wl-2 는 일부러 meta 를 안 넣었다 — 옛 기록(뒤늦게 붙인 필드가 없는 문서)에서
                 //     메타 줄이 조용히 생략되는지 화면으로 확인하려면 둘 다 필요하다.
                 { _id: 'wl-1', date: iso(-1), content: '옥상 물탱크 청소 입회\n복도등 2개 교체 (3층 동측)', workPhotos: [],
                   meta: [{ line: '옥상 물탱크 청소 입회', cat: '점검', at: '10:20' },
@@ -65,7 +65,7 @@ export async function bootApp(page) {
                 { _id: 'k3', name: '저수조 청소 및 수질검사', date: iso(16), done: false },
                 { _id: 'k4', name: '전기설비 정기점검', date: iso(51), done: false },
             ],
-            // ★작업명 필드는 name — dashboard.js가 `item.name || '보수 작업'`으로 읽는다.
+            // 작업명 필드는 name — dashboard.js가 `item.name || '보수 작업'`으로 읽는다.
             //   다른 이름으로 넣으면 전부 '보수 작업'으로만 나온다
             maintHistory: [
                 { _id: 'm1', date: iso(-8), name: '복도등 LED 교체 (3층 동측)', company: '한빛전기', amount: 340000 },
@@ -138,7 +138,7 @@ export async function bootApp(page) {
     });
 }
 
-// ★bootApp 은 main.js 가 끝난 뒤에 태워야 한다. 11-02 실측: 차가운 첫 로드에서 main.js 가 늦거나
+// bootApp 은 main.js 가 끝난 뒤에 태워야 한다. 11-02 실측: 차가운 첫 로드에서 main.js 가 늦거나
 //   안 끝나 날짜칸이 비고 처리기가 안 걸린 채 화면을 쟀다. 표시는 main.js 가 맨 처음 하는 일
 //   (글자 크기 버튼 활성)이고, 같은 모듈 평가 안에서 bindStaticEvents 까지 이어서 돈다.
 export const mainJsReady = (page, timeout = 10000) =>

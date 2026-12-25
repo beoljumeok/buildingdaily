@@ -1,7 +1,7 @@
 // ============================================
-// 멀티빌딩 로그인 — claude.ai/design "로그인 멀티빌딩" 구현
+// 멀티빌딩 로그인 — "로그인 멀티빌딩" 시안 구현
 //   현장 선택(검색 + 이 기기 고정/최근) → 사용자 카드 + 비밀번호 → 기존 doLogin.
-//   ★인증 로직(auth.js doLogin)은 손대지 않는다. 이 파일은 '선택 UI'만 담당.
+//   인증 로직(auth.js doLogin)은 손대지 않는다. 이 파일은 '선택 UI'만 담당.
 //   사용자 카드 클릭 = window._selectedLoginEmail 세팅(기존 흐름과 동일).
 //   쇼케이스 상가(실계정 없음)는 스케일 인상용 — 누르면 비번화면(dead-end, 의도됨).
 // ============================================
@@ -21,18 +21,18 @@ const SVG = {
 };
 
 // ── 현장 데이터 ──
-// ★현장·계정은 더 이상 소스에 없다. 초대코드(6자)로 서버에서 받아 이 기기에 저장한다.
+// 현장·계정은 더 이상 소스에 없다. 초대코드(6자)로 서버에서 받아 이 기기에 저장한다.
 //   예전엔 SITES 배열에 현장명과 계정 이메일이 평문으로 박혀 있었다. 현장이 수십 곳이 되면
 //   ① 현장 추가가 "코드 수정 후 배포"가 되고 ② 로그인 화면 소스가 고객사 직원 명부가 된다.
 //   코드는 인증이 아니라 "어느 현장인지"를 고르는 열쇠다 — 비밀번호는 그대로 필요하다.
 //   서버 쪽 계약은 functions/invite.js 주석 참고.
-// ★사용자 카드 순서는 서버가 정한다 — 회장 → 부회장 → 소장 (2026-08-18).
+// 사용자 카드 순서는 서버가 정한다 — 회장 → 부회장 → 소장 (2026-08-18).
 //   기본 선택은 **위치가 아니라 역할**로 찾는다(defaultUidx). 위치로 잡으면 순서를
 //   건드릴 때마다 엉뚱한 카드가 기본이 된다 — 0번이었다가 length-1이었다가 두 번 뒤집혔다.
 const SITES_KEY = 'bd_sites';          // 이 기기가 기억하는 현장들 [{id,name,sub,kind,users}]
 const RESOLVE_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/resolveSite';
 
-// ★본사 계정도 더 이상 소스에 없다. 회사(org)마다 코드를 따로 준다 —
+// 본사 계정도 더 이상 소스에 없다. 회사(org)마다 코드를 따로 준다 —
 //   계약 회사가 둘이 되는 순간 하드코딩 한 줄로는 못 가고, 목록을 박으면 이번엔
 //   로그인 화면이 '고객사 명부'가 된다(현장에서 없앤 문제가 그대로 돌아온다).
 // 데모(현장·회사)만 예외로 코드 없이 띄운다 — 영업 다니며 매번 코드를 치는 건 마찰이고,
@@ -114,7 +114,7 @@ function siteListInner() {
   const quick = filtered.filter(s => st.pins.has(s.id) || s.recent)
     .sort((a, b) => (st.pins.has(b.id) ? 1 : 0) - (st.pins.has(a.id) ? 1 : 0));
   const rest = filtered.filter(s => !(st.pins.has(s.id) || s.recent));
-  // ★비어 있는 묶음의 머리글은 그리지 않는다 — 처음 쓰는 기기는 '이 기기 최근·고정'
+  // 비어 있는 묶음의 머리글은 그리지 않는다 — 처음 쓰는 기기는 '이 기기 최근·고정'
   //   아래에 아무것도 없는 채로 줄만 하나 놓여 화면이 시끄러워진다(실사용 지적).
   //   quick 이 비면 '전체 현장' 머리글도 뺀다: 묶음이 하나뿐인데 이름표를 달 이유가 없다.
   if (!quick.length) return html`${rest.map(siteRow)}`;
@@ -139,12 +139,12 @@ function userCards(users) {
 }
 
 // 계정(읽기전용) + 비번 + 로그인 버튼
-// ★2026-08-27 복원: f6e23ec(2026-04-28, '유출 경고 회피')가 넣었던 억제 속성 6개를 걷었다.
+// 2026-08-27 복원: f6e23ec(2026-04-28, '유출 경고 회피')가 넣었던 억제 속성 6개를 걷었다.
 //   type=text·autocomplete=off·data-lpignore·data-form-type 이 브라우저 비밀번호 관리자를
 //   통째로 막고 있었고, 그래서 소장이 매일 손으로 쳤고, 그 불편이 자동 로그인을 낳았다.
-//   ★전제: 비밀번호가 유출 목록에 없는 값이어야 한다(scripts/set-password.mjs 로 확인).
+//   전제: 비밀번호가 유출 목록에 없는 값이어야 한다(scripts/set-password.mjs 로 확인).
 //   유출된 값 그대로 되돌리면 Chrome 경고만 다시 뜬다.
-// ★readonly 계정 칸을 두는 이유: 한 오리진에 계정이 3개인데 username 필드가 없으면
+// readonly 계정 칸을 두는 이유: 한 오리진에 계정이 3개인데 username 필드가 없으면
 //   브라우저가 '이 비번이 누구 것인지' 구분하지 못해 자동완성이 엉킨다. 타이핑은 안 시킨다 —
 //   카드로 고른 값을 그대로 보여줄 뿐이고, 덤으로 '지금 누구로 로그인하는지'가 화면에 남는다.
 function authBlock(labelIcon, btnLabel) {
@@ -164,7 +164,7 @@ function authBlock(labelIcon, btnLabel) {
 // 본사 관제뷰 진입 줄 — 현장 목록 아래에도, 현장이 하나뿐일 땐 사용자 카드 아래에도 붙는다
 // 데모 진입 줄 — 코드 없이 항상 보인다(영업 시연용)
 function demoRows() {
-  // ★이 기기가 이미 기억하는 현장은 데모 줄로 또 그리지 않는다.
+  // 이 기기가 이미 기억하는 현장은 데모 줄로 또 그리지 않는다.
   //   서버는 plan=="demo" 인 현장을 전부 내려보내므로, 기기에 저장된 현장이 데모이기도 하면
   //   같은 이름이 위 목록과 아래 데모 줄에 두 번 나온다(실사용 지적 — 화면이 시끄러워진다).
   const shown = new Set(SITES.map(s => s.id));
@@ -190,7 +190,7 @@ export function renderLogin() {
     const isHq = s.control;
     // 현장이 하나뿐이면 이 화면이 곧 첫 화면이다 — 돌아갈 목록이 없으니 '현장 변경'을 빼고,
     // 대신 본사 관제뷰 줄을 여기에 붙인다(목록 화면에 있던 것).
-    // ★'현장 변경'을 항상 띄운다. 예전엔 현장이 하나뿐이면 숨겼는데(돌아갈 목록이 없다고 봤다),
+    // '현장 변경'을 항상 띄운다. 예전엔 현장이 하나뿐이면 숨겼는데(돌아갈 목록이 없다고 봤다),
     //   지금은 목록 화면에 **코드 입력칸**이 있다. 숨기면 새 코드를 넣을 길이 아예 사라져
     //   막다른 화면이 된다(2026-08-14 실제로 막혔다).
     panel.innerHTML = html`
@@ -236,7 +236,7 @@ export function renderLogin() {
 // ── 액션 핸들러 (main.js에서 등록) ──
 
 // 기본 선택은 언제나 **소장 카드**다. 이 앱을 매일 쓰는 사람이 소장이기 때문이다.
-// ★위치(0번이나 length-1)로 잡지 말 것 — 카드 순서(회장·부회장·소장)를 건드릴 때마다
+// 위치(0번이나 length-1)로 잡지 말 것 — 카드 순서(회장·부회장·소장)를 건드릴 때마다
 //   엉뚱한 카드가 기본이 되는 사고가 난다. 실제로 두 번 뒤집혔다.
 //   서버가 내려주는 staff 플래그로 찾는다(functions/invite.js). 없으면 0번으로 물러난다.
 function defaultUidx(site) {
@@ -306,8 +306,8 @@ async function resolveCode(code, errEl) {
   const btn = document.querySelector('[data-action="loginResolveCode"]');
   if (btn) { btn.disabled = true; btn.textContent = '불러오는 중…'; }
   try {
-    // ★천장 없이 두면 안 된다 — 응답이 안 오면 finally 가 안 와서 버튼이 '불러오는 중…'에
-    //   영영 멈춘다. 코드 입력은 시연에서 제일 먼저 하는 동작이라 여기서 멎으면 그 자리가 끝난다.
+    // 천장 없이 두면 안 된다 — 응답이 안 오면 finally 가 안 와서 버튼이 '불러오는 중…'에
+    //   영영 멈춘다. 코드 입력은 시연에서 제일 먼저 하는 동작이라 여기서 멎으면 안 된다.
     const res = await fetchWithTimeout(RESOLVE_FN, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: clean }),
@@ -337,7 +337,7 @@ export function loginResolveCode() {
 }
 
 // 데모 목록처럼 늦게 오는 응답으로 화면을 다시 그릴 때, 치던 코드·비밀번호·검색어와 커서를 지키지 않으면
-// 입력이 통째로 지워진다(QA 12-01 §7). ★maxlength 9 — '471-829'·'471 829' 처럼 받아 적은 꼴이 잘리지 않게(숫자만 쓴다, resolveCode)
+// 입력이 통째로 지워진다(QA 12-01 §7). maxlength 9 — '471-829'·'471 829' 처럼 받아 적은 꼴이 잘리지 않게(숫자만 쓴다, resolveCode)
 function renderKeepingInput() {
   const keep = ['loginCode', 'loginPass', 'loginSearch'].map(id => document.getElementById(id)).filter(Boolean)
     .map(el => ({ id: el.id, value: el.value, focus: document.activeElement === el, at: el.selectionStart }));

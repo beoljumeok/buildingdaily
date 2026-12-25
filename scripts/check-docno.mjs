@@ -7,7 +7,7 @@
 // 왜 있나(2026-08-24 실사용 장애): 미리보기(generateHWPDoc)가 키를 칠 때마다 채번 함수를
 //   부르는데, 자동으로 채운 번호는 docNoTouched 가 false 라 가드를 못 지났다. 그래서
 //   결재함 구독이 갱신될 때마다 화면의 번호가 조용히 바뀌었다. 거기에 비동기 서버 보정까지
-//   얹혀 있어 한 번의 렌더에 번호가 두 번 바뀌었다("2개씩 수정된다" — 실사용자 표현).
+//   얹혀 있어 한 번의 렌더에 번호가 두 번 바뀌었다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 

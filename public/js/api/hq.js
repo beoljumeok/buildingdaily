@@ -24,12 +24,12 @@ export async function callHq(fnName, payload, { blob = false } = {}) {
             body: JSON.stringify(payload || {}),
             signal: ctrl.signal,
         });
-        // ★res.json() 을 이 try 안에서 읽는다. 예전엔 fetch 직후 finally 로 타이머를 껐는데,
+        // res.json() 을 이 try 안에서 읽는다. 예전엔 fetch 직후 finally 로 타이머를 껐는데,
         //   fetch 가 풀리는 시점은 '헤더까지'라 본문을 기다리는 구간엔 상한이 없었다
         //   (utils/date.js 의 fetchWithTimeout 이 앓던 것과 같은 버그 — 본사 관제뷰가
         //    시연 도중 무한 로딩될 수 있었다). 타이머는 본문까지 읽은 뒤에 끈다.
         if (blob && res.ok) {
-            const b = await res.blob();   // ★본문까지 읽은 뒤에 타이머를 끈다(아래와 같은 이유)
+            const b = await res.blob();   // 본문까지 읽은 뒤에 타이머를 끈다(아래와 같은 이유)
             clearTimeout(timer);
             return b;
         }

@@ -2,7 +2,7 @@
 //
 // 왜: 2026-08-26 무한 로딩 3건을 고쳤다. 그런데 그건 **신고된 3건**일 뿐이다.
 //     "다 막았다"고 말하려면 남은 경로가 없다는 걸 보여야 한다. 신고를 기다리는 건
-//     대표가 말한 "내가 보지 못한 사이에 문제가 터지는 것" 그 자체다.
+//     신고되기 전에는 아무도 모르는 문제가 그대로 남는다.
 //
 // 무엇을: public/js 의 모든 await 네트워크 호출을 AST 로 찾아 천장 유무로 가른다.
 //   ① 맨 fetch(...)            — 천장 0. 응답이 안 오면 영영 안 돌아온다
@@ -30,7 +30,7 @@ const rows = { bare: [], token: [], defaulted: [], explicit: [], signalled: [] }
 
 for (const f of files) {
     const src = readFileSync(f, 'utf8');
-    // ★'fetch(' 로만 거르면 fetchWithTimeout( 은 안 걸려서 고쳐 놓은 파일이 목록에서 통째로 사라진다
+    // 'fetch(' 로만 거르면 fetchWithTimeout( 은 안 걸려서 고쳐 놓은 파일이 목록에서 통째로 사라진다
     //   (과소보고 — 검사가 "괜찮다"고 말하는 가장 나쁜 방식이다). 셋 다 본다.
     if (!/fetch\s*\(|fetchWithTimeout\s*\(|getIdToken\s*\(/.test(src)) continue;
     let ast;

@@ -2,7 +2,7 @@
 //   · public/ 을 자체 서버로 서빙한다. mut = [파일, 고친 뒤 글자, 되돌린 글자] 면 그 사본으로(머테이션 — 파일은 안 건드린다)
 //   · 함수 호출(cloudfunctions)은 페이지 안에서 가로챈다 — 운영 서버로 나가는 요청이 없다.
 //     geminiText 는 window.__model 을 그대로 돌려준다(검사가 모델 응답을 정한다).
-//   · ★가짜 Firestore 는 where 를 실제로 거르고 update·delete 도 실제로 한다(운영 가이드 §8-4 — 결함을 거르는 조건까지 흉내).
+//   · 가짜 Firestore 는 where 를 실제로 거르고 update·delete 도 실제로 한다(운영 가이드 §8-4 — 결함을 거르는 조건까지 흉내).
 // 페이지 안 도우미: __rows(컬렉션) · __doc(날짜) · __say(입력, 모델응답) · __confirm() · __T(오늘)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -78,7 +78,7 @@ async function installLocalStubs(page) {
             where: (f, op, v) => query(name, [...filters, [f, op, v]]),
             orderBy: () => query(name, filters), limit: () => query(name, filters), startAt: () => query(name, filters), endAt: () => query(name, filters),
             get: async () => snapOf(name, rowsOf(name).filter((r) => filters.every((q) => match(r, q)))),
-            // ★구독도 where 를 거른다 — '정리 안 된 기록'처럼 구독 결과가 동작을 정하는 곳이 있다(카톡 정리 2026-10-02).
+            // 구독도 where 를 거른다 — '정리 안 된 기록'처럼 구독 결과가 동작을 정하는 곳이 있다(카톡 정리 2026-10-02).
             //   한 번만 부른다(실서버는 바뀔 때마다 다시 부른다) — 다시 부르려면 검사가 구독을 새로 건다.
             onSnapshot: (cb) => { try { cb(snapOf(name, rowsOf(name).filter((r) => filters.every((q) => match(r, q))))); } catch (e) { /* 화면 구독은 검사 대상이 아니다 */ } return () => {}; },
         });
@@ -86,7 +86,7 @@ async function installLocalStubs(page) {
         const colRef = (name) => ({
             ...query(name, []),
             add: async (obj) => { const r = { _id: `${name}-${++seq}`, ...obj }; rowsOf(name).push(r); return { id: r._id }; },
-            // ★update 를 실제로 반영한다 — 상태 전이(aiStatus)·닫기(supersededAt)가 update 라서, 비워 두면 그 결함이 영영 초록이다
+            // update 를 실제로 반영한다 — 상태 전이(aiStatus)·닫기(supersededAt)가 update 라서, 비워 두면 그 결함이 영영 초록이다
             doc: (id0) => { const id = id0 || `${name}-${++seq}`; return { id,
                 get: async () => { const r = rowsOf(name).find((x) => x._id === id); return { exists: !!r, data: () => r || {}, get: (k) => r?.[k] }; },
                 set: async (obj) => { rowsOf(name).push({ _id: id, ...obj }); },
@@ -130,7 +130,7 @@ async function installLocalStubs(page) {
             transaction = next.catch(() => {});
             return next;
         };
-        // ★같은 객체를 돌려준다 — 실제 Firebase 의 currentUser 는 로그인 동안 같은 객체다. 매번 새로 만들면
+        // 같은 객체를 돌려준다 — 실제 Firebase 의 currentUser 는 로그인 동안 같은 객체다. 매번 새로 만들면
         //   '응답이 오는 사이 사용자가 바뀌었나'(workflow.js 등) 확인이 늘 참이 돼 화면이 조용히 안 그려진다(11-18 실측)
         const testUser = { uid: 'test', getIdToken: async () => 'tok' };
         try { Object.defineProperty(fb.auth, 'currentUser', { configurable: true, get: () => testUser }); }

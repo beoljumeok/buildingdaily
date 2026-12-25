@@ -146,7 +146,7 @@ async function pickPrevRecords() {
         const days = new Map();
         rows(wl).forEach(l => new Set(String(l.content || '').split('\n').map(t => t.replace(/^\s*(?:[-•·*]|[①-⑳]|\d{1,2}[.)])\s*/, '').trim()).filter(t => t.length >= 4))
             .forEach(t => days.set(t, [...(days.get(t) || []), l.date])));
-        const extra = [...days].filter(([, ds]) => ds.length < 3);   // 자르지 않는다 — 10줄로 잘랐더니 달 초 이틀치만 보였다(12-09 한빛). 창이 스크롤된다
+        const extra = [...days].filter(([, ds]) => ds.length < 3);   // 자르지 않는다 — 10줄로 잘랐더니 달 초 이틀치만 보였다(12-09). 창이 스크롤된다
         groups = [
             ['법정 점검', checks.map(c => ({ t: `${c.name} 완료 (${md(c.date)})`, on: true }))],
             ['시설 보수', maints.length ? [{ t: maints.length === 1 ? `${maints[0].name} · ${formatNumber(sum)}원` : `${maints[0].name} 외 보수 ${maints.length - 1}건 · ${formatNumber(sum)}원`, on: true },
@@ -444,7 +444,7 @@ function generateMeetDoc() {
             <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">${photoRows}</table></div>`;
     }
 
-    // 참석자란 호수 — 한빛만 고정(10-19). 다른 현장은 직함만.
+    // 참석자란 호수 — 첫 현장만 고정(10-19). 다른 현장은 직함만.
     // ponytail: 현장 하나라 하드코딩. 현장마다 호수를 넣게 되면 apartments 문서(또는 users title)에 두고 읽는다
     const room = APT_ID === 'sample-site-1' ? { chair: ' (209호)', vice: ' (707호)' } : { chair: '', vice: '' };
     // 맨 끝 현장명 줄 — 위 간격 40→20px(10-19 · 아래 여백을 위 여백에 맞춤): 40px 이면 보통 분량에서 이 줄만 2쪽으로 밀려
@@ -603,7 +603,7 @@ function generateMeetDoc() {
 //   2%씩 내려 가며 들어가는 가장 큰 배율을 고른다. 80% 아래로는 안 줄인다(12pt → 9.6pt — 더 작으면 회장님들이 못 읽는다):
 //   그보다 길면 줄이지 않고 지금처럼 다음 쪽으로 넘긴다.
 //   zoom 은 문서(#meetDocInner) 안에 인라인으로 남아 저장·인쇄·쪽 경계 재기에 그대로 간다.
-//   ★화면이 아니라 인쇄 창과 같은 문서(print.js printHtml)를 화면 밖 틀에 그려서 잰다 — 앱 화면은 줄 간격이 인쇄보다 넓고
+//   화면이 아니라 인쇄 창과 같은 문서(print.js printHtml)를 화면 밖 틀에 그려서 잰다 — 앱 화면은 줄 간격이 인쇄보다 넓고
 //   (앱 1.73배 · 인쇄 기본 약 1.3배), 미리보기 폭도 처음엔 A4 가 아니라 화면에서 재면 틀린다(10-19 실측: 줄여야 할 때 안 줄였다).
 //   동기로 잰다(document.write) — submitMeeting 이 생성 직후 바로 innerHTML 을 저장한다. 틀은 스크립트를 못 돌린다(sandbox).
 //   approvals.js viewApproval 이 옛 저장본에도 부른다.
@@ -740,7 +740,7 @@ function submitMeeting(action) {
 // 회의록 로드
 // ============================================
 // 열어 둔 회의록이 다른 세션에서 고쳐지거나 지워지면(또는 관리단에게 안 보이는 임시저장으로 돌아가면) 본문·인쇄 버튼을 닫는다.
-//   ★닫기만 한다 — 다시 그려 주면 보던 사람이 바뀐 줄 모른 채 인쇄할 수 있다. 다시 열면 최신본이다.
+//   닫기만 한다 — 다시 그려 주면 보던 사람이 바뀐 줄 모른 채 인쇄할 수 있다. 다시 열면 최신본이다.
 function closeMeetIfChanged() {
     const view = document.getElementById('meetViewArea');
     const id = view?.dataset.openId;
@@ -876,7 +876,7 @@ function restoreMeetingForm(rawData) {
     document.getElementById('exp6_cur').value = rawData.exp6_cur || ''; document.getElementById('exp6_acc').value = rawData.exp6_acc || '';
     clearAccCarry(); // 13c: 남아 있던 이월이 불러온 누적값을 덮어쓰지 않게
     calcAcc();
-    // ★회계표는 이제 항상 펼쳐져 있다(2026-08-26).
+    // 회계표는 이제 항상 펼쳐져 있다(2026-08-26).
     //   예전엔 여기서 accDetails.open 을 켰다. <details> 가 <div> 로 바뀌어 죽은 줄이라 지웠다.
 
     state.currentMeetPhotos = [...(rawData.meetPhotos || [])];
@@ -916,16 +916,16 @@ async function aiRefineMeet(targetId) {
     if(!content.trim()) return uiAlert('내용을 입력해주세요.');
     showLoading('AI 회의 안건 생성 중...');
     
-    // ★마지막 두 문장이 각각 실측으로 들어온 것이다(scripts/compare-ai-quality.mjs, 8케이스×3회):
+    // 마지막 두 문장이 각각 실측으로 들어온 것이다(scripts/compare-ai-quality.mjs, 8케이스×3회):
     //   · '지어내지 말 것' — 없으면 막연한 표현을 구체 숫자로 메운다
     //   · '마크다운 금지' — 이 결과는 textarea 로 들어가고 문서에선 utils/text.js 의 formatIndent() 를
     //     지나는데, 그 함수는 HTML 이스케이프만 하고 마크다운을 변환하지 않는다.
     //     즉 '**굵게**' 가 인쇄된 회의록에 별표 그대로 찍힌다. 지금 배포본(3.5-flash)이 22/24 오염이었다.
-    //     이 한 절로 0/24. ★formatIndent 가 마크다운을 렌더하게 바뀌면 이 절은 빼도 된다(한 쌍).
+    //     이 한 절로 0/24. formatIndent 가 마크다운을 렌더하게 바뀌면 이 절은 빼도 된다(한 쌍).
     const systemPrompt = `입력된 텍스트를 회의 안건 형식에 맞게 명확한 개조식(번호 매기기 등)으로 요약 및 변환하시오. 격식 있는 문어체를 사용하며 불필요한 사담은 배제할 것. 결과 텍스트만 출력할 것. 원본에 있는 금액·수량은 결과에도 반드시 남기고, 원본에 없는 날짜·금액·수치를 새로 지어내지 말 것. 별표(*)나 우물정(#) 같은 마크다운 기호는 쓰지 말고 일반 텍스트로만 쓸 것.`;
 
     try {
-        // ★quality:'high' 를 뗐다(2026-08-26). 실측에서 lite 가 전 항목 우위였다 —
+        // quality:'high' 를 뗐다(2026-08-26). 실측에서 lite 가 전 항목 우위였다 —
         //   형식 24/24 동률, 사실누락 0/69, 지어냄 1/24(상위 9/24), 마크다운 0/24(상위 22/24),
         //   중앙 1.3초(상위 7.9초). 상위 모델은 같은 날 503 을 세 번 냈다.
         const text = await geminiText({ prompt: content, system: systemPrompt, temperature: 0.3 });

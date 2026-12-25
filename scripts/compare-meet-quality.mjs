@@ -10,7 +10,7 @@
 //   ③ 사담 배제 — 프롬프트가 시킨 일. 입력에 심어 둔 잡담 표지가 결과에 남았는가
 //   ④ 문체 — 채점하지 않는다. 전문을 찍어 사람이 읽는다
 //
-// ★프롬프트는 meetings.js 원문에서 잘라 쓴다(사본 금지 — 조용히 어긋나면 비교가 무의미).
+// 프롬프트는 meetings.js 원문에서 잘라 쓴다(사본 금지 — 조용히 어긋나면 비교가 무의미).
 import { readFileSync } from 'node:fs';
 
 const GK = process.env.GEMINI_KEY;
@@ -99,7 +99,7 @@ const CHATTER = [/감기 조심/, /점심 뭐/, /커피/, /어쩔수없/, /억�
 const checkChatter = (t) => CHATTER.filter((re) => re.test(t || '')).map((re) => String(re).slice(1, -1));
 
 // ④ 마크다운 금지 — 취향이 아니라 목적지의 요구다.
-// ★이 결과는 textarea 에 그대로 들어가고, 문서로는 utils/text.js 의 formatIndent() 를 지난다.
+// 이 결과는 textarea 에 그대로 들어가고, 문서로는 utils/text.js 의 formatIndent() 를 지난다.
 //   formatIndent 는 HTML 을 이스케이프만 하고 **마크다운을 변환하지 않는다** —
 //   즉 '**굵게**' 와 '* 불릿' 이 인쇄된 회의록에 별표 그대로 찍힌다.
 //   lite 가 실제로 마크다운을 뱉어서(2026-08-26 실측) 형식·사실·사담 검사를 다 통과하고도

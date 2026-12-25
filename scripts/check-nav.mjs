@@ -24,7 +24,7 @@ assert.ok(/if \(!el\) el = document\.querySelector\(/.test(dom),
     '★changeTab이 el을 스스로 찾지 않는다 — 호출부마다 셀렉터를 적으면 클래스명이 바뀔 때 또 무더기로 죽는다');
 assert.ok(/sb6-item\[data-tab=/.test(dom), 'changeTab의 셀렉터에 .sb6-item이 없다');
 
-// ③ ★HTML에 없는 클래스로 사이드바를 찾는 코드가 남아 있으면 안 된다
+// ③ HTML에 없는 클래스로 사이드바를 찾는 코드가 남아 있으면 안 된다
 const files = readdirSync(new URL('../public/js/features/', import.meta.url)).filter(f => f.endsWith('.js'));
 for (const f of ['utils/dom.js', 'main.js', ...files.map(x => 'features/' + x)]) {
     const src = read('public/js/' + f);

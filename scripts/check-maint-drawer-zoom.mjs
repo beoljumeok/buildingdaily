@@ -11,7 +11,7 @@
  *   node scripts/check-maint-drawer-zoom.mjs --mutate   그 두 줄을 뺀 사본으로 검사(크게·아주 크게가 빨개져야 정상)
  *
  * 로그인·Firestore 없음(scripts/lib/boot-fake-app.mjs). 아무것도 저장하지 않는다 — 저장 버튼은 trial 클릭만.
- * ★휴대폰 폭은 뺐다: 이 수정과 별개로 하단 탭바(nav.m-tabbar)가 서랍 버튼을 덮는다(운영 가이드 2-21).
+ * 휴대폰 폭은 뺐다: 이 수정과 별개로 하단 탭바(nav.m-tabbar)가 서랍 버튼을 덮는다(운영 가이드 2-21).
  */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';

@@ -1,8 +1,8 @@
 // 앱의 '오늘 적기' 추출 코드를 **원문 그대로 잘라** Node 에서 돌린다 — 측정·검사 공용.
 //   today.js 는 firebase 를 import 하는 브라우저 모듈이라 통째로 못 불러온다. 그래서 필요한
 //   함수만 원문에서 잘라 내고, 바깥 의존(geminiText · 날짜)만 바꿔 끼운다.
-// ★사본을 두지 않는다(운영 가이드 §8-4). 앱이 돌릴 코드와 여기서 재는 코드가 같다.
-// ★geminiText 는 프록시(functions/gemini.js)처럼 503 에 한 번 재시도한다. 교차 모델 강등과
+// 사본을 두지 않는다(운영 가이드 §8-4). 앱이 돌릴 코드와 여기서 재는 코드가 같다.
+// geminiText 는 프록시(functions/gemini.js)처럼 503 에 한 번 재시도한다. 교차 모델 강등과
 //   하루 상한(DAILY_AI_LIMIT)은 흉내 내지 않는다 — 재는 대상이 프롬프트·경계이지 프록시가 아니다.
 import { readTodaySrc } from './today-src.mjs';
 
@@ -84,7 +84,7 @@ export function loadTodayApp({ key, model, todayIso, referer = 'https://building
         calls: () => calls,
         resetCalls: () => { calls = 0; },
         pipeline: async (text) => asSaved(await app.extractItems(text), text),   // 2단(새 경로)
-        // ★한 번에 부르는 예전 경로를 **같은 호출기·같은 10초 상한**으로 — 2단과 공정하게 견주려고.
+        // 한 번에 부르는 예전 경로를 **같은 호출기·같은 10초 상한**으로 — 2단과 공정하게 견주려고.
         //   check-extract-hard 의 기본 모드는 90초 상한이라 시간 초과가 안 보인다(비교가 틀어진다).
         single: async (text) => asSaved(await app.extractDraft(text), text),
     };

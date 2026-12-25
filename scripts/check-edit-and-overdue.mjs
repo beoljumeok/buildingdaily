@@ -53,7 +53,7 @@ async function run(browser, mut) {
         input.value = '';
         editBtn()?.click(); await sleep(100);
         out.l02open = { input: input.value, pending: !!store.state.todayPending };
-        // ★고치기는 '…안했음' 같은 말끝이면 추출을 탄다(2026-12-11 applySmartEdit · check-smart-edit).
+        // 고치기는 '…안했음' 같은 말끝이면 추출을 탄다(2026-12-11 applySmartEdit · check-smart-edit).
         //   여기선 '아니' 떼기만 재므로 AI 를 실패시켜 예전처럼 그대로 들어가게 한다 — 안 비우면 앞의 엘리베이터 응답이 재사용된다.
         window.__model = null;
         await send('아니 전화만 한거고 점검 부탁은 아직 안했음');
@@ -102,7 +102,7 @@ async function run(browser, mut) {
         return out;
     });
     // U09 — PC 1068px 에서 글자 크기별 버튼 높이 · 기록 영역 가로 넘침
-    //   ★CSS 는 fake-app 머테이션(features/ 만)이 못 바꾼다 — 옛 CSS 로 바꿔 끼워 재 보니 19/22.5/24px · 넘침 0/11/46px 였다(2026-10-14)
+    //   CSS 는 fake-app 머테이션(features/ 만)이 못 바꾼다 — 옛 CSS 로 바꿔 끼워 재 보니 19/22.5/24px · 넘침 0/11/46px 였다(2026-10-14)
     await app.page.setViewportSize({ width: 1068, height: 800 });
     R.u09 = [];
     for (const fs of ['', 'large', 'xlarge']) {
@@ -146,7 +146,7 @@ async function main() {
                 console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '\n      ' + JSON.stringify(detail).slice(0, 400)}`);
             }
             console.log(`\n  ${bad ? '★' + bad + '건 실패' : '전부 통과'} (${checks.length}항목)`);
-            process.exitCode = bad ? 1 : 0;       // ★process.exit() 금지 (§8-4)
+            process.exitCode = bad ? 1 : 0;       // process.exit() 금지 (§8-4)
             return;
         }
         let missed = 0;

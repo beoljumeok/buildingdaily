@@ -13,9 +13,9 @@
  *       (승강기 API는 주소 검색이 안 되고 elevator_no가 필수라 색인이 따로 필요하다).
  *
  * 데이터: data.go.kr 15151247 검사유효만료승강기정보 (라이선스 제한없음, 자동승인, 일 10,000)
- *   ★ 이 데이터셋은 15151216(설치정보)과 별개로 활용신청해야 한다. 미신청 시
+ *   이 데이터셋은 15151216(설치정보)과 별개로 활용신청해야 한다. 미신청 시
  *     SERVICE_KEY_IS_NOT_REGISTERED_ERROR가 뜬다(실측).
- *   ★ 키를 두 번 인코딩해도 같은 메시지가 뜬다 — URL 조립은 elevator-parse.js expiryUrl 에서만.
+ *   키를 두 번 인코딩해도 같은 메시지가 뜬다 — URL 조립은 elevator-parse.js expiryUrl 에서만.
  */
 const { onRequest } = require("firebase-functions/https");
 const { defineSecret } = require("firebase-functions/params");
@@ -37,7 +37,7 @@ const ALLOWED_ORIGINS = new Set([
 const MAX_ELEVATORS = 20;      // 한 건물에 20대를 넘을 일이 없다. 폭주·오설정 방어
 const SYNC_INTERVAL_MS = 3 * 24 * 3600 * 1000; // 만료일은 연 1회 바뀐다 — 3일이면 과할 만큼 잦다
 
-// ★요청 하나의 상한 + 함수 전체의 마감 (2026-11-10 리뷰). 함수 제한이 60초인데 최대 20대 × 3회를
+// 요청 하나의 상한 + 함수 전체의 마감 (2026-11-10 리뷰). 함수 제한이 60초인데 최대 20대 × 3회를
 //   순차로 부른다 — 공단이 응답을 멈추면 한 대에서 시간을 다 쓰고 뒤는 손도 못 댄 채 함수째 죽는다.
 //   마감을 넘기면 남은 승강기를 '실패'로 세고 정상 응답한다 → 동기화 시각을 안 찍으니 다음 호출이 다시 한다.
 //   상한은 요청 전체에 걸린다 — signal 은 본문(res.text())까지 끊는다(§4.13).
@@ -100,7 +100,7 @@ exports.syncElevatorCheckups = onRequest(
     const deadline = Date.now() + BUDGET_MS;
     for (const e of list) {
       const no = String(e?.no || "").trim();
-      // ★조용히 건너뛰지 않는다 — 등록된 번호가 틀렸으면 그 승강기는 영영 확인이 안 되는데,
+      // 조용히 건너뛰지 않는다 — 등록된 번호가 틀렸으면 그 승강기는 영영 확인이 안 되는데,
       //   예전엔 이걸 안 세서 '전부 성공'으로 동기화 시각까지 찍었다(2026-11-10 리뷰).
       if (!/^\d{1,12}$/.test(no)) { problems.push(`${no.slice(0, 20) || "(빈 번호)"}: 번호 형식 오류`); continue; }
       const label = String(e?.label || "").slice(0, 20) || `${no}호기`;

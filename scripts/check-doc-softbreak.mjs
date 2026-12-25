@@ -1,4 +1,4 @@
-// 공문 본문 줄 잇기 — joinSoftBreaks (utils/text.js) · 2026-12-18 한빛26-39
+// 공문 본문 줄 잇기 — joinSoftBreaks (utils/text.js) · 2026-12-18
 // 복사해 온 줄바꿈은 잇고, 문장을 끝내고 나눈 문단·항목 줄은 그대로 둔다.
 import assert from 'node:assert/strict';
 import { joinSoftBreaks } from '../public/js/utils/text.js';

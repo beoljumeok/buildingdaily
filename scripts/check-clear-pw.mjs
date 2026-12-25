@@ -1,7 +1,7 @@
 // 강제 비밀번호 변경 해제(clearMustChangePw) 검사 — 실행: node scripts/check-clear-pw.mjs
 //   실서버로 판정 근거까지: CLEAR_PW_LIVE=1 node scripts/check-clear-pw.mjs
 //     (일회용 계정 1개를 만들고 끝나면 Auth·users/{uid} 를 지운다. 메일은 보내지 않는다)
-//   ★배포 뒤 관문: CLEAR_PW_LIVE=1 CLEAR_PW_PROD=1 node scripts/check-clear-pw.mjs
+//   배포 뒤 관문: CLEAR_PW_LIVE=1 CLEAR_PW_PROD=1 node scripts/check-clear-pw.mjs
 //     운영 함수가 비번 그대로면 403·플래그 유지, 실제 변경 뒤면 200·해제여야 한다(런타임 권한까지 여기서 증명).
 //     배포 전에 켜면 운영이 아직 옛 코드라 FAIL 이 정상이다.
 //
@@ -10,7 +10,7 @@
 //   플래그를 지울 수 있었다 — 운영 배포본에서 HTTP 200 으로 재현했다.
 //   지금은 서버 값 passwordUpdatedAt(ms) 가 플래그를 세운 순간의 값(pwBase)보다 뒤일 때만 푼다.
 //
-// ★문자열 일치로 끝내지 않는다(§8-4). functions/invite.js **원문 모듈을 통째로** 가짜 Auth·Firestore·fetch 위에서
+// 문자열 일치로 끝내지 않는다(§8-4). functions/invite.js **원문 모듈을 통째로** 가짜 Auth·Firestore·fetch 위에서
 //   불러 핸들러를 실제로 돌린다. 베낀 사본이 없으니 고치면 검사도 같이 본다.
 //   플래그를 세우는 다른 경로(index.js·bulk.js·set-password.mjs)는 **그 함수 본문 안에서만** 배선을 본다(§8-12).
 import assert from 'node:assert';
@@ -31,7 +31,7 @@ function loadInvite(state, tokens, { lookupFails = false } = {}) {
         async setCustomUserClaims(uid, c) { state[uid].claims = { ...c }; },
     };
     const db = { collection: (c) => ({ doc: (id) => ({ async set(d, o) { writes.push({ path: `${c}/${id}`, d, o }); } }) }) };
-    // ★서버가 실제로 거는 조건을 흉내 낸다(§8-4 가짜 의존성 규칙): lookup 은 uid 의 passwordUpdatedAt 을 **문자열 ms** 로 준다(실측 모양)
+    // 서버가 실제로 거는 조건을 흉내 낸다(§8-4 가짜 의존성 규칙): lookup 은 uid 의 passwordUpdatedAt 을 **문자열 ms** 로 준다(실측 모양)
     const fakeFetch = async (url, opts) => {
         assert.ok(String(url).endsWith('/accounts:lookup'), `예상 밖 호출: ${url}`);
         if (lookupFails) return { ok: false, status: 500, json: async () => ({ error: { message: 'boom' } }) };
@@ -68,7 +68,7 @@ async function offline() {
     const fresh = { uid: 'u', auth_time: now };          // 방금 로그인한 토큰
     const mk = (claims, pwUpdatedAt) => ({ u: { claims: { aptId: 'apt', role: 'staff', ...claims }, pwUpdatedAt } });
 
-    // ① ★우회 재현 — 임시 비번 그대로(passwordUpdatedAt == pwBase), 방금 로그인한 토큰 → 거부
+    // ① 우회 재현 — 임시 비번 그대로(passwordUpdatedAt == pwBase), 방금 로그인한 토큰 → 거부
     let st = mk({ mustChangePw: true, pwBase: BASE }, BASE);
     let r = await call(loadInvite(st, { T: fresh }).m.clearMustChangePw, 'T');
     assert.strictEqual(r.code, 403, `★비번을 안 바꿨는데 해제된다(HTTP ${r.code}) — '최근 로그인'만 보는 옛 우회`);
@@ -142,7 +142,7 @@ async function offline() {
 }
 
 // ── (선택) 실서버 — 판정에 쓰는 값이 실제로 그렇게 움직이는가 ─────────────
-//   ★배포 전에도 돈다: 수정한 판정 함수(원문에서 꺼낸 것)에 **실제 lookup·실제 토큰** 값을 넣는다.
+//   배포 전에도 돈다: 수정한 판정 함수(원문에서 꺼낸 것)에 **실제 lookup·실제 토큰** 값을 넣는다.
 //   운영 함수도 한 번 불러 지금 배포본이 우회되는지 보고한다(배포 뒤엔 403 이어야 한다).
 async function live() {
     const { execSync } = createRequire(import.meta.url)('node:child_process');

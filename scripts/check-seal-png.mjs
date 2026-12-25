@@ -1,8 +1,8 @@
 // 직인 사진 → 투명 PNG(photos.js sealPngFromPhoto) 검사 — 실행: node scripts/check-seal-png.mjs
-// 왜: 12-07 한빛 직인 사진 옆의 주황 천까지 '빨강'으로 잡혀 직인이 구석에 작게 잘렸다.
+// 왜: 12-07 실제 직인 사진 옆의 주황 천까지 '빨강'으로 잡혀 직인이 구석에 작게 잘렸다.
 //   붉은 고리(도장) + 주황 띠 + 어두운 갈색 점을 그린 합성 그림을 넣어, 결과가 고리만 감싸는지 본다.
-//   ★실제 직인 사진은 위조 위험이 있어 저장소에 두지 않는다(photos.js 주석) — 그래서 합성 그림.
-//   ★함수는 photos.js 소스에서 그대로 떼어 쓴다(사본 검사 금지). 머테이션: 주황 깎기 줄을 빼면 빨개진다.
+//   실제 직인 사진은 위조 위험이 있어 저장소에 두지 않는다(photos.js 주석) — 그래서 합성 그림.
+//   함수는 photos.js 소스에서 그대로 떼어 쓴다(사본 검사 금지). 머테이션: 주황 깎기 줄을 빼면 빨개진다.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -18,7 +18,7 @@ try {
         const sealPngFromPhoto = eval('(' + fn.trim() + ')');
         const c = new OffscreenCanvas(1000, 1000), x = c.getContext('2d');
         x.fillStyle = '#F2F2F0'; x.fillRect(0, 0, 1000, 1000);                                   // 종이
-        x.strokeStyle = 'rgb(170,90,110)'; x.lineWidth = 14; x.beginPath(); x.arc(300, 500, 120, 0, Math.PI * 2); x.stroke();   // 도장 고리(한빛 잉크 실측색)
+        x.strokeStyle = 'rgb(170,90,110)'; x.lineWidth = 14; x.beginPath(); x.arc(300, 500, 120, 0, Math.PI * 2); x.stroke();   // 도장 고리(실제 잉크 실측색)
         x.fillStyle = 'rgb(224,141,76)'; x.fillRect(850, 0, 120, 1000);                           // 주황 천
         x.fillStyle = 'rgb(84,38,24)'; for (let y = 20; y < 1000; y += 40) x.fillRect(838, y, 8, 8);   // 천 가장자리 갈색 그늘
         const png = await sealPngFromPhoto(await c.convertToBlob({ type: 'image/png' }));

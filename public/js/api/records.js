@@ -16,12 +16,12 @@
 //     └ rawRef: 'recordRaw/{id}'
 //   recordRaw/{aptId}/items/{id} ← 원문. **staff 만** 읽는다. update·delete 불가(원본성)
 //
-// ★1:1 이다. 같은 문서 ID 를 공유한다 — 한 입력이 여러 record 로 쪼개지면
+// 1:1 이다. 같은 문서 ID 를 공유한다 — 한 입력이 여러 record 로 쪼개지면
 //   원문도 그 수만큼 복제된다. 증거 시스템에서는 **기록 하나가 스스로 원문을 증명**하는 편이
 //   낫다(형제를 따라가야 원문을 아는 구조는 한 건만 떼어 내면 증명이 끊긴다).
 //   비용은 무시할 만하다 — 실측 줄 길이 중앙 16자, 하루 4.3줄.
 //
-// ★경로가 apartments/ 밖인 이유: Firestore 규칙은 OR 평가라
+// 경로가 apartments/ 밖인 이유: Firestore 규칙은 OR 평가라
 //   `match /apartments/{aptId}/{document=**} { allow read: if isAptMember }` 가
 //   이미 허용한 읽기를 하위 규칙으로 되돌릴 수 없다. 밖으로 빼면 기존 규칙을
 //   한 글자도 안 건드리고 staff 전용을 만들 수 있다(top-level 선례: users).
@@ -31,7 +31,7 @@
 // ──────────────────────────────────────────────────────────────────────
 //   · 기존 저장 성공 여부와 records 실패를 **독립적으로** 처리한다
 //   · records 실패가 기존 업무기록/민원 저장을 **막으면 안 된다**
-//   · ★단, console.error 만으로 끝나면 안 된다 — 실패를 **사후 조회·집계**할 수 있어야 한다
+//   · 단, console.error 만으로 끝나면 안 된다 — 실패를 **사후 조회·집계**할 수 있어야 한다
 //   · 기존 컬렉션의 데이터 형태를 바꾸지 않는다 → 별도 recordFailures 컬렉션
 //
 // 관측은 두 겹이다:
@@ -47,14 +47,14 @@ import { withTimeout } from '../utils/date.js';
 
 const SCHEMA = 'v0.3';
 
-// ★Firestore 쓰기에 천장을 씌운다 (운영 가이드 §4.13 · 2026-08-27).
+// Firestore 쓰기에 천장을 씌운다 (운영 가이드 §4.13 · 2026-08-27).
 //   compat SDK 의 set()/update() 는 오프라인이면 **거부하지 않고 영원히 매달린다** —
-//   쓰기를 로컬 큐에 넣고 서버 확인을 기다리기 때문이다. 미팅 중 무한 로딩 3건과
+//   쓰기를 로컬 큐에 넣고 서버 확인을 기다리기 때문이다. 시연 중 무한 로딩 3건과
 //   같은 종류의 함정이고, 이쪽이 더 조용하다(fetch 가 아니라 SDK 안이라 눈에 안 띈다).
 //   천장에 걸려도 **쓰기는 취소되지 않는다** — 연결이 돌아오면 그대로 반영된다.
 //   그래서 기다리기를 그만두는 것이 안전하다. 잃는 건 '확인'뿐이고, 못 쓴 건 P0-9 가 잡는다.
 const CAP_MS = 8000;
-// ★천장에 걸린 것과 진짜로 실패한 것을 **구별할 수 있게** 표시를 남긴다.
+// 천장에 걸린 것과 진짜로 실패한 것을 **구별할 수 있게** 표시를 남긴다.
 //   둘을 같이 다루면 "느렸을 뿐인데 실패로 처리"해서 같은 기록이 두 번 생긴다(아래 참고).
 const cap = (promise, what, ms = CAP_MS) => withTimeout(promise, ms, `records: ${what} 응답이 늦어요`)
     .catch((e) => { if (String(e && e.message).startsWith('records: ')) e.capped = true; throw e; });
@@ -70,7 +70,7 @@ function rawCol() {
 }
 
 /**
- * v0.3 필드. ★rawText 는 여기 담기지만 **records 문서에는 안 들어간다** —
+ * v0.3 필드. rawText 는 여기 담기지만 **records 문서에는 안 들어간다** —
  * dualWriteRecords 가 떼어 내 recordRaw 로 보내고 rawRef 만 남긴다.
  * 없는 값은 넣지 않는다(빈 필드로 문서를 늘리지 않음).
  */
@@ -83,7 +83,7 @@ export function buildRecord({
         date,
         rawText: String(rawText ?? text ?? ''),   // ← 저장 직전에 떼어진다
         text: String(text ?? ''),
-        kind,                      // ★AI 실패/대기 중엔 null. '일지'로 채우지 않는다(v0.3 ②)
+        kind,                      // AI 실패/대기 중엔 null. '일지'로 채우지 않는다(v0.3 ②)
         aiStatus,                  // 'none' | 'pending' | 'ok' | 'failed'
         source,                    // 'today' | 'worklog' ('kakao' 분류 전 기록은 서버가 functions/kakao.js 에서 직접 쓴다)
         schema: SCHEMA,
@@ -100,7 +100,7 @@ export function buildRecord({
     return r;
 }
 
-// 실패를 남긴다. ★이것마저 실패하면 조용히 넘어간다 — 여기서 throw 하면
+// 실패를 남긴다. 이것마저 실패하면 조용히 넘어간다 — 여기서 throw 하면
 // 기존 저장까지 말아먹는다. 그 경우는 P0-9 건수 대조가 잡는다.
 async function noteFailure(items, err, stage) {
     try {
@@ -109,7 +109,7 @@ async function noteFailure(items, err, stage) {
             stage,                                   // 'raw' | 'record' — 어디서 끊겼는지
             count: items.length,
             dates: [...new Set(items.map((x) => x.date).filter(Boolean))],
-            sample: String(items[0]?.text || '').slice(0, 200),   // ★원문(rawText)은 안 남긴다
+            sample: String(items[0]?.text || '').slice(0, 200),   // 원문(rawText)은 안 남긴다
             reason: String(err && err.message ? err.message : err).slice(0, 300),
             schema: SCHEMA,
         }), 'noteFailure');
@@ -133,7 +133,7 @@ export async function dualWriteRecords(items) {
 
     try {
         await cap(Promise.all(list.map(async (item) => {
-            // ★1:1 — 같은 ID 를 공유한다. rawRef 가 있어도 ID 로 대조가 되므로 검증이 쉽다.
+            // 1:1 — 같은 ID 를 공유한다. rawRef 가 있어도 ID 로 대조가 되므로 검증이 쉽다.
             const id = aptCol('records').doc().id;
             const { rawText, ...rec } = item;        // ← 원문을 records 문서에서 떼어 낸다
 
@@ -173,14 +173,14 @@ export async function dualWriteRecords(items) {
  *
  * 이 문서는 아직 '분류되지 않은 기록'이다 — `kind: null` · `aiStatus: 'pending'`.
  * 분류가 끝나 개별 기록으로 갈라지면 `supersededAt` 을 찍어 **닫는다(지우지 않는다)**.
- * ★닫히지 않은 채 남은 것들이 곧 P0-6 의 '정리 안 된 기록' 목록이다.
+ * 닫히지 않은 채 남은 것들이 곧 P0-6 의 '정리 안 된 기록' 목록이다.
  *   그 목록이 없으면 `kind: null` 은 개선이 아니라 새로운 유실 경로다.
  * @returns {Promise<string|false|null>} 기록 ID. 모바일 재시도에서 이미 접수된 ID는 false, 확인할 수 없으면 null.
  */
 export async function openPendingRecord({ date, rawText, source = 'today', attempt }) {
     const text = String(rawText || '').trim();
     if (!text || !date) return null;
-    // ★ID 를 try 밖에서 만든다 — 천장에 걸려도 이 ID 를 돌려주기 위해서다(아래 catch 참고).
+    // ID 를 try 밖에서 만든다 — 천장에 걸려도 이 ID 를 돌려주기 위해서다(아래 catch 참고).
     let id;
     try {
         id = attempt?.id || aptCol('records').doc().id;
@@ -189,7 +189,7 @@ export async function openPendingRecord({ date, rawText, source = 'today', attem
         const original = { rawText: text, date, source, schema: SCHEMA, createdAt: sv() };
         const pending = {
             date,
-            text,                    // ★분류 전이라 text = 원문 그대로. 이게 '원본 보존'의 실체다
+            text,                    // 분류 전이라 text = 원문 그대로. 이게 '원본 보존'의 실체다
             kind: null,              // 아직 일지인지 민원인지 모른다. '일지'로 채우지 않는다
             aiStatus: 'pending',
             source,
@@ -237,7 +237,7 @@ export async function openPendingRecord({ date, rawText, source = 'today', attem
             console.warn('오늘 적기 원문 저장 확인 실패:', e.message);
             return null;
         }
-        // ★천장에 걸린 것은 '실패'가 아니다 — 기다리기를 그만뒀을 뿐, 쓰기는 로컬 큐에 남아
+        // 천장에 걸린 것은 '실패'가 아니다 — 기다리기를 그만뒀을 뿐, 쓰기는 로컬 큐에 남아
         //   연결이 돌아오면 그대로 반영된다. 그래서 **ID 를 돌려준다.**
         //   여기서 null 을 돌려주면 나중에 그 문서를 닫을 길이 없어져, 저장은 정상적으로 됐는데
         //   '정리 안 된 기록' 목록에 같은 내용이 하나 더 남는다(= 소장이 보기엔 중복이다).
@@ -252,7 +252,7 @@ export async function openPendingRecord({ date, rawText, source = 'today', attem
 
 /**
  * AI 결과가 나왔을 때 상태 전이를 기록한다. pending → ok | failed.
- * ★`aiAt` 을 같이 찍는다 — 상태만 남기면 "언제 끝났나/얼마나 걸렸나"를 나중에 못 잰다.
+ * `aiAt` 을 같이 찍는다 — 상태만 남기면 "언제 끝났나/얼마나 걸렸나"를 나중에 못 잰다.
  */
 export async function markRecordAi(id, aiStatus, reason = '') {
     if (!id) return;
@@ -336,9 +336,9 @@ export async function findWorkLogRecords({ date, legacyRef, before, after = '', 
 
 /**
  * 기존 컬렉션에서 줄이 지워졌을 때 대응 record 를 **소프트 삭제**한다.
- * ★실제 delete 는 하지 않는다 — 보안규칙이 막고 있고(원본성), 증거 시스템에서
+ * 실제 delete 는 하지 않는다 — 보안규칙이 막고 있고(원본성), 증거 시스템에서
  *   "지웠다"는 사실 자체가 기록이어야 한다. `deletedAt` 있는 문서는 어느 목록에도 안 뜬다.
- * ★legacy(workLogs·complaints) 쪽 삭제는 그대로 둔다 — 화면 동작을 바꾸지 않기 위해서다.
+ * legacy(workLogs·complaints) 쪽 삭제는 그대로 둔다 — 화면 동작을 바꾸지 않기 위해서다.
  *   여기서 하는 일은 records 를 legacy 와 **어긋나지 않게 맞추는 것**뿐이다.
  */
 export async function softDeleteRecords({ date, text, legacyRef, before, after, soleSource, reason = '', kind = '' }) {
@@ -377,16 +377,16 @@ export async function updateRecordText({ date, oldText, newText, legacyRef, befo
 // ══════════════════════════════════════════════════════════════════════
 // 2-20 A · 민원 상태 → records 상태 (2026-09-14)
 // ══════════════════════════════════════════════════════════════════════
-// ★민원 status 를 바꾸는 곳은 전부 이 함수를 거친다(6곳 — scripts/check-complaint-status-sync.mjs 가 지킨다).
+// 민원 status 를 바꾸는 곳은 전부 이 함수를 거친다(6곳 — scripts/check-complaint-status-sync.mjs 가 지킨다).
 //   예전엔 records 를 아무도 안 고쳐서, '오늘 적기' 민원을 완료해도 records 는 '처리중'으로 남았다(2-20).
-// ★민원 쓰기와 records 쓰기를 **batch 한 번**에 커밋한다. 둘을 따로 기다리면 그 사이에
+// 민원 쓰기와 records 쓰기를 **batch 한 번**에 커밋한다. 둘을 따로 기다리면 그 사이에
 //   페이지가 닫힐 때 조용히 어긋난다(2-19 와 같은 창). batch 는 둘 다 되거나 둘 다 안 된다.
-// ★대응 record 조회가 실패·지연되면 민원만 커밋하고 **같은 batch 에** recordFailures 를 싣는다 —
+// 대응 record 조회가 실패·지연되면 민원만 커밋하고 **같은 batch 에** recordFailures 를 싣는다 —
 //   records 때문에 소장의 상태 변경을 막지 않는다(P0-3). 실패 기록도 변경과 함께 커밋돼 따로 새지 않는다.
-// ★커밋 오류는 **던진다.** 호출부가 지금처럼 알리고 화면을 되돌린다 — 여기서 삼키면 저장 안 된
+// 커밋 오류는 **던진다.** 호출부가 지금처럼 알리고 화면을 되돌린다 — 여기서 삼키면 저장 안 된
 //   변경이 성공으로 보인다. 천장에 걸린 것도 던진다: 성공 알림은 서버가 확인한 뒤에만 뜬다.
 //   (천장에 걸려도 batch 는 SDK 큐에 남아 연결이 돌아오면 민원·records 가 **함께** 반영된다)
-// ★record 는 status 필드만 update 한다. set 으로 문서를 통째 쓰면 updateRecordText 가 방금 고친
+// record 는 status 필드만 update 한다. set 으로 문서를 통째 쓰면 updateRecordText 가 방금 고친
 //   text 를 조회 시점의 옛 값으로 되돌린다.
 // ponytail: 조회 천장 3초 + 커밋 천장 8초 = 11초 — 로딩 '닫기'(armStuckExit 12초) 안에 끝나게 맞췄다.
 //   ceiling: 느린 회선에서 조회가 3초를 넘으면 그 변경은 records 가 못 따라간다(recordFailures stage 'status').
@@ -405,7 +405,7 @@ export async function commitComplaintStatus(complaintId, patch) {
     const batch = db.batch();
     batch.update(aptCol('complaints').doc(complaintId), patch);
     recs.forEach((d) => batch.update(d.ref, { status, updatedAt: sv() }));
-    // ★noteFailure 와 같은 모양이다(한 쌍 — 한쪽만 고치면 집계가 어긋난다. 검사 U6b 가 필드를 맞대 본다)
+    // noteFailure 와 같은 모양이다(한 쌍 — 한쪽만 고치면 집계가 어긋난다. 검사 U6b 가 필드를 맞대 본다)
     if (lookupErr) batch.set(aptCol('recordFailures').doc(), {
         at: sv(), stage: 'status', count: 1, dates: patch.date ? [patch.date] : [],
         sample: legacyRef, reason: String(lookupErr.message || lookupErr).slice(0, 300), schema: SCHEMA,
@@ -426,7 +426,7 @@ export async function commitComplaintStatus(complaintId, patch) {
 // ══════════════════════════════════════════════════════════════════════
 // 민원 문서 ↔ records · 만들기 · 고치기 · 지우기 (2026-09-14)
 // ══════════════════════════════════════════════════════════════════════
-// ★민원 문서를 쓰는 곳은 전부 여기를 거친다 — 만들기·고치기·지우기는 아래 셋, 상태는 위 commitComplaintStatus.
+// 민원 문서를 쓰는 곳은 전부 여기를 거친다 — 만들기·고치기·지우기는 아래 셋, 상태는 위 commitComplaintStatus.
 //   (scripts/check-complaint-records-sync.mjs 가 앱 전체를 훑어 직접 쓰기가 없는지 지킨다)
 //   예전에는 **민원 탭이 records 를 아예 몰랐고**('오늘 적기'로 적은 민원에만 record 가 있었다),
 //   '오늘 적기'는 민원을 먼저 쓰고 record 를 **따로** 기다렸다. 그 사이 창이 닫히면
@@ -439,25 +439,25 @@ export async function commitComplaintStatus(complaintId, patch) {
 //     (P0-3 — records 사정으로 소장의 저장을 막지 않는다)
 //   · 진짜 커밋 실패는 **던진다** — 저장 안 된 변경이 성공으로 보이면 안 된다
 //
-// ★다른 점 하나 — 천장(8초)에 걸린 커밋은 던지지 않고 `slow: true` 로 돌려준다.
+// 다른 점 하나 — 천장(8초)에 걸린 커밋은 던지지 않고 `slow: true` 로 돌려준다.
 //   batch 는 SDK 큐에 남아 연결이 돌아오면 민원·record 가 **함께** 반영된다(취소되지 않는다).
 //   여기서 '느림'을 '실패'로 처리하면 폼·초안이 그대로 남아, 다시 저장할 때 **같은 민원이 두 벌**이 된다
 //   (§4.13 · openPendingRecord 가 천장에 걸려도 ID 를 돌려주는 것과 같은 이유).
 //   상태 바꾸기는 다시 눌러도 중복이 안 생기므로 commitComplaintStatus 는 지금처럼 던진다.
 
 // 민원 record 의 text. 백필(scripts/backfill-records.mjs 의 norm)과 **같은 자** — 앞뒤 공백과 첫 글머리만 벗긴다.
-// ★normLine 과 달리 줄바꿈을 접지 않는다: 민원 한 건이 여러 줄인 경우가 실제로 많고,
+// normLine 과 달리 줄바꿈을 접지 않는다: 민원 한 건이 여러 줄인 경우가 실제로 많고,
 //   모아보기가 그 줄로 다시 나눠 보여 준다(splitComplaintContent). 접으면 그 경계가 사라진다.
 const complaintText = (c) => String((c && (c.content || c.title)) || '').trim().replace(/^[-·•*]\s*/, '');
 
-// recordFailures 한 건. ★noteFailure 와 필드가 같아야 한다 — 모양이 갈리면 실패 집계가 조용히 어긋난다.
+// recordFailures 한 건. noteFailure 와 필드가 같아야 한다 — 모양이 갈리면 실패 집계가 조용히 어긋난다.
 const failureDoc = (stage, sample, date, err) => ({
     at: sv(), stage, count: 1, dates: date ? [date] : [], sample,
     reason: String((err && err.message) || err).slice(0, 300),
     schema: SCHEMA,
 });
 
-// 민원 한 건에 매인 살아 있는 record. ★던지지 않는다 — 조회가 실패·지연돼도 민원 쓰기는 진행하고 실패만 남긴다.
+// 민원 한 건에 매인 살아 있는 record. 던지지 않는다 — 조회가 실패·지연돼도 민원 쓰기는 진행하고 실패만 남긴다.
 async function lookupComplaintRecords(legacyRef) {
     try {
         const docs = await cap(findRecords({ legacyRef }), '민원 record 조회', STATUS_LOOKUP_MS);
@@ -465,7 +465,7 @@ async function lookupComplaintRecords(legacyRef) {
     } catch (e) { return { recs: [], lookupErr: e }; }
 }
 
-// 커밋 천장. ★천장에 걸린 것은 실패가 아니다 — '느림'(true)을 돌려주고, 진짜 실패만 던진다.
+// 커밋 천장. 천장에 걸린 것은 실패가 아니다 — '느림'(true)을 돌려주고, 진짜 실패만 던진다.
 async function commitCapped(wb, what) {
     try { await cap(wb.commit(), what); return false; }
     catch (e) { if (e && e.capped) return true; throw e; }
@@ -478,7 +478,7 @@ async function commitCapped(wb, what) {
  * @returns {Promise<{id:string, synced:number, lookupFailed:boolean, slow:boolean}>} id = 새 민원 문서 ID
  */
 export async function commitComplaintCreate(data, { source, aiStatus = 'none', rawText = '', inputId = null, legacyCategory = '' }) {
-    // ★ID 를 먼저 받는다(네트워크 없이 만들어진다) — record 의 legacyRef 가 이 문서를 가리켜야 하고,
+    // ID 를 먼저 받는다(네트워크 없이 만들어진다) — record 의 legacyRef 가 이 문서를 가리켜야 하고,
     //   add() 가 돌려주는 ID 를 기다렸다 record 를 쓰면 그 사이가 곧 '민원만 저장된 창'이다.
     const ref = aptCol('complaints').doc();
     const rid = aptCol('records').doc().id;
@@ -506,7 +506,7 @@ export async function commitComplaintCreate(data, { source, aiStatus = 'none', r
 
 /**
  * 민원 내용 수정 — 민원 문서와 대응 record(문장·날짜·위치)를 batch 한 번에 고친다.
- * ★status 는 받지 않는다. 수정 폼의 status 는 숨은 입력(#complaintStatus) = **폼을 연 때의 값**이라,
+ * status 는 받지 않는다. 수정 폼의 status 는 숨은 입력(#complaintStatus) = **폼을 연 때의 값**이라,
  *   그 사이 다른 화면·기기에서 완료된 민원을 '처리중'으로 되돌렸다(2-20 후속). 상태는 commitComplaintStatus 만 바꾼다.
  */
 export async function commitComplaintUpdate(complaintId, patch) {
@@ -524,7 +524,7 @@ export async function commitComplaintUpdate(complaintId, patch) {
     for (const d of recs) {
         const cur = d.data();
         const diff = {};
-        // ★문장은 **정규화한 모양끼리** 견준다 — 글머리·앞뒤 공백만 다른 것을 '바뀐 것'으로 세면
+        // 문장은 **정규화한 모양끼리** 견준다 — 글머리·앞뒤 공백만 다른 것을 '바뀐 것'으로 세면
         //   고치지도 않은 줄의 이력이 수정할 때마다 쌓인다.
         if ('text' in want && complaintText({ content: cur.text }) !== want.text) diff.text = want.text;
         if ('date' in want && String(cur.date || '') !== want.date) diff.date = want.date;
@@ -546,7 +546,7 @@ export async function commitComplaintUpdate(complaintId, patch) {
 
 /**
  * 민원 삭제 — 민원 문서를 지우는 것과 대응 record 를 **소프트 삭제**하는 것을 batch 한 번에.
- * ★record 는 실제로 지우지 않는다(보안규칙이 막는다 · 증거 시스템에서 '지웠다'는 사실도 기록이다).
+ * record 는 실제로 지우지 않는다(보안규칙이 막는다 · 증거 시스템에서 '지웠다'는 사실도 기록이다).
  *   legacy(민원 문서) 쪽 삭제는 예전 그대로다 — 화면 동작을 바꾸지 않는다.
  */
 export async function commitComplaintDelete(complaintId, { reason = '원본 민원 삭제' } = {}) {
@@ -568,7 +568,7 @@ export async function commitComplaintDelete(complaintId, { reason = '원본 민�
 
 /**
  * 정리 안 된 기록(P0-6 목록)에서 소장이 "이건 아니다"라고 버린 것.
- * ★지우는 게 아니라 표시만 한다 — 원문(recordRaw)은 그대로 남는다.
+ * 지우는 게 아니라 표시만 한다 — 원문(recordRaw)은 그대로 남는다.
  */
 export async function discardRecord(id, reason = '소장이 버림') {
     if (!id) return false;
@@ -584,12 +584,12 @@ export async function discardRecord(id, reason = '소장이 버림') {
 }
 
 /** 정리 안 된 기록 질의 — aiStatus 가 pending/failed 이거나 kind 가 null.
- *  ★limit(50) 을 두지 않는다 (2026-12-18): 닫힌/버린 문서도 kind:null·aiStatus 를 유지하므로
+ *  limit(50) 을 두지 않는다 (2026-12-18): 닫힌/버린 문서도 kind:null·aiStatus 를 유지하므로
  *    orderBy 없는 limit(50) 은 누적 50건 초과 시 신규 카톡·미분류 기록을 영구 누락한다. */
 export function unsortedQueries() {
     return {
         byStatus: aptCol('records').where('aiStatus', 'in', ['pending', 'failed']),
-        // ★kind == null 을 따로 본다. 이걸 빼면 '분류가 안 된 기록'이 어느 목록에도 안 걸려
+        // kind == null 을 따로 본다. 이걸 빼면 '분류가 안 된 기록'이 어느 목록에도 안 걸려
         //   null 이 개선이 아니라 새로운 유실 경로가 된다(v0.3 ②의 전제).
         byKind: aptCol('records').where('kind', '==', null),
     };

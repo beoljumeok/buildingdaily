@@ -42,12 +42,12 @@ function setRecordDate(dateStr, opts = {}) {
     const shortEl = document.getElementById('recordDateShort');   // 데스크톱 그룹웨어식(ui-v2) 제목줄 — 연도 없이 '12월 9일 (수)'
     if (shortEl) shortEl.textContent = `${m}월 ${d}일 (${WEEKDAYS[dt.getDay()][0]})`;
     if (miniEl) miniEl.textContent = `${m}월 ${d}일`;
-    // ★① 날짜가 바뀌면 편집 대상을 **먼저** 끊는다 (사건 B, 2026-08-27).
+    // ① 날짜가 바뀌면 편집 대상을 **먼저** 끊는다 (사건 B, 2026-08-27).
     //   logDate 는 이 줄에서 즉시 바뀌는데 editingLogId 는 아래 checkExistingLog() 의
     //   서버 왕복이 끝나야 갱신된다. 그 사이에 저장하면 **옛 날짜 문서를 덮어쓴다** —
     //   실제로 8/26 일지 6줄이 그렇게 사라졌다. 끊어 두면 최악이라도 새 문서가 하나
     //   생길 뿐이고, checkExistingLog() 가 곧 올바른 문서로 다시 채운다.
-    //   ★같은 날짜면 끊지 않는다. 공연히 끊으면 같은 날에 문서가 둘 생긴다.
+    //   같은 날짜면 끊지 않는다. 공연히 끊으면 같은 날에 문서가 둘 생긴다.
     if (state.logLoadedDate && state.logLoadedDate !== state.recordDate) state.editingLogId = null;
     if (logDateInput) logDateInput.value = state.recordDate;
     if (complaintDateInput) complaintDateInput.value = state.recordDate;
@@ -55,11 +55,11 @@ function setRecordDate(dateStr, opts = {}) {
         window.checkExistingLog();
     }
     renderRecordComplaintList();
-    // ★'최근 업무일지' 목록은 **보고 있는 날짜를 빼고** 그린다(renderJournalRecent 의
+    // '최근 업무일지' 목록은 **보고 있는 날짜를 빼고** 그린다(renderJournalRecent 의
     //   `d.date !== state.recordDate`). 그래서 날짜가 바뀌면 다시 그려야 한다 —
     //   안 그리면 지금 보고 있는 그 날이 목록에도 남아, 같은 날짜가 위아래로 두 번 나온다
     //   (2026-09-09 실사용 문의: 9/8 을 보는데 아래 목록에도 9/8 이 있었다).
-    //   ★2-8(c18bf6c)이 고친 것은 칸과 헤더다. 이 목록은 그 손이 닿지 않은 자리였다.
+    //   2-8(c18bf6c)이 고친 것은 칸과 헤더다. 이 목록은 그 손이 닿지 않은 자리였다.
     //   window 경유는 위 checkExistingLog 와 같은 패턴 — record.js ↔ worklog.js 순환 import 회피.
     if (typeof window.renderJournalRecent === 'function') window.renderJournalRecent();
     updateRecordCounts();
@@ -82,9 +82,9 @@ function updateHyphenOverlay() {
     const ta = document.getElementById('logContent');
     const ov = document.getElementById('hyphenOverlay');
     if (!ta || !ov) return;
-    // ★줄바꿈 수만큼 '-' 를 찍으면 안 된다 — 긴 줄이 화면에서 접히면 하이픈이 접힌 자리에 붙고
+    // 줄바꿈 수만큼 '-' 를 찍으면 안 된다 — 긴 줄이 화면에서 접히면 하이픈이 접힌 자리에 붙고
     //   아래 줄이 하나씩 밀린다(2026-10-13 실사용 신고). 줄마다 몇 줄로 접히는지 재서 그만큼 띄운다.
-    // ★재는 칸은 div 가 아니라 **같은 클래스의 textarea** 다 — 글자 확대(zoom 1.25)에서 textarea 는
+    // 재는 칸은 div 가 아니라 **같은 클래스의 textarea** 다 — 글자 확대(zoom 1.25)에서 textarea 는
     //   같은 폭의 div 보다 일찍 꺾인다(실측: 31줄 vs 30줄). 같은 요소라야 같은 자리에서 꺾인다.
     let m = ov.parentElement.querySelector('.record-hyphen-measure');
     if (!m) {

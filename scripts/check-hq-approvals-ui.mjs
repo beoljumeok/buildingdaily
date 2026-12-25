@@ -1,4 +1,4 @@
-// 본사 결재 열람 — 화면(public/js/features/hq.js) 검사 · 2-30 (2026-10-07) · 10-08 Codex 마스터뷰(목록 + 상세창)로 다시 씀
+// 본사 결재 열람 — 화면(public/js/features/hq.js) 검사 · 2-30 (2026-10-07) · 10-08 마스터뷰(목록 + 상세창)로 다시 씀
 //
 //   node scripts/check-hq-approvals-ui.mjs            정상 검사 (전부 PASS 여야 exit 0)
 //   node scripts/check-hq-approvals-ui.mjs --mutate   지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
@@ -8,9 +8,9 @@
 // 서버 쪽 판정은 check-hq-approvals.mjs 가 본다 — 여기는 그 응답을 화면이 어떻게 쓰는지.
 // 지키는 것:
 //   U1 결재 목록: 종류(지출품의서·공문·공고문) · 금액 · '승인 후 수정됨' · 첨부 수 · 상태 글자 · 반려만 걸러보기
-//   U2 ★글자는 글자로: 제목·비고에 태그가 들어 있어도 실행되지 않는다(XSS) — 목록과 상세창 둘 다
+//   U2 글자는 글자로: 제목·비고에 태그가 들어 있어도 실행되지 않는다(XSS) — 목록과 상세창 둘 다
 //   U3 상세창을 열면 첨부를 hqFile 로 한 장씩 받아 blob: 으로 그린다(이미지 · PDF 는 새 창 · 못 여는 형식은 안내) · 저장 주소는 화면에 없다
-//   U4 ★상세창을 닫으면 받은 첨부(blob:)를 모두 풀고, 닫은 뒤 늦게 도착한 첨부는 주소로 만들지 않는다
+//   U4 상세창을 닫으면 받은 첨부(blob:)를 모두 풀고, 닫은 뒤 늦게 도착한 첨부는 주소로 만들지 않는다
 //   U5 상세창 본문: 금액 없음 '적지 않음' · 공고문 일시·장소·안건·당부·명의 · 승인 후 수정(날짜·횟수)
 //   U6 데모 화면은 첨부를 받으려 하지 않는다(서버 호출 0)
 //   U7 일지·민원 상세도 사진을 hqFile 로 받는다(2026-11-16) — { kind, id, idx } · '현장에 요청' 안내 대신 사진 · 데모는 안내만
@@ -217,14 +217,14 @@ const TESTS = {
         const done = await until(page, () => document.querySelector('#hqmFile0 img') && document.querySelector('#hqmFile1 a'));
         const lg = await page.evaluate(() => ({ img: (document.querySelector('#hqmFile0 img') || {}).getAttribute?.('src') || '', t: (document.getElementById('hqmDrawer') || {}).textContent || '' }));
         const lc = (await fileCalls()).filter((c) => c.id === 'log-1');
-        // ★닫기와 다음 열기를 한 작업 안에서 — 앞 창의 늦은 close 이벤트가 새 창 위에서 터지는 경쟁을 일부러 만든다
+        // 닫기와 다음 열기를 한 작업 안에서 — 앞 창의 늦은 close 이벤트가 새 창 위에서 터지는 경쟁을 일부러 만든다
         await page.evaluate(() => { document.querySelector('#hqmDrawer [data-action="closeHqRecord"]').click(); document.querySelector('#hqView .hqm-record-link[data-id="log-2"]').click(); });
         await until(page, () => /열지 못했습니다/.test((document.getElementById('hqmFile0') || {}).textContent || ''));
         const svg = await page.evaluate(() => ({ t: (document.getElementById('hqmFile0') || {}).textContent || '', img: !!document.querySelector('#hqmFile0 img'), made: window.__created.length,
             calls: window.__calls.filter((c) => c.fn === 'hqFile').map((c) => c.body.id + ':' + c.body.idx), open: !!document.getElementById('hqmDrawer')?.open }));
         await closeRec(page);
         await openRec(page, 'log-3');
-        // ★'불러오는 중'이 없어질 때만 보면 열린 직후 한순간을 잡아 곧장 통과한다 — 호출 수와 같이 본다
+        // '불러오는 중'이 없어질 때만 보면 열린 직후 한순간을 잡아 곧장 통과한다 — 호출 수와 같이 본다
         await until(page, () => window.__calls.filter((c) => c.fn === 'hqFile' && c.body.id === 'log-3').length >= 100
             && !/불러오는 중/.test((document.getElementById('hqmDrawer') || {}).textContent || ''), null, 30000);
         await page.waitForTimeout(300);   // 상한이 빠졌다면 101번째 호출이 이 사이에 나간다(머테이션이 잡도록)

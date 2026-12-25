@@ -19,7 +19,7 @@ function pasteHint(message) {
 }
 
 // 10-09 실측(Excel 16 + Edge): 엑셀 일반 복사(Ctrl+C)는 그림(PNG)을 같이 준다 → 그대로 붙는다.
-//   ★'그림으로 복사'의 기본 형식(그림·EMF)은 브라우저가 아무것도 받지 못한다. 안내를 Ctrl+C 로 하는 이유.
+//   '그림으로 복사'의 기본 형식(그림·EMF)은 브라우저가 아무것도 받지 못한다. 안내를 Ctrl+C 로 하는 이유.
 const NO_IMAGE = "복사된 그림을 받지 못했습니다. 엑셀에서 범위를 선택해 Ctrl+C로 복사한 뒤 다시 붙여넣어 주세요. ('그림으로 복사'는 쓰지 않아도 됩니다.)";
 
 export async function pasteExpImage() {
@@ -41,7 +41,7 @@ async function addExpenseClipboard({ html: raw, files }) {
 
 export function initExpenseClipboard() {
     document.getElementById('tab8')?.addEventListener('paste', event => {
-        // ★글자 칸(제목·비고)에서는 손대지 않는다 — 엑셀 칸을 복사해 제목에 붙이면 클립보드에 그림도 같이 있어서,
+        // 글자 칸(제목·비고)에서는 손대지 않는다 — 엑셀 칸을 복사해 제목에 붙이면 클립보드에 그림도 같이 있어서,
         //   가로채면 글자 대신 그림이 첨부된다(10-09 실측: 일반 복사에 PNG 포함).
         const zone = event.target.closest('#expDropZone');
         if (!zone && event.target.closest('input, textarea, select, [contenteditable]')) return;
@@ -66,7 +66,7 @@ async function addExpPhotos(input) {
             if (file.size > 20 * 1024 * 1024) throw new Error('파일은 한 장당 20MB 이하로 넣어 주세요.');
             if (file.type === 'application/pdf') {
                 await loadPdfLib();
-                // ★isEvalSupported:false 를 빼지 말 것 — 악성 PDF 의 코드 실행 차단(CVE-2024-4367)
+                // isEvalSupported:false 를 빼지 말 것 — 악성 PDF 의 코드 실행 차단(CVE-2024-4367)
                 const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer(), isEvalSupported: false}).promise;
                 for (let i = 1; i <= pdf.numPages; i++) {
                     const page = await pdf.getPage(i), viewport = page.getViewport({scale:2});
@@ -90,7 +90,7 @@ async function addExpPhotos(input) {
     }
 }
 
-// ★타일을 직접 그리지 않고 photos.js 의 공통 경로에 위임한다 (2026-08-28).
+// 타일을 직접 그리지 않고 photos.js 의 공통 경로에 위임한다 (2026-08-28).
 //   예전엔 여기서 인라인 스타일로 <div><img><button> 을 만들어서, 이 화면만 포인터 끌기
 //   시스템(.photo-wrap + data-kind) 밖에 있었고 순서 변경이 아예 안 됐다.
 //   이름을 남겨 두는 이유: 이 파일 안 8곳이 이미 이 함수를 부르고 있고 뜻도 그대로다.

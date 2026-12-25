@@ -1,7 +1,7 @@
 // 본사 에이전트의 두 보고 — 문제 예측(재발 우려) · 사업장 분석(주변 시장) · 2026-12-25
 //   숫자와 차례는 서버가 센다(functions/weekly.js buildForecast · functions/market.js). 여기는 그리기와 AI 한 줄의 재료만.
-//   ★확률·예상 날짜·이 건물의 임대료·공실률은 만들지 않는다 — 기록과 공공자료에 없다.
-//   ★AI 줄은 groundSummary 가 다시 센다 — 근거 번호가 없거나 근거에 없는 숫자가 든 줄은 싣지 않는다.
+//   확률·예상 날짜·이 건물의 임대료·공실률은 만들지 않는다 — 기록과 공공자료에 없다.
+//   AI 줄은 groundSummary 가 다시 센다 — 근거 번호가 없거나 근거에 없는 숫자가 든 줄은 싣지 않는다.
 //   검사: node scripts/check-hq-reports.mjs
 import { html } from '../utils/dom.js';
 
@@ -49,7 +49,7 @@ export function marketItems(r) {
     if (!b.error) add('건물', [b.name, b.use, floors(b), b.area ? `연면적 ${n(Math.round(b.area))}㎡` : '', b.approved ? `사용승인 ${b.approved.slice(0, 4)}년(${Number(r.today.slice(0, 4)) - Number(b.approved.slice(0, 4))}년 됨)` : ''].filter(Boolean).join(' · '));
     if (!m.error) {
         add('주변 상권', `반경 ${m.radius}m 상가 ${n(m.total)}곳 · ${kinds(m.kinds, m.total, 5)}`);
-        // ★많은 업종 5개만 주면 이 건물에 적은 업종(음식 2% 대 27%)이 빠져 AI 가 '주변과 유사'라고 쓴다(12-25 실측 6번 중 4번) — 화면 결론이 뽑는 것과 같은 업종을 준다
+        // 많은 업종 5개만 주면 이 건물에 적은 업종(음식 2% 대 27%)이 빠져 AI 가 '주변과 유사'라고 쓴다(12-25 실측 6번 중 4번) — 화면 결론이 뽑는 것과 같은 업종을 준다
         const far = picks(shopRows(m)).map(x => `${x.name}(이 건물 ${pct(x.here, m.own.total)}%, 주변 ${pct(x.near, m.total)}%)`).join(', ');
         add('이 건물 상가', `등록된 상가 ${n(m.own.total)}곳 · ${kinds(m.own.kinds, m.own.total, 5)}${far ? ` · 주변과 차이가 큰 업종은 ${far}` : ''}`);
     }
@@ -68,13 +68,13 @@ ${JSON_RULE('{"lines":[{"text":"...","refs":[1,2]}]}')}
 자료:
 ${items.map(it => `[${it.n}] ${it.label} — ${it.text}`).join('\n')}`;
 
-// 자료 하나에 문서 둘이다(2026-12-25 대표 — 시안 A안을 고른 뒤 "웹버전은 톤이 안 맞네")
+// 자료 하나에 문서 둘이다(2026-12-25)
 //   · 화면 = .mkt-web — AI 리포트 틀(요약 · 결론 문장 · 근거 자료). 값은 본사_디자인_기준.md. 그림(3D)은 없다
 //   · 인쇄 = .mkt-in — 관리단에게 나가는 카드형 A안(docs/design/market-report-20261225)
 //   인쇄 창(print.js)은 앱 CSS 를 안 싣기 때문에 모양을 문서 안에 같이 넣는다(글꼴도 — 그래서 맨 위 @import).
-//   ★${DOC} — 화면에선 본사 공통 규칙(#hqScreen …)이 여백·글자를 덮어서 그보다 세게, 인쇄 창에선 #hqScreen 이 없어 body 로 맞는다
-//   ★막대는 배경색이 아니라 굵은 테두리로 그린다 — '배경 그래픽'을 끈 흑백 인쇄에서도 남는다
-//   ★인쇄 A4 한 장은 높이를 못 박지 않고 내용으로 맞춘다(운영 가이드 §4.9) — 줄을 더하면 check-hq-reports R7 로 잴 것
+//   ${DOC} — 화면에선 본사 공통 규칙(#hqScreen …)이 여백·글자를 덮어서 그보다 세게, 인쇄 창에선 #hqScreen 이 없어 body 로 맞는다
+//   막대는 배경색이 아니라 굵은 테두리로 그린다 — '배경 그래픽'을 끈 흑백 인쇄에서도 남는다
+//   인쇄 A4 한 장은 높이를 못 박지 않고 내용으로 맞춘다(운영 가이드 §4.9) — 줄을 더하면 check-hq-reports R7 로 잴 것
 const HQ = '#hqScreen#hqScreen#hqScreen', DOC = `:is(${HQ},body) .mkt-doc`, D = `${DOC} .mkt-`;
 const DOC_CSS = `<style>
 @import url("fonts/pretendard/pretendardvariable-dynamic-subset.min.css");
@@ -287,7 +287,7 @@ function tradePart(t) {
             <p class="mkt-sm">${[dots(x.date), x.use, x.kind === '일반' ? '건물 전체' : '', x.share ? '지분' : '', `${n(Math.round(x.area))}㎡`].filter(Boolean).join(' · ')}</p></li>`)}</ul>` : html`<p>${part ? `조회된 자료에 ${t.dong}의 상업·업무용 매매가 없습니다.` : `최근 12개월간 ${t.dong}의 상업·업무용 매매가 없습니다.`}</p>`}
         ${t.cut ? html`<p class="mkt-sm mkt-more">거래가 많은 달은 일부만 집계했습니다.</p>` : ''}</div></section>`;
 }
-// ★차례를 바꾸면 인쇄 CSS 의 .mkt-facts nth-child 도 같이 — 칸 폭과 인쇄 자리가 차례로 정해진다
+// 차례를 바꾸면 인쇄 CSS 의 .mkt-facts nth-child 도 같이 — 칸 폭과 인쇄 자리가 차례로 정해진다
 const factsOf = b => [['건물명', b.name], ['도로명 주소', b.road], ['층수', floors(b).replace(' · ', '·')], ['연면적', b.area ? `${n(Math.round(b.area))}㎡` : ''], ['구조', b.structure], ['사용승인', dots(b.approved)],
     ['승강기', b.lifts ? `${b.lifts}대` : ''], ['주차', b.parking ? `${n(b.parking)}대` : ''], ['호실', b.units || b.households ? `${n(b.units || b.households)}${b.units ? '호' : '세대'}` : ''], ['용도', b.use]];
 function buildingPart(b) {
@@ -303,8 +303,8 @@ function footPart({ building: b, market: m, trades: t, today }) {
     return html`<section class="mkt-card mkt-foot"><div>${emo('key')}<div><h3>임대료·공실률</h3><p>이 건물의 임대료와 공실률은 공공자료로 제공되지 않아 포함하지 않았습니다.</p></div></div>
         ${src.length ? html`<div>${emo('source')}<div><h3>자료 출처</h3><dl class="mkt-src mkt-sm">${src.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl></div></div>` : ''}</section>`;
 }
-// ── 화면 문서(.mkt-web) — AI 리포트 틀(2026-12-25 대표 3안): AI 요약 → 결론 문장 제목 + 근거 이름표 → 그림·해설 · 오른쪽에 근거 자료 ──
-//   종이(.mkt-in)와 따로 그린다: 화면을 고쳐도 인쇄본이 안 바뀐다. ★결론 문장은 AI 가 아니라 자료에서 바로 만든다 — AI 요약은 실패하거나 빌 수 있다
+// ── 화면 문서(.mkt-web) — AI 리포트 틀(2026-12-25): AI 요약 → 결론 문장 제목 + 근거 이름표 → 그림·해설 · 오른쪽에 근거 자료 ──
+//   종이(.mkt-in)와 따로 그린다: 화면을 고쳐도 인쇄본이 안 바뀐다. 결론 문장은 AI 가 아니라 자료에서 바로 만든다 — AI 요약은 실패하거나 빌 수 있다
 const FAR = 0.05;   // 이 건물과 주변의 비율이 5%p 도 차이 안 나면 '다르다'고 하지 않는다
 // 이 건물에 유독 많은 업종과 적은 업종 하나씩(차이가 큰 쪽 먼저) — 화면의 결론과 AI 재료가 같이 쓴다
 const picks = rows => { const more = rows.find(x => x.a - x.b >= FAR), less = rows.find(x => x.b - x.a >= FAR); return rows.filter(x => x === more || x === less); };

@@ -8,13 +8,13 @@
  *   node scripts/check-complaint-records-sync.mjs --mutate   머테이션마다 겨냥한 검사가 빨개지는지
  *   BASE=<커밋> node scripts/check-complaint-records-sync.mjs   '변경 전' 기준을 바꾼다(기본 f834d55)
  *
- * ★회귀는 **변경 전 코드를 나란히 돌려** 잰다(2-6 에서 정한 방식). 서버를 둘 띄워
+ * 회귀는 **변경 전 코드를 나란히 돌려** 잰다(2-6 에서 정한 방식). 서버를 둘 띄워
  *   한쪽은 작업 트리, 한쪽은 `git show <BASE>:public/...` 를 서빙하고 같은 시나리오를 태운다.
  *   - 민원 문서 쪽 결과가 **그대로인지**(기능을 임의로 바꾸지 않았다는 증거)
  *   - records 쪽이 예전에는 어긋났고 지금은 안 어긋나는지(고쳤다는 증거)
  *   새 규칙만 초록이면 "고쳐서 초록"인지 "원래 초록"인지 알 수 없다.
  *
- * ★실데이터 무접촉. 가짜 Firestore 는 검사 대상이 기대는 서버 동작을 실제로 구현한다(§8-4):
+ * 실데이터 무접촉. 가짜 Firestore 는 검사 대상이 기대는 서버 동작을 실제로 구현한다(§8-4):
  *   where('==')·limit · batch 원자 커밋 · FieldValue · **보안규칙**(records 하드 삭제 거부 ·
  *   recordRaw 는 create 만) · 커밋 보류(창이 닫히는 흉내) · 조회 실패/지연 주입.
  * 예시 데이터만 쓴다(실사용 현장 문장·호실 금지).
@@ -36,7 +36,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const MUTATE = process.argv.includes('--mutate');
 const BASE_REF = process.env.BASE || 'f834d55';     // 이 작업 직전 프로덕션 커밋
 const APT = 'chk-apt';
-// ★날짜를 박아 두지 않는다. 박아 두면 검사가 **조용히 썩는다** — 저장 경로에 '사흘 이상 지난
+// 날짜를 박아 두지 않는다. 박아 두면 검사가 **조용히 낡는다** — 저장 경로에 '사흘 이상 지난
 //   날짜' 확인창이 있어, 박은 날이 사흘을 넘긴 뒤로는 R5 가 아무것도 저장하지 못한 채 실패한다
 //   (2026-09-18 실제로 그랬다. 코드 회귀가 아니라 날짜가 흘러서 난 실패다).
 //   정오로 맞춰 UTC 경계에서 날이 밀리지 않게 한다.
@@ -100,7 +100,7 @@ const fnOf = (anc) => {
     for (let i = anc.length - 1; i >= 0; i--) if (anc[i].type === 'FunctionDeclaration') return anc[i].id?.name || '?';
     return '(top)';
 };
-// ★함수 본문을 자를 때는 인자 목록의 구조분해 `{ … }` 를 본문으로 착각하지 않게 괄호를 먼저 닫는다
+// 함수 본문을 자를 때는 인자 목록의 구조분해 `{ … }` 를 본문으로 착각하지 않게 괄호를 먼저 닫는다
 function bodyAfter(src, at) {
     let p = src.indexOf('(', at), par = 0, i = -1;
     for (let j = p; j < src.length; j++) {
@@ -805,7 +805,7 @@ function judgeChecks() {
         const at = src.indexOf(`function ${name}(`);
         return at < 0 ? '' : `function ${name}${src.slice(src.indexOf('(', at), src.indexOf(bodyAfter(src, at), at))}${bodyAfter(src, at)}`;
     };
-    // ★사본을 두지 않는다 — 원문에서 잘라 돌린다(§8-4)
+    // 사본을 두지 않는다 — 원문에서 잘라 돌린다(§8-4)
     // eslint-disable-next-line no-new-func
     const judge = new Function(`${cutFn('norm')}\n${cutFn('judgeComplaintRecords')}\nreturn judgeComplaintRecords;`)();
     const C = (id, o = {}) => ({ _id: id, date: DAY, title: '예시', content: '예시 문장 ' + id, status: '처리중', ...o });

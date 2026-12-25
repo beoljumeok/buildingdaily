@@ -33,7 +33,7 @@ assert.strictEqual(_parseHourRow(row('202612040600', '3.5', '-9.0', '2')).summar
 const miss = _parseHourRow(row('202612021500', '-9.0', '-9.0', '8'));
 assert.deepStrictEqual([miss.ta, miss.rn], [null, 0], '결측(-9.0)을 -9℃ / -9mm 로 읽었다');
 assert.strictEqual(_parseHourRow('#7777\n#7777END'), null, '빈 응답(정시 직후)을 관측으로 읽었다');
-// ★잠정값은 저장하지 않는다(관문 4) — 화면의 fetchWeather 가 live 를 걸러야 한다
+// 잠정값은 저장하지 않는다(관문 4) — 화면의 fetchWeather 가 live 를 걸러야 한다
 const fw = read('public/js/features/stdlog.js');
 const fwBody = fw.slice(fw.indexOf('async function fetchWeather'), fw.indexOf('function renderSummary'));
 assert.ok(fwBody.indexOf('data.weather.live) return') > -1 && fwBody.indexOf('data.weather.live) return') < fwBody.indexOf(".set("),

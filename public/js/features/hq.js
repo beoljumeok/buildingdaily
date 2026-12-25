@@ -69,7 +69,7 @@ function closeDrawerFiles() {
 const hasFinal = w => (w.charCodeAt(w.length - 1) - 0xac00) % 28 > 0;   // 받침 — '사진을' / '첨부를'
 // 서버(functions/hq.js)도 idx 0~99 만 받는다 — 한 쌍. 넘는 건 칸을 만들지 않는다(소장이 주소를 수천 개 넣어도 호출이 끝없이 나가지 않게)
 const MAX_FILES = 100;
-// ★SVG·HTML 은 그리지 않는다 — blob 이 앱 주소라 새 탭으로 열면 그 속 스크립트가 앱 권한으로 돈다. 서버 FILE_TYPES 와 한 쌍
+// SVG·HTML 은 그리지 않는다 — blob 이 앱 주소라 새 탭으로 열면 그 속 스크립트가 앱 권한으로 돈다. 서버 FILE_TYPES 와 한 쌍
 const SAFE_FILE = /^(?:image\/(?:jpe?g|png|gif|webp|heic|heif|avif|bmp)|application\/pdf)$/;
 function attachSection(count, noun = '첨부', title = `첨부 ${count}건`) {
     if (!count) return '';
@@ -79,7 +79,7 @@ function attachSection(count, noun = '첨부', title = `첨부 ${count}건`) {
         ${count > MAX_FILES ? html`<p class="hqm-muted">앞의 ${MAX_FILES}개만 보입니다. 나머지는 현장에 요청해 주세요.</p>` : ''}
         <p class="hqm-muted">${noun}${top} 본사 화면 안에서만 열립니다.</p></section>`;
 }
-// 한 장씩 받는다. ★받는 사이 창을 닫았거나 다른 문서를 열었으면 받은 것을 주소로 만들지 않고 버린다.
+// 한 장씩 받는다. 받는 사이 창을 닫았거나 다른 문서를 열었으면 받은 것을 주소로 만들지 않고 버린다.
 // fetchOne(i) = 그 번호의 Blob
 async function loadDrawerFiles(aptId, total, fetchOne, noun = '첨부') {
     if (!aptId || !total || state.hqDemo) return;
@@ -105,7 +105,7 @@ async function loadDrawerFiles(aptId, total, fetchOne, noun = '첨부') {
 }
 
 // ── 에이전트(주간 취합) — 본사 청사진 3단계 · 2026-11-17 ──────────────────────
-// ★데모·QA 본사에만 보인다. 운영 파일럿(샘플위탁사) 화면은 그대로 두고 여기서 먼저 써 본다(청사진 §9).
+// 데모·QA 본사에만 보인다. 운영 파일럿 화면은 그대로 두고 여기서 먼저 써 본다(청사진 §9).
 // ponytail: 조직 id 를 코드에 박았다 — 회사가 늘면 orgs 문서의 설정 칸으로 옮길 것.
 // '회사 기준' 메뉴도 이 목록으로 보인다(본사 계정만) — 올리기 권한은 서버 messages.js PREVIEW_ORGS 가 정한다(한 쌍 · dev 제외)
 const AGENT_ORGS = new Set(['demo-hq', 'qa-hq', 'dev']);
@@ -246,7 +246,7 @@ export async function hqAgentRun() {
     if (view === 'agent') renderHq();
     if (task.result?.rows?.length) summarize(task);
 }
-// 이번 주 핵심(AI · 11-19 사용자 "주간 취합 요약") — 업무표가 먼저 뜨고 요약은 뒤따라 그 위에 붙는다. 실패해도 업무표는 그대로.
+// 이번 주 핵심(AI) — 업무표가 먼저 뜨고 요약은 뒤따라 그 위에 붙는다. 실패해도 업무표는 그대로.
 //   근거 번호가 없거나 원문에 없는 숫자가 든 줄은 weeklySummary.js 가 버린다. 화면에만 두고 저장하지 않는다(관문 4)
 async function summarize(task) {
     const items = weeklyEvidence(task.result);
@@ -275,7 +275,7 @@ export async function hqAgentSource(el) {
             cache.set(aptId, data);
         } catch (e) { if (view === 'agent') { agent.note = e.message || '원문을 불러오지 못했습니다.'; renderHq(); } return; }
     }
-    // ★기다리는 사이 다른 메뉴로 갔으면 원문 창을 띄우지 않는다 — 결재 화면 위에 일지 팝업이 열렸다(QA 12-01 §5)
+    // 기다리는 사이 다른 메뉴로 갔으면 원문 창을 띄우지 않는다 — 결재 화면 위에 일지 팝업이 열렸다(QA 12-01 §5)
     if (view !== 'agent') return;
     const r = (data[kind] || []).find(x => x.id === id);
     // ponytail: 목록 조회는 최근 일지 60건·민원 80건까지다. 그 밖이면 현장 기록 화면에서 '추가 기록 불러오기'로
@@ -447,7 +447,7 @@ function siteTable() {
 }
 // 2026-10-08 — 메뉴별 현장 표. 종합 현황(overview)은 그대로 두고, 민원·업무일지·결재 현황은 그 일에 맞는
 //   칸·정렬·거르기·누른 뒤 갈 곳을 따로 갖는다(예전엔 셋 다 같은 비교표에 제목만 달랐다).
-// ★오늘 갱신되지 않은 집계의 0 은 '없음'이 아니다(집계가 안 돌았을 수 있다) → '확인 필요'로 두고,
+// 오늘 갱신되지 않은 집계의 0 은 '없음'이 아니다(집계가 안 돌았을 수 있다) → '확인 필요'로 두고,
 //   정렬도 '있음'과 '확실한 0' 사이에 둔다. 숫자가 있으면(오래돼도) 그 숫자는 보여 준다 — 기준일과 함께.
 const menuStamp = s => (view === 'approval' && s.approvalUpdatedAt) || s.summaryUpdatedAt;
 const basis = s => {
@@ -563,7 +563,7 @@ const periodSelect = () => html`<select aria-label="기록 기간" data-hq-field
 const recordSortSelect = () => html`<select aria-label="기록 정렬" data-hq-field="sort">${options([['newest', '최근 날짜순'], ['oldest', '오래된 날짜순']], recordSort)}</select>`;
 const menuSortSelect = () => { const m = SITE_MENUS[view]; return html`<select data-hq-field="sort" aria-label="현장 정렬">${options([...Object.entries(m.sorts), ['name', ['현장명순']], ['updated', ['최근 집계순']]].map(([key, [label]]) => [key, label + (menuSort[view] === key && sortDirection[view] === -1 ? ' · 역순' : '')]), menuSort[view])}</select>`; };
 // ── 공통 틀(12-06 · 웹 테마만) — 레일 → 앱 메뉴 열(hqm-lnb) → 본문(제목줄 · 도구 막대 · 표). 시안 scratch/hq-frame-1206.
-//   탭마다 짜임새가 달라 "틀이 없어 보인다"(사용자 12-06). 파일럿(샘플위탁사)은 옛 머리·탭·패널 그대로 — web 인자가 거짓
+//   탭마다 짜임새가 달라서 하나로 맞췄다(12-06). 파일럿은 옛 머리·탭·패널 그대로 — web 인자가 거짓
 function lnb(scoped) {
     if (scoped) {
         const c = state.hqCurrent, s = currentSite();
@@ -598,7 +598,7 @@ function records(web = false) {
 export function renderHq() {
     const root = document.getElementById('hqView');
     if (!root) return;
-    // 웹 테마(11-19 · Codex 웹 시안 — 파란 위 막대·흰 메뉴·흰 본문) — 에이전트와 같은 범위(데모·QA 본사)에만. 파일럿은 기본 그대로
+    // 웹 테마(11-19) — 에이전트와 같은 범위(데모·QA 본사)에만. 파일럿은 기본 그대로
     document.getElementById('hqScreen')?.classList?.toggle('hq-theme-web', agentOn());   // ?. — 가벼운 가짜 DOM(check-hq-view·menus)엔 classList 가 없다
     // 에이전트가 안 되는 본사로 바뀌었는데 화면이 에이전트에 남아 있으면 종합 현황으로(검사 A6 에서 드러남 — 메뉴만 숨고 화면은 남았다)
     if (view === 'agent' && !agentOn()) view = 'overview';
@@ -741,7 +741,7 @@ function showRecord(r, opener, as, aptId, siteName) {
         ${r.memo ? html`<section><h3>처리 메모</h3><div class="hqm-raw">${r.memo}</div></section>` : ''}${attachSection(r.photoCount, '사진', `첨부 사진 ${r.photoCount}장`)}`;
     dialog.innerHTML = html`<div class="hqm-drawer-shell"><header><div><span>${siteName} · ${LABELS[as]}</span><h2 id="hqmDrawerTitle">${as === 'log' ? shortDate(r.date) + ' 업무일지' : r.title || '민원 내용'}</h2></div><button type="button" class="hqm-icon-btn" aria-label="상세 닫기" title="상세 닫기" data-action="closeHqRecord">${icon('close')}</button></header>
         <div class="hqm-drawer-body"><dl><dt>${as === 'complaint' ? '접수일' : '작성일'}</dt><dd>${shortDate(r.date)}</dd>${as !== 'log' ? html`<dt>상태</dt><dd>${as === 'approval' ? recordStatus(r) : r.status || '상태 미기재'}</dd>` : ''}${r.submittedAt ? html`<dt>최근 상신</dt><dd>${shortDate(kstDate(r.submittedAt))}</dd>` : ''}</dl>${detail}</div></div>`;
-    // ★close 이벤트는 한 박자 늦게 온다 — 닫자마자 다른 기록을 열면, 앞 창의 늦은 close 가 새 창 위에서 터져
+    // close 이벤트는 한 박자 늦게 온다 — 닫자마자 다른 기록을 열면, 앞 창의 늦은 close 가 새 창 위에서 터져
     //   새 창의 사진 받기를 조용히 끊었다(2026-11-17 검사 U7 에서 재현 · 결재 첨부도 같았다). 다시 열려 있으면 무시한다.
     const onClose = () => { if (dialog.open) return; dialog.removeEventListener('close', onClose); closeDrawerFiles(); if (opener.isConnected) opener.focus(); if (renderPending) renderHq(); };
     dialog.addEventListener('close', onClose);

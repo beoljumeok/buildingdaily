@@ -1,22 +1,22 @@
-// 회의록 — A4 쪽 경계선 · 어절 단위 줄바꿈 (2026-10-19 사용자 요청 "회의록도 페이지 나눠 / 띄어쓰기 왜 저래")
+// 회의록 — A4 쪽 경계선 · 어절 단위 줄바꿈
 //
 //   node scripts/check-meet-pages.mjs            정상 검사 (전부 PASS 여야 exit 0)
 //   node scripts/check-meet-pages.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
 //
 // ① 작성 미리보기·조회 화면에 쪽 경계선이 그어진다(기안과 같은 print.js markPageBreaks).
 //    선이 '있다'가 아니라 선 수 + 1 이 **실제 인쇄 PDF 쪽수**와 같은지를 잰다(printDoc 이 쓰는 글을 가로채 PDF 로 찍는다).
-//    ★10-19 실측: 사진(폭 100% + 테두리)이 칸보다 2px 넓어 앞 쪽으로 잡혀, 인쇄 3쪽에 선 하나였다.
+//    10-19 실측: 사진(폭 100% + 테두리)이 칸보다 2px 넓어 앞 쪽으로 잡혀, 인쇄 3쪽에 선 하나였다.
 // ② 낱말이 줄 끝에서 쪼개지지 않는다 — 예전엔 글자 단위로 꺾여 "시/행하기로" "공용전/기료" 로 보였다.
-//    ★이미 저장된 회의록은 html 이 박제라 조회할 때(approvals.js viewApproval) 걸어 준다 — 그 경로를 따로 잰다.
+//    이미 저장된 회의록은 html 이 박제라 조회할 때(approvals.js viewApproval) 걸어 준다 — 그 경로를 따로 잰다.
 //    값이 있는지가 아니라 실제 렌더에서 어절이 두 줄에 걸쳤는지를 센다.
 // ④ 의결사항이 길어 칸이 쪽에 걸쳐 나뉠 때 — 선이 칸 꼭대기가 아니라 실제로 다음 쪽이 시작되는 글줄에 그어지는가.
 //    정답은 쪽 재기용 iframe(인쇄와 같은 조각내기 — ①이 PDF 쪽수로 맞춰 둔 것)에서 '각 쪽 첫 글줄'을 글줄만으로 따로 센다.
-//    ★10-19 실측: 쪽 수는 맞는데 선이 의결사항 칸 맨 위에 그어졌다(인쇄는 ⑥ 다음에서 넘어감).
+//    10-19 실측: 쪽 수는 맞는데 선이 의결사항 칸 맨 위에 그어졌다(인쇄는 ⑥ 다음에서 넘어감).
 // ⑤ 맨 끝 현장명 줄 — 보통 분량(보고 4줄·의결 3건)은 한 장. 한 줄 더 길어도 현장명이 혼자 2쪽에 남지 않는다(앞 칸과 같이 넘어감).
-//    옛 저장본(위 간격 40px)도 조회할 때 같은 값으로. ★10-19 실측: 40px 이면 보통 분량에서 현장명만 2쪽 — 1쪽 아래 28mm 빈칸(위는 10mm).
+//    옛 저장본(위 간격 40px)도 조회할 때 같은 값으로. 10-19 실측: 40px 이면 보통 분량에서 현장명만 2쪽 — 1쪽 아래 28mm 빈칸(위는 10mm).
 // ⑥ 첨부 사진 — 사진 수에 맞춰 한 쪽에 모은다(1장 크게 · 2장 위아래 · 2×2 · 2×3 · 2×4). 8장까지 한 쪽, 9장부터 다음 쪽.
-//    ★10-19 이전엔 사진마다 종이 폭으로 한 쪽씩(7장 = 7쪽).
-// ③ 참석자란 호수 — 한빛(sample-site-1)만 '(209호)/(707호)' 고정, 다른 현장은 직함만(10-19 사용자 결정)
+//    10-19 이전엔 사진마다 종이 폭으로 한 쪽씩(7장 = 7쪽).
+// ③ 참석자란 호수 — 첫 현장(sample-site-1)만 '(209호)/(707호)' 고정, 다른 현장은 직함만
 // 문장은 전부 지어낸 예시다(실사용 현장 데이터 아님).
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -40,8 +40,8 @@ const MUTS = [
     ['⑧고른', 'meetings.js', 'photoPerPage: _meetPhotoPerPage', "photoPerPage: 'auto'"],                               // 저장 안 함
     ['⑧고른', 'meetings.js', "setMeetPhotoPerPage(doc.rawData.photoPerPage || 'auto');", ''],                          // 되살리지 않음
     ['⑥사진 8장', 'meetings.js', '{ 1: 230, 2: 126, 3: 82, 4: 61 }', '{ 1: 230, 2: 140, 3: 95, 4: 72 }'],             // 높이 상한이 커서 넘침
-    ['③다른 현장', 'meetings.js', "APT_ID === 'sample-site-1' ?", 'true ?'],    // 모든 현장에 한빛 호수가 찍힘
-    ['③한빛', 'meetings.js', "APT_ID === 'sample-site-1' ?", 'false ?'],        // 한빛에서도 호수가 빠짐
+    ['③다른 현장', 'meetings.js', "APT_ID === 'sample-site-1' ?", 'true ?'],    // 모든 현장에 첫 현장 호수가 찍힘
+    ['③한빛', 'meetings.js', "APT_ID === 'sample-site-1' ?", 'false ?'],        // 첫 현장에서도 호수가 빠짐
 ];
 
 async function run(browser, mut) {
@@ -98,7 +98,7 @@ async function run(browser, mut) {
 
         // 10-19 이전에 저장된 꼴 — 문서 안에 keep-all 이 없다
         // 사진 칸도 10-19 이전 꼴로 — 사진마다 종이 폭 + 테두리라 칸보다 2px 넓다(①의 쪽 세기 결함이 여기서만 드러난다.
-        //   새 사진 칸은 칸 안에 들어가 그 결함을 안 건드린다 — 예전 회의록이 이 꼴로 저장돼 있다)
+        //   새 사진 칸은 칸 안에 들어가 그 결함을 안 건드린다 — 실제 7월 회의록(사진 7장)이 이 모양으로 저장돼 있다)
         const OLD_ATT = `<div style="width: 100%; max-width: 210mm; margin: 0 auto; padding: 20px 0; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; page-break-before: always; page-break-inside: avoid;"><p style="font-weight:bold; font-size:18px; text-align:left; margin-top: 0; margin-bottom: 20px;">※ 첨부 증빙 자료</p><div style="display:flex; flex-direction:column; gap:15px; align-items:center;">${[PX, PX].map((s) => `<img src="${s}" style="width: 100%; max-width: 750px; max-height: 230mm; object-fit: contain; border: 1px solid #ccc; page-break-inside: avoid;">`).join('')}</div></div>`;
         const tmp = document.createElement('div');
         tmp.innerHTML = pv.innerHTML.replace('word-break: keep-all; overflow-wrap: anywhere; ', '');
@@ -151,7 +151,7 @@ async function run(browser, mut) {
         const RES5 = ['①  배수펌프 교체의 건', '-배수펌프 2호기 모터 소음 및 누전차단기 트립 발생에 따라 업체 견적 비교 후 교체하기로 의결함',
             '② 외벽 크랙 보수의 건', ' -북측 외벽 3층 부근 크랙으로 빗물 유입 우려가 있어 보수공사를 진행하기로 의결함',
             '③  공용전기료 차감의 건(총회 의결사항)', '-전년도 이익잉여금 중 관리비차감적립금을 활용하여 10~11월분 공용전기료를 차감 적용하기로 의결함'].join('\n');
-        // ★재는 대상을 갈라 둔다 — 새 문서는 저장·인쇄되는 문서 그 자체(generateMeetDoc 결과)를, 옛 저장본만 조회 화면을 잰다.
+        // 재는 대상을 갈라 둔다 — 새 문서는 저장·인쇄되는 문서 그 자체(generateMeetDoc 결과)를, 옛 저장본만 조회 화면을 잰다.
         //   조회 화면은 approvals.js 가 옛 저장본 보정을 새 문서에도 똑같이 걸어 meetings.js 쪽 결함을 가렸다(머테이션 2개 놓침).
         //   쪽 나누기는 인쇄와 같은 다단 조각내기(print.js 와 같은 190×277mm 칸)를 검사가 따로 세운다.
         const layout = async (html) => {
@@ -161,7 +161,7 @@ async function run(browser, mut) {
             await new Promise((z) => { f.onload = z; f.srcdoc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{margin:0;font-family:'Malgun Gothic','맑은 고딕',sans-serif}</style></head><body><div id="pages" style="width:190mm; height:277mm; column-width:190mm; column-gap:0; column-fill:auto;">${html}</div></body></html>`; });
             return f;
         };
-        // ★⑦ 한 장 맞추기(zoom)가 조금 넘치는 문서를 줄여 버리므로, ⑤를 잴 때는 그 배율을 알려 받거나 걷어 낸다 —
+        // ⑦ 한 장 맞추기(zoom)가 조금 넘치는 문서를 줄여 버리므로, ⑤를 잴 때는 그 배율을 알려 받거나 걷어 낸다 —
         //   안 그러면 현장명 간격·혼자 넘어감 결함이 축소에 가려진다(장치가 장치를 가리는 꼴, 이 파일에서 세 번째).
         const unzoom = (h) => { const t = document.createElement('div'); t.innerHTML = h; const i = t.querySelector('#meetDocInner'); i.style.zoom = ''; i.style.maxWidth = ''; return t.innerHTML; };
         const footerCase = async (nReport, old, raw = false) => {

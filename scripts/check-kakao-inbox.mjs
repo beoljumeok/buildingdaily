@@ -1,4 +1,4 @@
-// 카톡으로 받아 둔 기록을 앱 '오늘'이 정리하는가 — 2-5 (2026-10-02 사용자 결정: 카톡은 받아 적기, 분류는 웹에서)
+// 카톡으로 받아 둔 기록을 앱 '오늘'이 정리하는가 — 2-5 (카톡은 받아 적기, 분류는 웹에서)
 //
 //   node scripts/check-kakao-inbox.mjs            정상 검사 (전부 PASS 여야 exit 0)
 //   node scripts/check-kakao-inbox.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0

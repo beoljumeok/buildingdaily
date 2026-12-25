@@ -6,7 +6,7 @@
  *   소장 본인도 못 지운다. "계약 끝나면 지워 드립니다"를 말로만 하고 있었다는 뜻이다.
  *   개인정보보호법 제21조는 목적 달성 시 지체 없는 파기를 요구한다.
  *
- * ★현장 하나의 데이터는 다섯 군데에 흩어져 있다. 하나라도 빠지면 파기가 아니다.
+ * 현장 하나의 데이터는 다섯 군데에 흩어져 있다. 하나라도 빠지면 파기가 아니다.
  *   ① apartments/{aptId} + 하위 컬렉션 전부 (기록 본체)
  *   ② Storage apartments/{aptId}/** (사진 원본)
  *   ③ users where aptId == (계정 문서) + Auth 계정 그 자체
@@ -37,7 +37,7 @@
  *        https://us-central1-buildingdaily-app.cloudfunctions.net/purgeApartment
  *
  *   # ② 현장명을 confirm에 옮겨 적어야만 실제로 지워진다 (되돌릴 수 없음)
- *   #    ★reason에 한글을 쓸 거면 -d 에 직접 넣지 말고 파일로 넘길 것.
+ *   #    reason에 한글을 쓸 거면 -d 에 직접 넣지 말고 파일로 넘길 것.
  *   #      Windows Git Bash는 명령줄의 한글을 CP949로 보내 확인서에 깨진 채로 박힌다
  *   #      (2026-08-15 검증 때 실제로 당했다. 파일은 UTF-8이라 안전하다).
  *   cat > /tmp/purge.json <<'EOF'
@@ -50,12 +50,12 @@
  *   응답의 evidenceId 가 purgeLogs 문서 id — 위탁사에 낼 파기 확인서의 근거다.
  *   중간에 실패하면 같은 요청을 그대로 다시 보내면 된다(남은 것만 지운다).
  *
- * ★배포 직후 1~2분은 Google의 HTML 401 페이지가 돌아온다 — 우리 JSON이 아니다.
+ * 배포 직후 1~2분은 Google의 HTML 401 페이지가 돌아온다 — 우리 JSON이 아니다.
  *   invoker 바인딩(allUsers → roles/run.invoker)은 맞게 붙었는데 IAM 발효가 늦는 것뿐이다.
  *   여기서 코드를 고치기 시작하면 멀쩡한 걸 망친다. 잠깐 두고 다시 부를 것.
  *
  * ponytail: 순회를 직접 짜지 않고 admin SDK의 recursiveDelete / deleteFiles / deleteUsers에 맡긴다.
- *   ★천장 둘 —
+ *   천장 둘 —
  *   (1) 한 번의 HTTP 호출로 끝낸다(540초). 사진이 수만 장인 현장이면 시간이 모자랄 수 있다.
  *       그때는 같은 호출을 다시 때리면 된다(남은 것만 지운다 — 멱등). 그래도 모자라면
  *       Storage 수명주기 규칙이나 Cloud Tasks 분할이 다음 단계다.

@@ -1,6 +1,6 @@
 // ============================================
 // 오늘 화면 · 챙길 일 — 구독(미해결 민원·법정점검·결재·정리 안 된 기록)과 '오늘 챙길 일' 목록.
-// ★today.js 와 서로 부른다. 맨 바깥(파일이 읽히는 순간)에서는 저쪽 함수를 부르지 말 것 — 아직 준비되지 않았을 수 있다.
+// today.js 와 서로 부른다. 맨 바깥(파일이 읽히는 순간)에서는 저쪽 함수를 부르지 말 것 — 아직 준비되지 않았을 수 있다.
 // ============================================
 import { state } from '../store.js';
 import { renderInboxNotice, pendingInbox } from './workflow.js';
@@ -18,15 +18,15 @@ import { appendLogLines } from './todayStore.js';
 import { isPhone, syncMobileHeroHeader } from './todayPhone.js';
 
 // ── 피드 소스별 최초 도착 표식 ────────────────────────────────
-// ★`[]` 와 `0` 만으로는 '아직 안 왔다' 와 '와 봤더니 0건' 이 구별되지 않는다.
+// `[]` 와 `0` 만으로는 '아직 안 왔다' 와 '와 봤더니 0건' 이 구별되지 않는다.
 //   2026-09-09 실측: 첫 스냅샷이 10~80초 늦는 회차에 화면이 '오늘은 챙길 일이 없어요' 를 띄웠다
 //   — 미해결 민원 11건이 있는 상태에서. 스피너가 아니라 '답' 으로 보여서 소장은 느리다가 아니라
 //   "데이터가 사라졌다" 로 겪는다. 그래서 소스마다 도착을 따로 적는다.
 //   값: 'ok'(첫 스냅샷 도착) | 'fail'(에러 콜백). 키가 없으면 아직 미도착.
-// ★state 에 두는 이유: 모듈 지역 변수면 바깥에서 못 건드려 동작 검증이 불가능하다
+// state 에 두는 이유: 모듈 지역 변수면 바깥에서 못 건드려 동작 검증이 불가능하다
 //   (scripts/check-today-empty.mjs 가 이 값을 세팅해 renderTodayFeed 를 직접 돌린다).
 const FEED_SRC = ['complaints', 'safety', 'events', 'approvals', 'unsorted_byStatus', 'unsorted_byKind'];
-const FEED_SLOW_MS = 12000;  // 이 이상 안 오면 문구만 바꾼다. ★도착으로 치지 않는다(§4.13 '느림'과 '실패'는 다르다)
+const FEED_SLOW_MS = 12000;  // 이 이상 안 오면 문구만 바꾼다. 도착으로 치지 않는다(§4.13 '느림'과 '실패'는 다르다)
 state.todayFeedState = {};
 state.todayFeedAt = Date.now();
 let feedSlowTimer = null;
@@ -60,7 +60,7 @@ export function keepUnsortedRecord(el) {
     });
 }
 
-// [지우기] 기록으로 안 남긴다. ★원문(recordRaw)은 지워지지 않는다 — 표시만 바뀐다.
+// [지우기] 기록으로 안 남긴다. 원문(recordRaw)은 지워지지 않는다 — 표시만 바뀐다.
 export function dropUnsortedRecord(el) {
     const r = (state.todayUnsorted || []).find(x => x.id === el.dataset.id);
     if (!r || state.todayBusy) return;
@@ -94,7 +94,7 @@ export function resolveTodayComplaint(el) {
 
 // ── 알림 피드 ────────────────────────────────────
 export function initTodayListeners() {
-    // ★재구독마다 리셋한다. 로그아웃->재로그인이면 여기로 다시 오는데 표식이 남아 있으면
+    // 재구독마다 리셋한다. 로그아웃->재로그인이면 여기로 다시 오는데 표식이 남아 있으면
     //   첫 렌더가 곧바로 '오늘은 챙길 일이 없어요' 를 주장한다(§4.4 의 재구독 함정과 같은 종류).
     state.todayFeedState = {};
     state.todayFeedAt = Date.now();
@@ -151,7 +151,7 @@ export function initTodayListeners() {
     // ── P0-6 · 정리 안 된 기록 ────────────────────────────────────────
     // aiStatus 가 pending/failed 이거나 kind 가 null 인 기록. 두 조건을 한 쿼리로 묶을 수
     // 없어(compat SDK 는 OR 이 없다) 둘로 나눠 읽고 ID 로 합친다.
-    // ★kind == null 쪽을 빼면 안 된다 — 그 기록은 일지에도 민원에도 안 걸려
+    // kind == null 쪽을 빼면 안 된다 — 그 기록은 일지에도 민원에도 안 걸려
     //   '분류 보류'가 조용한 유실이 된다(v0.3 ②의 전제).
     const q = unsortedQueries();
     const unsortedParts = { byStatus: [], byKind: [] };
@@ -168,7 +168,7 @@ export function initTodayListeners() {
     for (const key of ['byStatus', 'byKind']) {
         setSubscription(`todayUnsorted_${key}`, q[key].onSnapshot(snap => {
             unsortedParts[key] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-            // ★두 쿼리를 합쳐야 한 답이 된다 — 하나만 온 건 부분 답이라 '없음' 의 근거가 못 된다
+            // 두 쿼리를 합쳐야 한 답이 된다 — 하나만 온 건 부분 답이라 '없음' 의 근거가 못 된다
             feedOk('unsorted_' + key);
             mergeUnsorted();
         }, err => feedFail('unsorted_' + key, err)));
@@ -226,18 +226,18 @@ export function renderTodayFeed() {
     const flat = document.body.classList.contains('ui-v2') && matchMedia('(min-width: 901px)').matches;
     const LIM = flat ? 5 : 2;
     const GO = html.raw('<span class="tdy-r-go">›</span>');
-    // ★잘라낸 나머지는 반드시 길을 남긴다. 섹션 제목의 건수와 보이는 줄 수가 어긋나면
+    // 잘라낸 나머지는 반드시 길을 남긴다. 섹션 제목의 건수와 보이는 줄 수가 어긋나면
     //   "4건이라더니 2줄뿐"인 화면이 된다 — 소장은 나머지가 어디 갔는지 알 수 없다.
     const moreLink = (total, shown, tab) => total > shown
         ? html`<button type="button" class="tdy-more" data-action="changeTab" data-tab="${tab}">나머지 ${total - shown}건 더 보기 ›</button>`
         : '';
 
 
-    // ★맨 위 · 정리 안 된 기록 (P0-6)
+    // 맨 위 · 정리 안 된 기록 (P0-6)
     //   AI 가 실패했거나 분류가 안 끝난 원문이다. 여기 안 띄우면 어느 목록에도 안 걸려
     //   소장은 "적었는데 없다"로 겪는다 — 오늘 적기의 무중단 강등이 지켜 낸 원문을
     //   화면이 다시 흘려 보내는 셈이다. 그래서 일정·민원보다 위다.
-    // ★지금 초안으로 열려 있는 입력(todayPendingRecIds)은 뺀다 — 같은 화면에 '저장'과 '일지로'가 같이 있으면
+    // 지금 초안으로 열려 있는 입력(todayPendingRecIds)은 뺀다 — 같은 화면에 '저장'과 '일지로'가 같이 있으면
     //   둘 다 눌러 두 벌이 된다. 카톡 기록은 '오늘'을 열자마자 초안이 되므로(classifyKakaoInbox) 특히 그렇다.
     const openIds = new Set(state.todayPendingRecIds);
     const unsorted = (state.todayUnsorted || []).filter(r => !openIds.has(r.id));
@@ -271,7 +271,7 @@ export function renderTodayFeed() {
     }
 
     // 1) 미해결 민원 (최근 3건)
-    // ★'완료'를 버튼으로 내놓는다. 예전엔 줄 전체가 버튼이고 안내는 섹션 제목에 한 번뿐이라,
+    // '완료'를 버튼으로 내놓는다. 예전엔 줄 전체가 버튼이고 안내는 섹션 제목에 한 번뿐이라,
     //   ① 누를 수 있다는 걸 모르고 ② 알더라도 제목을 읽으려다 잘못 눌러 완료돼 버릴 수 있었다.
     //   민원 완료는 되돌리기가 비싼 상태 변경이라 "명시적으로 누른 것"이어야 한다.
     if (state.todayComplaints.length) {
@@ -338,9 +338,9 @@ export function renderTodayFeed() {
         ? state.currentMonthLogs
         : (!state.logsMonth || state.logsMonth === yMonth ? (state.logsData || []) : []);
     const ylog = recentLogs.find(l => l.date === yesterday && (l.content || '').trim());
-    // ★어제 일지가 '있다'는 건 오늘 할 일이 아니다 — 채워져 있으면 줄 자체를 내지 않는다.
+    // 어제 일지가 '있다'는 건 오늘 할 일이 아니다 — 채워져 있으면 줄 자체를 내지 않는다.
     //   오른쪽은 참고 패널이라, 처리할 게 없는 줄이 자리를 먹으면 기록이 밀린다(2026-08-22).
-    // 데스크톱 그룹웨어식(flat)에선 뺀다 — 할 일이 아닌 안내 줄이다(12-10 사용자 "이거 빼주삼"). 휴대폰은 그대로.
+    // 데스크톱 그룹웨어식(flat)에선 뺀다 — 할 일이 아닌 안내 줄이다. 휴대폰은 그대로.
     if (!flat && !ylog && recentLogs.length) {
         // ponytail: logsData는 worklog의 월 범위 구독이 채운다. 아직 비었으면(로그인 직후·매월 1일)
         //   '비어 있어요'가 오탐이라 줄 자체를 생략. 정확히 하려면 어제 날짜 단건 get 추가.
@@ -351,7 +351,7 @@ export function renderTodayFeed() {
     }
 
     if (!secs.length) {
-        // ★'없다' 고 말할 권한은 여섯 소스가 전부 성공적으로 도착한 뒤에만 생긴다.
+        // '없다' 고 말할 권한은 여섯 소스가 전부 성공적으로 도착한 뒤에만 생긴다.
         //   실패가 하나라도 있으면 남은 게 다 와도 '없음' 이 아니다 — 못 본 것이지 없는 게 아니다.
         //   시간(FEED_SLOW_MS)은 문구만 바꾼다. 기다리다 지쳐 '없음' 으로 넘어가면 처음 버그로 되돌아간다.
         const st = state.todayFeedState || {};

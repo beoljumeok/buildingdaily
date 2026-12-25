@@ -11,11 +11,11 @@ import { fetchWithTimeout, withTimeout } from '../utils/date.js';
 
 const FN_URL = 'https://us-central1-buildingdaily-app.cloudfunctions.net/disputeChat';
 
-// ★2026-08-26 실사용 장애: 여기가 무한 로딩이었다. 맨 fetch 라 상한이 아예 없었고,
+// 2026-08-26 실사용 장애: 여기가 무한 로딩이었다. 맨 fetch 라 상한이 아예 없었고,
 //   서버(functions/dispute.js)는 timeoutSeconds:120 이라 최악 2분을 그냥 기다렸다.
 //   §4.13 의 "클라이언트 상한 > 서버 상한" 원칙에서 의도적으로 벗어난 자리다 —
 //   today.js 가 추출에서 같은 선택을 했다. 버려진 응답에 과금될 수 있지만,
-//   2분 동안 화면이 멎어 있는 쪽이 훨씬 비싸다(영업 시연 중 실제로 났다).
+//   2분 동안 화면이 멎어 있는 쪽이 훨씬 나쁘다(실제로 발생).
 //   45초 = 검색(임베딩)+생성이 정상일 때의 몇 배 여유. 더 줄이려면 실측부터 할 것.
 const CHAT_TIMEOUT_MS = 45000;
 const TOKEN_TIMEOUT_MS = 10000;

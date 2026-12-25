@@ -6,7 +6,7 @@
 //   ③ syncElevatorCheckups — 공단이 응답을 멈춰도 요청마다 끊고 재시도한다
 //   ④ syncElevatorCheckups — 함수 마감(BUDGET_MS)을 넘기면 남은 승강기는 부르지 않고 실패로 센다
 //
-// ★가짜 fetch 는 signal 을 **지킨다**(실제 fetch 처럼). 멎은 서버는 signal 이 없으면 영영 안 끝난다 —
+// 가짜 fetch 는 signal 을 **지킨다**(실제 fetch 처럼). 멎은 서버는 signal 이 없으면 영영 안 끝난다 —
 //   그래야 상한을 빼먹은 코드가 여기서 실제로 멈춘다(운영 가이드 §8-4 '가짜는 결함 조건까지 흉내').
 // 머테이션: FN_DIR=<옛 코드 사본 폴더> 로 돌리면 그 폴더의 gemini.js·elevator.js 를 띄운다.
 import assert from 'node:assert';

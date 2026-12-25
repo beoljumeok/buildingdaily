@@ -8,7 +8,7 @@
 // ponytail: 소스만 읽는 정적 검사다 — 실행하지 않으므로 동적 접근(ns[name])은 못 본다.
 //   그런 코드가 생기면 여기서 조용히 통과한다는 것을 알고 쓸 것. 필요해지면 그때
 //   main.js의 registerActions 맵까지 대조하는 쪽으로 넓히면 된다.
-//   ★이 저장소는 CRLF다(운영 가이드 §8-9). 이 파일은 줄바꿈에 기대지 않게 짰다.
+//   이 저장소는 CRLF다(운영 가이드 §8-9). 이 파일은 줄바꿈에 기대지 않게 짰다.
 import assert from 'node:assert';
 import { readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';

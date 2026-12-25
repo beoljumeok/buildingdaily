@@ -180,7 +180,7 @@ function openEventModal(id, text) {
     `;
     document.getElementById('modalCancel').style.display = 'block';
     document.getElementById('modalCancel').textContent = '삭제';
-    // ★stopPropagation: 이 버튼은 마크업에 data-action="closeModal" 도 달고 있어서, 여기서 띄운 '지울까요?' 확인창을
+    // stopPropagation: 이 버튼은 마크업에 data-action="closeModal" 도 달고 있어서, 여기서 띄운 '지울까요?' 확인창을
     //   문서로 올라간 클릭이 곧바로 닫아 버렸다 — [삭제]를 눌러도 아무 일이 없었다(10-19 실측)
     document.getElementById('modalCancel').onclick = (e) => { e.stopPropagation(); closeModal(); deleteEvent(state.editingEventId); };
     document.getElementById('modalConfirm').textContent = '수정';
@@ -257,7 +257,7 @@ function moveMonth(v) {
     // 월말(31일)에 다음 달로 이동하면 월이 건너뛰므로 먼저 1일로 고정한다.
     state.currentViewMonth.setDate(1);
     state.currentViewMonth.setMonth(state.currentViewMonth.getMonth() + v);
-    // ★선택일은 selectDate 로만 바꾼다 — 입력칸 안내문('○월 ○일 일정 추가')과 addEvent 저장 날짜가
+    // 선택일은 selectDate 로만 바꾼다 — 입력칸 안내문('○월 ○일 일정 추가')과 addEvent 저장 날짜가
     //   같은 값(state.selectedDate)을 보게 하려는 것. 여기서 state 만 바꾸면 안내문은 옛 날짜인데
     //   저장은 1일로 간다(10-09 검토 실측). 이번 달이면 오늘, 아니면 1일.
     const today = getTodayStr(), first = formatDt(state.currentViewMonth);

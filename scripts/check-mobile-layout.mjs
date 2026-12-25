@@ -9,7 +9,7 @@
 //   M8 '정리하는 중' 말풍선: 점 애니메이션 동안 높이가 그대로다 — 점이 줄바꿈되면 52↔106px 로 출렁였다(11-17)
 // 실행: node scripts/check-mobile-layout.mjs            (서버 불필요 — public/ 을 직접 띄운다)
 //       node scripts/check-mobile-layout.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
-// ★데이터는 boot-fake-app 의 예시(한빛프라자). cloudfunctions·Firestore 요청은 끊는다 — 운영 무접촉.
+// 데이터는 boot-fake-app 의 예시(한빛프라자). cloudfunctions·Firestore 요청은 끊는다 — 운영 무접촉.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -131,7 +131,7 @@ const CHECKS = {
         await go(page, 'tab4');
         await page.setViewportSize({ width: 375, height: 476 });   // 키보드가 화면을 줄이는 브라우저 근사
         await page.waitForTimeout(300);
-        // ★scroll-padding 이 실제로 고치는 경우만 잰다 — '탭바에 반쯤 걸친 한 줄 칸'(11-16 실측):
+        // scroll-padding 이 실제로 고치는 경우만 잰다 — '탭바에 반쯤 걸친 한 줄 칸'(11-16 실측):
         //   패딩이 없으면 크롬은 칸이 화면 안에 있다고 보고 스크롤하지 않아 탭바 밑에 남는다(기안 제목 430~471 그대로).
         //   패딩이 있으면 위로 올린다(→ 212~253). 화면 밖 멀리 있는 칸은 패딩과 상관없이 가운데로 오고(패딩 없이도 260),
         //   여러 줄 칸은 커서 줄만 보이게 맞춘다(지출 '비고' 353~426 그대로 — 커서는 보임). 둘 다 머테이션을 못 잡는다.

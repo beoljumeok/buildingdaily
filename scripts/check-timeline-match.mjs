@@ -53,7 +53,7 @@ const hay = (c) => `${c.content} ${subjText(c.subjectMain)} ${c.category || ''}`
 // 접수 주체가 호수 숫자로만 저장된 민원의 꼴
 const REAL = { content: '천정누수 예전에 생긴 것으로 보이며 선반에 가려 몰랐다고 함. 더 두고 보기로 함', subjectMain: '709' };
 const subjCases = [
-    [REAL, '709호', true],                                     // ★이게 회귀의 본체
+    [REAL, '709호', true],                                     // 이게 회귀의 본체
     [REAL, '709', true],
     [REAL, '천정누수', true],
     [REAL, '707호', false],                                    // 남의 호수까지 딸려오면 안 된다
@@ -93,7 +93,7 @@ const parts = (line) => {
     return [...out].sort();
 };
 const partCases = [
-    // ★부정 가드 — 이게 뚫리면 '정상' 기록이 고장 신호로 뒤집힌다
+    // 부정 가드 — 이게 뚫리면 '정상' 기록이 고장 신호로 뒤집힌다
     ['승강기 이상 없음', []],
     ['승강기 이상무', []],
     ['건물 시설물 점검 이상 없음', []],

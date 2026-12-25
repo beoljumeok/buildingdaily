@@ -1,6 +1,6 @@
 // P0-3 dual-write 검사 — 실행: node scripts/check-dualwrite.mjs   (로컬 서버 5599 필요)
 //
-// ★프로덕션에 시험 데이터를 넣지 않는다. 실사용 현장(sample-site-1)에 테스트 기록이
+// 프로덕션에 시험 데이터를 넣지 않는다. 실사용 현장(sample-site-1)에 테스트 기록이
 //   섞이면 그게 곧 데이터 오염이다. 가짜 Firestore 위에서 계약을 검증한다.
 //   규칙(권한) 자체는 scripts/test-rules.mjs 가 Rules API 로 따로 본다.
 //
@@ -167,7 +167,7 @@ ok(/await writeWorkLogDay\(date,[\s\S]{0,4200}?dualWriteRecords/.test(worklog),
 
 const orderOk = (src, re) => { const m = src.match(re); if (!m) return false; const oi = src.indexOf(m[0]); return src.indexOf('dualWriteRecords', oi) > oi; };
 ok(orderOk(worklog, /await writeWorkLogDay\(date,/), 'worklog: 기존 저장이 dual-write 보다 앞선다');
-// ★민원 생성은 2026-09-14 부터 dual-write 가 아니라 **batch 한 번**이다(api/records.js) —
+// 민원 생성은 2026-09-14 부터 dual-write 가 아니라 **batch 한 번**이다(api/records.js) —
 //   '기존 저장이 먼저'라는 순서 자체가 사라졌다. 대신 민원·원문·기록이 한 커밋에 들어가는지 본다.
 ok(/commitComplaintCreate[\s\S]{0,1200}?wb\.set\(ref, data\);[\s\S]{0,400}?rawCol\(\)\.doc\(rid\)[\s\S]{0,400}?aptCol\('records'\)\.doc\(rid\)/.test(recjs),
     'today 민원: 민원 문서·원문·기록이 같은 batch (원문이 기록보다 앞)');

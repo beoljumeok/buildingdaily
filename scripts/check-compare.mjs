@@ -5,7 +5,7 @@
  * records.photos 가 저장만 되고 아무 화면에도 안 떴다. 그래서 앱을 띄우고, 등록된 data-action 을
  * **실제 마우스로** 누르고(가려져 있으면 실패한다), 가짜 Firestore 에 남은 문서와 화면을 본다.
  *
- * ★가짜 Firestore 는 where 범위 조건과 현장별 경로를 **실제로 구현**한다. 무시하면 날짜 머테이션이 헛돈다 —
+ * 가짜 Firestore 는 where 범위 조건과 현장별 경로를 **실제로 구현**한다. 무시하면 날짜 머테이션이 헛돈다 —
  *   월별보고서 2차 필터(startsWith)는 'YYYY-MM' 도 통과시키고, 실서버에서 그걸 거르는 건 1차 범위 쿼리뿐이다.
  *
  *   node scripts/check-compare.mjs            정상 검사(전부 PASS 여야 exit 0)
@@ -204,7 +204,7 @@ async function suite(browser, origin, P, { shots = '' } = {}) {
         }, { today, url: P.comp });
         await page.locator('.sb6-item[data-tab="tab2"]').click();   // 실제 탭 이동
         await page.locator('.record-complaint-row[data-id="k1"]').click();   // 실제 민원 행 → editComplaint
-        // ★민원 사진은 접힌 '태그 / 사진 / 처리 메모 (선택)' 안에 있다 — 소장도 이걸 펼쳐야 사진이 보인다
+        // 민원 사진은 접힌 '태그 / 사진 / 처리 메모 (선택)' 안에 있다 — 소장도 이걸 펼쳐야 사진이 보인다
         await page.locator('#tab2 .record-complaint-more > summary').click();
         await page.locator('#complaintPreview img').first().click();
         const vSrc = await page.evaluate(() => [getComputedStyle(document.getElementById('imageViewerModal')).display, document.getElementById('viewerImage').getAttribute('src')]);
@@ -448,7 +448,7 @@ async function live(browser, origin) {
             `date=${f.date && f.date.stringValue} · createdAt=${f.createdAt && f.createdAt.timestampValue}`);
 
         // 4) 월별보고서와 같은 쿼리 — date >= 'YYYY-MM-01' AND date <= 'YYYY-MM-31'
-        //    ★parent 는 body 가 아니라 URL 경로에 둔다(§8-4 — body 에 두면 하위 컬렉션이 조용히 0건)
+        //    parent 는 body 가 아니라 URL 경로에 둔다(§8-4 — body 에 두면 하위 컬렉션이 조용히 0건)
         const month = appDoc.date.slice(0, 7);
         const q = (apt) => call(`${FS}/apartments/${apt}:runQuery`, { method: 'POST', body: JSON.stringify({ structuredQuery: {
             from: [{ collectionId: 'comparisons' }],

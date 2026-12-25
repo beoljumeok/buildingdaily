@@ -7,16 +7,16 @@
 //
 //   사진 클릭 → 뷰어 → [비교에 담기]   첫 장: 짧은 안내만 · 둘째 장: 곧바로 비교 화면
 //
-// ★담아 둔 첫 장은 state 에만 둔다(localStorage ✗). 어제 담다 만 사진이 오늘 튀어나오면
+// 담아 둔 첫 장은 state 에만 둔다(localStorage ✗). 어제 담다 만 사진이 오늘 튀어나오면
 //   다시 고르는 것보다 헷갈린다. 로그아웃은 새로고침이라 다른 현장으로 새지도 않는다.
-// ★저장은 [저장]을 눌렀을 때만. 모양은 최소로:
+// 저장은 [저장]을 눌렀을 때만. 모양은 최소로:
 //     apartments/{aptId}/comparisons/{id} = { before, after, date:'YYYY-MM-DD', createdAt }
 //   기존 사진 배열은 건드리지 않는다 — URL 문자열을 가리키기만 하고, 출처는 적지 않는다.
-//   ★읽는 곳: monthlyReport.js 의 '전후 비교' 섹션과 인쇄본. 쓰기만 있는 필드를 만들지 않는다(§9).
-//   ★규칙은 firestore.rules 의 apartments/{aptId}/{col}/{docId} 와일드카드에 얹혀 있다
+//   읽는 곳: monthlyReport.js 의 '전후 비교' 섹션과 인쇄본. 쓰기만 있는 필드를 만들지 않는다(§9).
+//   규칙은 firestore.rules 의 apartments/{aptId}/{col}/{docId} 와일드카드에 얹혀 있다
 //     (읽기=그 현장 멤버, 쓰기=그 현장 staff). 규칙 파일에는 이 컬렉션 이름이 안 나온다.
-// ★note 는 없다 — 입력칸이 없는데 필드만 두면 쓰기만 있는 필드가 된다. 붙일 땐 둘을 같이.
-// ★삭제는 실제 delete 다. 비교는 원본 기록이 아니라 기존 사진을 가리키는 묶음일 뿐이라
+// note 는 없다 — 입력칸이 없는데 필드만 두면 쓰기만 있는 필드가 된다. 붙일 땐 둘을 같이.
+// 삭제는 실제 delete 다. 비교는 원본 기록이 아니라 기존 사진을 가리키는 묶음일 뿐이라
 //   지워도 증빙이 사라지지 않는다(§4.13 '기록은 지우지 않는다'의 대상이 아니다).
 import { aptCol } from '../api/firebase.js';
 import { state } from '../store.js';
@@ -34,7 +34,7 @@ const isStored = (u) => /^https?:\/\//.test(u || '');
 
 function addToCompare() {
     const src = document.getElementById('viewerImage').getAttribute('src') || '';
-    // ★디스패처는 가장 가까운 data-action 하나만 돌린다 — 이 버튼을 눌러도 뷰어는 저절로 안 닫힌다
+    // 디스패처는 가장 가까운 data-action 하나만 돌린다 — 이 버튼을 눌러도 뷰어는 저절로 안 닫힌다
     closeImageViewer();
     if (!isStored(src)) { uiToast('저장된 사진만 비교할 수 있어요. 먼저 저장해 주세요.', 'info'); return; }
     const first = state.comparePick;
@@ -54,7 +54,7 @@ function openCompare(cur) {
 }
 
 // 저장 전: [↔ 바꾸기] [저장] · 저장 후(또는 저장된 것): [삭제].
-//   ★저장한 뒤엔 바꾸기를 숨긴다 — 남겨 두면 화면의 순서와 저장된 순서가 어긋난다.
+//   저장한 뒤엔 바꾸기를 숨긴다 — 남겨 두면 화면의 순서와 저장된 순서가 어긋난다.
 function syncBar() {
     const saved = !!(state.compareCur && state.compareCur.id);
     const m = document.getElementById('compareModal');
@@ -90,7 +90,7 @@ async function saveCompare(btn) {
         const ref = await withTimeout(aptCol('comparisons').add({
             before: cur.before,
             after: cur.after,
-            // ★KST 'YYYY-MM-DD'. 월별보고서가 이 문자열로 범위 조회한다(date >= 'YYYY-MM-01').
+            // KST 'YYYY-MM-DD'. 월별보고서가 이 문자열로 범위 조회한다(date >= 'YYYY-MM-01').
             //   toISOString() 은 UTC 라 오전 9시 전엔 어제가 되고, 1일 아침엔 지난달 보고서로 샌다.
             date: getTodayStr(),
             createdAt: firebase.firestore.FieldValue.serverTimestamp(),
@@ -101,7 +101,7 @@ async function saveCompare(btn) {
         refreshReport();
     } catch (e) {
         if (capped(e)) {
-            // ★느린 것과 실패한 것은 다르다(§4.13). 쓰기는 취소되지 않아 나중에 들어갈 수 있다 —
+            // 느린 것과 실패한 것은 다르다(§4.13). 쓰기는 취소되지 않아 나중에 들어갈 수 있다 —
             //   여기서 다시 누르게 두면 같은 비교가 두 벌이 된다. 버튼을 막아 둔 채로 알린다.
             uiToast('저장이 늦어지고 있어요. 잠시 뒤 월별보고서에서 확인해 주세요.', 'info', 4000);
             return;

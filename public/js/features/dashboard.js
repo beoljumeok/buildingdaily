@@ -680,7 +680,7 @@ function removeMaintPhoto(kind, idx) {
 // 월별보고서 보수 행 · 인쇄본 갤러리)가 이미 그 필드를 그리고 있다.
 // 근거: `uploadPhotosToStorage` 는 'http' 로 시작하는 값을 그대로 통과시킨다(photos.js:50-53).
 //   그래서 배열에 URL 문자열만 넣어 두면 저장 경로가 손대지 않고 그대로 작동한다.
-// ★한계(알고 고른 것): 의미가 '보수 이력'으로 고정된다. 보수가 아닌 전/후(청소·경과 관찰)도
+// 한계(알고 고른 것): 의미가 '보수 이력'으로 고정된다. 보수가 아닌 전/후(청소·경과 관찰)도
 //   보수이력에 쌓이고, 금액이 0이면 월별보고서에 '자가 보수 · 0원'으로 잡힌다.
 //   회장 보고 문서라 오독 여지가 있다 — 실사용에서 그런 건이 실제로 쌓이면 별도 컬렉션(②)으로.
 let maintPickKind = 'before';
@@ -688,7 +688,7 @@ let maintPickList = [];
 let maintPickSel = [];
 
 // 후보 = 최근 업무일지 사진 + 민원 사진. 카톡으로 온 사진도 `workLogs.workPhotos` 로 들어온다.
-// ★화면 구독분(`state.logsData`)을 쓰지 않는 이유: 그건 '보고 있는 달'만이라 지난달 사진을
+// 화면 구독분(`state.logsData`)을 쓰지 않는 이유: 그건 '보고 있는 달'만이라 지난달 사진을
 //   못 고른다 — 이 기능의 요점이 바로 그것이다. 단일 orderBy 라 복합 색인이 필요 없다.
 async function loadMaintPhotoCandidates() {
     // 이미 이 보수 건에 들어간 사진은 후보에서 뺀다 — 같은 URL 이 전·후 양쪽에 들어가면
@@ -702,7 +702,7 @@ async function loadMaintPhotoCandidates() {
         seen.add(url);
         out.push({ url, date: date || '', from });
     };
-    // ★천장을 씌운다(§4.13) — Firestore SDK 의 get() 은 오프라인이면 거부하지 않고 매달린다.
+    // 천장을 씌운다(§4.13) — Firestore SDK 의 get() 은 오프라인이면 거부하지 않고 매달린다.
     const snap = await withTimeout(aptCol('workLogs').orderBy('date', 'desc').limit(60).get(), 15000, '사진 목록');
     snap.forEach((doc) => {
         const d = doc.data() || {};
@@ -750,7 +750,7 @@ async function openMaintPhotoPicker(el) {
     try {
         maintPickList = await loadMaintPhotoCandidates();
     } catch (e) {
-        // ★모달을 닫아 버리지 않는다 — 닫으면 무엇이 잘못됐는지 화면에 아무것도 안 남는다.
+        // 모달을 닫아 버리지 않는다 — 닫으면 무엇이 잘못됐는지 화면에 아무것도 안 남는다.
         console.error('사진 후보 조회 실패:', e);
         grid.innerHTML = html`<div class="maint-pick-empty">사진을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</div>`;
         return;
@@ -765,7 +765,7 @@ function toggleMaintPickPhoto(el) {
     const at = maintPickSel.indexOf(idx);
     if (at >= 0) { maintPickSel.splice(at, 1); el.classList.remove('on'); }
     else { maintPickSel.push(idx); el.classList.add('on'); }
-    updateMaintPickCount();   // ★격자를 다시 그리지 않는다 — 수십 장이라 스크롤이 맨 위로 튄다
+    updateMaintPickCount();   // 격자를 다시 그리지 않는다 — 수십 장이라 스크롤이 맨 위로 튄다
 }
 
 function confirmMaintPhotoPick() {

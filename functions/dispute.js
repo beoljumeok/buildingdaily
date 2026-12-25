@@ -195,7 +195,7 @@ exports.disputeChat = onRequest({ invoker: "public", secrets: [geminiKey], timeo
     });
   }
 
-  // 테넌트 하루 상한 — geminiText와 같은 aiUsage 카운터를 공유해 GEMINI_KEY 지갑 전체를 하루 100회로 자른다.
+  // 테넌트 하루 상한 — geminiText와 같은 aiUsage 카운터를 공유해 GEMINI_KEY 사용량 전체를 하루 100회로 자른다.
   // 범위 밖 게이트 뒤에 둬서 공짜 거절 응답은 카운트하지 않는다. 카운터 장애 시 fail-open(무중단 §4.11).
   // ponytail: gemini.js DAILY_AI_LIMIT 블록과 중복(13줄) — 호출처가 3곳 되면 공용 모듈로 추출이 업그레이드 경로
   try {

@@ -1,4 +1,4 @@
-// 기안이 2쪽으로 넘어갈 때 쪽마다 바깥 테두리가 닫히는가 (2026-11-05 사용자 "사진 넣으면 페이지가 이상하게 잘려")
+// 기안이 2쪽으로 넘어갈 때 쪽마다 바깥 테두리가 닫히는가
 //
 //   node scripts/check-doc-frame-pages.mjs            정상 검사 (전부 PASS 여야 exit 0)
 //   node scripts/check-doc-frame-pages.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0

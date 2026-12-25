@@ -18,7 +18,7 @@
  *   무차별 대입이 현실적인 범위로 들어온다.
  *
  * ponytail: 코드→현장 매핑을 문서 하나로 둔다.
- *   ★천장: 시도 제한이 IP 단위라 여러 IP를 쓰면 우회된다. 그때의 실질 방어는 만료와
+ *   천장: 시도 제한이 IP 단위라 여러 IP를 쓰면 우회된다. 그때의 실질 방어는 만료와
  *   사용횟수다. 그마저 부족해지면(현장 수백) 코드 자릿수를 늘리는 것이 다음 단계다.
  */
 const { onRequest } = require("firebase-functions/https");
@@ -35,7 +35,7 @@ const adminSecret = defineSecret("ADMIN_SECRET");
 // ponytail: index.js·purge.js와 같은 본문을 그대로 둔다. index.js가 이 파일을 require하므로
 //   거기서 가져오면 순환 참조가 되고, 6줄짜리 stdlib 래퍼를 위해 공용 모듈을 새로 만들면
 //   이미 잘 도는 admin 함수 두 개를 회귀 위험에 넣게 된다(운영 가이드 §8.1~8.2).
-//   ★천장: 네 번째 사본이 생기면 그때 functions/ 공용 모듈로 뽑을 것.
+//   천장: 네 번째 사본이 생기면 그때 functions/ 공용 모듈로 뽑을 것.
 function timingSafeCompare(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
   const bufA = Buffer.from(a);
@@ -55,7 +55,7 @@ const ALLOWED_ORIGINS = new Set([
 
 // 숫자 6자리 — 실사용자가 50대 이상이라 영문 대소문자 섞인 코드는 전화로 불러 주기도,
 // 모바일에서 치기도 어렵다("티 오 아니고 숫자 오"). 숫자는 키패드로 바로 들어간다.
-// ★1백만 조합뿐이라 **만료·사용횟수 제한과 한 세트여야만** 안전하다(SMS 인증번호와 같은 모델).
+// 1백만 조합뿐이라 **만료·사용횟수 제한과 한 세트여야만** 안전하다(SMS 인증번호와 같은 모델).
 //   영구 코드로 쓰려면 자릿수를 늘리거나 문자셋을 되살릴 것.
 const CODE_RE = /^[0-9]{6}$/;
 const CODE_TTL_DAYS = 7;      // 기본 유효기간
@@ -65,20 +65,20 @@ const CODE_MAX_USES = 5;      // 폰·PC·예비 — 기기 등록용이라 이 
 // 그보다 먼저 maxInstances(10)를 소진시켜 진짜 소장의 로그인을 막는다(사고에 가깝다).
 // ponytail: IP+분 단위 카운터 문서 하나. geminiText의 일일 상한과 같은 패턴이다.
 const ATTEMPTS_PER_MIN = 10;
-// 전역 실패 상한 (IP 무관 · 분 단위). ★X-Forwarded-For 를 매 요청 바꿔 per-IP 를 우회해도
+// 전역 실패 상한 (IP 무관 · 분 단위). X-Forwarded-For 를 매 요청 바꿔 per-IP 를 우회해도
 //   여기서 막힌다. 성공은 안 세고 **실패(없는 코드)만** 센다 — 정상 사용자(유효 코드)는
 //   영향이 없다. resolveSite 는 '기기 첫 등록' 때만 부르는 저빈도 함수라 30/분이면 정상 폭주와
 //   겹칠 일이 사실상 없다(로그인 화면의 잦은 호출은 listDemoSites 쪽이다).
-//   ★천장: 실제 열거 방어의 본체는 코드 자릿수·만료(7일)·사용 5회다(1회성 아님). 이 상한은 '회전 우회'를
+//   천장: 실제 열거 방어의 본체는 코드 자릿수·만료(7일)·사용 5회다(1회성 아님). 이 상한은 '회전 우회'를
 //   늦추는 보조선이다 — 수백 현장이 되면 코드 자릿수를 늘리는 것이 다음 단계다(위 발급 주석).
 const GLOBAL_MISS_PER_MIN = 30;
 
-// 신뢰 가능한 접속 IP. ★X-Forwarded-For 의 **첫 값**을 쓰지 않는다 — 앞쪽은 클라이언트가
+// 신뢰 가능한 접속 IP. X-Forwarded-For 의 **첫 값**을 쓰지 않는다 — 앞쪽은 클라이언트가
 //   위조할 수 있어 헤더만 바꾸면 per-IP 상한이 무력해진다. Cloud Run/CF2 는 GFE 가 관측한
 //   실제 접속 IP 를 XFF **끝에** 덧붙이므로, 마지막 항목이 위조에 견딘다(앞에 가짜를 끼워도
 //   바뀌지 않는다). 헤더가 없으면 소켓 IP(req.ip)로 떨어진다.
-//   ★운영 미실측(10-04): 위 '끝에 덧붙인다'는 문서 기준이고 이 함수 주소에서 재 본 적은 없다.
-//   ★천장: 신뢰 프록시 토폴로지가 다르면 마지막 값이 공유 IP 일 수 있다. 그 경우의 방어는
+//   운영 미실측(10-04): 위 '끝에 덧붙인다'는 문서 기준이고 이 함수 주소에서 재 본 적은 없다.
+//   천장: 신뢰 프록시 토폴로지가 다르면 마지막 값이 공유 IP 일 수 있다. 그 경우의 방어는
 //   위 GLOBAL_MISS_PER_MIN(IP 무관)이다 — 그래서 둘을 함께 둔다.
 function clientIp(req) {
   const xff = String(req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -106,8 +106,8 @@ async function bumpGlobalMiss(db, bucket) {
   }
 }
 
-// 카드 순서: 회장 → 부회장 → 소장 (2026-08-18 사용자 요청으로 되돌림. 하드코딩 시절 순서다)
-// ★순서를 바꿀 때는 반드시 클라이언트 기본 선택도 같이 본다. 기본 선택을 위치(0번이나
+// 카드 순서: 회장 → 부회장 → 소장 (2026-08-18 에 정한 순서)
+// 순서를 바꿀 때는 반드시 클라이언트 기본 선택도 같이 본다. 기본 선택을 위치(0번이나
 //   length-1)로 잡으면 순서를 건드릴 때마다 엉뚱한 카드가 기본이 된다 — 실제로 두 번 뒤집혔다.
 //   그래서 아래에서 staff 플래그를 함께 내려보내고, 클라이언트는 그걸로 소장 카드를 찾는다.
 const ROLE_ORDER = { officer: 0, staff: 1, viewer: 2 };
@@ -137,7 +137,7 @@ exports.resolveSite = onRequest({ invoker: "public", timeoutSeconds: 30, memory:
 
     // ── 시도 횟수 제한 (IP·분 단위) ──
     // 카운터 장애로 로그인을 막지 않는다 — 실패하면 통과시키고 로그만 남긴다(무중단 원칙 §4.11).
-    const ip = clientIp(req);                                                    // ★마지막 XFF (위조 견딤)
+    const ip = clientIp(req);                                                    // 마지막 XFF (위조 견딤)
     const bucket = new Date().toISOString().slice(0, 16).replace(/[:T-]/g, "");  // yyyymmddhhmm
     try {
       const ref = db.collection("inviteAttempts").doc(`${ip}__${bucket}`);
@@ -160,7 +160,7 @@ exports.resolveSite = onRequest({ invoker: "public", timeoutSeconds: 30, memory:
     // 실패(없는 코드)만 **적립**하지만, 검사는 코드 조회 **전에** 모두에게 건다 — 그래서 상한에 닿은 그 1분 동안은
     // 유효 코드를 가진 정상 사용자도 429 를 받는다(10-04 감사로 정정 — 여기 "공격 중에도 통과"라고 적혀 있었다).
     // 조회 뒤로 옮기면 유효 코드만 200 이 나와 상한이 열거를 못 늦춘다 — 이 가용성 손실은 의도된 대가다.
-    // ★천장: 읽고-나중에-적립이라 동시에 몰린 요청은 같은 n 을 보고 함께 통과한다(버스트만큼 새는 상한).
+    // 천장: 읽고-나중에-적립이라 동시에 몰린 요청은 같은 n 을 보고 함께 통과한다(버스트만큼 새는 상한).
     try {
       const gsnap = await db.collection("inviteAttempts").doc(`__global__${bucket}`).get();
       if ((gsnap.exists ? gsnap.get("n") || 0 : 0) >= GLOBAL_MISS_PER_MIN) {
@@ -174,7 +174,7 @@ exports.resolveSite = onRequest({ invoker: "public", timeoutSeconds: 30, memory:
     const codeSnap = await db.collection("inviteCodes").doc(code).get();
     if (!codeSnap.exists) {
       logger.warn("invite_miss", { code, ip });
-      await bumpGlobalMiss(db, bucket);     // ★없는 코드(=열거 시도)만 전역 상한에 적립
+      await bumpGlobalMiss(db, bucket);     // 없는 코드(=열거 시도)만 전역 상한에 적립
       return res.status(404).json({ error: NOT_FOUND });
     }
     // 코드는 세 가지를 가리킬 수 있다 — 현장 / 회사 본사 / 개발자.
@@ -261,7 +261,7 @@ exports.resolveSite = onRequest({ invoker: "public", timeoutSeconds: 30, memory:
       return res.status(404).json({ error: NOT_FOUND });
     }
 
-    // ★코드는 역할별로 나뉜다. 하나로 합치면 관리단에게 코드를 주는 순간 소장 카드가
+    // 코드는 역할별로 나뉜다. 하나로 합치면 관리단에게 코드를 주는 순간 소장 카드가
     //   그들 로그인 화면에 놓인다(비밀번호는 여전히 필요하지만, 있어야 할 이유가 없다).
     //   role 없는 옛 문서는 'staff'로 본다 — 열어주는 쪽이 아니라 좁히는 쪽이 안전한 기본값이다.
     const codeRole = codeSnap.get("role") || "staff";
@@ -308,11 +308,11 @@ exports.resolveSite = onRequest({ invoker: "public", timeoutSeconds: 30, memory:
 /**
  * 초대코드 발급 (관리자 전용)
  *   curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json" \
- *        -d '{"aptId":"sample-site-1"}' \
+ *        -d '{"aptId":"my-apt"}' \
  *        https://us-central1-buildingdaily-app.cloudfunctions.net/issueInviteCode
  * 같은 aptId로 다시 부르면 기존 코드를 그대로 돌려준다(멱등) — 재발급은 {"rotate":true}.
  */
-// ★invoker를 명시한다 — index.js의 setGlobalOptions({invoker:"public"})가 자동 상속된다고
+// invoker를 명시한다 — index.js의 setGlobalOptions({invoker:"public"})가 자동 상속된다고
 //   운영 가이드 §3.6에 적혀 있지만, 이 함수는 실제로 IAM 401(Google 단계)로 막혔다.
 //   같은 파일의 resolveSite는 상속이 먹었다(차이는 secrets 옵션 유무). 상속에 기대지 말 것.
 //   공개해도 되는 이유: 첫 줄에서 ADMIN_SECRET Bearer를 검증한다.
@@ -346,7 +346,7 @@ exports.issueInviteCode = onRequest({ secrets: [adminSecret], invoker: "public" 
     const sameApt = await db.collection("inviteCodes").where(field, "==", value).get();
     if (!rotate) {
       // 역할이 같은 코드가 이미 있으면 그대로 준다(멱등).
-      // ★현재 형식(숫자 6자리)이면서 아직 살아 있고 안 만료된 것만 재사용한다.
+      // 현재 형식(숫자 6자리)이면서 아직 살아 있고 안 만료된 것만 재사용한다.
       //   옛 영문 코드는 resolveSite의 정규식이 이미 거부하므로 돌려주면 못 쓰는 코드를 주게 된다.
       const alive = (d) => CODE_RE.test(d.id) && d.get("revoked") !== true
         && !(d.get("expiresAt")?.toMillis?.() < Date.now())
@@ -364,7 +364,7 @@ exports.issueInviteCode = onRequest({ secrets: [adminSecret], invoker: "public" 
       .filter((d) => !CODE_RE.test(d.id) && d.get("revoked") !== true)
       .map((d) => d.ref.set({ revoked: true, revokedReason: "format-change" }, { merge: true })));
     // 충돌하면 다시 뽑는다. 1백만 조합이라 살아 있는 코드가 적을 땐 부딪힐 일이 거의 없다.
-    // ★Math.random 금지 — 보안 토큰은 crypto 난수로(V8 PRNG 는 관측으로 역산·예측된다).
+    // Math.random 금지 — 보안 토큰은 crypto 난수로(V8 PRNG 는 관측으로 역산·예측된다).
     //   범위(0~999999, 선행 0 포함)와 자릿수는 기존과 동일하게 유지한다.
     let code = "";
     for (let i = 0; i < 8; i++) {
@@ -419,7 +419,7 @@ exports.listDemoSites = onRequest({ invoker: "public", timeoutSeconds: 30, memor
     for (const a of aptSnap.docs) {
       if (a.get("active") === false) continue;
       const us = await db.collection("users").where("aptId", "==", a.id).get();
-      // 데모도 실제 현장과 같은 규칙을 쓴다 — 시연 화면이 실물과 다르면 그 자체가 흠이다
+      // 데모도 실제 현장과 같은 규칙을 쓴다 — 시연 화면이 실물과 달라지지 않게
       const users = us.docs.map((d) => ({
         email: d.get("email") || "",
         role: d.get("title") || (d.get("role") === "staff" ? "관리소장" : "관리단"),
@@ -455,7 +455,7 @@ exports.listDemoSites = onRequest({ invoker: "public", timeoutSeconds: 30, memor
 });
 
 // ── '실제로 비밀번호를 바꿨는가'의 서버 근거 (2026-10-04 · 2-28) ───────────────
-// ★'최근 로그인'은 '비밀번호 변경'의 증거가 아니다. 예전 clearMustChangePw 는 auth_time 5분만 봐서,
+// '최근 로그인'은 '비밀번호 변경'의 증거가 아니다. 예전 clearMustChangePw 는 auth_time 5분만 봐서,
 //   임시 비번으로 막 로그인한 사람이 비번을 안 바꾸고 플래그를 지울 수 있었다(운영 배포본에서 200 재현).
 // 일회용 계정 실측(10-04)으로 고른 값 = Identity Toolkit `accounts:lookup` 의 **passwordUpdatedAt(ms)**:
 //   - 비밀번호가 설정될 때만 움직인다(관리자 발급·재발급·사용자 변경). revoke·claims 변경엔 안 움직인다
@@ -464,7 +464,7 @@ exports.listDemoSites = onRequest({ invoker: "public", timeoutSeconds: 30, memor
 //   ✗ lastLoginAt — 두 번째 로그인부터 안 움직였다(실측) → 기준으로 쓰면 '재발급 뒤 로그인'을 변경으로 오판
 //   ✗ Admin SDK UserRecord 엔 이 값이 없다 → REST 로 직접 읽는다
 // 다만 관리자 발급에도 움직이므로 **플래그를 세우는 순간의 값(pwBase)** 을 claims 에 같이 적고, 해제는 그보다 뒤에
-//   비밀번호가 다시 설정됐을 때만 한다. ★플래그를 세우는 모든 경로가 withPwBase 를 거쳐야 한다(한 쌍):
+//   비밀번호가 다시 설정됐을 때만 한다. 플래그를 세우는 모든 경로가 withPwBase 를 거쳐야 한다(한 쌍):
 //   provisionApartment · setMustChangePw(index.js) · provisionBulk · resetUserPassword(bulk.js) · set-password.mjs
 //   ponytail: Firebase 콘솔에서 사람이 직접 비번을 바꾸면 pwBase 가 안 따라간다 — 그때는 setMustChangePw 를 다시 부를 것.
 async function passwordUpdatedAt(uid) {
@@ -534,7 +534,7 @@ exports.clearMustChangePw = onRequest({ invoker: "public", timeoutSeconds: 30, m
 
     // claims가 진실원본 — 여기를 안 지우면 다음 로그인에서 또 막힌다
     const cur = (await getAuth().getUser(decoded.uid)).customClaims ?? {};
-    // ★실제 변경 확인 — 못 읽으면 막는다(fail-closed). 여기서 열어 주면 이 함수가 없는 것과 같다
+    // 실제 변경 확인 — 못 읽으면 막는다(fail-closed). 여기서 열어 주면 이 함수가 없는 것과 같다
     let pwUpdatedAt;
     try { pwUpdatedAt = await passwordUpdatedAt(decoded.uid); } catch (e) {
       logger.error("clearMustChangePw_lookup_failed", { uid: decoded.uid, err: String(e) });

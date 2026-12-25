@@ -1,15 +1,15 @@
 // ============================================
-// 공고문 — 2-30 (2026-10-07, 샘플위탁사 파일럿 · 시안 docs/mockups_20261007/ ①②⑥)
+// 공고문 — 2-30 (2026-10-07)
 //   승강기·게시판에 붙이는 A4 한 장. 종류마다 서식을 만들지 않는다 —
 //   뼈대 3개(일정형·당부형·소집형) × 모양 2가지(공문형·안내문형). 종류는 미리 채워 주는 문구일 뿐이다.
 //
-// ★날짜·시간은 사람이 고른다. 종류(프리셋)도, 지난 공고 불러오기도, AI 다듬기도 날짜 칸을 채우지 않는다.
+// 날짜·시간은 사람이 고른다. 종류(프리셋)도, 지난 공고 불러오기도, AI 다듬기도 날짜 칸을 채우지 않는다.
 //   공고문은 날짜가 전부인데, AI 는 막연한 날짜를 구체 날짜로 '메우는' 버릇이 실측됐다(운영 가이드 §4.13).
-// ★인쇄 문서에 display:flex 금지(§4.9) — 아래 NOTICE_CSS 는 블록 흐름과 표만 쓴다.
-// ★목록 태그(ol·ul·li)를 쓰지 않는다 — 결재함 살균기(approvals.js sanitizeStoredHtml, 손대지 않는 곳)가
+// 인쇄 문서에 display:flex 금지(§4.9) — 아래 NOTICE_CSS 는 블록 흐름과 표만 쓴다.
+// 목록 태그(ol·ul·li)를 쓰지 않는다 — 결재함 살균기(approvals.js sanitizeStoredHtml, 손대지 않는 곳)가
 //   그 태그를 글자로 펼쳐서, 회장 명의 공고를 결재함에서 열거나 인쇄하면 안건·당부가 한 줄로 붙는다. div + 번호 글자로 쓴다.
-// ★직인 그림은 넣지 않는다. '(인)' 자리만 두고 실제 도장을 찍는다 — 앱이 직인을 그려 내면 안 된다.
-// ★관리단 회장 명의는 결재를 거친다(시안 ① 결정) — 결재함에 type:'notice' 로 올라가고, 승인 뒤 결재함에서 인쇄한다.
+// 직인 그림은 넣지 않는다. '(인)' 자리만 두고 실제 도장을 찍는다 — 앱이 직인을 그려 내면 안 된다.
+// 관리단 회장 명의는 결재를 거친다(시안 ① 결정) — 결재함에 type:'notice' 로 올라가고, 승인 뒤 결재함에서 인쇄한다.
 // ============================================
 import { state } from '../store.js';
 import { aptCol, auth, getAptName, APT_ID } from '../api/firebase.js';
@@ -59,7 +59,7 @@ export const NOTICE_PRESETS = {
     free:     { label: '직접 쓰기',   sk: 'event', title: '', target: '', what: '', asks: [] },
 };
 // 소집 통지 기간의 기본값 — 집합건물법은 집회일 1주일 전 통지가 기본이고 관리규약으로 달리 정할 수 있다.
-//   ★현장 규약이 다르면 이 경고는 '확인하세요'일 뿐 막지 않는다(사람이 판단한다).
+//   현장 규약이 다르면 이 경고는 '확인하세요'일 뿐 막지 않는다(사람이 판단한다).
 export const MEETING_NOTICE_DAYS = 7;
 
 state.notice = { sk: 'event', style: 'a', preset: '', signer: '관리사무소장', lastSavedKey: '' };
@@ -114,7 +114,7 @@ export function daysBefore(postIso, eventIso) {
 }
 
 // ── 인쇄물 ───────────────────────────────────────────
-// ★자체 완결이어야 한다 — printDoc·printApproval 이 앱 CSS 없는 새 창에 이 HTML 만 넣어 인쇄한다.
+// 자체 완결이어야 한다 — printDoc·printApproval 이 앱 CSS 없는 새 창에 이 HTML 만 넣어 인쇄한다.
 //   그래서 스타일을 <style> 로 같이 싣는다(지출품의서와 같은 방식). url()·@import 금지 — 결재함 살균기가 지운다.
 //   단위는 mm/pt — 인쇄 폭(A4 − 여백 10mm×2 = 190mm)에 맞춘다. 화면 미리보기는 main.js 가 폭에 맞춰 줄인다.
 const NOTICE_CSS = `
@@ -197,7 +197,7 @@ const bigClass = (t) => ((t || '').length > 12 ? 's' : (t || '').length > 7 ? 'm
 // 표준형(f.style 'a') — 현장 공고문 4건(2026-10-10 제공받은 HWP)을 렌더해 뽑은 공통 뼈대:
 //   위 좌우에 공고번호·게시기간 칸 → 테두리 상자 안 제목 칸(로고가 있으면 왼쪽 칸) → 본문(알림말 · '- 아 래 -' · □ 항목 ·
 //   표·사진 · 협조사항) → 맨 아래 가운데 날짜와 'OO 관리사무소장(직인생략)'. 기안용지(docs.js)와 같은 '테두리 + 바닥 맺음' 문법.
-//   ★맺음은 상자 바닥에 absolute 로 앉고 본문 padding-bottom 이 그 자리를 비워 둔다(기안과 같은 한 쌍 — 46mm).
+//   맺음은 상자 바닥에 absolute 로 앉고 본문 padding-bottom 이 그 자리를 비워 둔다(기안과 같은 한 쌍 — 46mm).
 const dotShort = (iso) => { const p = dparts(iso); return p ? `${p.y}.${String(p.mo).padStart(2, '0')}.${String(p.d).padStart(2, '0')}` : ''; };
 const KEY = (s) => html`<span class="k">□ ${s}</span>: `;
 export function buildNoticeHtml(f, aptName, extras = {}) {
@@ -352,7 +352,7 @@ export function pickNoticePreset(el) {
         state.notice.preset = el.dataset.k;
         state.notice.sk = p.sk;
         state.notice.signer = p.signer || '관리사무소장';
-        // ★날짜·시각은 그대로 둔다 — 프리셋은 문구만 채운다
+        // 날짜·시각은 그대로 둔다 — 프리셋은 문구만 채운다
         fillFields({ title: p.title, target: p.target || '', place: '', what: p.what, asks: p.asks, agenda: [], contact: val('noticeContact') }, { keepDates: true });
         renderNoticePreview();
     };
@@ -448,7 +448,7 @@ export function submitNotice() {
 }
 
 // ── 지난 공고 불러오기 ─────────────────────────────────
-// ★날짜·시각은 비워서 가져온다 — 작년 날짜가 그대로 붙어 나가는 사고를 막는다. 게시일은 오늘로.
+// 날짜·시각은 비워서 가져온다 — 작년 날짜가 그대로 붙어 나가는 사고를 막는다. 게시일은 오늘로.
 export async function openNoticeHistory() {
     const box = $('noticeHistory');
     if (!box) return;
@@ -473,7 +473,7 @@ export function useNotice(el) {
     if (!n) return;
     const go = () => {
         Object.assign(state.notice, { sk: SK_LABEL[n.sk] ? n.sk : 'event', style: n.style === 'b' ? 'b' : 'a', preset: n.preset || '', signer: n.signer || '관리사무소장', lastSavedKey: '' });
-        fillFields(n, { keepDates: false });   // ★날짜·시각 비움
+        fillFields(n, { keepDates: false });   // 날짜·시각 비움
         state.replaceDraft = null;   // 지난 공고로 갈아 끼웠다 — 이어 쓰던 원본을 지울 근거가 없어진다(U04)
         restoreDocumentBlocks(n.bodyBlocks || [], 'noticeBodyEditor');
         const pd = $('noticePostDate'); if (pd) pd.value = getTodayStr();
@@ -544,10 +544,10 @@ export function removeNoticeLogo() {
 }
 
 // ── AI 다듬기 ─────────────────────────────────────────
-// ★문장만 다듬는다. 날짜·시간·장소·안건은 보내지도 않는다(칸이 따로 있다).
-// ★아래 절들은 ai.js·meetings.js 와 같은 이유로 한 쌍이다(§4.13, scripts/check-ai-prompt-guards.mjs 가 지킨다):
+// 문장만 다듬는다. 날짜·시간·장소·안건은 보내지도 않는다(칸이 따로 있다).
+// 아래 절들은 ai.js·meetings.js 와 같은 이유로 한 쌍이다(§4.13, scripts/check-ai-prompt-guards.mjs 가 지킨다):
 //   '금액·수량 보존' ↔ '지어내지 말 것' · '마크다운 금지'(인쇄물에 별표가 글자로 찍힌다)
-// ★실모델 검증 전이다(2026-10-07 — 이 세션엔 키가 없다). 배포 전에 실제 응답으로 확인할 것.
+// 실모델 검증 전이다(2026-10-07 — 이 세션엔 키가 없다). 배포 전에 실제 응답으로 확인할 것.
 export function noticePrompt(what, asks) {
     return `당신은 집합건물 관리사무소의 공고문 작성을 돕는 AI입니다.
 아래 [무슨 일]과 [당부]를 승강기·게시판에 붙이는 공고문 문장으로 다듬어 주세요.

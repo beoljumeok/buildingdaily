@@ -5,7 +5,7 @@
  */
 
 /** YYYYMMDD → YYYY-MM-DD. legalCheckups.date 포맷과 diffFromToday(new Date) 파싱에 맞춘다.
- *  ★공단은 JSON 에서 applcEnDt 를 **숫자**(20270215)로 준다(2026-11-10 실측). 문자열로 가정하고
+ *  공단은 JSON 에서 applcEnDt 를 **숫자**(20270215)로 준다(2026-11-10 실측). 문자열로 가정하고
  *    .slice 를 부르면 TypeError 로 함수 전체가 500 이 된다 — 먼저 문자열로 바꾼다. */
 function ymd(v) {
   const s = String(v ?? "");

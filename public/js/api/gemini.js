@@ -22,7 +22,7 @@ const TOKEN_TIMEOUT_MS = 10000;
 export async function geminiText(opts, timeoutMs = 63000) {
     const user = auth.currentUser;
     if (!user) throw new Error('로그인이 필요합니다.');
-    // ★토큰이 만료됐으면 여기서 네트워크를 탄다 — 상한이 없으면 fetch 근처도 못 가고 멎는다.
+    // 토큰이 만료됐으면 여기서 네트워크를 탄다 — 상한이 없으면 fetch 근처도 못 가고 멎는다.
     const token = await withTimeout(user.getIdToken(), TOKEN_TIMEOUT_MS, '로그인 확인이 늦어요. 잠시 후 다시 시도해 주세요.');
 
     const res = await fetchWithTimeout(FN_URL, {
@@ -38,7 +38,7 @@ export async function geminiText(opts, timeoutMs = 63000) {
 }
 
 // 컨테이너 예열 — AI 를 부르지 않고 함수만 깨운다(서버가 warmup 분기에서 바로 돌려준다).
-// ★2026-08-26 실사용: 분류가 1분 넘게 걸린다는 신고. Gen2 함수는 유휴 뒤 첫 호출에서
+// 2026-08-26 실사용: 분류가 1분 넘게 걸린다는 신고. Gen2 함수는 유휴 뒤 첫 호출에서
 //   컨테이너를 새로 띄우느라 수십 초가 든다. '오늘 적기'에 들어올 때 미리 깨워 둔다.
 // 실패해도 조용히 넘어간다 — 예열은 있으면 좋은 것이지 없으면 안 되는 것이 아니다.
 export async function warmGemini() {

@@ -1,12 +1,11 @@
 {
-  "name": "danji-on",
+  "name": "buildingdaily",
   "version": "1.0.0",
   "private": true,
-  "description": "단지ON - 아파트 관리 앱 (Firebase Hosting 정적 사이트)",
+  "description": "건물데일리 — 집합건물·중소형 빌딩 관리소장 업무 웹앱",
   "scripts": {
     "lint": "eslint \"public/js/**/*.js\"",
-    "lint:fix": "eslint \"public/js/**/*.js\" --fix",
-    "generate:plan": "node scripts/generate-business-plan.js"
+    "lint:fix": "eslint \"public/js/**/*.js\" --fix"
   },
   "dependencies": {
     "firebase-admin": "^13.8.0"

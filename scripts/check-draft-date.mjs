@@ -1,9 +1,9 @@
 // toDraft 의 날짜 판정 회귀 검사 — 2026-09-10 실사용 신고("10일부로"가 7월 10일이 됨)
 // 실행: node scripts/check-draft-date.mjs
 //
-// ★사본을 두지 않는다. today.js 원문에서 toDraft 를 그대로 잘라 돌린다 —
+// 사본을 두지 않는다. today.js 원문에서 toDraft 를 그대로 잘라 돌린다 —
 //   베껴 두면 저쪽을 고쳤을 때 이쪽이 낡은 채로 초록불을 켠다(운영 가이드 §8-4).
-// ★머테이션도 같이 잰다. 가드를 옛 규칙으로 되돌렸을 때 이 검사가 실제로 빨개지는지
+// 머테이션도 같이 잰다. 가드를 옛 규칙으로 되돌렸을 때 이 검사가 실제로 빨개지는지
 //   확인하지 않으면, 통과가 '막고 있다'는 뜻인지 '아무것도 안 재고 있다'는 뜻인지 모른다.
 import assert from 'node:assert';
 import { readTodaySrc } from './lib/today-src.mjs';
@@ -63,7 +63,7 @@ assert.equal(
     '②-1 0 붙은 "09월" 표기를 놓쳤다');
 
 // 모델이 "어제" 를 dateOffset 대신 dateISO 로 주는 꼴 — 사흘 이내라 그대로 받는다.
-// ★이걸 같이 막으면 가드가 멀쩡한 어제 기록을 오늘로 끌어와 조용히 하루를 틀리게 만든다.
+// 이걸 같이 막으면 가드가 멀쩡한 어제 기록을 오늘로 끌어와 조용히 하루를 틀리게 만든다.
 assert.equal(
     dateOf({ summary: 'x', dateISO: '2026-09-09', dateOffset: 0 }, '어제 순찰 돌았어'), '2026-09-09',
     '③ 사흘 이내 절대날짜까지 거부했다 — 어제 기록이 오늘로 밀린다');
@@ -88,7 +88,7 @@ for (const off of [0, -1]) {
 // 맨 끝에 써도 같다 — 소장은 앞에도 뒤에도 쓴다(2026-09-10 신고).
 assert.equal(dateOf({ summary: 'x', dateOffset: 0 }, '순찰 돌고 형광등 갈았음 다 어제 일임'), '2026-09-09', '⑧ 끝에 쓴 날짜를 못 봤다');
 assert.equal(dateOf({ summary: 'x', dateOffset: 0 }, '그저께 배수로 청소'), '2026-09-08', '⑨ 그저께를 못 봤다');
-// ★섞인 입력에는 비켜선다. 여기서 못 박으면 '오늘' 건까지 어제로 끌고 간다.
+// 섞인 입력에는 비켜선다. 여기서 못 박으면 '오늘' 건까지 어제로 끌고 간다.
 assert.equal(dateOf({ summary: 'x', dateOffset: 0 }, '어제 순찰했고 오늘 형광등 갈았음'), TODAY, '⑩ 날짜가 섞였는데 한쪽으로 못 박았다');
 assert.equal(dateOf({ summary: 'x', dateOffset: 0 }, '어제랑 그저께 이틀치 정리함'), TODAY, '⑪ 상대 날짜가 둘인데 한쪽으로 못 박았다');
 // 월을 밝힌 날짜가 있으면 항목별 판단이 맞다 — 못 박지 않는다.
@@ -96,7 +96,7 @@ assert.equal(dateOf({ summary: 'x', dateISO: '2026-07-10', dateOffset: 0 }, '어
 
 // ── 2026-12-02 · QA 501호: 원문이 밝힌 날짜('11/27'·'4일 전'·'지난주 목요일') ───────────
 // 기준 = 12월 1일(화). 모델이 날짜를 맞게 줘도(iso) 비워도(null) 원문대로 가야 한다.
-// ★반대 방향도 같이 잰다 — 12-01 배포는 '2.2kW'를 2월 2일로, 둘째 줄 '28일'을 27일로 묶었다.
+// 반대 방향도 같이 잰다 — 12-01 배포는 '2.2kW'를 2월 2일로, 둘째 줄 '28일'을 27일로 묶었다.
 const Q = '2026-12-01';
 const qOf = runner(sliceToDraft(src), Q);
 const QA = [
@@ -127,7 +127,7 @@ const QA = [
 for (const [raw, iso, off, want] of QA) {
     assert.equal(qOf({ summary: 'x', dateISO: iso, dateOffset: off }, raw), want, `QA "${raw}" (모델 ${iso}/${off})`);
 }
-// 'D일에 …했어' — 지난 일은 그 날짜다(대표 12-02). 효력일('부로'·'까지')·예정은 안 읽는다.
+// 'D일에 …했어' — 지난 일은 그 날짜다. 효력일('부로'·'까지')·예정은 안 읽는다.
 const D15 = runner(sliceToDraft(src), '2026-12-15'), D01 = qOf, D0909 = runner(sliceToDraft(src), '2026-09-09');
 const DAYS = [
     [D15, '10일에 옥상 배수구 청소했어', null, '2026-12-10'],

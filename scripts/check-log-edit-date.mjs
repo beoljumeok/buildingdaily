@@ -10,7 +10,7 @@
 //   ② worklog.js saveWorkLog   : 편집 대상의 date 가 폼 날짜와 다르면 신규 저장으로 강등
 //   ③ worklog.js syncRecordsAfterEdit : 로드 날짜와 폼 날짜가 다르면 records 동기화 건너뜀
 //
-// ★함수를 베끼지 않는다. 원문에서 잘라 스텁 위에서 돌린다 — 베끼면 사본이 낡아
+// 함수를 베끼지 않는다. 원문에서 잘라 스텁 위에서 돌린다 — 베끼면 사본이 낡아
 //   '검사만 통과'가 된다(운영 가이드 §8-4).
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ const RECORDS = read('public/js/api/records.js');
 const cut = (src, sig) => {
     const i = src.indexOf(sig);
     assert.ok(i >= 0, `못 찾음: ${sig} — 검사가 낡았다`);
-    const m = /\r?\n\}/.exec(src.slice(i));            // ★CRLF (§9)
+    const m = /\r?\n\}/.exec(src.slice(i));            // CRLF (§9)
     assert.ok(m, `끝을 못 찾음: ${sig}`);
     return src.slice(i, i + m.index + m[0].length);
 };
@@ -34,7 +34,7 @@ const A = 'doc-8월26일', B = 'doc-8월27일';
 const A_LINES = ['시설물 점검 결과 이상 없음', '건물 보험 갱신 견적 비교',
     '자전거 보관대 가격 알아봄', '3층 세무사무소 입주 완료',
     '자동문 업체 모레 방문한다고 연락옴', '종이컵, 건전지 구입'];
-// ★8/26 과 8/27 에 **같은 문장**을 하나 둔다 — 잘못된 날짜로 닫는 사고가 여기서만 드러난다
+// 8/26 과 8/27 에 **같은 문장**을 하나 둔다 — 잘못된 날짜로 닫는 사고가 여기서만 드러난다
 let store, writes, softDeletes, alerts, DELAY, upload;
 const reset = () => {
     store = {
@@ -121,8 +121,8 @@ const check = (cond, msg) => { console.log(`  ${cond ? 'OK  ' : 'FAIL'} ${msg}`)
     reset(); DELAY = 50;
     await openDay('2026-08-26');
     assert.strictEqual(state.editingLogId, A, '준비 실패: 8/26 문서를 안 잡았다');
-    const pending = setRecordDate('2026-08-27');   // ★checkExistingLog 를 await 하지 않는다(원본 그대로)
-    // ★①을 **직접** 잰다. 아래 결과만 보면 ②가 대신 막아 줘서 ①을 지워도 초록이 된다.
+    const pending = setRecordDate('2026-08-27');   // checkExistingLog 를 await 하지 않는다(원본 그대로)
+    // ①을 **직접** 잰다. 아래 결과만 보면 ②가 대신 막아 줘서 ①을 지워도 초록이 된다.
     const clearedAtOnce = state.editingLogId === null;
     document.getElementById('logContent').value = '전기 정기점검 층별 확인 시 업체 동행';
     await saveWorkLog();

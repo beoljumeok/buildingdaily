@@ -1,6 +1,6 @@
 // 화면이 잠겨도 빠져나올 수 있는지 — 실행: node scripts/check-stuck-overlay.mjs  (로컬 서버 5599 필요)
 //
-// 미팅 시연 중 앱이 뻑났다. 원인 후보 1위는 showLoading 을 켠 뒤 응답이 안 오는 것이다.
+// 시연 중 앱이 멈췄다. 원인 후보 1위는 showLoading 을 켠 뒤 응답이 안 오는 것이다.
 // 여기서는 '응답이 영영 안 오는' 상황을 실제로 만들어 놓고, 사용자가 화면으로
 // 돌아올 수 있는지를 본다. 코드를 읽는 검사가 아니라 실제로 멎게 해 보는 검사다.
 import { chromium } from 'playwright-core';
@@ -66,7 +66,7 @@ await page.waitForTimeout(STUCK_MS + 800);
 ok(!(await overlayShown()), '정상 종료 뒤에는 오버레이가 다시 안 뜬다');
 ok(!(await escapeShown()), '정상 종료 뒤에는 탈출구가 늦게라도 안 뜬다(타이머 해제됨)');
 
-// ── ⑧ 미팅장 재현 — Firebase 백엔드가 안 닿는 네트워크에서 부팅 ─────
+// ── ⑧ 시연 장소 재현 — Firebase 백엔드가 안 닿는 네트워크에서 부팅 ─────
 // 낯선 회의실 와이파이에서 노트북을 여는 상황. 앱 JS 는 받아지는데
 // 인증·DB 호출만 멎는다. 이때 화면이 영영 '불러오는 중...'에 멈춰 있으면 진 것이다.
 console.log('\n  ── 미팅장 재현(Firebase 백엔드 차단) ──');

@@ -7,10 +7,10 @@
 //   대신 물어 ①②③④⑥ 이 전부 OK 인데 ⑤만 빨간불이었다.
 //   무결성 검사가 양치기 소년이 되는 것이 데이터가 깨지는 것 다음으로 나쁘다.
 //
-// ★판정 함수를 **원문에서 잘라** 돌린다. 베끼면 사본이 낡아 '검사만 통과'가 된다(§8-4).
+// 판정 함수를 **원문에서 잘라** 돌린다. 베끼면 사본이 낡아 '검사만 통과'가 된다(§8-4).
 //   같은 이유로 norm 도 원문에서 가져온다 — 정규화가 어긋나면 판정도 어긋난다.
 //
-// ★옛 규칙(liveHas)을 나란히 돌려 **대조**한다. 새 규칙만 초록인 것으로는
+// 옛 규칙(liveHas)을 나란히 돌려 **대조**한다. 새 규칙만 초록인 것으로는
 //   "고쳐서 초록"인지 "원래 초록"인지 알 수 없다.
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert';
@@ -24,14 +24,14 @@ assert.ok(normLine, 'norm 을 못 찾았다 — 검사가 낡았다');
 
 const i = src.search(/^function goneStillLive\(/m);
 assert.ok(i >= 0, '★goneStillLive 를 못 찾았다 — ⑤ 가 전역 조회로 되돌아갔을 수 있다');
-const end = /\r?\n\}/.exec(src.slice(i));                 // ★CRLF (§9)
+const end = /\r?\n\}/.exec(src.slice(i));                 // CRLF (§9)
 assert.ok(end, 'goneStillLive 의 끝을 못 찾았다');
 const fnBlock = src.slice(i, i + end.index + end[0].length);
 
 const goneStillLive = new Function(`${normLine}\n${fnBlock}\nreturn goneStillLive;`)();
 
 // 옛 규칙 — 이 검사가 무엇을 고쳤는지 대조용으로만 둔다. 되살리지 말 것.
-//   ★norm 은 여기서도 원문 것을 쓴다. 손으로 trim 을 흉내내면 대조가 옛 규칙이 아니게 되고,
+//   norm 은 여기서도 원문 것을 쓴다. 손으로 trim 을 흉내내면 대조가 옛 규칙이 아니게 되고,
 //     실제로 그렇게 써서 ⑧ 이 거짓으로 어긋났다(글머리 '- ' 를 옛 규칙은 벗겼다).
 const oldLiveHas = new Function(`${normLine}
 return (date, text, live) => live.some((r) => r.date === date && norm(r.text) === norm(text));`)();
@@ -53,7 +53,7 @@ const CASES = [
         target: 'workLogs/docA', date: '2026-08-27', text: T,
         units: [u('workLogs/docB#0', '2026-08-27', T), u('workLogs/docA#0', '2026-08-26', T)],
         live: [r('2026-08-27', T), r('2026-08-26', T, 'workLogs/docA#0')],
-        want: false, oldWant: true,          // ★옛 규칙은 여기서 오탐했다
+        want: false, oldWant: true,          // 옛 규칙은 여기서 오탐했다
     },
     {
         name: '② 같은 문서 안 진짜 누락 (legacyRef 있음)',
@@ -79,7 +79,7 @@ const CASES = [
         target: 'workLogs/D', date: '2026-09-01', text: 'A',
         units: [u('workLogs/E#0', '2026-09-01', 'A')],
         live: [r('2026-09-01', 'A')],                          // E 것만 살아 있다
-        want: false, oldWant: true,          // ★옛 규칙은 여기서도 오탐했다
+        want: false, oldWant: true,          // 옛 규칙은 여기서도 오탐했다
     },
     {
         name: '⑥ 한 문서 안에 같은 줄이 둘, 하나만 지움 — ⓐ 가 오탐하면 안 된다',
@@ -122,12 +122,12 @@ function main() {
         }
     }
 
-    // ★대조가 0이면 이 검사는 아무것도 증명하지 못한다 — 고치기 전에도 초록이었다는 뜻이다.
+    // 대조가 0이면 이 검사는 아무것도 증명하지 못한다 — 고치기 전에도 초록이었다는 뜻이다.
     assert.ok(contrast > 0, '★옛 규칙과 결과가 한 군데도 안 갈린다 — 이 검사는 무의미하다');
 
     console.log(`\n  ${CASES.length}건 중 어긋남 ${bad} · 옛 규칙과 갈린 자리 ${contrast}`);
     if (bad) console.log('\n  ✗ ⑤ 의 문서 스코핑이 깨졌다');
     else console.log('\n  ✓ ⑤ 는 대상 문서를 스코핑한다 — 다른 문서의 기록을 증거로 집지 않는다');
-    process.exitCode = bad ? 1 : 0;         // ★process.exit() 금지 (§8-4)
+    process.exitCode = bad ? 1 : 0;         // process.exit() 금지 (§8-4)
 }
 main();

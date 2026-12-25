@@ -14,9 +14,9 @@ import { loadTodayApp, loadInspection } from './lib/today-app.mjs';
 import { readTodaySrc } from './lib/today-src.mjs';
 
 // 제공자 전환 — 같은 프롬프트·같은 케이스·같은 판정으로 모델만 갈아끼운다.
-//   PROVIDER=claude 를 주면 Anthropic 으로 간다. 이사 비용을 숫자로 재기 위한 것이다
-//   (2026-08-26: "제미나이 구독 끊을 건데 클로드로 옮기면 안 되나?").
-//   ★케이스를 별도 파일로 복사하지 않는다 — 사본은 조용히 어긋난다. 여기 한 곳만 분기.
+//   PROVIDER=claude 를 주면 Anthropic 으로 간다. 두 제공자를 같은 조건으로 견주기 위한 것이다
+//   (2026-08-26).
+//   케이스를 별도 파일로 복사하지 않는다 — 사본은 조용히 어긋난다. 여기 한 곳만 분기.
 const PROVIDER = (process.env.PROVIDER || 'gemini').toLowerCase();
 const isClaude = PROVIDER === 'claude';
 
@@ -30,7 +30,7 @@ if (!key) {
     process.exit(1);
 }
 // 값싼 추출용 등급끼리 견준다 — gemini-3.1-flash-lite 의 대응이 haiku 다.
-// ★모델 ID 에 날짜 접미사를 붙이지 말 것 — 위 문자열이 그대로 완전한 ID 다.
+// 모델 ID 에 날짜 접미사를 붙이지 말 것 — 위 문자열이 그대로 완전한 ID 다.
 //   'claude-haiku-4-5-20251001' 처럼 날짜를 붙이는 건 옛 관습이고 지금은 틀린 값이다.
 // 추출은 값싼 등급끼리 견줘야 의미가 있다(gemini-3.1-flash-lite 와 같은 자리).
 // 문체 작업(공문 다듬기)을 견주려면 CLAUDE_MODEL=claude-sonnet-5 로 덮어쓸 것.
@@ -47,7 +47,7 @@ const src = readTodaySrc();
 const m = src.match(/const prompt = `([\s\S]*?)`;\r?\n/);
 if (!m) { console.error('today.js에서 프롬프트 블록을 못 찾음 — 코드 구조가 바뀌었는지 확인'); process.exit(1); }
 const TEMPLATE = m[1];
-// ★${today} 도 today.js 와 같은 자로 채운다 (2026-09-10). 안 채우면 모델에게
+// ${today} 도 today.js 와 같은 자로 채운다 (2026-09-10). 안 채우면 모델에게
 //   리터럴 "${today}" 가 가고, 실제 프로덕션이 보내는 것과 다른 프롬프트를 재게 된다.
 const _t = new Date();
 const _iso = `${_t.getFullYear()}-${String(_t.getMonth() + 1).padStart(2, '0')}-${String(_t.getDate()).padStart(2, '0')}`;

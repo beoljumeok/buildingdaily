@@ -14,7 +14,7 @@ eq(ymd('2026123'), '', '자릿수 부족');
 eq(ymd(null), '', 'null');
 eq(ymd(20270215), '2027-02-15', '숫자로 와도 변환(공단 JSON 실제 모양)');
 
-// ★실제 응답 그대로(2026-11-10 getInspctExpV1 실호출, 한빛프라자) — 가짜를 문자열로만 만들면
+// 실제 응답 그대로(2026-11-10 getInspctExpV1 실호출) — 가짜를 문자열로만 만들면
 //   숫자 날짜에서 죽는 결함을 영영 못 잡는다(운영 가이드 §8-4). 운영에서 500 이 난 뒤에야 알았다.
 const real = readEnvelope({ response: { header: { resultCode: '00' }, body: { items: { item: [
   { address: '서울특별시 중구 세종대로 110 (예시동)', applcEnDt: 20270215, buldNm: '한빛프라자',
@@ -23,7 +23,7 @@ const real = readEnvelope({ response: { header: { resultCode: '00' }, body: { it
 eq(pickExpiry(real.items).date, '2027-02-15', '실제 응답(숫자 날짜) → 만료일');
 eq(pickExpiry(real.items).vendor, '(주)한울기전', '실제 응답 → 유지관리업체');
 
-// ★핵심: 429·키오류가 정상 JSON으로 온다. 이걸 "데이터 없음"으로 읽으면 조용히 유실된다.
+// 핵심: 429·키오류가 정상 JSON으로 온다. 이걸 "데이터 없음"으로 읽으면 조용히 유실된다.
 const limit = { OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg: 'LIMITED_NUMBER_OF_SERVICE_REQUESTS_PER_SECOND_EXCEEDS_ERROR' } } };
 eq(readEnvelope(limit).retry !== undefined, true, '초당제한은 재시도 대상');
 eq(readEnvelope(limit).items, undefined, '에러 봉투를 빈 items로 읽으면 안 됨');
@@ -49,7 +49,7 @@ eq(shouldWrite(null, '2027-01-15'), true, '신규는 씀');
 eq(shouldWrite({ date: '2027-01-15', completed: true }, '2027-01-15'), false, '날짜 같으면 완료 상태 보존');
 eq(shouldWrite({ date: '2026-01-15', completed: true }, '2027-01-15'), true, '검사 후 새 주기면 다시 챙김');
 
-// ★키 이중 인코딩 — 운영 DATA_GO_KEY 는 인코딩 키(% 포함)다. 어느 형태로 넣어도 serviceKey 는 '한 번 인코딩' 값이어야 한다.
+// 키 이중 인코딩 — 운영 DATA_GO_KEY 는 인코딩 키(% 포함)다. 어느 형태로 넣어도 serviceKey 는 '한 번 인코딩' 값이어야 한다.
 //   어기면 %2F → %252F 가 되어 공단이 SERVICE_KEY_IS_NOT_REGISTERED_ERROR 를 준다(2026-11-09 실측).
 const DEC = 'Ab+Cd/Ef==', ENC = 'Ab%2BCd%2FEf%3D%3D';
 const want = `https://apis.data.go.kr/B553664/ElevatorInspctExpService/getInspctExpV1?serviceKey=${ENC}&_type=json&pageNo=1&numOfRows=10&elevator_no=9000001`;

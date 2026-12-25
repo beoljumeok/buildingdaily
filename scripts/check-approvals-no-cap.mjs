@@ -3,7 +3,7 @@
 //   .where 로 거른 조회(그날 민원 중복 확인 등)는 결과가 이미 좁혀져 있어 대상이 아니다.
 // 실행: node scripts/check-approvals-no-cap.mjs
 //
-// ★가짜 Firestore(lib/fake-app.mjs)는 limit 을 무시한다. 그 위에서 화면을 돌리면 상한이 있어도 초록이다
+// 가짜 Firestore(lib/fake-app.mjs)는 limit 을 무시한다. 그 위에서 화면을 돌리면 상한이 있어도 초록이다
 //   (운영 가이드 §8-4 '가짜는 결함을 거르는 조건까지 흉내 내야 한다'). 그래서 원인 자체 — 조회 사슬의 limit —
 //   을 잰다. 파일 전체가 아니라 aptCol('…') 에서 .get()/.onSnapshot( 까지의 **그 사슬 안만** 본다(§8-12).
 import assert from 'node:assert';

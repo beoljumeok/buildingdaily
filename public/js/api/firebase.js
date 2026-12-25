@@ -4,13 +4,13 @@
 firebase.initializeApp(CONFIG.firebase);
 
 export const db = firebase.firestore();
-// ★전송 방식을 롱폴링으로 고정한다 (2026-09-09 실측).
+// 전송 방식을 롱폴링으로 고정한다 (2026-09-09 실측).
 //   기본 WebChannel 은 첫 스냅샷이 간헐적으로 10~80초 늦었다 — 46회차 중 22회(48%)만 배달됐고,
 //   느린 회선에서 빈도가 크게 올랐다. 강제 롱폴링은 44회차 전부(100%) 배달, 404·재연결 0건.
 //   정상 회차 손해는 구독→첫 +0.08초 · 화면 표시 +0.13초로 작고, idle 5분 유지 비용은 사실상 같다.
-//   ★`experimentalAutoDetectLongPolling` 을 켜는 건 의미 없다 — SDK 10.8.1 에서 이미 기본 true 다.
+//   `experimentalAutoDetectLongPolling` 을 켜는 건 의미 없다 — SDK 10.8.1 에서 이미 기본 true 다.
 //     실제 대조군은 이 플래그뿐이었다(실측으로 확인).
-//   ★settings() 는 첫 작업 전에 불러야 한다. 이 줄을 db 생성보다 뒤로 미루지 말 것.
+//   settings() 는 첫 작업 전에 불러야 한다. 이 줄을 db 생성보다 뒤로 미루지 말 것.
 //   되돌리기: 이 한 줄을 지우면 예전 동작으로 돌아간다. 검사: node scripts/check-longpolling.mjs
 db.settings({ experimentalForceLongPolling: true });
 export const auth = firebase.auth();

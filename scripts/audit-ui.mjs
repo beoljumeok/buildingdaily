@@ -21,7 +21,7 @@ const ROOT = new URL('..', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
 
 // 눌러도 되는 것만 누른다 — 저장·삭제·전송·로그아웃은 부작용이 있어 제외한다.
-// ★'화면을 떠나는' 액션도 제외한다 — 누른 뒤 재면 이미 숨은 탭을 재게 된다(첫 실행에서 실제로 났다).
+// '화면을 떠나는' 액션도 제외한다 — 누른 뒤 재면 이미 숨은 탭을 재게 된다(첫 실행에서 실제로 났다).
 const UNSAFE = /save|submit|delete|remove|logout|reset|clear|print|download|send|resolve|complete|reopen|approv|switchSavedKind|toggleComplaintStatus|purge|issue|assign|provision|openRepeatTimeline|viewLogInMoa|searchTimeline|openHqSite|viewApproval|editLogFromList|editComplaint|editMaint|editSafety/i;
 
 const TABS = ['tabToday', 'tab2', 'tab3', 'tabMaint', 'tabSafety', 'tab1',
@@ -48,7 +48,7 @@ page.on('pageerror', (e) => out.오류.push(`[예외] ${String(e).slice(0, 160)}
 // ── ⑥-1 초기 로드 ────────────────────────────────────────────────────
 let t = Date.now();
 await page.goto(URL_BASE, { waitUntil: 'networkidle' });
-// ★main.js 가 안 끝난 채 bootApp 을 태우면 처리기가 안 걸려 '칸 채우기'가 화면을 안 바꾼다 — 그러면
+// main.js 가 안 끝난 채 bootApp 을 태우면 처리기가 안 걸려 '칸 채우기'가 화면을 안 바꾼다 — 그러면
 //   같은 코드에서 결과가 갈린다(11-02: 업무 기록 넘침 30/0). 10초 안에 안 오면 다시 연다(최대 3번).
 for (let n = 1; !(await mainJsReady(page)); n++) {
     if (n >= 3) { await browser.close(); throw new Error('main.js 가 3번 다 끝나지 않았다'); }
@@ -92,7 +92,7 @@ for (const id of TABS) {
     await goTab(id);
     out.시간[`탭 전환 · ${name}`] = Date.now() - t0;
     await domQuiet(page);
-    // ★채우기 전에도 잰다 — 칸 채우기는 날짜칸을 2026-08-22 로 옮겨 그날 데이터를 비운다.
+    // 채우기 전에도 잰다 — 칸 채우기는 날짜칸을 2026-08-22 로 옮겨 그날 데이터를 비운다.
     //   채운 뒤만 재면 '오늘 데이터로 열린 화면'의 넘침을 못 본다(업무 기록 민원 카드, 11-02).
     const overBefore = await page.evaluate(() => {
         const m = document.querySelector('.main-content'); return m.scrollWidth - m.clientWidth; });

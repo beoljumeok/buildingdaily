@@ -36,7 +36,7 @@ try {
             viewport: { width: innerWidth, height: innerHeight },
         };
     });
-    // ★입력칸에 전역 `transition: all 0.2s` 가 걸려 있어 높이가 0.2초 동안 움직인다 — 그 사이에 재면 중간값을 읽는다
+    // 입력칸에 전역 `transition: all 0.2s` 가 걸려 있어 높이가 0.2초 동안 움직인다 — 그 사이에 재면 중간값을 읽는다
     //   (2026-10-08: 같은 코드가 재는 순간에 따라 201px/266px 로 갈려 통과·실패가 갈렸다). 높이가 멎을 때까지 기다린 뒤 잰다.
     const settle = () => page.waitForFunction(() => new Promise((r) => { const t = document.getElementById("todayInput"); const h = t.getBoundingClientRect().height; setTimeout(() => r(t.getBoundingClientRect().height === h), 80); }), null, { timeout: 3000 });
     const checkBounds = (r, label) => {

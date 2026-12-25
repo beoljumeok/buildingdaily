@@ -2,9 +2,9 @@
 // 공문 본문 블록 — 표·사진·글을 '본문 안'에 둔다 (2026-10-09)
 //   저장: rawData.docBodyBlocks = [{type:'text',text} | {type:'table',rows,merges,fmt} | {type:'image',src,caption,size}]
 //     표: rows = 칸 글자(직사각형) · merges = [[행,열,행수,열수]] 합친 칸 · fmt = {'행-열': {a:'center'|'right'|'left', b:true}}
-//   ★본문 사진은 docPhotos(첨부)에 넣지 않는다 — 넣으면 본사 화면 '첨부 N건'에 이중 집계되고
+//   본문 사진은 docPhotos(첨부)에 넣지 않는다 — 넣으면 본사 화면 '첨부 N건'에 이중 집계되고
 //     기안용지 하단 붙임 사진에도 한 번 더 찍힌다.
-//   ★미리보기·결재함·인쇄 HTML 은 sanitizeStoredHtml 이 이미 허용하는 DIV·IMG·TABLE(+rowspan·colspan)만으로 그린다.
+//   미리보기·결재함·인쇄 HTML 은 sanitizeStoredHtml 이 이미 허용하는 DIV·IMG·TABLE(+rowspan·colspan)만으로 그린다.
 //     printApproval 은 앱 CSS 없이 새 창에 innerHTML 만 옮기므로 스타일은 전부 인라인이다.
 //   표 편집은 한글처럼 — 칸에 바로 적고, 끌어서 여러 칸을 골라 합치기·나누기·정렬한다.
 // ============================================
@@ -19,7 +19,7 @@ const RAW_COLS = 256;
 const MIN_W = 2;   // 열 하나의 최소 폭(표 폭 대비 %)
 const TOO_BIG = `표는 ${LIMIT_ROWS}행·${LIMIT_COLS}열까지 넣을 수 있습니다. 범위를 나눠 복사하거나 원본 파일을 첨부해 주세요.`;
 const SIZES = { small: ['작게', 50], medium: ['보통', 75], large: ['본문 폭', 100] };   // 저장값(size) — 옛 블록을 읽을 때만 쓴다
-// 사진 배치(11-05 사용자 "한 장이든 두 장이든 네 장이든 유도리 있게") — '한 줄에 1장(large) / 2장(small)' + 크기 막대(pct).
+// 사진 배치 — '한 줄에 1장(large) / 2장(small)' + 크기 막대(pct).
 //   크기는 폭과 높이 상한을 같이 줄여 세로·가로 사진이 같은 비율로 작아진다(예전엔 높이 상한이 늘 150mm 라 세로 사진은 '보통'과 '본문 폭'이 똑같았다).
 //   100% = 예전 그대로(1장: 본문 폭·150mm · 2장: 49%·110mm). pct 없는 옛 블록은 보통 75, 나머지 100.
 //   auto — 아직 손대지 않은 사진. 기안은 넣거나 뺄 때 이 사진들을 1쪽에 들어가게 맞춘다(docs.js fitDocPhotos)
@@ -29,13 +29,13 @@ const pctOf = b => pctOK(b.pct) ? Math.round(Number(b.pct)) : b.size === 'medium
 const r1 = v => Math.round(v * 10) / 10;
 const imgBox = b => b.size === 'small' ? { w: r1(49 * pctOf(b) / 100), h: r1(110 * pctOf(b) / 100) } : { w: pctOf(b), h: r1(1.5 * pctOf(b)) };   // 폭 % · 높이 상한 mm
 const LABEL = { text: '글', table: '표', image: '사진' };
-// ★정렬은 저장된 값(fmt.a)만 따른다. 예전엔 '숫자처럼 보이는 칸은 오른쪽'을 그릴 때마다 판단해서,
+// 정렬은 저장된 값(fmt.a)만 따른다. 예전엔 '숫자처럼 보이는 칸은 오른쪽'을 그릴 때마다 판단해서,
 //   글자를 고치거나 굵게만 해도 칸이 저절로 왼쪽↔오른쪽으로 튀었다(10-09). 숫자 판단은 글로 붙여넣을 때 한 번만 한다.
 const NUMERIC = /^[-+]?[\d,]+(\.\d+)?\s*(원|%)?$/;
 const key = (r, c) => r + '-' + c;
 // 편집기 — 기안(docBodyEditor)과 공고문(noticeBodyEditor, 10-10)이 같은 부품을 쓴다. 한 번에 한 화면만 보이므로
 //   '지금 만지는 편집기'(cur)를 이벤트가 난 자리로 정하고, 표 칸 고르기 상태는 편집기가 바뀌면 비운다.
-//   ★사진 폴더를 편집기마다 가른다 — uploadPhotosToStorage 는 '시각_순번'으로 이름을 지어 같은 폴더면 겹칠 수 있다.
+//   사진 폴더를 편집기마다 가른다 — uploadPhotosToStorage 는 '시각_순번'으로 이름을 지어 같은 폴더면 겹칠 수 있다.
 const EDITORS = {
     docBodyEditor: { key: 'docBodyBlocks', folder: 'approvals/docBody', input: 'docBodyImageInput' },
     noticeBodyEditor: { key: 'noticeBodyBlocks', folder: 'notices/body', input: 'noticeBodyImageInput' },
@@ -110,7 +110,7 @@ function cleanFmt(fmt, R, C) {
     return out;
 }
 // 열 폭(표 폭 대비 %) — 합이 100. 없거나 개수가 안 맞으면 고르게, 너무 좁은 열은 MIN_W 까지 넓힌다.
-//   ★폭을 저장하는 이유: 폭을 브라우저에 맡기면(table-layout:auto) 글자가 굵어지기만 해도 열 폭이 다시 계산돼
+//   폭을 저장하는 이유: 폭을 브라우저에 맡기면(table-layout:auto) 글자가 굵어지기만 해도 열 폭이 다시 계산돼
 //   표 전체가 출렁인다(10-09 실측 — 굵게 한 번에 [257,143,104,145] → [252,140,103,153]).
 export function cleanWidths(w, C) {
     const raw = Array.isArray(w) && w.length === C && w.every(x => Number.isFinite(x) && x > 0) ? w : Array(C).fill(1);
@@ -198,7 +198,7 @@ export async function saveDocumentBlocks(id = 'docBodyEditor') {
         if ((b.text || '').length > 20000 || (b.caption || '').length > 500) throw new Error('본문 글은 20,000자, 사진 설명은 500자까지 입력할 수 있습니다.');
     }
     const pending = [...new Set(list.filter(b => b.type === 'image' && b.src.startsWith('data:')).map(b => b.src))];
-    // ★폴더를 첨부(approvals/doc)와 가른다 — uploadPhotosToStorage 는 '시각_순번' 으로 이름을 지어 같은 폴더면 겹칠 수 있다.
+    // 폴더를 첨부(approvals/doc)와 가른다 — uploadPhotosToStorage 는 '시각_순번' 으로 이름을 지어 같은 폴더면 겹칠 수 있다.
     const urls = await uploadPhotosToStorage(pending, EDITORS[id].folder);
     const uploaded = new Map(pending.map((src, i) => [src, urls[i]]));
     if (pending.some(src => !uploaded.get(src))) throw new Error('본문 사진을 올리지 못했습니다. 다시 시도해 주세요.');
@@ -229,7 +229,7 @@ export function tableCells(t) {
 }
 const span = cell => html.raw(`${cell.rs > 1 ? `rowspan="${cell.rs}"` : ''} ${cell.cs > 1 ? `colspan="${cell.cs}"` : ''}`);
 
-// 기안용지·결재함·인쇄·본사 열람 공용(★편집 칸보다 먼저 둔다 — 검사의 XSS 머테이션이 첫 번째 칸 출력을 바꾼다)
+// 기안용지·결재함·인쇄·본사 열람 공용(편집 칸보다 먼저 둔다 — 검사의 XSS 머테이션이 첫 번째 칸 출력을 바꾼다)
 //   열 폭은 table-layout:fixed + 맨 위 '폭 줄'(높이 0, 테두리 없음)로 고정한다. <colgroup> 을 안 쓰는 이유:
 //   결재함은 저장된 HTML 을 sanitizeStoredHtml 로 거르는데 COL 은 허용 태그가 아니다(벗겨지면 폭이 사라진다).
 export function renderTableHtml(table) {
@@ -395,7 +395,7 @@ function selButton() {
     btn.style.left = table.offsetLeft + right - 8 + 'px';
     table.closest('.dbe-grid')?.appendChild(btn);
 }
-// ★preventScroll — 도구를 누르면 표를 다시 그리고 커서를 돌려놓는데, 그때 화면이 칸 쪽으로 튀면 '표 위치가 바뀐다'로 보인다.
+// preventScroll — 도구를 누르면 표를 다시 그리고 커서를 돌려놓는데, 그때 화면이 칸 쪽으로 튀면 '표 위치가 바뀐다'로 보인다.
 function caretTo(i, r, c) {
     const td = cellEl(i, r, c); if (!td) return;
     restoring = true; td.focus({ preventScroll: true }); restoring = false;
@@ -509,7 +509,7 @@ async function addImages(files) {
 }
 
 // 붙여넣기 판정 — 엑셀 표는 '표'로(고칠 수 있고 인쇄가 선명하다). 그림만 있으면 사진, 글만 있으면 글.
-//   ★엑셀 일반 복사는 그림(PNG)도 같이 주므로 표를 먼저 본다. 그림으로 넣고 싶으면 '사진 파일'.
+//   엑셀 일반 복사는 그림(PNG)도 같이 주므로 표를 먼저 본다. 그림으로 넣고 싶으면 '사진 파일'.
 export async function addFromClipboard({ files, html: raw, text }) {
     if (blocks().length >= LIMIT_BLOCKS) throw new Error('본문 블록은 30개까지 넣을 수 있습니다.');
     const table = tableFromHtml(raw);

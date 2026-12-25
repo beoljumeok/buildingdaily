@@ -32,7 +32,7 @@ async function aiRefineDoc(targetId) {
 원본 내용:
 ${original}`;
 
-        // ★2026-08-26 quality:'high'(gemini-3.5-flash) 를 뗐다. 실측(scripts/compare-ai-quality.mjs,
+        // 2026-08-26 quality:'high'(gemini-3.5-flash) 를 뗐다. 실측(scripts/compare-ai-quality.mjs,
         //   12케이스×3회)에서 상위 모델이 더 나은 게 '형식' 하나뿐이었다:
         //     형식 34/34 vs 33/36  ·  사실오류 4건 vs 2건  ·  중앙 11.4초 vs 1.2초
         //   게다가 상위 모델은 같은 날 503("high demand")을 세 번 냈다. 시연 중 멎는 위험이 실재한다.

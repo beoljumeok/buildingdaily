@@ -15,7 +15,7 @@
 //   M 업무지시 마무리(11-18): 기한 지난 지시 '기한 지남'(화면 계산) · 본사 확인 뒤 현장 상세 '본사 확인'
 //   N 완료 시 제출(12-03): 내 일지 줄을 체크해 회신 → 서버가 줄 글자·사진 수를 문서에서 읽어 저장
 //   L 회사 기준: 공지 30건 뒤여도 오늘·공지 목록에서 열기 · 받은 최근 판 하나 · 질문과 읽음 유지
-// ★날짜는 실행일 기준 상대값(정오 고정 · §8-11). 표시 데이터는 전부 예시 — 실사용 현장 내용 없음.
+// 날짜는 실행일 기준 상대값(정오 고정 · §8-11). 표시 데이터는 전부 예시 — 실사용 현장 내용 없음.
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
@@ -128,7 +128,7 @@ async function hqHandler(route) {
 }
 
 async function openApp(browser, { width = 1440, height = 1000, apartment = {} } = {}) {
-    // ★서비스워커를 막는다 — sw.js 가 가로챈 요청은 page.route 에 안 잡혀 가짜 Storage 사진이 실제 네트워크로 나간다
+    // 서비스워커를 막는다 — sw.js 가 가로챈 요청은 page.route 에 안 잡혀 가짜 Storage 사진이 실제 네트워크로 나간다
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: 'ko-KR', timezoneId: 'Asia/Seoul', serviceWorkers: 'block' });
     const page = await context.newPage();
     page.on('pageerror', e => errors.push(`[${width}] ${e.message}`));
@@ -210,7 +210,7 @@ async function main() {
             assert.equal(t.rows.length, 8); assert.equal(t.rows[0].length, 8); assert.equal(t.merges.length, 10);
             assert.equal(t.rows[0][2], '결\n\n재'); assert.equal(t.rows[5][0], '참     조'); assert.equal(t.fmt['0-0']?.a, 'center');
         });
-        // 10-09 사용자 지적: '굵게'를 누르면 정렬·표 위치가 마음대로 바뀐다 — 열 폭을 브라우저에 맡겨(table-layout:auto) 굵은 글자만큼 열이 다시 계산됐다
+        // '굵게'를 누르면 정렬·표 위치가 마음대로 바뀐다 — 열 폭을 브라우저에 맡겨(table-layout:auto) 굵은 글자만큼 열이 다시 계산됐다
         await check('B 굵게를 눌러도 칸 위치·폭·화면 스크롤이 그대로(열 폭 고정)', async () => {
             const measure = () => page.evaluate(() => ({ cells: [...document.querySelectorAll('#docBodyEditor td[data-i="0"]')].map(td => { const r = td.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; }), scroll: document.querySelector('.main-content').scrollTop }));
             // 재현됐던 표(엑셀 4열 · 글자가 칸을 채운다)로 잰다 — 넓은 칸에 짧은 글자만 있으면 고정을 빼도 안 흔들려 검사가 헛돈다(머테이션으로 확인)
@@ -224,7 +224,7 @@ async function main() {
             assert.ok((await blocksNow())[0].fmt['2-1']?.b, '굵게가 안 걸렸다');
             assert.deepEqual(await measure(), before);
         });
-        // 10-10 사용자 지적: 줄을 고르고 오른쪽 위 '삭제'를 '고른 줄 삭제'로 알고 누르면 표가 통째로 사라졌다
+        // 줄을 고르고 오른쪽 위 '삭제'를 '고른 줄 삭제'로 알고 누르면 표가 통째로 사라졌다
         await check('B 표 삭제는 이름이 「표 삭제」 · 누르면 한 번 묻고 「행 삭제」를 알려 준다 · 취소하면 그대로', async () => {
             assert.equal((await page.textContent('#docBodyEditor button[data-op="remove"][data-i="0"]')).trim(), '표 삭제');
             await page.click('#docBodyEditor button[data-op="remove"][data-i="0"]');
@@ -235,7 +235,7 @@ async function main() {
             await page.click('#docBodyEditor button[data-op="remove"][data-i="0"]'); await page.click('#modalConfirm');
             assert.equal((await blocksNow()).length, 0);
         });
-        // 10-10 사용자 요청: 줄을 고르면 그 줄 바로 옆에 삭제 단추 — 고르고 → 바로 옆을 누르는 손버릇
+        // 줄을 고르면 그 줄 바로 옆에 삭제 단추 — 고르고 → 바로 옆을 누르는 손버릇
         await check('B 고른 줄·열 바로 옆 삭제 단추 — 「이 줄 삭제」는 그 줄만 · 열이면 「이 열 삭제」 · 한 칸이면 안 뜸', async () => {
             await page.click('#docBodyDrop button[data-op="table"]');
             await page.locator(cell(0, 0)).scrollIntoViewIfNeeded();
@@ -320,7 +320,7 @@ async function main() {
             const types = (await blocksNow()).map(b => b.type + ':' + (b.size || ''));
             assert.deepEqual(types, ['text:', 'table:', 'image:small']);
         });
-        // 10-09 사용자 지시: 표·사진은 무조건 기안 내용 아래 — '- 아 래 -' 항목 다음에 들어간다(예전엔 그 앞이었다)
+        // 표·사진은 무조건 기안 내용 아래 — '- 아 래 -' 항목 다음에 들어간다(예전엔 그 앞이었다)
         await check('B 오른쪽 미리보기 — 표(합친 칸 포함)·사진·설명이 \'아래\' 항목 다음에 바로 반영', async () => {
             await page.waitForTimeout(900);
             const info = await page.evaluate(() => { const a = document.getElementById('docPreviewArea'), h = a.innerHTML;
@@ -587,7 +587,7 @@ async function main() {
             // 기준은 읽고 묻는 자리 — 처리 상태·회신 상태·기록 연결·증빙 첨부 없이 질문 칸 하나
             assert.ok(d.meta.includes('회사 기준') && !/처리 전|회신 상태|증빙/.test(d.text) && d.status === 'comment' && !d.extra.length, JSON.stringify(d).slice(0, 300));
             await p.screenshot({ path: join(OUT, '10b-웹-회사기준-상세.png') });
-            // 확인 전: 확인·질문 같은 크기 둘이 한 줄(사용자 "같은 위계로")
+            // 확인 전: 확인·질문 같은 크기 둘이 한 줄
             const pre = await p.evaluate(() => [...document.querySelectorAll('#workflowDialog .wf-std-acts > *')].map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(r.width), Math.round(r.height), Math.round(r.top)]; }));
             assert.ok(pre.length === 2 && pre[0][1] === pre[1][1] && pre[0][2] === pre[1][2] && pre[0][3] === pre[1][3] && pre[0][0] === '내용 확인' && pre[1][0] === '본사에 질문', JSON.stringify(pre));
             await p.click('#workflowDialog [data-op="read"]');

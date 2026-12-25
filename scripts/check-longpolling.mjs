@@ -1,7 +1,7 @@
 /**
  * Firestore 전송 방식이 실제로 롱폴링으로 고정되는지 — 실행해서 확인한다.
  *
- * ★소스에 `db.settings({experimentalForceLongPolling:true})` 가 적혀 있다는 것과
+ * 소스에 `db.settings({experimentalForceLongPolling:true})` 가 적혀 있다는 것과
  *   런타임에 그 설정이 실제로 걸렸다는 건 다른 문제다(§8-4). settings() 는 첫 작업 뒤에
  *   부르면 조용히 무시되거나 던진다. 그래서 브라우저에 실제 모듈을 태우고 SDK 내부 설정을 읽는다.
  *   로그인은 필요 없다 — 이 호출은 모듈 로드 시점, 인증 전에 실행된다.

@@ -8,13 +8,13 @@
 //   ③ 호환 — 앱 화면이 읽는 `workPhotos` 에 앱과 같은 모양으로, 남의 사진을 덮지 않고 쌓인다.
 //   ④ 타입 — 파일 종류는 CDN 헤더가 아니라 **바이트**로 정해야 한다.
 //
-// ★'값이 있다'가 아니라 **동작을 잰다**(§8-4). 원문에서 함수를 잘라 가짜 Firestore·가짜 fetch 로
+// '값이 있다'가 아니라 **동작을 잰다**(§8-4). 원문에서 함수를 잘라 가짜 Firestore·가짜 fetch 로
 //   실제로 돌리고, 남은 문서를 들여다본다. 베끼면 사본이 낡아 '검사만 통과'가 된다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../functions/kakao.js', import.meta.url), 'utf8');
-// ★"무엇이 없다"를 볼 때는 주석을 걷고 본다 — 이 파일 주석에 'talk.kakaocdn.net' 이 있어서
+// "무엇이 없다"를 볼 때는 주석을 걷고 본다 — 이 파일 주석에 'talk.kakaocdn.net' 이 있어서
 //   안 걷으면 검사가 제 주석에 걸린다(§8-4 의 그 함정). CRLF 라 \r 도 같이 먹는다(§8-9).
 const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 
@@ -71,7 +71,7 @@ const MAGIC = {
     gif: [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0, 0, 0, 0, 0, 0],
     webp: [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50],
     junk: [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0, 0, 0, 0],      // %PDF-1.7
-    // ★'거의 맞지만 틀린' 것들 — 양성 표본만 재면 시그니처를 짧게 잘라도 초록이 된다(머테이션으로 발견).
+    // '거의 맞지만 틀린' 것들 — 양성 표본만 재면 시그니처를 짧게 잘라도 초록이 된다(머테이션으로 발견).
     png4: [0x89, 0x50, 0x4e, 0x47, 0x00, 0x00, 0x00, 0x00, 0, 0, 0, 0],   // PNG 앞 4바이트만 같다
     riff: [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45],   // RIFF 이지만 WAVE
 };
@@ -92,12 +92,12 @@ async function main() {
     const ar = code.slice(code.indexOf('async function openPendingRecord'));
     assert.ok(/rawText: text/.test(ar), 'recordRaw 가 받은 글이 아닌 것을 원문으로 쓴다 — 검사가 낡았다');
 
-    // ── 정적 ② ★배선 — 핸들러가 넘긴 photos 가 handleUtterance 까지 흘러야 한다
+    // ── 정적 ② 배선 — 핸들러가 넘긴 photos 가 handleUtterance 까지 흘러야 한다
     //   CRLF 를 모르는 치환이 조용히 no-op 되어 이 고리가 끊긴 채 배포된 적이 있다(2026-09-07).
     //   그때 검사는 handleUtterance 를 직접 불러서 초록이었다 — 그래서 사슬을 본다.
     assert.ok(/safeHandle\(db, botUserKey, utterance, photos\)/.test(code),
         '★핸들러가 safeHandle 에 photos 를 안 넘긴다 — 사진이 텍스트로 저장된다');
-    // ★호출부가 둘이다(동기·콜백). 하나만 보면 나머지가 끊겨도 초록이다 — 부정형으로 본다.
+    // 호출부가 둘이다(동기·콜백). 하나만 보면 나머지가 끊겨도 초록이다 — 부정형으로 본다.
     assert.ok(!/safeHandle\(db, botUserKey, utterance\)/.test(code),
         '★photos 를 안 넘기는 safeHandle 호출이 남아 있다 — 그 경로로 온 사진은 텍스트로 저장된다');
     assert.ok(/async function safeHandle\(db, botUserKey, utterance, photos/.test(code),
@@ -142,7 +142,7 @@ async function main() {
     for (const bad of [
         `https://evil.com/x.png?${SIG}`,
         `https://talk.kakaocdn.net.evil.com/x.png?${SIG}`,     // 접미사 위장
-        `https://evil-talk.kakaocdn.net/x.png?${SIG}`,         // ★접두사 위장 — endsWith 면 통과한다
+        `https://evil-talk.kakaocdn.net/x.png?${SIG}`,         // 접두사 위장 — endsWith 면 통과한다
         'https://talk.kakaocdn.net/x.png',                     // 서명 없음
         `이거 봐 ${TALK}`,                                      // 글에 섞인 링크
         `${TALK} 3층 누수`,
@@ -178,7 +178,7 @@ async function main() {
     stored.forEach((f) => assert.ok(f.name.startsWith('apartments/demo-apt/'),
         `★Storage 경로가 격리를 안 지킨다: ${f.name}`));
 
-    // ⑤ ★일지 본문에 사진 줄을 쓰지 않는다 — 그날 첫 입력이 사진이어도 본문은 비어 있다(2026-10-02)
+    // ⑤ 일지 본문에 사진 줄을 쓰지 않는다 — 그날 첫 입력이 사진이어도 본문은 비어 있다(2026-10-02)
     assert.ok(wl, '★그날 첫 입력이 사진인데 workLogs 문서가 없다 — workPhotos 가 갈 곳이 없어 사진이 안 뜬다');
     assert.strictEqual(String(wl.content ?? ''), '',
         `★사진이 일지 본문에 글자로 들어간다: ${JSON.stringify(wl.content)}`);
@@ -186,13 +186,13 @@ async function main() {
     assert.strictEqual(recs.length, 0, `★사진이 records 를 만든다: ${JSON.stringify(recs.map((r) => r.text))}`);
     assert.strictEqual(raws.length, 0, '★사진이 recordRaw 를 만든다');
 
-    // ⑧-a ★기존 화면 호환 — workLogs.workPhotos 에도 **같은 URL** 이 쌓여야 한다.
+    // ⑧-a 기존 화면 호환 — workLogs.workPhotos 에도 **같은 URL** 이 쌓여야 한다.
     //   앱에서 사진을 읽는 곳은 전부 여기다(업무기록·표준일지·월별보고서·엑셀).
     //   records.photos 만 쓰고 읽는 쪽을 안 봐서 사진이 어디에도 안 뜼 적이 있다(2026-09-08).
     const wp = wl.workPhotos;
     assert.ok(Array.isArray(wp), '★workLogs.workPhotos 가 배열이 아니다 — 네 화면이 다 깨진다');
     assert.strictEqual(wp.length, 2, `★사진 2장인데 workPhotos 가 ${wp.length}개다`);
-    // ★모양이 앱과 같아야 한다 — 평평한 다운로드 URL **문자열** 배열(Firestore 실측).
+    // 모양이 앱과 같아야 한다 — 평평한 다운로드 URL **문자열** 배열(Firestore 실측).
     //   monthlyReport 는 typeof url === 'string' 으로 거르고, worklog 는 <img src> 에 그대로 넣는다.
     wp.forEach((u) => {
         assert.strictEqual(typeof u, 'string', `★workPhotos 원소가 문자열이 아니다: ${typeof u}`);
@@ -200,7 +200,7 @@ async function main() {
             `★workPhotos 가 다운로드 URL 이 아니다: ${u}`);
     });
 
-    // ⑧-b ★이미 있던 사진을 덮지 않는다. 소장이 앱에서 올린 사진 위에
+    // ⑧-b 이미 있던 사진을 덮지 않는다. 소장이 앱에서 올린 사진 위에
     //   카톡 사진이 덮이면 그게 곳 유실이다 — 한 번에 보낸 것만 재면 덮어도 초록이다(머테이션으로 발견).
     const wlKey = [...db.docs.entries()].filter(([k]) => k.includes('/workLogs/'))[0][0];
     const MINE = 'https://firebasestorage.googleapis.com/v0/b/b/o/app%2Fold.jpg?alt=media&token=t';
@@ -222,7 +222,7 @@ async function main() {
     assert.deepStrictEqual(textRecs.map((r) => [r.text, r.kind, r.aiStatus, r.source]), [['3층 천장 누수', null, 'pending', 'kakao']],
         `★글이 분류 전 기록(kind:null · pending · kakao)으로 안 남는다: ${JSON.stringify(textRecs)}`);
 
-    // ⑦-b ★저장이 실패하면 "적었습니다"라고 하지 않는다 — 이제 이게 유일한 저장이라 삼키면 거짓말이 된다
+    // ⑦-b 저장이 실패하면 "적었습니다"라고 하지 않는다 — 이제 이게 유일한 저장이라 실패를 삼키면 안 된다
     const dbF = makeDb(/\/records\//);
     await dbF.collection('kakaoLinks').doc('U5').set({ aptId: 'demo-apt', uid: 'u-staff' });
     const failSaid = await P.safeHandle(dbF, 'U5', '3층 천장 누수', []);
@@ -240,7 +240,7 @@ async function main() {
     assert.ok(/저장하지 못했습니다/.test(msg), `★실패를 사용자에게 안 알린다: ${msg}`);
 
     // ── ⑪ 크기 상한이 두 겹인가 (헤더만 믿으면 상한이 아니다) ──────
-    // ★본문을 2000바이트로 두는 이유: 10바이트로 두면 매직 바이트 가드(12바이트 미만 거절)가
+    // 본문을 2000바이트로 두는 이유: 10바이트로 두면 매직 바이트 가드(12바이트 미만 거절)가
     //   먼저 걸려서, content-length 가드를 지워도 null 이 나온다 — 두 가드가 서로를 가려
     //   검사가 초록이 된다(머테이션으로 발견).
     assert.strictEqual(
@@ -250,7 +250,7 @@ async function main() {
         await P.fetchPhoto(TALK, nolog, async () => body(P.PHOTO_MAX_BYTES + 1024, 'image/png', 200, '10')),
         null, '★content-length 가 거짓일 때 실제 바이트로 안 끊는다 — 헤더만 믿으면 상한이 아니다');
 
-    // ── ⑫ ★파일 종류는 바이트로 정한다 — CDN 헤더·확장자를 믿지 않는다 ──────
+    // ── ⑫ 파일 종류는 바이트로 정한다 — CDN 헤더·확장자를 믿지 않는다 ──────
     for (const [kind, wantType, wantExt] of [
         ['jpg', 'image/jpeg', 'jpg'], ['png', 'image/png', 'png'],
         ['gif', 'image/gif', 'gif'], ['webp', 'image/webp', 'webp'],
@@ -260,22 +260,22 @@ async function main() {
         assert.strictEqual(got.type, wantType, `★${kind} 타입 판정이 틀리다: ${got.type}`);
         assert.strictEqual(got.ext, wantExt, `★${kind} 확장자 판정이 틀리다: ${got.ext}`);
     }
-    // ★실측 그대로 — CDN 이 .png / image/png 라고 하는데 내용은 JPEG 인 경우(2026-09-07)
+    // 실측 그대로 — CDN 이 .png / image/png 라고 하는데 내용은 JPEG 인 경우(2026-09-07)
     const lied = await P.fetchPhoto(TALK, nolog, async () => bodyOf('jpg', 2000, 'image/png'));
     assert.strictEqual(lied.type, 'image/jpeg',
         `★CDN 이 image/png 라 해도 바이트가 JPEG 면 JPEG 여야 한다: ${lied.type}`);
     assert.strictEqual(lied.ext, 'jpg', `★확장자도 바이트를 따라야 한다: ${lied.ext}`);
-    // ★'거의 맞는' 바이트도 거절한다 — 시그니처를 짧게 잡으면 이것들이 통과한다.
+    // '거의 맞는' 바이트도 거절한다 — 시그니처를 짧게 잡으면 이것들이 통과한다.
     for (const bad of ['png4', 'riff']) {
         assert.strictEqual(await P.fetchPhoto(TALK, nolog, async () => bodyOf(bad, 2000, 'image/png')), null,
             `★${bad} 를 이미지로 받아들인다 — 매직 바이트를 끝까지 안 본다`);
     }
-    // ★모르는 형식은 **전용 진단**을 남긴다. 그냥 null 이면 뭐가 왜 버려졌는지 모른다.
+    // 모르는 형식은 **전용 진단**을 남긴다. 그냥 null 이면 뭐가 왜 버려졌는지 모른다.
     const tags = [];
     await P.fetchPhoto(TALK, { info() { }, error: (t) => tags.push(t) }, async () => bodyOf('junk', 2000, 'image/png'));
     assert.ok(tags.includes('kakao_photo_unknown_type'),
         `★알 수 없는 형식을 전용 진단으로 안 남긴다: ${JSON.stringify(tags)}`);
-    // ★알 수 없는 형식은 이미지로 가정하지 않는다 — 실패 경로로 강등한다
+    // 알 수 없는 형식은 이미지로 가정하지 않는다 — 실패 경로로 강등한다
     assert.strictEqual(await P.fetchPhoto(TALK, nolog, async () => bodyOf('junk', 2000, 'image/png')), null,
         '★이미지가 아닌 파일을 이미지로 받아들인다 — 헤더만 믿은 것이다');
     // 그때 사용자에게 실패를 알린다(본문엔 안 남긴다)
@@ -284,7 +284,7 @@ async function main() {
     await db3.collection('kakaoLinks').doc('U3').set({ aptId: 'demo-apt', uid: 'u-staff' });
     assert.ok(/저장하지 못했습니다/.test(await J.safeHandle(db3, 'U3', TALK, [TALK])),
         '★알 수 없는 형식일 때 실패를 안 알린다');
-    // ★Storage 파일명·contentType 이 판정 결과를 따르는가
+    // Storage 파일명·contentType 이 판정 결과를 따르는가
     stored.length = 0;
     const S2 = build(async () => bodyOf('jpg', 2000, 'image/png'));
     const db4 = makeDb();
@@ -293,7 +293,7 @@ async function main() {
     assert.ok(stored[0].name.endsWith('.jpg'), `★Storage 파일명이 바이트 판정과 다르다: ${stored[0].name}`);
     assert.strictEqual(stored[0].type, 'image/jpeg', `★Storage contentType 이 바이트 판정과 다르다: ${stored[0].type}`);
 
-    // ── ⑬ ★여러 장은 같이 받고, 전체 천장 안에 답한다 (2026-10-03) ──────
+    // ── ⑬ 여러 장은 같이 받고, 전체 천장 안에 답한다 (2026-10-03) ──────
     //   순차였을 땐 장당 20초 × 10장 = 200초로 60초를 넘었다. workPhotos 는 끝에서 한 번 쓰므로
     //   그때 인스턴스가 죽으면 이미 올린 장까지 전부 화면에 안 붙고 답장도 안 간다.
     // ⑬-a 예산 산술 — 사진 천장 + 콜백 최악(2회) + 앞 단계 여유가 60초(콜백 URL 수명) 안
@@ -321,7 +321,7 @@ async function main() {
     const HANG = build(async () => (++nth === 1 ? new Promise(() => { }) : body()), shortCap);
     const db6 = makeDb();
     await db6.collection('kakaoLinks').doc('U7').set({ aptId: 'demo-apt', uid: 'u-staff' });
-    let guard;   // ★unref 하지 않는다 — 멎은 약속은 이벤트 루프를 안 붙잡아서, unref 면 검사가 조용히 exit 0 으로 끝난다
+    let guard;   // unref 하지 않는다 — 멎은 약속은 이벤트 루프를 안 붙잡아서, unref 면 검사가 조용히 exit 0 으로 끝난다
     const hungSaid = await Promise.race([
         HANG.safeHandle(db6, 'U7', '', [TALK, SECURE]),
         new Promise((r) => { guard = setTimeout(r, 3000, 'HUNG'); }),

@@ -2,7 +2,7 @@
 //   실행: node scripts/check-smart-edit.mjs            (운영 데이터 접근 없음)
 //        node scripts/check-smart-edit.mjs --mutate   (고친 것을 하나씩 되돌려 빨개지는지)
 //
-//   배경: 2026-12-10 한빛. 민원 "관리단 임시총회 차량 등록 요청 처리"를 고치며 소장이
+//   배경: 2026-12-10. 민원 "관리단 임시총회 차량 등록 요청 처리"를 고치며 소장이
 //   "211호, 901호 방문차량 등록 요청 처리했고, 11월 관리단 임시총회 진행했어" → 다시 앞에 "어제"를 붙였고,
 //   그 말이 그대로 12-09 표준일지 ③민원 칸에 인쇄됐다(today.js applySmartEdit 주석).
 //
@@ -37,7 +37,7 @@ async function run(browser, mut) {
         const store = await import('/js/store.js');
         const today = await import('/js/features/today.js');
         const { db } = await import('/js/api/firebase.js');
-        // ★공용 가짜(fake-app)의 batch 는 빈 껍데기다 — 민원 생성·수정이 batch 라 그대로면 민원이 안 남는다.
+        // 공용 가짜(fake-app)의 batch 는 빈 껍데기다 — 민원 생성·수정이 batch 라 그대로면 민원이 안 남는다.
         //   이 검사에서만 실제로 반영한다(§8-4 가짜는 검사 대상이 기대는 동작까지 흉내).
         db.batch = () => { const ops = []; return {
             set: (ref, d) => ops.push(() => ref.set(d)), update: (ref, u) => ops.push(() => ref.update(u)), delete: (ref) => ops.push(() => ref.delete()),

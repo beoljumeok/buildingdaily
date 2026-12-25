@@ -1,8 +1,8 @@
 /* 공지·업무지시 · 법정점검 설비 · 공문 본문 표·사진 · 지출 붙여넣기 · 오늘 챙길 일 (2026-10-08 작성 · 10-09 정리)
    기존 토큰과 공문 작성 화면의 부품(df-sec · df-dropzone · wl-photo-add)을 그대로 쓴다 — 새 모양을 만들지 않는다.
-   ★기존 화면 배치(.doc-2pane 1.5:1 등)는 여기서 덮지 않는다. 10-08 판이 1:1·고정으로 바꿔 기안 미리보기 배율이 달라졌었다.
-   ★입력칸 글자는 16px 이상 — iOS 는 16px 미만 입력에 포커스하면 화면을 확대한다(운영 가이드 §4.18).
-   ★입력 요소 규칙은 'input.클래스'·'.doc-form input' 꼴로 특이도를 맞춘다 — 전역 input[type=...] (0,1,1) 이 클래스 하나를 이긴다(§4.18). */
+   기존 화면 배치(.doc-2pane 1.5:1 등)는 여기서 덮지 않는다. 10-08 판이 1:1·고정으로 바꿔 기안 미리보기 배율이 달라졌었다.
+   입력칸 글자는 16px 이상 — iOS 는 16px 미만 입력에 포커스하면 화면을 확대한다(운영 가이드 §4.18).
+   입력 요소 규칙은 'input.클래스'·'.doc-form input' 꼴로 특이도를 맞춘다 — 전역 input[type=...] (0,1,1) 이 클래스 하나를 이긴다(§4.18). */
 
 /* ── 대화창(공지·업무지시 · 점검 증빙) ── */
 .wf-dialog { width:min(900px,calc(100vw - 28px)); max-height:88dvh; margin:auto; padding:24px; box-sizing:border-box; border:1px solid var(--border); border-radius:var(--ds-radius-card); color:var(--text-main); background:var(--surface); overflow:auto; }
@@ -35,7 +35,7 @@
 .wf-error:empty { display:none; }
 .wf-msg { display:block; width:100%; text-align:left; background:transparent; color:var(--text-main); font:inherit; cursor:pointer; border-color:var(--border); border-width:0 0 1px !important; border-radius:0 !important; padding:16px 0 !important; }
 .wf-msg strong { display:block; font-size:16px; margin-bottom:6px; }
-/* 본사 소통 화면(공지·업무지시·회사 기준) — '시트' 틀(11-18 · 사용자 "정보위계 이게 맞아?"로 다시 짬)
+/* 본사 소통 화면(공지·업무지시·회사 기준) — '시트' 틀(11-18)
    위계: ① 무엇을 · 언제까지(종류 칩 + 기한 한 줄 → 큰 제목) ② 본문 ③ 지금 할 일 하나(아래 고정 막대) ④ 주고받은 기록.
    같은 사실을 두 번 말하지 않는다. 테두리로 덩어리를 나누지 않고 여백·바탕색으로 나눈다(테두리는 카드·입력칸만).
    휴대폰에선 화면 전체를 쓰고, 행동 막대는 엄지가 닿는 아래에 붙는다. */
@@ -128,7 +128,7 @@
 .wf-badge.is-ok { background:color-mix(in srgb, var(--success) 12%, #fff); color:var(--success); }
 .wf-badge.is-doing { background:var(--primary-light); color:var(--primary); }
 .wf-doc-meta { color:var(--text-sub); }
-/* 회사 기준 — 확인·질문 같은 크기 두 단추(사용자 "같은 위계로") */
+/* 회사 기준 — 확인·질문 같은 크기 두 단추 */
 .wf-std-acts { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; }
 .wf-dialog .wf-std-acts button, .wf-std-ok { width:100%; min-height:54px; margin:0; font-size:17px; font-weight:600; }
 .wf-dialog .wf-std-ask { border-color:var(--primary); color:var(--primary); }
@@ -371,7 +371,7 @@ button.viewer-close { border:0; background:none; padding:0 10px; font:inherit; f
     .wf-form th { padding:10px 12px 2px; border-bottom:0; }
 }
 
-/* 표 안 통일(12-03 사용자 지적 "버튼이 다르고 칸 크기도 다름") — 행 높이 하나 · 표 안 단추 크기 하나 */
+/* 표 안 통일 — 행 높이 하나 · 표 안 단추 크기 하나 */
 .wf-receipts td { height:56px; vertical-align:middle; }
 .wf-dialog .wf-receipts button:not(.wf-card-open):not(.wf-text-btn) { min-height:36px; height:36px; min-width:72px; padding:0 12px; justify-content:center; }
 .wf-dialog .wf-list .wf-card-open { min-height:0; }

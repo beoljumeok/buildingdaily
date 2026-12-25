@@ -20,7 +20,7 @@ export function approvalStatus(data, role) {
     else if (rejected) statusText = '반려';
     else if (myTurn)   statusText = '결재 요청';
     else if (role === 'manager') {
-        // 12-07 사용자: 결재선 원·'1/3' 대신 예전처럼 글자로 — 아무도 안 했으면 '결재 대기중', 한 사람만 했으면 남은 사람
+        // 결재선 원·'1/3' 대신 글자로 적는다 — 아무도 안 했으면 '결재 대기중', 한 사람만 했으면 남은 사람
         if (!vpPending && presPending)      statusText = '회장 결재 대기중';
         else if (vpPending && !presPending) statusText = '부회장 결재 대기중';
         else                                statusText = '결재 대기중';

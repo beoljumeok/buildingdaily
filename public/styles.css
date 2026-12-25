@@ -1,17 +1,17 @@
 /* 안드로이드 크롬의 글자 확대(접근성 설정)는 글자만 키우고 상자는 안 키워서 레이아웃이
-   깨진다 — 5060 실사용자 폰에서 실제 발생. 글자 확대는 앱의 가/가/가(zoom, 레이아웃째 확대)가
+   깨진다 — 50~60대 실사용자 폰에서 실제 발생. 글자 확대는 앱의 가/가/가(zoom, 레이아웃째 확대)가
    담당하므로 브라우저 자동 확대는 끈다. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* ============================================
-   한빛프라자 스마트 버틀러 - 스타일시트 v2
+   건물데일리 스타일시트
    사이드바 레이아웃 버전
    ============================================ */
 
 :root {
     /* 주 색상은 파랑 — 2026-10-11 검정(#1B1F27)으로 바꿨다가 10-12 되돌렸다.
-       ★파랑은 하나다 — #2563eb. 흰 글자 대비 5.17:1(WCAG AA 통과). #3182F6 은 3.71:1 이라 미달이다.
-       ★토큰 이름은 그대로 둔다. --ds-accent 가 var(--primary) 라 ds 계열 버튼도 같이 바뀐다. */
+       파랑은 하나다 — #2563eb. 흰 글자 대비 5.17:1(WCAG AA 통과). #3182F6 은 3.71:1 이라 미달이다.
+       토큰 이름은 그대로 둔다. --ds-accent 가 var(--primary) 라 ds 계열 버튼도 같이 바뀐다. */
     --primary: #2563eb;        /* 주 버튼·활성 탭 밑줄·사이드바 활성·로고 */
     --primary-text: var(--primary);   /* 흰 배경 위 링크·강조 숫자 */
     --primary-bg: #EAF2FE;     /* 저장된 줄 배경·민원 칩·오늘 하이라이트 */
@@ -21,14 +21,14 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     --surface: #FFFFFF;
     --text-main: #1B1F27;      /* ink */
     --text-sub: #626976;
-    /* ★#9AA2AF 였다 — 흰 바탕에서 대비 2.57:1 로 WCAG AA(4.5) 에 한참 못 미쳤다.
+    /* #9AA2AF 였다 — 흰 바탕에서 대비 2.57:1 로 WCAG AA(4.5) 에 한참 못 미쳤다.
        자리표시(placeholder)가 여기에 물려 있어서, 정작 "무엇을 적어야 하는지" 알려 주는
-       글자가 제일 안 보였다. 실사용자가 5060대다.
-       ★연한 회색을 유지하면서 4.5 를 넘길 수는 없다 — 그게 기준의 취지다. 그래서
+       글자가 제일 안 보였다. 실사용자가 50~60대다.
+       연한 회색을 유지하면서 4.5 를 넘길 수는 없다 — 그게 기준의 취지다. 그래서
        --text-sub 와 같은 값으로 접었다. 위계는 이제 색이 아니라 크기·굵기가 만든다.
        (파랑·검정 때와 같은 판단: 눈에 안 보이는 차이로 읽기 힘들어지는 쪽을 고르지 않는다) */
     --text-muted: var(--text-sub);     /* 자리표시·시간 — 흰 바탕 5.52:1 · 가장 어두운 색조 바탕(#FDECED) 4.84:1.
-                                  ★#6A7180 이었다: 흰 바탕만 보면 4.90 으로 통과지만, 실제로는
+                                  #6A7180 이었다: 흰 바탕만 보면 4.90 으로 통과지만, 실제로는
                                   옅은 색조 카드 위에 얹히는 자리가 많아 거기서 4.29 로 떨어졌다.
                                   대비는 글자색만으로 정해지지 않는다 — 바탕까지 같이 봐야 한다. */
     --text-label: #4A5160;
@@ -36,7 +36,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     --line-row: #EEF1F5;       /* 행 구분선 */
     --line-input: #C9D0DB;     /* 입력창 테두리 */
     --chip-neutral: #F1F3F6;   /* 카테고리·문서종류·완결 칩 */
-    /* ★빨강도 하나다 — #E5484D(대비 3.91:1, AA 미달) 와 --ds-urgent #dc2626(4.83:1) 이
+    /* 빨강도 하나다 — #E5484D(대비 3.91:1, AA 미달) 와 --ds-urgent #dc2626(4.83:1) 이
        29곳 대 11곳으로 갈려 있었다. 파랑 때와 같은 이유로 대비가 통과하는 쪽으로 모은다.
        덤으로 "빨강이 너무 강렬하다"는 디자인 검토 지적도 같이 해결된다. */
     --danger: #CC1F1F;   /* #dc2626 이었다 — 흰 바탕 4.83 으로 통과했지만 자기 색조
@@ -58,7 +58,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     --ds-accent:       var(--primary);
     --ds-accent-soft:  var(--primary-bg);
     --ds-text:         var(--text-main);
-    /* ★보조 회색은 앱 전체가 한 값이다(2026-08-22) — 예전엔 #6A7180(중성)과 #64748b(슬레이트)
+    /* 보조 회색은 앱 전체가 한 값이다(2026-08-22) — 예전엔 #6A7180(중성)과 #64748b(슬레이트)
        두 벌이 화면마다 섞여, 같은 '회색'인데 어떤 화면에서는 푸르게 보였다.
        --text-sub / --text-muted 와 같은 값으로 접었다. 이름 넷은 호출부 82곳을 안 건드리려고 남긴다.
        2026-11-02: 이름만 남기고 값은 전부 var(--text-sub) 하나를 가리킨다(DESIGN.md 토큰과 단계). */
@@ -301,7 +301,7 @@ body {
     font-size: 15px; font-family: inherit; color: var(--text-main);
     background: white; outline: none; transition: all 0.18s; font-weight: 600;
     /* 가림 처리는 input[type=password] 의 native 동작에 위임 (auth.js loginToggleEye 가 type 전환).
-       ★2026-08-27 복원 — f6e23ec(2026-04-28)가 넣었던 CSS 마스킹을 걷었다. 그 우회는 여기에
+       2026-08-27 복원 — f6e23ec(2026-04-28)가 넣었던 CSS 마스킹을 걷었다. 그 우회는 여기에
        "브라우저 자동완성/저장 기능은 포기"라고 스스로 적어 뒀고, 그 포기가 소장의 매일
        손입력 → 자동 로그인 → 2026-08-27 세션 사고로 이어졌다.
        .show-text 규칙도 같이 걷는다 — 눈 버튼은 다시 input.type 을 바꾼다. */
@@ -418,7 +418,7 @@ body {
    height를 /zoom 하면 확대 후 실높이 = 뷰포트. zoom 배율 바꾸면 여기도 같이 바꿀 것. */
 html[data-fontsize="large"]  .main-content { zoom: 1.13; height: calc(100vh / 1.13); }
 html[data-fontsize="xlarge"] .main-content { zoom: 1.25; height: calc(100vh / 1.25); }
-/* ★같은 짝 — .main-content 안의 position:fixed + 100vh 요소도 zoom배로 커진다(2-21, 2026-09-14).
+/* 같은 짝 — .main-content 안의 position:fixed + 100vh 요소도 zoom배로 커진다(2-21, 2026-09-14).
    보수 이력 서랍(index.html `#tabMaint .maint-drawer { height: 100vh }`)이 그랬다: 기본 글자가 '크게'가 된
    8207a7e(08-26) 부터 서랍이 화면보다 13% 길어져 맨 아래 이전·다음 단계·저장 버튼이 화면 밖 → 저장 불가.
    위 zoom 배율을 바꾸면 이 두 줄도 같이 바꿀 것. 검사: node scripts/check-maint-drawer-zoom.mjs */
@@ -430,7 +430,7 @@ html[data-fontsize="xlarge"] #tabMaint .maint-drawer { height: calc(100vh / 1.25
     flex: 1;
     padding: 0;
     overflow-y: auto;
-    /* ★스크롤바 자리를 늘 비워 둔다 — 내용이 긴 탭(업무 기록·공문)에만 스크롤바가 생겨서
+    /* 스크롤바 자리를 늘 비워 둔다 — 내용이 긴 탭(업무 기록·공문)에만 스크롤바가 생겨서
        탭을 옮길 때마다 콘텐츠가 좌우로 15px씩 튀었다(실측: 폭 1080 ↔ 1065).
        한 화면만 보면 못 알아채지만 탭을 오가면 화면이 흔들리는 것으로 느껴진다. */
     scrollbar-gutter: stable;
@@ -442,16 +442,16 @@ html[data-fontsize="xlarge"] #tabMaint .maint-drawer { height: calc(100vh / 1.25
 .tab-pane {
     display: none;
     /* 본문 폭 상한 — 콘텐츠 1256px + 좌우 패딩 32px씩 = 1320px.
-       ★이 한 숫자가 전 탭 콘텐츠 폭을 정한다. 화면마다 다르게 두지 않는다(2026-08-26 요청:
+       이 한 숫자가 전 탭 콘텐츠 폭을 정한다. 화면마다 다르게 두지 않는다(2026-08-26 요청:
          "통일하면 좋겠어") — 폭이 화면마다 다르면 그것도 어수선하다.
        왜 1320인가(1920 화면·글자 크게 기본에서 실측):
          상한   좌우 빈칸   모아보기 행폭
          1164     203px       1187   ← 너무 좁다는 지적
          1320     114px       1363   ← 지금 값
          1500      13px       1566   ← 아래 한계선을 넘는다
-       ★위 한계: 목록 한 줄의 왼쪽 끝(날짜)과 오른쪽 끝(조치)이 1,500px 넘게 벌어지면
+       위 한계: 목록 한 줄의 왼쪽 끝(날짜)과 오른쪽 끝(조치)이 1,500px 넘게 벌어지면
          눈이 가로로 너무 멀리 이동한다(2026-08-22 실사용 지적). 1320이면 1363이라 여유가 있다.
-       ★아래 한계: 좌우 빈칸이 0에 가까우면 글이 화면 가장자리에 붙어 답답하다.
+       아래 한계: 좌우 빈칸이 0에 가까우면 글이 화면 가장자리에 붙어 답답하다.
        1512 이하 화면에서는 상한에 안 걸려 아무 변화가 없다 — 넓은 모니터 전용 조정이다.
        (이전 값 1164px / 1400px / 1244px) */
     max-width: 1320px;
@@ -464,7 +464,7 @@ html[data-fontsize="xlarge"] #tabMaint .maint-drawer { height: calc(100vh / 1.25
     padding: 16px 32px 28px;
     animation: tabSlideIn 0.22s ease;
 }
-/* ★탭마다 위 여백이 다르면 탭을 옮길 때 화면이 위아래로 튄다. 전 탭 16px 로 통일했다.
+/* 탭마다 위 여백이 다르면 탭을 옮길 때 화면이 위아래로 튄다. 전 탭 16px 로 통일했다.
    (대시보드만 28px 였다 — 인사 블록에 숨 쉴 자리를 준다는 뜻이었는데, 그 대가로
     대시보드만 시작점이 12px 아래였다.) */
 
@@ -472,7 +472,7 @@ html[data-fontsize="xlarge"] #tabMaint .maint-drawer { height: calc(100vh / 1.25
    흰 상자 안을 '머리글 + 본문'으로 나눠 쓰는 자리가 앱 전체에 12곳 있는데,
    같은 역할인데도 여백이 제각각이었다(머리글 11/16·12/20·14/18·14/20·16/20 다섯 가지,
    본문 여섯 가지). 개별로는 못 알아채지만 탭을 옮겨 다니면 "안 맞는다"만 남는다.
-   ★머리글 14px 20px · 본문 16px 20px — 가로는 20px 로 맞춰야 머리글과 본문의 글자가
+   머리글 14px 20px · 본문 16px 20px — 가로는 20px 로 맞춰야 머리글과 본문의 글자가
      같은 세로선에서 시작한다. 새 패널도 이 두 값을 쓸 것. */
 
 @keyframes tabSlideIn {
@@ -487,11 +487,11 @@ html[data-fontsize="xlarge"] #tabMaint .maint-drawer { height: calc(100vh / 1.25
 
 /* 페이지 헤더 */
 /* 화면 상단 액션 줄 (월 네비·다운로드 등).
-   ★제목은 여기 없다 — 페이지 제목·부제·아이콘은 탑바 라벨로 대체되어 오래전부터
+   제목은 여기 없다 — 페이지 제목·부제·아이콘은 탑바 라벨로 대체되어 오래전부터
      display:none !important 로 꺼져 있었다. 그래서 index.html 에 제목 마크업 6벌
      (SVG 아이콘 + 인라인 하드코딩 색 7종)이 아무것도 안 그린 채 남아 있었고,
      2026-08-20 에 걷어냈다. 제목을 되살리려면 마크업이 아니라 여기에 규칙을 새로 쓸 것.
-   ★justify-content 를 space-between 으로 되돌리지 말 것 — 자식이 액션 하나뿐이라
+   justify-content 를 space-between 으로 되돌리지 말 것 — 자식이 액션 하나뿐이라
      space-between 이든 flex-start 든 결과가 같아 오해를 부른다. 뜻대로 flex-start 다. */
 .page-header {
     display: flex;
@@ -692,7 +692,7 @@ textarea { resize: vertical; line-height: 1.6; }
     transition: 0.2s; 
 }
 .cal-cell:hover { filter: brightness(0.97); }
-/* ★오늘 칸이 var(--bg) 였다 — 흰 칸과 거의 구분이 안 됐다(디자인 검토 P1).
+/* 오늘 칸이 var(--bg) 였다 — 흰 칸과 거의 구분이 안 됐다(디자인 검토 P1).
    연파랑 배경 + 날짜 숫자 굵게. '선택된 날'(.selected)은 테두리로 말하므로 겹치지 않는다. */
 .cal-cell.today { background: var(--primary-bg); }
 .cal-cell.today > :first-child { font-weight: 800; color: var(--primary); }
@@ -712,7 +712,7 @@ textarea { resize: vertical; line-height: 1.6; }
     margin-top: 4px; 
     cursor: pointer; 
     white-space: normal;
-    /* ★break-all 이었다 — 한글 어절 한가운데서 끊겼다("관리단 정기회 / 의").
+    /* break-all 이었다 — 한글 어절 한가운데서 끊겼다("관리단 정기회 / 의").
        keep-all 이 어절을 지키고, anywhere 가 한 어절이 칸보다 길 때만 강제로 끊는다.
        달력 칸이 좁아 둘을 같이 써야 한다: keep-all 만 두면 긴 이름이 칸을 밀고 나간다. */
     word-break: keep-all;
@@ -731,7 +731,7 @@ textarea { resize: vertical; line-height: 1.6; }
    ============================================ */
 /* 목록 항목은 카드가 아니라 행이다 — 흰 카드(바깥) 안에 흰 카드(항목)를 겹치지 않는다.
    항목을 가르는 데는 아래 실선 하나면 충분하다(2026-08-22 합의).
-   ★position:relative 는 남겨야 한다 — 수정/삭제 버튼이 이 상자 기준 absolute 다. */
+   position:relative 는 남겨야 한다 — 수정/삭제 버튼이 이 상자 기준 absolute 다. */
 .log-item {
     padding: 18px 2px;
     margin-bottom: 0;
@@ -771,7 +771,7 @@ textarea { resize: vertical; line-height: 1.6; }
 }
 
 /* 목록 조작은 본문과 같은 무게로 서 있으면 안 된다 — 굵기만 낮춘다.
-   글자 크기는 12px 그대로 둔다(5060 사용자에게 더 줄이면 못 읽는다). */
+   글자 크기는 12px 그대로 둔다(50~60대 사용자에게 더 줄이면 못 읽는다). */
 .btn-small {
     position: absolute;
     top: 16px;
@@ -812,7 +812,7 @@ textarea { resize: vertical; line-height: 1.6; }
     /* 끌어서 순서 변경(포인터 기반) — 터치가 페이지 스크롤로 새지 않게 타일 위에서만 잠근다.
        타일은 100px이라 그 밖 어디서나 평소처럼 스크롤된다. */
     touch-action: none;
-    /* ★네이티브 롱프레스 이미지 메뉴를 막는다(iOS 는 contextmenu 이벤트가 아니라 콜아웃이다).
+    /* 네이티브 롱프레스 이미지 메뉴를 막는다(iOS 는 contextmenu 이벤트가 아니라 콜아웃이다).
        지출품의서는 280ms 꾹 누르기로 끌기를 여는데, 브라우저는 500ms 쯤 '사진 저장' 시트를
        띄워 드래그를 덮어 버린다. photos.js 의 contextmenu 가드와 **한 쌍**이다 —
        그쪽은 안드로이드/데스크톱, 이쪽은 iOS 를 맡는다. */
@@ -824,7 +824,7 @@ textarea { resize: vertical; line-height: 1.6; }
     width: 100px; 
     height: 100px; 
     object-fit: cover; 
-    /* ★부모(.photo-wrap)의 grab 을 덮어쓰지 않는다 — 타일 전체가 이 img라, pointer로 두면
+    /* 부모(.photo-wrap)의 grab 을 덮어쓰지 않는다 — 타일 전체가 이 img라, pointer로 두면
        끌어서 순서를 바꿀 수 있다는 신호가 화면에서 완전히 사라진다(실사용 불편 신고).
        끌기 임계값이 8px이라 짧게 누르면 여전히 크게 보기가 열린다. */
     cursor: grab;
@@ -851,11 +851,11 @@ textarea { resize: vertical; line-height: 1.6; }
     justify-content: center; 
 }
 
-/* ★순서 변경은 '끌기' 하나다 (2026-08-21). 예전엔 사진 아래 회색 막대에 ◀▶ 를 늘 띄웠는데,
+/* 순서 변경은 '끌기' 하나다 (2026-08-21). 예전엔 사진 아래 회색 막대에 ◀▶ 를 늘 띄웠는데,
    한 칸씩 눌러 옮기는 건 사진 서너 장만 돼도 못 할 짓이고, 그 막대가 늘 떠 있어서
    정작 "끌 수 있다"는 신호를 가렸다.
    지금은 마우스를 올리면 아래쪽에 '끌어서 순서 바꾸기' 띠가 떠서 끌 수 있음을 알린다.
-   ★안내는 신호일 뿐 버튼이 아니다 — pointer-events:none 이라 끌기를 가로채지 않는다. */
+   안내는 신호일 뿐 버튼이 아니다 — pointer-events:none 이라 끌기를 가로채지 않는다. */
 .photo-hint {
     position: absolute; left: 0; right: 0; bottom: 0;
     padding: 5px 0 4px;
@@ -869,7 +869,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .photo-wrap.dragging { outline: 2px solid var(--primary); outline-offset: -2px; }
 
 /* ── 집어서 옮기기: 지출품의서(exp) 전용 ─────────────────────────────
-   ★표시를 그리지 않는다. **배치가 곧 표시다.**
+   표시를 그리지 않는다. **배치가 곧 표시다.**
      파란 삽입선·선택 테두리·파란 glow 를 여기에 다시 넣지 말 것 —
      그 순간 "선을 읽고 위치를 판단하는" 예전 방식으로 되돌아간다.
      사용자가 봐야 하는 것은 "사진들이 밀려서 자리가 생겼다" 하나다. */
@@ -897,7 +897,7 @@ textarea { resize: vertical; line-height: 1.6; }
 .photo-wrap.photo-ghost .photo-remove,
 .photo-wrap.photo-ghost .photo-no { display: none; }
 
-/* ★실제 움직임(FLIP 160ms · 놓기 180ms)은 여기서 못 끈다 — JS 가 인라인 style 로 박아서
+/* 실제 움직임(FLIP 160ms · 놓기 180ms)은 여기서 못 끈다 — JS 가 인라인 style 로 박아서
    !important 없는 규칙이 이기지 못한다. 그건 photos.js 의 `noMotion()` 이 맡는다.
    여기 남는 건 CSS 로만 정해지는 것뿐이다. 둘은 한 쌍이니 한쪽만 지우지 말 것. */
 @media (prefers-reduced-motion: reduce) {
@@ -1228,7 +1228,7 @@ textarea { resize: vertical; line-height: 1.6; }
 }
 
 /* ============================================
-   민원 카드 공통 - 토스 스타일 원형 체크박스 (18px 기준)
+   민원 카드 공통 - 원형 체크박스 (18px 기준)
    ============================================ */
 
 .btn-mini {
@@ -1398,7 +1398,7 @@ textarea { resize: vertical; line-height: 1.6; }
     font-weight: 600;
     color: white;
     box-shadow: 0 6px 24px rgba(0,0,0,0.18);
-    /* ★누르는 것이 없는 알림이다 — 예전엔 auto 라서 휴대폰 하단 탭바(문서·결재)를 덮고 6초 동안 눌림을 가로챘다(10-19 실측) */
+    /* 누르는 것이 없는 알림이다 — 예전엔 auto 라서 휴대폰 하단 탭바(문서·결재)를 덮고 6초 동안 눌림을 가로챘다(10-19 실측) */
     pointer-events: none;
     animation: toastIn 0.32s cubic-bezier(0.34, 1.4, 0.64, 1);
     max-width: 320px;
@@ -1406,7 +1406,7 @@ textarea { resize: vertical; line-height: 1.6; }
     /* 한글은 기본값(word-break:normal)이면 어절 한가운데서 끊긴다 —
        "…시작하실 수 있어" / "요." 처럼. keep-all이 띄어쓰기에서만 끊게 한다.
        anywhere는 도피처: 320px보다 긴 한 덩어리(URL 등)가 왔을 때만 쪼갠다.
-       ★break-word가 아니라 anywhere여야 한다 — 토스트 본문은 flex 자식이라
+       break-word가 아니라 anywhere여야 한다 — 토스트 본문은 flex 자식이라
        min-content 아래로 안 줄어드는데, break-word는 그 최소폭을 안 낮춰서
        긴 URL이 상자 밖으로 삐져나간다(실측함). anywhere만 최소폭까지 낮춘다. */
     word-break: keep-all;
@@ -1523,7 +1523,7 @@ textarea { resize: vertical; line-height: 1.6; }
 /* 월간 요약 바 */
 /* 월 요약을 월 네비 옆에 둔다(2026-08-19). 예전 .moa-summary-bar(아래 별도 줄)는 없앴다 —
    "몇 월"과 "그 달에 몇 건"은 같이 읽히는 값이라 줄을 나누면 눈이 두 번 움직인다.
-   ★좁은 화면에서는 줄바꿈으로 흘린다(wrap) — 안 그러면 제목을 밀어내고 가로 스크롤이 생긴다. */
+   좁은 화면에서는 줄바꿈으로 흘린다(wrap) — 안 그러면 제목을 밀어내고 가로 스크롤이 생긴다. */
 /* 월·건수는 왼쪽에서 같이 읽히고, 엑셀은 오른쪽 끝으로 뺀다 —
    다운로드는 업무 행동이 아니라 '자료 반출'이라 통계와 섞여 있으면 안 된다(2026-08-22). */
 .moa-header-right {
@@ -1536,7 +1536,7 @@ textarea { resize: vertical; line-height: 1.6; }
     font-size: 13px;
     color: var(--text-label);
 }
-/* ★엑셀만 초록 계열을 쓴다. 파랑은 이미 선택·링크·숫자·버튼·D-day에 다 쓰여
+/* 엑셀만 초록 계열을 쓴다. 파랑은 이미 선택·링크·숫자·버튼·D-day에 다 쓰여
    여기까지 파랑이면 모든 행동이 같은 무게가 된다. 초록은 보조색이지 브랜드색이 아니라
    아이콘+글자만 초록이고 배경은 아주 옅게 둔다. */
 .moa-excel-btn {
@@ -1635,7 +1635,7 @@ textarea { resize: vertical; line-height: 1.6; }
 
 /* 전역 모달 수정/삭제/확인/취소 버튼 호버 */
 /* 확인/취소 두 버튼 — 예전엔 index.html 에 인라인으로 같은 선언이 두 벌 있었다.
-   ★nowrap 이 중요하다: 라벨이 늘 '확인/취소'인 줄 알고 짜여 있었는데, 강제 비밀번호 변경
+   nowrap 이 중요하다: 라벨이 늘 '확인/취소'인 줄 알고 짜여 있었는데, 강제 비밀번호 변경
      화면이 '다른 계정으로 로그인'을 넣으면서 "…로그 / 인" 으로 두 줄이 됐다.
      글자를 15px로 낮추고 좌우 여백을 줄여 한 줄에 담는다. */
 #modalCancel, #modalConfirm {
@@ -2292,7 +2292,7 @@ textarea { resize: vertical; line-height: 1.6; }
     min-height: 0;
 }
 /* grid 아이템 min-width:auto → 0. 없으면 내부 긴 내용(민원 줄 제목 nowrap 등)의 min-content가 트랙을 벌려
-   카드가 화면 밖으로 넘친다. ★PC 폭에도 필요하다 — 1024px 이하에만 있던 동안 긴 민원 하나에 '민원 등록'
+   카드가 화면 밖으로 넘친다. PC 폭에도 필요하다 — 1024px 이하에만 있던 동안 긴 민원 하나에 '민원 등록'
    버튼이 화면 밖으로 밀렸다(11-02, scripts/check-record-complaint-width.mjs) */
 .record-layout > * { min-width: 0; }
 .record-card {
@@ -2336,13 +2336,13 @@ textarea { resize: vertical; line-height: 1.6; }
 .record-hyphen-wrap { position: relative; }
 .record-hyphen-overlay {
     position: absolute;
-    /* ★bottom이 있어야 한다 — 없으면 높이가 내용만큼 늘어나서 overflow:hidden이 자를 게
+    /* bottom이 있어야 한다 — 없으면 높이가 내용만큼 늘어나서 overflow:hidden이 자를 게
        없어진다. 그러면 ① 스크롤로 가려진 줄의 하이픈이 상자 아래로 흘러내리고
        ② record.js의 ov.scrollTop = ta.scrollTop 이 죽은 코드가 된다(스크롤될 여유가 없음).
        textarea 아래 안쪽 여백(12px)에 맞춰 잘라, 글줄이 있는 만큼만 하이픈이 보이게 한다. */
     top: 12px; bottom: 12px; left: 14px;
     width: 18px;
-    font-size: 16px;   /* ★아래 textarea와 같은 값이어야 하이픈이 글줄에 붙는다 */
+    font-size: 16px;   /* 아래 textarea와 같은 값이어야 하이픈이 글줄에 붙는다 */
     line-height: 1.65;
     color: var(--ds-text-muted);
     pointer-events: none;
@@ -2484,7 +2484,7 @@ textarea { resize: vertical; line-height: 1.6; }
     padding-top: 1px; white-space: nowrap; }   /* 92px = '8월 21일 (금)' 한 줄 */
 .record-recent-summary { flex: 1; font-size: 14px; color: var(--ds-text); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* '외 5줄' — 요약이라는 표시. 내용이 아니라 분량이라 날짜와 같은 무게(muted)로 둔다.
-   ★flex-shrink:0 이 핵심 — 줄어들면 긴 요약에 밀려 잘리고, 그러면 표시가 있으나 마나다. */
+   flex-shrink:0 이 핵심 — 줄어들면 긴 요약에 밀려 잘리고, 그러면 표시가 있으나 마나다. */
 .record-recent-more { font-size: 13px; color: var(--ds-text-muted); flex-shrink: 0; white-space: nowrap; padding-top: 1px; }
 
 /* 단일 사건 타임라인 — 모아보기 검색어 2글자 이상일 때 목록 위에 뜨는 카드 (worklog.js renderTimeline)
@@ -2733,7 +2733,7 @@ textarea { resize: vertical; line-height: 1.6; }
     /* 공문 항목 입력행 → 세로 스택(입력 편의) / 비교견적 표 → 가로 스크롤(정렬 유지) */
     #tab4 .doc-item-row { grid-template-columns: 1fr !important; }
     #tab4 #docTableHeader, #tab4 .doc-table-row { min-width: 420px; }
-    /* ★스크롤 상자를 표가 실제로 들어 있는 곳에 걸어야 한다. 위 min-width:420px 는 칸 정렬을
+    /* 스크롤 상자를 표가 실제로 들어 있는 곳에 걸어야 한다. 위 min-width:420px 는 칸 정렬을
        지키려는 것인데, #docTableHeader 는 .doc-cmp-table 이 아니라 .df-dashed 안에 있어
        (index.html) 스크롤될 데가 없었다 → 375px 화면에서 페이지가 통째로 82px 밀렸다(실측). */
     #tab4 .df-dashed { overflow-x: auto; }
@@ -2767,7 +2767,7 @@ textarea { resize: vertical; line-height: 1.6; }
    달력이 둘이면 무엇이 무엇인지 헷갈린다. habit.js 도 같은 폭에서만 그린다(한 쌍). */
 .hc { display: none; }
 /* 등록 폼 접기 — ::marker 를 지워야 '▶ 새 점검 일정 등록' 처럼 삼각형이 붙지 않는다.
-   ★'데스크톱은 늘 펼친다'는 규칙은 없었다 — PC 에선 접힌 채 표시도 없이 제목처럼 보여 눌러도 되는지 몰랐다
+   '데스크톱은 늘 펼친다'는 규칙은 없었다 — PC 에선 접힌 채 표시도 없이 제목처럼 보여 눌러도 되는지 몰랐다
    (10-19 UX 점검). 휴대폰과 같은 '+ / −' 와 파란 글씨를 PC 에도 준다(아래 640px 규칙은 그대로 겹친다). */
 .insp-add-fold > summary { list-style: none; display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--primary-text); }
 .insp-add-fold > summary::-webkit-details-marker { display: none; }
@@ -2789,7 +2789,7 @@ textarea { resize: vertical; line-height: 1.6; }
     .hc-wd.sun { color: var(--danger); }
     .hc-wd.sat { color: #5B7AB8; }
     /* 날짜 칸 — 동그라미 하나가 '그날 적었나'를 말한다. 숫자는 그 안에 있다.
-       ★칸은 1/7 폭(≈52px)이라 그냥 두면 타원이 된다. 폭을 높이와 같게 못박고 가운데 정렬. */
+       칸은 1/7 폭(≈52px)이라 그냥 두면 타원이 된다. 폭을 높이와 같게 못박고 가운데 정렬. */
     .hc-cell { width: 38px; height: 38px; margin: 0 auto;
         display: flex; align-items: center; justify-content: center;
         border-radius: 999px; font-size: 15px; font-weight: 700; color: var(--text-label); }
@@ -2800,7 +2800,7 @@ textarea { resize: vertical; line-height: 1.6; }
     /* 오늘은 테두리로만 표시한다 — 채우면 '적은 날'과 구별이 안 된다.
        배경은 건드리지 않는다(box-shadow 로 안쪽 테두리). */
     .hc-today { box-shadow: inset 0 0 0 2px var(--primary); }
-    /* ★오늘이면서 이미 적은 날 — 파란 칸에 파란 테두리를 그리면 통째로 안 보인다.
+    /* 오늘이면서 이미 적은 날 — 파란 칸에 파란 테두리를 그리면 통째로 안 보인다.
        흰 테두리로 뒤집어 '오늘'이 살아 있게 한다(실측: 안 하면 오늘 표시가 사라진다). */
     .hc-on.hc-today { box-shadow: inset 0 0 0 2px #fff; }
     .hc-legend { display: flex; gap: 16px; margin-top: 12px; padding-top: 12px;
@@ -2828,7 +2828,7 @@ textarea { resize: vertical; line-height: 1.6; }
 
 @media (max-width: 640px) {
     /* ── 하단 탭바 ── */
-    /* ★탭바 크기는 여기 한 곳에만 적는다.
+    /* 탭바 크기는 여기 한 곳에만 적는다.
        예전엔 탭바 높이가 '117 = 탑바(52)+탭바(57)+여유(8)' 처럼 남의 계산식 안에 숫자로
        박혀 있었다. 탭바를 키우면 그 숫자를 같이 안 고쳐서 '오늘' 화면 바닥이 잘렸다
        (운영 가이드 §9 — 한 쌍으로 움직여야 하는 CSS). 이제는 아래 세 변수만 고치면
@@ -2843,7 +2843,7 @@ textarea { resize: vertical; line-height: 1.6; }
     /* 토스트는 탭바 위에 — 바닥 28px 이면 탭바와 겹쳐 글자도 가리고 탭도 가렸다(10-19) */
     #toastContainer { left: 16px; right: 16px; bottom: calc(var(--mtab-space) + 12px); align-items: center; }
     /* 바닥에 붙은 탭바 — 아이콘 위 · 글자 아래 (시안 5a).
-       ★예전엔 14px 띄운 둥근 바였다(되돌리려면 --mtab-gap 14px · 둥근 모서리 · 그림자).
+       예전엔 14px 띄운 둥근 바였다(되돌리려면 --mtab-gap 14px · 둥근 모서리 · 그림자).
        홈바(아이폰)는 아래 안쪽 여백으로 피한다 — 바닥에 붙어 있으니 바가 그만큼 늘어나도 된다. */
     .m-tabbar {
         position: fixed;
@@ -2867,7 +2867,7 @@ textarea { resize: vertical; line-height: 1.6; }
     .m-tab-ic { position: relative; width: 26px; height: 26px; }
     .m-tab-ic svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
     /* 활성 하이라이트 — JS 없이 현재 탭 pane 상태로 판정.
-       ★하위 탭도 소속 목적지를 켠다. 이 묶음은 main.js 의 SB6_GROUP 과 **같아야** 한다 —
+       하위 탭도 소속 목적지를 켠다. 이 묶음은 main.js 의 SB6_GROUP 과 **같아야** 한다 —
          한쪽만 고치면 사이드바와 탭바가 서로 다른 곳을 켠다. */
     body:has(#tabToday.tab-pane.active)   .m-tabbar [data-tab="tabToday"],
     body:has(#tabStdLog.tab-pane.active)  .m-tabbar [data-tab="tabToday"],
@@ -2884,7 +2884,7 @@ textarea { resize: vertical; line-height: 1.6; }
     body:has(#tabNotice.tab-pane.active)  .m-tabbar [data-tab="tab6"],
     body:has(#tabMonthly.tab-pane.active) .m-tabbar [data-tab="tab6"],
     body:has(#tabWeek.tab-pane.active)    .m-tabbar [data-tab="tabWeek"] {
-        /* 시안 5a — 지금 화면은 진한 글자·굵게. 바탕색 알약은 뺐다(토스·카톡의 탭바 문법) */
+        /* 시안 5a — 지금 화면은 진한 글자·굵게. 바탕색 알약은 뺐다 */
         color: var(--text-main);
         font-weight: 800;
     }
@@ -2895,7 +2895,7 @@ textarea { resize: vertical; line-height: 1.6; }
         min-width: 18px; height: 18px; padding: 0 5px; margin: 0; box-sizing: border-box;
         border-radius: 999px; background: var(--danger); color: #fff;
         font-size: 12px; font-weight: 800; line-height: 1;
-        /* ★nowrap 필수 — 아이콘 상자(26px)의 17px 지점에서 시작해 남는 폭이 9px 뿐이라,
+        /* nowrap 필수 — 아이콘 상자(26px)의 17px 지점에서 시작해 남는 폭이 9px 뿐이라,
            두 자리부터 숫자가 '1' 위에 '9' 로 세로로 쪼개졌다(11-18 실측). 막으면 숫자만큼 옆으로 늘어난다.
            ponytail: 세 자리는 없다 — 결재 구독이 limit(50) 이라 최대 50 */
         white-space: nowrap;
@@ -3089,7 +3089,7 @@ html[data-fontsize="xlarge"] .dsp-panel { --dsp-fs: 19px; }
 html[data-fontsize="large"]  #tabToday.active { height: calc((100dvh - 96px) / 1.13); }
 html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1.25); }
 
-/* ★폭 상한을 여기서 또 걸지 말 것 — .tab-pane 이 이미 1400px 로 전 탭을 묶는다.
+/* 폭 상한을 여기서 또 걸지 말 것 — .tab-pane 이 이미 1400px 로 전 탭을 묶는다.
    여기 1180px 이 따로 있어서 '오늘'만 220px 더 좁았고, 넓은 모니터에서 이 화면만
    양옆이 휑했다(실사용 지적). 폭을 조절하려면 .tab-pane 의 max-width 한 곳만 만질 것. */
 .today-grid {
@@ -3163,7 +3163,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy-kind-sw:hover { text-decoration: underline; }
 .tdy-chip.cat { background: transparent; color: #6B7684; border: 1px solid #D8DCE1; font-weight: 600; font-size: 13px; }
 
-/* 6a 설비 점검 결과 카드 — 클로드 디자인 6a 시안 그대로(파랑 박스 + 가로 설비 칩) */
+/* 6a 설비 점검 결과 카드 — 시안 그대로(파랑 박스 + 가로 설비 칩) */
 .tdy6-fchips { display: flex; gap: 6px; flex-wrap: wrap; }
 .tdy6-fchip { white-space: nowrap; font-size: 13px; color: #3A4150; background: #fff; border: 1px solid #D6E2F5; border-radius: var(--ds-radius-input); padding: 4px 9px; }
 .tdy6-fchip.bad { font-weight: 800; color: var(--danger); border: 1.5px solid #E5484D; }
@@ -3177,7 +3177,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-hd-link { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--text-sub); cursor: pointer; }
 .tdy6-hd-link:hover { color: var(--primary-text); text-decoration: underline; }
 /* 스트림: 아래 정렬 — 최신이 항상 입력창 바로 위 */
-/* ★justify-content:flex-end 금지 — 내용이 넘치면 위쪽 초과분이 스크롤 '가능 영역'에서
+/* justify-content:flex-end 금지 — 내용이 넘치면 위쪽 초과분이 스크롤 '가능 영역'에서
    아예 빠져(scrollHeight가 안 늘어남) 위로 올라갈 수 없게 된다(모바일 실사용 재현: 1,941px 유실).
    짧을 때 아래 정렬은 첫 자식 margin-top:auto가 대신한다 — 스크롤은 정상 동작. */
 .tdy6-stream { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; background: var(--bg); }
@@ -3192,15 +3192,15 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
    점만 움직인다 — 진행률은 알 수가 없다(모델 응답은 통짜로 온다). 모르는 것을 아는 척하는
    진행 막대보다 낫다. 글자(content)가 아니라 폭(width)을 움직이는 이유는 content 애니메이션이
    브라우저마다 갈리기 때문이다. steps() 는 오래된 기기에서도 돈다.
-   ★말풍선 제거는 renderThread 재렌더가 한다 — animationend 에 매달지 않는다(§4.19).
-   ★문구 끝의 '…' 을 떼고 여기서 점을 그린다. 둘 다 두면 '중……' 이 된다 — 한 쌍이다. */
+   말풍선 제거는 renderThread 재렌더가 한다 — animationend 에 매달지 않는다(§4.19).
+   문구 끝의 '…' 을 떼고 여기서 점을 그린다. 둘 다 두면 '중……' 이 된다 — 한 쌍이다. */
 .tdy6-thinking { color: var(--text-muted); }
 .tdy6-thinking::after {
     content: '···';
     display: inline-block;
     width: 0;
     overflow: hidden;
-    white-space: nowrap;   /* ★없으면 전역 overflow-wrap:anywhere(10-19) 때문에 좁은 폭에서 점이 한 개씩 줄바꿈돼 말풍선 키가 점 3줄만큼 커졌다 줄었다 한다(11-17) */
+    white-space: nowrap;   /* 없으면 전역 overflow-wrap:anywhere(10-19) 때문에 좁은 폭에서 점이 한 개씩 줄바꿈돼 말풍선 키가 점 3줄만큼 커졌다 줄었다 한다(11-17) */
     vertical-align: bottom;
     animation: tdyDots 1.2s steps(4) infinite;
 }
@@ -3242,7 +3242,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-insp-hd { font-size: 14px; font-weight: 800; color: var(--text-main); margin-bottom: 7px; }
 .tdy6-insp-foot { font-size: 12px; color: var(--text-muted); margin-top: 7px; }
 /* 추천 입력 칩 — 입력창 바로 위. 누르면 채우기만 하고 전송은 안 한다(todayChips.js).
-   5060대 사용자 기준: 터치 높이 38px, 글자 14px. 좁은 화면에서는 wrap으로 줄바꿈(가로 넘침 없음) */
+   50~60대 사용자 기준: 터치 높이 38px, 글자 14px. 좁은 화면에서는 wrap으로 줄바꿈(가로 넘침 없음) */
 /* 배경은 스트림과 같은 var(--bg), border 없음 — .tdy6-inbar가 이미 위쪽 구분선을 갖고 있어서
    여기에 또 그으면 줄이 두 개가 된다. 스트림 아래에 이어 붙은 것처럼 보이는 게 맞다. */
 .tdy6-sugs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 16px 12px; background: var(--bg); flex-shrink: 0; }
@@ -3266,7 +3266,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-inbar textarea:focus { border-color: var(--primary); background: #fff; }
 .tdy6-tools { display: flex; align-items: center; gap: 8px; }
 /* 사진·말로 적기 — 같은 보조 버튼. 누르는 자리 44px(노안·손떨림 대비 최소치)
-   ★margin:0 필수 — 전역 `label { margin-top:20px; margin-bottom:8px }`(855행)이 폼 라벨용으로
+   margin:0 필수 — 전역 `label { margin-top:20px; margin-bottom:8px }`(855행)이 폼 라벨용으로
      걸려 있어, 안 지우면 사진 버튼만 8px 위로 뜬다(모바일 실측). */
 .tdy6-tool {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -3280,10 +3280,10 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy6-clip { position: relative; }
 .tdy6-clip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
 .tdy6-clip:focus-within, .tdy6-tool:focus-visible, .tdy6-send:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-/* ★[hidden] 을 명시적으로 살린다 — display 를 주면 UA 의 [hidden] 을 이겨서, 음성 인식이 안 되는
+/* [hidden] 을 명시적으로 살린다 — display 를 주면 UA 의 [hidden] 을 이겨서, 음성 인식이 안 되는
      브라우저(파이어폭스·카톡 안 브라우저)에 눌러도 안 되는 버튼이 뜬다.
    듣는 중 = 선택된 칸과 같은 연파랑(민원 주체 '임차인' 선택 모양) + 녹음 표시 빨간 점 하나.
-   ★좁은 폭에서는 글자가 말줄임으로 줄어든다(넘쳐서 '적기'를 밀어내지 않게). */
+   좁은 폭에서는 글자가 말줄임으로 줄어든다(넘쳐서 '적기'를 밀어내지 않게). */
 .tdy6-mic { flex-shrink: 1; min-width: 0; }
 .tdy6-mic[hidden] { display: none; }
 .tdy6-mic span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -3344,9 +3344,9 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     .tdy6-send svg { display: none; }
 }
 
-/* 사이드바 4목적지 셸 — 클로드 디자인 TURN3(오늘적기[active=잉크]/기록찾기/점검·일정/문서·결재[빨강배지]) */
+/* 사이드바 4목적지 셸 (오늘적기[active=잉크]/기록찾기/점검·일정/문서·결재[빨강배지]) */
 /* 로고는 '건' 글자 대신 4칸 그리드 아이콘.
-   ★높이를 상단바(.app-topbar 52px)와 똑같이 맞춘다 — 안 맞추면 로고와 페이지 제목이
+   높이를 상단바(.app-topbar 52px)와 똑같이 맞춘다 — 안 맞추면 로고와 페이지 제목이
    10px 어긋나 눈에 걸린다. 상단바 높이를 바꾸면 여기도 같이 바꿀 것. */
 .sb6-brand { display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 52px; box-sizing: border-box; }
 .sb6-brandname { font-size: 18px; font-weight: 800; color: #191F28; }
@@ -3375,7 +3375,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .sb6-pw { background: none; border: none; padding: 0 0 0 2px; font-size: 13px; font-family: inherit; color: var(--text-muted); cursor: pointer; text-align: left; }
 .sb6-pw:hover { color: #4B4842; }
 
-/* 6b 표준 관리일지 (읽기전용 문서) — 클로드 디자인 6b 그대로 */
+/* 6b 표준 관리일지 (읽기전용 문서) */
 /* 툴바 버튼은 절대 줄바꿈시키지 않는다 — flex가 좁은 폭에서 버튼을 min-content까지 눌러
    '‹ 오늘 / 적기'처럼 글자가 접히던 문제(모바일 390px 실측). nowrap + shrink 금지가 한 쌍. */
 /* wrap 필수 — 항목이 전부 flex:0 0 auto + nowrap이라 390px에서 합이 약 480px가 된다.
@@ -3397,7 +3397,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* '이상 무'는 확정 상태다(육안 확인 결과 특이사항 없음) — 점선 테두리로 두면 '아직 안 채운 칸'으로
    읽혀 서식 전체가 미완성처럼 보인다. 테두리 없이 본문과 같은 무게로. 누르면 '해당없음'으로
    바꿀 수 있다는 건 hover에서만 드러낸다. */
-/* ★min-height와 좌패딩을 두면 서식이 어긋난다(2026-08-13 실측):
+/* min-height와 좌패딩을 두면 서식이 어긋난다(2026-08-13 실측):
    ① min-height:32px 였을 때 버튼이 든 행만 다른 행보다 높아 '두 줄을 잡아먹는' 행이 생겼다.
    ② 좌패딩 8px 때문에 '이상 무'(버튼)가 '정상'(평문)보다 8px 오른쪽에서 시작해 열이 안 맞았다.
    → 높이는 셀 패딩에 맡기고, 좌우 패딩은 음수 마진으로 상쇄해 글자 시작점을 평문과 맞춘다
@@ -3421,7 +3421,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     background: #fff; border: 1px solid var(--border); border-radius: var(--ds-radius-card); box-shadow: 0 8px 24px rgba(20,25,40,.12); padding: 10px 12px; }
 .stdlog-doc { background: #fff; border: 1px solid #D8D5CE; border-radius: var(--ds-radius-input); box-shadow: 0 14px 38px rgba(20,25,40,.09); padding: 30px 36px; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
 .stdlog-title { text-align: center; font-size: 22px; font-weight: 800; letter-spacing: .5em; color: #1B1F27; padding-bottom: 12px; border-bottom: 2px solid #1B1F27; }
-/* 현장/일자/작성 세 항목 — 좁은 폭에서 '한빛프라자 / 1차'처럼 값이 접히지 않게 항목 단위로 줄바꿈 */
+/* 현장/일자/작성 세 항목 — 좁은 폭에서 '행복프라자 / 1차'처럼 값이 접히지 않게 항목 단위로 줄바꿈 */
 .stdlog-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: #3A4150; }
 .stdlog-meta > div { white-space: nowrap; }
 .stdlog-meta .ml-auto { margin-left: auto; }
@@ -3480,7 +3480,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .stdlog-tr.c2 .c-stat { flex: 0 0 74px; padding: 8px 12px; }
 /* 표 칸 사이 세로줄(2026-11-13 시안) — 줄이 행 높이를 다 채우려면 칸이 늘어나야 한다(빈 비고 칸에서 짧은 토막이 됐다).
    칸 안 내용은 세로 가운데로 — 칸마다 글자 하나 또는 요소 하나뿐이라(stdlog.js 의 행 템플릿) 세로 flex 로 충분하다.
-   ★c3·c2 의 align-items:center 보다 뒤에 있어야 이긴다(같은 특이도). */
+   c3·c2 의 align-items:center 보다 뒤에 있어야 이긴다(같은 특이도). */
 .stdlog-tbl > .stdlog-tr { align-items: stretch; }
 .stdlog-tbl > .stdlog-tr > div { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
 .stdlog-tbl > .stdlog-tr > .c-stat { align-items: flex-end; }
@@ -3492,11 +3492,11 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* 8c 기록 찾기 허브 — 페이지 안 탭(사이드바는 1단계만). active=파랑 언더라인 */
 /* 탭 머리 띠 — 높이 35px + 아래 18px 이 전 화면의 시작선을 정한다.
    형제 화면이 없는 탭(오늘 적기·현황판·분쟁 도우미)도 항목 하나짜리로 같은 띠를 둔다.
-   ★flex-shrink:0 필요 — 오늘 적기 패널은 flex 컬럼이라 없으면 띠가 눌린다. */
+   flex-shrink:0 필요 — 오늘 적기 패널은 flex 컬럼이라 없으면 띠가 눌린다. */
 .hub-tabs { display: flex; gap: 2px; border-bottom: 1.5px solid var(--border); margin-bottom: 18px; flex-shrink: 0; }
 .hub-tab { font-size: 15px; font-weight: 600; color: var(--text-muted); padding: 7px 14px 9px; cursor: pointer; border-bottom: 2.5px solid transparent; margin-bottom: -1.5px; }
 .hub-tab:hover { color: var(--text-main); }
-/* ★첫 탭만 왼쪽 여백을 뗀다 — 안 그러면 탭 글자만 14px 안쪽에 서서, 15개 화면 전부에서
+/* 첫 탭만 왼쪽 여백을 뗀다 — 안 그러면 탭 글자만 14px 안쪽에 서서, 15개 화면 전부에서
    탭·범례·본문이 세 개의 기준선을 갖는다(2026-08-22 실측: 탭글자 246 / 콘텐츠 232).
    활성 탭의 밑줄도 같이 왼쪽 끝에 맞는다. */
 .hub-tabs > .hub-tab:first-child { padding-left: 0; }
@@ -3504,7 +3504,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .hub-tabs.docs-hub { flex-wrap: wrap; }
 
 /* 모아보기 일지 행 — 한 줄에 내용, 그 아래 '시각 · 분류'.
-   메타는 부차 정보라 작고 연하게 두지만, 실사용자가 5060 이라 --text-muted(5.5:1) 아래로는
+   메타는 부차 정보라 작고 연하게 두지만, 실사용자가 50~60대라 --text-muted(5.5:1) 아래로는
    내리지 않는다. 회색을 더 연하게 하고 싶으면 크기·굵기로 위계를 만들 것(§감사 A-1). */
 .moa-rows { margin-top: 8px; }
 .moa-row { padding: 5px 0; }
@@ -3514,9 +3514,9 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 
 /* 허브탭 모바일 — 좁은 화면에서 6개(문서·결재)가 두 줄로 접혀 72px 을 먹었다(한 줄이면 36px).
    접지 말고 가로로 밀게 둔다. 여섯 개 다 닿을 수 있고 높이는 한 줄로 고정된다.
-   ★반드시 위 .hub-tabs.docs-hub 선언 **뒤에** 있어야 한다 — 특이도가 같아서 순서로만 이긴다.
+   반드시 위 .hub-tabs.docs-hub 선언 **뒤에** 있어야 한다 — 특이도가 같아서 순서로만 이긴다.
      앞쪽 모바일 블록에 뒀다가 조용히 무효가 됐다(2026-08-24 실측: 여전히 72px).
-   ★스크롤바는 감추되 스크롤은 살린다 — 막으면 뒤쪽 탭에 영영 못 간다. */
+   스크롤바는 감추되 스크롤은 살린다 — 막으면 뒤쪽 탭에 영영 못 간다. */
 @media (max-width: 640px) {
     .hub-tabs, .hub-tabs.docs-hub {
         flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch;
@@ -3539,7 +3539,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 
 /* 8f 법정 점검 카드 — 흰 카드 + 임박 건만 좌측 빨강(사람이 기다리는 일) */
 /* 법정 점검 — 카드 4장이 아니라 목록 하나. 같은 속성을 가진 일정이라 행이 맞다.
-   ★정보는 네 조각(이름·날짜·남은 일수·조치)뿐인데 카드가 높이 120px을 먹고 있었다. */
+   정보는 네 조각(이름·날짜·남은 일수·조치)뿐인데 카드가 높이 120px을 먹고 있었다. */
 .insp-add-hd { font-size: 16px; font-weight: 700; color: var(--text-main); margin-bottom: 10px; }
 .insp-list { border-top: 1px solid var(--border); }
 .insp-row {
@@ -3607,8 +3607,8 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 @media (max-width: 1100px) { .doc-2pane { grid-template-columns: minmax(0, 1fr); } }
 
 /* 13a 폼 밀도 — 시안 토큰: 라벨 12px/700, 입력 13px·8px 11px, 섹션 간격 9px (세로 2,000→700px)
-   ★2026-08-14 실사용 요청으로 한 단계 키움(입력 13→14px, 패딩 8/11→10/12, 간격 9→12).
-   시안 밀도는 화면을 700px로 줄이려던 값이라 5060 사용자에게 빡빡했다. 더 키우지는 말 것 —
+   2026-08-14 실사용 요청으로 한 단계 키움(입력 13→14px, 패딩 8/11→10/12, 간격 9→12).
+   시안 밀도는 화면을 700px로 줄이려던 값이라 50~60대 사용자에게 빡빡했다. 더 키우지는 말 것 —
    좌측 폼이 더 길어지면 우측 A4 미리보기와 세로가 심하게 어긋난다(2단 배치가 무너져 보임). */
 .doc-form { display: flex; flex-direction: column; gap: 12px; }
 .df-label { font-size: 13px; font-weight: 700; color: #3A4150; padding-bottom: 4px; display: flex; align-items: center; }
@@ -3647,7 +3647,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     font-size: 16px; color: var(--text-main); font-family: inherit; width: 100%; box-sizing: border-box; outline: none;
 }
 /* 회의록 회계표 입력은 표 셀 문법 유지 (doc-form 토큰이 덮지 않게)
-   ★선택자에 input을 붙여야 한다 — `.doc-form input[type="text"]`은 속성 선택자 때문에
+   선택자에 input을 붙여야 한다 — `.doc-form input[type="text"]`은 속성 선택자 때문에
    특이성이 (0,2,1)이라 `.doc-form .acc-input`(0,2,0)을 이긴다. 위 입력 토큰을 키웠더니
    결산표 셀까지 같이 커져서(13→14px) 조밀한 표가 틀어졌다. 2026-08-14 실측. */
 .doc-form input.acc-input { text-align: center; padding: 6px 8px; font-size: 13px; }
@@ -3668,7 +3668,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 
 /* 펼친 구획 — 접기(.df-fold)를 걷은 자리(2026-08-24 실사용 요청).
    상자·간격은 접기와 똑같이 두고 제목만 <summary> 대신 평범한 글자로 바꾼다.
-   ★그래야 접기가 남아 있는 다른 화면(지출품의·회의록)과 생김새가 안 갈린다. */
+   그래야 접기가 남아 있는 다른 화면(지출품의·회의록)과 생김새가 안 갈린다. */
 .df-sec { border: 1.5px solid var(--border); border-radius: var(--ds-radius-input); background: #fff;
           display: flex; flex-direction: column; gap: 12px; padding: 13px; }
 .df-sec-hd { font-size: 14px; font-weight: 700; color: var(--text-main); }
@@ -3715,7 +3715,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .dsp-page .dsp-head-title { color: #fff; font-size: 16px; font-weight: 800; }
 .dsp-page .dsp-new-btn { background: #262B33; color: #B9BDC4; border: 1px solid #3A4150; }
 /* L5: 법적 고지("법률 자문 아님")가 11.5px는 너무 작음 — 노안 기준 상향 */
-/* ★이 문구만 어두운 바탕(#1B1F27) 위에 얹힌다 — 밝은 화면용 보조 회색을 쓰면
+/* 이 문구만 어두운 바탕(#1B1F27) 위에 얹힌다 — 밝은 화면용 보조 회색을 쓰면
    3.37:1 로 오히려 안 보인다. 대비는 방향이 있다. */
 .dsp-page .dsp-disclaimer { background: transparent; color: #969DAB; border: none; padding: 2px 22px 8px; font-size: 13px; }
 .dsp-page .dsp-scroll { background: transparent; }
@@ -3733,7 +3733,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .dsp-page .dsp-send { background: #fff; color: var(--text-main); }
 
 /* ============================================================
-   멀티빌딩 로그인 — claude.ai/design "로그인 멀티빌딩" 구현
+   멀티빌딩 로그인
    (brand-/lp-/login- 클래스는 기존 styles.css에 이미 존재. 아래는 추가분)
    ============================================================ */
 .login-panel { overflow: hidden; }
@@ -3796,7 +3796,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .fav-star { flex-shrink: 0; color: #F59E0B; cursor: pointer; }
 .fav-star svg { width: 15px; height: 15px; display: block; }
 .fav-star.off { color: #D8DEE6; }
-/* ★min-height 없이 flex:1 로 두면 아래 코드 입력·불러오기 버튼·데모 줄과 공간을 다투다
+/* min-height 없이 flex:1 로 두면 아래 코드 입력·불러오기 버튼·데모 줄과 공간을 다투다
    목록이 한 줄도 못 되게 눌려, 현장 이름이 가로로 잘린 채 반쪽만 보인다(실제 증상).
    최소 두 줄은 확보하고, 넘치면 스크롤한다. */
 .site-list-scroll { display: flex; flex-direction: column; gap: 7px; overflow-y: auto; padding-right: 4px; margin-right: -4px; flex: 1 1 auto; min-height: 148px; max-height: 320px; }
@@ -3809,12 +3809,12 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 
 /* ── 알림 피드 ── */
 /* '오늘 챙길 일' — 섹션 → 목록 → 상태.
-   ★예전엔 흰 패널(.today-panel) 안에 회색 바닥을 깔고 그 위에 흰 카드를 최대 10장 얹었다.
+   예전엔 흰 패널(.today-panel) 안에 회색 바닥을 깔고 그 위에 흰 카드를 최대 10장 얹었다.
      카드 안의 카드다. 같은 정보가 두 배 높이를 먹었고, 열 장이 전부 같은 무게라 무엇이
      급한지는 오히려 안 보였다(디자인 검토 19·25번).
      지금은 상자를 전부 걷고 섹션 제목 + 한 줄 목록이다. 급한 것은 점 색과 오른쪽 상태
      글자(빨강)가 말한다 — 테두리로 말하지 않는다.
-   ★바닥을 흰색으로 되돌리지 말 것: 회색 바닥은 그 위에 카드를 얹으려고 있던 것이라,
+   바닥을 흰색으로 되돌리지 말 것: 회색 바닥은 그 위에 카드를 얹으려고 있던 것이라,
      카드를 없앤 지금 회색으로 두면 패널 안에 색이 다른 영역이 또 생긴다. */
 .today-feed {
     background: var(--ds-surface);
@@ -3824,7 +3824,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 }
 /* 섹션이 전부 같은 간격이면 화면을 내려가며 한 덩어리로 읽힌다 — 사이를 벌린다 */
 .tdy-sec + .tdy-sec { margin-top: 22px; }
-/* ★섹션 제목은 회색이 아니라 진한 글자다 — 회색으로 두면 오른쪽 상태 글자, 안내 문구와
+/* 섹션 제목은 회색이 아니라 진한 글자다 — 회색으로 두면 오른쪽 상태 글자, 안내 문구와
    같은 무게로 읽혀 화면이 온통 회색이 된다(실사용에서 회색 글자가 많아 산만하다는 지적).
    지금 회색은 한 단계뿐이다: 오른쪽 상태(.tdy-r-m). 제목은 진하고, 값은 회색이다. */
 .tdy-sec-hd {
@@ -3841,7 +3841,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
    같은 무게로 두면 열 줄이 전부 할 일처럼 읽힌다. */
 .tdy-sec.ref { background: var(--primary-bg); border-radius: var(--ds-radius-card); padding: 10px 12px; margin-left: -12px; margin-right: -12px; }
 .tdy-sec.ref .tdy-sec-hd { border-bottom-color: rgba(0,0,0,0.06); }
-/* ★줄 높이를 들쭉날쭉하게 두지 않는다 — 제목은 최대 두 줄, 상태값은 첫 줄에 맞춘다.
+/* 줄 높이를 들쭉날쭉하게 두지 않는다 — 제목은 최대 두 줄, 상태값은 첫 줄에 맞춘다.
    예전엔 민원 제목이 세 줄까지 늘어나고 그 한가운데에 날짜가 떠 있어, 줄마다 높이도
    기준선도 달랐다. 그게 "정신없다"의 큰 몫이었다. 잘린 뒷부분은 눌러서 보면 된다. */
 .tdy-r {
@@ -3853,7 +3853,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy-r:hover { background: var(--ds-surface-hov); }
 .tdy-r.quiet { cursor: default; }
 .tdy-r.quiet:hover { background: transparent; }
-/* ★상태 점(불릿)을 없앴다 — 색으로 급한 것을 알리려면 "빨강 = 급함"을 외워야 한다.
+/* 상태 점(불릿)을 없앴다 — 색으로 급한 것을 알리려면 "빨강 = 급함"을 외워야 한다.
    외워야 하는 신호는 63세 소장에게 신호가 아니다. 급한 것은 오른쪽 상태 글자가
    말로 한다("기한 지남", "D-4"). 점은 되살리지 말 것. */
 .tdy-r-t {
@@ -3862,7 +3862,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     word-break: keep-all; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
-/* ★'정리 안 된 기록'만 두 줄 자르기를 푼다. 여기 줄은 다듬어진 요약이 아니라
+/* '정리 안 된 기록'만 두 줄 자르기를 푼다. 여기 줄은 다듬어진 요약이 아니라
    소장이 친 원문이라, 뒤가 잘리면 '일지로'와 '지우기' 중 무엇을 누를지 판단이 안 된다.
    다른 섹션은 제목이 이미 짧아 두 줄 제한이 맞다 — 이 섹션만 예외다. */
 .tdy-sec-raw .tdy-r-t { -webkit-line-clamp: unset; display: block; }
@@ -3871,7 +3871,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 /* 오른쪽 상태 — '5개월간 6건'·'D-12'가 그 줄의 결론이다. 노안 대비 13px 유지 */
 .tdy-r-m { flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--ds-text-sub); line-height: 21.75px; }
 
-/* ★'누르면 뭐가 되는지'를 보이게 하는 두 가지 —
+/* '누르면 뭐가 되는지'를 보이게 하는 두 가지 —
      ① 이동하는 줄엔 › (다른 화면으로 간다는 신호)
      ② 상태를 바꾸는 줄엔 진짜 버튼([완료]) — 줄 전체를 누르게 두면 발견도 안 되고,
         제목 읽으려다 잘못 눌러 민원이 완료돼 버린다. 되돌리기 비싼 동작은 명시적으로. */
@@ -3889,7 +3889,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 }
 .tdy-r-done:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-bg); }
 /* '정리 안 된 기록'의 두 번째 버튼(지우기). 같은 크기·같은 자리에 두되 색만 낮춘다 —
-   ★파괴 쪽이 더 눈에 띄면 잘못 눌린다. 강조는 '일지로'(건지는 쪽)가 가져간다. */
+   파괴 쪽이 더 눈에 띄면 잘못 눌린다. 강조는 '일지로'(건지는 쪽)가 가져간다. */
 .tdy-r-drop {
     flex-shrink: 0; align-self: flex-start; margin-left: 6px;
     min-height: 34px; padding: 0 12px;
@@ -3907,9 +3907,9 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .tdy-more:hover { color: var(--primary-text); text-decoration: underline; }
 
 @media (max-width: 640px) {
-    /* ★휴대폰 '오늘'은 자기 머리줄(건물 이름 · 메뉴)을 쓴다 — 상단바·'오늘 적기' 띠·세그(기록하기|알림)는
+    /* 휴대폰 '오늘'은 자기 머리줄(건물 이름 · 메뉴)을 쓴다 — 상단바·'오늘 적기' 띠·세그(기록하기|알림)는
        숨긴다. 화면 단계(홈 → 적기 → 분류 확인 → 완료)는 파일 끝 '휴대폰 오늘' 블록이 맡는다(2026-10-02).
-       ★예전엔 여기서 세그로 두 패널을 갈아 끼우고 #tabToday 높이를 100dvh 에서 계산했다
+       예전엔 여기서 세그로 두 패널을 갈아 끼우고 #tabToday 높이를 100dvh 에서 계산했다
          (탑바·탭바·zoom 세 짝). 단계별 전체 화면은 position:fixed 라 그 계산이 없어졌다. */
     #tabToday > .hub-tabs, #tabToday .today-seg { display: none; }
     /* 추천 입력 칩: 라벨까지 넣을 자리가 없다. 칩만 남긴다 */
@@ -3949,13 +3949,13 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     .stdlog-fac-btn { border: none !important; padding: 0 !important; min-height: 0 !important; background: none !important; }
 }
 
-/* ★모바일 보정 — 반드시 파일 '끝'에 둘 것. 같은 특이성은 나중 선언이 이기므로
+/* 모바일 보정 — 반드시 파일 '끝'에 둘 것. 같은 특이성은 나중 선언이 이기므로
    중간에 두면 아래쪽 기본 규칙(.tl-chip 3055행 등)에 통째로 밀려 죽는다(2026-08-06 실측). */
 @media (max-width: 640px) {
     .tl-chip { min-height: 44px; }
     .tl-print { height: 40px; padding: 0 18px; }
     .tdy6-sug { min-height: 44px; }
-    /* 오늘탭 상하 여백 압축(실사용자 지적 2026-08-06) — 812px 화면에서 첫 카드까지 92px을
+    /* 오늘탭 상하 여백 압축 — 812px 화면에서 첫 카드까지 92px을
        여백이 먹고 있었다. 말풍선·알림 영역을 그만큼 돌려준다. */
     /* #mainDashboard .tab-pane.active(1,2,0)가 이겨서 .active까지 붙여 동률+후순위로 이긴다 */
     /* 12px — 다른 탭과 같은 값. 예전엔 6px 였는데, 탭 머리 띠가 생기기 전 이 탭만
@@ -3973,14 +3973,14 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     /* 표준 관리일지 — 390px에서 좌우 36px 여백이 본문을 짓눌러 메타·표가 죄다 접혔다.
        여백을 줄이고 버튼 크기를 손가락 기준(44px)으로 맞춘다. */
     .stdlog-doc { padding: 20px 14px; }
-    /* ★모바일에서 툴바가 계단처럼 세 줄로 어긋났다(2026-08-24 실측):
+    /* 모바일에서 툴바가 계단처럼 세 줄로 어긋났다(2026-08-24 실측):
          '오늘 적기'만 1줄 / 전날+날짜가 2줄 / '인쇄·PDF'가 혼자 3줄.
        원인은 .stdlog-datenav 의 margin-left:auto 다 — 줄이 접히면 **접힌 줄마다** 걸려
        남은 폭을 밀어내서, 넷이 한 덩어리로 안 읽힌다.
        두 줄로 못박는다: 위 = 날짜 탐색 한 줄, 아래 = '인쇄 / PDF 저장' 한 줄(2026-11-13).
        '‹ 오늘 적기'는 숨긴다 — 이 폭에선 하단 탭(.m-tabbar, 같은 640px 경계)의 첫 칸이 같은 일을 한다.*/
     .stdlog-bar { gap: 6px; }
-    /* ★직계 자식으로만 한정한다 — .stdlog-back 은 '오늘 적기'와 '전날' 둘 다 쓰는 클래스라,
+    /* 직계 자식으로만 한정한다 — .stdlog-back 은 '오늘 적기'와 '전날' 둘 다 쓰는 클래스라,
        그냥 걸면 .stdlog-datenav 안쪽 '전날'에도 order 가 붙어 날짜보다 뒤로 밀린다
        ("2026-08-24  ‹ 전날" 순서로 뒤집혔다). */
     .stdlog-bar > .stdlog-back  { display: none; }
@@ -3989,7 +3989,7 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
        이 폭에서는 자리까지 빼서 날짜 줄과 인쇄 줄의 좌우 끝을 맞춘다(JS 무변경 · 지난 날짜면 그대로 보인다) */
     #stdlogNextBtn[style*="hidden"] { display: none; }
     .stdlog-bar > .stdlog-out { order: 2; flex: 1 1 100%; gap: 6px; }
-    /* 기간 인쇄는 폰에서 뺀다(사용자 2026-11-13 "모바일은 날짜만 보게") — 여러 날 묶음 인쇄는 PC 일이다 */
+    /* 기간 인쇄는 폰에서 뺀다 — 여러 날 묶음 인쇄는 PC 일이다 */
     .stdlog-out > .stdlog-range { display: none; }
     .stdlog-out > .stdlog-print { flex: 1 1 auto; }
     .stdlog-back, .stdlog-print { min-height: 44px; padding: 0 10px; font-size: 13px; }
@@ -4033,9 +4033,9 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
 .brand-legal:hover { color: #fff; border-bottom-color: rgba(255,255,255,0.7); }
 
 /* 자동 로그인 알림 배너 (auth.js showAutoLoginBanner)
-   ★2026-08-27 사고에서 나온 것 — 저장된 세션으로 자동 진입했다는 사실을 진입 순간에 알린다.
+   2026-08-27 사고에서 나온 것 — 저장된 세션으로 자동 진입했다는 사실을 진입 순간에 알린다.
    우하단 토스트를 안 쓴 이유: 그날 놓친 탑바 역할명과 같은 주변시 자리라 또 놓친다.
-   그래서 상단 중앙. 실사용자가 5060이라 본문 17px / 부제 14px 로 잡았다.
+   그래서 상단 중앙. 실사용자가 50~60대라 본문 17px / 부제 14px 로 잡았다.
    z-index 는 토스트(20000) 아래, 나머지 화면 위. */
 .auto-login-banner {
     position: fixed;
@@ -4064,10 +4064,10 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
     cursor: pointer; transition: background 0.15s, border-color 0.15s;
 }
 .auto-login-banner .alb-switch:hover { background: rgba(255,255,255,0.13); border-color: rgba(255,255,255,0.7); }
-/* ★사라지는 중에는 클릭을 가로채지 않는다 — 애니메이션이 안 도는 환경(배경 탭)에서
+/* 사라지는 중에는 클릭을 가로채지 않는다 — 애니메이션이 안 도는 환경(배경 탭)에서
    요소가 남아도 아래 화면을 막지 않게 하는 두 번째 안전장치. auth.js 의 시간 제거와 한 쌍. */
 .auto-login-banner.hide { animation: albOut 0.24s ease forwards; pointer-events: none; }
-/* ★translateX(-50%) 를 키프레임 안에도 넣어야 한다 — transform 은 통째로 덮이므로
+/* translateX(-50%) 를 키프레임 안에도 넣어야 한다 — transform 은 통째로 덮이므로
    빼면 애니메이션 동안 배너가 왼쪽으로 튄다. */
 @keyframes albIn  { from { opacity: 0; transform: translateX(-50%) translateY(-18px); }
                     to   { opacity: 1; transform: translateX(-50%) translateY(0); } }
@@ -4078,13 +4078,13 @@ html[data-fontsize="xlarge"] #tabToday.active { height: calc((100dvh - 96px) / 1
    브라우저 비밀번호 관리자가 '이 비번이 누구 것인지' 알아보려면 username 필드가 있어야 한다.
    한 오리진(buildingdaily-app.web.app)에 계정이 3개라 이게 없으면 자동완성이 엉킨다.
    회색 배경 = 편집 대상이 아니라는 신호. 타이핑은 시키지 않는다. */
-/* ★특이도 함정: styles.css:875 의 전역 `input[type="text"], ...` 는 (0,1,1) 이라
+/* 특이도 함정: styles.css:875 의 전역 `input[type="text"], ...` 는 (0,1,1) 이라
    클래스 하나(0,1,0)로는 못 이긴다. `.lp-user-input` 으로 적었더니 padding·border-radius
    ·color·background·font-size 가 **전부 조용히 무시됐다**(2026-08-27 실측 — 읽기전용 칸이
    일반 입력칸과 똑같이 보였다). 그래서 `input.lp-user-input` 으로 (0,1,1) 을 맞춘다.
    같은 특이도면 뒤에 오는 쪽이 이기고, 이 규칙은 파일 끝에 있다.
-   ★font-size 는 일부러 안 적는다 — 전역 16px 을 그대로 쓴다. 그보다 작게 두면 iOS 가
-   포커스 때 화면을 확대하고, 실사용자가 5060 이라 크기는 클수록 낫다. */
+   font-size 는 일부러 안 적는다 — 전역 16px 을 그대로 쓴다. 그보다 작게 두면 iOS 가
+   포커스 때 화면을 확대하고, 실사용자가 50~60대라 크기는 클수록 낫다. */
 input.lp-user-input {
     margin-top: 14px;
     border-radius: var(--ds-radius-lg);   /* .lp-pw-input 과 같은 모양 */
@@ -4106,9 +4106,9 @@ input.lp-user-input {
      ② 좌우도 .main-content 의 20px(1294행)만큼 들어가 전폭이 아니었다.
         ≤640px 에만 있는 margin:0 -14px(3503행)가 이 구간엔 없다.
    고침: 위 패딩을 걷어 sticky 가 y=0 에 붙게 하고, 상단바가 햄버거를 왼쪽 패딩으로 품는다.
-   ★≤640px 은 햄버거를 숨기고 모바일 탭바를 쓰므로 건드리지 않는다(min-width:641px).
+   ≤640px 은 햄버거를 숨기고 모바일 탭바를 쓰므로 건드리지 않는다(min-width:641px).
      >900px 은 사이드바가 상시 노출이라 역시 무관하다.
-   ★햄버거는 .main-content 밖의 fixed 라 글자확대 zoom(1.13/1.25)을 안 받는데
+   햄버거는 .main-content 밖의 fixed 라 글자확대 zoom(1.13/1.25)을 안 받는데
      상단바는 안쪽이라 받는다 — 그래서 상단바 높이가 52 가 아니라 59(=52×1.13)로 그려진다.
      세로 가운데를 zoom 배율마다 정확히 맞출 수는 없어, 기본값(large)에서 맞도록 7px 로 둔다. */
 @media (min-width: 641px) and (max-width: 900px) {
@@ -4197,11 +4197,11 @@ input.lp-user-input {
 
 /* ============================================================
    전후 비교 (features/compare.js) — 2026-09-11
-   ★목록 썸네일(56×56·90×90, object-fit:cover) 규칙을 가져다 쓰지 말 것. cover 는 세로 사진의
+   목록 썸네일(56×56·90×90, object-fit:cover) 규칙을 가져다 쓰지 말 것. cover 는 세로 사진의
      위아래를 잘라 누수·균열·파손 같은 핵심 부위가 사라진다. 여기선 전부 contain — 원본 전체.
-   ★좌우/위아래는 기기 폭이 아니라 화면 방향으로 가른다. 폰을 세워 들면 위아래, PC·폰을 눕히면
+   좌우/위아래는 기기 폭이 아니라 화면 방향으로 가른다. 폰을 세워 들면 위아래, PC·폰을 눕히면
      좌우 — 흔한 조합 전부에서 사진이 더 크게 나오는 쪽이다(폰 세로·세로 사진: 228×406 vs 187×333).
-   ★마커(원·화살표)를 붙일 자리: .cmp-cell 이 position:relative 라 안에 <svg> 를 inset:0 으로 겹치면
+   마커(원·화살표)를 붙일 자리: .cmp-cell 이 position:relative 라 안에 <svg> 를 inset:0 으로 겹치면
      된다. viewBox 를 사진 원본 크기로, preserveAspectRatio="xMidYMid meet" 로 두면 contain 의
      레터박스와 정확히 겹친다. 좌표는 원본 대비 0~1 비율로 저장할 것(컨테이너 픽셀 ✗ — 화면 크기가
      바뀌면 어긋난다). 필드·빈 구조는 아직 만들지 않았다.
@@ -4213,7 +4213,7 @@ input.lp-user-input {
 /* 라벨 테두리: 비교 화면의 여백은 검은색이라 어두운 바탕만 두면 모양이 묻히고 글자만 뜬다 */
 .cmp-cell figcaption { position: absolute; top: 10px; left: 10px; padding: 4px 14px; border-radius: var(--ds-radius-pill); background: rgba(15, 23, 42, 0.85); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45); color: #fff; font-size: 16px; font-weight: 700; pointer-events: none; }
 
-/* 뷰어의 진입 버튼 — 사진 아래에 쌓는다. ★절대 위치로 띄우면 겹치지 않게 사진을 180px 줄여야 해서
+/* 뷰어의 진입 버튼 — 사진 아래에 쌓는다. 절대 위치로 띄우면 겹치지 않게 사진을 180px 줄여야 해서
    PC 에서 사진이 14% 작아졌다(720→620, 실측). 쌓으면 원래 90% 가 남기던 여백에 들어가 710 으로 거의 그대로다 */
 #imageViewerModal { flex-direction: column; gap: 14px; }
 #imageViewerModal img { max-height: calc(100% - 90px); }
@@ -4236,8 +4236,8 @@ input.lp-user-input {
 .cmp-item .cmp-cell { aspect-ratio: 1 / 1; background: #f1f5f9; }
 
 /* ── 사진 뷰어 좌우 넘기기 (2-3, 2026-09-13) ─────────────────────────
-   목록 썸네일은 그대로 두고 판독은 뷰어에서 한다. 실사용자가 5060 이라 누르기 쉬운 크기로.
-   ★display 를 여기서 주지 않는다 — 주면 UA 의 [hidden] 을 이겨서 1장일 때도 화살표가 뜬다. */
+   목록 썸네일은 그대로 두고 판독은 뷰어에서 한다. 실사용자가 50~60대라 누르기 쉬운 크기로.
+   display 를 여기서 주지 않는다 — 주면 UA 의 [hidden] 을 이겨서 1장일 때도 화살표가 뜬다. */
 .viewer-nav {
     position: absolute;
     top: 50%;
@@ -4269,17 +4269,17 @@ input.lp-user-input {
 /* ============================================
    휴대폰 '오늘' — 홈 → 적기 → 분류 확인 → 저장 완료 (시안 5a~5c · 2026-10-02)
    ============================================
-   ★화면 단계는 #tabToday 의 data-mscreen 하나다(today.js setMScreen). 데스크톱은 이 값을 안 보고
+   화면 단계는 #tabToday 의 data-mscreen 하나다(today.js setMScreen). 데스크톱은 이 값을 안 보고
      .tdm-* 를 통째로 숨긴다 — 바로 아래 한 줄이 그 경계다.
-   ★적기·분류 확인·완료는 position:fixed; inset:0 으로 화면을 덮는다. 글자 확대(zoom) 안에서도
+   적기·분류 확인·완료는 position:fixed; inset:0 으로 화면을 덮는다. 글자 확대(zoom) 안에서도
      inset 은 화면에 그대로 맞는다(실측 390×844 · 1.25배 → 390×844). 100vh 처럼 배율로 나눌 짝이 없다(§4.12).
-   ★색은 둘만 — 일지 = 파랑(--primary) · 민원 = 주황. 나머지는 회색 단계와 흰 카드(시안 5a "색 두 가지만").
-   ★크기는 시안의 em(16px 기준)을 px 로 옮겼다. 앱의 가/가/가(zoom)가 그대로 키운다. */
+   색은 둘만 — 일지 = 파랑(--primary) · 민원 = 주황. 나머지는 회색 단계와 흰 카드(시안 5a "색 두 가지만").
+   크기는 시안의 em(16px 기준)을 px 로 옮겼다. 앱의 가/가/가(zoom)가 그대로 키운다. */
 .tdm-head, .tdm-start, .tdm-saved, .tdm-write-hd, .tdm-write-hint,
 .tdm-review, .tdm-done, .tdm-sheet, .tdy6-send-m, .tdm-home-heading, .tdm-write-title,
 .tdm-mobile-label, .tdm-field-label, .tdm-voice-card, .tdm-notice-heading, .tdm-notice-link { display: none; }
 
-/* css-tokens:예외 시작 — 휴대폰 '오늘': Claude Design 5a~5c(2026-10-02) 시안의 큰 글자(17)와 둥근 모서리(10~22)를 그대로 둔다.
+/* css-tokens:예외 시작 — 휴대폰 '오늘': 디자인 시안 5a~5c(2026-10-02) 시안의 큰 글자(17)와 둥근 모서리(10~22)를 그대로 둔다.
    5060 가독성이 목적이라 앱 단계로 접지 않는다(진단 문서 9절 2a·2b, DESIGN.md 토큰과 단계). 색은 예외가 아니다. */
 @media (max-width: 640px) {
     body:has(#tabToday.tab-pane.active) .app-topbar { display: none; }
@@ -4309,7 +4309,7 @@ input.lp-user-input {
     .tdm-link { border: 0; background: none; padding: 6px 0; font: inherit; font-size: 16px; font-weight: 700; color: var(--primary); cursor: pointer; }
 
     /* 한 줄 = 내용 + 보조 한 줄 + › (시안 5a: 줄 모양은 하나로).
-       ★일지·민원 아이콘 상자는 뺐다(2026-10-02) — 줄이 묶음 제목과 같은 왼쪽 선에서 시작한다 */
+       일지·민원 아이콘 상자는 뺐다(2026-10-02) — 줄이 묶음 제목과 같은 왼쪽 선에서 시작한다 */
     .tdm-row {
         width: 100%; display: flex; align-items: flex-start; gap: 12px;
         padding: 10px 0; border: 0; background: none; text-align: left;
@@ -4708,7 +4708,7 @@ input.lp-user-input {
 /* ============================================
    로그인·계정 창 (디자인 일관성 7단계, 2026-11-02)
    ============================================
-   ★직접 적힌 색(#EF4444·#94A3B8·#475569·#F1F5F9·#B45309·#FEF3C7)과 여러 번 반복되던 글자 모양을 모았다.
+   직접 적힌 색(#EF4444·#94A3B8·#475569·#F1F5F9·#B45309·#FEF3C7)과 여러 번 반복되던 글자 모양을 모았다.
      여백·동적 값(카드 열 수)·기능용 인라인(현장 코드 칸의 text-security, JS 가 켜고 끄는 display)은
      login-multi.js·auth.js 에 그대로 둔다. 기준은 DESIGN.md 토큰과 단계 */
 .form-err { color: var(--danger); font-size: 14px; font-weight: 700; }
@@ -4724,7 +4724,7 @@ input.lp-user-input {
 /* ============================================
    보수 이력 (디자인 일관성 8단계, 2026-11-02)
    ============================================
-   ★직접 적힌 토스 회색 다섯·연파랑 넷(옛 값은 이 커밋의 diff 에 있다 — 여기 적으면 토큰 검사가 주석에 걸린다)과
+   직접 적힌 회색 다섯·연파랑 넷(옛 값은 이 커밋의 diff 에 있다 — 여기 적으면 토큰 검사가 주석에 걸린다)과
      두 번 이상 반복되던 인라인을 모았다. 한 번만 쓰는 배치(여백·flex)와 JS 가 켜고 끄는 display 는
      index.html·dashboard.js 에 그대로 둔다. 서랍 규칙의 본진은 index.html 의 #tabMaint <style> 이고 그쪽 색도
      같은 토큰으로 바꿨다. 18px 모서리·800 굵기는 글자·모서리 단계에서 따로. 기준은 DESIGN.md 토큰과 단계 */
@@ -4763,7 +4763,7 @@ input.lp-user-input {
 /* ============================================
    결재함 뷰어 틀 (디자인 일관성 9단계, 2026-11-03)
    ============================================
-   ★approvals.js 가 문자열 상수(ROW·TTL·BTN_* …)를 html.raw 로 style="" 에 붙이던 것을 클래스로 옮기고,
+   approvals.js 가 문자열 상수(ROW·TTL·BTN_* …)를 html.raw 로 style="" 에 붙이던 것을 클래스로 옮기고,
      버튼에 직접 적혀 있던 남색·회색을 토큰으로 바꿨다. 저장된 문서 본문(sanitize 하는 doc.html)·카드 점 색·
      JS 가 켜고 끄는 display 는 그대로. 기준은 DESIGN.md 토큰과 단계 */
 .appr-row { padding: 14px 4px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; }
@@ -4801,7 +4801,7 @@ input.appr-search[hidden] { display: none; }
 /* ============================================
    문서 작성 폼 — 기안·지출·회의록·공고 (디자인 일관성 10단계, 2026-11-03)
    ============================================
-   ★폼 쪽만. 서식 함수(buildOfficialDocHtml·generateMeetDoc·buildExpenseDocHtml·buildNoticeHtml)와
+   폼 쪽만. 서식 함수(buildOfficialDocHtml·generateMeetDoc·buildExpenseDocHtml·buildNoticeHtml)와
      documentBlocks.js 의 본문 블록은 저장·인쇄되는 문서라 손대지 않았다. JS 가 켜고 끄는 display·
      한 번짜리 배치·카드 점 색은 인라인 그대로. 기준은 DESIGN.md 토큰과 단계 */
 .df-head-right { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 10px; }
@@ -4829,7 +4829,7 @@ input.appr-search[hidden] { display: none; }
 /* ============================================
    캘린더·회의록 조회·모아보기 (디자인 일관성 11단계, 2026-11-03)
    ============================================
-   ★직접 적힌 색과, 속성 둘 이상이 두 번 넘게 반복되던 인라인만. 달력 일정 칩의 주황(.cal-event 기본)과
+   직접 적힌 색과, 속성 둘 이상이 두 번 넘게 반복되던 인라인만. 달력 일정 칩의 주황(.cal-event 기본)과
      카드 점 색은 상태 배지·점 팔레트와 같이 정할 일이라 둔다. 기준은 DESIGN.md 토큰과 단계 */
 /* 캘린더 달 머리줄 · 결재함·회의록 뷰어 머리줄 */
 .pane-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
@@ -4848,7 +4848,7 @@ input.appr-search[hidden] { display: none; }
 /* ============================================
    월별 보고서 화면 (디자인 일관성 15단계, 2026-11-03)
    ============================================
-   ★화면 쪽만. 인쇄본은 monthlyReport.js 의 printMonthlyReport 가 데이터로 따로 짓는 문서라 이 규칙을 안 탄다.
+   화면 쪽만. 인쇄본은 monthlyReport.js 의 printMonthlyReport 가 데이터로 따로 짓는 문서라 이 규칙을 안 탄다.
      지출·보수 두 섹션이 같은 줄 모양을 두 벌로 적고 있던 것을 모았다. 기준은 DESIGN.md 토큰과 단계 */
 .btn.mr-nav { height: 36px; padding: 0 13px; font-size: 15px; font-weight: 800; }
 .mr-box { background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-card); margin-bottom: 14px; overflow: hidden; }
@@ -4862,7 +4862,7 @@ input.appr-search[hidden] { display: none; }
 .mr-row-ttl { font-size: 15px; font-weight: 600; color: var(--ds-text); line-height: 1.4; }
 .mr-meta { font-size: 12px; color: var(--ds-text-muted); margin-top: 4px; }
 /* 월별 보고서 숫자 카드 줄 (index.html #monthlyReportSummary — 예전엔 인라인 repeat(5)).
-   ★화면용이다. 인쇄본은 monthlyReport.js 가 새 창에 따로 그린다(.summary) — 여기를 바꿔도 인쇄는 그대로 */
+   화면용이다. 인쇄본은 monthlyReport.js 가 새 창에 따로 그린다(.summary) — 여기를 바꿔도 인쇄는 그대로 */
 #monthlyReportSummary { grid-template-columns: repeat(5, 1fr); }
 @media (max-width: 640px) {
     /* 다섯 칸이면 칸 폭이 55px 라 제목이 한 자씩 세로로, '340,000원'이 '34/0,0/00/원'으로 쌓였다(11-16 점검)
@@ -4885,7 +4885,7 @@ input.appr-search[hidden] { display: none; }
 #mainDashboard[data-officer] .sb6-item[data-tab="tab7"] { --ofc-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M8 13h8M8 17h8'/%3E%3C/svg%3E"); }
 
 /* ══ 관리단 B안 (12-06 · docs/design/officer-1206/관리단_시안.html) ══
-   본사 웹과 같은 말: 연한 틀(12-07 본사 C안에 맞춤 — 다우 4.0 tint · 위 막대·레일 #F7F6FE + 선) · 흰 작업면 · 보라 강조 하나 · 상태는 글자.
+   본사 웹과 같은 말: 연한 틀(12-07 본사 C안에 맞춤 — 위 막대·레일 #F7F6FE + 선) · 흰 작업면 · 보라 강조 하나 · 상태는 글자.
    #mainDashboard[data-officer] = 회장·부회장(auth.js). 데스크톱만 — 휴대폰은 기존 관리단 모바일 그대로.
    ponytail: 현장 앱 마크업 위에 겹쳐 입힌다(본사 hq.css 와 같은 방식). 관리단 화면을 더 늘리면 전용 파일로 뺄 것. */
 @media (min-width: 761px) {
@@ -4893,7 +4893,7 @@ input.appr-search[hidden] { display: none; }
         --text-main: #1C1C1C; --text-sub: #4A4B4C; color: var(--text-main); line-height: 1.5; }   /* 글자색·줄간(화면 1.5)도 본사 기준표 값으로(현장 앱 #1B1F27·#626976 대신 — 12-07 check-hq-tokens 관리단 측정) */
     #mainDashboard[data-officer] button { line-height: inherit; }   /* 단추는 브라우저가 줄간을 normal 로 되돌린다 */
 
-    /* 레일 — 본사 hq-web.css 레일과 같은 값(다우 4.0 ._5Z61wq_Menu): 항목 64 · 아이콘 상자 32(모서리 8) · 이름 12/500 · 선택 = 상자만 보라 + 이름 보라 */
+    /* 레일 — 본사 hq-web.css 레일과 같은 값: 항목 64 · 아이콘 상자 32(모서리 8) · 이름 12/500 · 선택 = 상자만 보라 + 이름 보라 */
     #mainDashboard[data-officer] .sidebar { width: 84px; min-width: 84px; background: var(--ofc-frame); border-right: 1px solid var(--ofc-line); padding: 0 0 12px; }
     #mainDashboard[data-officer] :is(.sb6-site, .sb6-div, .sb6-fs, .sb6-pw, .sb6-user-av, .sb6-user-role, .sb6-badge) { display: none !important; }
     #mainDashboard[data-officer] .sb6-brand { height: 52px; padding: 0; justify-content: center; }
@@ -5164,7 +5164,7 @@ input.appr-search[hidden] { display: none; }
 .seal-slot { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .seal-thumb { width: 44px; height: 44px; object-fit: contain; }
 
-/* ══ 관리단 휴대폰 — 그룹웨어 모바일식(12-07 사용자 "관리단부터 적용" · 시안 scratch/mobile-gw-1207/시안.html · 짜임 docs/design/gw-mobile-1207) ══
+/* ══ 관리단 휴대폰 — 모바일 그룹웨어식(시안 scratch/mobile-gw-1207/시안.html · 짜임 docs/design/gw-mobile-1207) ══
    큰 제목 상단 · 떠 있는 알약 탭바(메뉴 칸 맨 왼쪽 · 현재 칸 회색 알약) · 카드 대신 회색 띠로 묶음 나눔 ·
    문서 열람 전체 화면 + 아래 고정 [반려][승인] · 메뉴 = 전체 화면(프로필 · 즐겨찾기 격자 · 설정).
    소장(관리단 아님)·데스크톱은 무영향 — 전부 #mainDashboard[data-officer] + ≤640px.
@@ -5176,7 +5176,7 @@ input.appr-search[hidden] { display: none; }
     #mainDashboard[data-officer] { --primary: #5B47E0; --primary-bg: #EFEDFD; --primary-text: #3D2DB8; --primary-light: #EFEDFD; }
     :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) {
         --text-main: #1C1C1C; --text-sub: #4A4B4C; --ofc-gray: #F5F6F8; --ofc-line: #EAECEF; }
-    /* 탭바 — 떠 있는 알약(다우). 메뉴 칸은 맨 왼쪽 */
+    /* 탭바 — 떠 있는 알약. 메뉴 칸은 맨 왼쪽 */
     :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .m-tabbar { height: 64px; padding: 6px;
         }
     :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .m-tab-ic, :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .m-tab-ic svg { width: 22px; height: 22px; }
@@ -5293,8 +5293,8 @@ input.appr-search[hidden] { display: none; }
     :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) .sidebar .sb6-pw::after { content: "›"; margin-left: auto; font-size: 18px; color: #9B9C9E; }
 }
 
-/* ══ 소장 휴대폰 — 그룹웨어 모바일식(12-08 사용자 "휴대폰부터" · 시안 scratch/mobile-gw-1207/소장-휴대폰-전부.html) ══
-   ★body.ui-v2 일 때만 — auth.js 가 현장 문서 uiV2:true(또는 주소 ?ui=v2)일 때 켠다. 없으면 옛 화면 그대로 = 파일럿(샘플위탁사) 무변경.
+/* ══ 소장 휴대폰 — 모바일 그룹웨어식(시안 scratch/mobile-gw-1207/소장-휴대폰-전부.html) ══
+   body.ui-v2 일 때만 — auth.js 가 현장 문서 uiV2:true(또는 주소 ?ui=v2)일 때 켠다. 없으면 옛 화면 그대로 = 파일럿 무변경.
    공통 틀(알약 탭바·큰 제목·메뉴 전체 화면·문서 열람·결재 목록)은 위 관리단 묶음을 :is(…, .ui-v2 #mainDashboard) 로 같이 쓴다.
    여기는 소장 화면만: 탭바 현재 칸 · 오늘 적기 · 업무 기록 · 점검·일정 · 문서·결재 ＋ 새 문서.
    ponytail: 기록 하위 화면(모아보기·보수 이력·캘린더)과 작성 화면(기안·공고문·지출품의·회의록·월별 보고서)은 틀(탭바·제목·탭줄)만 바뀌고 속은 그대로 — 다음 차례 */
@@ -5312,7 +5312,7 @@ input.appr-search[hidden] { display: none; }
     body.ui-v2:has(:is(#tabSafety, #tab1).tab-pane.active) .m-tabbar [data-tab="tabSafety"],
     body.ui-v2:has(:is(#tab6, #tab4, #tab5, #tab7, #tab8, #tabNotice, #tabMonthly).tab-pane.active) #mainDashboard:not([data-officer]) .m-tabbar [data-tab="tab6"] { background: #F0F1F3; color: var(--text-main); font-weight: 600; }
     .ui-v2 #mainDashboard:has(.sidebar.open) .m-tabbar [data-tab] { background: none !important; color: var(--text-sub) !important; font-weight: 500 !important; }
-    /* 하위 화면 탭줄 = 글자 탭 + 밑줄(다우) */
+    /* 하위 화면 탭줄 = 글자 탭 + 밑줄 */
     .ui-v2 #mainDashboard:not([data-officer]) .hub-tab { border: 0; border-radius: 0; background: none; font-weight: 400; box-shadow: none; }
     /* 문서·결재와 작성 화면의 '결재함·기안·공고문…' 탭줄은 ＋ 새 문서 시트가 대신한다(6개가 넘쳐 '회의록'이 잘리던 줄) */
     .ui-v2 #mainDashboard:not([data-officer]) :is(#tab6, #tab4, #tab5, #tab7, #tab8, #tabNotice, #tabMonthly) .hub-tabs.docs-hub { display: none; }
@@ -5385,8 +5385,8 @@ input.appr-search[hidden] { display: none; }
     .ui-v2 #mainDashboard .sidebar .sb6-item.sb6-sub::after { content: "›"; position: static; width: auto; height: auto; margin: 0 0 0 auto; background: none; -webkit-mask: none; mask: none; font-size: 18px; color: #9B9C9E; }
 }
 
-/* ══ 소장 휴대폰 그룹웨어식 — 하위 화면(12-08 사용자 "하위 화면 계속" · 시안 scratch/mobile-gw-1207/시안폰-{기록모아보기,보수이력,캘린더,표준관리일지,현황판}.png)
-   ★body.ui-v2 휴대폰만. 카드 상자 → 평평한 목록 + 회색 띠/회색 블록, 탭이 하나뿐인 탭줄은 숨김 */
+/* ══ 소장 휴대폰 그룹웨어식 — 하위 화면(시안 scratch/mobile-gw-1207/시안폰-{기록모아보기,보수이력,캘린더,표준관리일지,현황판}.png)
+   body.ui-v2 휴대폰만. 카드 상자 → 평평한 목록 + 회색 띠/회색 블록, 탭이 하나뿐인 탭줄은 숨김 */
 @media (max-width: 640px) {
     .ui-v2 #mainDashboard:not([data-officer]) .hub-tabs:not(:has(> .hub-tab + .hub-tab)) { display: none; }   /* 표준 관리일지·현황판·분쟁 도우미 — 제목과 같은 글 한 칸뿐 */
 
@@ -5464,8 +5464,8 @@ input.appr-search[hidden] { display: none; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabLegal .dsp-send { border-radius: 8px; background: var(--primary); color: #fff; }
 }
 
-/* ══ 소장 데스크톱 — 그룹웨어식 틀(12-09 사용자 "데스크톱 화면 전체" · 시안 scratch/mobile-gw-1207/소장-데스크톱-시안.html) ══
-   ★body.ui-v2 + 901px 이상만 — 파일럿(샘플위탁사)·휴대폰·태블릿 무변경. 관리단 B안 틀(위 막대·아이콘 레일)과 같은 값, 색만 소장 파랑.
+/* ══ 소장 데스크톱 — 그룹웨어식 틀(시안 scratch/mobile-gw-1207/소장-데스크톱-시안.html) ══
+   body.ui-v2 + 901px 이상만 — 파일럿·휴대폰·태블릿 무변경. 관리단 B안 틀(위 막대·아이콘 레일)과 같은 값, 색만 소장 파랑.
    1단계 = 틀만: 위 막대(로고·현장명·사용자) · 72 레일(아이콘+이름) · 220 메뉴 열(= 허브탭을 세로로) · 탭 하나짜리 화면은 큰 제목.
    ponytail: 마크업은 그대로 두고 CSS 로만 겹쳐 입힌다. 화면별 속(표·KPI 줄)은 다음 단계 */
 @media (min-width: 901px) {
@@ -6297,7 +6297,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalViewArea .pane-head { order: -2; padding: 0 0 16px; margin: 0 0 24px; border-bottom: 1px solid var(--v2-line); }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalViewArea .pane-head .dash-card-title { display: none; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] .v2-big-back { order: -1; }
-    /* 크게 보기 단추 줄 — 머리 줄의 '인쇄 / PDF' 왼쪽에 같은 크기로 붙인다(12-10 사용자 "이상하다": 큰 회색 단추가 머리선에 걸쳐 떠 있었다).
+    /* 크게 보기 단추 줄 — 머리 줄의 '인쇄 / PDF' 왼쪽에 같은 크기로 붙인다(큰 회색 단추가 머리선에 걸쳐 떠 있었다).
        상태 글은 오른쪽 '결재 진행'이, 인쇄는 머리 줄 단추가 이미 말하므로 여기선 뺀다. 86px = 인쇄 단추 폭 + 간격 */
     .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalActionArea { order: -1; display: flex; justify-content: flex-end; align-items: center; gap: 8px; height: 30px; margin: -71px 86px 41px 0; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6[data-v2big] #approvalActionArea > div { display: contents !important; }
@@ -6354,8 +6354,8 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
 }
 
 /* ── 22단계 — 표준 관리일지: 제목 · ‹ 날짜 › … 기간 인쇄 · 인쇄 / 그 아래 서식을 크게.
-   ★서식(.stdlog-doc) 안쪽은 손대지 않는다 — 폭만 넓힌다. 인쇄 창에는 .ui-v2 가 없어 이 규칙이 안 걸린다.
-   (12-09 사용자 "일자 목록 지우고 일지를 크게" — 왼쪽 달 목록·미리보기 배치는 걷었다) ── */
+   서식(.stdlog-doc) 안쪽은 손대지 않는다 — 폭만 넓힌다. 인쇄 창에는 .ui-v2 가 없어 이 규칙이 안 걸린다.
+   (왼쪽 달 목록·미리보기 배치는 걷었다) ── */
 @media (min-width: 901px) {
     .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .hub-tabs, .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-bar > .stdlog-back { display: none; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog .stdlog-bar { justify-content: flex-start; gap: 12px; max-width: 1000px; margin: 0 auto 16px; }
@@ -6366,7 +6366,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabStdLog { padding-bottom: 32px; }
 }
 
-/* ── 23단계 — 공문·지출품의서·회의록도 공고문처럼 오른쪽에 미리보기를 늘 띄운다(12-09 사용자 "공고문 미리보기처럼").
+/* ── 23단계 — 공문·지출품의서·회의록도 공고문처럼 오른쪽에 미리보기를 늘 띄운다.
    예전엔 '미리보기' 단추로 여는 창이었다(시안). 단추·창 머리는 걷고, 상자는 공고문(#tabNotice) 규칙을 그대로 옮겼다 ── */
 @media (min-width: 901px) {
     .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-2pane { display: grid; grid-template-columns: minmax(0, 1fr) min(420px, 34%); gap: 24px; align-items: start; }
@@ -6431,7 +6431,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-c-st { text-align: left; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-c-st small[data-d] { font-size: 0; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-c-st small[data-d]::after { content: attr(data-d); font-size: 12px; }
-    /* 오늘 기록 — 메신저 모양(12-10 사용자 "카톡 같은 느낌"): 옅은 대화창 바탕 · 내 말 = 오른쪽 파랑 · 정리 결과 = 왼쪽 흰 말풍선 + 앱 아이콘(묶음 첫 칸만).
+    /* 오늘 기록 — 메신저 모양: 옅은 대화창 바탕 · 내 말 = 오른쪽 파랑 · 정리 결과 = 왼쪽 흰 말풍선 + 앱 아이콘(묶음 첫 칸만).
        한 건 = 한 줄(내용 … 분류 ×). '✓ 저장됨'은 모든 건에 같아 걷고, 고치기·바꾸기는 마우스를 올리거나 키보드로 들어갈 때만 */
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream { gap: 6px; padding: 20px 20px 16px; background: #EEF2F8; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-stream > .tdy6-ai { position: relative; margin-left: 44px; max-width: calc(80% - 44px); border: 0; border-radius: 4px 14px 14px 14px; background: #fff; box-shadow: 0 1px 1px rgba(0,0,0,.04); }
@@ -6445,7 +6445,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-line { grid-column: 1; grid-row: 1; font-size: 14px; line-height: 1.5; color: var(--text-main); }
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-meta { grid-column: 2; grid-row: 1; margin: 0; font-size: 12px; color: #6B6C70; white-space: nowrap; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-ok { display: none; }
-    /* 분류 표시 — 일지는 아무 표시 없이, 민원만 '민원' 한 칸(12-10 사용자 확정). 접수·완료·세부 분류는 민원 목록에서 본다.
+    /* 분류 표시 — 일지는 아무 표시 없이, 민원만 '민원' 한 칸. 접수·완료·세부 분류는 민원 목록에서 본다.
        날짜가 밀렸거나 · 카톡 · 자동 정리 안 됨처럼 예외일 때만 붙는 표시는 남긴다 */
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-meta { display: flex; gap: 4px; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-kc, .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdy6-saved-ex i { display: none; }
@@ -6498,7 +6498,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(2) > input { box-sizing: border-box; width: 100% !important; max-width: 136px; min-width: 0; margin: 12px 0 !important; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(3) > input { box-sizing: border-box; width: calc(100% - 12px) !important; min-width: 0; margin: 12px 12px 12px 0 !important; }
     /* 한 줄에 다 안 들어가면 두 줄로(12-25) — 기본 글자(크게) 1280~1366px 노트북에서 '회의 장소'가 두세 글자만 보였다.
-       ★창 폭이 아니라 그 줄의 폭으로 잰다 — 글자 확대(zoom)에 따라 같은 창에서도 줄 폭이 달라서다 */
+       창 폭이 아니라 그 줄의 폭으로 잰다 — 글자 확대(zoom)에 따라 같은 창에서도 줄 폭이 달라서다 */
     .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2, .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row { container-type: inline-size; }
     @container (max-width: 640px) {
         .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(1) > .df-label { grid-row: 1 / 3 !important; }
@@ -6546,7 +6546,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab6 .appr-list-head { display: flex; align-items: center; min-height: 36px; }
 }
 
-/* ── 26단계: 오늘 화면 바탕 구분 (2026-12-10 사용자 "배경이 다 흰색이라 구분 안 된다") ──
+/* ── 26단계: 오늘 화면 바탕 구분 ──
    바탕을 옅은 회색으로 깔고 숫자 칸·기록·먼저 확인할 일을 흰 칸으로 띄운다. 제목은 칸 밖(바탕 위)에 둔다.
    ponytail: 오늘 화면만 — 다른 화면에도 같은 꼴을 원하면 .main-content:has(...) 대상을 늘린다 */
 @media (min-width: 901px) {
@@ -6558,7 +6558,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-panel-hd { border-bottom: 0; }   /* 흰 칸 테두리와 겹치는 진한 줄 */
 }
 
-/* ── 27단계: 휴대폰 점검·일정을 시안대로 (2026-12-14 사용자 "바뀐 것도 정렬·UX 개판") ──
+/* ── 27단계: 휴대폰 점검·일정을 시안대로 ──
    기준 scratch/mobile-gw-1207/시안폰-점검일정.png — 달력 → '다가오는 점검 N' → 목록 → 등록·설비는 아래.
    줄 전체가 '완료'(투명 단추를 줄 위로 펼침) · 남은 날 알약 폭 고정(완료·관리 열이 줄마다 흔들렸다) · 달력은 빨간 글자만.
    ponytail: 순서는 flex order 로만 바꿨다 — 마크업 순서(데스크톱 표)는 그대로 */
@@ -6646,11 +6646,11 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday details.wf-feed-group[open] > summary::after { transform: rotate(90deg); }
 }
 
-/* ── 30단계: 휴대폰 여정 정리 (2026-12-14 사용자 "꼭 필요한 버튼인지·빠진 건 없는지") ──
+/* ── 30단계: 휴대폰 여정 정리 ──
    점검 줄 = [이름·날짜] [D-9 | 증빙 2] › — 줄 어디를 눌러도 증빙·처리 창(진행 중이면 완료 체크된 채로).
    '완료'·'재개'·'관리' 단추는 휴대폰에서 걷는다: 재개 = 창의 '완료' 체크 해제, 증빙 = 같은 창, 수정·삭제 = 창 아래 줄.
    업무 기록 '임시 저장'도 걷는다 — 입력 0.2초 뒤·화면 떠날 때·1분마다 기기에 이미 저장된다(drafts.js).
-   접힘(details) 기본 세모 ▶ 는 새 디자인 전체에서 뺀다(사용자 "검정 세모 엥간해서 다 빼"). */
+   접힘(details) 기본 세모 ▶ 는 새 디자인 전체에서 뺀다. */
 .insp-evm, .insp-open, .wf-ev-manage { display: none; }
 .ui-v2 summary { list-style: none; }
 .ui-v2 summary::-webkit-details-marker { display: none; }
@@ -6677,7 +6677,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab2 .record-journal[data-saved="1"] .record-card-head::after { content: "저장됨"; color: var(--primary-text, #1D4ED8); font-weight: 600; }
 }
 
-/* ── 31단계: 관리단 휴대폰 메뉴·이번 주 배치 (2026-12-14 사용자 "이런 거 너무 신경 쓰여 · 정보 배치도 잘 안 된 것 같고") ──
+/* ── 31단계: 관리단 휴대폰 메뉴·이번 주 배치 ──
    메뉴: 즐겨찾기 격자는 아래 탭줄과 같은 세 칸이라 뺀다(뜬 숫자 배지도 같이 사라진다). 프로필 → 설정 두 줄만.
    이번 주: 숫자 카드 4개는 바로 아래 목록과 같은 숫자라 뺀다. 오른쪽 상자 글자('3일')는 글자로, 결재 대기 줄은 누르면 그 문서. */
 #tabWeek .ow-tap { cursor: pointer; }
@@ -6704,7 +6704,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     #mainDashboard[data-officer] #tabWeek .ow-tap:active { background: rgba(0, 0, 0, .04); }
 }
 
-/* ── 32단계: 휴대폰 점검 창 = 아래에서 올라오는 시트 (2026-12-14 · 참고 wwit.design 바텀시트 19개 앱) ──
+/* ── 32단계: 휴대폰 점검 창 = 아래에서 올라오는 시트 (2026-12-14) ──
    공통 꼴: 위 모서리만 둥글게 · 제목 왼쪽 굵게 · 맨 아래 꽉 찬 주 버튼. 손잡이 막대는 끌어 닫기가 없어 넣지 않는다(가짜 손잡이).
    바깥 누르기로 닫지 않는다 — 메모를 쓰다 잘못 누르면 날아간다. 닫기는 '닫기' 글자 하나. */
 @media (max-width: 640px) {
@@ -6719,7 +6719,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
 }
 @keyframes wfSheetUp { from { transform: translateY(100%); } to { transform: none; } }
 
-/* ── 33단계: 휴대폰 전 화면 한 규칙으로 (2026-12-15 사용자 "전체적인 모바일 디자인을 다듬으라니까") ──
+/* ── 33단계: 휴대폰 전 화면 한 규칙으로 ──
    14화면을 한 장에 놓고 화면끼리 어긋난 것만 고쳤다(scratch/mobile-gw-1207/all-1215.mjs).
    ① 머리 오른쪽 '소장' 동그라미 — 혼자 쓰는 앱에서 내 역할 표시는 정보가 없다. 관리단 머리에는 원래 없다
    ② 메뉴 — 프로필 아래 8px 회색 띠 하나, 그 아래는 전부 64px 줄 + 1px 선(분쟁 도우미·글자 크기·카톡 연결·비밀번호)
@@ -6756,8 +6756,8 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     #mainDashboard[data-officer] #tab7 .meet-card::after { content: "›"; margin-left: auto; font-size: 18px; color: var(--text-muted); }
 }
 
-/* ── 34단계: 휴대폰 = 국내 금융앱식 카드 화면 (2026-12-15 사용자 "윗 보고 UI 고치라고") ──
-   기준: wwit.design 홈 — 삼쩜삼·뱅크샐러드·카카오페이·토스. 공통 규칙 넷만 옮긴다.
+/* ── 34단계: 휴대폰 = 국내 금융앱식 카드 화면 ──
+   공통 규칙은 넷이다.
    ① 연회색 바탕(#F2F4F6) 위에 흰 카드(모서리 20px) — 8px 회색 띠로 가르던 것을 카드 사이 틈으로
    ② 제목은 굵고 크게(18px), 값은 굵게, 이름표는 작은 회색
    ③ 보조 단추·알약은 테두리 없이 옅은 바탕 — 테두리 상자가 화면마다 제각각이던 근원
@@ -6810,7 +6810,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) [data-action="setApprovalTypeFilter"]:not(.active) { border-color: transparent !important; background: #fff !important; }
 }
 
-/* ── 35단계: V3 모바일 전면 개편 — wwit.design 5대 레퍼런스 + C안 홈 (2026-12-15 재정비) ──
+/* ── 35단계: V3 모바일 전면 개편 (2026-12-15) ──
    순백(#FFFFFF) 단일 캔버스 + 전폭 8px(#F2F4F6) 슬랩 + 카드 최대 1장(C안은 풀블리드 히어로 + 순백 시트 상승)
    데스크톱(>640px) · 비-ui-v2 파일럿 · 인쇄(@media print)는 영향 없음. */
 .tdm-c-hero, .tdm-c-slide2, .tdm-c-dots, .tdm-c-headline, .tdm-c-preview, .tdm-c-urgent, .tdm-v3-sec, .tdm-v3-more, .ow-c-hero, .safety-v3-add, .safety-v3-bar, .safety-v3-list-title, .safety-v3-sort, .insp-v3-kicker, .insp-v3-sub, .insp-v3-pill, .insp-v3-go, .insp-v3-done-meta, .insp-v3-empty, .appr-v3-kicker, .appr-v3-sub, .appr-v3-right, .appr-v3-summary { display: none; }
@@ -8884,7 +8884,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
         box-shadow: none !important;
     }
 
-    /* 13~16 작성 폼 (작성|미리보기 세그먼트 슬림화 + 당근 헤어라인 적층 + 네이버페이 금액 4등분) */
+    /* 13~16 작성 폼 (작성|미리보기 세그먼트 슬림화 + 얇은 선 적층 + 금액 4등분) */
     .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab8) .wf-document-view {
         background: #F2F4F6 !important;
         padding: 3px !important;

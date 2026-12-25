@@ -25,7 +25,7 @@
  */
 
 const { onRequest } = require("firebase-functions/https");
-// 지역: 서울(asia-northeast3) — Firestore 와 같은 곳(12-07 사용자 "서울로 옮겨" · 미국 왕복 0.35초·잠든 뒤 첫 호출 3–4초 실측).
+// 지역: 서울(asia-northeast3) — Firestore 와 같은 곳(미국 왕복 0.35초·잠든 뒤 첫 호출 3–4초 실측).
 //   ponytail: us-central1 도 같이 둔다 — 옛 화면(캐시)이 아직 미국 주소를 부른다. 새 화면이 다 퍼지면 region 에서 빼고
 //   `firebase functions:delete hqSites --region us-central1` 처럼 지운다(messages.js hqMessages 도 같이).
 const logger = require("firebase-functions/logger");
@@ -62,10 +62,10 @@ function attachList(a) {
 
 // 공문 본문 블록(2026-10-09) — 본문 사진은 '첨부'가 아니다. fileCount 에 넣지 않고(이중 집계 방지),
 //   hqFile 번호만 첨부 뒤에 잇는다(fileIdx). 주소는 내보내지 않는다 — 바이트는 hqFile 로만.
-//   ★bodyImages 와 bodyBlocks 의 사진 순서가 같아야 번호가 맞는다 — 둘 다 같은 걸러내기를 쓴다.
+//   bodyImages 와 bodyBlocks 의 사진 순서가 같아야 번호가 맞는다 — 둘 다 같은 걸러내기를 쓴다.
 const isBodyImage = b => b?.type === "image" && typeof b.src === "string";
 // 표의 합친 칸·정렬·굵게·열 폭 — 모양만 넘긴다(화면이 documentBlocks.js 의 같은 검사를 한 번 더 거친다)
-//   ★열 수 60 은 documentBlocks.js LIMIT_COLS 와 한 쌍 — 여기만 작으면 본사 화면에서 표 오른쪽이 잘린다.
+//   열 수 60 은 documentBlocks.js LIMIT_COLS 와 한 쌍 — 여기만 작으면 본사 화면에서 표 오른쪽이 잘린다.
 const tableShape = b => ({ widths: list(b.widths).slice(0, 60).map(Number).filter(Number.isFinite), merges: list(b.merges).slice(0, 2000).filter(m => Array.isArray(m) && m.length === 4 && m.every(Number.isInteger)),
   fmt: Object.fromEntries(Object.entries(b.fmt && typeof b.fmt === "object" ? b.fmt : {}).slice(0, 5000).map(([k, v]) => [String(k).slice(0, 9), { ...(["left", "center", "right"].includes(v?.a) ? { a: v.a } : {}), ...(v?.b === true ? { b: true } : {}) }])) });
 const rawBodyBlocks = r => { const d = list(r.docBodyBlocks); return d.length ? d : list(r.bodyBlocks); };
@@ -235,7 +235,7 @@ exports.hqSites = onRequest({ region: ["us-central1", "asia-northeast3"], invoke
         lastLogDate: s ? (s.lastLogDate || null) : null,
         todayLogLines: s ? (s.todayLogLines || 0) : 0,
         todayComplaints: s ? (s.todayComplaints || 0) : 0,
-        // ★제목만. 본문·주체·연락처는 내려보내지 않는다 — 본사가 내용을 보려면 현장을 열어야 한다.
+        // 제목만. 본문·주체·연락처는 내려보내지 않는다 — 본사가 내용을 보려면 현장을 열어야 한다.
         //   길이·개수 상한은 쓰는 쪽(summary.js)에서 이미 걸었고, 여기서 한 번 더 자른다.
         todayComplaintTitles: s && Array.isArray(s.todayComplaintTitles)
           ? s.todayComplaintTitles.slice(0, 3).map((t) => String(t).slice(0, 40)) : [],
@@ -283,7 +283,7 @@ exports.hqSiteData = onRequest({ region: ["us-central1", "asia-northeast3"], inv
 
   try {
     const db = getFirestore();
-    // ★IDOR 방어 — 클라이언트가 보낸 aptId를 믿지 않고 소속을 매번 확인한다.
+    // IDOR 방어 — 클라이언트가 보낸 aptId를 믿지 않고 소속을 매번 확인한다.
     const apt = await authorizedHqSite(db, me, aptId);
     if (!apt) {
       logger.warn("hq_idor_blocked", { uid: me.uid, orgId: me.orgId, aptId });
@@ -305,7 +305,7 @@ exports.hqSiteData = onRequest({ region: ["us-central1", "asia-northeast3"], inv
   }
 });
 
-// 저장된 다운로드 URL → 버킷 안 경로. ★이 현장 폴더(apartments/{aptId}/) 밖이면 null —
+// 저장된 다운로드 URL → 버킷 안 경로. 이 현장 폴더(apartments/{aptId}/) 밖이면 null —
 //   소장이 남의 현장 파일 주소를 자기 문서에 적어 넣어도 본사 함수가 대신 열어 주지 않는다(대리 열람 방지).
 function storagePathOf(url, bucketName, aptId) {
   let u;
@@ -329,10 +329,10 @@ const FILE_SOURCES = {
   logs: { collection: "workLogs", urls: d => list(d.workPhotos) },
   complaints: { collection: "complaints", urls: d => list(d.photos) },
 };
-// ★SVG·HTML 은 안 된다 — 바이트가 본사 앱 주소의 blob 이 되면, 새 탭으로 열 때 그 속 스크립트가 앱 권한으로 돈다
+// SVG·HTML 은 안 된다 — 바이트가 본사 앱 주소의 blob 이 되면, 새 탭으로 열 때 그 속 스크립트가 앱 권한으로 돈다
 //   (2026-11-17 보안 감사가 Edge 로 재현). 화면(features/hq.js SAFE_FILE)도 같은 목록으로 한 번 더 본다 — 한 쌍.
 const FILE_TYPES = /^(?:image\/(?:jpe?g|png|gif|webp|heic|heif|avif|bmp)|application\/pdf)$/;
-// ★invoker 를 직접 적는다(운영 가이드 §3.6 — 새 함수는 전역 상속을 믿지 않는다).
+// invoker 를 직접 적는다(운영 가이드 §3.6 — 새 함수는 전역 상속을 믿지 않는다).
 exports.hqFile = onRequest({ region: ["us-central1", "asia-northeast3"], invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.status(204).send("");
@@ -348,7 +348,7 @@ exports.hqFile = onRequest({ region: ["us-central1", "asia-northeast3"], invoker
   const legacy = Object.hasOwn(body, "approvalId");
   const kind = legacy ? "approvals" : String(body.kind || "");
   const recordId = String(legacy ? body.approvalId : body.id ?? "");
-  // ★hasOwn — 'constructor' 같은 이름으로 Object 의 것을 집어 오지 않게
+  // hasOwn — 'constructor' 같은 이름으로 Object 의 것을 집어 오지 않게
   const source = Object.hasOwn(FILE_SOURCES, kind) ? FILE_SOURCES[kind] : null;
   const idx = Number(body.idx);
   // 첨부 + 본문 사진(최대 30) — 번호 상한을 그만큼 넓혔다
@@ -466,7 +466,7 @@ exports.hqGuard = { cors, verifyHq, kstToday };   // market.js(사업장 분석)
 
 // ── 5) 문제 예측 (읽기 전용 계산) — 2026-12-25 ──────────────
 // 관리 현장 전체의 최근 90일 일지·민원에서 같은 곳·같은 증상이 되풀이된 것을 모아 차례를 매긴다(weekly.js buildForecast).
-//   ★확률·예상 날짜를 만들지 않는다 — 몇 번·간격·고친 뒤인지와 근거 원문만 낸다. 저장하지 않는다.
+//   확률·예상 날짜를 만들지 않는다 — 몇 번·간격·고친 뒤인지와 근거 원문만 낸다. 저장하지 않는다.
 // ponytail: 누를 때마다 전부 읽는다(현장 수 × 90일치 문서 · 한 번에 10원 안쪽). 자주 쓰면 밤에 한 번 계산해 저장하는 쪽으로.
 const MAX_FORECAST = 30, FORECAST_BATCH = 20, MAX_FORECAST_SITES = 300;
 exports.hqForecast = onRequest({ region: "asia-northeast3", invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {

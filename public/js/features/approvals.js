@@ -31,7 +31,7 @@ function sanitizeStoredHtml(html) {
     ]);
 
     // 안쪽이 '읽을 글'이 아닌 태그 — 벗기면 원문이 본문 글자로 튀어나온다.
-    // ★2026-08-24 실사용 장애: 지출품의서를 임시저장함에서 열면 @media print 규칙이
+    // 2026-08-24 실사용 장애: 지출품의서를 임시저장함에서 열면 @media print 규칙이
     //   문서 맨 위에 통째로 글자로 찍혔다. 아래 unwrap(텍스트로 치환)이 <style>에도
     //   그대로 걸렸기 때문이다.
     const dropWhole = new Set(['SCRIPT', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'LINK', 'META', 'HEAD', 'IFRAME', 'OBJECT', 'EMBED']);
@@ -100,7 +100,7 @@ function loadApprovals() {
     // '내 차례'는 색이 아니라 순서로 드러낸다(맨 위 묶음).
     // 날짜는 공용 dateKo 하나로 — 화면마다 다른 표기를 만들지 않는다(utils/date.js)
     //
-    // ★결재 조회에 건수 상한(limit)을 걸지 말 것 (2026-12-02, QA 12-01 §4·§9).
+    // 결재 조회에 건수 상한(limit)을 걸지 말 것 (2026-12-02, QA 12-01 §4·§9).
     //   최신 50건만 읽었더니 완료 문서가 50건 쌓이는 순간 그보다 오래된 '대기'가 결재함·이번 주·현황판에서
     //   조용히 사라졌다. 결재가 꾸준히 쌓이는 현장이면 곧 닿는 수였다. 결재함·이번 주·소장 현황판·오늘 알림
     //   네 곳이 같은 규칙이다(scripts/check-approvals-no-cap.mjs 가 지킨다). 본사 집계는 functions/approvalTotals.js.
@@ -197,7 +197,7 @@ function loadApprovals() {
         const pendingEl   = document.getElementById('approvalPendingContainer');
         const finalizedEl = document.getElementById('approvalFinalizedContainer');
         const rejectedEl  = document.getElementById('approvalRejectedContainer');
-        // 내가 결재할 문서를 맨 위로 — 색 대신 순서. 묶음 제목은 걷었다(12-06 사용자: '내 차례' 별로).
+        // 내가 결재할 문서를 맨 위로 — 색 대신 순서. 묶음 제목은 두지 않는다.
         //   상태 글자 '결재 요청'(굵게)이 그 자리를 말한다.
         // 결재할 문서는 기다린 날 긴 순(시안 — 오래 묵은 것이 맨 위)
         myTurnCards.sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -246,7 +246,7 @@ function renderApprovalBadge() {
 // 열어 둔 결재 문서가 지금 목록에서 안 보이면 상세(본문·승인 버튼)를 닫는다 (QA 12-01 §4).
 //   대기 문서를 연 채 '완료' 탭·'지출' 걸러보기로 바꿔도 그 문서의 승인 버튼이 남아, 보고 있지 않은
 //   문서에 바로 결재할 수 있었다. 탭·걸러보기·목록 갱신 세 곳에서 부른다.
-// ★화면에 보이는지(offsetParent)로 재지 말 것 — 소장 모바일은 상세를 여는 동안 목록 자체를 숨긴다
+// 화면에 보이는지(offsetParent)로 재지 말 것 — 소장 모바일은 상세를 여는 동안 목록 자체를 숨긴다
 //   (manager-mobile.css). 그렇게 재면 모바일에서는 목록이 갱신될 때마다 열린 문서가 닫힌다.
 function closeApprovalIfHidden() {
     const view = document.getElementById('approvalViewArea');
@@ -301,7 +301,7 @@ function renderOfcLine(doc) {
         ${step('부회장', doc.vpStatus)}${step('회장', doc.presStatus)}</ul>`;
 }
 
-// 관리단 표의 '상태' 칸 — 결재선 칸 대신 한 줄(12-07 사용자 ④ · 다우 목록 방식): '회장 결재 대기 · 3일'.
+// 관리단 표의 '상태' 칸 — 결재선 칸 대신 한 줄(12-07): '회장 결재 대기 · 3일'.
 //   누가 기다리는지 = 내 차례면 나, 아니면 아직 안 한 사람(부회장 먼저). 끝난 건은 '최종 승인'·'반려' 그대로.
 //   날수는 화면에서만 계산한다(저장하지 않는다). 30일 넘으면 late(행 강조) — officerWeek.js ASK_STALE_DAYS 와 같은 선.
 //   고정 글자 + 숫자뿐이라 사용자 입력이 섞이지 않는다.
@@ -322,7 +322,7 @@ function renderApprovalHead() {
     el.innerHTML = html`${HEAD_LABEL[tab]} <small>${c[tab] ?? 0}건${tab === 'pending' && c.mine ? ` · 결재할 문서 ${c.mine}` : ''}</small>`;
 }
 
-// 찾기 — 화면에서만 거른다(저장 없음). ★찾기 칸이 안 보이는 묶음(관리단·휴대폰의 진행중)은 거르지 않는다 —
+// 찾기 — 화면에서만 거른다(저장 없음). 찾기 칸이 안 보이는 묶음(관리단·휴대폰의 진행중)은 거르지 않는다 —
 //   칸은 없는데 완료에서 친 말이 남아 결재할 문서만 사라져 보였다(12-25). 친 말은 칸에 남아 완료로 돌아가면 다시 걸린다.
 function applyApprovalSearch() {
     const el = document.getElementById('approvalSearch');
@@ -480,7 +480,7 @@ function viewApproval(id, type = 'approval') {
 
 // ── 2-30 · 이전 판 ─────────────────────────────────────────────
 // 승인 뒤 고친 문서(editedAfterApproval) · 덮어쓴 판이 있는 문서(lastRevisionId)에 안내 줄을 붙인다.
-// ★안내 줄은 문서 영역(#approvalDocContent) **바깥** 바로 위에 둔다 — 안에 넣으면 printApproval 이
+// 안내 줄은 문서 영역(#approvalDocContent) **바깥** 바로 위에 둔다 — 안에 넣으면 printApproval 이
 //   그 innerHTML 을 그대로 인쇄해서 안내 글·버튼이 종이에 찍힌다.
 // 판 목록은 누를 때 읽는다(결재함 구독에 얹으면 모든 사용자가 매번 읽는다).
 function revNoteEl() {
@@ -644,7 +644,7 @@ function editRejectedApproval(id) {
         });
     } else {
         // 기존 로직: 반려/임시저장 문서 수정
-        // ★원본은 여기서 지우지 않는다 (2026-10-14 QA U04 — 불러오는 순간 지워서, 고치다 그만두면 서버 판이 없었다).
+        // 원본은 여기서 지우지 않는다 (2026-10-14 QA U04 — 불러오는 순간 지워서, 고치다 그만두면 서버 판이 없었다).
         //   새로 저장·결재 올리기가 성공한 뒤 finishDraftReplace 가 지운다. 반려 문서의 '이전 판'도 그때 남긴다(2-30).
         uiConfirm({ ok: '불러오기', msg: '문서를 불러와 고칠까요?<br><span class="modal-note">다시 올리기 전까지 결재함에 그대로 남아요.</span>' }, () => {
             try {

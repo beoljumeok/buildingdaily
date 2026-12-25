@@ -4,7 +4,7 @@
 //   ③ extractVendors  금일 출입 업체 (본문에서 상호 추출)
 //
 // 왜 검증하나: 이 표는 감사·보험 제출본이다. 설정이 실제 기록을 덮거나, 장기 미처리 민원이
-//   조용히 새어 나가거나, 설비명이 업체로 둔갑하면 그대로 증빙 오류가 된다.
+//   조용히 새어 나가거나, 설비명이 업체로 잘못 잡히면 그대로 증빙 오류가 된다.
 //
 // 실행: node scripts/check-stdlog-facility.mjs
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 
 // stdlog.js는 브라우저 모듈(../store.js 등)을 import하므로 Node에서 그대로 못 읽는다.
 // import 줄만 걷어내고 나머지를 모듈로 평가한다 — 검증 대상 3종은 그 심볼들을 쓰지 않는다.
-// ★이 저장소는 CRLF라 줄 단위 정규식에 \r? 필수 (운영 가이드 §8-9)
+// 이 저장소는 CRLF라 줄 단위 정규식에 \r? 필수 (운영 가이드 §8-9)
 const src = readFileSync(new URL('../public/js/features/stdlog.js', import.meta.url), 'utf8')
     .replace(/^import[^\n]*\r?\n/gm, '');
 const m = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(src));
@@ -33,14 +33,14 @@ console.log('\n[① facilityState]');
 const OK = { facility: '기계설비', status: '정상', note: '' };
 const BAD = { facility: '기계설비', status: '이상', note: '펌프 소음' };
 const NA = { facility: '기계설비', status: '미기재', note: '' };
-// ★2026-08-11 소장 인터뷰 — 기록이 없는 날은 '미기재'가 아니라 '이상 무'.
+// 2026-08-11 소장 인터뷰 — 기록이 없는 날은 '미기재'가 아니라 '이상 무'.
 //   소장은 매일 한 번씩은 보되 특이사항이 없으면 안 적는다. '미기재'로 두면 서식상
 //   아무것도 안 한 날처럼 보여 감사·분쟁에서 오히려 불리했다.
 check('기록 없음 + 보유            → 이상 무', facilityState(undefined, false), '이상 무');
 check('기록 없음 + 미보유          → 해당없음', facilityState(undefined, true), '해당없음');
 check('status 미기재 + 미보유      → 해당없음', facilityState(NA, true), '해당없음');
 check('★status 미기재 + 보유       → 이상 무 (모델이 못 채운 것도 육안 확인으로 본다)', facilityState(NA, false), '이상 무');
-// ★표시 라벨에 '정상'은 없다 — 사용자 지시로 '이상 무' 하나로 통일했다(stdlog.js:65 주석).
+// 표시 라벨에 '정상'은 없다 — '이상 무' 하나로 통일했다(stdlog.js:65 주석).
 //   기록이 있든 없든 이상이 아니면 '이상 무'다. '기록 N건'은 facilityLogged 가 따로 센다.
 //   (이 두 줄이 옛 라벨('정상')을 기대한 채 남아 있어 검사가 오래 빨간불이었다 — 2026-08-22 정정)
 check('정상 기록 + 보유            → 이상 무', facilityState(OK, false), '이상 무');
@@ -49,7 +49,7 @@ check('★정상 기록은 "기록 있음"으로 센다', facilityLogged(OK), tr
 check('★미기재는 기록으로 세지 않는다', facilityLogged(NA), false);
 check('★이상 기록 + 미보유         → 이상 (설정이 이상을 지우면 안 된다)', facilityState(BAD, true), '이상');
 check('null 기록                   → 이상 무', facilityState(null, false), '이상 무');
-// ★2026-11-09 — 그날 업무·점검 기록이 하나도 없으면 '이상 무'가 아니라 '-' (보지 않은 날을 봤다고 쓰지 않는다)
+// 2026-11-09 — 그날 업무·점검 기록이 하나도 없으면 '이상 무'가 아니라 '-' (보지 않은 날을 봤다고 쓰지 않는다)
 check('★기록 없는 날 + 보유         → -', facilityState(undefined, false, true), '-');
 check('★기록 없는 날 + 미보유       → 해당없음 (건물 사정은 날짜와 무관)', facilityState(undefined, true, true), '해당없음');
 check('★기록 없는 날이라도 이상 기록은 이상', facilityState(BAD, false, true), '이상');
@@ -86,7 +86,7 @@ check('호실 없으면 호실 표기 생략',
     promoteNotes([], [comp('2026-07-31', '처리중', '누수', '')], D),
     ['민원 — 누수, 접수 7일째 미종결']);
 
-// ── ③ extractVendors — 설비명이 업체로 둔갑하면 안 된다 ─────────────────
+// ── ③ extractVendors — 설비명이 업체로 잘못 잡히면 안 된다 ─────────────────
 console.log('\n[③ extractVendors]');
 check('상호 + 조사', extractVendors(['하늘방수와 유선 협의 — 옥상 배수로 견적 요청']), ['하늘방수']);
 check('상호 + 공백 표지', extractVendors(['지하 펌프실 인버터 에러 — 새빛전기 유선 통보']), ['새빛전기']);

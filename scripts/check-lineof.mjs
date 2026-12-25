@@ -10,7 +10,7 @@ import assert from 'node:assert';
 import { lineOf } from '../public/js/utils/text.js';
 
 const cases = [
-    // ★실제로 터진 그 케이스
+    // 실제로 터진 그 케이스
     [{ location: '207호, 307호', summary: '207호 누수 발생, 307호 원인 파악 및 조치 완료' },
      '207호 누수 발생, 307호 원인 파악 및 조치 완료'],
     // 위치가 요약에 없으면 앞에 붙인다(원래 동작)

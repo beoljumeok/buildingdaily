@@ -21,13 +21,13 @@ const data = new Map([
 let clock = 0;
 const timestamp = () => { const time = Date.now() + clock++; return { toDate: () => new Date(time) }; };
 const doc = path => ({ path, id: path.split('/').at(-1), get: async () => snap(path), collection: name => col(path + '/' + name),
-    // ★실서버처럼 — set 은 merge 면 합치고 아니면 통째로, update 는 없는 문서면 실패(§8-4)
+    // 실서버처럼 — set 은 merge 면 합치고 아니면 통째로, update 는 없는 문서면 실패(§8-4)
     async set(value, opt) { data.set(path, opt?.merge ? { ...(data.get(path) || {}), ...value } : value); },
     async update(value) { if (!data.has(path)) throw Object.assign(Error('NOT_FOUND'), { code: 5 }); data.set(path, { ...data.get(path), ...value }); } });
 const snap = path => ({ id: path.split('/').at(-1), exists: data.has(path), data: () => data.get(path) });
 const col = (path, cfg = {}) => ({
     doc: id => doc(path + '/' + id), orderBy: (field, dir) => col(path, { ...cfg, field, dir }),
-    // ★실서버처럼 실제로 거른다 — 그 필드가 없는 문서도 빠진다(§8-4). 같음(==)만 쓴다
+    // 실서버처럼 실제로 거른다 — 그 필드가 없는 문서도 빠진다(§8-4). 같음(==)만 쓴다
     where: (field, op, value) => { assert.equal(op, '=='); return col(path, { ...cfg, filters: [...(cfg.filters || []), [field, value]] }); },
     startAfter: after => col(path, { ...cfg, after: after.id }), limit: limit => col(path, { ...cfg, limit }),
     async get() {
@@ -38,7 +38,7 @@ const col = (path, cfg = {}) => ({
             || a.id.localeCompare(b.id)) * (cfg.dir === 'desc' ? -1 : 1));
         if (cfg.after) docs = docs.slice(docs.findIndex(d => d.id === cfg.after) + 1);
         const page = docs.slice(0, cfg.limit || docs.length);
-        return { docs: page, empty: !page.length, size: page.length };   // ★실서버 QuerySnapshot 처럼 empty·size 도 — 없으면 "없음" 판정이 늘 통과한다
+        return { docs: page, empty: !page.length, size: page.length };   // 실서버 QuerySnapshot 처럼 empty·size 도 — 없으면 "없음" 판정이 늘 통과한다
     },
 });
 const db = { doc, collection: col, getAll: (...refs) => Promise.all(refs.filter(r => typeof r?.get === 'function').map(ref => ref.get())), async runTransaction(fn) {

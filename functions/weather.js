@@ -48,7 +48,7 @@ function normalizeKey(raw) {
 // 강수 0인 날은 sumRn이 "0"이 아니라 빈 문자열로 온다. 그대로 넘기면 서식에 빈칸이 찍힌다.
 const num = (v) => {
   const t = String(v ?? "").trim();
-  // ★빈 값은 0이 아니라 '없음'이다. Number("") 는 NaN 이 아니라 0 을 준다 —
+  // 빈 값은 0이 아니라 '없음'이다. Number("") 는 NaN 이 아니라 0 을 준다 —
   //   그래서 기상청이 기온을 빈 문자열로 주면 화면에 "0℃" 가 찍혔다(2026-08-26 실사용 신고:
   //   "어제 온도가 0도가 나오네"). 8월에 0℃ 는 명백히 거짓인데 형식은 멀쩡해서 안 걸렸다.
   //   강수(rn)만 호출부에서 `?? 0` 으로 '비 안 옴'을 명시한다 — 거기서만 빈 값 = 0 이 맞다.
@@ -59,7 +59,7 @@ const num = (v) => {
 
 function summarize(rn, ddMes, trace = false) {
   if (ddMes !== null && ddMes > 0) return `눈 ${ddMes}cm`;
-  // ★"0.0" 은 '비 안 옴'이 아니라 0.1mm 미만 강수다(빈 값이 '안 옴'). 2026-12-09 실측: sumRn "0.0" 인데 일기현상엔 종일 {비}.
+  // "0.0" 은 '비 안 옴'이 아니라 0.1mm 미만 강수다(빈 값이 '안 옴'). 2026-12-09 실측: sumRn "0.0" 인데 일기현상엔 종일 {비}.
   if (trace) return "비(0.1mm 미만)";
   if (rn === null || rn === 0) return "맑음/흐림";   // 강수 없음. 하늘 상태는 일자료에 없다
   if (rn >= 80) return `폭우 ${rn}mm`;
@@ -85,7 +85,7 @@ async function fetchAsos(rawKey, stn, date) {
   return parseAsosItem(j?.response?.body?.items?.item?.[0], stn);
 }
 
-// ★다음 날 아침(07시)의 일자료는 줄만 있고 기온·강수가 전부 빈 문자열인 '미확정 행'이다.
+// 다음 날 아침(07시)의 일자료는 줄만 있고 기온·강수가 전부 빈 문자열인 '미확정 행'이다.
 //   그대로 받으면 강수 빈 값 → 0 → "맑음/흐림", 기온 없음으로 굳는다(2026-12-10 실측:
 //   12-07 27mm 비가 "맑음/흐림"). 기온 셋이 모두 비면 자료 없음(null)으로 돌려 저장하지 않는다 —
 //   다음 날 백필이 다시 받는다.
@@ -103,7 +103,7 @@ exports._parseAsosItem = parseAsosItem;   // 검사 전용. index.js가 이름�
 
 // ── 당일 관측(잠정) ─────────────────────────────────────────────────────
 // 같은 ASOS 지점의 매시 관측. 일자료와 지점이 같아 저녁 값과 다음 날 확정값이 어긋나지 않는다.
-// ★잠정값이다 — 화면에만 보이고 저장하지 않는다(live:true). 확정값은 다음 날 백필이 저장한다.
+// 잠정값이다 — 화면에만 보이고 저장하지 않는다(live:true). 확정값은 다음 날 백필이 저장한다.
 // 응답은 고정폭 텍스트(EUC-KR). 칸 번호는 help=1 머리말 기준(2026-12-10 실측, 46칸):
 //   0 TM · 11 TA · 16 RN_DAY(그 시각까지 일강수) · 20 SD_DAY(일 신적설) · 25 CA_TOT(전운량 1/10)
 // RN_DAY: 비 안 옴 = -9.0 · 0.1mm 미만 = 0.0 (12-02 맑은 날 / 12-09 이슬비로 확인)
@@ -200,7 +200,7 @@ exports.getWeather = onRequest({ secrets: [dataGoKey, kmaHubKey], timeoutSeconds
 // 언제: 매일 07:00 KST. ASOS 일자료는 익일 새벽에 확정되므로 전날치부터 받는다.
 // 몇 일치: 최근 LOOKBACK_DAYS 중 '비어 있는 날'만. 한 번 실패해도 다음 날 스스로 메운다.
 //   (별도 백필 도구를 두지 않는 이유 — 같은 코드가 복구도 겸한다)
-// 어디에: apartments/{aptId}/weatherLog/{YYYY-MM-DD}. ★workLogs 에 넣지 않는다 —
+// 어디에: apartments/{aptId}/weatherLog/{YYYY-MM-DD}. workLogs 에 넣지 않는다 —
 //   내용 없는 일지 문서가 매일 생기면 '마지막 기록일' 같은 집계가 오염되고,
 //   본사 관제뷰의 "N일째 기록 없음" 판정이 영구히 무력해진다.
 const LOOKBACK_DAYS = 7;
@@ -211,7 +211,7 @@ const LOOKBACK_DAYS = 7;
 const WEATHER_V = 3;
 
 // 백필 대상 날짜 — KST 기준 '어제'부터 거슬러 N일. 순수 함수라 검사에서 고정 시각으로 재현한다.
-// ★UTC로 계산하면 안 된다: 07시 실행은 UTC로 전날 22시라 하루가 통째로 밀린다.
+// UTC로 계산하면 안 된다: 07시 실행은 UTC로 전날 22시라 하루가 통째로 밀린다.
 function lookbackDates(nowMs = Date.now(), days = LOOKBACK_DAYS) {
   const kstNow = new Date(nowMs + 9 * 3600000);
   const out = [];
@@ -246,7 +246,7 @@ exports.backfillWeather = onSchedule({
     for (const date of dates) {
       const ref = db.doc(`apartments/${aptId}/weatherLog/${date}`);
       const snap = await ref.get();
-      // ★v 가 낡은 문서는 다시 받는다 — 빈 값을 0으로 읽던 시절에 저장된 "0℃" 를 스스로 고친다.
+      // v 가 낡은 문서는 다시 받는다 — 빈 값을 0으로 읽던 시절에 저장된 "0℃" 를 스스로 고친다.
       //   한 번 고쳐지면 v:2 가 찍혀 다음부터는 건너뛴다(재조회가 영원히 반복되지 않는다).
       if (snap.exists && snap.get("v") === WEATHER_V) { already++; continue; }
 

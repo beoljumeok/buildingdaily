@@ -37,14 +37,14 @@
     <!-- Pretendard 폰트 — variable 동적 서브셋.
          정적 전체판은 7단 굵기를 통째로 받아 4.6MB 였다(우리 JS 전체의 4배).
          동적 서브셋은 화면에 실제 쓰인 글자 범위만 받아 292KB.
-         ★패밀리 이름이 'Pretendard Variable' 이라 styles.css 의 font-family 와 한 쌍으로 움직인다 —
+         패밀리 이름이 'Pretendard Variable' 이라 styles.css 의 font-family 와 한 쌍으로 움직인다 —
          한쪽만 고치면 폰트가 조용히 안 받아지고 맑은 고딕으로 떨어진다(바이트만 보면 절감처럼 보인다). -->
-    <!-- ★자체 호스팅 (2026-08-28). 예전엔 cdn.jsdelivr.net 에서 받았는데,
+    <!-- 자체 호스팅 (2026-08-28). 예전엔 cdn.jsdelivr.net 에서 받았는데,
          스타일시트가 스크립트 실행을, 폰트 파일이 window.load 를 막아 부팅을 지연시켰다.
          실측: jsdelivr 만 15초 늦추면 window.load 1.3초 → 30.6초.
          파일은 public/fonts/pretendard/ 에 92개(2.9MB) — unicode-range 로 나뉘어 있어
          실제로는 화면에 쓰인 글자에 해당하는 것만(약 220KB) 내려온다.
-         ★패밀리 이름 'Pretendard Variable' 은 styles.css 의 font-family 와 한 쌍이다(§9).
+         패밀리 이름 'Pretendard Variable' 은 styles.css 의 font-family 와 한 쌍이다(§9).
            파일명에 'pretendardvariable-dynamic-subset' 을 유지해야 check-font-swap.mjs 가 통과한다. -->
     <link rel="stylesheet" href="fonts/pretendard/pretendardvariable-dynamic-subset.min.css" />
     
@@ -71,7 +71,7 @@
     <script>
         (function () {
             try {
-                // ★기본값 'large'(1.13배 = 실효 본문 17px). 실사용자가 5060대다 —
+                // 기본값 'large'(1.13배 = 실효 본문 17px). 실사용자가 50~60대다 —
                 //   예전 기본값 normal 은 15px 이라, 사이드바 맨 아래 '가 가 가' 를 직접
                 //   찾아 누르지 않으면 평생 작은 글씨로 썼다. 안 고른 사람에게 좋은 쪽을 준다.
                 //   보통을 원하면 '가'(작은 것)를 누르면 되고, 그 선택은 저장된다.
@@ -137,7 +137,7 @@
             <span id="loadingMsg" style="color:white; font-weight:700; font-size:18px; letter-spacing:-0.3px; text-align:center; max-width:260px; line-height:1.5;">처리 중</span>
             <span id="loadingSub" style="color:rgba(255,255,255,0.55); font-size:13px; margin-top:2px;">잠시만 기다려 주세요</span>
             <!-- 탈출구 — 응답이 12초 넘게 없으면 나타난다(dom.js armStuckExit).
-                 이게 없으면 응답이 안 올 때 화면이 영영 덮인 채로 남는다(미팅 시연 중 실제 발생). -->
+                 이게 없으면 응답이 안 올 때 화면이 영영 덮인 채로 남는다(시연 중 실제 발생). -->
             <button id="loadingEscape" type="button" style="display:none; margin-top:18px; min-height:44px; padding:0 22px; border:1px solid rgba(255,255,255,0.45); border-radius: var(--ds-radius-card); background:transparent; color:#fff; font-family:inherit; font-size:15px; font-weight:700; letter-spacing:-0.3px; cursor:pointer;">닫기</button>
         </div>
     </div>
@@ -220,11 +220,11 @@
 
         <!-- 모바일 하단 탭바 (≤640px 전용, JS 없음 — 기존 changeTab/toggleSidebar 디스패치 재사용) -->
         <!-- 하단 탭바 — 데스크톱 사이드바와 **같은 4목적지·같은 이름**(오늘 적기·업무 기록·점검·일정·문서·결재 — 10-19 UX 점검: 줄임말이라 층마다 이름이 달랐다).
-             ★예전엔 오늘/업무기록/모아보기/전체(서랍)였다. 모아보기는 '업무 기록' 안 허브탭으로
+             예전엔 오늘/업무기록/모아보기/전체(서랍)였다. 모아보기는 '업무 기록' 안 허브탭으로
                한 번에 가고, 서랍에 숨어 있던 점검·일정과 문서·결재가 탭으로 올라왔다.
                서랍을 없애도 사이드바는 좌상단 햄버거(≤900px)로 그대로 열린다 —
                분쟁 도우미·글자 크기·나가기가 거기 있다.
-             ★아이콘을 다시 넣었다(2026-10-02 · 시안 5a).
+             아이콘을 다시 넣었다(2026-10-02 · 시안 5a).
                예전엔 '글자와 숫자로만' 이 설계 결정이었다. 되돌리려면 .m-tab-ic 를 지우고
                styles.css 의 '하단 탭바 — 아이콘' 블록을 지우면 글자만 남는다. -->
         <nav class="m-tabbar" aria-label="주요 메뉴">
@@ -234,7 +234,7 @@
             <!-- 관리단 '이번 주'(2026-11-18) — officer-only 는 auth.js 관리단 분기가 켠다. 소장에게는 안 보인다 -->
             <button type="button" class="officer-only" data-action="changeTab" data-tab="tabWeek" style="display:none"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M16 2.5v4M8 2.5v4M3 10h18M7.5 14.5h4"/></svg></span><span>이번 주</span></button>
             <button type="button" data-action="changeTab" data-tab="tab6"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2.5H6.5a2 2 0 00-2 2v15a2 2 0 002 2h11a2 2 0 002-2V8z"/><path d="M14 2.5V8h5.5M8.5 13h7M8.5 17h7"/></svg><span class="hub-badge">0</span></span><span class="lbl-mgr">문서·결재</span><span class="lbl-ofc">결재함</span></button>
-            <!-- 관리단 회의록(12-07 그룹웨어 모바일식) — 관리단 휴대폰에서 결재함↔회의록 탭줄 대신. 소장에게는 안 보인다 -->
+            <!-- 관리단 회의록(12-07 모바일 그룹웨어식) — 관리단 휴대폰에서 결재함↔회의록 탭줄 대신. 소장에게는 안 보인다 -->
             <button type="button" class="officer-only" data-action="changeTab" data-tab="tab7" style="display:none"><span class="m-tab-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2.5H6.5a2 2 0 00-2 2v15a2 2 0 002 2h11a2 2 0 002-2V8Z"/><path d="M14 2.5V8h5.5M8.5 13h7M8.5 17h7"/></svg></span><span>회의록</span></button>
             <!-- 관리단 '메뉴'(2026-12-02 · QA 12-01 §4) — 휴대폰에선 햄버거가 숨고(탭바가 대신한다는 옛 설계), 탭바의 '전체'는 10-19 에 빠졌다.
                  소장은 자기 화면 머리의 '메뉴'로 가지만 관리단은 나가기·비밀번호·글자 크기로 갈 길이 없었다. 소장에게는 안 보인다 -->
@@ -256,7 +256,7 @@
             </div>
 
 
-            <!-- 브랜드 (클로드 디자인 TURN3 — 하나의 사이드바, 4목적지) -->
+            <!-- 브랜드 — 하나의 사이드바, 4목적지 -->
             <div class="sb6-brand">
                 
                 <div class="sb6-brandname">건물데일리</div>
@@ -732,7 +732,7 @@
 
                 <!-- 등록과 목록을 하나의 흐름으로 둔다 — 바깥 큰 카드를 걷었다(2026-08-22).
                      장식용 파란 점(.dash-card-dot)도 뺐다.
-                     ★모바일에선 이 등록 폼이 첫 화면을 통째로 먹어 목록이 안 보였다.
+                     모바일에선 이 등록 폼이 첫 화면을 통째로 먹어 목록이 안 보였다.
                        <details> 로 접어 '+ 일정'을 눌러야 펴지게 했다(2026-08-24).
                        데스크톱은 폭이 남으므로 CSS 가 항상 펼쳐 둔다 — 회귀 없음. -->
                 <details class="insp-add-fold" id="safetyEditForm">
@@ -1271,7 +1271,7 @@
                 </div>
 
                 <!-- 검색 + 태그 필터.
-                     ★카드로 감싸지 않는다 — 회색 배경 위 흰 카드 안에 또 카드가 되고,
+                     카드로 감싸지 않는다 — 회색 배경 위 흰 카드 안에 또 카드가 되고,
                        검색창 하나가 기록 목록과 같은 무게로 떠 보인다(2026-08-22). -->
                 <div class="moa-search">
                     <!-- 돋보기 없이 입력칸만 두면 안내문처럼 보여 "검색할 수 있다"가 안 읽힌다.
@@ -1340,8 +1340,8 @@
                          접기를 전부 걷었다 — 실사용에서 접힌 항목을 찾기 어려웠다(2026-08-24). -->
                     <!-- 문서 정보 — 접지 않는다. 소장이 먼저 확인하는 칸이라 맨 위에 둔다
                          (2026-08-24: 접힌 것 전부 펼치고 순서 재배치).
-                         ★문서번호 자동 완성은 뺐다 — 미리보기가 다시 그릴 때마다 번호가
-                           바뀌어 상신취소한 공문의 번호가 둔갑하는 사고가 났다. 소장이 직접 적는다. -->
+                         문서번호 자동 완성은 뺐다 — 미리보기가 다시 그릴 때마다 번호가
+                           바뀌어 상신취소한 공문의 번호가 바뀌는 사고가 났다. 소장이 직접 적는다. -->
                     <div class="df-sec">
                         <div class="df-sec-hd">문서 정보</div>
                         <div class="df-grid2">
@@ -1509,7 +1509,7 @@
                     <div>
                         <div class="df-label">품의서 이미지</div>
                         <!-- 10-09 실측(Excel 16 + Edge): 엑셀 일반 복사(Ctrl+C)는 그림(PNG)을 같이 준다 → 그대로 붙는다.
-                             ★'그림으로 복사'의 기본 형식(그림·EMF)은 브라우저가 받지 못한다 — 그래서 안내는 Ctrl+C 다.
+                             '그림으로 복사'의 기본 형식(그림·EMF)은 브라우저가 받지 못한다 — 그래서 안내는 Ctrl+C 다.
                              모양은 공문 '본문 표·사진' 붙여넣기 칸과 같은 부품(wf-paste-zone)이다 — 한쪽만 바꾸지 말 것. -->
                         <div id="expDropZone" class="df-dropzone wf-paste-zone" tabindex="0" role="region" aria-label="지출품의서 그림 붙여넣기 칸" data-dropzone-for="expPhotoInput">
                             <p class="wf-paste-lead"><span class="wf-mouse">엑셀에서 범위를 복사(Ctrl+C)한 뒤, 여기를 누르고 <b>Ctrl+V</b></span><span class="wf-touch">복사한 그림은 <b>붙여넣기</b>, 사진·PDF는 파일에서 고르기</span></p>
@@ -1632,7 +1632,7 @@
                     <!-- 전월 회계보고 -->
                     <div id="meetAccSection" class="meet-old">
                         <!-- 펼친 채로 둔다 — 접었더니 실사용 반발이 컸다(2026-08-26).
-                             ★id 는 그대로 둬야 한다 — meetings.js 가 meetAccDetails 로 이 영역을 찾는다. -->
+                             id 는 그대로 둬야 한다 — meetings.js 가 meetAccDetails 로 이 영역을 찾는다. -->
                         <div id="meetAccDetails" class="df-sec">
                         <div class="df-sec-hd">전월 회계보고</div>
                         <!-- 13c: 지난달 표에서 누적액 이월 — 당월 발생액만 채우면 누적이 자동 합산 -->
@@ -1667,7 +1667,7 @@
                                     <span class="df-colhead">구 분</span><span class="df-colhead">당월발생액</span><span class="df-colhead">누적(합계)</span>
                                     <span class="acc-label">잡지출</span><input type="text" class="acc-input" id="exp1_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp1_acc" inputmode="numeric">
                                     <span class="acc-label">부과차손</span><input type="text" class="acc-input" id="exp2_cur" inputmode="numeric"><input type="text" class="acc-input" id="exp2_acc" inputmode="numeric">
-                                    <!-- 법인세(2026-08-11 추가). ★id가 exp6인 이유: 이미 저장된 회의록들이 exp3=주차운영비로
+                                    <!-- 법인세(2026-08-11 추가). id가 exp6인 이유: 이미 저장된 회의록들이 exp3=주차운영비로
                                          값을 갖고 있어, 중간에 끼워 넣으려고 번호를 밀면 옛 문서의 주차운영비 금액이
                                          법인세 칸에 표시된다. 결산 문서에서 숫자가 어긋나는 건 되돌리기 어려운 사고라
                                          번호 대신 **표시 순서만** 중간에 둔다. 화면·인쇄 어디서도 번호는 안 보인다. -->
@@ -1809,7 +1809,7 @@
                     #tabWeek .ow-err { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; color: var(--text-main); }
                     @media (max-width: 900px) {
                         /* 한 줄로 — 열을 풀어 카드의 order(결재 대기 1 → 업무일지 5)대로 쌓는다 */
-                        /* ★stretch 필수 — PC 의 align-items:start 가 남으면 카드가 긴 제목 길이로 늘어나 가로로 넘친다(11-18 실측 32px) */
+                        /* stretch 필수 — PC 의 align-items:start 가 남으면 카드가 긴 제목 길이로 늘어나 가로로 넘친다(11-18 실측 32px) */
                         #tabWeek .ow-grid { display: flex; flex-direction: column; align-items: stretch; }
                         #tabWeek .ow-col { display: contents; }
                     }
@@ -1856,7 +1856,7 @@
                     #tab6 #apprListCard.filter-official [data-kind="expense"],
                     #tab6 #apprListCard.filter-expense [data-kind="official"] { display:none !important; }
                     @media (max-width:1180px) { #tab6 .appr-two-pane { grid-template-columns:1fr; } }
-                    /* ★1칼럼으로 접히는 순간 "왼쪽 목록에서 선택하면"이 거짓말이 된다 — 위아래로 쌓이니까.
+                    /* 1칼럼으로 접히는 순간 "왼쪽 목록에서 선택하면"이 틀린 안내가 된다 — 위아래로 쌓이니까.
                        그런데도 빈 박스가 남아 390px 화면에서 194px(내용 높이의 29%)를 먹었다.
                        비어 있을 때만 감춘다 — 문서를 고르면 #approvalViewArea 가 그대로 뜬다(회귀 없음). */
                     @media (max-width:640px) { #tab6 .appr-placeholder { display:none; } }

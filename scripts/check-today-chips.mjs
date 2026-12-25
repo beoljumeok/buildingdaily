@@ -2,7 +2,7 @@
 // 확인하는 것: ① 상황 데이터 없으면 고정 칩만 ② 민원 있으면 그 호수가 들어간다
 //              ③ 사용자 데이터(민원 제목·점검 이름)가 그대로 HTML로 새지 않는다
 // 프레임워크 없음. todayChips.js 자체는 DOM/Firebase를 모듈 로드 시점에 만지지 않는다.
-// ★다만 그것이 import 하는 utils/dom.js 가 로드 시점에 document 에 리스너를 건다(2756880, 사진 뷰어 좌우 키·스와이프).
+// 다만 그것이 import 하는 utils/dom.js 가 로드 시점에 document 에 리스너를 건다(2756880, 사진 뷰어 좌우 키·스와이프).
 //   Node 엔 document 가 없어 import 에서 죽으므로 addEventListener 만 흉내 낸다 — 검사하는 두 함수는 DOM 을 안 쓴다.
 // ponytail: 흉내는 addEventListener 하나뿐. dom.js 최상위에 다른 DOM 호출이 생기면 여기서 다시 크게 죽는다
 //   (조용히 통과하지는 않는다). 그때는 흉내를 늘리지 말고 check-today-empty.mjs 처럼 브라우저에서 돌릴 것.
@@ -54,7 +54,7 @@ assert.equal(texts.length, 4);
 assert.deepEqual(texts.slice(0, 2), ['203호 다녀와서 조치했어', '전기안전점검 업체에 일정 잡았어']);
 
 // ③ XSS — 점검 이름은 사용자 입력이고 칩 문구·data-text 양쪽에 들어간다.
-//    ★페이로드는 SAFETY_NAME_MAX(14자) 안이어야 렌더 경로까지 도달한다. 길면 칩 자체가
+//    페이로드는 SAFETY_NAME_MAX(14자) 안이어야 렌더 경로까지 도달한다. 길면 칩 자체가
 //      생략돼 테스트가 조용히 무력화되므로 아래 두 개는 일부러 짧게 잡았다.
 setup([], [{ name: '<img src=x>', date: dayStr(1) }]);
 let markup = todayChipsHtml(todayChipTexts());

@@ -83,7 +83,7 @@ const TAB_LABELS = {
 
 function changeTab(tabId, el) {
     const changed = !document.getElementById(tabId).classList.contains('active');
-    // ★el을 안 주면 사이드바에서 직접 찾는다. 예전에는 호출부마다 셀렉터를 적어 뒀는데,
+    // el을 안 주면 사이드바에서 직접 찾는다. 예전에는 호출부마다 셀렉터를 적어 뒀는데,
     //   사이드바 클래스가 .nav-item → .sb6-item 으로 바뀌면서 그 셀렉터 여덟 곳이 한꺼번에
     //   null이 됐다. 대부분은 "사이드바 강조가 안 되는" 정도로 끝났지만, if(navItem) 가드를
     //   걸어 둔 곳(민원 수정)은 탭 전환 자체가 통째로 죽었다 — 눌러도 아무 일이 없었다.
@@ -122,7 +122,7 @@ function changeTab(tabId, el) {
     }
 }
 
-// ★한 줄로 끝나는 문구는 가운데, 두 줄 넘어가는 문구는 왼쪽.
+// 한 줄로 끝나는 문구는 가운데, 두 줄 넘어가는 문구는 왼쪽.
 //   .modal-inner 가 text-align:center 라 긴 문장이 줄마다 양끝이 들쭉날쭉해져 읽기 어려웠다
 //   (실사용 지적). 팝업 119개 중 19개가 40자를 넘는데, 그것들만 왼쪽으로 보낸다.
 //   길이로 재는 이유: 실제 줄 수는 폭·글자확대에 따라 달라져 미리 알 수 없다. 30자면
@@ -145,7 +145,7 @@ function uiAlert(msg) {
     document.getElementById('uiModal').style.display = 'flex';
 }
 // 확인 버튼에 동작 이름을 쓰려면 uiConfirm({ msg, ok: '삭제' }, cb). 안 넘기면 '확인' — 매번 되돌려
-//   다음 창에 남지 않는다(§4.3). ★'결재 취소' 창에 [취소][확인]이면 어느 쪽이 취소인지 헷갈린다(11-09 사용자 지적).
+//   다음 창에 남지 않는다(§4.3). '결재 취소' 창에 [취소][확인]이면 어느 쪽이 취소인지 헷갈린다.
 //   객체로 받는 이유: 콜백이 길어 호출 끝에 인자를 붙이기보다 문구 자리에서 같이 고치는 편이 안전하다.
 //   html`` 결과도 객체(__html)라서 'ok' 키로만 가른다.
 function uiConfirm(msg, callback) {
@@ -162,7 +162,7 @@ function uiConfirm(msg, callback) {
     document.getElementById('uiModal').style.display = 'flex';
 }
 function closeModal() { document.getElementById('uiModal').style.display = 'none'; }
-// ★화면 낭독기·키보드(10-19): 확인창이 떠도 초점이 뒤 화면에 남아 낭독기는 아무것도 읽지 않았고,
+// 화면 낭독기·키보드(10-19): 확인창이 떠도 초점이 뒤 화면에 남아 낭독기는 아무것도 읽지 않았고,
 //   Esc 로도 안 닫혔다. 창을 여는 길이 여럿이라(uiAlert·uiConfirm·openEventModal 등이 display 를 직접 바꾼다)
 //   여는 쪽이 아니라 창 자신을 지켜본다 — 열리면 창으로 초점, 닫히면 누른 자리로 되돌린다.
 let _modalReturnFocus = null;
@@ -203,18 +203,18 @@ document.addEventListener('keydown', (e) => {
 // sub = 아랫줄 보조 문구. 긴 안내("약 5~10초 걸립니다")를 본문에 붙이면
 //   ① #loadingMsg::after 의 점 애니메이션이 괄호 뒤에 찍히고
 //   ② 부차 정보가 17px 굵은 글씨의 무게를 갖는다.
-// ★안 넘기면 기본값으로 되돌린다 — 안 그러면 앞 화면의 보조 문구가 다음 로딩에 남는다
+// 안 넘기면 기본값으로 되돌린다 — 안 그러면 앞 화면의 보조 문구가 다음 로딩에 남는다
 //   (uiAlert/uiConfirm 이 버튼 라벨을 매번 리셋하는 것과 같은 이유, §4.3).
 // ── 화면 잠김 방지(탈출구) ────────────────────────────────────────────
 // showLoading 호출 52곳 중 응답 상한이 있는 곳이 0곳이었다(scripts/audit-freeze.mjs).
-// 응답이 안 오면 오버레이가 영영 안 걷혀 앱이 '뻑난' 것처럼 보인다 — 미팅 시연 중 실제로 났다.
+// 응답이 안 오면 오버레이가 영영 안 걷혀 앱이 멈춘 것처럼 보인다 — 시연 중 실제로 났다.
 // 최악은 부팅 경로다: auth.js 는 showLoading 을 켜고 onAuthStateChanged 를 기다리는데,
 // 네트워크가 막힌 곳(낯선 회의실 와이파이)에서는 콜백이 아예 안 와서 '불러오는 중...'에 멈춘다.
 //
 // 여기 한 곳에서 막는다 — 호출부 52곳은 건드리지 않는다(업무 로직 회귀 0).
 // ponytail: 자동으로 걷지 않고 '닫기'를 내주기만 한다. 저장이 아직 날아가는 중일 수 있어
 //   조용히 걷으면 사용자가 실패로 알고 다시 눌러 중복 저장이 난다. 끝낼지는 사람이 정한다.
-//   ★버튼은 data-action 을 안 쓰고 직접 바인딩한다 — 앱이 멎은 상황에서 쓰는 탈출구라
+//   버튼은 data-action 을 안 쓰고 직접 바인딩한다 — 앱이 멎은 상황에서 쓰는 탈출구라
 //     main.js 의 dispatch 가 살아 있다는 전제를 두면 안 된다.
 //   ceiling: 12초는 고정값이다. 사진 업로드처럼 정말 오래 걸리는 작업은 진행 표시로
 //     showLoading 을 다시 부르면 타이머가 재무장된다(complaints.js 이관 루프가 그 꼴).
@@ -251,10 +251,10 @@ function hideLoading() {
 }
 
 // ── 사진 크게 보기 + 좌우 넘기기 (2-3, 2026-09-13) ─────────────────────────
-// ★목록 썸네일은 그대로 잘라서(cover) 둔다. 목록은 '어느 사진인지 고르는' 자리이고 판독은 여기서 한다.
+// 목록 썸네일은 그대로 잘라서(cover) 둔다. 목록은 '어느 사진인지 고르는' 자리이고 판독은 여기서 한다.
 //   예전엔 한 장씩만 열려서 하루 사진 다섯 장을 보려면 닫고-누르기를 다섯 번 해야 했다.
 // list·idx 는 **선택**이다 — 인자 하나로 부르던 곳(8개 파일)은 그대로 한 장만 연다.
-// ★'비교에 담기'(compare.js)는 담는 순간의 viewerImage src 를 읽는다 — 넘긴 뒤 담으면 넘긴 사진이 담긴다.
+// '비교에 담기'(compare.js)는 담는 순간의 viewerImage src 를 읽는다 — 넘긴 뒤 담으면 넘긴 사진이 담긴다.
 let _viewerList = [];
 let _viewerIdx = 0;
 function showViewerAt(i) {
@@ -296,7 +296,7 @@ document.addEventListener('keydown', (e) => {
 });
 // 휴대폰은 밀어서 넘긴다. 사진 위만이 아니라 뷰어 어디서 밀어도 된다 — 가로 사진은 위아래가
 //   검은 여백이라 거기서 미는 게 자연스럽다. 민 손가락은 click 을 만들지 않으므로 여백의 '닫기'와 안 겹친다.
-// ★확대(핀치)한 상태에서는 넘기지 않는다 — 하자 부위를 크게 보려고 끄는 것이 다음 사진으로 넘어가 버리면 판독을 못 한다.
+// 확대(핀치)한 상태에서는 넘기지 않는다 — 하자 부위를 크게 보려고 끄는 것이 다음 사진으로 넘어가 버리면 판독을 못 한다.
 let _swipeX = null;
 document.addEventListener('touchstart', (e) => {
     const inViewer = e.target && e.target.closest && e.target.closest('#imageViewerModal');
@@ -317,7 +317,7 @@ document.addEventListener('touchend', (e) => {
  * @param {number} duration - 표시 시간 ms (기본 2500)
  */
 function uiToast(msg, type = 'success', duration = 2500) {
-    // ★이모지 아이콘(✅ℹ️❌)을 두지 않는다 — 앱의 다른 아이콘은 전부 선(SVG)인데 여기만
+    // 이모지 아이콘(✅ℹ️❌)을 두지 않는다 — 앱의 다른 아이콘은 전부 선(SVG)인데 여기만
     //   OS가 그리는 색 스티커라 혼자 튀고, 기기마다 모양이 다르다.
     //   무엇을 알리는지는 이미 배경색이 말한다(성공=먹색·안내=파랑·오류=빨강).
     const container = document.getElementById('toastContainer');
@@ -369,7 +369,7 @@ function showSkeleton(containerId, count = 3) {
 //   부팅 전체를 늦췄다. 실측(콜드 · 느린 3G): 이 셋을 임계 경로에서 빼면
 //   window.load 20,497ms → 14,777ms, 첫 페인트 11,536ms → 5,863ms.
 //   버튼을 누른 그 순간에 받는다 — 그때는 사용자가 어차피 결과를 기다리는 화면이다.
-// ★실패하면 지도에서 지운다. 한 번 못 받았다고 영영 못 쓰게 되면 안 된다(무중단 원칙 §4.11).
+// 실패하면 지도에서 지운다. 한 번 못 받았다고 영영 못 쓰게 되면 안 된다(무중단 원칙 §4.11).
 const _libs = new Map();
 function loadScript(src) {
     if (!_libs.has(src)) {
@@ -397,7 +397,7 @@ function loadExcelLib() {
     ]);
 }
 
-// ★workerSrc 설정은 pdf.js 로딩과 한 쌍이다. 예전엔 index.html 의 인라인 <script> 가 했는데,
+// workerSrc 설정은 pdf.js 로딩과 한 쌍이다. 예전엔 index.html 의 인라인 <script> 가 했는데,
 //   지연 로딩으로 바꾸면 그 인라인이 pdfjsLib 보다 먼저 돌아 ReferenceError 로 죽는다.
 //   그래서 로더 안으로 옮겼다 — 둘을 다시 떼어 놓지 말 것.
 async function loadPdfLib() {

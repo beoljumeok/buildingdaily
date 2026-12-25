@@ -1,7 +1,7 @@
 // 악성 PDF 가 앱 권한으로 코드를 실행하지 못하는지 (CVE-2024-4367 · pdf.js 4.2 미만) — node scripts/check-pdf-eval.mjs
 //   ① 앱의 getDocument 호출이 전부 isEvalSupported:false 를 넘기는가
 //   ② 무해한 시험 PDF(FontMatrix 에 window.__x=1 만 숨김)로 실제 재현 — 옵션이 없으면 실행되고, 있으면 안 돼야 한다
-//      ★옵션 없는 쪽이 실행되지 않으면 시험 PDF 가 헛도는 것이므로 실패로 친다
+//      옵션 없는 쪽이 실행되지 않으면 시험 PDF 가 헛도는 것이므로 실패로 친다
 import { readdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 

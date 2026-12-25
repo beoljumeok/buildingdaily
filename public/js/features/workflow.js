@@ -1,7 +1,7 @@
 // ============================================
 // 본사 공지·업무지시(B형) · 법정점검 설비 프로필·증빙 (2026-10-08 작성 · 10-09 정리)
 //   본사 메시지는 서버 함수 hqMessages 하나로만 오간다(규칙 무변경 · default-deny 경로).
-//   ★본사 소속이 확인된 현장만 함수를 부른다 — 서버가 발송 때 apartments/{aptId}.hqInboxAt 을 남긴다.
+//   본사 소속이 확인된 현장만 함수를 부른다 — 서버가 발송 때 apartments/{aptId}.hqInboxAt 을 남긴다.
 // ============================================
 import { state } from '../store.js';
 import { db, auth, aptCol, aptStorageRef, APT_ID } from '../api/firebase.js';
@@ -15,7 +15,7 @@ let dialog, list = [], cursor = null, current = null, hqMode = false, busy = fal
 let inboxFor = null, inboxAt = 0, inboxLoading = null, refreshFeed = null, sessionSeq = 0, linkCheckedAt = 0, inboxHasStandards = false;
 // 본사는 팝업이 아니라 본사 화면 안 페이지로 연다(11-19 · "탭이 아니고 팝업인 이유가 뭐임"). 현장 화면은 그대로 팝업.
 //   host = hq.js 가 다시 그릴 때마다 제자리에 붙이는 같은 노드 · onView = 목록 종류가 바뀌면 본사 메뉴·제목을 맞춘다
-//   ★host.open = '화면에 붙어 있나' — 아래 곳곳의 '응답이 오는 사이 창이 닫혔나(dialog.open)' 확인을 그대로 쓴다
+//   host.open = '화면에 붙어 있나' — 아래 곳곳의 '응답이 오는 사이 창이 닫혔나(dialog.open)' 확인을 그대로 쓴다
 let hqPage = null;
 export function mountHqPage(host, onView) {
     hqPage = { onView };
@@ -32,15 +32,15 @@ const KIND = { notice: '공지', task: '업무지시', standard: '회사 기준'
 const kindText = m => KIND[m.kind] || '공지';
 const ACCEPT = '.pdf,.xlsx,.docx,.hwp,.hwpx,.jpg,.jpeg,.png';   // 서버 decodeFiles 와 같은 목록(파일 서명은 서버가 다시 본다)
 const hasStandard = items => (items || []).some(m => m.kind === 'standard');
-// 업무지시 '완료 시 제출'(12-03 골조 확정) — ★서버 messages.js REQUIRE 와 한 쌍. 회사 양식 제출은 방식이 정해지면 더한다
+// 업무지시 '완료 시 제출'(12-03 골조 확정) — 서버 messages.js REQUIRE 와 한 쌍. 회사 양식 제출은 방식이 정해지면 더한다
 const REQUIRE = [['photo', '사진'], ['log', '업무일지 기록'], ['approval', '결재 문서']];
 const reqLabel = k => REQUIRE.find(([v]) => v === k)?.[1] || k;
-// 일지의 '비어 있지 않은 줄' — 회신이 고르는 줄 번호. ★서버 messages.js logLines 와 같은 셈(번호가 어긋나면 엉뚱한 줄이 증빙이 된다)
+// 일지의 '비어 있지 않은 줄' — 회신이 고르는 줄 번호. 서버 messages.js logLines 와 같은 셈(번호가 어긋나면 엉뚱한 줄이 증빙이 된다)
 const logLines = content => String(content || '').split(/\r?\n/).map(s => s.trim().replace(/^[-·•*]\s*/, '')).filter(Boolean);
 // 제출 부족 — 완료로 회신했는데 요청한 항목이 비었다. 화면에서만 계산한다(저장하지 않는다 · 관문 4)
 const missing = (m, r) => (m.require || []).filter(k => !(r?.evidence?.[k] > 0));
 const short = (m, r) => m.kind === 'task' && r?.status === 'done' && missing(m, r).length > 0;
-// 긴급·보완(12-06 · 대표가 받는 메일의 '(긴급)'·'(수정)' 머리표처럼) — 제목 앞 머리표. 긴급은 지시에 저장된 사실,
+// 긴급·보완(12-06) — 제목 앞 머리표. 긴급은 지시에 저장된 사실,
 //   보완 중은 '본사가 되돌린 뒤 아직 다시 완료하지 않음'을 화면에서 셈한다(저장하지 않는다 · 관문 4)
 const revising = (m, r) => m.kind === 'task' && !!r?.reviseAt && r?.status !== 'done';
 const titleTags = (m, r) => html`${m.urgent ? html`<span class="wf-tag is-urgent">(긴급)</span> ` : ''}${revising(m, r) ? html`<span class="wf-tag">(보완)</span> ` : ''}`;
@@ -116,7 +116,7 @@ export function loadHqInbox(callback) {
     const seq = sessionSeq, user = auth.currentUser;
     inboxLoading = (async () => {
         try {
-            // ★본사가 없는 현장은 여기서 끝난다 — 함수 호출 0 · 오류 상자 0
+            // 본사가 없는 현장은 여기서 끝난다 — 함수 호출 0 · 오류 상자 0
             if (!(await hqLinked())) return;
             const data = await request({ action: 'list' });
             if (seq !== sessionSeq || auth.currentUser !== user) return;
@@ -213,8 +213,8 @@ function showList() {
         ${cursor ? html`<div class="wf-more">${button('more', '이전 알림 더 보기')}</div>` : ''}`, '', true);
 }
 
-// 본사 목록(12-03 골조 ③) — 그룹웨어 게시판처럼 폴더 탭 + 표. 한 행 = 지시 하나, 급한 것(기한 지남)이 위.
-//   ★행은 wf-card 가 아니다(그 이름엔 display:flex 가 걸려 표가 깨진다). 제목 단추만 wf-card-open 으로 같은 길
+// 본사 목록(12-03) — 폴더 탭 + 표. 한 행 = 지시 하나, 급한 것(기한 지남)이 위.
+//   행은 wf-card 가 아니다(그 이름엔 display:flex 가 걸려 표가 깨진다). 제목 단추만 wf-card-open 으로 같은 길
 const FOLDERS = [['all', '전체'], ['urgent', '긴급'], ['open', '진행중'], ['late', '기한 지남'], ['check', '확인 대기'], ['short', '제출 부족'], ['done', '끝난 지시'], ['notice', '공지']];
 function folderOf(m) {
     if (m.kind !== 'task') return new Set(['all', 'notice']);
@@ -258,7 +258,7 @@ function showHqList() {
         ${cursor ? html`<div class="wf-more">${button('more', '이전 알림 더 보기')}</div>` : ''}`, '', true, '', 'messages');
 }
 
-// 본문 뼈대(12-06 · 대표가 받는 알파브라더스 안내 메일의 ■ 칸 틀). 비워 둔 칸은 보낼 때 뺀다(mailBody)
+// 본문 뼈대(12-06 · ■ 칸 틀). 비워 둔 칸은 보낼 때 뺀다(mailBody)
 const BODY_SKELETON = '■ 처리 내용\n- \n\n■ 유의사항\n- ';
 // 보낼 본문 — 빈 칸(■ 제목 아래 '- '뿐)은 빼고, 업무지시면 ■ 제출 칸을 처리 기한·완료 시 제출에서 만들어 붙인다(이미 적었으면 두지 않음)
 function mailBody(body, req, due) {
@@ -279,7 +279,7 @@ function countSites() {
 // std = 회사 기준 올리기(회사 기준 목록에서만 온다) — { key, title } 가 있으면 그 기준의 새 판. 기준은 회사 전체 것이라 현장을 다 골라 둔다
 function compose(std = null) {
     composeId = crypto.randomUUID();
-    // 골조 ①(12-03) — 그룹웨어 기안·글쓰기처럼 회색 이름 칸 + 값 칸 표. 기본 구분은 업무지시(이 화면의 주 용도)
+    // 작성 화면(12-03) — 회색 이름 칸 + 값 칸 표. 기본 구분은 업무지시(이 화면의 주 용도)
     //   wf-due-field 줄은 공지를 고르면 숨는다(workflow.css :has) — 기한·완료 시 제출은 업무지시만
     const row = formRow, sites = state.hqSites || [];
     const kindRows = std ? '' : html`${row('구분', html`<div class="wf-seg" role="radiogroup" aria-label="구분"><label><input type="radio" name="wfKind" value="task" checked>업무지시</label><label><input type="radio" name="wfKind" value="notice">공지</label></div>`)}`;
@@ -299,7 +299,7 @@ function compose(std = null) {
     bindSitesField();
 }
 
-// 작성 표 한 줄 — 그룹웨어 기안·글쓰기처럼 회색 이름 칸 + 값 칸(업무지시 작성 · 기한 등록 공용)
+// 작성 표 한 줄 — 회색 이름 칸 + 값 칸(업무지시 작성 · 기한 등록 공용)
 const formRow = (label, field, cls = '', forId = '') => html`<tr class="${cls}"><th scope="row">${forId ? html`<label for="${forId}">${label}</label>` : label}</th><td>${field}</td></tr>`;
 
 // 현장 고르기 칸 — 현장이 많으면 이름 찾기 칸 + 높이를 묶은 목록. 칩을 다 펼치면 작성 화면이 현장 목록으로 덮인다(12-06)
@@ -372,9 +372,9 @@ function dueFact(m, r, lateAny = null) {
     const days = daysTo(m.due), late = lateAny ?? overdue(m, r), done = m.kind === 'task' && r?.status === 'done';
     return { l: '기한', v: dateKo(m.due), s: done ? '' : days < 0 ? (m.preview ? `${-days}일 지남` : '') : days ? `${days}일 남음` : '오늘까지', hot: !!late };
 }
-// 본사 상세(11-19 · Codex 웹 시안 전체 상세 p110 를 옮김) — 제목 아래 상태 칩·메타 한 줄, 본문 오른쪽에 '세부 정보'(같은 사실 칸을 이름–값으로)
+// 본사 상세(11-19) — 제목 아래 상태 칩·메타 한 줄, 본문 오른쪽에 '세부 정보'(같은 사실 칸을 이름–값으로)
 const stateLine = (b, meta) => html`<div class="wf-meta-line"><span class="wf-badge ${b[1]}">${b[0]}</span><span class="wf-meta">${meta}</span></div>`;
-// 열람 표시(사용자 11-19 "안읽음 읽음 보다 아이콘으로") — 읽음 = 초록 체크, 안 읽음 = 빈 원. 시각은 마우스를 올리면(title)
+// 열람 표시 — 읽음 = 초록 체크, 안 읽음 = 빈 원. 시각은 마우스를 올리면(title)
 const READ_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.7L16 9.5"/></svg>', UNREAD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>';
 const readMark = r => r.readAt ? html`<span class="wf-read is-read" role="img" title="${stamp(r.readAt)} 읽음" aria-label="${stamp(r.readAt)} 읽음">${html.raw(READ_ICON)}</span>` : html`<span class="wf-read" role="img" title="안 읽음" aria-label="안 읽음">${html.raw(UNREAD_ICON)}</span>`;
 const detailGrid = (main, cells) => html`<div class="wf-detail"><div class="wf-detail-main">${main}</div><aside class="wf-props" aria-label="세부 정보"><h3>세부 정보</h3>${facts(cells)}</aside></div>`;
@@ -409,7 +409,7 @@ function evidenceNote(req) {
 }
 
 // 공지·업무지시 한 건 — 골조 6칸: ①위 막대 ②종류·제목 ③사실 칸 ④본문 ⑤기록(본사는 현장별 표) ⑥아래 행동 막대.
-//   상태가 바뀌면 ③의 '내 상태'와 ⑥의 행동만 바뀐다. 문구는 개조식(사용자 11-19 "존대는 개조식으로")
+//   상태가 바뀌면 ③의 '내 상태'와 ⑥의 행동만 바뀐다. 문구는 개조식
 function renderDetail() {
     const m = current; if (!m) return;
     if (m.kind === 'standard') return renderStandard(m);
@@ -483,7 +483,7 @@ function renderDetail() {
     current = m;
 }
 
-// 회사 기준 한 판 — 같은 6칸. 확인·질문은 같은 크기 둘(사용자 11-18 "같은 위계로"). 확인한 뒤엔 상태가 ③에 남으므로 질문 하나만
+// 회사 기준 한 판 — 같은 6칸. 확인·질문은 같은 크기 둘. 확인한 뒤엔 상태가 ③에 남으므로 질문 하나만
 function renderStandard(m) {
     let fileIndex = 0;   // 서버 DTO 첨부 순서(본문 → 회신)와 같은 번호 — 질문엔 첨부가 없으니 본문 첨부만 센다
     const replies = m.replies || [], myRead = m.receipts?.[APT_ID]?.readAt;
@@ -513,7 +513,7 @@ function renderStandard(m) {
 async function mutate(op, el = null) {
     if (busy) return; busy = true; error('');
     const user = auth.currentUser;
-    // ★보내는 사이 다른 메뉴로 갔으면 결과 화면으로 끌고 가지 않는다 — '회사 기준' 창에 방금 보낸 공지 본문이
+    // 보내는 사이 다른 메뉴로 갔으면 결과 화면으로 끌고 가지 않는다 — '회사 기준' 창에 방금 보낸 공지 본문이
     //   덮였다(QA 12-01 §6). 저장은 그대로 끝나고, 화면만 사용자가 간 곳에 둔다.
     const ticket = viewSeq;
     const btn = el || dialog.querySelector(`[data-op="${op}"]`); if (btn) btn.disabled = true;
@@ -568,7 +568,7 @@ async function download(index) {
 //   자동 발송(예약 함수)은 아직: 본사가 '현장에 보내기'를 누른다. 서버 messages.js PREVIEW_ORGS(데모 본사)만
 // ============================================
 const DUTY_CYCLES = [[0, '한 번'], [6, '6개월마다'], [12, '1년마다'], [24, '2년마다'], [36, '3년마다'], [60, '5년마다']];
-const dutyMessageId = (dutyId, due) => `duty_${dutyId}_${due}`;   // ★서버 messages.js dutyMessageId 와 한 쌍
+const dutyMessageId = (dutyId, due) => `duty_${dutyId}_${due}`;   // 서버 messages.js dutyMessageId 와 한 쌍
 const daysTo = date => Math.round((Date.parse(date) - Date.parse(getTodayStr())) / 864e5);
 let duties = [], dutyEditing = null;
 
@@ -597,7 +597,7 @@ async function openDuties() {
     } catch (e) { error(e.message); }
 }
 
-// 12-06 사용자 "기한 등록도 표 양식으로" — 업무지시 작성과 같은 이름 칸 표(formRow · sitesField)
+// 업무지시 작성과 같은 이름 칸 표(formRow · sitesField)
 function dutyForm(id) {
     const d = duties.find(x => x.id === id) || null, sites = state.hqSites || [], chosen = new Set(d ? d.aptIds : sites.map(s => s.aptId));
     dutyEditing = d ? d.id : crypto.randomUUID();
@@ -656,9 +656,9 @@ function addMonths(date, k) {
 const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && addMonths(s, 0) === s;
 
 // ponytail: 법령 주기를 추측하지 않는다. 확인된 다음 기한·주기로 '오늘부터 1년'만 만든다.
-//   ★지난 기한을 넣으면 주기대로 굴려 오늘 이후 첫 회차부터 만든다 — '기한 지남'을 새로 쌓지 않는다.
+//   지난 기한을 넣으면 주기대로 굴려 오늘 이후 첫 회차부터 만든다 — '기한 지남'을 새로 쌓지 않는다.
 //     반복 없는 1회짜리인데 지난 날짜면 거절한다(만들 일정이 없다).
-//   ★승강기는 공단 자동 동기화(elv-번호, apartments/{aptId}.elevators)가 있으면 만들지 않는다 — 같은 검사가 두 번 뜬다.
+//   승강기는 공단 자동 동기화(elv-번호, apartments/{aptId}.elevators)가 있으면 만들지 않는다 — 같은 검사가 두 번 뜬다.
 export function planInspectionSchedules(profile, today = getTodayStr(), { autoElevator = false } = {}) {
     const result = [], horizon = addMonths(today, 12);
     for (const [id, name] of EQUIPMENT) {
@@ -752,7 +752,7 @@ async function inspectionEvidence(id, markComplete = false) {
         const d = snap.data();
         evidenceLoaded = { id, checkedDate: d.checkedDate || '', evidenceNote: d.evidenceNote || '', completed: !!d.completed };   // saveEvidence 가 본다
         // basis = 설비 프로필로 만든 일정의 기한 근거(검사필증 등) — 저장만 하고 안 보이면 없는 필드다(§9)
-        // 11-09 사용자 "여기 ui는 왜이려": 저장된 증빙(h3)·파일 추가(label)를 '증빙 파일' 한 칸으로, 완료 표시와 저장 버튼을 아래 한 줄로.
+        // 저장된 증빙(h3)·파일 추가(label)를 '증빙 파일' 한 칸으로, 완료 표시와 저장 버튼을 아래 한 줄로.
         //   파일 칸 title="" — 크롬이 빈 파일 칸에 '선택된 파일 없음' 말풍선을 띄운다. 창 폭은 workflow.css 의 .wf-ev 가 좁힌다.
         show(d.name, html`<p class="wf-meta wf-ev" ${html.raw(markComplete ? 'data-mark' : '')}><span class="v2d wf-ev-name">${d.name} · </span>기한 ${dateKo(d.date)} · ${d.completed ? '완료' : '처리 전'}${d.basis ? ' · 근거: ' + d.basis : ''}</p><label>실제 점검일<input type="date" id="wfEvidenceDate" value="${d.checkedDate || ''}"></label><label>점검 결과·근거 메모<textarea id="wfEvidenceNote" rows="4" maxlength="4000">${d.evidenceNote || ''}</textarea></label><div class="wf-evidence"><div class="wf-evidence-hd">증빙 파일 <span class="wf-meta">PDF·엑셀·사진</span></div>${(d.evidence || []).length ? (d.evidence || []).map(f => /^https:\/\//.test(f.url || '') ? html`<a class="wf-file" href="${f.url}" target="_blank" rel="noopener noreferrer">${f.name}</a>` : html`<p class="wf-meta">${f.name}</p>`) : html`<p class="wf-meta">아직 없어요.</p>`}<input type="file" id="wfEvidenceFiles" accept=".pdf,.xlsx,.docx,.jpg,.jpeg,.png" multiple title="" aria-label="증빙 파일 추가"></div><div class="wf-foot"><label class="wf-site"><input type="checkbox" id="wfEvidenceComplete" ${html.raw(d.completed || markComplete ? 'checked' : '')}>점검 완료로 표시</label>${button('close', '취소', 'class="v2d wf-ev-cancel"')}${button('saveEvidence', '저장', html`class="wf-primary" data-id="${id}"`)}</div><div class="wf-ev-manage"><button type="button" data-close-first data-action="editSafetyCheck" data-id="${id}">일정 수정</button><button type="button" class="del" data-close-first data-action="deleteSafetyCheck" data-id="${id}">삭제</button></div>`);   // 휴대폰 그룹웨어식(ui-v2)에서만 보인다 — 줄의 '관리'를 걷고 여기로(12-14)
     } catch (e) { error(e.message); }
@@ -772,7 +772,7 @@ async function saveEvidence(id) {
         if (!snap.exists) throw new Error('점검 일정이 삭제되었습니다.');
         const prior = snap.data().evidence || [];
         if (prior.length + files.length > 20) throw new Error('증빙은 점검당 20개까지 저장할 수 있습니다.');
-        // ★창을 연 뒤 **내가 바꾼 칸만** 쓴다 (QA 12-01 §3). 예전엔 파일만 더해도 날짜·완료·메모를 창을 열 때 값으로
+        // 창을 연 뒤 **내가 바꾼 칸만** 쓴다 (QA 12-01 §3). 예전엔 파일만 더해도 날짜·완료·메모를 창을 열 때 값으로
         //   통째로 다시 써서, 그사이 다른 기기에서 고친 날짜·재개·메모가 되돌아갔다.
         //   내가 바꾼 칸을 그사이 남도 바꿨으면 덮지 않고 멈춘다 — 누가 맞는지는 사람이 다시 열어 보고 정한다.
         // ponytail: 읽기와 쓰기 사이 수백 ms 는 트랜잭션 없이 둔다(같은 칸을 그 틈에 동시에 고칠 일은 드물다).

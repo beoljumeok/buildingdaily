@@ -17,9 +17,9 @@ const ai = readFileSync('public/js/features/ai.js', 'utf8');
 const meet = readFileSync('public/js/features/meetings.js', 'utf8');
 const fn = readFileSync('functions/gemini.js', 'utf8');
 
-// ★"quality:'high' 를 뗐다" 같은 **주석**이 코드로 오인된다(첫 판에서 실제로 났다).
+// "quality:'high' 를 뗐다" 같은 **주석**이 코드로 오인된다(첫 판에서 실제로 났다).
 //   '무엇이 없다'를 볼 때는 반드시 주석을 걷고 볼 것 — 안 그러면 설명을 적을수록 검사가 실패한다.
-//   ★그리고 이 저장소는 CRLF 다 — split('\n') 로 자르면 줄 끝에 \r 이 남고,
+//   그리고 이 저장소는 CRLF 다 — split('\n') 로 자르면 줄 끝에 \r 이 남고,
 //     JS 정규식에서 \r 은 줄 종결자라 /\/\/.*$/ 의 $ 가 안 붙는다(주석이 안 걷힌다).
 //     split(/\r?\n/) 로 잘라야 한다. 운영 가이드 §8-9 의 그 함정이다.
 const codeOnly = (src) => src.split(/\r?\n/)

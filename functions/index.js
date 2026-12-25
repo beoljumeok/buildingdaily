@@ -133,7 +133,7 @@ exports.assignUserClaims = onRequest(
     }
 
     const { email, aptId, role } = req.body ?? {};
-    // ★dev(개발자 전체 관제)는 aptId를 주지 않는다 — 붙이는 순간 보안규칙이 그 아파트를
+    // dev(개발자 전체 관제)는 aptId를 주지 않는다 — 붙이는 순간 보안규칙이 그 아파트를
     //   실제로 열어준다. 본사 계정에 aptId를 안 주는 것과 같은 이유다(functions/hq.js 주석).
     const isDev = role === "dev";
     if (!email || !role || (!aptId && !isDev)) {
@@ -219,8 +219,8 @@ exports.createUserDoc = onRequest(
       return;
     }
 
-    // ★신규 계정은 최초 로그인 때 비밀번호를 반드시 바꾸게 한다.
-    //   초기 비밀번호는 만든 사람(대표)이 알고 있다 — 안 바꾸면 그 사람이 계속 들어갈 수 있고,
+    // 신규 계정은 최초 로그인 때 비밀번호를 반드시 바꾸게 한다.
+    //   초기 비밀번호는 계정을 만든 관리자가 알고 있다 — 안 바꾸면 그 사람이 계속 들어갈 수 있고,
     //   "기록은 사후에 조작되지 않는다"는 제품의 핵심 주장이 성립하지 않는다.
     // name = 실명. 공문 기안자란에 들어간다 — title(직책)은 이름을 대신할 수 없다.
     // 선택값이라 안 주면 필드를 아예 안 만든다(빈 문자열이 남으면 "있다"로 읽힌다).
@@ -260,7 +260,7 @@ exports.provisionApartment = onRequest(
       return;
     }
 
-    // ★name 은 아파트 이름이다(apartments/{aptId}.name). 사람 실명은 userName 으로 받는다 —
+    // name 은 아파트 이름이다(apartments/{aptId}.name). 사람 실명은 userName 으로 받는다 —
     //   같은 이름을 쓰면 현장명이 기안자란에 들어간다.
     const { aptId, name, email, role, title, plan, userName } = req.body ?? {};
     if (!aptId || !name || !email || !role || !title) {
@@ -603,20 +603,20 @@ exports.ping = onRequest((req, res) => {
 /**
  * 본사(HQ) 프로비저닝 — 조직 생성 + 산하 건물 연결 + 본사 계정 claims 발급
  *
- * ★이 함수는 반드시 checkAdminAuth로 시작한다.
+ * 이 함수는 반드시 checkAdminAuth로 시작한다.
  *   setGlobalOptions의 invoker:"public"(§3.6) 때문에 새 함수도 자동으로 인터넷에 열린다.
  *   admin 검증을 빠뜨리면 누구나 자기 계정에 hq claims를 발급받아 남의 건물을 열람할 수 있다.
  *
  * 사용:
  *   curl -X POST -H "Authorization: Bearer $ADMIN_SECRET" -H "Content-Type: application/json" \
- *        -d '{"orgId":"wm-hanul","name":"한울위탁관리","email":"hq@example.com","aptIds":["sample-site-1"]}' \
+ *        -d '{"orgId":"wm-hanul","name":"한울위탁관리","email":"hq@example.com","aptIds":["my-apt"]}' \
  *        https://us-central1-buildingdaily-app.cloudfunctions.net/provisionOrg
  *
  * 멱등성: 같은 값으로 다시 호출해도 안전(merge/set). 건물 연결은 추가만 하고 기존 것을 지우지 않는다.
  *   연결 해제는 orgs/{orgId}/buildings/{aptId} 문서를 콘솔에서 삭제.
  */
 exports.provisionOrg = onRequest({ invoker: "public", secrets: [adminSecret] }, async (req, res) => {
-  if (!checkAdminAuth(req, res)) return;   // ★첫 줄. 절대 빼지 말 것
+  if (!checkAdminAuth(req, res)) return;   // 첫 줄. 절대 빼지 말 것
 
   const { orgId, name, email, aptIds, types } = req.body ?? {};
   if (!orgId || !name) {
@@ -653,7 +653,7 @@ exports.provisionOrg = onRequest({ invoker: "public", secrets: [adminSecret] }, 
       linked.push(aptId);
     }
 
-    // 본사 계정 claims — ★aptId를 주지 않는다.
+    // 본사 계정 claims — aptId를 주지 않는다.
     //   주는 순간 보안규칙이 그 건물을 실제로 열어주고, auth.js가 단일건물 흐름으로 빠져
     //   마스터뷰가 아니라 소장 화면이 뜬다.
     let claimed = null;
@@ -710,7 +710,7 @@ exports.clearMustChangePw = require("./invite").clearMustChangePw;
 //   provisionApartment와 달리 Auth 계정 생성까지 한다. 전부 검사한 뒤에 하나라도 만든다.
 exports.provisionBulk = require("./bulk").provisionBulk;
 // 비밀번호 분실 복구 (판매 전 점검 B6) — 임시 비밀번호 재발급 + 강제 변경 + 세션 무효화
-//   ★이게 있어야 B5의 서버 측 강제를 켤 수 있다(잠긴 계정을 푸는 유일한 수단)
+//   이게 있어야 B5의 서버 측 강제를 켤 수 있다(잠긴 계정을 푸는 유일한 수단)
 exports.resetUserPassword = require("./bulk").resetUserPassword;
 
 // 개인정보 파기 — 계약 종료 시 현장 하나를 통째로 (판매 전 점검 C4, functions/purge.js)
@@ -725,10 +725,10 @@ exports.issueKakaoLinkCode = require("./kakao").issueKakaoLinkCode;
  * 기존 계정에 '최초 로그인 시 비밀번호 변경' 플래그를 붙인다 (관리자 전용).
  *
  * 신규 계정은 createUserDoc/provisionApartment가 자동으로 붙인다. 이 함수는 **이미 쓰고 있는
- * 계정**을 대상으로 한다 — 대표가 초기 비밀번호를 알고 있는 상태를 끊을 때.
+ * 계정**을 대상으로 한다 — 관리자가 초기 비밀번호를 알고 있는 상태를 끊을 때.
  * 실사용자가 갑자기 변경 화면을 만나면 당황하므로, 언제 붙일지는 사람이 정한다(자동 아님).
  *
- *   curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json"  *        -d '{"email":"staff@example.com"}' .../setMustChangePw
+ *   curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json"  *        -d '{"email":"admin@example.com"}' .../setMustChangePw
  *   해제하려면 {"email":"...","value":false}
  */
 exports.setMustChangePw = onRequest({ invoker: "public", secrets: [adminSecret] }, async (req, res) => {
@@ -741,11 +741,11 @@ exports.setMustChangePw = onRequest({ invoker: "public", secrets: [adminSecret] 
 
   try {
     const user = await getAuth().getUserByEmail(email);
-    // ★플래그는 Custom Claims가 진실원본이다. users 문서는 관리자가 눈으로 보기 위한 사본.
+    // 플래그는 Custom Claims가 진실원본이다. users 문서는 관리자가 눈으로 보기 위한 사본.
     //   본사·개발자 계정은 aptId가 없어 보안규칙상 자기 users 문서를 읽지 못한다
     //   (users 규칙이 token.aptId is string을 요구) → 문서에만 두면 그 계정들엔 강제가 안 걸린다.
     const cur = (await getAuth().getUser(user.uid)).customClaims ?? {};
-    // ★세울 때는 기준점(pwBase)을 같이 적고, 풀 때는 지운다(invite.js 2-28 — 남은 기준점은 오판의 씨앗)
+    // 세울 때는 기준점(pwBase)을 같이 적고, 풀 때는 지운다(invite.js 2-28 — 남은 기준점은 오판의 씨앗)
     const { pwBase, ...rest } = cur;   // eslint-disable-line no-unused-vars
     await getAuth().setCustomUserClaims(user.uid,
       flag ? await require("./invite").withPwBase(user.uid, cur) : { ...rest, mustChangePw: false });

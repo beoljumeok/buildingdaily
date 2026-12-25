@@ -18,7 +18,7 @@ import { autoSaveToLocalStorage, clearLocalStorageDraft } from './drafts.js';
 // ============================================
 // 업무일지 관련
 // ============================================
-// ★사건 C (2026-09-08) — 날짜를 넘겼는데 일지 칸이 안 따라오던 자리.
+// 사건 C (2026-09-08) — 날짜를 넘겼는데 일지 칸이 안 따라오던 자리.
 //   실측 화면: 헤더 '9월 5일 · 업무일지 0건' / 칸에는 9월 8일 5줄 / 버튼은 '수정 저장'.
 //   카운트는 state.logsData 에서 **동기로** 계산돼 늘 맞는데, 칸만 이 비동기 왕복에
 //   매달려 있어 한 화면이 서로 다른 날짜를 보여 준 것이다. 그 상태로 저장하면 §4.10 ②가
@@ -27,7 +27,7 @@ let logLoadSeq = 0;
 const LOG_LOAD_CAP_MS = 8000;
 
 // 폼을 '어느 날짜도 아닌' 빈 상태로 되돌린다.
-// ★반드시 **동기**여야 한다. 서버 왕복을 기다리는 사이 화면은 새 날짜 라벨 밑에 옛 날짜
+// 반드시 **동기**여야 한다. 서버 왕복을 기다리는 사이 화면은 새 날짜 라벨 밑에 옛 날짜
 //   내용을 이고 있게 되고, 그 창이 바로 위 사고다. 미저장 타이핑도 같이 지워진다 —
 //   이번 수정의 범위는 'stale 을 절대 남기지 않는 것'이고, 타이핑 보존은 별도 draft UX 다.
 function clearLogForm() {
@@ -55,19 +55,19 @@ async function checkExistingLog() {
     // 저장 직후)면 건드리지 않는다 — 공연히 비우면 칸이 깜빡이고 쓰던 게 날아간다.
     if (state.logLoadedDate !== date) clearLogForm();
     const seq = ++logLoadSeq;
-    // ★조회가 도는 사이 사용자가 친 글은 덮지 않는다 (2026-10-14 QA D01 — 덮여서 사라졌다).
+    // 조회가 도는 사이 사용자가 친 글은 덮지 않는다 (2026-10-14 QA D01 — 덮여서 사라졌다).
     const ta = document.getElementById('logContent');
     const before = ta.value;
 
     let snapshot;
     try {
-        // ★천장 없는 대기 금지 (§4.13). Firestore compat 의 get() 은 오프라인이면
+        // 천장 없는 대기 금지 (§4.13). Firestore compat 의 get() 은 오프라인이면
         //   거부하지 않고 영원히 매달린다 — 그러면 아래가 통째로 안 돌아 화면이 굳는다.
         snapshot = await withTimeout(
             aptCol("workLogs").where("date", "==", date).limit(50).get(),
             LOG_LOAD_CAP_MS, '업무일지 조회 응답이 늦어요');
     } catch (e) {
-        // ★실패를 조용히 넘기지 않는다. 넘기면 화면에 남은 내용이 어느 날짜 것인지
+        // 실패를 조용히 넘기지 않는다. 넘기면 화면에 남은 내용이 어느 날짜 것인지
         //   아무도 모르는 채로 '수정 저장'이 떠 있게 된다 — 그게 사건 C 였다.
         console.error('업무일지 불러오기 실패:', e);
         if (seq === logLoadSeq) {
@@ -113,11 +113,11 @@ async function checkExistingLog() {
         document.querySelector('.record-journal')?.setAttribute('data-saved', '0');
     }
     // S1: 서버에서 마지막으로 불러온 내용 스냅샷 — 진입 새로고침·저장 가드가 "사용자가 손댔는지" 판단 기준
-    //   ★칸 값이 아니라 서버본이다. 칸에는 사용자가 친 글이 붙어 있을 수 있다.
+    //   칸 값이 아니라 서버본이다. 칸에는 사용자가 친 글이 붙어 있을 수 있다.
     state.logLoadedContent = serverContent;
     state.logLoadedPhotos = [...state.currentWorkPhotos];
     state.logLoadedTags = [...state.selectedLogTags];
-    // ★editingLogId · logLoadedContent · logLoadedDate 는 **한 세트**다 (§9).
+    // editingLogId · logLoadedContent · logLoadedDate 는 **한 세트**다 (§9).
     //   어느 날짜 문서를 잡고 있는지를 남겨 둬야 폼 날짜와 어긋난 것을 알 수 있다.
     //   이게 없으면 날짜만 바뀐 채 옛 문서를 덮어쓴다(사건 B, 2026-08-27).
     state.logLoadedDate = date;
@@ -245,7 +245,7 @@ async function saveWorkLog() {
             uiAlert('수정 내용이 저장되었습니다.');
         } else {
             // ── P0-3 dual-write ──────────────────────────────────────
-            // ★이 경로가 meta 없는 87% 의 출처다(2026-08-26 실측).
+            // 이 경로가 meta 없는 87% 의 출처다(2026-08-26 실측).
             //   여기를 빠뜨리면 입력의 대부분이 records 에 안 들어간다.
             //   손으로 친 것이라 AI 를 안 거쳤다 → aiStatus:'none' · kind 는 '일지'로 확정
             //   (직접 입력은 AI 실패가 아니라 '분류가 필요 없는' 경우다).
@@ -325,14 +325,14 @@ function carryLineMeta(meta, before, after) {
 }
 
 // 하루치 content 가 통째로 덮인 뒤, 줄 단위로 무엇이 빠지고 무엇이 늘었는지 대조해
-// records 를 따라가게 한다. ★중복 줄까지 세려고 배열에서 하나씩 소진한다 —
+// records 를 따라가게 한다. 중복 줄까지 세려고 배열에서 하나씩 소진한다 —
 //   Set 으로 하면 같은 문장이 두 줄 있다가 한 줄만 지워진 경우를 놓친다.
 async function syncRecordsAfterEdit(date, before, after, id) {
-    // ★③ before 가 **어느 날짜에서 온 내용인지** 확인한다 (사건 B, 2026-08-27).
+    // ③ before 가 **어느 날짜에서 온 내용인지** 확인한다 (사건 B, 2026-08-27).
     //   로드 당시 날짜와 폼 날짜가 다르면 before 는 다른 날의 내용이다. 그대로 대조하면
     //   그 날의 멀쩡한 record 를 '지워진 줄'로 오인해 닫는다 — 실제로 8/26 줄을 지우면서
     //   8/27 의 같은 문장 record 를 닫았다. 덮어쓰기 방어가 아니라 **증빙 오폐기 방어**다.
-    //   ★닫힌 record 는 되돌리기 어렵고, 안 닫힌 record 는 P0-9 대조가 '고아'로 잡아 준다.
+    //   닫힌 record 는 되돌리기 어렵고, 안 닫힌 record 는 P0-9 대조가 '고아'로 잡아 준다.
     //   그래서 애매하면 **아무것도 안 하는 쪽**으로 실패한다.
     if (state.logLoadedDate && state.logLoadedDate !== date) {
         console.warn('records 동기화 건너뜀 — 로드 날짜와 폼 날짜가 다르다:', state.logLoadedDate, '!=', date);
@@ -360,12 +360,12 @@ async function syncRecordsAfterEdit(date, before, after, id) {
 }
 
 // 이 일지 문서의 줄과 **같은 '오늘 적기' 입력**에서 갈라져 나온, 아직 살아 있는 민원.
-// ★날짜로 묶지 않는다(2-20 조사, 2026-09-14). 한 입력이 어제·오늘로 갈리면 날짜 묶음은
+// 날짜로 묶지 않는다(2-20 조사, 2026-09-14). 한 입력이 어제·오늘로 갈리면 날짜 묶음은
 //   이 일지와 무관한 같은 날 민원을 집고, 정작 같은 입력에서 나온 다른 날 민원은 놓친다.
 //   09-10 실데이터가 그랬다 — 한 입력이 09-09 일지 3줄 + 09-09 민원 2건 + 09-10 민원 1건으로 갈렸다.
-// ★잇는 값은 records 의 inputId — 한 입력에서 갈라진 record 가 공유한다(P0-4).
+// 잇는 값은 records 의 inputId — 한 입력에서 갈라진 record 가 공유한다(P0-4).
 //   민원 탭·업무 기록 폼으로 들어온 민원은 inputId 가 없어 애초에 안 걸린다(관계없는 민원을 묻지 않는다).
-// ★일지를 **지우기 전에** 부른다. 지운 뒤엔 이 문서 줄의 record 가 닫혀, 예전에 지운 같은 문장의
+// 일지를 **지우기 전에** 부른다. 지운 뒤엔 이 문서 줄의 record 가 닫혀, 예전에 지운 같은 문장의
 //   record 와 구별이 안 된다(같은 문장을 지웠다 다시 적는 일이 실제로 흔하다).
 // 못 찾으면 빈 배열 — 아무 말도 하지 않는다. 틀린 수를 말하는 것보다 낫다.
 async function todayComplaintsLinkedTo(doc) {
@@ -392,12 +392,12 @@ async function todayComplaintsLinkedTo(doc) {
 }
 
 // 일지를 지운 뒤, 같은 입력에서 갈라져 나온 민원을 같이 지울지 묻는다.
-// ★자동으로 지우지 않는다 — 민원은 접수된 뒤 상태·메모·후속 조치가 따로 자라는 문서라
+// 자동으로 지우지 않는다 — 민원은 접수된 뒤 상태·메모·후속 조치가 따로 자라는 문서라
 //   "일지를 지웠으니 민원도"로 묶어 지우면 그쪽이 더 큰 유실이다(§4.20 유실 우선).
-// ★그렇다고 가만히 두지도 않는다 — 안 지우고 다시 적으면 민원만 두 벌이 되고, 반복할수록 늘어난다
+// 그렇다고 가만히 두지도 않는다 — 안 지우고 다시 적으면 민원만 두 벌이 되고, 반복할수록 늘어난다
 //   (2026-09-10 신고). 그래서 **묻는다.**
-// ★무엇이 지워지는지 문장으로 보여 준다 — 고르는 기준이 날짜가 아니라 '같은 입력'이라 눈으로 확인돼야 한다.
-// ★'아니오'(민원은 두기)를 골라도 중복이 안 나게, 다시 적을 때 today.js 초안 카드가
+// 무엇이 지워지는지 문장으로 보여 준다 — 고르는 기준이 날짜가 아니라 '같은 입력'이라 눈으로 확인돼야 한다.
+// '아니오'(민원은 두기)를 골라도 중복이 안 나게, 다시 적을 때 today.js 초안 카드가
 //   "이미 접수된 민원"이라고 표시한다 — 저장을 막지는 않는다(§4.20 유실 우선). 한 쌍이다.
 function askDeleteLinkedComplaints(items) {
     const lines = items.slice(0, 3).map((c) => html`<br>· ${String(c.text).split('\n')[0].slice(0, 40)}`);
@@ -419,7 +419,7 @@ function askDeleteLinkedComplaints(items) {
             uiToast(slow ? `민원 ${items.length}건은 지우는 중이에요. 연결이 느려 확인이 늦어요.` : `민원 ${items.length}건도 지웠어요.`);
         } catch (e) { uiAlert('민원 삭제 오류: ' + escHtml(e.message)); } finally { hideLoading(); }
     });
-    // ★uiConfirm 은 호출 때마다 라벨을 '확인'/'취소'로 리셋한다 — 반드시 호출 **뒤에** 덮는다(§4.3).
+    // uiConfirm 은 호출 때마다 라벨을 '확인'/'취소'로 리셋한다 — 반드시 호출 **뒤에** 덮는다(§4.3).
     //   '확인/취소'로 두면 무엇이 지워지는지가 안 보인다. 파괴 동작은 버튼에 대상을 적는다.
     const ok = document.getElementById('modalConfirm');
     const no = document.getElementById('modalCancel');
@@ -448,11 +448,11 @@ function deleteLogEntry(id) {
             checkExistingLog();
             refreshSiteSummary().catch(() => {}); // 본사 관제뷰 캐시 갱신
 
-            // ★그날 민원은 이걸로 안 지워진다 — 민원은 workLogs 가 아니라 complaints 에 따로 산다.
+            // 그날 민원은 이걸로 안 지워진다 — 민원은 workLogs 가 아니라 complaints 에 따로 산다.
             //   소장 눈에는 '오늘 적기'에서 한 번에 친 한 덩어리라 "다 지웠다"로 믿게 되고,
             //   마음에 안 들어 다시 적으면 **민원만 두 벌**이 된다. 지웠다 다시 적기를 반복하면
             //   계속 늘어난다(2026-09-10 실사용 신고 — 세 건 중 1순위로 올라온 것이 이것이다).
-            //   ★말만 하고 지우지는 않는다. 민원은 접수된 뒤 상태·메모가 따로 자라는 문서라
+            //   말만 하고 지우지는 않는다. 민원은 접수된 뒤 상태·메모가 따로 자라는 문서라
             //     "일지를 지웠으니 민원도" 로 묶어 지우면 그쪽이 더 큰 유실이다(§4.20 유실 우선).
             //     이 버그의 실체는 중복이 아니라 **모르는 채로 두는 것**이었다.
             if (linked.length) askDeleteLinkedComplaints(linked);
@@ -462,7 +462,7 @@ function deleteLogEntry(id) {
 
 function loadLogs() {
     tlCache = null;   // 새로 저장된 기록이 타임라인에 빠지지 않게 (월 이동·탭 진입 시 재조회)
-    recCache = null;  // ★records 쪽도 같이 버린다. 한쪽만 비우면 검색 결과가 낡은 채로 남는다
+    recCache = null;  // records 쪽도 같이 버린다. 한쪽만 비우면 검색 결과가 낡은 채로 남는다
     // 월 레이블 초기화
     const monthInput = document.getElementById('searchMonth');
     if (monthInput && !monthInput.value) {
@@ -522,7 +522,7 @@ function renderJournalRecent() {
     const limit = journalRecentExpanded ? 20 : 3;
     const items = all.slice(0, limit);
     const rows = items.map(d => {
-        // ★이 줄은 '요약'이다 — 첫 두 줄만 붙인다. 그 사실을 화면에 안 적으면 같은 날짜가
+        // 이 줄은 '요약'이다 — 첫 두 줄만 붙인다. 그 사실을 화면에 안 적으면 같은 날짜가
         //   위 칸에는 7줄, 아래 목록에는 2줄로 보여 **저장이 반쯤 된 것처럼 읽힌다**
         //   (2026-09-09 실사용 문의. 대부분의 일지가 3줄 이상이라 늘 겪는 일이었다).
         const allLines = (d.content || '').split('\n').filter(Boolean);
@@ -530,7 +530,7 @@ function renderJournalRecent() {
         const more = allLines.length - 2;
         const dateLabel = formatRecentDate(d.date || '');
         const tagChip = ''; // 태그 숨김 — 실사용자 미사용 (데이터는 보존, 되돌리려면 f0298e2 이전 렌더 복원)
-        // ★'외 N줄'을 요약 칸 **안**에 넣지 말 것 — 그 칸은 nowrap + ellipsis 라
+        // '외 N줄'을 요약 칸 **안**에 넣지 말 것 — 그 칸은 nowrap + ellipsis 라
         //   길어지면 표시까지 같이 잘려 없느니만 못하다. 형제 요소로 둔다.
         return html`<div class="record-recent-row" data-action="viewLogInMoa" data-date="${d.date}">
             <div class="record-recent-date">${dateLabel}</div>
@@ -613,10 +613,10 @@ function renderLogsFiltered() {
             const tagHtml = ''; // 태그 숨김 — 실사용자 미사용 (renderTagChipsReadonly(data.tags) 복원하면 재노출)
 
             // 줄마다 한 행으로 그리고 아래에 '시각 · 분류'를 붙인다.
-            //   ★예전엔 content 를 nl2br 로 통째로 찍었다. 그러면 "이 줄을 언제 적었나 / 어떤
+            //   예전엔 content 를 nl2br 로 통째로 찍었다. 그러면 "이 줄을 언제 적었나 / 어떤
             //     종류인가"를 볼 데가 없다 — 그 둘은 today.js 가 meta 에 줄별로 남겨 두고 있었는데
             //     화면이 안 쓰고 있었다.
-            //   ★옛 기록에는 at(시각)이 없다(뒤늦게 붙인 필드). 없으면 분류만, 둘 다 없으면
+            //   옛 기록에는 at(시각)이 없다(뒤늦게 붙인 필드). 없으면 분류만, 둘 다 없으면
             //     메타 줄을 아예 안 그린다 — 빈 회색 줄이 남으면 그게 더 지저분하다.
             //   매칭은 검색(renderTimeline)과 같은 기준 — 손으로 쓴 줄머리 기호를 떼고 비교한다.
             const lineMeta = Array.isArray(data.meta) ? data.meta : [];
@@ -979,7 +979,7 @@ function toggleLogMore(id, btn) {
     const el = document.getElementById('logMore_' + id);
     if (!el) return;
     const hidden = el.style.display === 'none';
-    // ★'inline' 로 두면 안 된다 — 접히는 대상이 <span>+<br> 에서 줄별 <div> 묶음으로 바뀌었다.
+    // 'inline' 로 두면 안 된다 — 접히는 대상이 <span>+<br> 에서 줄별 <div> 묶음으로 바뀌었다.
     //   빈 문자열이면 CSS 기본값(block)으로 돌아간다.
     el.style.display = hidden ? '' : 'none';
     btn.textContent = hidden ? '접기 ▴' : '더 보기 ▾';
@@ -1119,7 +1119,7 @@ async function timelineRows(q) {
 //   민원     content|title  → r.text        category → r.legacyCategory   subjectMain → r.loc
 //                                           status   → r.status
 //
-// ★빠지는 것 하나: 민원 검색의 마지막 그물에 있던 tags. records 에는 태그가 없다.
+// 빠지는 것 하나: 민원 검색의 마지막 그물에 있던 tags. records 에는 태그가 없다.
 //   태그가 붙은 민원이 없어 결과가 바뀌지 않는다(2026-08-27 실측).
 //   태그를 실제로 쓰기 시작하면 records 에 얹고 여기 haystack 에 되넣을 것.
 //
@@ -1323,7 +1323,7 @@ async function renderTimeline() {
     box.innerHTML = html`<div class="tl-card tl-msg">"${q}" — 지난 1년 기록을 찾는 중…</div>`;
     let rows;
     try {
-        // ★P0-7 ① 되돌리기 = 이 한 줄을 timelineRows(q) 로. 위 함수는 그대로 살아 있다.
+        // P0-7 ① 되돌리기 = 이 한 줄을 timelineRows(q) 로. 위 함수는 그대로 살아 있다.
         rows = await recordsTimelineRows(q);
     } catch (e) {
         console.error('타임라인 조회 실패:', e);   // 아래 월별 목록은 그대로 쓸 수 있으므로 alert 안 띄움
@@ -1333,7 +1333,7 @@ async function renderTimeline() {
     if (stale()) return;   // 그 사이 더 입력했으면 옛 결과로 덮지 않는다
     if (!rows.length) {
         // "시설물 점검"처럼 정형구에 걸리는 검색어는 이 카드가 일부러 뺀 것 — "없어요"라고만
-        // 하면 일지에 멀쩡히 있는 줄이 없는 게 되어 면책 도구가 거짓말을 하게 된다.
+        // 하면 일지에 멀쩡히 있는 줄이 없는 게 되어 증빙이 실제 일지와 어긋난다.
         box.innerHTML = TL_ROUTINE.test(q)
             ? html`<div class="tl-card tl-msg">매일 반복되는 "건물 시설물 점검" 줄은 이 카드에서 빼고 있어요.<br>아래 이 달 목록에는 그대로 있어요.</div>`
             : html`<div class="tl-card tl-msg">지난 1년 기록에 "${q}"은(는) 없어요.</div>`;

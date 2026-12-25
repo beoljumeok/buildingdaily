@@ -3,7 +3,7 @@
  *
  * 실행: node scripts/audit-dispute.mjs <email> <password> [출력경로]
  *   - Firebase 이메일 로그인으로 ID 토큰 발급(identitytoolkit) → disputeChat 호출
- *   - 계정은 aptId claim이 있는 앱 계정이어야 함 (예: staff@example.com)
+ *   - 계정은 aptId claim이 있는 앱 계정이어야 함 (예: admin@example.com)
  *   - 출력 기본값: scratch/audit-dispute.md
  */
 import { readFileSync, writeFileSync, mkdirSync } from "fs";

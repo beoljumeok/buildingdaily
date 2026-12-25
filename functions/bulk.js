@@ -6,7 +6,7 @@
  *   Firebase Console에서 계정 180개를 손으로 만드는 일이었다. 그 손작업이 병목이다.
  *   이 함수는 **계정 생성까지 포함해** 현장 여럿을 한 번에 개설한다.
  *
- * ★반드시 지키는 두 가지:
+ * 반드시 지키는 두 가지:
  *   1. **전부 검사한 뒤에 하나라도 만든다.** 수십 현장짜리 요청의 중간에서 이메일 오타가
  *      나면, 앞의 39현장만 만들어진 반쪽 상태로 끝난다. 어디까지 됐는지 사람이 되짚어야
  *      하는 상태를 만들지 않는다.
@@ -15,15 +15,15 @@
  *
  * 임시 비밀번호는 **응답에 딱 한 번** 실려 나온다. 저장하지도 로그에 남기지도 않는다.
  *   전달받은 사람은 첫 로그인에서 반드시 바꾸게 된다(claims.mustChangePw — §B5).
- *   계정 이메일이 실제 메일함이 아닌 경우가 많아(staff@example.com 꼴) 재설정 메일이
+ *   계정 이메일이 실제 메일함이 아닌 경우가 많아(admin@example.com 꼴) 재설정 메일이
  *   무의미하다. 그래서 "만들 때 한 번 알려 주고 즉시 바꾸게 한다"가 이 앱의 방식이다.
  *
  * ponytail: provisionApartment의 개설 3단계(아파트 문서·claims·users 문서)와 로직이 겹친다.
  *   합치려면 잘 돌고 있는 provisionApartment를 수술해야 해서 그냥 둔다(운영 가이드 §8 — 회귀 방지 우선).
- *   ★천장: 두 곳이 따로 논다. **claims에 mustChangePw를 안 넣거나 merge를 빼먹는 쪽이 생기면
+ *   천장: 두 곳이 따로 논다. **claims에 mustChangePw를 안 넣거나 merge를 빼먹는 쪽이 생기면
  *   조용히 보안 구멍이 된다** → scripts/check-bulk.mjs가 양쪽을 동시에 검사해 드리프트를 잡는다.
  *   한쪽만 고치면 검사가 깨지므로, 고칠 일이 생기면 두 파일을 같이 고칠 것.
- *   ★천장 2: 한 번의 HTTP 호출(540초)로 끝낸다. 계정 하나에 ~0.2초라 180개면 40초 남짓이라
+ *   천장 2: 한 번의 HTTP 호출(540초)로 끝낸다. 계정 하나에 ~0.2초라 180개면 40초 남짓이라
  *   충분하다. 수백 현장을 한 번에 넣을 일이 생기면 요청을 나눠 보낼 것(멱등이라 안전하다).
  *
  * 사용법 — 페이로드는 반드시 **파일로** 넘긴다(한글이 명령줄에서 CP949로 깨진다):
@@ -48,7 +48,7 @@
  *        https://us-central1-buildingdaily-app.cloudfunctions.net/provisionBulk
  *
  *   초대코드는 여기서 안 만든다 — 기존 issueInviteCode를 현장 수만큼 부르면 된다.
- *   ★배포 직후 1~2분은 Google의 HTML 401이 온다(IAM 발효 지연). 코드를 고치지 말고 기다릴 것.
+ *   배포 직후 1~2분은 Google의 HTML 401이 온다(IAM 발효 지연). 코드를 고치지 말고 기다릴 것.
  */
 const { onRequest } = require("firebase-functions/https");
 const { defineSecret } = require("firebase-functions/params");
@@ -69,7 +69,7 @@ const MAX_SITES = 100;
 const MAX_USERS = 400;
 
 // 헷갈리는 글자(0/O, 1/l/I)를 뺀다 — 이 비밀번호는 전화로 불러 주거나 종이에 적어 건넨다.
-// 실사용자가 5060이라 "영문 대문자 아이 아니고 숫자 일"을 주고받는 상황을 안 만든다.
+// 실사용자가 50~60대라 "영문 대문자 아이 아니고 숫자 일"을 주고받는 상황을 안 만든다.
 const PW_CHARS = "abcdefghijkmnpqrstuvwxyz23456789";
 const PW_LEN = 10;   // 32글자 중 10자 = 약 50비트. 첫 로그인에 바로 바뀌므로 충분하다
 const genPassword = () =>
@@ -143,7 +143,7 @@ async function provisionUser(auth, db, aptId, u) {
   try {
     user = await auth.getUserByEmail(u.email);
   } catch {
-    // 없을 때만 만든다. ★있는 계정의 비밀번호는 어떤 경우에도 건드리지 않는다
+    // 없을 때만 만든다. 있는 계정의 비밀번호는 어떤 경우에도 건드리지 않는다
     tempPassword = genPassword();
     user = await auth.createUser({ email: u.email, password: tempPassword, displayName: u.title });
   }
@@ -184,12 +184,12 @@ async function provisionUser(auth, db, aptId, u) {
 /**
  * 비밀번호 분실 복구 (판매 전 점검 B6)
  *
- * 왜 필요한가: 계정 이메일이 실제 메일함이 아닌 경우가 많아(staff@example.com 꼴)
+ * 왜 필요한가: 계정 이메일이 실제 메일함이 아닌 경우가 많아(admin@example.com 꼴)
  *   Firebase의 재설정 메일이 무의미하다. 게다가 provisionBulk가 임시 비밀번호를
  *   **무작위 생성 + 1회 노출**로 바꾸면서 개설자도 이제 비밀번호를 모른다.
  *   즉 B5·D5를 끝낸 순간 "잊어버렸어요"에 답할 수단이 사라졌다 — 그 구멍을 메운다.
  *
- * ★이 함수가 있어야 B5의 서버 측 강제를 켤 수 있다. 보안규칙에 mustChangePw 조건을
+ * 이 함수가 있어야 B5의 서버 측 강제를 켤 수 있다. 보안규칙에 mustChangePw 조건을
  *   넣으면 플래그가 잘못 걸린 계정이 완전히 잠기는데, 그때 푸는 유일한 수단이 이것이다.
  *   순서를 뒤집지 말 것.
  *
@@ -206,12 +206,12 @@ async function provisionUser(auth, db, aptId, u) {
  * 사용법:
  *   # ① 이 이메일이 누구인지 먼저 확인 (아무것도 안 바꾼다)
  *   curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json" \
- *        -d '{"email":"staff@example.com"}' \
+ *        -d '{"email":"admin@example.com"}' \
  *        https://us-central1-buildingdaily-app.cloudfunctions.net/resetUserPassword
  *
  *   # ② 실행 — 응답의 tempPassword는 이때만 나온다
  *   curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json" \
- *        -d '{"email":"staff@example.com","confirm":"staff@example.com"}' \
+ *        -d '{"email":"admin@example.com","confirm":"admin@example.com"}' \
  *        https://us-central1-buildingdaily-app.cloudfunctions.net/resetUserPassword
  */
 exports.resetUserPassword = onRequest(
@@ -265,10 +265,10 @@ exports.resetUserPassword = onRequest(
       await auth.updateUser(user.uid, { password: tempPassword });
 
       // claims가 진실원본이다(§B5). 전체 교체이므로 기존 것을 펼친 뒤 덮어쓴다.
-      //   ★비밀번호를 바꾼 **뒤에** 기준점을 읽어야 한다 — 앞에서 읽으면 이 임시 비번이 '바꾼 것'으로 판정된다(2-28)
+      //   비밀번호를 바꾼 **뒤에** 기준점을 읽어야 한다 — 앞에서 읽으면 이 임시 비번이 '바꾼 것'으로 판정된다(2-28)
       await auth.setCustomUserClaims(user.uid, await withPwBase(user.uid, user.customClaims ?? {}));
 
-      // ★다른 기기에 열려 있던 세션을 끊는다. 이게 없으면 비밀번호를 바꿔도 그 기기는
+      // 다른 기기에 열려 있던 세션을 끊는다. 이게 없으면 비밀번호를 바꿔도 그 기기는
       //   계속 쓸 수 있다(§4.15). 유출 상황에서는 이쪽이 본체다.
       await auth.revokeRefreshTokens(user.uid);
 
@@ -283,7 +283,7 @@ exports.resetUserPassword = onRequest(
         await kb.commit();
       }
 
-      // ★비밀번호는 로그에 남기지 않는다
+      // 비밀번호는 로그에 남기지 않는다
       logger.info("reset_done", { uid: user.uid, aptId: who.aptId, role: who.role });
 
       res.json({
@@ -313,7 +313,7 @@ exports.provisionBulk = onRequest(
 
     const sites = (req.body ?? {}).sites;
 
-    // ★검사가 먼저다. 반쪽 상태를 만들지 않는다
+    // 검사가 먼저다. 반쪽 상태를 만들지 않는다
     const problems = validate(sites);
     if (problems.length) {
       return res.status(400).json({ ok: false, error: "요청을 검사하다 걸렸습니다. 아무것도 만들지 않았습니다.", problems });
@@ -367,7 +367,7 @@ exports.provisionBulk = onRequest(
     }
 
     const created = results.flatMap((r) => r.users).filter((u) => u.status === "created").length;
-    // ★비밀번호는 로그에 남기지 않는다 — 건수만
+    // 비밀번호는 로그에 남기지 않는다 — 건수만
     logger.info("bulk_done", { sites: results.length, created });
 
     res.json({

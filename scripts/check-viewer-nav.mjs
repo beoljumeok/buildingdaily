@@ -8,7 +8,7 @@
  *   node scripts/check-viewer-nav.mjs --mutate   묶음 수집을 끈 사본으로 검사(빨개져야 정상)
  *
  * 로그인·Firestore 가 필요 없다 — 뷰어와 dispatcher 는 로그인 전에도 떠 있다. 사진 묶음은 이 검사가 DOM 에 심는다.
- * ★확인 못 하는 것: 핀치 확대 중 스와이프 무시(visualViewport.scale 을 에뮬레이션할 수 없다) — 실기기로 볼 것.
+ * 확인 못 하는 것: 핀치 확대 중 스와이프 무시(visualViewport.scale 을 에뮬레이션할 수 없다) — 실기기로 볼 것.
  */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';

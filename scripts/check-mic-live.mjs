@@ -2,7 +2,7 @@
 //
 //   GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/check-mic-live.mjs
 //
-// ★MIC_PROMPT(today.js)나 functions/gemini.js 의 audio 처리를 바꿨을 때 돌린다. 매번 돌릴 건 아니다(lite 3회).
+// MIC_PROMPT(today.js)나 functions/gemini.js 의 audio 처리를 바꿨을 때 돌린다. 매번 돌릴 건 아니다(lite 3회).
 // 왜 필요한가: 무음·잡음을 보내면 모델이 업무일지를 지어낸다(실측: 3초 무음 → "102동 형광등 교체…").
 //   막는 장치는 프롬프트의 [무음] 약속과 길이 상한인데, 프롬프트는 문구 하나에 무너질 수 있다(§4.14 브리틀함).
 //   check-today-mic.mjs 는 가짜 서버라 이걸 못 본다 — 여기서 실제 모델로 잰다.

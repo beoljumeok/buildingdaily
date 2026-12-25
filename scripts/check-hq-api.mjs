@@ -131,7 +131,7 @@ const expense = res.body.approvals.find(a => a.kind === 'expense');
 assert.equal(expense.body.note, '비용은 첨부 참조'); assert.ok(!Object.hasOwn(expense.body, 'amount'), 'unknown amount is not zero');
 const official = res.body.approvals.find(a => a.kind === 'official');
 assert.equal(official.body.items[0].value, '1,320,000원'); assert.equal(official.body.items[0].vatSeparate, true);
-// 2-30 — 공고문 · 금액 · 승인 후 수정 · 첨부 수. ★수정 표시 칸은 select(projection) 에 들어 있어야 읽힌다 — 이 가짜는 projection 을 실제로 한다
+// 2-30 — 공고문 · 금액 · 승인 후 수정 · 첨부 수. 수정 표시 칸은 select(projection) 에 들어 있어야 읽힌다 — 이 가짜는 projection 을 실제로 한다
 const notice = res.body.approvals.find(a => a.kind === 'notice');
 assert.equal(notice.id, 'a50'); assert.equal(notice.body.place, '3층 회의실'); assert.deepEqual(notice.body.agenda, ['예산 승인의 건']);
 assert.equal(notice.body.signer, '관리단 회장'); assert.equal(notice.fileCount, 0); assert.ok(!JSON.stringify(notice).includes('style'));

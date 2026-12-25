@@ -130,7 +130,7 @@ async function run(browser, mut) {
         const doc5 = { second: modal()?.textContent || null, ...ui('tab4') };
         await press();
         const docs = await import('/js/features/docs.js'), exp = await import('/js/features/expenses.js');
-        // ★탭을 열고 읽는다 — 안 보이는 탭의 innerText 는 숨긴 글자까지 다 돌려준다(검사가 헛 빨개졌다)
+        // 탭을 열고 읽는다 — 안 보이는 탭의 innerText 는 숨긴 글자까지 다 돌려준다(검사가 헛 빨개졌다)
         state.editingApprovedDocId = null;
         state.editingApprovedExpId = null;
         dom.changeTab('tab4', null); docs.generateHWPDoc(); await sleep(150); const plainDoc = ui('tab4');

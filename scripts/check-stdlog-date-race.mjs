@@ -3,7 +3,7 @@
 // 2026-11-13 검토: B일을 연 뒤 A일을 누르고 A일 응답을 붙잡으면 제목은 A, 본문은 B — 이때 인쇄하면 두 날짜가 섞인다.
 //   그 상태로 B일을 다시 열고 A일 응답을 풀면 제목은 B, 본문은 A 로 덮였다.
 // 셋을 따로 잰다(stdlog.js 의 '날짜 전환 보호 셋' 주석): ①동기 비우기 ②순번 검증 ③인쇄 가드.
-//   ★①을 빼도 ②는 초록이다(결국 새 응답이 덮는다). 그 사이의 섞인 화면은 ①만 잰다.
+//   ①을 빼도 ②는 초록이다(결국 새 응답이 덮는다). 그 사이의 섞인 화면은 ①만 잰다.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';

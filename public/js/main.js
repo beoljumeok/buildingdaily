@@ -27,7 +27,7 @@ import * as excel from './features/excel.js';
 import * as prt from './features/print.js';
 import * as ai from './features/ai.js';
 import * as monthly from './features/monthlyReport.js';
-import * as cmp from './features/compare.js';   // ★?v= 붙이지 말 것 — monthlyReport 와 한 인스턴스를 공유해야 한다(§5)
+import * as cmp from './features/compare.js';   // ?v= 붙이지 말 것 — monthlyReport 와 한 인스턴스를 공유해야 한다(§5)
 import * as rec from './features/record.js';
 import * as dispute from './features/dispute.js';
 import * as today from './features/today.js';
@@ -83,7 +83,7 @@ function applyFontSize(size) {
     try { localStorage.setItem('danjion_font_size', size); } catch (e) {}
 }
 // 페이지 로드 시 active 표시 동기화 (zoom 적용은 head의 inline script가 이미 처리)
-// ★기본값은 head 의 인라인 스크립트와 **같아야 한다**(둘 다 'large').
+// 기본값은 head 의 인라인 스크립트와 **같아야 한다**(둘 다 'large').
 //   다르면 화면은 커져 있는데 '가 가 가' 활성 표시가 엉뚱한 칸에 붙는다.
 let _savedFontSize = 'large';
 try { _savedFontSize = localStorage.getItem('danjion_font_size') || 'large'; } catch (e) {}
@@ -230,7 +230,7 @@ registerActions({
         // <img data-action="openImageViewer"> 에서 자신의 src 사용
         const src = el.dataset.src || el.getAttribute('src') || '';
         if (!src) return;
-        // ★2-3: 같은 묶음의 사진을 좌우로 넘긴다. 묶음 = **부모**. 부모가 사진 한 장만 감싼 틀(.photo-wrap 등)이면
+        // 2-3: 같은 묶음의 사진을 좌우로 넘긴다. 묶음 = **부모**. 부모가 사진 한 장만 감싼 틀(.photo-wrap 등)이면
         //   그 한 단계 위까지만. 그 이상은 올라가지 않는다 — '사진 2장 이상 나올 때까지 올라가기'로 했더니
         //   사진 한 장짜리 카드에서 목록 전체로 올라가 **옆 카드 사진까지 6장이 한 줄로 섞였다**(check-viewer-nav ④ 실측).
         const srcOf = (i) => i.dataset.src || i.getAttribute('src') || '';
@@ -454,7 +454,7 @@ document.querySelectorAll('.df-label').forEach((lab, i) => {
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'hidden') return;
     usage.flushTab();
-    // ★화면을 떠날 때도 초안을 확정한다(2026-08-26). 예전엔 '탭 전환'에서만 저장해서,
+    // 화면을 떠날 때도 초안을 확정한다(2026-08-26). 예전엔 '탭 전환'에서만 저장해서,
     //   창을 닫거나 폰에서 다른 앱으로 넘어가면 방금 친 내용이 통째로 사라졌다.
     //   모바일에서는 앱 전환이 흔해 이 경로가 탭 전환보다 잦다.
     //   pagehide 가 아니라 visibilitychange 에 건다 — pagehide 시점엔 비동기 쓰기가 잘린다.

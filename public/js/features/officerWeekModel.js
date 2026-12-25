@@ -1,6 +1,6 @@
 // 관리단 '이번 주' — 화면에 그릴 내용을 계산하는 순수 함수 (2026-11-18 · 1단계 읽기 전용)
 // 의존성은 순수 모듈 둘뿐(Firebase·DOM 없음) — scripts/check-officer-week.mjs 가 그대로 import 해서 돈다.
-// ★옛 문서 모양을 전제로 쓴다(운영 가이드 관문 #1): 상태·제목·날짜가 비어 있어도 빠지거나 깨지지 않게.
+// 옛 문서 모양을 전제로 쓴다(운영 가이드 관문 #1): 상태·제목·날짜가 비어 있어도 빠지거나 깨지지 않게.
 import { approvalStatus } from './approvalStatus.js';
 import { isVisibleMaint } from './maintAutogen.js';
 
@@ -74,7 +74,7 @@ export function buildWeek({ today, weekOf = today, role, approvals = [], complai
     // 내용이 있는 일지만 '쓴 날'이다 — 설비 점검만·사진만 붙은 빈 문서가 생길 수 있다(summary.js 와 같은 기준).
     const written = new Set(logs.filter((l) => l && isDate(l.date) && String(l.content || '').trim()).map((l) => l.date));
     // 기록 없는 날 = 이번 주 월요일부터 '어제'까지의 평일 중 쓴 날이 아닌 날. 오늘은 아직 안 끝났으니 세지 않는다.
-    // ponytail: 토·일은 세지 않는다 — 본사 일지 경보와 같은 기준(2026-10-11 사용자 확정). 토요일 근무 현장은 못 잡는다.
+    // ponytail: 토·일은 세지 않는다 — 본사 일지 경보와 같은 기준. 토요일 근무 현장은 못 잡는다.
     const missingDays = [];
     for (let t = toUtc(start); t < toUtc(today) && t <= toUtc(end); t += DAY) {
         const w = new Date(t).getUTCDay();

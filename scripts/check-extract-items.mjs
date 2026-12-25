@@ -12,7 +12,7 @@
 //   GEMINI_KEY=… node scripts/measure-batch-interference.mjs   (ONLY=⑦)
 //   GEMINI_KEY=… PIPELINE=1 node scripts/check-extract-live.mjs · check-extract-hard.mjs
 //
-// ★사본을 두지 않는다 — today.js 원문에서 잘라 돌린다(scripts/lib/today-app.mjs).
+// 사본을 두지 않는다 — today.js 원문에서 잘라 돌린다(scripts/lib/today-app.mjs).
 import assert from 'node:assert';
 import { loadTodayApp } from './lib/today-app.mjs';
 import { readTodaySrc } from './lib/today-src.mjs';
@@ -65,7 +65,7 @@ async function main() {
         '①-6 줄바꿈을 넘은 조각을 코드가 안 잘랐다 — 줄바꿈은 소장이 나눈 경계다');
     assert.equal(verifySpans(T, null), null, '①-7 모양이 틀린 응답을 받았다');
     assert.equal(verifySpans(T, []), null, '①-8 빈 응답을 받았다');
-    // ★앞을 가리키는 말로 시작하는 조각은 앞에 도로 붙는다 — "같은 날"이 어느 날인지 잃지 않게(hard #7)
+    // 앞을 가리키는 말로 시작하는 조각은 앞에 도로 붙는다 — "같은 날"이 어느 날인지 잃지 않게(hard #7)
     const A = '어제 903호 콜센터에 접수함  같은 날 직원회의 진행함 오늘은 특이사항 없음';
     assert.deepEqual(verifySpans(A, ['어제 903호 콜센터에 접수함', '같은 날 직원회의 진행함', '오늘은 특이사항 없음']),
         ['어제 903호 콜센터에 접수함  같은 날 직원회의 진행함', '오늘은 특이사항 없음'],
@@ -73,7 +73,7 @@ async function main() {
     // 붙인 결과도 원문의 연속 구간이어야 한다(공백 두 칸까지 그대로) — '원문 그대로' 보장
     assert.ok(A.includes(verifySpans(A, ['어제 903호 콜센터에 접수함', '같은 날 직원회의 진행함', '오늘은 특이사항 없음'])[0]),
         '①-10 붙인 조각이 원문의 연속 구간이 아니다');
-    // ★줄바꿈 다음 줄이 "같은 날…"이어도 앞에 붙는다 — 단 **줄바꿈 문자는 조각 안에 남는다.**
+    // 줄바꿈 다음 줄이 "같은 날…"이어도 앞에 붙는다 — 단 **줄바꿈 문자는 조각 안에 남는다.**
     //   2차는 여전히 두 건으로 보고, "같은 날"이 어제라는 것도 본다(줄바꿈 입력의 hard #7).
     assert.deepEqual(verifySpans('어제 접수함\n같은 날 회의함', ['어제 접수함', '같은 날 회의함']), ['어제 접수함\n같은 날 회의함'],
         '①-11 줄바꿈 다음 "같은 날" 줄을 앞에 안 붙였다 — 그날이 어제인 걸 잃는다');
@@ -171,7 +171,7 @@ async function main() {
         const r = await a.extractItems(text);
         assert.deepEqual(final(a, r, text), ['2026-09-09', '2026-09-09'], '④-3 끝에 쓴 "어제"가 앞 조각에 안 갔다');
     }
-    // ★lastDateWord 와 inputOffset 은 같은 낱말 목록이다(한 쌍) — 날짜 말이 하나일 때 같은 답을 내야 한다
+    // lastDateWord 와 inputOffset 은 같은 낱말 목록이다(한 쌍) — 날짜 말이 하나일 때 같은 답을 내야 한다
     {
         const a = app({ split: () => [] });
         for (const s of ['어제 순찰', '그저께 청소', '그제 통화', '엊그제 방문']) {
@@ -227,7 +227,7 @@ async function main() {
     // M2 조각 실패 폴백을 빼면 ③-5 가 던진다
     {
         const a = app({ split: ok, extract: (t) => { if (t === L[2]) throw new Error('boom'); return defaultExtract(t); } },
-            // ★줄바꿈은 \r?\n — today.js 가 LF 로 체크아웃되면 '\r\n' 문자열은 못 찾는다(2026-11-09 실제로 깨져 있었다)
+            // 줄바꿈은 \r?\n — today.js 가 LF 로 체크아웃되면 '\r\n' 문자열은 못 찾는다(2026-11-09 실제로 깨져 있었다)
             mut(/console\.warn\('조각별 정리 실패 — 한 번에 처리:', String\(e\)\.slice\(0, 100\)\);\r?\n\s*return whole;/,
                 "throw e;", 'M2'));
         await assert.rejects(a.extractItems(blob), 'M2 가 재현되지 않았다 — ③-5 는 폴백을 재고 있지 않다');

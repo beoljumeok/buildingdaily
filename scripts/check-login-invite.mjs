@@ -6,7 +6,7 @@
 //
 // ponytail: DOM 없이 소스 계약만 본다. 실제 왕복(코드 입력 → 현장 카드)은 배포된 함수가
 //   필요해 자동화하지 않는다 — resolveSite는 curl 한 줄로 확인할 수 있다.
-//   ★이 저장소는 CRLF다(§8-9). 줄바꿈을 \n으로만 잡으면 조용히 통과한다.
+//   이 저장소는 CRLF다(§8-9). 줄바꿈을 \n으로만 잡으면 조용히 통과한다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 
@@ -28,9 +28,9 @@ assert.ok(/localStorage\.getItem\(SITES_KEY\)/.test(lm), '현장 목록을 local
 assert.ok(/^let SITES = loadSites\(\);/m.test(lm), 'SITES가 기기 저장소에서 초기화되지 않는다');
 
 // ③ 코드 해석 경로
-// ★맨 fetch 가 아니라 상한이 걸린 호출이어야 한다(2026-08-26). 천장 없이 두면 응답이 안 올 때
+// 맨 fetch 가 아니라 상한이 걸린 호출이어야 한다(2026-08-26). 천장 없이 두면 응답이 안 올 때
 //   finally 가 안 와서 '현장 불러오기' 버튼이 '불러오는 중…'에 영영 멈춘다 —
-//   코드 입력은 시연에서 제일 먼저 하는 동작이라 거기서 멎으면 그 자리가 끝난다.
+//   코드 입력은 시연에서 제일 먼저 하는 동작이라 거기서 멎으면 안 된다.
 assert.ok(/RESOLVE_FN/.test(lm) && /fetchWithTimeout\(RESOLVE_FN/.test(lm),
     'resolveSite 를 상한 걸린 호출(fetchWithTimeout)로 부르지 않는다');
 assert.ok(!/[^a-zA-Z]fetch\(RESOLVE_FN/.test(lm),
@@ -44,7 +44,7 @@ assert.ok(/searchParams\(location\.search\)\.get\('c'\)|URLSearchParams\(locatio
     '?c= 초대링크를 읽지 않는다');
 assert.ok(/history\.replaceState/.test(lm), '초대링크 코드를 주소창에서 지우지 않는다');
 
-// ⑤ ★기본 선택 사용자 — 반드시 **역할로** 찾아야 한다
+// ⑤ 기본 선택 사용자 — 반드시 **역할로** 찾아야 한다
 //   카드 순서는 두 번 뒤집혔다(소장 우선 → 회장 우선). 그때마다 위치로 잡아 둔 기본 선택이
 //   엉뚱한 카드를 골랐다. 위치(0번·length-1)를 금지하고 staff 플래그 조회를 강제한다.
 //   ※"length-1만 금지"로 두면 안 된다 — 지금 순서에서는 0번이 회장이라 그게 곧 버그다.
@@ -60,7 +60,7 @@ assert.ok(!/^[ 	]*st\.uidx = 0;/m.test(lm),
 assert.ok(/staff: u\.role === "staff"/.test(fn),
     'invite.js resolveSite가 staff 플래그를 안 내려보낸다 — 클라이언트가 소장 카드를 못 찾는다');
 
-// ⑤-1 카드 순서와 칩 색 (2026-08-18 사용자 요청: 회장 → 부회장 → 소장, 색도 구분)
+// ⑤-1 카드 순서와 칩 색 (회장 → 부회장 → 소장, 색도 구분)
 assert.ok(/ROLE_ORDER = \{ officer: 0/.test(fn),
     '카드 순서가 관리단 우선이 아니다 (회장·부회장·소장 순이어야 함)');
 assert.ok(/TITLE_ORDER = \{ "회장": 0, "부회장": 1 \}/.test(fn),
@@ -71,11 +71,11 @@ assert.ok(/OFFICER_AV = \{ "회장": "lp-av-indigo", "부회장": "lp-av-blue" \
 // ⑥ 서버: 코드 실패 이유를 나누지 않는다(코드 공간 탐색에 힌트를 주지 않기 위해)
 assert.ok(/const NOT_FOUND/.test(fn), 'resolveSite가 실패 문구를 하나로 고정하지 않는다');
 // 404 응답은 전부 같은 문구여야 한다 — "없는 코드"와 "형식 오류"를 구분해 주면 코드 공간을
-// 훑는 쪽에 힌트가 된다. ★문구 자체를 정규식으로 찾으면 주석까지 매치되니 응답문을 센다.
+// 훑는 쪽에 힌트가 된다. 문구 자체를 정규식으로 찾으면 주석까지 매치되니 응답문을 센다.
 // 공개 함수인 resolveSite에만 해당한다 — issueInviteCode는 ADMIN_SECRET 뒤라 구체적으로 알려도 된다.
 // 조회 실패(형식 오류·없는 코드·무효화)는 전부 같은 문구여야 한다. 구분해 주면 코드 공간을
 // 훑는 쪽에 힌트가 된다.
-// ★예외 둘(유효기간 만료·사용횟수 소진)은 일부러 다르게 말한다 — 코드를 제대로 받은 소장이
+// 예외 둘(유효기간 만료·사용횟수 소진)은 일부러 다르게 말한다 — 코드를 제대로 받은 소장이
 //   "오타 났나?"로 헤매지 않고 "새 코드를 받아야 한다"를 바로 알아야 한다. 새는 정보는
 //   "이 숫자가 한때 코드였다" 뿐이고, 만료·횟수·시도제한이 이미 걸려 있어 값이 낮다.
 const resolveBody = fn.slice(fn.indexOf('exports.resolveSite'), fn.indexOf('exports.issueInviteCode'));
@@ -121,7 +121,7 @@ assert.ok(/orgId/.test(fn) && /collection\("orgs"\)/.test(fn), 'resolveSite가 �
 // ⑩ 개발자 전체 관제 — 어느 현장이든 확인할 수 있어야 하되 읽기 전용이어야 한다
 const hq = read('functions/hq.js');
 assert.ok(/isReadOnlyDeveloper\(decoded\)/.test(hq), 'hq 함수가 개발자(dev) 권한을 모른다');
-// ★res.set(...)은 CORS 헤더라 Firestore 쓰기가 아니다 — 먼저 걷어내고 본다(오탐으로 한 번 걸렸다)
+// res.set(...)은 CORS 헤더라 Firestore 쓰기가 아니다 — 먼저 걷어내고 본다(오탐으로 한 번 걸렸다)
 const hqNoRes = hq.replace(/\bres\.set\(/g, '');
 assert.ok(!/\.set\(|\.update\(|\.delete\(|\.add\(/.test(hqNoRes),
     'hq 함수에 Firestore 쓰기 경로가 생겼다 — 본사·개발자 뷰는 읽기 전용이어야 한다');

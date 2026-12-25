@@ -7,7 +7,7 @@
 // 상한이 없었다. today.js 가 10초를 넘겨줘도 현실에선 무한이었다.
 //
 // 이 검사는 코드를 읽지 않는다. 헤더만 보내고 본문을 영영 안 끝내는 서버를 실제로 세워 놓고
-// 상한 안에 끊기는지를 본다. 안 끊기면 그때가 바로 미팅에서 난 그 상황이다.
+// 상한 안에 끊기는지를 본다. 안 끊기면 화면이 계속 멈춰 있게 된다.
 import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -79,10 +79,10 @@ const gem = read('public/js/api/gemini.js');
 const dis = read('public/js/features/dispute.js');
 const dat = read('public/js/utils/date.js');
 
-// ★호출 모양을 하나로 박지 않는다. 2단 추출(2026-09-11)이 들어오면서 extractDraft 가
+// 호출 모양을 하나로 박지 않는다. 2단 추출(2026-09-11)이 들어오면서 extractDraft 가
 //   timeoutMs 를 받게 됐다 — 기본값이 EXTRACT_TIMEOUT_MS 이고 호출이 그 값을 넘기면
 //   상한은 그대로인데, 문자열 하나만 보면 동작이 같은데도 빨개진다(check-today-autocommit 과 같은 규칙).
-// ★단 찾는 범위를 extractDraft 본문으로 좁힌다. 파일 전체에서 찾으면 **옆집 호출**이 대신 맞아
+// 단 찾는 범위를 extractDraft 본문으로 좁힌다. 파일 전체에서 찾으면 **옆집 호출**이 대신 맞아
 //   추출 호출이 상한을 잃어도 초록이다 — 이 검사를 쓸 때 머테이션으로 실제로 그러했다
 //   (splitSpans 의 geminiText 가 대신 맞았다). 검사기도 신뢰 경계다(운영 가이드 §8-4).
 const exNode = parse(today, { ecmaVersion: 2022, sourceType: 'module' }).body
@@ -105,7 +105,7 @@ ok(/fetchWithTimeout\(FN_URL[\s\S]{0,400}?CHAT_TIMEOUT_MS/.test(dis) && /CHAT_TI
     '③ 분쟁 도우미 — 맨 fetch 가 아니라 상한이 걸린 호출이다');
 ok(!/\bawait fetch\(FN_URL/.test(dis), '③ 분쟁 도우미에 상한 없는 fetch 가 남아 있지 않다');
 
-// ★핵심 회귀 방지: 성공 경로에서 타이머를 끄면 다시 '헤더까지만' 상한이 된다.
+// 핵심 회귀 방지: 성공 경로에서 타이머를 끄면 다시 '헤더까지만' 상한이 된다.
 const body = dat.slice(dat.indexOf('async function fetchWithTimeout'));
 const successPart = body.slice(0, body.indexOf('} catch'));
 ok(!/clearTimeout/.test(successPart),

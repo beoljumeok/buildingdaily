@@ -7,11 +7,11 @@
 //
 // 어디에: apartments/{aptId}/approvalRevisions — 규칙 catch-all 로 소장만 쓰고 단지 멤버가 읽는다
 //   (보안규칙 무변경 — 이번엔 앱 코드만).
-//   ★한계: 그 catch-all 은 update·delete 도 열어 둬서 '이전 판' 문서 자체는 소장이 지울 수 있다.
+//   한계: 그 catch-all 은 update·delete 도 열어 둬서 '이전 판' 문서 자체는 소장이 지울 수 있다.
 //     그래서 요약을 history(append-only · by=본인 · at=서버시각 강제)에도 한 줄 남긴다 — 판을 지워도 '고쳤다'는 사실은 남는다.
 //     진짜 불변이 필요해지면 규칙에서 approvalRevisions 의 update·delete 를 막을 것.
 //
-// ★실패하면 본 작업을 멈춘다(호출부가 throw 를 받아 수정·삭제를 안 한다).
+// 실패하면 본 작업을 멈춘다(호출부가 throw 를 받아 수정·삭제를 안 한다).
 //   이전 판을 못 남긴 채 덮어쓰면 그게 곧 이 기능이 막으려는 유실이다 — 유실 방지가 편의보다 먼저다.
 import { aptCol, auth, logChange } from './firebase.js';
 import { state } from '../store.js';
@@ -89,7 +89,7 @@ export function editedMark(revId) {
 //   state.replaceDraft = { id, kind, rejected } 는 approvals.js editRejectedApproval 이 세우고,
 //   그 폼을 비우거나 다른 내용으로 채우는 곳(reset·restore·지난 공고 쓰기)이 비운다(§4.10).
 //   kind 가 다르면 손대지 않는다 — 공문을 이어 쓰다 지출품의를 올렸는데 공문 원본이 지워지면 안 된다.
-// ★던지지 않는다 — 새 문서는 이미 저장됐다. 실패하면 옛 판이 하나 더 남을 뿐이다(안전한 쪽의 실패).
+// 던지지 않는다 — 새 문서는 이미 저장됐다. 실패하면 옛 판이 하나 더 남을 뿐이다(안전한 쪽의 실패).
 //   반려 문서는 지우기 전 판을 남기고, 판을 못 남기면 지우지 않는다(위 '실패하면 멈춘다'와 같은 원칙).
 export async function finishDraftReplace(kind) {
     const r = state.replaceDraft;
@@ -102,7 +102,7 @@ export async function finishDraftReplace(kind) {
     } catch (e) { console.error('이어서 작성한 원본 정리 실패(새 문서는 저장됨 · 옛 판이 남음):', e); }
 }
 
-// 이 문서의 이전 판들(최신 먼저). ★orderBy 를 안 건다 — where + 다른 필드 orderBy 는 복합 색인이 필요하다.
+// 이 문서의 이전 판들(최신 먼저). orderBy 를 안 건다 — where + 다른 필드 orderBy 는 복합 색인이 필요하다.
 export async function listRevisions(id) {
     const snap = await aptCol('approvalRevisions').where('approvalId', '==', id).get();
     const out = snap.docs.map((x) => ({ id: x.id, ...x.data() }));

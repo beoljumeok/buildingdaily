@@ -3,7 +3,7 @@
 // 데모 본사 8현장의 지난주·이번 주를 functions/weekly.js 로 계산하고, 화면과 같은 프롬프트(weeklySummary.js)를
 // 서버와 같은 모델·설정(functions/gemini.js 에서 읽음 — 사본 없음)으로 보낸다. 근거 검사(groundSummary)가
 // 버린 줄과 그 까닭을 함께 찍는다. 기준: 요약을 만든 주의 80% 이상에서 1줄 이상 살아남을 것.
-//   ★429 면 바로 멈춘다(지갑 잔액 · 메모리 'Gemini 지갑 두 개').
+//   429 면 바로 멈춘다(결제 계정 잔액).
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { weeklyEvidence, weeklyPrompt, groundSummary } from '../public/js/features/weeklySummary.js';

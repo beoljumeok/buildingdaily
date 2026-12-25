@@ -45,7 +45,7 @@ export const state = {
 
     selectedDate: '',
 
-    // 전후 비교(compare.js) — ★세션에만 둔다. localStorage 에 옮기지 말 것(어제 담다 만 사진이 되살아난다)
+    // 전후 비교(compare.js) — 세션에만 둔다. localStorage 에 옮기지 말 것(어제 담다 만 사진이 되살아난다)
     comparePick: null,   // 뷰어에서 먼저 담은 사진 URL
     compareCur: null,    // 비교 화면에 떠 있는 { before, after, id? }
 };

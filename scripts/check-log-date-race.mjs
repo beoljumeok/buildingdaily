@@ -6,7 +6,7 @@
 //   한 화면이 서로 다른 날짜의 상태를 보여 준 것이다.
 //   카운트(updateRecordCounts)는 state.logsData 에서 **동기로** 계산돼 늘 맞는데,
 //   칸만 checkExistingLog 의 비동기 왕복에 매달려 있어서 생긴 어긋남이다.
-//   ★§4.10 의 3중 가드는 이걸 못 막는다 — 그건 '남의 날짜를 덮어쓰는 것'을 막지,
+//   §4.10 의 3중 가드는 이걸 못 막는다 — 그건 '남의 날짜를 덮어쓰는 것'을 막지,
 //     '빈 날짜에 남의 내용을 새 문서로 쓰는 것'은 막지 않는다.
 //
 // 다섯을 각각 따로 잰다. 어느 겹이 무너졌는지 바로 알 수 있게:
@@ -19,10 +19,10 @@
 //   ⑦ 같은 날짜 재조회 중 고친 글은 그대로 · 기준선도 그대로
 //   ⑧ 조회가 실패해도 그 사이 친 글은 남긴다
 //
-// ★①과 ②는 서로를 못 대신한다. 동기 비우기를 지워도 ②는 초록이 된다 —
+// ①과 ②는 서로를 못 대신한다. 동기 비우기를 지워도 ②는 초록이 된다 —
 //   결국엔 새 날짜 응답이 덮어 주기 때문이다. 그 사이의 모순된 창을 재는 건 ①뿐이다.
-// ★함수를 베끼지 않는다. 원문에서 잘라 스텁 위에서 돌린다 (운영 가이드 §8-4).
-// ★④ 는 천장을 실제로 재느라 약 8초 걸린다.
+// 함수를 베끼지 않는다. 원문에서 잘라 스텁 위에서 돌린다 (운영 가이드 §8-4).
+// ④ 는 천장을 실제로 재느라 약 8초 걸린다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 
@@ -33,7 +33,7 @@ const DATE = read('public/js/utils/date.js');
 const cut = (src, sig) => {
     const i = src.indexOf(sig);
     assert.ok(i >= 0, `못 찾음: ${sig} — 검사가 낡았다`);
-    const m = /\r?\n\}/.exec(src.slice(i));            // ★CRLF (§9)
+    const m = /\r?\n\}/.exec(src.slice(i));            // CRLF (§9)
     assert.ok(m, `끝을 못 찾음: ${sig}`);
     return src.slice(i, i + m.index + m[0].length);
 };
@@ -113,7 +113,7 @@ async function main() {
         assert.strictEqual(logContent(), C8, '준비 실패: 9/8 을 못 불러왔다');
         assert.strictEqual(state.editingLogId, 'doc-9-8', '준비 실패: 9/8 문서를 안 잡았다');
 
-        setRecordDate(D5);        // ★await 하지 않는다 — 원본도 안 한다
+        setRecordDate(D5);        // await 하지 않는다 — 원본도 안 한다
         console.log('\n[① 날짜를 넘긴 그 순간 — 조회 응답이 오기 전]');
         check(logContent() === '', '★칸이 즉시 빈다 (9/8 내용이 9/5 라벨 밑에 남지 않는다)');
         check(saveBtn() === '저장', "★버튼이 즉시 '저장' 으로 돌아간다 ('수정 저장' 아님)");
@@ -222,7 +222,7 @@ async function main() {
     }
 
     console.log(fails ? `\n✗ ${fails}건 실패` : '\n✓ 전부 통과 — 날짜를 넘길 때 옛 내용이 남지 않는다');
-    process.exitCode = fails ? 1 : 0;          // ★process.exit() 금지 (§8-4)
+    process.exitCode = fails ? 1 : 0;          // process.exit() 금지 (§8-4)
 }
 
 main();

@@ -1,22 +1,22 @@
-// 본사 관제 결재 열람 — 서버(functions/hq.js) 검사 · 2-30 (2026-10-07) · 10-08 Codex 마스터뷰 DTO 로 이식
+// 본사 관제 결재 열람 — 서버(functions/hq.js) 검사 · 2-30 (2026-10-07) · 10-08 마스터뷰 DTO 로 이식
 //   (kind = expense | official | notice · 본문은 body · 결재는 projection(select) 으로 읽고 limit+1 로 다음 쪽을 본다)
 //
 //   node scripts/check-hq-approvals.mjs            정상 검사 (전부 PASS 여야 exit 0)
 //   node scripts/check-hq-approvals.mjs --mutate   지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
 //
-// ★문자열 일치로 끝내지 않는다(§8-4). functions/hq.js **원문 모듈을 통째로** 가짜 Auth·Firestore·Storage 위에서
+// 문자열 일치로 끝내지 않는다(§8-4). functions/hq.js **원문 모듈을 통째로** 가짜 Auth·Firestore·Storage 위에서
 //   불러 핸들러를 실제로 돌린다. 가짜는 이 함수가 기대는 조건을 흉내 낸다 — orderBy('timestamp') 는 그 필드가 없는
 //   문서를 빼고(실서버 동작), 소속은 orgs/{orgId}/buildings/{aptId} 문서 존재로만 판정한다.
 // 지키는 것:
 //   S1 결재 목록: html 은 한 글자도 안 나간다 · 저장 주소(firebasestorage)도 안 나간다 · 임시저장은 뺀다 · 금액은 숫자
-//      · ★승인 후 수정 표시는 projection 에 들어 있어야 읽힌다(가짜도 projection 을 실제로 한다 — §8-4)
+//      · 승인 후 수정 표시는 projection 에 들어 있어야 읽힌다(가짜도 projection 을 실제로 한다 — §8-4)
 //   S2 IDOR: 소속 아닌 현장은 hqSiteData·hqFile 모두 403 · 본사(hq)·개발자(dev) 말고는 403
 //   S3 첨부: 소속 현장·올린 문서·이 현장 폴더 안 파일만 바이트로 준다(주소 아님)
-//   S4 ★대리 열람 방지: 남의 현장 폴더·다른 버킷·외부 주소를 문서에 적어 넣어도 안 열린다(다운로드 시도도 안 한다)
+//   S4 대리 열람 방지: 남의 현장 폴더·다른 버킷·외부 주소를 문서에 적어 넣어도 안 열린다(다운로드 시도도 안 한다)
 //   S5 형식: 이미지·PDF 말고(예: text/html)는 415 · 임시저장 문서의 첨부는 404 · 번호가 엉뚱하면 400
 //   S6 일지·민원 사진(2026-11-16): { kind, id } 로 같은 관문을 지난다 · 목록 photoCount 와 번호가 같은 자 ·
-//      남의 현장 폴더 사진·소속 아닌 현장은 막힌다 · ★모르는 종류('constructor' 등)는 400
-//   S7 주간 취합 hqWeekly(2026-11-17): 소속·월요일 확인 · ★일지·민원을 '주 + 앞 21일' 날짜 범위로만 읽는다
+//      남의 현장 폴더 사진·소속 아닌 현장은 막힌다 · 모르는 종류('constructor' 등)는 400
+//   S7 주간 취합 hqWeekly(2026-11-17): 소속·월요일 확인 · 일지·민원을 '주 + 앞 21일' 날짜 범위로만 읽는다
 //      (가짜도 where 를 실제로 거른다 — 결과는 주로 다시 걸러져서 범위가 틀려도 결과만 봐선 안 보인다 §8-4)
 //      · 반복은 앞 주 기록까지 본다 · 주소는 안 나간다
 import { readFileSync } from 'node:fs';
@@ -91,7 +91,7 @@ function world() {
         'apartments/apt-a/complaints/x.svg': { type: 'image/svg+xml', bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>') },
     };
     // 일지 사진 = workLogs.workPhotos(평평한 다운로드 주소 배열) · 민원 사진 = complaints.photos — 운영 저장 모양 그대로
-    // ★남의 것을 **앞**에 둔다 — hqFile 이 배열을 걸러 번호가 밀리면 1번이 우리 사진이 아니게 된다(목록 photoCount ↔ idx 한 쌍)
+    // 남의 것을 **앞**에 둔다 — hqFile 이 배열을 걸러 번호가 밀리면 1번이 우리 사진이 아니게 된다(목록 photoCount ↔ idx 한 쌍)
     const logs = { 'log-1': { date: '2026-11-14', content: '4층 복도 천장 누수 흔적', workPhotos: [dl('apartments/apt-b/workLogs/secret.jpg'), dl('apartments/apt-a/workLogs/a.jpg')] },
         // S7 — 앞 주(10/28)는 반복에 쓰이고, 9/1 은 범위 밖이라 읽히면 안 된다
         'log-prev': { date: '2026-10-28', content: '4층 복도 천장 누수 흔적 처음 확인', workPhotos: [] },
@@ -101,14 +101,14 @@ function world() {
     const queries = [];   // S7 — 목록 조회마다 경로·where·돌려준 문서 id 를 남긴다
     const owned = { 'org-1': ['apt-a'] };
     const snapOf = (id, d) => ({ id, exists: !!d, data: () => d, get: (k) => (d ? d[k] : undefined) });
-    // ★projection — select 로 고른 칸만 남긴다(실서버). 안 하면 select 에서 빠진 칸을 읽는 결함이 초록으로 숨는다
+    // projection — select 로 고른 칸만 남긴다(실서버). 안 하면 select 에서 빠진 칸을 읽는 결함이 초록으로 숨는다
     const pick = (d, fields) => (fields ? Object.fromEntries(fields.filter((k) => k in d).map((k) => [k, d[k]])) : d);
     const listOf = (rows, fields) => ({ docs: rows.map(([id, d]) => snapOf(id, pick(d, fields))), size: rows.length });
     const coll = (path) => {
         const parts = path.split('/');
         const q = { orderField: null, n: Infinity, fields: null, after: null, filters: [],
             orderBy(f) { this.orderField = f; return this; }, limit(n) { this.n = n; return this; },
-            // ★실서버처럼 실제로 거른다 — 그 필드가 없는 문서도 빠진다
+            // 실서버처럼 실제로 거른다 — 그 필드가 없는 문서도 빠진다
             where(f, op, v) { this.filters.push([f, op, v]); return this; },
             select(...f) { if (f.includes('html')) throw new Error('html 을 select 함'); this.fields = f; return this; },
             startAfter(b) { this.after = b.id; return this; },
@@ -117,7 +117,7 @@ function world() {
                 if (parts[0] === 'apartments' && parts[1] === 'apt-a' && parts[2] === 'approvals') rows = Object.entries(appr);
                 if (parts[0] === 'apartments' && parts[1] === 'apt-a' && parts[2] === 'workLogs') rows = Object.entries(logs);
                 if (parts[0] === 'apartments' && parts[1] === 'apt-a' && parts[2] === 'complaints') rows = Object.entries(comps);
-                // ★실서버: 정렬 필드가 없는 문서는 빠진다 — 단 문서 ID(__name__) 정렬은 모든 문서가 가진다
+                // 실서버: 정렬 필드가 없는 문서는 빠진다 — 단 문서 ID(__name__) 정렬은 모든 문서가 가진다
                 if (this.orderField === '__name__') rows.sort(([a], [b]) => a.localeCompare(b));
                 else if (this.orderField) rows = rows.filter(([, d]) => d[this.orderField] !== undefined);
                 if (this.orderField === 'timestamp') rows.sort((a, b) => b[1].timestamp.toMillis() - a[1].timestamp.toMillis());

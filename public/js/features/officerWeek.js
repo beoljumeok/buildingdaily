@@ -2,8 +2,8 @@
 // 관리단 '이번 주' 화면 (2026-11-18 · 1단계: 읽기 전용)
 //   관리단(회장·부회장)이 로그인하면 처음 보는 화면. 지금도 읽을 수 있는 데이터만 모은다 —
 //   보안규칙 변경 없음 · AI 없음 · 어디에도 쓰지 않는다. 설계: docs/관리단_화면_통합안_20261116.md
-//   ★업무일지 본문은 보여 주지 않는다(쓴 날만) — 윗선 지시·통화 기록이 일지에 남는다(api/records.js 머리 주석).
-//   ★'미작성'은 그때그때 계산만 한다. DB에 쓰지 않는다(운영 가이드 관문 #4).
+//   업무일지 본문은 보여 주지 않는다(쓴 날만) — 윗선 지시·통화 기록이 일지에 남는다(api/records.js 머리 주석).
+//   '미작성'은 그때그때 계산만 한다. DB에 쓰지 않는다(운영 가이드 관문 #4).
 //   계산은 officerWeekModel.js(순수 함수), 여기는 읽기와 그리기만.
 //   화면 문법: SaaS 그룹웨어 대시보드 — 숫자 타일 + 위젯 + 태그. 문장형 안내 문구는 쓰지 않는다(11-18 사용자).
 // ============================================
@@ -20,7 +20,7 @@ const ASK_STALE_DAYS = 30;   // 결재 경과일은 30일부터 빨강 — 7일�
 const CARRY_SHOW = 8;
 let loadSeq = 0;             // 다시 눌러 겹친 조회는 마지막 것만 그린다
 
-// ★'!=' 쿼리를 쓰지 않는다 — 그 필드가 없는 옛 문서를 결과에서 조용히 뺀다(maintAutogen.js isVisibleMaint 주석).
+// '!=' 쿼리를 쓰지 않는다 — 그 필드가 없는 옛 문서를 결과에서 조용히 뺀다(maintAutogen.js isVisibleMaint 주석).
 //   민원·법정점검은 걸러 읽지 않고 통째로 읽어 화면에서 가른다(orderBy 도 그 필드가 없는 문서를 뺀다).
 //   ponytail: 민원·법정점검 전량(상한 없음 — 500·200건에서 오래된 미완료가 빠졌다, QA 12-01 §9). 천 건대면 date 범위 쿼리로 나눌 것.
 async function fetchWeek(today, start) {
@@ -116,7 +116,7 @@ const itemX = (detail, ...a) => html`<li class="ow-li"><details><summary class="
     <div class="ow-detail" data-viewer-group>${detail}</div></details></li>`;   // 사진 보기에서 전·후를 한 묶음으로 넘긴다
 
 // ── 한 건 보기(11-19) — 읽기 전용. 이미 적힌 칸만 보여 준다 ──
-//   ★메모(소장이 적은 처리 메모·보수 메모)는 넣지 않는다 — 관리단에게 보일지 사용자 결정 전(윗선 지시·통화가 섞일 수 있다)
+//   메모(소장이 적은 처리 메모·보수 메모)는 넣지 않는다 — 관리단에게 보일지 아직 정하지 않았다(내부 지시·통화가 섞일 수 있다)
 let lookup = new Map();   // '민원:id' · '보수:id' → 원본 문서. 그릴 때 채운다
 const SUBJECT = { tenant: '임차인', visitor: '건물이용자', agency: '외부기관' };   // complaints.js SUBJECT_LABELS 와 같은 글자
 const str = (v) => String(v ?? '').trim();
@@ -132,7 +132,7 @@ function detailOf(kind, id, shownTitle) {
     if (!d) return none;
     if (kind === '민원') {
         const body = str(d.content);
-        // ★subjectSub(민원인 성명)는 넣지 않는다 — 입주민 개인정보. 유형·호수까지만
+        // subjectSub(민원인 성명)는 넣지 않는다 — 입주민 개인정보. 유형·호수까지만
         return html`${dl([['위치', [SUBJECT[d.subjectType], str(d.subjectMain)].filter(Boolean).join(' · ')],
                           ['접수', isDay(d.date) ? md(d.date) : '날짜 없음'], ['상태', d.status || '신규']])}
             ${body && body !== shownTitle ? html`<p class="ow-body">${nl2br(body)}</p>` : ''}${photoGrid('현장', photoUrls(d.photos))}`;
@@ -188,7 +188,7 @@ function renderWeek(m) {
     const ln = k.legalNext;
     const legalValue = !ln ? '—' : ln.dday < 0 ? `D+${-ln.dday}` : ln.dday === 0 ? 'D-day' : `D-${ln.dday}`;
 
-    // 줄을 누르면 그 문서가 바로 열린다(12-14 사용자 "정보 배치") — 목록만 보이고 못 누르던 줄이었다
+    // 줄을 누르면 그 문서가 바로 열린다 — 목록만 보이고 못 누르던 줄이었다
     const askRows = m.ask.slice(0, ASK_SHOW).map((a) => html`<li class="ow-item ow-tap" role="button" tabindex="0" data-action="changeTab" data-tab="tab6" data-approval-tab="pending" data-open-id="${a.id}">${rowInner(kindTag(a.kind), a.title, '', html`<span class="ow-date">${mdKo(a.date)}</span>${a.days == null ? '' : tag(`${a.days}일`, a.days >= ASK_STALE_DAYS ? ' warn' : '')}`)}</li>`);
     // 민원·보수 — 상태 태그는 '완료'만. 처리중·신규는 붙이지 않는다(11-18 사용자) — 진행 중인 건 '진행 중' 칸이 따로 보여 준다
     const issueRows = m.issues.map(issueRow);

@@ -26,7 +26,7 @@ export function bindStaticEvents() {
         if (event.key === 'Enter') authMod.doLogin();
     });
     // 캘린더 일정 칸 — 적고 Enter(휴대폰 '완료')로 바로 추가. 예전엔 아무 일도 없어 [일정 추가]를 따로 눌러야 했다(10-19)
-    //   ★isComposing: 한글 조합 중 Enter 는 글자 확정용이라 그때 추가하면 마지막 글자가 빠진다
+    //   isComposing: 한글 조합 중 Enter 는 글자 확정용이라 그때 추가하면 마지막 글자가 빠진다
     bind('eventInput', 'keydown', (event) => {
         if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); cal.addEvent(); }
     });
@@ -61,7 +61,7 @@ export function bindStaticEvents() {
     bind('recordDatePicker', 'change', (event) => {
         rec.setRecordDate(event.currentTarget.value || state.recordDate);
     });
-    // ★④ 여기 있던 bind('logDate','change', checkExistingLog) 를 지웠다 (2026-08-27).
+    // ④ 여기 있던 bind('logDate','change', checkExistingLog) 를 지웠다 (2026-08-27).
     //   logDate 는 <input type="hidden"> 이라 change 가 **영원히 발화하지 않는다** —
     //   방어선이 아닌데 방어선처럼 보여서 사건 B 를 더 오래 못 찾게 만들었다.
     //   실제 갱신 경로는 record.js setRecordDate() 와 worklog.js editLogFromList() 가
