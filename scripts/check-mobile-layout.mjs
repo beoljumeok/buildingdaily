@@ -31,9 +31,9 @@ const MUTS = [
     ['A2 회의 줄', 'index.html', '<div class="df-grid2 meet-when-row">', '<div class="df-grid2" style="grid-template-columns:1fr 1fr 1fr;">', 'M2'],
     ['A3 카드 두 칸', 'styles.css', '#monthlyReportSummary { grid-template-columns: repeat(2, minmax(0, 1fr)); }', '', 'M3'],
     ['B1 버튼 위치', 'styles.css', 'button#scrollTopBtn { bottom: calc(var(--mtab-space) + 10px); }', 'button#scrollTopBtn { bottom: calc(var(--mtab-space) + 78px); }', 'M4'],
-    ['B1 아래 여백', 'styles.css', 'padding: 0 14px calc(var(--mtab-space) + 64px);', 'padding: 0 14px calc(var(--mtab-space) + 14px);', 'M4'],
+    ['B1 아래 여백', 'styles.css', 'padding-bottom: calc(var(--mtab-space) + 40px) !important;', 'padding-bottom: 0 !important;', 'M4'],
     ['B2 scroll-padding', 'styles.css', 'scroll-padding: calc(var(--mtab-top) + 8px) 0 calc(var(--mtab-space) + 8px);', '', 'M5'],
-    ['C1 적기 칸 테두리', 'styles.css', 'outline: none;      /* 같은 까닭', '/* 같은 까닭', 'M6'],
+    ['C1 적기 칸 테두리', 'styles.css', '#tabToday[data-mscreen="write"] #todayInput:focus-visible {\n        outline: none !important;', '#tabToday[data-mscreen="write"] #todayInput:focus-visible {\n        outline: 2px solid red !important;', 'M6'],
     ['C2 분류 중 막대', 'styles.css', '.tdm-wait .tdm-skel { animation: breathe 1.4s ease-in-out infinite; }', '', 'M7'],
     ['C3 점 줄바꿈 금지', 'styles.css', 'white-space: nowrap;   /* ★없으면', '/* ★없으면', 'M8'],
 ];
@@ -47,7 +47,7 @@ function serve(mut) {
             if (!file.startsWith(PUB)) { res.writeHead(403).end(); return; }
             let body = await readFile(file);
             if (mut && file === join(PUB, mut[1])) {
-                const s = String(body);
+                const s = String(body).replace(/\r\n/g, '\n');   // 받아 온 자리마다 줄끝이 달라 여러 줄짜리 글자를 못 찾는다
                 if (s.includes(mut[2])) { body = Buffer.from(s.replace(mut[2], mut[3])); hit = true; }
             }
             res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }).end(body);
@@ -64,6 +64,7 @@ async function open(browser, port, size, height = 812) {
     await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'load', timeout: 120000 });
     if (!(await mainJsReady(page, 20000))) throw new Error('main.js 미완');
     await bootApp(page);
+    await page.evaluate(() => document.body.classList.add('ui-v2'));   // 12-25 부터 모든 현장이 이 화면이다
     return { page, close: () => ctx.close() };
 }
 // 진짜 탭 전환 경로(data-action 디스패치 → main.js 진입 훅까지)
@@ -157,6 +158,7 @@ async function todayBusy(page) {
     await page.evaluate(async () => {
         const fb = await import('/js/api/firebase.js');
         try { Object.defineProperty(fb.auth, 'currentUser', { configurable: true, get: () => ({ uid: 'test', getIdToken: async () => 'tok' }) }); } catch (e) { /* 이미 있음 */ }
+        fb.db.batch = () => ({ set() {}, commit: async () => {} });   // 원문 저장이 돼야 '분류 중'으로 넘어간다
         (await import('/js/features/today.js')).openTodayWrite();
     });
     await page.fill('#todayInput', '지하주차장 순찰했는데 이상없었고 301호 천장에서 물 샌다고 해서 업체 불렀음');
@@ -231,7 +233,7 @@ async function main() {
         for (const m of MUTS) {
             const { res, hit } = await runSet(browser, m, ['large'], [m[4]]);
             if (!hit) { console.log(`★${m[0]}: 되돌릴 글자를 못 찾음 — MUTS 를 고칠 것`); missed++; continue; }
-            const caught = res.some((r) => !r.ok);
+            const caught = res.some((r) => !r.ok && !r.why.startsWith('실행 오류'));   // 검사가 못 돈 것은 잡은 게 아니다
             if (!caught) missed++;
             console.log(`${caught ? '잡힘' : '★놓침'} ${m[0]} → ${m[4]}: ${res.map((r) => r.why).join(' | ')}`);
         }

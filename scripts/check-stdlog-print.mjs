@@ -12,6 +12,7 @@ let app;
 try {
     app = await openFakeApp(browser);
     const page = app.page;
+    await page.context().addInitScript(() => { window.print = () => {}; });   // 진짜 인쇄가 열려 있으면 아래 popup.pdf() 가 'already being printed' 로 멈춘다
     const dates = await page.evaluate(async () => {
         const { state } = await import('/js/store.js');
         const day = offset => {

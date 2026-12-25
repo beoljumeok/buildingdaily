@@ -64,14 +64,15 @@ try {
         assert.equal(await cacheStatus('/js/old-error.js'), null);
         const ignore = [
             ['/js/broken.js', 500], ['/hq.css?v=901', 200], ['/hq.css?v=902', 200],
-            ['/api/profile', 200], ['/config.js', 200], ['/js/redirect.js', 200],
+            ['/api/profile', 200], ['/js/redirect.js', 200],
         ];
         for (const [url, status] of ignore) assert.equal((await get(url)).status, status, url);
         const css = await get(goodCss);
         assert.equal(css.status, 200);
         assert.equal((await get(goodScript)).status, 200);
+        const config = await get('/config.js');   // 12-15 부터 담는다 — 빠지면 오프라인에서 앱이 켜지다 멈춘다
         await page.waitForFunction(async urls => (await Promise.all(urls.map(url => caches.match(url))))
-            .every(response => response?.status === 200), [goodCss, goodScript]);
+            .every(response => response?.status === 200), [goodCss, goodScript, '/config.js']);
         for (const url of [missing, ...ignore.map(([url]) => url)]) {
             assert.equal(await cacheStatus(url), null, url + ' 응답이 캐시에 남았습니다.');
         }
@@ -85,6 +86,7 @@ try {
         assert.equal(await page.evaluate(() => navigator.onLine), false);
         assert.equal((await get(missing)).status, 'offline');
         assert.deepEqual(await get(goodCss), css);
+        assert.deepEqual(await get('/config.js'), config);
         assert.equal(await page.evaluate(async url => typeof (await import(url)).getTodayStr, goodScript), 'function');
         const home = await page.goto(origin + '/');
         assert.equal(home.status(), 200);

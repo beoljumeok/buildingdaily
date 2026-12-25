@@ -55,8 +55,8 @@ const MUTATIONS = [
         [['            const made = await commitComplaintCreate(obj, { source: \'worklog\', rawText: content });',
           '            const made = { id: (await aptCol("complaints").add(obj)).id, slow: false };']], ['R1', 'S1', 'S2']],
     ['수정 폼이 다시 낡은 status 를 쓴다(2-20 후속을 되돌림)', 'public/js/features/complaints.js',
-        [['            const up = await commitComplaintUpdate(state.editingComplaintId, obj);',
-          '            const up = await commitComplaintStatus(state.editingComplaintId, { ...obj, status });']], ['R3', 'S3']],
+        [['            const up = await commitComplaintUpdate(editingId, obj);',
+          '            const up = await commitComplaintStatus(editingId, { ...obj, status });']], ['R3', 'S3']],
     ['민원을 지울 때 record 를 안 닫는다', 'public/js/api/records.js',
         [['    recs.forEach((d) => wb.update(d.ref, {\n        deletedAt: sv(),', '    [].forEach((d) => wb.update(d.ref, {\n        deletedAt: sv(),']], ['R4', 'R7']],
     ['민원을 고칠 때 record 문장을 안 고친다', 'public/js/api/records.js',
@@ -206,7 +206,7 @@ function staticChecks() {
     // S3 — 수정 폼이 status 를 다시 쓰지 않는다(2-20 후속). 저장 객체에 status 키가 없고,
     //      status 는 '신규 등록' 분기에서만 붙는다.
     const comp = readPub('js/features/complaints.js');
-    const objLit = comp.slice(comp.indexOf('const obj = {'), comp.indexOf('if (state.editingComplaintId)'));
+    const objLit = comp.slice(comp.indexOf('const obj = {'), comp.indexOf('if (editingId) {', comp.indexOf('const obj = {')));
     const iUpdate = comp.indexOf('commitComplaintUpdate(');
     const iStatus = comp.indexOf('obj.status =');
     ok('S3', '수정 폼이 status 를 안 쓴다(저장 객체에 없음 · 신규 분기에서만 붙음)',

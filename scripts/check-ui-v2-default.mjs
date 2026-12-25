@@ -144,6 +144,28 @@ async function screens(browser, user, width) {
     await app.close();
 }
 
+// 회의록 제목줄 — 창이 좁거나 글자가 크면 '정기/임시회의'가 저장 단추에 가렸다(12-25)
+async function meetHead(browser) {
+    const app = await login(browser, { site: SITE, user: STAFF, width: 1440 });
+    await app.page.evaluate(async () => { const e = document.createElement('div'); e.dataset.tab = 'tab5'; (await import('/js/navigation.js')).changeTabAction(e); });
+    const bad = [];
+    for (const width of [901, 1024, 1199, 1300, 1340, 1440]) for (const font of ['normal', 'large', 'xlarge']) {
+        await app.page.setViewportSize({ width, height: 900 });
+        const hit = await app.page.evaluate(async (font) => {
+            document.documentElement.dataset.fontsize = font;
+            document.querySelectorAll('#tab5 > .hub-tabs button').forEach((b) => { b.hidden = false; });   // 쓰다 만 초안이 있을 때 '초안 복구'까지
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const box = [...document.querySelectorAll('#tab5 .v2-dochd h1, #tab5 .meet-type-btn, #tab5 > .hub-tabs button, #tab5 .doc-actions button')].map((e) => [e.textContent.trim().slice(0, 6), e.getBoundingClientRect()]).filter(([, r]) => r.width);
+            const out = box.length < 8 ? ['단추 ' + box.length + '개뿐'] : [];
+            box.forEach(([n, a], i) => box.slice(i + 1).forEach(([m, b]) => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(n + '×' + m); }));
+            return out;
+        }, font);
+        if (hit.length) bad.push(`${width}/${font} ${hit}`);
+    }
+    check(!bad.length, '회의록 제목줄 단추가 서로 안 가린다 (6폭 × 3글자)' + (bad.length ? ' — ' + bad.join(' · ') : ''));
+    await app.close();
+}
+
 async function main() {
     const browser = await chromium.launch({ channel: 'msedge' });
     try {
@@ -153,7 +175,7 @@ async function main() {
             const m = await hqCards(browser, ['todayPhone.js', '!(hasHq && state.hqInboxError)', 'true']);
             check(m.hit && !m.failed, '머테이션(실패를 안 가르면) 잡힌다');
         });
-        await Promise.all([hq, switches(browser), screens(browser, STAFF, 390), screens(browser, STAFF, 1440), screens(browser, OFFICER, 390).then(() => screens(browser, OFFICER, 1440))]);
+        await Promise.all([hq, meetHead(browser), switches(browser), screens(browser, STAFF, 390), screens(browser, STAFF, 1440), screens(browser, OFFICER, 390).then(() => screens(browser, OFFICER, 1440))]);
     } finally { await browser.close(); }
     console.log(fails ? `실패 ${fails}` : 'check-ui-v2-default OK');
     process.exitCode = fails ? 1 : 0;

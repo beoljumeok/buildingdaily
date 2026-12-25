@@ -6393,6 +6393,12 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) :is(#tab8, #tabNotice) > .hub-tabs { left: 150px; }   /* 제목 글자 수만큼 */
     .ui-v2 #mainDashboard:not([data-officer]) #tab5 > .hub-tabs { left: 336px; }   /* 정기·임시회의 단추 다음 */
     .ui-v2 #mainDashboard:not([data-officer]) #tab5 .meet-type-row > .meet-type-btn { min-width: 0 !important; width: 84px !important; padding: 0 !important; }
+    @media (max-width: 1339px) {   /* 창이 좁으면 제목 아랫줄로 — 한 줄에 두면 저장 단추에 가린다(12-25). 1339 = '아주 크게' + '초안 복구'까지 보일 때 */
+        .ui-v2 #mainDashboard:not([data-officer]) #tab5 > .v2-dochd { margin-bottom: 60px; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tab5 .meet-type-row { top: 68px; left: 32px; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tab5 > .hub-tabs { top: 68px; left: 208px; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-actions .btn { padding: 0 6px; }
+    }
     /* 짧은 문서도 종이 한 장 모양으로(A4 비율) — 긴 문서는 그대로 늘어난다 */
     .ui-v2 #mainDashboard:not([data-officer]) :is(#tab4, #tab5, #tab8) .doc-2pane .hwp-preview { aspect-ratio: 210 / 297; }
 }

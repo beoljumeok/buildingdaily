@@ -47,7 +47,8 @@ try {
                 todaySafety:window.__rows('legalCheckups').filter(r=>!r.completed).map(r=>({id:r._id,...r})),
                 todayComplaints:[0,1,2].map(i=>({id:`c${i}`,title:['출입문 차량 등록 확인','공용 복도 유리문 파손 확인','주차장 안내판 보수 요청'][i],date:window.__fieldDay(-2)})),
                 todayEvents:[], todayUnsorted:[], todayApprovalCount:4,
-                logsData:[{date:window.__fieldDay(-3),content:'검토용 예시 기록'}], repeatHints:[],
+                // '어제 일지' 안내는 12-12 부터 이번 달 전용 칸을 본다
+                currentMonthLogs:[{date:window.__fieldDay(-3),content:'검토용 예시 기록'}], currentMonthLogsMonth:window.__fieldDay(-1).slice(0,7), repeatHints:[],
                 todayFeedState:Object.fromEntries(['complaints','safety','events','approvals','unsorted_byStatus','unsorted_byKind'].map(k=>[k,'ok']))
             });
             today.renderTodayFeed();
@@ -103,7 +104,7 @@ try {
     await p.locator('#safetyListArea > .insp-row [data-action=editSafetyCheck]').first().click();
     assert.equal(await p.locator('#safetyName').inputValue(),'승강기 자체점검');
     await p.evaluate(async()=> (await import('/js/features/dashboard.js')).cancelSafetyEdit());
-    await p.locator('#safetyListArea > .insp-row [data-op=evidence]').first().click();
+    await p.locator('#safetyListArea > .insp-row .insp-txt[data-op=evidence]').first().click();   // '관리' 안의 증빙 — 휴대폰용 줄 단추(.insp-open)는 PC 에서 숨어 있다
     await p.waitForTimeout(100);
     assert.ok(await p.locator('#wfEvidenceNote').isVisible(),'증빙 편집 화면 연결');
     await p.keyboard.press('Escape');

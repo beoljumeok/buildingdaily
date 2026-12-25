@@ -110,6 +110,7 @@ async function main() {
             if ((m.location().url || '').includes('firebasestorage.example')) return;
             errs.push('console: ' + m.text());
         });
+        await page.route(/cloudfunctions\.net/, (r) => r.fulfill({ json: {}, headers: { 'Access-Control-Allow-Origin': '*' } }));   // 로그인 화면의 데모 목록 — 운영 서버를 부르지 않는다
         await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'load' });
         const [u1, u2, u3, u4] = await seedDb(page);
 

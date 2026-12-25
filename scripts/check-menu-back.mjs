@@ -58,8 +58,9 @@ try {
         await page.locator('#todayInput').fill('복도 조명 확인');
         await back();
         await page.locator('#tabToday.active[data-mscreen="home"]').waitFor({ state: 'visible' });
-        assert.equal(await page.locator('#tdmPillText').textContent(), '복도 조명 확인');
+        assert.equal((await page.locator('#tdmPillText').textContent()).trim(), '이어서 쓰기');   // 쓰던 글이 있으면 단추가 이렇게 바뀐다
         await page.locator('#tdmPillText').click();
+        assert.equal(await page.locator('#todayInput').inputValue(), '복도 조명 확인');
         await page.locator('[data-action="closeTodayWrite"]').click();
         await click('tab2', '.m-tabbar');
         await back();

@@ -14,7 +14,7 @@ import { TODAY_FILES } from './today-src.mjs';
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'public');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
-export async function openFakeApp(browser, mut = null) {
+export async function openFakeApp(browser, mut = null, context = { viewport: { width: 1440, height: 900 } }) {
     let hit = !mut;   // 머테이션 글자가 실제로 바뀌었는지 — 안 바뀌면 검사가 헛돈다
     const server = createServer(async (req, res) => {
         try {
@@ -23,7 +23,7 @@ export async function openFakeApp(browser, mut = null) {
             if (!file.startsWith(ROOT)) { res.writeHead(403).end(); return; }
             let body = await readFile(file);
             // 'today.js' 는 나뉜 파일 전부를 뜻한다 — 고칠 글자가 있는 파일에서만 바뀐다
-            if (mut && (mut[0] === 'today.js' ? TODAY_FILES : [mut[0]]).some((f) => file.endsWith(join('features', f)))) {
+            if (mut && (file === join(ROOT, mut[0]) || (mut[0] === 'today.js' ? TODAY_FILES : [mut[0]]).some((f) => file.endsWith(join('features', f))))) {   // public 기준 경로('js/utils/dom.js')도 받는다
                 const s = String(body);
                 if (s.includes(mut[1])) { body = Buffer.from(s.replace(mut[1], mut[2])); hit = true; }
             }
@@ -31,7 +31,7 @@ export async function openFakeApp(browser, mut = null) {
         } catch { res.writeHead(404).end(); }
     });
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+    const page = await (await browser.newContext(context)).newPage();
     const errs = [];
     page.on('pageerror', (e) => errs.push(String(e).slice(0, 160)));
     await page.addInitScript(() => {

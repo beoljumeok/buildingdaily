@@ -5,7 +5,7 @@
 //
 // ★진짜 낭독기(NVDA·TalkBack)로 들은 것이 아니다. 낭독기가 읽는 재료(브라우저 접근성 트리: 역할·이름·초점)를 잰다.
 //   소리로 어떻게 들리는지는 기기에서 한 번 들어 봐야 안다.
-// ★--mutate 는 파일을 잠깐 고쳤다가 되돌린다(fake-app 의 mut 는 features/*.js 만 바꿀 수 있어서). 원본은 끝나면 반드시 복구한다.
+// ★--mutate 도 원본은 안 건드린다 — 검사 서버가 고친 글자를 내줄 뿐이다. 예전엔 파일을 고쳤다 되돌려서, 중간에 끊기면 고장 난 앱이 남을 수 있었다(12-25).
 //
 // A 휴대폰 토스트가 하단 탭을 안 막는다      B 확인창: 초점이 창으로 · Tab 이 안 샌다 · Esc 로 닫힌다 · 닫으면 원래 자리로
 // C 허브 탭(div)을 키보드로 누른다 · 지금 화면 표시  D 입력칸 이름 = 칸 위 글자(자리표시 '예: …' 가 아니라)
@@ -13,12 +13,13 @@
 // F 캘린더: 칸 이름이 날짜·일정을 읽는다 · 일정 칸 Enter 로 추가(두 번 눌러도 하나)
 // G 월별 보고서 민원 카드가 읽힌다('4 (2)' → '4건 · 완료 2 · 진행 2')   H 분쟁 도우미 답을 낭독기에 한 번 알린다
 import { chromium } from 'playwright-core';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { openFakeApp } from './lib/fake-app.mjs';
 
 const MUTATE = process.argv.includes('--mutate');
 const ROOT = fileURLToPath(new URL('../public/', import.meta.url));
+let mut = null;   // 지금 낸 고장 하나
 const MUTS = [
     ['A', 'styles.css', '    pointer-events: none;\r\n    animation: toastIn', '    pointer-events: auto;\r\n    animation: toastIn'],
     ['A', 'styles.css', '#toastContainer { left: 16px; right: 16px; bottom: calc(var(--mtab-space) + 12px); align-items: center; }', ''],
@@ -29,9 +30,9 @@ const MUTS = [
     ['C', 'js/dispatch.js', '        ev.preventDefault();\n        el.click();', '        ev.preventDefault();'],
     ['C', 'js/utils/dom.js', ".forEach(t => t.setAttribute('aria-current', 'page'));", ';'],
     ['D', 'js/main.js', "ctl.setAttribute('aria-labelledby', lab.id);", ''],
-    ['E', 'js/main.js', "if (tabId === 'tab8') exp.defaultExpDate();", ''],
+    ['E', 'js/navigation.js', "if (tabId === 'tab8') exp.defaultExpDate();", ''],
     ['F', 'js/features/calendar.js', 'aria-label="${cellLabel(dateKey, isToday, isHoliday, checks)}"', 'aria-label="${dateKey} 일정 선택"'],
-    ['F', 'js/main.js', "if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); cal.addEvent(); }", ''],
+    ['F', 'js/formEvents.js', "if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); cal.addEvent(); }", ''],
     ['F', 'js/features/calendar.js', 'if(!val || addingEvent) return;', 'if(!val) return;'],
     ['G', 'js/features/monthlyReport.js', "{ label: '민원', value: complaints.length + '건', sub: `완료 ${resolved} · 진행 ${complaints.length - resolved}` },", "{ label: '민원 (완결)', value: `${complaints.length} (${resolved})`, sub: '접수 (완결)' },"],
     ['H', 'js/features/dispute.js', "        say(state.disputeMsgs[state.disputeMsgs.length - 1]?.content || '');", ''],
@@ -39,7 +40,7 @@ const MUTS = [
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
 
 async function phone(browser) {
-    const app = await openFakeApp(browser, null, PHONE);
+    const app = await openFakeApp(browser, mut, PHONE);
     const p = app.page;
     const r = {};
     try {
@@ -59,7 +60,7 @@ async function phone(browser) {
 }
 
 async function desk(browser) {
-    const app = await openFakeApp(browser);
+    const app = await openFakeApp(browser, mut);
     const p = app.page;
     const r = {};
     const modalOpen = () => p.evaluate(() => document.getElementById('uiModal').style.display === 'flex');
@@ -202,17 +203,16 @@ async function main() {
         }
         let missed = 0;
         for (const [target, file, from0, to0] of MUTS) {
-            const path = ROOT + file;
-            const orig = readFileSync(path, 'utf8');
+            const orig = readFileSync(ROOT + file, 'utf8');
             // 줄끝은 체크아웃마다 다르다(autocrlf) — 되돌릴 글자를 그 파일의 줄끝에 맞춘다
             const nl = orig.includes('\r\n') ? '\r\n' : '\n', from = from0.replace(/\r?\n/g, nl), to = to0.replace(/\r?\n/g, nl);
             if (!orig.includes(from)) { console.log(`?? ${target} ${file}: 되돌릴 글자를 못 찾음 — 검사가 헛돈다`); missed++; continue; }
-            writeFileSync(path, orig.replace(from, () => to));
+            mut = [file, from, to];
             try {
                 const red = (await runAll(browser)).filter(([k, ok]) => !ok && k.startsWith(target)).map(([k]) => k);
                 console.log(`${red.length ? '빨개짐' : '★안 잡힘'} ${target} ← ${file}: ${from.trim().slice(0, 50)}${red.length ? '  (' + red.join(' ') + ')' : ''}`);
                 if (!red.length) missed++;
-            } finally { writeFileSync(path, orig); }
+            } finally { mut = null; }
         }
         console.log(missed ? `\n${missed}개 머테이션이 안 잡힘` : `\n머테이션 ${MUTS.length}/${MUTS.length} 전부 잡힘`);
         process.exitCode = missed ? 1 : 0;

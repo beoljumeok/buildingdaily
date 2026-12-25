@@ -1,5 +1,5 @@
 // 오늘 적기 — 분류가 느린 동안 탭을 옮겨도 초안이 저장되는가
-//   실행: node scripts/check-today-autocommit.mjs   (로컬 서버 5599 필요)
+//   실행: node scripts/check-today-autocommit.mjs [--mutate]   (서버 불필요. --mutate 는 고장 낸 사본 — 빨개져야 정상)
 //
 // 2026-08-26 실사용 장애를 그대로 재현한다.
 //   소장이 내용을 치면 AI 분류가 돈다(실사용에서 1분 넘게 걸린 적이 있다). 그 사이에
@@ -10,16 +10,13 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
-import { bootApp } from './lib/boot-fake-app.mjs';
+import { openFakeApp } from './lib/fake-app.mjs';   // 저장이 트랜잭션을 쓴다 — 읽기만 되는 bootApp 으로는 저장이 늘 실패한다(12-25)
 import { readTodaySrc } from './lib/today-src.mjs';
 
 const browser = await chromium.launch({ channel: 'msedge' });
-const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-const errs = [];
-page.on('pageerror', (e) => errs.push(String(e).slice(0, 140)));
-await page.goto('http://localhost:5599', { waitUntil: 'networkidle' });
-await bootApp(page);
-await page.waitForTimeout(400);
+const app = await openFakeApp(browser, process.argv.includes('--mutate') ? ['today.js', 'if (waitForSend && sendInFlight) {', 'if (false) {'] : null);
+assert.ok(app.hit(), '고장 낼 자리를 못 찾았다');
+const { page, errs } = app;
 
 const r = await page.evaluate(async () => {
   const dom = await import('/js/utils/dom.js');
@@ -75,9 +72,11 @@ const r = await page.evaluate(async () => {
   return {
     분류중,
     남은초안: store.state.todayDrafts.length,
+    일지줄: (window.__rows('workLogs').map((l) => l.content || '').join('\n').match(/시설물 점검 실시/g) || []).length,
     저장메시지: store.state.todayMsgs.filter((m) => m.role === 'saved').length,
   };
 });
+await app.close();
 await browser.close();
 
 assert.ok(r.분류중, '분류 중 상태(todayBusy)를 못 만들었다 — 검사가 시나리오를 재현하지 못했다');
@@ -85,6 +84,7 @@ assert.strictEqual(r.남은초안, 0,
     `★분류가 끝난 뒤에도 초안 ${r.남은초안}건이 저장 안 된 채 남았다.\n`
     + '  탭을 옮기는 순간 autoCommitPending 이 진행 중인 분류를 안 기다리고 돌아갔다는 뜻이다 —\n'
     + '  실사용자는 저장이 안 된 줄 알고 같은 내용을 다시 쳐서 중복 저장이 났다(2026-08-26).');
+assert.strictEqual(r.일지줄, 1, `일지에 그 줄이 ${r.일지줄}번 들어갔다 — 한 번이어야 한다`);
 assert.ok(r.저장메시지 > 0, '저장은 됐는데 화면에 "저장했어요"가 안 남았다 — 소장이 저장 여부를 알 수 없다');
 assert.strictEqual(errs.length, 0, '예외 발생: ' + errs.join(' | '));
 

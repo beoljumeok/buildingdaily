@@ -143,14 +143,14 @@ await test('4. firebase.json hosting.ignore에 *.bak · *.bat 포함', () => {
     assert.ok(ig.includes('**/*.bak') && ig.includes('**/*.bat'), `ignore 누락: ${JSON.stringify(ig)}`);
 });
 
-// 5. public/sw.js: /manager-mobile.css 포함 & /config.js 미포함 유지
-await test('5. public/sw.js STATIC_FILES에 /manager-mobile.css 포함(/config.js 제외 유지)', () => {
+// 5. public/sw.js: /manager-mobile.css · /config.js 포함 (config.js 는 12-15 오프라인 부팅 때문에 담기로 바꿈 · 812a4d3)
+await test('5. public/sw.js STATIC_FILES에 /manager-mobile.css·/config.js 포함', () => {
     let src = read('public/sw.js');
     if (mutate) src = src.replace("'/manager-mobile.css', ", '');
     const m = src.match(/const STATIC_FILES = new Set\(\[([^\]]+)\]\);/);
     assert.ok(m);
     assert.ok(m[1].includes("'/manager-mobile.css'"), '/manager-mobile.css 누락');
-    assert.ok(!m[1].includes("'/config.js'"), '/config.js는 기존 계약상 캐시 제외 유지');
+    assert.ok(m[1].includes("'/config.js'"), '/config.js 누락 — 오프라인에서 앱이 켜지다 멈춘다');
 });
 
 process.exitCode = failed ? 1 : 0;

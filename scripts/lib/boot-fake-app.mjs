@@ -5,7 +5,8 @@ export async function bootApp(page) {
     return page.evaluate(async () => {
         const store = await import('/js/store.js');
         const fb = await import('/js/api/firebase.js');
-        const iso = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+        // ★이 컴퓨터의 날짜로 센다. toISOString 은 UTC 라 새벽 0~9시엔 '오늘'이 어제가 돼 검사가 저절로 깨졌다(12-25)
+        const noon = new Date().setHours(12, 0, 0, 0), iso = (n) => new Date(noon + n * 86400000).toLocaleDateString('sv-SE');
         const today = iso(0);
         const month = today.slice(0, 7);
 
@@ -90,7 +91,8 @@ export async function bootApp(page) {
                 where: () => c, orderBy: () => c, limit: () => c, startAt: () => c, endAt: () => c,
                 get: async () => snapOf(docs),
                 onSnapshot: (cb) => { try { cb(snapOf(docs)); } catch (e) { console.error('snap', e); } return () => {}; },
-                doc: (id) => ({
+                doc: (id = 'new') => ({
+                    id,   // 새 문서 번호 — 없으면 앱이 '저장 확인 못 함'으로 되돌린다
                     get: async () => { const d = DOCS[id] || docs.find((x) => x._id === id); return { exists: !!d, data: () => d || {} }; },   // 컬렉션 안 _id 도 찾는다(점검 증빙 창)
                     update: async () => {}, set: async () => {}, collection: () => chain([]),
                 }),
