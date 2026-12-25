@@ -2149,6 +2149,7 @@ textarea { resize: vertical; line-height: 1.6; }
     margin-top: 2px;
 }
 #tabMaint .maint-row-amount {
+    white-space: nowrap;   /* '원'만 다음 줄로 떨어지지 않게 */
     font-size: 14px;
     font-weight: 600;
     color: var(--ds-text);
@@ -5065,7 +5066,7 @@ input.appr-search[hidden] { display: none; }
     #mainDashboard[data-officer] #tabWeek .ow-chev { display: none; }
     #mainDashboard[data-officer] #tabWeek .ow-thead { min-height: 40px; background: var(--ofc-menu); font-size: 13px; font-weight: 600; color: var(--text-sub); grid-template-columns: 96px minmax(0, 1fr) 120px 120px; }
     #mainDashboard[data-officer] #tabWeek :is(.ow-item, .ow-thead) > *, #mainDashboard[data-officer] #tabWeek .ow-item-r > * { padding: 0 16px; box-sizing: border-box; }
-    #mainDashboard[data-officer] #tabWeek .ow-item > :first-child:empty { padding: 0; }
+    #mainDashboard[data-officer] #tabWeek .ow-item > .ow-item-main:first-child { grid-column: 2; }   /* '진행 중' 줄은 구분 칸이 없다 — 표 머리처럼 첫 칸을 비워 둔다 */
     #mainDashboard[data-officer] #tabWeek .ow-tag.kind { height: auto; padding: 0 16px; border-radius: 0; background: none; font-size: 13px; font-weight: 400; color: var(--text-sub); }
     #mainDashboard[data-officer] #tabWeek .ow-item-t { font-size: 14px; font-weight: 600; white-space: normal; }
     #mainDashboard[data-officer] #tabWeek .ow-item-s { font-size: 12px; }
@@ -5220,7 +5221,7 @@ input.appr-search[hidden] { display: none; }
     :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 .record-complaint-tab { min-height: 44px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 14px; color: var(--text-sub); }
     :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 .record-complaint-tab.active { color: var(--text-main); font-weight: 700; box-shadow: inset 0 -2px var(--text-main); }
     :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 .record-tab-count { padding: 0; background: none; font-size: 14px; color: inherit; }
-    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 .appr-type-filter { order: 2; display: flex; gap: 8px; margin: 12px 0 4px; padding: 0; background: none; border: 0; }
+    :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 .appr-type-filter { order: 2; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; padding: 0; background: none; border: 0; }
     :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 .appr-type-chip { min-height: 32px; padding: 0 12px; border: 1px solid #D5D6D8; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 400; color: var(--text-main); box-shadow: none; }
     :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 .appr-type-chip.active { background: var(--text-main); border-color: var(--text-main); color: #fff; }
     :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #apprListCard > :not(.dash-card-title, .record-complaint-tabs, .appr-type-filter) { order: 3; }
@@ -5412,7 +5413,8 @@ input.appr-search[hidden] { display: none; }
 
     /* 캘린더 — 상자 없이, 칸은 낮게, 일정 입력줄 44px */
     .ui-v2 #mainDashboard:not([data-officer]) #tab1 .cal-legend { display: none; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .calendar-layout > .card { margin: 0; padding: 8px 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 .calendar-layout > .card { min-width: 0; margin: 0; padding: 8px 0; border: 0; border-radius: 0; background: none; box-shadow: none; }   /* min-width 0 = '아주 크게'에서 일정 입력줄이 화면을 옆으로 밀지 않게 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab1 #eventInput { min-width: 0; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab1 .calendar-layout > .card + .card { margin: 0 -14px; padding: 16px; border-top: 8px solid var(--ofc-gray); }
     .ui-v2 #mainDashboard:not([data-officer]) #tab1 #calTitle { font-size: 17px; font-weight: 700; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab1 .month-nav-btn { border: 0; background: none; box-shadow: none; }
@@ -6041,7 +6043,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stat-value { font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--text-main); }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMaint #maintTopCat { font-size: 16px; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .v2-u { margin-left: 3px; font-size: 13px; font-weight: 400; color: #4A4B4C; }
-    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint :is(.maint-table-head, .maint-record-row) { display: grid; grid-template-columns: 100px minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 2fr) 100px; align-items: center; gap: 0 16px; }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint :is(.maint-table-head, .maint-record-row) { display: grid; grid-template-columns: 100px minmax(0, 3fr) minmax(0, 2fr) minmax(92px, 1.5fr) minmax(0, 2fr) 100px; align-items: center; gap: 0 16px; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-table-head { height: 40px; margin: 0; border: 0; border-top: 1px solid #9B9C9E; border-radius: 0; background: #F5F6F8; font-size: 13px; font-weight: 600; color: #4A4B4C; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-table-head > div:nth-child(2) { font-size: 0; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-table-head > div:nth-child(2)::after { content: "작업명"; font-size: 13px; }
@@ -6485,16 +6487,35 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabNotice .doc-form :is(.notice-segs, .notice-row3),
     .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row { gap: 0; }
     /* 기안 '기안 일자 · 시행 일자' 한 줄 — 날짜 칸 160px 고정이라 1280px 노트북·'아주 크게'에서 시행 일자가 미리보기 밑으로 삐져나갔다.
-       칸이 줄어들 수 있게(최대 160px). ponytail: 아주 좁으면(1280px+아주 크게) 날짜 글자가 칸 안에서 잘린다 — 그때는 두 줄로 나누는 게 다음 단계 */
+       칸이 줄어들 수 있게(최대 160px). 날짜가 안 읽힐 만큼 좁으면 아래 @container 가 두 줄로 나눈다 */
     .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 { grid-template-columns: 140px minmax(0, 1fr) auto minmax(0, 1fr) !important; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > :is(div:nth-child(1), div:nth-child(3)) > input { width: auto !important; min-width: 0; max-width: 160px; justify-self: stretch !important; }
     /* 회의록 '일시·장소' — 날짜·시간 칸이 고정 폭이라 '아주 크게'에서 장소 칸이 '관리실'도 안 들어갈 만큼 찌그러졌다 */
-    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row { grid-template-columns: 140px minmax(112px, 1.2fr) minmax(128px, 1fr) minmax(0, 1fr); }   /* ponytail: 1280px+'아주 크게'에선 장소 칸만 좁아진다(넘치진 않음) — 그 조합까지 넉넉하려면 장소를 둘째 줄로 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row { grid-template-columns: 140px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); }
     /* 칸 사이는 column-gap 이 맡는다 — 입력칸 너비 100% 에 margin 을 더하면 옆 칸을 덮는다. 원래 규칙(nth-child · !important)과 같은 특이도로 덮는다 */
     .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row { column-gap: 12px; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(1) > input { box-sizing: border-box; width: 100% !important; max-width: 160px; min-width: 0; margin: 12px 0 !important; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(2) > input { box-sizing: border-box; width: 100% !important; max-width: 136px; min-width: 0; margin: 12px 0 !important; }
     .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(3) > input { box-sizing: border-box; width: calc(100% - 12px) !important; min-width: 0; margin: 12px 12px 12px 0 !important; }
+    /* 한 줄에 다 안 들어가면 두 줄로(12-25) — 기본 글자(크게) 1280~1366px 노트북에서 '회의 장소'가 두세 글자만 보였다.
+       ★창 폭이 아니라 그 줄의 폭으로 잰다 — 글자 확대(zoom)에 따라 같은 창에서도 줄 폭이 달라서다 */
+    .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2, .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row { container-type: inline-size; }
+    @container (max-width: 640px) {
+        .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(1) > .df-label { grid-row: 1 / 3 !important; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(2) > input { grid-column: 3 / -1 !important; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(3) > input { grid-column: 2 / -1 !important; grid-row: 2; margin: 0 12px 12px 0 !important; }
+    }
+    @container (max-width: 500px) {
+        .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(1) > .df-label { grid-row: 1 / 4 !important; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(1) > input { grid-column: 2 / -1 !important; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(2) > input { grid-column: 2 / -1 !important; grid-row: 2; margin: 0 0 12px !important; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tab5 .doc-form .meet-when-row > div:nth-child(3) > input { grid-row: 3; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > :is(div:nth-child(1), div:nth-child(3)) > input { grid-column: 2 / -1 !important; margin: 12px !important; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(3) > .df-label { grid-column: 1 !important; grid-row: 2 !important; align-self: stretch !important; padding: 12px !important; background: #F5F6F8 !important; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(3) > input { grid-row: 2; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(2) { grid-row: 3; }
+        .ui-v2 #mainDashboard:not([data-officer]) #tab4 .doc-form .df-grid2 > div:nth-child(4) > :is(.df-label, input) { grid-row: 4 !important; }
+    }
     /* 오늘 '먼저 확인할 일' — 건수에 안 드는 예정·참고 줄 작은 제목(today.js flatRows) */
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .tdy-flat-sub { margin: 0; padding: 9px 16px; border-bottom: 1px solid var(--v2-line); background: #F5F6F8; font-size: 13px; font-weight: 600; color: var(--text-sub); }   /* 회색 칸 = 칸 이름(업무일지·설정)과 같은 #F5F6F8 — 흰 줄과 묶음 제목을 가른다(12-10 사용자) */
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-not .today-feed { overflow-x: hidden; }   /* 긴 안내 글이 가로 스크롤바를 만들던 것 */
@@ -6755,7 +6776,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday .today-grid { display: block; margin: 0; padding: 0; border: 0; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabToday .tdm-card.tdm-start { margin-top: 4px !important; }
     #mainDashboard[data-officer] #tabWeek .ow-card[style*="order:1"] { padding-top: 20px !important; }
-    #mainDashboard[data-officer] #tabWeek .ow-item-t { white-space: normal; overflow: visible; text-overflow: clip; }
+    #mainDashboard[data-officer] #tabWeek .ow-item-t { display: block; white-space: normal; overflow: visible; text-overflow: clip; }   /* block = 두 줄 자르기를 끈다. 켜 두면 셋째 줄이 다음 문서와 겹친다 */
     #mainDashboard[data-officer] #tab7 .meet-card:last-child, :is(#mainDashboard[data-officer], .ui-v2 #mainDashboard) #tab6 .appr-row:last-child { border-bottom: 0; }
 
     /* 점검 — 제목·목록·등록·설비가 한 카드 */
@@ -8058,7 +8079,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
     }
 
     .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stats {
-        grid-template-columns: 1fr 1fr !important;
+        grid-template-columns: minmax(max-content, 1fr) minmax(0, 1fr) !important;   /* 반씩 나누되 금액 칸은 제 글자보다 좁아지지 않게 — 그냥 반씩 나누면 '아주 크게'에서 '원'만 다음 줄로 떨어졌다(12-25) */
         gap: 0 !important;
         padding: 18px 20px !important;
         border-radius: 18px !important;
@@ -8070,6 +8091,7 @@ html[data-fontsize="xlarge"] { --v2-zoom: 1.25; }
         background: transparent !important; border: 0 !important; border-radius: 0 !important;
         padding: 0 !important; color: #FFFFFF !important;
     }
+    .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stat-card:first-child { padding-right: 10px !important; }
     .ui-v2 #mainDashboard:not([data-officer]) #tabMaint .maint-stat-card:nth-child(2) {
         border-left: 1px solid rgba(255, 255, 255, 0.14) !important;
         padding-left: 16px !important;

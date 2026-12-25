@@ -1,11 +1,18 @@
 // 결재함 반려 묶음 · 완료/반려 찾기 · 관리단 상태 칸(12-07 결재선 칸 대신 '회장 결재 대기 · N일') — 실제 결재함 화면을 가짜 DB 위에 띄워 잰다.
 // 실행: node scripts/check-approval-search.mjs            (머테이션: --mutate → 반려가 완료로 섞이게 바꿔 빨개져야 정상)
+//   12-25 추가 머테이션: --mutate=hidden(안 보이는 찾기 칸이 진행중을 거르던 옛 코드) · --mutate=phone(휴대폰에서 숨김이 지던 옛 코드)
 // ★옛 데이터 모양을 일부러 섞는다(관문 1): vpStatus·presStatus·rawData 가 없는 문서 — 운영에 그런 옛 결재가 있다.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
 
-const MUTATE = process.argv.includes('--mutate');
+const MUT = (process.argv.find((a) => a.startsWith('--mutate')) || '').replace('--mutate', '').slice(1);
+const MUTATE = process.argv.some((a) => a.startsWith('--mutate'));
+const MUTS = {
+    '': ['approvals.js', "const rejected = done && statusText === '반려';", 'const rejected = false;'],
+    hidden: ['approvals.js', "!el || getComputedStyle(el).display === 'none' ? ''", "!el ? ''"],
+    phone: ['approvals.js', "'none', 'important'));", "'none'));"],
+};
 const OLD = { _id: 'old', title: '옥상 방수 기안', date: '2026-03-02', status: '대기', html: '<p>옛 문서</p>' };   // 상태 필드 없음
 const DONE = { _id: 'done', title: '소화기 구입 지출', date: '2026-11-20', type: 'expense', rawData: { expTitle: '소화기', docNo: '한빛 2026-07' },
     status: '승인', vpStatus: '승인', presStatus: '승인', html: '<p>지출</p>' };
@@ -24,7 +31,7 @@ async function main() {
         try { await run(); console.log('PASS ' + name); } catch (e) { fails++; console.error('FAIL ' + name + '\n  ' + e.message.split('\n')[0]); }
     };
     try {
-        app = await openFakeApp(browser, MUTATE ? ['approvals.js', "const rejected = done && statusText === '반려';", 'const rejected = false;'] : null);
+        app = await openFakeApp(browser, MUTATE ? MUTS[MUT] : null);
         assert.ok(app.hit(), '머테이션 위치를 못 찾았다 — 검사가 헛돈다');
         const { page } = app;
         await page.evaluate(async () => {
@@ -38,7 +45,7 @@ async function main() {
             (await import('/js/features/approvals.js')).loadApprovals();
         }, [NEWP, VPW, OLD, DONE, DONE2, REJ]);
         const tab = (t) => page.locator(`#tab6 [data-action="setApprovalTab"][data-tab="${t}"]`).click();
-        const ids = (box) => page.$$eval(`#${box} .appr-row`, (rs) => rs.filter((r) => r.style.display !== 'none').map((r) => r.dataset.id));
+        const ids = (box) => page.$$eval(`#${box} .appr-row`, (rs) => rs.filter((r) => getComputedStyle(r).display !== 'none').map((r) => r.dataset.id));   // ★붙인 값이 아니라 실제로 숨었는지 — 휴대폰 스타일이 숨김을 이겼는데도 초록이었다(12-25)
         const search = page.locator('#approvalSearch');
 
         await check('반려는 반려 묶음에만, 완료에는 승인만', async () => {
@@ -100,6 +107,28 @@ async function main() {
             await search.fill('도색'); assert.deepEqual(await ids('approvalRejectedContainer'), ['rej']);
             await search.fill('소화기'); assert.deepEqual(await ids('approvalRejectedContainer'), []);
             await search.fill('');
+        });
+        // 12-25: 완료에서 친 말이 남아, 찾기 칸이 안 보이는 진행중에서 결재할 문서가 사라져 보였다
+        await check('완료에서 찾은 말이 진행중 문서를 숨기지 않고, 완료로 돌아가면 다시 걸린다', async () => {
+            await tab('finalized'); await search.fill('소화기');
+            await tab('pending');
+            assert.deepEqual(await ids('approvalPendingContainer'), ['old', 'newp', 'vpw'], '결재할 문서가 숨었다');
+            assert.equal(await page.locator('#approvalPendingContainer .appr-nohit').count(), 0, "'찾은 문서가 없습니다'가 진행중에 떴다");
+            await page.evaluate(async () => (await import('/js/features/approvals.js')).loadApprovals());
+            assert.equal((await ids('approvalPendingContainer')).length, 3, '목록이 다시 그려지자 숨었다');
+            await tab('finalized'); assert.deepEqual(await ids('approvalFinalizedContainer'), ['done']);
+            await search.fill('');
+        });
+        await check('휴대폰(관리단·소장)에서도 찾은 문서만 남는다', async () => {
+            await page.setViewportSize({ width: 390, height: 844 });
+            for (const officer of [true, false]) {
+                await page.evaluate((o) => { document.body.classList.add('ui-v2'); document.getElementById('mainDashboard').toggleAttribute('data-officer', o); }, officer);
+                await tab('finalized'); await search.fill('소화기');
+                assert.deepEqual(await ids('approvalFinalizedContainer'), ['done'], officer ? '관리단' : '소장');
+                await tab('pending'); assert.equal((await ids('approvalPendingContainer')).length, 3, (officer ? '관리단' : '소장') + ' 진행중이 걸러졌다');
+                await tab('finalized'); await search.fill('');
+                assert.equal((await ids('approvalFinalizedContainer')).length, 2, '지우면 다 보여야 한다');
+            }
         });
         assert.deepEqual(app.errs, [], '페이지 오류: ' + app.errs.join(' | '));
     } catch (e) { fails++; console.error('FAIL 준비 — ' + e.message.split('\n')[0]); }

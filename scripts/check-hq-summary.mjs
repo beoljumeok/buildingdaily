@@ -74,6 +74,11 @@ for (const [last, today, want] of [
 ]) check(`${last} → ${today}`, logDaysSince(last,today),want);
 check('빈 일지 날짜', logDaysSince(null,TODAY),9999);
 check('잘못된 일지 날짜', logDaysSince('2026-02-30',TODAY),9999);
+// 9999 는 '날짜 없음' 표시다 — 일지가 없는 새 현장에 "평일 9999일간"이 그대로 나왔다(12-25)
+for (const last of [null, undefined, '', '2026-02-30']) {
+    const r = classifySummary({ ...ZERO, lastLogDate: last, todayLogLines: 0 }, TODAY);
+    check(`일지 없는 현장(${last}) 문구`, [r.level, r.reasons], ['위험', ['업무일지 작성 기록 없음']]);
+}
 check('토요일/일요일/월요일 작성일', ['2026-10-10','2026-10-11','2026-10-12'].map(isLogDay),[false,false,true]);
 check('금요일 → 월요일 달력 계산 유지',daysSince('2026-10-09','2026-10-12'),3);
 check('금요일 설비 이상 → 월요일은 4일째 유지',computeFacilityBadDays([{date:'2026-10-09',inspection:[{facility:'기계설비',status:'이상'}]}],'2026-10-12'),4);

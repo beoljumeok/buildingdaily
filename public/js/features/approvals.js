@@ -322,13 +322,15 @@ function renderApprovalHead() {
     el.innerHTML = html`${HEAD_LABEL[tab]} <small>${c[tab] ?? 0}건${tab === 'pending' && c.mine ? ` · 결재할 문서 ${c.mine}` : ''}</small>`;
 }
 
-// 완료·반려 찾기 — 화면에서만 거른다(저장 없음). 진행중 묶음은 건드리지 않는다.
+// 찾기 — 화면에서만 거른다(저장 없음). ★찾기 칸이 안 보이는 묶음(관리단·휴대폰의 진행중)은 거르지 않는다 —
+//   칸은 없는데 완료에서 친 말이 남아 결재할 문서만 사라져 보였다(12-25). 친 말은 칸에 남아 완료로 돌아가면 다시 걸린다.
 function applyApprovalSearch() {
-    const q = (document.getElementById('approvalSearch')?.value || '').trim().toLowerCase();
+    const el = document.getElementById('approvalSearch');
+    const q = !el || getComputedStyle(el).display === 'none' ? '' : el.value.trim().toLowerCase();
     ['approvalPendingContainer', 'approvalFinalizedContainer', 'approvalRejectedContainer'].forEach((id) => {   // 진행중 찾기 칸은 데스크톱 그룹웨어식(ui-v2)에서만 보인다
         const box = document.getElementById(id); if (!box) return;
         const rows = [...box.querySelectorAll('.appr-row')];
-        rows.forEach((r) => { r.style.display = !q || r.dataset.q.includes(q) ? '' : 'none'; });
+        rows.forEach((r) => r.style.setProperty('display', !q || r.dataset.q.includes(q) ? '' : 'none', 'important'));   // 휴대폰 줄은 display: grid !important 라 보통 none 이 진다(12-25)
         box.querySelector('.appr-nohit')?.remove();
         if (q && rows.length && rows.every((r) => r.style.display === 'none'))
             box.insertAdjacentHTML('beforeend', html`<p class="appr-empty appr-nohit">'${q}'(으)로 찾은 문서가 없습니다.</p>`);
@@ -348,6 +350,7 @@ function setApprovalTab(tab) {
     renderApprovalHead();
     const search = document.getElementById('approvalSearch');
     if (search) search.hidden = tab === 'pending';   // 진행중은 몇 건뿐이라 찾을 일이 없다
+    applyApprovalSearch();
 
     document.querySelectorAll('[data-action="setApprovalTab"]').forEach((btn) => {
         btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);

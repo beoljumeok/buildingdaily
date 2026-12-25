@@ -12,8 +12,10 @@ export const FACILITY_BAD_DANGER_DAYS = 3;   // 설비 이상이 이 이상 지�
 export const APPROVAL_WAIT_DANGER_DAYS = 7;  // 결재 대기가 이 이상 길어지면 위험
 export const LEGAL_DUE_SOON_DAYS = 7;        // D-7 이내면 임박
 
+const NO_DATE = 9999;   // 날짜가 없거나 깨졌다는 표시 — 실제 날수가 아니니 화면에 숫자로 내보내지 말 것
+
 export function daysSince(dateStr, todayStr) {
-    if (!dateStr) return 9999;
+    if (!dateStr) return NO_DATE;
     return Math.round((new Date(todayStr) - new Date(dateStr)) / 86400000);
 }
 
@@ -26,7 +28,7 @@ export function isLogDay(dateStr) {
 export function logDaysSince(dateStr, todayStr) {
     const start = new Date(dateStr), end = new Date(todayStr);
     if (!dateStr || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())
-        || start.toISOString().slice(0, 10) !== dateStr || end.toISOString().slice(0, 10) !== todayStr) return 9999;
+        || start.toISOString().slice(0, 10) !== dateStr || end.toISOString().slice(0, 10) !== todayStr) return NO_DATE;
     const span = Math.max(0, daysSince(dateStr, todayStr));
     let days = Math.floor(span / 7) * 5;
     for (let i = 1; i <= span % 7; i++) {
@@ -81,7 +83,8 @@ export function classifySummary(summary, todayStr) {
     if ((summary.approvalMaxWaitDays || 0) >= APPROVAL_WAIT_DANGER_DAYS) danger.push([`결재 대기 ${summary.approvalMaxWaitDays}일째`, { hqtab: 'approval', status: 'pending' }]);
     else if ((summary.approvalPending || 0) > 0) warn.push([`결재 대기 ${summary.approvalPending}건`, { hqtab: 'approval', status: 'pending' }]);
 
-    if (logGap >= LOG_GAP_DANGER_DAYS) danger.push([`최근 기록 이후 평일 ${logGap}일간 일지 기록 없음`, { hqtab: 'log' }]);
+    if (logGap === NO_DATE) danger.push(['업무일지 작성 기록 없음', { hqtab: 'log' }]);   // 일지가 한 건도 없는 새 현장(12-25)
+    else if (logGap >= LOG_GAP_DANGER_DAYS) danger.push([`최근 기록 이후 평일 ${logGap}일간 일지 기록 없음`, { hqtab: 'log' }]);
     else if (logGap >= LOG_GAP_WARN_DAYS) warn.push([`최근 기록 이후 평일 ${logGap}일 경과`, { hqtab: 'log' }]);
 
     // 여러 경고이면 화면에 먼저 표시한 경고를 연다. 문구를 다시 해석하지 않는다.

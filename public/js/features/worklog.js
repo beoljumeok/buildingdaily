@@ -212,6 +212,8 @@ async function saveWorkLog() {
             } else if (serverContent !== loaded && serverContent !== content) {
                 if (!loaded) {
                     nextContent = serverContent ? serverContent + '\n' + content : content;
+                } else if (content === loaded && serverContent) {
+                    nextContent = serverContent;   // 글은 안 고치고 사진·태그만 바꿨다 — 그사이 다른 기기가 적은 글을 그대로 둔다(12-25)
                 } else if (!content.startsWith(loaded + '\n')) {
                     throw Object.assign(new Error('업무일지 내용이 바뀌었습니다.'), { code: 'worklog-content-changed' });
                 } else {

@@ -43,8 +43,11 @@ export function renderDeskMenu(cur) {
     if (!g) { nav.replaceChildren(); return; }
     // 하위 화면(모아보기·캘린더·기안 …)에서도 레일은 제 묶음을 켠다
     // 레일 불은 메뉴 묶음을 따른다 — 표준 관리일지는 옛 사이드바에서 '오늘 적기' 아래였어서 그쪽에 불이 남았다
-    document.querySelectorAll('.sb6-item.active').forEach(el => el.classList.toggle('active', el.dataset.tab === g.rail));
-    document.querySelector(`.sb6-item[data-tab="${g.rail}"]`)?.classList.add('active');
+    // ★관리단은 이 열을 안 쓰고 '회의록' 단추가 따로 있다 — 묶음으로 옮기면 회의록을 눌러도 결재함에 불이 켜졌다(12-25)
+    if (!document.getElementById('mainDashboard')?.hasAttribute('data-officer')) {
+        document.querySelectorAll('.sb6-item.active').forEach(el => el.classList.toggle('active', el.dataset.tab === g.rail));
+        document.querySelector(`.sb6-item[data-tab="${g.rail}"]`)?.classList.add('active');
+    }
     const b = g.btn;
     nav.innerHTML = html`<h2>${g.title}</h2>
         ${b.pop ? html`<button type="button" class="v2m-new" popovertarget="${b.pop}">${b.label}</button>`

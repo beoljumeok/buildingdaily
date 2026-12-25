@@ -188,6 +188,10 @@ await test('6. worklog.js saveWorkLog 동시 병합 — 끝줄 수정 충돌 감
     assert.throws(() => merge('id1', 'A', 'A 수정', { content: 'A\nB' }), /업무일지 내용이 바뀌었습니다/);
     // 6c: 사진만 있던 빈 일지(loaded='')에 동시 텍스트 → 줄바꿈('\n')으로 합쳐야 함
     assert.equal(merge('id1', '', '새줄', { content: '서버줄' }), '서버줄\n새줄');
+    // 6d: 글은 그대로 두고 사진만 더했다(content === loaded) + 서버에 B 추가 → 막지 말고 서버 글을 그대로 둔다(12-25)
+    assert.equal(merge('id1', 'A', 'A', { content: 'A\nB' }), 'A\nB');
+    // 6e: 그사이 서버 글이 비었으면 조용히 빈 일지로 저장하지 않고 알린다
+    assert.throws(() => merge('id1', 'A', 'A', { content: '' }), /업무일지 내용이 바뀌었습니다/);
 });
 
 // 7. records.js: openPendingRecord 데스크톱 batch 원자 큐잉
