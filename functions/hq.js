@@ -21,6 +21,7 @@
  *
  * 6) hqWeekly(주간 취합 · 2026-11-17)는 읽은 일지·민원을 functions/weekly.js 로 **계산만** 한다.
  *    저장하지 않는다(원칙 3 그대로). 사진은 개수만 — 주소는 여기서도 안 나간다.
+ *    hqForecast(문제 예측 · 2026-12-25)도 같다 — 관리 현장 전체의 최근 90일을 같은 파일로 계산만 한다.
  */
 
 const { onRequest } = require("firebase-functions/https");
@@ -395,10 +396,30 @@ exports.hqFile = onRequest({ region: ["us-central1", "asia-northeast3"], invoker
 // 한 현장 · 한 주(월~일)의 일지·민원을 날짜 범위로 읽어 weekly.js 로 업무표·다음 주 확인·반복을 계산한다.
 // ponytail: 부를 때마다 계산하고 저장하지 않는다. 200곳 월요일 자동 실행과 스냅샷 저장은 청사진 §9-4 —
 //   그때 이 계산(buildWeekly)을 그대로 쓴다. 반복을 보려고 앞 3주(21일)를 같이 읽는다.
-const { buildWeekly } = require("./weekly");
+const { buildWeekly, buildForecast, forecastOrder, FORECAST_DAYS } = require("./weekly");
 const WEEKLY_LOOKBACK_DAYS = 21;
 const MAX_WEEKLY_LOGS = 120;        // 날짜당 1문서라 28일치면 28 — 넉넉한 상한
 const MAX_WEEKLY_COMPLAINTS = 300;
+// 날짜 범위의 일지·민원 — 주간 취합과 문제 예측이 같은 자로 읽는다
+async function readRecords(apt, from, to) {
+  const [ls, cs] = await Promise.all([
+    apt.collection("workLogs").where("date", ">=", from).where("date", "<=", to).select("date", "content", "workPhotos").limit(MAX_WEEKLY_LOGS).get(),
+    apt.collection("complaints").where("date", ">=", from).where("date", "<=", to).select("date", "title", "content", "status").limit(MAX_WEEKLY_COMPLAINTS).get(),
+  ]);
+  return {
+    logs: ls.docs.map(d => ({ id: d.id, date: text(d.get("date")), content: text(d.get("content")), photoCount: list(d.get("workPhotos")).length })),
+    complaints: cs.docs.map(d => ({ id: d.id, date: text(d.get("date")), title: text(d.get("title")), content: text(d.get("content")), status: text(d.get("status")) })),
+    truncated: ls.size >= MAX_WEEKLY_LOGS || cs.size >= MAX_WEEKLY_COMPLAINTS,
+  };
+}
+// 화면이 보낸 예시 기록(데모 본사만) — 길이·개수를 자른다
+function demoRecords(demo) {
+  const cut = (v, n) => text(v).slice(0, n);
+  return {
+    logs: list(demo?.logs).slice(0, MAX_WEEKLY_LOGS).map(l => ({ id: cut(l?.id, 64), date: cut(l?.date, 10), content: cut(l?.content, 4000), photoCount: Math.min(Number(l?.photoCount) || 0, 20) })),
+    complaints: list(demo?.complaints).slice(0, MAX_WEEKLY_COMPLAINTS).map(c => ({ id: cut(c?.id, 64), date: cut(c?.date, 10), title: cut(c?.title, 200), content: cut(c?.content, 4000), status: cut(c?.status, 20) })),
+  };
+}
 exports.hqWeekly = onRequest({ region: ["us-central1", "asia-northeast3"], invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.status(204).send("");
@@ -421,10 +442,8 @@ exports.hqWeekly = onRequest({ region: ["us-central1", "asia-northeast3"], invok
     // 데모 본사(demo-hq)는 현장이 앱 안 예시(demo-0…)라 DB 에 없다 — 화면이 보낸 예시 일지·민원으로 계산만 한다
     //   (DB 읽기·저장 없음 · 11-19). 다른 본사는 demo 를 보내도 무시하고 아래 실제 경로(소속 확인 → DB)로 간다.
     if (me.role === "hq" && me.orgId === "demo-hq" && body.demo) {
-      const cut = (v, n) => text(v).slice(0, n), inRange = r => r.date >= from && r.date <= to;
-      const logs = list(body.demo.logs).slice(0, MAX_WEEKLY_LOGS).map(l => ({ id: cut(l?.id, 64), date: cut(l?.date, 10), content: cut(l?.content, 4000), photoCount: Math.min(Number(l?.photoCount) || 0, 20) })).filter(inRange);
-      const complaints = list(body.demo.complaints).slice(0, MAX_WEEKLY_COMPLAINTS).map(c => ({ id: cut(c?.id, 64), date: cut(c?.date, 10), title: cut(c?.title, 200), content: cut(c?.content, 4000), status: cut(c?.status, 20) })).filter(inRange);
-      return res.json({ aptId, ...buildWeekly({ start }, logs, complaints), truncated: false });
+      const inRange = r => r.date >= from && r.date <= to, demo = demoRecords(body.demo);
+      return res.json({ aptId, ...buildWeekly({ start }, demo.logs.filter(inRange), demo.complaints.filter(inRange)), truncated: false });
     }
     const db = getFirestore();
     const apt = await authorizedHqSite(db, me, aptId);
@@ -433,17 +452,62 @@ exports.hqWeekly = onRequest({ region: ["us-central1", "asia-northeast3"], invok
       return res.status(403).json({ error: "열람 권한이 없는 현장입니다." });
     }
     // date 는 'YYYY-MM-DD' 글자라 글자 순서 = 날짜 순서. date 가 없는 옛 문서는 범위 조회에서 빠진다(실서버 동작)
-    const [ls, cs] = await Promise.all([
-      apt.collection("workLogs").where("date", ">=", from).where("date", "<=", to).select("date", "content", "workPhotos").limit(MAX_WEEKLY_LOGS).get(),
-      apt.collection("complaints").where("date", ">=", from).where("date", "<=", to).select("date", "title", "content", "status").limit(MAX_WEEKLY_COMPLAINTS).get(),
-    ]);
-    const logs = ls.docs.map(d => ({ id: d.id, date: text(d.get("date")), content: text(d.get("content")), photoCount: list(d.get("workPhotos")).length }));
-    const complaints = cs.docs.map(d => ({ id: d.id, date: text(d.get("date")), title: text(d.get("title")), content: text(d.get("content")), status: text(d.get("status")) }));
+    const { logs, complaints, truncated } = await readRecords(apt, from, to);
     logger.info("hq_weekly", { uid: me.uid, orgId: me.orgId, aptId, start, logs: logs.length, complaints: complaints.length });
     // 상한에 걸렸으면 알린다 — 조용히 잘린 취합을 온전한 것처럼 보이지 않게
-    res.json({ aptId, ...buildWeekly({ start }, logs, complaints), truncated: ls.size >= MAX_WEEKLY_LOGS || cs.size >= MAX_WEEKLY_COMPLAINTS });
+    res.json({ aptId, ...buildWeekly({ start }, logs, complaints), truncated });
   } catch (e) {
     logger.error("hq_weekly 오류", e);
     res.status(500).json({ error: "주간 취합을 만들지 못했습니다. 잠시 후 다시 시도해 주세요." });
+  }
+});
+
+exports.hqGuard = { cors, verifyHq, kstToday };   // market.js(사업장 분석)가 같은 문지기를 쓴다 — 함수가 아니라 index.js 에서 안 내보낸다
+
+// ── 5) 문제 예측 (읽기 전용 계산) — 2026-12-25 ──────────────
+// 관리 현장 전체의 최근 90일 일지·민원에서 같은 곳·같은 증상이 되풀이된 것을 모아 차례를 매긴다(weekly.js buildForecast).
+//   ★확률·예상 날짜를 만들지 않는다 — 몇 번·간격·고친 뒤인지와 근거 원문만 낸다. 저장하지 않는다.
+// ponytail: 누를 때마다 전부 읽는다(현장 수 × 90일치 문서 · 한 번에 10원 안쪽). 자주 쓰면 밤에 한 번 계산해 저장하는 쪽으로.
+const MAX_FORECAST = 30, FORECAST_BATCH = 20, MAX_FORECAST_SITES = 300;
+exports.hqForecast = onRequest({ region: "asia-northeast3", invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
+  cors(req, res);
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+
+  const me = await verifyHq(req, res);
+  if (!me) return;
+
+  const today = kstToday();
+  const from = new Date(Date.parse(today + "T00:00:00Z") - FORECAST_DAYS * 864e5).toISOString().slice(0, 10);
+  const reply = (sites, items, truncated) => res.json({
+    today, days: FORECAST_DAYS, sites, total: items.length, items: items.sort(forecastOrder).slice(0, MAX_FORECAST), truncated,
+  });
+  try {
+    // 데모 본사는 현장이 앱 안 예시라 DB 에 없다 — hqWeekly 와 같은 길(다른 본사가 보내면 무시)
+    const demo = req.body?.demo;
+    if (me.role === "hq" && me.orgId === "demo-hq" && Array.isArray(demo)) {
+      const sites = demo.slice(0, 20).filter(s => isDocumentId(s?.aptId));
+      return reply(sites.length, sites.flatMap(s => {
+        const r = demoRecords(s);
+        return buildForecast(today, r.logs, r.complaints).map(x => ({ aptId: s.aptId, ...x }));
+      }), false);
+    }
+    const db = getFirestore();
+    // 소속 원본(orgs/{orgId}/buildings)에 있는 현장만 읽는다 — 개발자는 소속이 없어 전체(hqSites 와 같다)
+    const snap = await (me.role === "dev" ? db.collection("apartments") : orgSites(db, me.orgId)).get();
+    const ids = snap.docs.map(d => d.id).slice(0, MAX_FORECAST_SITES), items = [];
+    let truncated = snap.docs.length > ids.length;
+    for (let i = 0; i < ids.length; i += FORECAST_BATCH) {
+      await Promise.all(ids.slice(i, i + FORECAST_BATCH).map(async aptId => {
+        const r = await readRecords(db.collection("apartments").doc(aptId), from, today);
+        truncated = truncated || r.truncated;
+        items.push(...buildForecast(today, r.logs, r.complaints).map(x => ({ aptId, ...x })));
+      }));
+    }
+    logger.info("hq_forecast", { uid: me.uid, orgId: me.orgId || "dev", sites: ids.length, items: items.length });
+    return reply(ids.length, items, truncated);
+  } catch (e) {
+    logger.error("hq_forecast 오류", e);
+    return res.status(500).json({ error: "문제 예측을 만들지 못했습니다. 잠시 후 다시 시도해 주세요." });
   }
 });

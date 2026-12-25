@@ -56,3 +56,6 @@ export const fetchHqRecordFile = (aptId, kind, id, idx) => callHq('hqFile', { ap
 // 주간 취합(2026-11-17) — 한 현장 · 한 주(start = 월요일 'YYYY-MM-DD'). 서버가 계산만 하고 저장하지 않는다
 // demo = 데모 본사의 예시 일지·민원({logs, complaints}) — 서버가 DB 대신 이걸로 계산만 한다(demo-hq 만 · 11-19)
 export const fetchHqWeekly = (aptId, start, demo = null) => callHq('hqWeekly', { aptId, start, ...(demo ? { demo: { logs: demo.logs, complaints: demo.complaints } } : {}) });
+// 문제 예측 · 사업장 분석(2026-12-25) — demo = 데모 본사의 예시 기록 [{aptId, logs, complaints}] · 주소는 저장하지 않는다
+export const fetchHqForecast = (demo = null) => callHq('hqForecast', demo ? { demo } : {});
+export const fetchHqMarket = address => callHq('hqMarket', { address });

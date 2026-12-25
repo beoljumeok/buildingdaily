@@ -37,6 +37,7 @@ function ref(path, settings = {}) {
     return {
         collection: name => ref(path + '/' + name), doc: id => ref(path + '/' + id, { document: true }),
         orderBy: (field, direction = 'asc') => ref(path, { ...settings, field, direction }),
+        where: (field, op, value) => { assert.ok(['>=', '<='].includes(op)); return ref(path, { ...settings, where: [...(settings.where || []), [field, op, value]] }); },
         limit: limit => ref(path, { ...settings, limit }),
         startAfter: boundary => ref(path, { ...settings, after: boundary.id }),
         select: (...fields) => { assert.ok(!fields.includes('html')); return ref(path, { ...settings, fields }); },
@@ -46,6 +47,7 @@ function ref(path, settings = {}) {
             const prefix = path + '/';
             let docs = Object.keys(records).filter(key => key.startsWith(prefix) && !key.slice(prefix.length).includes('/')).map(key => snapshot(key));
             if (settings.field && settings.field !== '__name__') docs = docs.filter(d => d.get(settings.field) !== undefined);
+            for (const [f, op, v] of settings.where || []) docs = docs.filter(d => d.get(f) !== undefined && (op === '>=' ? d.get(f) >= v : d.get(f) <= v));   // 값이 없는 문서는 범위 조회에서 빠진다(실서버)
             const value = d => settings.field === '__name__' || !settings.field ? d.id : d.get(settings.field)?.toDate?.().getTime() ?? d.get(settings.field);
             docs.sort((a, b) => (settings.direction === 'desc' ? -1 : 1) * (value(a) < value(b) ? -1 : value(a) > value(b) ? 1 : a.id.localeCompare(b.id)));
             if (settings.after) docs = docs.slice(docs.findIndex(d => d.id === settings.after) + 1);
@@ -71,6 +73,7 @@ const ctx = { exports, console, require: name => {
             uid: token, role: 'hq', orgId: 'org-a',
             ...(token === 'password' ? { mustChangePw: true } : { aptId: 'site-a' }),
         };
+        if (token === 'demo') return { uid: token, role: 'hq', orgId: 'demo-hq' };
         if (token === 'dev-password') return { uid: token, role: 'dev', mustChangePw: true };
         return { uid: token, role: token, orgId: token === 'hq' || token === 'staff' ? 'org-a' : undefined };
     } }) };
@@ -93,7 +96,7 @@ for (const token of [null, 'expired', 'staff', 'officer', 'not-hq']) {
     assert.ok([401, 403].includes(res.code)); assert.equal(calls.length, 0, 'denied auth never queries data');
 }
 for (const token of ['password', 'mixed', 'dev-password']) {
-    for (const fn of ['hqSites', 'hqSiteData', 'hqFile', 'hqWeekly']) {
+    for (const fn of ['hqSites', 'hqSiteData', 'hqFile', 'hqWeekly', 'hqForecast']) {
         assert.equal((await call(fn, token, { aptId: 'site-a' })).code, 403, fn + ': account scope');
         assert.equal(calls.length, 0, 'denial occurs before data reads');
     }
@@ -159,4 +162,21 @@ for (const [kind, collection] of [['logs', 'workLogs'], ['complaints', 'complain
     assert.equal(new Set(seen).size, seen.length, kind + ' pages contain no duplicates');
     assert.deepEqual(seen.sort(), expected.map(path => path.split('/').at(-1)).sort(), kind + ' pages do not lose records');
 }
-console.log('check-hq-api OK: auth/revocation, org isolation, summaries, DTO privacy, drafts, missing date, pagination, notice/amount/edited (2-30)');
+// 문제 예측(hqForecast · 2026-12-25) — 계산 규칙은 check-weekly F, 여기선 '누구의 무엇을 읽는가'만. 날짜는 오늘(한국) 기준
+const ago = n => new Date(Date.now() + 9 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
+for (const [site, spot] of [['site-a', '4층'], ['site-b', '9층']]) for (const n of [24, 12, 1]) records[`apartments/${site}/workLogs/leak-${n}`] = { date: ago(n), content: `${spot} 복도 천장 누수` };
+for (const n of [120, 100]) records[`apartments/site-a/workLogs/old-${n}`] = { date: ago(n), content: '4층 복도 천장 누수' };
+const mine = () => calls.filter(p => p.startsWith('apartments/')).map(p => p.split('/')[1]);
+res = await call('hqForecast', 'hq', { aptId: 'site-b', orgId: 'org-b', demo: [{ aptId: 'site-b', logs: [], complaints: [] }] });
+assert.equal(res.code, 200);
+assert.equal(JSON.stringify(res.body.items.map(x => [x.aptId, x.key, x.times])), '[["site-a","4층 누수",3]]', 'forecast: own sites only, last 90 days only, demo rows ignored outside the demo org');
+assert.equal(res.body.sites, 1); assert.ok(mine().length && mine().every(id => id === 'site-a'), 'forecast never reads another company');
+assert.ok(!JSON.stringify(res.body).includes('PRIVATE'), 'forecast carries no photo address');
+res = await call('hqForecast', 'dev');
+assert.equal(JSON.stringify(res.body.items.map(x => x.aptId).sort()), '["site-a","site-b"]', 'developer sees every site, as in hqSites');
+const demo = [{ aptId: 'demo-1', logs: [20, 1].map(n => ({ id: 'd' + n, date: ago(n), content: '2층 누수' })), complaints: [] }, { aptId: '../x', logs: [], complaints: [] }, null];
+res = await call('hqForecast', 'demo', { demo });
+assert.equal(JSON.stringify([res.body.sites, res.body.items.map(x => [x.aptId, x.times])]), '[1,[["demo-1",2]]]', 'demo org: computes the rows it was given');
+assert.equal(mine().length, 0, 'demo rows never touch the database');
+assert.equal((await call('hqForecast', null, {}, 'GET')).code, 405);
+console.log('check-hq-api OK: auth/revocation, org isolation, forecast scope, summaries, DTO privacy, drafts, missing date, pagination, notice/amount/edited (2-30)');

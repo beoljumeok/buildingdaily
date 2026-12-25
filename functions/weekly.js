@@ -122,4 +122,59 @@ function buildWeekly(week, logs, complaints) {
   };
 }
 
-module.exports = { buildWeekly, fieldOf, isOpen, repeatKey, FACILITY_ALIAS, DEVICE_FACILITY };
+// ── 다시 날 곳(문제 예측 · 2026-12-25) ── 최근 90일 일지·민원에서 같은 곳·같은 증상이 되풀이된 것을 뽑는다.
+//   ★확률을 만들지 않는다 — 몇 번·며칠 간격·고친 뒤인지, 기록에서 셀 수 있는 것만 낸다.
+//   한 '번' = 앞 번에서 7일 넘게 지나 다시 적힌 것(며칠에 걸친 한 건의 처리 과정을 여러 번으로 세지 않는다).
+//   고쳤다는 줄은 열려 있던 건을 닫을 뿐 새 번으로 세지 않고, '누수 없음' 같은 줄은 난 것으로 치지 않는다.
+// ponytail: 낱말 규칙이라 곳·증상 낱말 표에 없는 말은 못 잡는다. 놓친 말은 PLACE_RE·SYMPTOM_RE 에 더할 것.
+const FORECAST_DAYS = 90, ROUND_GAP = 7, STILL_DAYS = 45;
+const CLEAR_RE = new RegExp("(이상|특이\\s*사항|재발|흔적|" + SYMPTOM_RE.source.slice(1, -1) + ")(은|는|이|가)?\\s*(없|무(?![가-힣])|(발생하지|보이지|나타나지|하지) 않)");
+const OBJECT_SYMPTOM = /(고장|멈춤|정지|파손)$/;   // 물건이 고장 나는 증상 — 같은 층이라도 설비가 다르면 다른 건(2층 조명 고장 ≠ 2층 에어컨 고장)
+function buildForecast(today, logs, complaints) {
+  const from = iso(time(today) - FORECAST_DAYS * DAY);
+  const groups = new Map();
+  const add = (date, text, rest) => {
+    const key = repeatKey(text);
+    if (!key || !/^\d{4}-\d{2}-\d{2}$/.test(date || "") || date < from || date > today) return;
+    const field = fieldOf(text), id = OBJECT_SYMPTOM.test(key) ? key + "|" + field : key;
+    if (!groups.has(id)) groups.set(id, { key, list: [] });
+    groups.get(id).list.push({ date, text: text.slice(0, 160), field, ...rest });
+  };
+  for (const c of complaints || []) {
+    const title = normLine(c.title || String(c.content || "").split(/\r?\n/)[0]);
+    add(c.date, repeatKey(title) ? title : title + " " + normLine(c.content), { open: c.status !== "완료", complaint: true, source: { kind: "complaints", id: c.id } });
+  }
+  for (const log of logs || []) String(log.content || "").split(/\r?\n/).map(normLine).filter(Boolean).forEach((text, line) =>
+    add(log.date, text, { open: isOpen(text), done: DONE_RE.test(text), clear: CLEAR_RE.test(text), source: { kind: "logs", id: log.id, line } }));
+
+  const out = [];
+  for (const { key, list } of groups.values()) {
+    list.sort((a, b) => a.date.localeCompare(b.date));   // 같은 날이면 넣은 차례 — 민원이 먼저, 처리 줄이 뒤
+    const rounds = [];
+    let pending = false, fixedAt = "", refixed = false;
+    for (const o of list) {
+      const far = !rounds.length || time(o.date) - time(rounds[rounds.length - 1]) >= ROUND_GAP * DAY;
+      if (!o.clear && far && !(o.done && pending)) {
+        if (fixedAt && o.date > fixedAt) refixed = true;
+        rounds.push(o.date);
+      }
+      if (o.done || o.clear) { if (o.done) fixedAt = o.date; pending = false; } else pending = true;
+    }
+    const seen = list.filter((o) => !o.clear), last = seen.length ? seen[seen.length - 1].date : "";
+    if (rounds.length < 2 || last < iso(time(today) - STILL_DAYS * DAY)) continue;
+    const fields = seen.map((o) => o.field);
+    const open = seen.some((o) => o.complaint && o.open) || (pending && seen.some((o) => o.date === last && o.open));
+    out.push({
+      key, field: fields.find((x) => x !== "시설") || "시설", times: rounds.length, rounds, last,
+      gaps: rounds.slice(1).map((d, i) => Math.round((time(d) - time(rounds[i])) / DAY)),
+      // closed = 끝냈다는 기록이 있을 때만. 둘 다 아니면 '끝났다는 기록 없음' — 모르는 것을 끝난 일로 적지 않는다
+      open, closed: !open && (!pending || !!seen[seen.length - 1].complaint), refixed,
+      evidence: list.slice(-8).map(({ date, text, source }) => ({ date, text, source })),
+    });
+  }
+  return out.sort(forecastOrder);
+}
+// 순서 = 많이 되풀이된 것 → 안 끝난 것 → 고친 뒤 다시 난 것 → 최근 것. 화면에 이 차례를 그대로 적는다(점수를 숨기지 않는다)
+const forecastOrder = (a, b) => b.times - a.times || b.open - a.open || b.refixed - a.refixed || b.last.localeCompare(a.last) || a.key.localeCompare(b.key);
+
+module.exports = { buildWeekly, buildForecast, forecastOrder, FORECAST_DAYS, fieldOf, isOpen, repeatKey, FACILITY_ALIAS, DEVICE_FACILITY };

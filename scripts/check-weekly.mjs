@@ -12,6 +12,8 @@
 //   W4 반복: 같은 곳+같은 증상이 두 주 이상 → '4층 누수' 3주째(10/27 처음) · 한 주 안의 두 번은 반복이 아니다
 //   W5 집계: 평일 빈 날 · 사진 수 · 주 시작이 월요일이 아니면 거절
 //   W6 ★낱말 표 한 쌍: 설비 4분야·장치 표가 today.js 와 같다(한쪽만 고치면 본사와 현장이 다르게 가른다)
+//   F1~F6 문제 예측(buildForecast · 2026-12-25): 7일 넘게 지나 다시 적힌 것만 센다 · 고친 줄은 닫을 뿐 · '누수 없음'은 난 것이 아니다 ·
+//      같은 층 다른 설비 고장은 다른 건 · 90일/45일 창 · 차례
 import { readFileSync } from 'node:fs';
 import { readTodaySrc } from './lib/today-src.mjs';
 
@@ -27,6 +29,13 @@ const MUTS = [
     ['이 주 전 미완료 민원을 안 올림', 'else if (open && c.date < start)', 'else if (false)', ['W3']],
     ['글머리를 안 벗김', '.replace(/^[-·•*]\\s*/, "")', '', ['W1']],
     ['낱말 표를 한쪽만 고침', '"냉방", "에어컨"', '"냉방"', ['W6']],
+    ['며칠에 걸친 한 건을 여러 번으로', 'ROUND_GAP = 7', 'ROUND_GAP = 1', ['F1']],
+    ['고친 줄도 새 번으로', ' && !(o.done && pending)', '', ['F2']],
+    ["'누수 없음'도 난 것으로", 'clear: CLEAR_RE.test(text)', 'clear: false', ['F3']],
+    ['같은 층 고장을 한데 묶음', 'OBJECT_SYMPTOM.test(key) ? key + "|" + field : key', 'key', ['F4']],
+    ['오래 조용한 것도 올림', 'STILL_DAYS = 45', 'STILL_DAYS = 90', ['F5']],
+    ['모르는 것을 끝난 일로', 'closed: !open && (!pending || !!seen[seen.length - 1].complaint)', 'closed: !open', ['F2']],
+    ['차례를 최근 순으로', 'b.times - a.times || b.open - a.open', 'b.open - a.open', ['F6']],
 ];
 
 function load(src) {
@@ -102,6 +111,28 @@ function run(src) {
     const tf = constOf(TODAY, 'FACILITY_ALIAS'), td = constOf(TODAY, 'DEVICE_FACILITY');
     ok('W6 ★설비 4분야 낱말 표 = today.js FACILITY_ALIAS', tf && JSON.stringify(tf) === JSON.stringify(m.FACILITY_ALIAS), { today: tf && tf.map(([k, v]) => k + v.length), weekly: m.FACILITY_ALIAS.map(([k, v]) => k + v.length) });
     ok('W6 ★장치 표 = today.js DEVICE_FACILITY', td && JSON.stringify(td) === JSON.stringify(m.DEVICE_FACILITY), td);
+
+    // F — 오늘 = 2026-12-25 로 넘긴다(실행일과 무관)
+    const L = (date, content) => ({ id: 'l' + date, date, content }), C = (date, title, status) => ({ id: 'c' + date, date, title, content: '', status });
+    const fc = (logs, complaints = []) => m.buildForecast('2026-12-25', logs, complaints);
+    ok('F1 사흘에 걸친 한 건(12/01 발견 · 12/02 업체 · 12/04 확인)은 한 번이라 안 올린다', fc([L('2026-12-01', '4층 누수 발견'), L('2026-12-02', '4층 누수 업체 호출'), L('2026-12-04', '4층 누수 부위 확인')]).length === 0,
+        fc([L('2026-12-01', '4층 누수 발견'), L('2026-12-02', '4층 누수 업체 호출'), L('2026-12-04', '4층 누수 부위 확인')]));
+    const three = fc([L('2026-12-01', '4층 누수 발견'), L('2026-12-24', '- 4층 천장 누수 재점검 요청')], [C('2026-12-13', '4층 복도 천장 누수 재발', '처리중')])[0] || {};
+    ok('F1 7일 넘게 지나 다시 적히면 센다 — 3번 · 12일·11일 간격 · 안 끝남 · 근거 3줄(일지 줄 위치까지)', three.times === 3 && three.gaps?.join() === '12,11' && three.open && !three.refixed
+        && three.evidence.length === 3 && three.evidence[1].source.kind === 'complaints' && three.evidence[2].source.line === 0 && three.evidence[2].text.startsWith('4층'), three);
+    ok('F2 ★고쳤다는 줄은 열린 건을 닫을 뿐 — 발견 11일 뒤 수리 완료는 되풀이가 아니다', fc([L('2026-12-01', '3층 누수 발견'), L('2026-12-12', '3층 누수 수리 완료')]).length === 0, fc([L('2026-12-01', '3층 누수 발견'), L('2026-12-12', '3층 누수 수리 완료')]));
+    const re = fc([L('2026-11-20', '3층 누수 발견'), L('2026-11-25', '3층 누수 수리 완료'), L('2026-12-15', '3층 누수 다시 보임')])[0] || {};
+    ok('F2 고친 뒤 다시 나면 그렇게 적는다 — 2번 · refixed', re.times === 2 && re.refixed === true, re);
+    const quiet = fc([L('2026-11-25', '2층 방음문 고장, 수리 완료'), L('2026-12-11', '2층 방음문 고장났다고 해서 업체 연결해 드림')])[0] || {};
+    const ended = fc([L('2026-11-25', '2층 방음문 고장, 수리 완료'), L('2026-12-11', '2층 방음문 고장, 수리 완료')])[0] || {};
+    ok('F2 끝냈다는 기록이 없으면 끝났다고 적지 않는다(open·closed 둘 다 아님) · 있으면 closed', quiet.open === false && quiet.closed === false && ended.closed === true && three.closed === false, [quiet, ended]);
+    ok("F3 ★'누수 없음 · 이상 없음 · 이상무 · 재발하지 않음' 은 난 것이 아니다", fc([L('2026-11-10', '5층 누수 점검, 이상 없음'), L('2026-11-20', '5층 누수 없음 확인'), L('2026-12-01', '5층 누수 이상무'), L('2026-12-20', '5층 누수 재발하지 않음')]).length === 0, 0);
+    ok("F3 '원인을 알 수 없음 · 멈추지 않아' 는 난 것이다(없·않 글자만 보고 빼지 않는다)", fc([L('2026-12-01', '402호 누수 원인을 알 수 없음'), L('2026-12-15', '402호 누수가 멈추지 않아 업체 호출')])[0]?.times === 2, fc([L('2026-12-01', '402호 누수 원인을 알 수 없음')]));
+    ok('F4 같은 2층이라도 조명 고장과 에어컨 고장은 다른 건', fc([L('2026-12-01', '2층 복도등 고장'), L('2026-12-15', '2층 에어컨 고장')]).length === 0 && fc([L('2026-12-01', '2층 복도등 고장'), L('2026-12-15', '2층 복도등 고장')])[0]?.field === '전기설비', 0);
+    ok('F5 90일보다 오래된 기록 · 45일 넘게 조용한 곳 · 앞날 날짜는 안 본다', fc([L('2026-09-01', '1층 누수 발견'), L('2026-12-20', '1층 누수 발견')]).length === 0
+        && fc([L('2026-10-10', '6층 누수 발견'), L('2026-11-05', '6층 누수 발견')]).length === 0 && fc([L('2026-12-20', '7층 누수 발견'), L('2027-01-05', '7층 누수 발견')]).length === 0 && fc([{ id: 'x', content: '1층 누수' }], [{ id: 'y' }]).length === 0, 0);
+    const order = fc([L('2026-11-20', '1층 누수 발견'), L('2026-12-01', '1층 누수 발견'), L('2026-12-10', '1층 누수 발견'), L('2026-12-12', '8층 악취 심함\n9층 소음 업체 호출'), L('2026-12-22', '8층 악취 심함\n9층 소음 업체 호출')]).map((x) => x.key);
+    ok('F6 차례 = 되풀이 많은 것 → 안 끝난 것 → 최근', order.join() === '1층 누수,9층 소음,8층 악취', order);
     return checks;
 }
 

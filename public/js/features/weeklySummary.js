@@ -33,7 +33,7 @@ ${items.map(it => `[${it.n}] ${it.text}`).join('\n')}`;
 }
 
 // 모델 답 → 화면에 실을 줄. 근거 번호가 없거나 범위 밖이면 버리고, 숫자는 근거 원문(+근거 개수)에 있는 것만 허락한다
-export function groundSummary(raw, items) {
+export function groundSummary(raw, items, max = 3) {
     let data;
     try { data = typeof raw === 'string' ? JSON.parse(raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, '')) : raw; } catch { return []; }
     const lines = Array.isArray(data?.lines) ? data.lines : Array.isArray(data) ? data : [];
@@ -46,7 +46,7 @@ export function groundSummary(raw, items) {
         const allowed = new Set([String(refs.length), ...refs.flatMap(n => byN.get(n).text.match(/\d+/g) || [])]);
         if ((text.match(/\d+/g) || []).some(d => !allowed.has(d))) continue;   // 지어낸 숫자
         out.push({ text, refs: refs.map(n => byN.get(n)) });
-        if (out.length === 3) break;
+        if (out.length === max) break;
     }
     return out;
 }

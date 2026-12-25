@@ -1,7 +1,7 @@
 // HQ reads only through its authenticated API; site-manager screens are untouched.
 import { state } from '../store.js';
 import { html } from '../utils/dom.js';
-import { fetchHqSites, fetchHqSiteData, fetchHqFile, fetchHqRecordFile, fetchHqWeekly } from '../api/hq.js';
+import { fetchHqSites, fetchHqSiteData, fetchHqFile, fetchHqRecordFile, fetchHqWeekly, fetchHqForecast, fetchHqMarket } from '../api/hq.js';
 import { DEMO_ORG, demoSites, demoSiteData, todayISO as demoToday } from './hq-demo.js';
 import { classifySummary, isLogDay, STALE_COMPLAINT_DAYS } from './hqJudge.js';
 import { approvalStatus } from './approvalStatus.js';
@@ -10,6 +10,7 @@ import { buildOfficialDocHtml } from './docs.js';
 import { buildExpenseDocHtml } from './expenses.js';
 import { buildNoticeHtml } from './notice.js';
 import { weeklyEvidence, weeklyPrompt, groundSummary } from './weeklySummary.js';
+import { MAX_HINTS, forecastItems, forecastPrompt, forecastView, marketItems, marketPrompt, marketView } from './agentReports.js';
 
 Object.assign(state, { hqOrg: null, hqSites: [], hqToday: '', hqCurrent: null, hqTab: 'log', hqBusy: false, hqDemo: false });
 let request = 0;
@@ -127,7 +128,13 @@ const wfHost = () => {
 // workflow.js 가 목록 종류를 바꾸면(예: 공지 목록의 '회사 기준 보기') 메뉴·머리를 그 페이지로
 function showWfView(v) { if (view !== v && wfOn(v)) { view = v; state.hqTab = v; state.hqCurrent = null; renderHq(); } }
 const openWf = op => import('./workflow.js').then(w => { w.mountHqPage(wfHost(), showWfView); return w.workflowAction({ dataset: { op } }); });
-const freshAgent = () => ({ aptId: '', start: '', tasks: [], openIdx: 0, note: '' });
+// 에이전트가 하는 일 셋 — [메뉴 이름, 단추, 아래 한 줄]. 문제 예측·사업장 분석은 2026-12-25(그리기 = agentReports.js)
+const TOOLS = {
+    weekly: ['주간 취합', '주간 취합 만들기', '업무표·다음 주 확인·반복 = 원문과 낱말 규칙 · 이번 주 핵심 = AI 요약(번호 = 원문) · 저장하지 않음'],
+    forecast: ['문제 예측', '예측하기', '발생 횟수와 간격은 일지·민원 기록을 집계한 값이며 발생 확률이 아닙니다. 우선 확인은 AI 제안입니다. 결과는 저장되지 않습니다.'],
+    market: ['사업장 분석', '분석하기', '건물·상권·실거래는 공공자료 기준이며 요약은 AI가 작성합니다. 주소와 결과는 저장되지 않습니다.'],
+};
+const freshAgent = () => ({ tool: 'weekly', aptId: '', start: '', tasks: [], openIdx: 0, note: '', forecast: null, address: '', market: null });
 let agent = freshAgent();
 const WEEKDAY = '일월화수목금토';
 const dayISO = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -179,13 +186,22 @@ function agentResult(t) {
             ? html`<ul>${r.repeats.map(p => html`<li>${p.key} — ${p.weeks}주째 · ${p.dates.map(md).join(', ')} ${p.sources.map(s => srcButton(t.aptId, s))}</li>`)}</ul>` : html`<p class="hqm-muted">반복으로 볼 기록이 없습니다.</p>`}</section>`;
 }
 // 공통 틀(12-06) — 현장·주·만들기 = 도구 막대(위에 현장 칸이 하나 더 있어 둘이었다)
+const runButton = off => html`<button type="button" class="hqa-run" data-action="hqAgentRun" ${html.raw(off ? 'disabled' : '')}>${TOOLS[agent.tool][1]}</button>`;
 const agentAsk = () => {
+    if (agent.tool === 'forecast') return [html`<span class="hqm-muted">관리 현장 ${state.hqSites.length}곳의 일지·민원에서 재발 이력을 분석합니다.</span>`, runButton(agent.forecast?.busy || !state.hqSites.length)];
+    if (agent.tool === 'market') return [html`<input type="text" class="hqa-address" data-hq-field="agentAddress" value="${agent.address}" maxlength="100" placeholder="지번 주소 · 예: 서울특별시 중구 태평로1가 31" aria-label="분석할 건물의 지번 주소">`, runButton(agent.market?.busy)];
     const weeks = agentWeeks(), aptId = agent.aptId || state.hqSites[0]?.aptId || '', start = agent.start || weeks[0][0];
     return [html`<select data-hq-field="site" aria-label="주간 취합할 현장">${options(state.hqSites.map(s => [s.aptId, s.name]), aptId)}</select>
         <select data-hq-field="agentWeek" aria-label="주">${options(weeks.map(([v, l]) => [v, `${l} · ${md(v)}~${md(dayISO(v, 6))}`]), start)}</select>`,
-        html`<button type="button" class="hqa-run" data-action="hqAgentRun" ${html.raw(agent.tasks.some(t => t.busy) || !aptId ? 'disabled' : '')}>주간 취합 만들기</button>`];
+        runButton(agent.tasks.some(t => t.busy) || !aptId)];
 };
+// 문제 예측·사업장 분석 — 결과가 하나라 한 칸으로 넓게 보인다
+function reportView(k, busy, first, body) {
+    return html`<section class="hqa-result hqa-wide" aria-label="결과물" aria-live="polite">${agent.note ? html`<p class="hqm-notice" role="status">${agent.note}</p>` : ''}${k?.busy ? empty(busy) : k?.error ? html`<p class="hqm-notice" role="alert">${k.error}</p>` : k?.result ? body(k) : empty(first)}</section>`;
+}
 function agentView() {
+    if (agent.tool === 'forecast') return reportView(agent.forecast, '현장별 기록을 분석하는 중입니다.', '같은 위치에서 재발한 고장·누수·민원을 발생 횟수순으로 정리합니다.', f => forecastView(f, siteName, srcButton));
+    if (agent.tool === 'market') return reportView(agent.market, '건축물대장·상권·실거래 자료를 조회하는 중입니다. 약 10초 걸립니다.', '지번 주소를 입력하면 건물 개요·주변 상권·주변 실거래를 한 장으로 정리합니다. 관리 현장이 아닌 건물도 조회할 수 있습니다.', marketView);
     const t = agent.tasks[agent.openIdx];
     return html`<div class="hqa-grid"><section class="hqa-work" aria-label="작업">
         ${agent.note ? html`<p class="hqm-notice" role="status">${agent.note}</p>` : ''}
@@ -193,7 +209,33 @@ function agentView() {
             : html`<p class="hqm-muted">현장과 주를 고르고 '주간 취합 만들기'를 누르세요. 일지·민원 원문을 날짜별로 모으고, 다음 주에 확인할 일과 반복되는 문제를 찾습니다.</p>`}</div></section>
         <section class="hqa-result" aria-label="결과물">${t?.result ? agentResult(t) : empty(t?.busy ? '취합을 만드는 중입니다.' : t?.error ? t.error : '만든 결과물이 여기에 열립니다.')}</section></div>`;
 }
+// 두 보고가 같은 길 — 자료가 먼저 뜨고 AI 한 줄은 뒤따라 붙는다. AI 가 실패하면 그 줄만 없다(자료는 그대로)
+async function runReport(slot, load, items, prompt, max) {
+    const job = agent[slot] = { busy: true, at: new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) };
+    agent.note = '';
+    const show = () => { if (view === 'agent' && agent[slot] === job) renderHq(); };   // 그사이 새로 만들었거나 다른 화면이면 안 그린다
+    renderHq();
+    try { job.result = await load(); } catch (e) { job.error = e.message || '만들지 못했습니다. 잠시 후 다시 시도해 주세요.'; }
+    job.busy = false;
+    const list = job.result ? items(job.result) : [];
+    if (list.length) job.summary = { busy: true };
+    show();
+    if (!list.length) return;
+    try {
+        const { geminiText } = await import('../api/gemini.js');
+        job.summary = { lines: groundSummary(await geminiText({ prompt: prompt(list, job.result), json: true, temperature: 0.2 }), list, max) };
+    } catch (e) { console.warn('에이전트 AI 줄 실패', e.message); job.summary = { error: true }; }
+    show();
+}
 export async function hqAgentRun() {
+    if (!agentOn() || agent[agent.tool]?.busy) return;
+    if (agent.tool === 'forecast') return runReport('forecast', () => fetchHqForecast(state.hqDemo ? state.hqSites.map(s => { const d = demoSiteData(s.aptId); return { aptId: s.aptId, logs: d.logs, complaints: d.complaints }; }) : null),
+        r => forecastItems(r, siteName), forecastPrompt, MAX_HINTS);
+    if (agent.tool === 'market') {
+        const address = agent.address.trim();
+        if (!address) { document.querySelector('[data-hq-field="agentAddress"]')?.focus(); return; }
+        return runReport('market', () => fetchHqMarket(address), marketItems, (list, r) => marketPrompt(r, list), 3);
+    }
     const aptId = agent.aptId || state.hqSites[0]?.aptId, start = agent.start || agentWeeks()[0][0];
     if (!aptId || !agentOn() || agent.tasks.some(t => t.busy)) return;
     const task = { aptId, start, busy: true, at: new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) };
@@ -330,6 +372,7 @@ export function hqControl(el) {
         shell?.querySelector(open ? '.hqm-mobile-close button' : '.hqm-menu')?.focus();
         return;
     }
+    if (field === 'agentTool' && Object.hasOwn(TOOLS, value)) { agent.tool = value; agent.note = ''; }
     if (field === 'layout') layout = value === 'list' ? 'list' : 'table';
     if (field === 'page') page += Number(value);
     if (field === 'status') { status = value; page = 1; }
@@ -528,8 +571,8 @@ function lnb(scoped) {
             <h2>${s?.name || ''}<small>${s?.type || '현장 기록'}</small></h2>
             ${Object.keys(KEYS).map(tab => { const n = (Array.isArray(c[KEYS[tab]]) ? c[KEYS[tab]] : []).length; return html`<button type="button" data-action="setHqTab" data-hqtab="${tab}" aria-pressed="${view === tab}"><span>${LABELS[tab]}</span>${n ? html`<em>${n}</em>` : ''}</button>`; })}</aside>`;
     }
-    if (view === 'agent') return html`<aside class="hqm-lnb" aria-label="에이전트 메뉴"><h2>에이전트<small>일지·민원 원문으로 만드는 주간 취합</small></h2>
-        <button type="button" aria-pressed="true"><span>주간 취합</span>${agent.tasks.length ? html`<em>${agent.tasks.length}</em>` : ''}</button></aside>`;
+    if (view === 'agent') return html`<aside class="hqm-lnb" aria-label="에이전트 메뉴"><h2>에이전트<small>업무 기록·공공자료 분석</small></h2>
+        ${Object.entries(TOOLS).map(([key, [label]]) => { const count = key === 'weekly' ? agent.tasks.length : key === 'forecast' ? agent.forecast?.result?.total : 0; return html`<button type="button" data-action="hqControl" data-field="agentTool" data-value="${key}" aria-pressed="${agent.tool === key}"><span>${label}</span>${count ? html`<em>${count}</em>` : ''}</button>`; })}</aside>`;
     const items = [['all', '전체 현장', state.hqSites.length], ...Object.entries(SITE_MENUS[view].filters).map(([k, [label, fn]]) => [k, label, state.hqSites.filter(fn).length])];
     return html`<aside class="hqm-lnb" aria-label="${LABELS[view]} 메뉴"><h2>${LABELS[view]}<small>${shortDate(state.hqToday)} · 현장별 최근 집계</small></h2>
         ${items.map(([value, label, n]) => html`<button type="button" data-action="hqControl" data-field="siteFilter" data-value="${value}" aria-pressed="${siteFilter === value}"><span>${label}</span>${n ? html`<em>${n}</em>` : ''}</button>`)}</aside>`;
@@ -574,7 +617,7 @@ export function renderHq() {
         const ready = scoped && !c.loading && !c.error && (view !== 'approval' || Array.isArray(c.approvals));
         const [title, small] = scoped ? [LABELS[view], ready ? filteredRecords().length + '건' : '']
             : Object.hasOwn(SITE_MENUS, view) ? [siteFilter === 'all' ? '전체 현장' : SITE_MENUS[view].filters[siteFilter]?.[0] || '전체 현장', menuSites().length + '곳']
-            : view === 'agent' ? ['주간 취합', agent.tasks.length ? agent.tasks.length + '건' : ''] : [labelOf(view), shortDate(state.hqToday) + ' · 현장별 최근 집계'];
+            : view === 'agent' ? [TOOLS[agent.tool][0], agent.tool === 'weekly' && agent.tasks.length ? agent.tasks.length + '건' : ''] : [labelOf(view), shortDate(state.hqToday) + ' · 현장별 최근 집계'];
         const site = html`<select data-hq-field="site" aria-label="조회할 현장"><option value="">전체 현장</option>${state.hqSites.map(s => html`<option value="${s.aptId}" >${s.name}</option>`)}</select>`;
         const search = html`<label class="hqm-search">${icon('search')}<input id="hqmSearch" data-hq-field="query" value="${query}" placeholder="${scoped ? '불러온 기록 검색' : '현장 검색'}" aria-label="${scoped ? '불러온 기록 검색' : '현장 검색'}" type="search"></label>`;
         const filters = recordFilters();
@@ -592,17 +635,20 @@ export function renderHq() {
         <div class="hqm-workarea${withLnb ? ' has-lnb' : ''}">${withLnb ? lnb(scoped) : ''}<main class="hqm-content${scoped ? ' hqm-detail-content' : ''}${entering ? ' hqm-enter' : ''}">${frame ? frameHead() : html`<header class="hqm-page-head">
         <div class="hqm-page-ident"><button type="button" class="hqm-icon-btn hqm-menu" title="메뉴 열기" aria-label="메뉴 열기" data-action="hqControl" data-field="menu">${icon('menu')}</button>
         <div><h1 id="hqmPageTitle" tabindex="-1">${scoped ? currentSite()?.name || '' : labelOf(view)}</h1>
-        ${wfOn(view) ? '' : html`<p>${scoped ? currentSite()?.type || '현장 기록' : shortDate(state.hqToday)} · ${scoped ? labelOf(view) : view === 'agent' ? '일지·민원 원문으로 만드는 주간 취합' : '현장별 최근 집계'}</p>`}</div></div>
+        ${wfOn(view) ? '' : html`<p>${scoped ? currentSite()?.type || '현장 기록' : shortDate(state.hqToday)} · ${scoped ? labelOf(view) : view === 'agent' ? '업무 기록·공공자료 분석' : '현장별 최근 집계'}</p>`}</div></div>
         ${wfOn(view) ? '' : html`<div class="hqm-scope"><select data-hq-field="site" aria-label="조회할 현장"><option value="">전체 현장</option>${state.hqSites.map(s => html`<option value="${s.aptId}" ${html.raw((scoped && c.aptId === s.aptId) || (!scoped && view === 'agent' && agent.aptId === s.aptId) ? 'selected' : '')}>${s.name}</option>`)}</select>
         <label class="hqm-search">${icon('search')}<input id="hqmSearch" data-hq-field="query" value="${query}" placeholder="${scoped ? '불러온 기록 검색' : '현장 검색'}" aria-label="${scoped ? '불러온 기록 검색' : '현장 검색'}" type="search"></label></div>`}
         <div class="hqm-tools">${scoped ? html`<button type="button" class="hqm-quiet" data-action="closeHqSite">${icon('left')}현장 목록</button>` : ''}<button type="button" class="hqm-icon-btn" title="새로고침" aria-label="새로고침" data-action="${scoped ? 'openHqSite' : wfOn(view) ? 'workflowAction' : 'onHqEnter'}" data-op="${view}" data-apt-id="${c?.aptId || ''}" data-reload="1" ${html.raw(state.hqBusy || c?.loading ? 'disabled' : '')}>${icon('refresh')}</button></div></header>`}
         ${state.hqBusy ? empty('현장 목록을 불러오는 중입니다.') : state.hqError ? html`${empty(state.hqError)}<button type="button" class="hqm-quiet" data-action="onHqEnter">다시 불러오기</button>` : scoped ? records(frame) : view === 'agent' ? agentView() : wfOn(view) ? html`<div class="hqm-wf-slot"></div>` : view === 'overview' ? overview() : menuTable(frame)}
-        ${scoped && !frame ? html`<p class="hqm-footnote">정렬·기간·검색은 불러온 기록에 적용됩니다. 사진·첨부는 각 기록의 상세에서 열립니다.</p>` : view === 'agent' ? html`<p class="hqm-footnote">업무표·다음 주 확인·반복 = 원문과 낱말 규칙 · 이번 주 핵심 = AI 요약(번호 = 원문) · 저장하지 않음</p>` : ''}</main></div></div><dialog id="hqmDrawer" class="hqm-drawer" aria-labelledby="hqmDrawerTitle"></dialog>`;
+        ${scoped && !frame ? html`<p class="hqm-footnote">정렬·기간·검색은 불러온 기록에 적용됩니다. 사진·첨부는 각 기록의 상세에서 열립니다.</p>` : view === 'agent' ? html`<p class="hqm-footnote">${TOOLS[agent.tool][2]}</p>` : ''}</main></div></div><dialog id="hqmDrawer" class="hqm-drawer" aria-labelledby="hqmDrawerTitle"></dialog>`;
     if (wfOn(view)) root.querySelector('.hqm-wf-slot')?.replaceWith(wfHost());   // 같은 노드를 제자리에 — 본사 업무 페이지
     if (!root.dataset.hqBound) {
         root.dataset.hqBound = '1';
         const updateSearch = e => { query = e.target.value; page = 1; renderHq(); };
-        root.addEventListener('input', e => { if (e.target.dataset.hqField === 'query' && !e.isComposing) updateSearch(e); });
+        root.addEventListener('input', e => {
+            if (e.target.dataset.hqField === 'query' && !e.isComposing) updateSearch(e);
+            if (e.target.dataset.hqField === 'agentAddress') agent.address = e.target.value;
+        });
         root.addEventListener('compositionend', e => { if (e.target.dataset.hqField === 'query') updateSearch(e); });
         root.addEventListener('change', e => {
             const field = e.target.dataset.hqField;
@@ -624,6 +670,7 @@ export function renderHq() {
             }
         });
         root.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.isComposing && e.target.dataset?.hqField === 'agentAddress') { hqAgentRun(); return; }
             const shell = root.querySelector('.hqm-shell');
             if (!shell?.classList.contains('menu-open')) return;
             if (e.key === 'Escape') { shell.classList.remove('menu-open'); shell.querySelector('.hqm-workarea').inert = false; shell.querySelector('.hqm-menu')?.focus(); }

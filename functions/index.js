@@ -690,6 +690,8 @@ exports.refreshApprovalSummary = require("./approvalSummary").refreshApprovalSum
 exports.hqSiteData = require("./hq").hqSiteData;
 exports.hqFile = require("./hq").hqFile;   // 2-30 결재 첨부 — 주소 대신 바이트(본사 화면 안에서만)
 exports.hqWeekly = require("./hq").hqWeekly;   // 2026-11-17 주간 취합 — 읽기 전용 계산(저장 안 함)
+exports.hqForecast = require("./hq").hqForecast;   // 2026-12-25 문제 예측 — 되풀이된 고장·누수(읽기 전용 계산)
+exports.hqMarket = require("./market").hqMarket;   // 2026-12-25 사업장 분석 — 공공자료 조회(DB 를 읽지 않는다)
 // 승강기 정기검사 만료일 → 법정점검 D-day 자동 등록 (functions/elevator.js)
 exports.syncElevatorCheckups = require("./elevator").syncElevatorCheckups;
 // 기상청 ASOS 일자료 → 관리일지 헤더 날씨 (functions/weather.js)
