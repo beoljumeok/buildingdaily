@@ -18,7 +18,7 @@
 | 11월 | 55개 | today.js 2,704줄 | 4곳 | 136개 |
 | 12월 | 63개 | worklog.js 1,407줄 | 4곳 | 171개 |
 
-검사 파일은 `scripts`에서 이름이 check, audit, verify로 시작하는 파일을 센 것입니다.
+검사 파일은 `scripts`에서 이름이 check, audit, verify로 시작하는 파일을 센 것입니다. 12월의 171개는 check 166개와 audit 5개이고, README에는 check 166개만 적었습니다.
 
 ## 입력한 글을 화면에 넣는 법
 
@@ -74,7 +74,7 @@ return await fetch(url, { ...options, signal: controller.signal });
 
 12월 25일에는 화면이 바뀌면서 낡아 버린 검사 21개를 고쳤습니다([`2f4fa75`](https://github.com/beoljumeok/buildingdaily/commit/2f4fa75), [`632a0cd`](https://github.com/beoljumeok/buildingdaily/commit/632a0cd)).
 
-이 저장소에는 운영 자료를 읽는 스크립트를 뺐습니다. 그 파일을 함께 쓰는 검사 7개와 AI 키가 있어야 하는 검사는 여기서 돌아가지 않습니다.
+이 저장소에는 운영 자료를 읽는 스크립트를 뺐습니다. 그 파일을 함께 쓰는 검사 8개와 AI 키가 있어야 하는 검사는 여기서 돌아가지 않습니다.
 
 ## 배포할 때
 
