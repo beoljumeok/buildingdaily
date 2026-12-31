@@ -20,7 +20,7 @@ const fn = read('functions/invite.js');
 const custom = lm.replace(/hq@buildingdaily\.co\.kr/g, '');
 assert.ok(!/@example\.com/.test(custom), 'login-multi.js에 실계정 이메일이 되살아났다');
 assert.ok(!/@danjion\.test/.test(custom), 'login-multi.js에 데모 계정 이메일이 되살아났다');
-assert.ok(!/한빛프라자|예시빌딩|아인스퀘어|예시빌딩/.test(lm), 'login-multi.js에 현장명이 되살아났다');
+assert.ok(!/한빛프라자|가람빌딩|바다스퀘어/.test(lm), 'login-multi.js에 현장명이 되살아났다');
 assert.ok(!/const SHOWCASE|const SAMPLE/.test(lm), '하드코딩 현장 배열이 되살아났다');
 
 // ② 현장 목록은 기기 저장소에서 온다

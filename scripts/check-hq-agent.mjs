@@ -101,8 +101,8 @@ async function openHq(page, orgId, { demo = false, fail = false } = {}) {
         window.__hq = hq;
         if (demo) { store.state.hqDemo = true; await hq.onHqEnter(); return; }
         Object.assign(store.state, { hqDemo: false, hqOrg: { id: orgId, name: '본사' }, hqToday: '2026-11-17', hqBusy: false, hqError: '', hqCurrent: null,
-            hqSites: [{ aptId: 'apt-a', name: '예시빌딩', type: '오피스', lastLogDate: '2026-11-13', hasSummary: true, summaryUpdatedAt: '2026-11-17T00:00:00Z' },
-                { aptId: 'apt-b', name: '예시빌딩', type: '상가', lastLogDate: '2026-11-13', hasSummary: true, summaryUpdatedAt: '2026-11-17T00:00:00Z' }] });
+            hqSites: [{ aptId: 'apt-a', name: '가람빌딩', type: '오피스', lastLogDate: '2026-11-13', hasSummary: true, summaryUpdatedAt: '2026-11-17T00:00:00Z' },
+                { aptId: 'apt-b', name: '다온프라자', type: '상가', lastLogDate: '2026-11-13', hasSummary: true, summaryUpdatedAt: '2026-11-17T00:00:00Z' }] });
         hq.renderHq();
     }, { orgId, demo, fail, weekly: WEEKLY, siteData: SITE_DATA, png: PNG });
 }
@@ -173,7 +173,7 @@ const TESTS = {
         const r = await page.evaluate(() => ({ title: (document.getElementById('hqmDrawerTitle') || {}).textContent || '', body: (document.getElementById('hqmDrawer') || {}).textContent || '',
             site: window.__calls.filter((c) => c.fn === 'hqSiteData').map((c) => c.body.aptId), file: window.__calls.filter((c) => c.fn === 'hqFile').map((c) => c.body) }));
         return [
-            ['A4 원문 = 기존 상세창 · 그 일지(11.13 업무일지 · 예시빌딩)', opened && r.title.includes('2026.11.13 업무일지') && r.body.includes('예시빌딩') && r.body.includes('재점검을 요청'), r.title],
+            ['A4 원문 = 기존 상세창 · 그 일지(11.13 업무일지 · 가람빌딩)', opened && r.title.includes('2026.11.13 업무일지') && r.body.includes('가람빌딩') && r.body.includes('재점검을 요청'), r.title],
             ['A4 원문은 목록 조회(hqSiteData)로 받고 · 사진은 hqFile kind logs 로', r.site.join() === 'apt-a' && r.file.length === 1 && r.file[0].kind === 'logs' && r.file[0].id === 'l-1113', r],
         ];
     },
@@ -222,7 +222,7 @@ const TESTS = {
     async A7(app) {
         const { page } = app;
         for (const k of [...fixtureData.keys()]) if (k.startsWith('orgs/demo-hq/messages/') || k.startsWith('hqInbox/apt-')) fixtureData.delete(k);
-        fixtureData.set('orgs/demo-hq/buildings/apt-a', { name: '예시빌딩' }); fixtureData.set('orgs/demo-hq/buildings/apt-b', { name: '예시빌딩' });
+        fixtureData.set('orgs/demo-hq/buildings/apt-a', { name: '가람빌딩' }); fixtureData.set('orgs/demo-hq/buildings/apt-b', { name: '다온프라자' });
         let token = 'hqDemo';   // demo-hq 본사 — 파일럿 차례엔 'hq'(org-a · 회사 기준 미허용)
         await page.exposeFunction('__hqMsg', async (body) => {
             const out = { code: 200, headers: {}, set() { return this; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, send(b) { this.body = b; return this; } };
@@ -281,7 +281,7 @@ const TESTS = {
     async A8(app) {
         const { page } = app;
         for (const k of [...fixtureData.keys()]) if (/^orgs\/(demo-hq|org-a)\/messages\/|^hqInbox\/(apt-|site-)/.test(k)) fixtureData.delete(k);
-        fixtureData.set('orgs/demo-hq/buildings/apt-a', { name: '예시빌딩' }); fixtureData.set('orgs/demo-hq/buildings/apt-b', { name: '예시빌딩' });
+        fixtureData.set('orgs/demo-hq/buildings/apt-a', { name: '가람빌딩' }); fixtureData.set('orgs/demo-hq/buildings/apt-b', { name: '다온프라자' });
         fixtureTokens['a8-staff'] = { uid: 'a8-staff', role: 'staff', aptId: 'apt-a' };
         const srv = async (token, body) => {
             const out = { code: 200, headers: {}, set() { return this; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, send(b) { this.body = b; return this; } };
@@ -328,16 +328,16 @@ const TESTS = {
         const pilot = await page.evaluate(() => ({ head: [...document.querySelectorAll('#workflowDialog .wf-receipts th')].map((t) => t.textContent), text: document.getElementById('workflowDialog').textContent }));
         return [
             ['A8 목록: 기한 지난 현장 수(완료한 곳은 빼고) — 1곳 기한 지남', /1곳 기한 지남/.test(listed), listed],
-            ["A8 상세: '본사 확인' 칸 · 완료한 예시빌딩에만 확인 단추 · ★급한 곳이 위 — 기한 지난 예시빌딩가 첫 줄", head.join() === '현장,상태,열람,마지막 소식,본사 확인' && btns.join() === 'apt-a'
-                && before[0]?.[0] === '예시빌딩' && before[0][1] === '기한 지남' && before.some((r) => r[0] === '예시빌딩' && r[1] === '완료'), { head, before, btns }],
-            ['A8 ★확인을 누르면 그 현장에 본사 확인 시각이 남고 단추가 시각으로 바뀐다', !!saved['apt-a'].checkedAt && !saved['apt-b'].checkedAt && after.some((r) => r[0] === '예시빌딩' && /\d{2}:\d{2}/.test(r[4])), { after, saved: Object.keys(saved) }],
+            ["A8 상세: '본사 확인' 칸 · 완료한 가람빌딩에만 확인 단추 · ★급한 곳이 위 — 기한 지난 다온프라자가 첫 줄", head.join() === '현장,상태,열람,마지막 소식,본사 확인' && btns.join() === 'apt-a'
+                && before[0]?.[0] === '다온프라자' && before[0][1] === '기한 지남' && before.some((r) => r[0] === '가람빌딩' && r[1] === '완료'), { head, before, btns }],
+            ['A8 ★확인을 누르면 그 현장에 본사 확인 시각이 남고 단추가 시각으로 바뀐다', !!saved['apt-a'].checkedAt && !saved['apt-b'].checkedAt && after.some((r) => r[0] === '가람빌딩' && /\d{2}:\d{2}/.test(r[4])), { after, saved: Object.keys(saved) }],
             ["A8 ★파일럿 본사는 '본사 확인' 칸도 '기한 지남'도 없다(새 기능은 데모 본사부터)", pilot.head.join() === '현장,상태,열람,마지막 소식' && !/지남/.test(pilot.text), pilot],
         ];
     },
     async A9(app) {
         const { page } = app;
         for (const k of [...fixtureData.keys()]) if (/^orgs\/demo-hq\/(duties|messages)\/|^hqInbox\/apt-/.test(k)) fixtureData.delete(k);
-        fixtureData.set('orgs/demo-hq/buildings/apt-a', { name: '예시빌딩' }); fixtureData.set('orgs/demo-hq/buildings/apt-b', { name: '예시빌딩' });
+        fixtureData.set('orgs/demo-hq/buildings/apt-a', { name: '가람빌딩' }); fixtureData.set('orgs/demo-hq/buildings/apt-b', { name: '다온프라자' });
         fixtureTokens['a9-staff'] = { uid: 'a9-staff', role: 'staff', aptId: 'apt-a' };
         const srv = async (token, body) => {
             const out = { code: 200, headers: {}, set() { return this; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, send(b) { this.body = b; return this; } };
@@ -497,7 +497,7 @@ const TESTS = {
     async A12(app) {
         const { page } = app;
         for (const k of [...fixtureData.keys()]) if (/^orgs\/(demo-hq|org-a)\/messages\/a12|^hqInbox\/apt-/.test(k)) fixtureData.delete(k);
-        fixtureData.set('orgs/demo-hq/buildings/apt-a', { name: '예시빌딩' }); fixtureData.set('orgs/demo-hq/buildings/apt-b', { name: '예시빌딩' });
+        fixtureData.set('orgs/demo-hq/buildings/apt-a', { name: '가람빌딩' }); fixtureData.set('orgs/demo-hq/buildings/apt-b', { name: '다온프라자' });
         fixtureData.set('apartments/apt-a/workLogs/a12-log', { date: '2026-12-03', content: '- 지하 소화전 보온재 확인\n- 주차장 배수구 청소', workPhotos: ['u1', 'u2'] });
         fixtureTokens['a12-a'] = { uid: 'a12-a', role: 'staff', aptId: 'apt-a' }; fixtureTokens['a12-b'] = { uid: 'a12-b', role: 'staff', aptId: 'apt-b' };
         const srv = async (token, body) => {
@@ -562,8 +562,8 @@ const TESTS = {
             ['A12 서버: 두 번째 연결을 열면 그 줄 번호(0)', linked.code === 200 && linked.body.record.line === 0, linked.body],
             ['A12 ★옛 모양(완료 시 제출 없음 · link 하나)은 예전 그대로', !old.require && !old.receipts['apt-a'].evidence && old.replies[0].link?.id === 'a12-log' && !('line' in old.replies[0].link), old.replies[0]],
             ['A12 목록: 묶음 탭에 제출 부족 1 · 누르면 그 지시만', tabs.some((t) => t === '제출 부족 1') && shortRows.join() === '동파 점검', { tabs, shortRows }],
-            ["A12 상세: 사진·업무일지 열 · 예시빌딩 '없음 (제출 부족)'이 완료 중 위 · 제출 부족 탭은 그 현장만", head.join() === '현장,상태,열람,사진,업무일지,마지막 소식,본사 확인' && all[0][0] === '예시빌딩' && /제출 부족/.test(all[0][3])
-                && all[1][3] === '2장' && all[1][4] === '2줄' && onlyShort.length === 1 && onlyShort[0][0] === '예시빌딩', { head, all, onlyShort }],
+            ["A12 상세: 사진·업무일지 열 · 다온프라자 '없음 (제출 부족)'이 완료 중 위 · 제출 부족 탭은 그 현장만", head.join() === '현장,상태,열람,사진,업무일지,마지막 소식,본사 확인' && all[0][0] === '다온프라자' && /제출 부족/.test(all[0][3])
+                && all[1][3] === '2장' && all[1][4] === '2줄' && onlyShort.length === 1 && onlyShort[0][0] === '다온프라자', { head, all, onlyShort }],
             ['A12 작성 = 이름 칸 표(구분·제목·현장·처리 기한·긴급·완료 시 제출·파일 첨부·내용) · 기본 업무지시', form.th.join('|') === '구분|제목|현장|처리 기한|긴급|완료 시 제출|파일 첨부|내용' && form.req.join() === 'photo,log,approval' && form.kind === 'task', form],
             ["A12 ★파일럿 본사엔 '완료 시 제출' 칸이 없다(서버 canPreview)", pilotForm.req === 0, pilotForm],
         ];
@@ -572,7 +572,7 @@ const TESTS = {
     async A13(app) {
         const { page } = app;
         for (const k of [...fixtureData.keys()]) if (/^orgs\/(demo-hq|org-a)\/messages\/a13|^hqInbox\/apt-/.test(k)) fixtureData.delete(k);
-        fixtureData.set('orgs/demo-hq/buildings/apt-a', { name: '예시빌딩' }); fixtureData.set('orgs/demo-hq/buildings/apt-b', { name: '예시빌딩' });
+        fixtureData.set('orgs/demo-hq/buildings/apt-a', { name: '가람빌딩' }); fixtureData.set('orgs/demo-hq/buildings/apt-b', { name: '다온프라자' });
         fixtureTokens['a13-a'] = { uid: 'a13-a', role: 'staff', aptId: 'apt-a' }; fixtureTokens['a13-b'] = { uid: 'a13-b', role: 'staff', aptId: 'apt-b' };
         const srv = async (token, body) => {
             const out = { code: 200, headers: {}, set() { return this; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, send(b) { this.body = b; return this; } };
@@ -592,7 +592,7 @@ const TESTS = {
         const v1 = await srv('hqDemo', { action: 'revise', id: 'a13-task', aptId: 'apt-a', requestId: 'a13-v1', text: '점검표 사진 없음 — 첨부 바람' });
         const again = await srv('hqDemo', { action: 'revise', id: 'a13-task', aptId: 'apt-a', requestId: 'a13-v1', text: '점검표 사진 없음 — 첨부 바람' });
         const checkAfter = await srv('hqDemo', { action: 'check', id: 'a13-task', aptId: 'apt-a' });
-        // 예시빌딩는 보완 요청 → 다시 완료(풀린 경우)
+        // 다온프라자는 보완 요청 → 다시 완료(풀린 경우)
         await srv('hqDemo', { action: 'revise', id: 'a13-task', aptId: 'apt-b', requestId: 'a13-v2', text: '서명 누락' });
         await srv('a13-b', { action: 'reply', id: 'a13-task', requestId: 'a13-r3', text: '서명 넣어 다시 올림', status: 'done' });
         const saved = fixtureData.get('orgs/demo-hq/messages/a13-task');
@@ -621,7 +621,7 @@ const TESTS = {
         const before = await rowsOf();
         const log = await page.evaluate(() => document.querySelector('#workflowDialog .wf-log')?.textContent.replace(/\s+/g, ' ') || '');
         const title = await page.evaluate(() => document.getElementById('workflowTitle')?.textContent.replace(/\s+/g, ' ').trim());
-        // 다시 완료된 예시빌딩에 보완 요청 → 사유 → 보내기
+        // 다시 완료된 다온프라자에 보완 요청 → 사유 → 보내기
         await page.click('#workflowDialog [data-op="reviseAsk"][data-apt-id="apt-b"]');
         await page.fill('#wfReviseText', '서명 날짜 빠짐');
         await page.click('#workflowDialog [data-op="revise"]');
@@ -633,10 +633,10 @@ const TESTS = {
             ['A13 서버: 완료 전 보완 요청 409 · 현장은 못 부름 403', early.code === 409 && siteNo.code === 403, { early: early.code, siteNo: siteNo.code }],
             ['A13 서버: 보완 요청 = 진행중 · 본사 확인 지움 · 시각 · 사유는 본사 줄 하나(두 번 눌러도) · 그 뒤 확인은 409', v1.code === 200 && again.code === 200 && ra.status === 'progress' && !ra.checkedAt && !!ra.reviseAt
                 && saved.replies.filter((r) => r.id === 'a13-v1').length === 1 && saved.replies.find((r) => r.id === 'a13-v1').by === 'hq' && checkAfter.code === 409, { ra, v1: v1.code, again: again.code, checkAfter: checkAfter.code }],
-            ['A13 서버: 현장 상세엔 제 현장 사유만(예시빌딩 ↔ 예시빌딩 섞이지 않음)', siteA.replies.some((r) => r.text.startsWith('점검표 사진')) && !siteB.replies.some((r) => r.text.startsWith('점검표 사진')) && !!siteA.receipts['apt-a'].reviseAt, { a: siteA.replies.map((r) => r.text), b: siteB.replies.map((r) => r.text) }],
+            ['A13 서버: 현장 상세엔 제 현장 사유만(가람빌딩 ↔ 다온프라자 섞이지 않음)', siteA.replies.some((r) => r.text.startsWith('점검표 사진')) && !siteB.replies.some((r) => r.text.startsWith('점검표 사진')) && !!siteA.receipts['apt-a'].reviseAt, { a: siteA.replies.map((r) => r.text), b: siteB.replies.map((r) => r.text) }],
             ["A13 목록: 제목 앞 '(긴급)' · 긴급 묶음엔 그 지시 · ★진행 칸 '보완 요청 1'(다시 완료한 곳은 안 셈)", titles.some((t) => t === '(긴급) 소화기 점검표 제출') && urgentRows.includes('(긴급) 소화기 점검표 제출') && /보완 요청 1$/.test(progress || ''), { titles, urgentRows, progress }],
-            ["A13 상세: 제목 '(긴급)' · 예시빌딩 '보완 요청' · ★다시 완료한 예시빌딩는 '완료' · 기록에 '본사 → 예시빌딩'", /^\(긴급\) 소화기 점검표 제출$/.test(title) && before['예시빌딩'] === '보완 요청' && before['예시빌딩'] === '완료' && log.includes('본사 → 예시빌딩'), { title, before, log: log.slice(0, 300) }],
-            ['A13 화면: 보완 요청 단추 → 사유 → 그 현장만 보완 요청', after['예시빌딩'] === '보완 요청' && saved2.replies.at(-1).aptId === 'apt-b' && saved2.replies.at(-1).text === '서명 날짜 빠짐', { after, last: saved2.replies.at(-1) }],
+            ["A13 상세: 제목 '(긴급)' · 가람빌딩 '보완 요청' · ★다시 완료한 다온프라자는 '완료' · 기록에 '본사 → 가람빌딩'", /^\(긴급\) 소화기 점검표 제출$/.test(title) && before['가람빌딩'] === '보완 요청' && before['다온프라자'] === '완료' && log.includes('본사 → 가람빌딩'), { title, before, log: log.slice(0, 300) }],
+            ['A13 화면: 보완 요청 단추 → 사유 → 그 현장만 보완 요청', after['다온프라자'] === '보완 요청' && saved2.replies.at(-1).aptId === 'apt-b' && saved2.replies.at(-1).text === '서명 날짜 빠짐', { after, last: saved2.replies.at(-1) }],
         ];
     },
     async A14(app) {

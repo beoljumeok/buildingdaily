@@ -70,7 +70,7 @@ const results = [];
             if(shots&&[1440,390].includes(width))await p.screenshot({path:path.join(shots,`masterview-final-${width}.png`)});
         }
         await p.setViewportSize({width:1440,height:900});
-        await p.locator('#hqmSearch').fill('예시빌딩');
+        await p.locator('#hqmSearch').fill('가람빌딩');
         assert.equal(await p.locator('.hqm-comparison tbody tr').count(),1);
         assert.equal(await p.locator('.hqm-metrics strong').first().innerText(),'1곳');
         assert.equal(await p.locator('.hqm-content').evaluate(e=>getComputedStyle(e).animationName),'none','typing must not animate/reorder the input');
@@ -78,7 +78,7 @@ const results = [];
         // 데스크톱은 정렬 선택칸을 숨기고(11-19 사용자 — 표 머리와 같은 기능 두 벌) 표 머리로 정렬한다
         await p.locator('.hqm-comparison .hqm-sort[data-value="name"]').click();
         const queue=await p.locator('.hqm-priority-row strong').allTextContents();
-        assert(queue.includes('예시빌딩'),'urgent site must survive a name sort');
+        assert(queue.includes('가람빌딩'),'urgent site must survive a name sort');
         // 2026-10-13 걷어낸 군더더기 — 다시 생기면 빨강(반복 캡션·면책 문구·0곳·눌리지 않는 쪽 넘김·↕ 다섯 개·검정 선택)
         assert(!/최근 집계 기준|전체 현장 기준|단정하지 않습니다|확인 필요 0곳/.test(await p.locator('.hqm-content').innerText()),'filler captions stay removed');
         assert.equal(await p.locator('.hqm-comparison .hqm-remarks small').count(),0,'fresh rows carry no 집계 stamp');

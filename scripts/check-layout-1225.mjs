@@ -102,6 +102,7 @@ const CASES = [
     { name: "소장 휴대폰 '이달 보수비'의 '원'이 다음 줄로 안 떨어진다", ctx: PHONE, mut: ['styles.css', 'minmax(max-content, 1fr) minmax(0, 1fr) !important;', '1fr 1fr !important;'], run: async (page) => {
         for (const [w, f] of [[390, 'normal'], [390, 'xlarge'], [360, 'xlarge']]) {
             await page.setViewportSize({ width: w, height: 844 }); await go(page, 'tabMaint', f);
+            await page.evaluate(() => { document.getElementById('maintMonthlyAmount').firstChild.nodeValue = '1,250,000'; });   // 줄바꿈만 본다 — 월초에는 이달 금액이 0원이라 직접 넣는다
             const r = await page.evaluate(() => { const v = document.getElementById('maintMonthlyAmount'), u = v.querySelector('.v2-u'), box = document.querySelector('#tabMaint .maint-stats').getBoundingClientRect(); const g = document.createRange(); g.selectNodeContents(v.firstChild); return { num: g.getBoundingClientRect().top, unit: u.getBoundingClientRect().top, right: document.getElementById('maintMonthlyCount').getBoundingClientRect().right <= box.right + 1, t: v.textContent }; });
             assert.ok(r.t.length >= 10, '백만 원대 금액이 아니다 ' + r.t); assert.ok(Math.abs(r.unit - r.num) < 8, `${w} ${f} '원'이 숫자와 다른 줄이다(${Math.round(r.num)} · ${Math.round(r.unit)})`); assert.ok(r.right, '처리 건수가 상자 밖');
         }

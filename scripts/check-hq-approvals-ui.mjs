@@ -237,7 +237,7 @@ const TESTS = {
         const cc = await fileCalls();
         await closeRec(page);
         await openHq(page, true, 'log');
-        await openRec(page, 'log-0-2');   // 데모 예시빌딩 — photoFor(0+2+1) 이라 사진 1장
+        await openRec(page, 'log-0-2');   // 데모 다온프라자 — photoFor(0+2+1) 이라 사진 1장
         await page.waitForTimeout(300);
         const demo = await page.evaluate(() => ({ t: (document.getElementById('hqmDrawer') || {}).textContent || '', calls: window.__calls.filter((c) => c.fn === 'hqFile').length }));
         return [

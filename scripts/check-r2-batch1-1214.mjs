@@ -74,7 +74,7 @@ const checks = [
         name: '6. excel.js: 실명 하드코딩 제거 · try/finally hideLoading · response.ok · date 가드',
         run(f) {
             const ex = f['public/js/features/excel.js'];
-            assert.ok(!ex.includes('관리소장'), 'excel.js 에 실소장 성명 하드코딩이 남아 있다');
+            assert.ok(ex.includes("state.currentUserName || '관리소장'"), 'excel.js 작성자 칸이 로그인한 사람 이름을 쓰지 않는다');
             assert.ok(ex.includes("state.currentUserName || '관리소장'"), 'excel.js 가 현재 사용자명/관리소장 폴백을 쓰지 않는다');
             assert.ok(/finally\s*\{\s*hideLoading\(\);/.test(ex), 'excel.js 에 try/finally hideLoading 이 없다');
             assert.ok(/if \(!response\.ok\) (continue|throw )/.test(ex), 'excel.js 사진 fetch response.ok 검사가 없다');

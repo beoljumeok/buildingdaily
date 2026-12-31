@@ -13,9 +13,9 @@ async function main() {
     const today = demo.todayISO();
     assert.equal(today, '2026-10-06');
     const lv = Object.fromEntries(demo.demoSites().map((s) => [s.name, classifySummary(s, today).level]));
-    assert.deepEqual(Object.keys(lv).filter((k) => lv[k] === '위험').sort(), ['예시빌딩'].sort(), JSON.stringify(lv));
-    assert.deepEqual(Object.keys(lv).filter((k) => lv[k] === '주의').sort(), ['예시빌딩', '신원스타상가', '예시빌딩'].sort(), JSON.stringify(lv));
-    const logGapSite = demo.demoSites().find(s => s.name === '신원스타상가');
+    assert.deepEqual(Object.keys(lv).filter((k) => lv[k] === '위험').sort(), ['가람빌딩'].sort(), JSON.stringify(lv));
+    assert.deepEqual(Object.keys(lv).filter((k) => lv[k] === '주의').sort(), ['나래프라자', '마루상가', '다온프라자'].sort(), JSON.stringify(lv));
+    const logGapSite = demo.demoSites().find(s => s.name === '마루상가');
     assert.match(classifySummary(logGapSite, today).reasons.join(' '), /평일 3일/, 'demo log gap follows weekday policy without changing the demo records');
 
     const OFF = new Set(['2026-08-15', '2026-08-17', '2026-09-24', '2026-09-25', '2026-09-26', '2026-10-03', '2026-10-05']);

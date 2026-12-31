@@ -22,7 +22,7 @@ async function main() {
     assert.deepEqual(items.map(i => i.n), [1, 2, 3, 4, 5]);
     assert.match(items[0].text, /^11월 12일\(목\) · 시설 · 4층 복도 누수 현장 확인 · 이어질 일$/);
     assert.match(items[4].text, /반복 · 4층 누수 · 3주째 · 10\/28, 11\/4, 11\/12/);
-    const prompt = weeklyPrompt('예시빌딩', r, items);
+    const prompt = weeklyPrompt('가람빌딩', r, items);
     for (const must of ['원본에 있는 날짜·수량', '새로 지어내지 않는다', '근거가 없는 줄은 쓰지 않는다', '[5] 반복', '"refs"']) assert(prompt.includes(must), `프롬프트에 '${must}' 없음`);
 
     const raw = JSON.stringify({ lines: [

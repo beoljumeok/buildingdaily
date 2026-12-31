@@ -97,11 +97,11 @@ async function run(browser, mut = null, shots = '') {
         const list = await page.evaluate(() => [...document.querySelectorAll('.hqa-forecast > li')].map((x) => x.textContent.replace(/\s+/g, ' ')));
         const sent = await page.evaluate(() => window.__calls.find((c) => c.fn === 'hqForecast')?.body.demo?.map((s) => [s.aptId, s.logs.length]));
         ok('R1 메뉴 셋(주간 취합·문제 예측·사업장 분석) · 데모 본사는 예시 8곳을 보내 계산한다', menus.join() === '주간 취합,문제 예측,사업장 분석' && sent?.length === 8 && sent.every(([, n]) => n > 5), [menus, sent]);
-        ok('R1 많이 되풀이된 것부터 — 예시빌딩 4층 누수 3번 · 간격 · 날짜마다 기록과 원문 단추', list.length >= 3 && list[0].includes('예시빌딩 · 4층 누수') && list[0].includes('3회 발생') && list[0].includes('일 간격') && (list[0].match(/원문/g) || []).length === 3, list);
+        ok('R1 많이 되풀이된 것부터 — 가람빌딩 4층 누수 3번 · 간격 · 날짜마다 기록과 원문 단추', list.length >= 3 && list[0].includes('가람빌딩 · 4층 누수') && list[0].includes('3회 발생') && list[0].includes('일 간격') && (list[0].match(/원문/g) || []).length === 3, list);
         ok('R2 ★지어낸 숫자(37%)가 든 AI 줄은 안 싣고, 맞는 줄은 자기 번호의 건에 붙는다', got && !list.join().includes('37') && list[1]?.includes('우선 확인배관공 방문 결과 확인') && !list[0]?.includes('우선 확인'), list.slice(0, 2));
         if (shots) await page.screenshot({ path: join(shots, 'forecast.png') });
         await click(page, '.hqa-forecast .hqa-src');
-        ok("R2 '원문' 은 그 현장의 기록 상세를 연다", await until(page, () => document.getElementById('hqmDrawer')?.open) && /예시빌딩/.test(await text(page, '#hqmDrawer')), await text(page, '#hqmDrawer'));
+        ok("R2 '원문' 은 그 현장의 기록 상세를 연다", await until(page, () => document.getElementById('hqmDrawer')?.open) && /가람빌딩/.test(await text(page, '#hqmDrawer')), await text(page, '#hqmDrawer'));
         await page.evaluate(() => document.getElementById('hqmDrawer')?.close());
 
         await page.evaluate(() => { window.__fail = { geminiText: 'AI 사용량이 많습니다.' }; });

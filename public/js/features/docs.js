@@ -194,7 +194,7 @@ export function restoreLocalDocDraft(data) {
     restoreDocFromRawData(data.fromExisting ? { ...data, docNo: '' } : data);
 }
 
-// 현장명 → 문서번호 접두어. "행복프라자 1차"→"행복" / "한빛건물"→"한빛" / "아인스퀘어"→"아인"
+// 현장명 → 문서번호 접두어. "행복프라자 1차"→"행복" / "한빛건물"→"한빛" / "바다스퀘어"→"바다"
 // 건물 유형어를 떼고 고유명만 남긴다. 못 떼면 이름을 그대로 쓴다(억지로 자르지 않는다).
 const SITE_TYPE_WORD = /(프라자|플라자|빌딩|타워|스퀘어|센터|파크|시티|상가|오피스텔|건물|타운|플레이스|팰리스|캐슬|하우스|아파트)$/;
 function sitePrefix(name) {
