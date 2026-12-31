@@ -6,11 +6,53 @@
 - **라이브 서비스**: [https://buildingdaily.co.kr](https://buildingdaily.co.kr) *(로그인 화면에서 데모 현장·데모 본사 선택 가능 · 체험 계정은 지원서에 별도 기재)*
 
 <p>
-  <img src="docs/readme/desktop-today.png" width="72%" alt="오늘 적기 — 한 문장 입력이 민원과 일지로 자동 분류된 화면">
-  <img src="docs/readme/mobile-today.png" width="24%" alt="휴대폰 오늘 적기 화면">
+  <img src="docs/images/today-pc.webp" width="72%" alt="PC 오늘 적기 화면">
+  <img src="docs/images/today-mobile.webp" width="20%" alt="휴대폰 오늘 적기 화면">
 </p>
 
 > 화면과 코드의 현장·인물·기록은 모두 예시 데이터입니다.
+
+---
+
+## 3월의 첫 화면과 지금 화면
+
+하루 일을 적는 같은 화면입니다. 3월에는 날짜를 고르고, 내용을 쓰고, 사진을 붙이고, 저장을 눌러야 했습니다. 지금은 말하듯 적으면 일지와 민원으로 나뉘어 저장됩니다.
+
+| 2026년 3월 | 2026년 12월 |
+| --- | --- |
+| <img src="docs/images/pc-03.webp" alt="3월 업무일지 작성 화면. 이모지 탭과 색이 제각각인 버튼"> | <img src="docs/images/pc-12.webp" alt="12월 오늘 적기 화면"> |
+
+그사이의 화면입니다.
+
+| 4월 | 6월 | 7월 | 10월 |
+| --- | --- | --- | --- |
+| <img src="docs/images/pc-04.webp" alt="4월 업무일지 작성"> | <img src="docs/images/pc-06.webp" alt="6월 업무 기록"> | <img src="docs/images/pc-07.webp" alt="7월 오늘 화면"> | <img src="docs/images/pc-10.webp" alt="10월 오늘 화면"> |
+| 메뉴를 왼쪽으로 옮겼지만 채울 칸은 그대로였습니다. | 일지와 민원을 한 화면에 놓았습니다. | 칸을 없애고 채팅처럼 적게 했습니다. | 입력칸을 넓히고 말로도 적게 했습니다. |
+
+| 휴대폰 4월 | 7월 | 8월 | 12월 |
+| --- | --- | --- | --- |
+| <img src="docs/images/mobile-04.webp" alt="4월 휴대폰 화면"> | <img src="docs/images/mobile-07.webp" alt="7월 휴대폰 화면"> | <img src="docs/images/mobile-08.webp" alt="8월 휴대폰 화면"> | <img src="docs/images/mobile-12.webp" alt="12월 휴대폰 화면"> |
+
+### 바뀐 과정을 적은 문서
+
+| 문서 | 내용 |
+| --- | --- |
+| [화면](docs/design.md) | 3월부터 12월까지 같은 화면을 나란히 놓고, 바꾼 까닭을 적었습니다. 본사 화면과 관리일지도 있습니다. |
+| [코드](docs/code.md) | 876줄짜리 HTML 한 파일에서 지금 구조가 되기까지. 고치기 전후 코드와 달마다 잰 크기, 아직 지저분한 곳. |
+| [보안 점검](docs/security.md) | 언제 무엇을 막았고 정말 막혔는지 어떻게 확인했는지. |
+| [달마다 한 일](docs/timeline.md) | 방향을 바꾼 일과 만들었다가 뺀 것. |
+| [막혔던 일 다섯 가지](docs/cases.md) | 저장, 멈춤, 카카오톡 5초 제한, 본사 보고 양식, 되돌린 AI 기능. |
+
+<details>
+<summary>지금 화면 더 보기 (호수별 타임라인, 관리단, 본사)</summary>
+
+<img src="docs/images/timeline-502.webp" width="80%" alt="502호 관련 기록을 석 달 치 모은 타임라인">
+
+<img src="docs/images/board-week.webp" width="80%" alt="관리단 이번 주 화면">
+
+<img src="docs/images/hq-12.webp" width="80%" alt="본사 종합 현황 화면">
+
+</details>
 
 ---
 
@@ -107,7 +149,7 @@ AI를 단순 코드 생성기가 아니라 **구현·리팩터링·교차 검증
   - 첫 화면 전송량 **약 46% 절감** (`702KB → 376KB`)
   - 배포본 내부 주석 제거 · 민감 키워드 잔류 시 **배포 자동 중단**
 - **무장애 구조 정리**: 3,300줄 단일 핵심 파일([`today.js`](public/js/features/today.js))을 7개 기능 모듈로 분할하고, 미사용·중복 CSS **940줄 정리 후 시각적 회귀 0건**을 확인했습니다.
-- **자동 검증망 (Playwright & Mutation Testing)**: `scripts/check-*.mjs` **총 167개 회귀 검사** — **Playwright 브라우저 E2E·모바일·A4 인쇄 PDF 검증 89개**, 방어선을 일부러 망가뜨렸을 때 실패(exit 1)하는지 확인하는 **머테이션 검증 79개**.
+- **자동 검증망 (Playwright & Mutation Testing)**: `scripts/check-*.mjs` **총 166개 회귀 검사** — **Playwright 브라우저 E2E·모바일·A4 인쇄 PDF 검증 89개**, 방어선을 일부러 망가뜨렸을 때 실패(exit 1)하는지 확인하는 **머테이션 검증 79개**.
 
 ---
 
