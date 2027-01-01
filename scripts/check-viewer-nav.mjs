@@ -1,11 +1,11 @@
 /**
  * 사진 뷰어 좌우 넘기기(2-3) — 실제 브라우저에서 **등록된 data-action 을 눌러** 확인한다.
  *
- * 왜 렌더인가(§8-4): 함수가 있다는 것과 클릭이 거기까지 간다는 건 다르다. 핸들러만 부르면
+ * 왜 렌더인가: 함수가 있다는 것과 클릭이 거기까지 간다는 건 다르다. 핸들러만 부르면
  * main.js 배선(묶음 수집)이 빠져도 초록이 된다.
  *
- *   node scripts/check-viewer-nav.mjs            정상 검사
- *   node scripts/check-viewer-nav.mjs --mutate   묶음 수집을 끈 사본으로 검사(빨개져야 정상)
+ *  node scripts/check-viewer-nav.mjs 정상 검사
+ *  node scripts/check-viewer-nav.mjs --mutate 묶음 수집을 끈 사본으로 검사(빨개져야 정상)
  *
  * 로그인·Firestore 가 필요 없다 — 뷰어와 dispatcher 는 로그인 전에도 떠 있다. 사진 묶음은 이 검사가 DOM 에 심는다.
  * 확인 못 하는 것: 핀치 확대 중 스와이프 무시(visualViewport.scale 을 에뮬레이션할 수 없다) — 실기기로 볼 것.

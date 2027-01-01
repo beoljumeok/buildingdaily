@@ -1,10 +1,10 @@
 /* 공지·업무지시 · 법정점검 설비 · 공문 본문 표·사진 · 지출 붙여넣기 · 오늘 챙길 일 (2026-10-08 작성 · 10-09 정리)
-   기존 토큰과 공문 작성 화면의 부품(df-sec · df-dropzone · wl-photo-add)을 그대로 쓴다 — 새 모양을 만들지 않는다.
-   기존 화면 배치(.doc-2pane 1.5:1 등)는 여기서 덮지 않는다. 10-08 판이 1:1·고정으로 바꿔 기안 미리보기 배율이 달라졌었다.
-   입력칸 글자는 16px 이상 — iOS 는 16px 미만 입력에 포커스하면 화면을 확대한다(운영 가이드 §4.18).
-   입력 요소 규칙은 'input.클래스'·'.doc-form input' 꼴로 특이도를 맞춘다 — 전역 input[type=...] (0,1,1) 이 클래스 하나를 이긴다(§4.18). */
+ 기존 토큰과 공문 작성 화면의 부품(df-sec · df-dropzone · wl-photo-add)을 그대로 쓴다 — 새 모양을 만들지 않는다.
+ 기존 화면 배치(.doc-2pane 1.5:1 등)는 여기서 덮지 않는다. 10-08 판이 1:1·고정으로 바꿔 기안 미리보기 배율이 달라졌었다.
+ 입력칸 글자는 16px 이상 — iOS 는 16px 미만 입력에 포커스하면 화면을 확대한다.
+ 입력 요소 규칙은 'input.클래스'·'.doc-form input' 꼴로 특이도를 맞춘다 — 전역 input[type=...] (0,1,1) 이 클래스 하나를 이긴다.*/
 
-/* ── 대화창(공지·업무지시 · 점검 증빙) ── */
+/* ── 대화창(공지·업무지시 · 점검 증빙) ──*/
 .wf-dialog { width:min(900px,calc(100vw - 28px)); max-height:88dvh; margin:auto; padding:24px; box-sizing:border-box; border:1px solid var(--border); border-radius:var(--ds-radius-card); color:var(--text-main); background:var(--surface); overflow:auto; }
 .wf-dialog::backdrop { background:rgb(0 0 0 / .4); }
 .wf-dialog h2 { margin:0; font-size:20px; }
@@ -18,7 +18,7 @@
 .wf-dialog .wf-site { display:flex; align-items:center; gap:8px; font-weight:400; margin:8px 0; }
 .wf-dialog .wf-site input { width:20px; height:20px; margin:0; }
 /* 점검 증빙 창(11-09) — 칸 몇 개짜리 양식이라 900px 은 날짜·메모 칸만 길게 늘였다. 공지·업무지시 창은 그대로 둔다.
-   .wf-ev 는 '불러오는 중'과 본문 둘 다에 있다 — 불러온 뒤에 폭이 줄며 창이 튀지 않게. */
+ .wf-ev 는 '불러오는 중'과 본문 둘 다에 있다 — 불러온 뒤에 폭이 줄며 창이 튀지 않게.*/
 .wf-dialog:has(.wf-ev) { width:min(560px,calc(100vw - 28px)); }
 .wf-evidence { margin-top:14px; }
 .wf-evidence-hd { font-weight:600; margin-bottom:6px; }
@@ -36,14 +36,14 @@
 .wf-msg { display:block; width:100%; text-align:left; background:transparent; color:var(--text-main); font:inherit; cursor:pointer; border-color:var(--border); border-width:0 0 1px !important; border-radius:0 !important; padding:16px 0 !important; }
 .wf-msg strong { display:block; font-size:16px; margin-bottom:6px; }
 /* 본사 소통 화면(공지·업무지시·회사 기준) — '시트' 틀(11-18)
-   위계: ① 무엇을 · 언제까지(종류 칩 + 기한 한 줄 → 큰 제목) ② 본문 ③ 지금 할 일 하나(아래 고정 막대) ④ 주고받은 기록.
-   같은 사실을 두 번 말하지 않는다. 테두리로 덩어리를 나누지 않고 여백·바탕색으로 나눈다(테두리는 카드·입력칸만).
-   휴대폰에선 화면 전체를 쓰고, 행동 막대는 엄지가 닿는 아래에 붙는다. */
+ 위계: ① 무엇을 · 언제까지(종류 칩 + 기한 한 줄 → 큰 제목) ② 본문 ③ 지금 할 일 하나(아래 고정 막대) ④ 주고받은 기록.
+ 같은 사실을 두 번 말하지 않는다. 테두리로 덩어리를 나누지 않고 여백·바탕색으로 나눈다(테두리는 카드·입력칸만).
+ 휴대폰에선 화면 전체를 쓰고, 행동 막대는 엄지가 닿는 아래에 붙는다.*/
 .wf-dialog.wf-sheet { width:min(760px, calc(100vw - 28px)); padding:0; }
 .wf-sheet .wf-bar { position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:56px; padding:6px 16px 6px 20px; background:var(--surface); border-bottom:1px solid var(--border); }
 .wf-dialog .wf-bar .wf-bar-close { border:0; background:none; color:var(--text-sub); font-weight:600; }
 .wf-sheet-body { padding:20px 24px 0; }
-/* 내용이 짧아도 행동 막대는 맨 아래(휴대폰 전체 화면에서 엄지 자리) — 열린 창만 flex(닫힌 dialog 의 display:none 을 덮지 않게) */
+/* 내용이 짧아도 행동 막대는 맨 아래(휴대폰 전체 화면에서 엄지 자리) — 열린 창만 flex(닫힌 dialog 의 display:none 을 덮지 않게)*/
 .wf-dialog.wf-sheet[open] { display:flex; flex-direction:column; }
 .wf-sheet .wf-bar { flex-shrink:0; }
 .wf-sheet-body { flex:1 0 auto; display:flex; flex-direction:column; }
@@ -54,7 +54,7 @@
 .wf-dialog .wf-back { border:0; background:none; color:var(--primary); padding:0 4px; min-height:44px; font-size:16px; font-weight:600; }
 .wf-dialog h2.wf-title { margin:6px 0 4px; font-size:24px; line-height:1.4; font-weight:700; overflow-wrap:anywhere; }
 .wf-kicker { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
-/* 골조(11-19 · docs/모달_와이어프레임_20261119) — ② 종류 줄 · ③ 사실 칸. 판단할 사실은 ③에만 */
+/* 골조(11-19 · docs/모달_와이어프레임_20261119) — ② 종류 줄 · ③ 사실 칸. 판단할 사실은 ③에만*/
 .wf-kind { margin:0 0 2px; font-size:14px; font-weight:600; color:var(--text-sub); }
 .wf-dialog .wf-kind + h2.wf-title { margin-top:0; }
 .wf-facts { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); margin:16px 0 20px; border:1px solid var(--border); border-radius:var(--ds-radius-card); }
@@ -80,12 +80,12 @@
 .wf-doc-file > span:first-child { font-weight:600; overflow-wrap:anywhere; }
 .wf-doc-file .wf-meta { flex-shrink:0; }
 .wf-note { margin:0 0 16px; color:var(--text-sub); font-size:15px; line-height:1.6; }
-/* 묶음 제목 — '처리할 것 3' 처럼 수를 옆에 */
+/* 묶음 제목 — '처리할 것 3' 처럼 수를 옆에*/
 .wf-dialog h3.wf-group { display:flex; align-items:center; gap:8px; margin:28px 0 10px; font-size:17px; }
 .wf-group > span { color:var(--primary); }
 .wf-summary { margin:0 0 10px; font-size:17px; font-weight:700; }
 .wf-summary.is-late { color:var(--danger); }
-/* 아래 고정 행동 막대 — 지금 할 일 하나(파란 큰 단추) + 덜 중요한 것(작은 단추) */
+/* 아래 고정 행동 막대 — 지금 할 일 하나(파란 큰 단추) + 덜 중요한 것(작은 단추)*/
 .wf-actbar { position:sticky; bottom:0; z-index:2; display:flex; flex-direction:column; gap:8px; margin:24px -24px 0; padding:12px 24px 16px; background:var(--surface); border-top:1px solid var(--border); }
 .wf-dialog .wf-actbar > button.wf-primary { width:100%; min-height:54px; font-size:18px; }
 .wf-act2 { display:flex; gap:8px; }
@@ -95,19 +95,19 @@
 .wf-actbar .wf-error { margin:0; color:var(--danger); font-weight:600; }
 .wf-result { margin:0; padding:12px 16px; border-radius:var(--ds-radius-input); background:var(--bg); font-weight:600; text-align:center; }
 .wf-result.is-ok { background:color-mix(in srgb, var(--success) 12%, #fff); color:var(--success); }
-/* 회신 칸이 열리면 아래 막대는 회신 칸의 '보내기'로 바뀐다(막대가 둘 겹치지 않게) */
+/* 회신 칸이 열리면 아래 막대는 회신 칸의 '보내기'로 바뀐다(막대가 둘 겹치지 않게)*/
 .wf-sheet:has(#wfAskForm:not([hidden])) .wf-main-act { display:none; }
 .wf-ask-form { margin-top:24px; }
 .wf-ask-form > .wf-actbar { margin-top:16px; }
 .wf-more-fields { margin-top:12px; }
 .wf-more-fields summary { min-height:44px; display:flex; align-items:center; color:var(--primary); font-weight:600; cursor:pointer; }
-/* 기록 — 시간순 목록, 테두리 없이 줄로 */
+/* 기록 — 시간순 목록, 테두리 없이 줄로*/
 .wf-log { list-style:none; margin:0; padding:0; }
 .wf-log-item { padding:14px 0; border-top:1px solid var(--border); }
 .wf-log-item:first-child { border-top:0; padding-top:4px; }
 .wf-log-hd { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-bottom:6px; }
 .wf-log-item .wf-copy { margin:0; }
-/* 목록 카드 */
+/* 목록 카드*/
 .wf-card-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 20px; }
 .wf-dialog h2.wf-title + .wf-seg, .wf-dialog h2.wf-title + .wf-note { margin-top:16px; }
 .wf-cards { display:flex; flex-direction:column; gap:10px; }
@@ -118,7 +118,7 @@
 .wf-card-sub .wf-due { font-size:15px; }
 .wf-card > button:not(.wf-card-open) { flex-shrink:0; }
 .wf-more { margin-top:12px; text-align:center; }
-/* 교육·자격 기한 카드 — 위: 이름·주기·기한·대상 / 오른쪽: 남은 날 / 아래: 할 일 단추 */
+/* 교육·자격 기한 카드 — 위: 이름·주기·기한·대상 / 오른쪽: 남은 날 / 아래: 할 일 단추*/
 .wf-duty { flex-wrap:wrap; }
 .wf-duty-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
 .wf-duty-acts { flex-basis:100%; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
@@ -128,13 +128,13 @@
 .wf-badge.is-ok { background:color-mix(in srgb, var(--success) 12%, #fff); color:var(--success); }
 .wf-badge.is-doing { background:var(--primary-light); color:var(--primary); }
 .wf-doc-meta { color:var(--text-sub); }
-/* 회사 기준 — 확인·질문 같은 크기 두 단추 */
+/* 회사 기준 — 확인·질문 같은 크기 두 단추*/
 .wf-std-acts { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; }
 .wf-dialog .wf-std-acts button, .wf-std-ok { width:100%; min-height:54px; margin:0; font-size:17px; font-weight:600; }
 .wf-dialog .wf-std-ask { border-color:var(--primary); color:var(--primary); }
 .wf-std-ok { display:flex; align-items:center; justify-content:center; box-sizing:border-box; padding:0 16px; border-radius:var(--ds-radius-input); background:color-mix(in srgb, var(--success) 12%, #fff); color:var(--success); }
 .wf-std-label { margin:0 0 6px; font-size:14px; font-weight:600; color:var(--text-sub); }
-/* 큰 선택 단추(radio) — 공지/업무지시 · 처리 완료/진행 중/질문 */
+/* 큰 선택 단추(radio) — 공지/업무지시 · 처리 완료/진행 중/질문*/
 .wf-field-label { margin:14px 0 6px; font-weight:600; }
 .wf-seg { display:flex; flex-wrap:wrap; gap:8px; }
 .wf-dialog .wf-seg label { position:relative; flex:1 1 110px; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:52px; margin:0; padding:8px 12px; border:1px solid var(--border); border-radius:var(--ds-radius-input); background:var(--surface); font-weight:600; text-align:center; cursor:pointer; }
@@ -142,12 +142,12 @@
 .wf-dialog .wf-seg label:has(input:checked) { border-color:var(--primary); background:var(--primary-light); color:var(--primary); }
 .wf-dialog .wf-seg label:has(input:focus-visible) { outline:2px solid var(--primary); outline-offset:2px; }
 .wf-seg small { display:block; margin-top:2px; font-size:13px; font-weight:400; color:var(--text-sub); }
-.wf-dialog:has(input[name=wfKind][value=notice]:checked) .wf-due-field { display:none; }   /* 공지엔 처리 기한이 없다 */
-/* 작성 — 보낼 현장은 칩 */
+.wf-dialog:has(input[name=wfKind][value=notice]:checked) .wf-due-field { display:none; }   /* 공지엔 처리 기한이 없다*/
+/* 작성 — 보낼 현장은 칩*/
 .wf-sites { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:8px; margin-top:8px; }
 .wf-dialog .wf-sites .wf-site { margin:0; padding:10px 12px; border:1px solid var(--border); border-radius:var(--ds-radius-input); }
 .wf-dialog .wf-sites .wf-site:has(input:checked) { border-color:var(--primary); background:var(--primary-light); }
-/* 휴대폰 — 화면 전체, 위·아래 막대 고정 */
+/* 휴대폰 — 화면 전체, 위·아래 막대 고정*/
 @media (max-width: 600px) {
     .wf-dialog.wf-sheet { width:100vw; max-width:100vw; height:100dvh; max-height:100dvh; margin:0; border:0; border-radius:0; }
     .wf-sheet-body { padding:16px 16px 0; }
@@ -162,7 +162,7 @@
 }
 .wf-receipts { width:100%; border-collapse:collapse; }
 .wf-receipts th,.wf-receipts td { padding:10px; text-align:left; border-bottom:1px solid var(--border); }
-/* 업무지시 마무리(11-18) — 기한 지남(화면 계산)은 빨간 글자, 본사 확인은 표 안의 작은 단추 */
+/* 업무지시 마무리(11-18) — 기한 지남(화면 계산)은 빨간 글자, 본사 확인은 표 안의 작은 단추*/
 .wf-late { color:var(--danger); font-weight:600; }
 .wf-dialog .wf-receipts .wf-check { min-height:40px; padding:0 16px; border-color:var(--primary); color:var(--primary); font-weight:600; }
 .wf-reply { border-top:1px solid var(--border); padding:14px 0; }
@@ -170,7 +170,7 @@
 .wf-table-scroll { max-width:100%; overflow:auto; margin-top:10px; }
 .wf-profile-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 
-/* ── 법정점검: 설비 정보로 일정 만들기(점검·일정 화면의 접힌 서랍) — 설비 한 줄씩, 표처럼 ── */
+/* ── 법정점검: 설비 정보로 일정 만들기(점검·일정 화면의 접힌 서랍) — 설비 한 줄씩, 표처럼 ──*/
 .wf-inspection { border-bottom:1px solid var(--border); padding-bottom:20px; margin-bottom:20px; }
 .wf-inspection summary { cursor:pointer; font-weight:700; padding:12px 0; font-size:16px; }
 .wf-equip-table { margin:12px 0; border:1px solid var(--border); border-radius:var(--ds-radius-input); background:#fff; overflow:hidden; }
@@ -184,30 +184,30 @@
 .wf-basis { display:block; margin:6px 0 14px; font-size:14px; font-weight:600; color:var(--text-main); }
 .wf-basis input[type="text"] { margin-top:6px; }
 
-/* ── 달력: 선택일 일정 목록 ── */
+/* ── 달력: 선택일 일정 목록 ──*/
 .wf-cal-agenda { margin-top:16px; }
 .wf-cal-agenda h3 { font-size:16px; margin:0 0 6px; }
 .wf-cal-agenda button { display:block; text-align:left; width:100%; min-height:44px; padding:10px 0; border:0; border-bottom:1px solid var(--line-row); background:none; font:inherit; color:var(--text-main); cursor:pointer; }
 
-/* ── 붙여넣기 칸 — 공문 '본문 표·사진'과 지출 '품의서 이미지'가 같은 부품이다(한쪽만 바꾸지 말 것) ── */
+/* ── 붙여넣기 칸 — 공문 '본문 표·사진'과 지출 '품의서 이미지'가 같은 부품이다(한쪽만 바꾸지 말 것) ──*/
 .wf-paste-zone { padding:22px 16px; outline:none; }
 .wf-paste-zone:focus { border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-bg); }
 .wf-paste-lead { margin:0 0 12px; font-size:14px; color:var(--text-sub); }
 .wf-paste-lead b { color:var(--text-main); }
 .wf-paste-button { display:flex; align-items:center; padding:10px 18px; border:1.5px solid var(--primary); border-radius:var(--ds-radius-card); background:var(--primary); color:#fff; font-family:inherit; font-size:13px; font-weight:700; cursor:pointer; }
 .wf-touch { display:none; }
-@media (pointer:coarse) { .wf-touch { display:inline; } .wf-mouse { display:none; } }   /* 손가락엔 Ctrl+V 가 없다 */
+@media (pointer:coarse) { .wf-touch { display:inline; } .wf-mouse { display:none; } }   /* 손가락엔 Ctrl+V 가 없다*/
 .wf-paste-hint { margin:10px 0 0; font-size:13px; color:var(--text-sub); }
 .wf-paste-hint:empty,#expPhotoSize:empty { display:none; }
 #expPhotoSize { display:block; margin-top:4px; }
-/* 지출 첨부 타일 — 엑셀 범위 그림은 가로로 길어 100px 정사각 자르기로는 무엇인지 안 보인다 */
+/* 지출 첨부 타일 — 엑셀 범위 그림은 가로로 길어 100px 정사각 자르기로는 무엇인지 안 보인다*/
 #expPhotoPreview .photo-wrap { width:168px; height:116px; background:#fff; }
 #expPhotoPreview .photo-wrap img { width:100%; height:100%; object-fit:contain; }
 
-/* ── 공문 내용 카드 — 카드 안 간격(12px)에 df-ai 의 위 여백(6px)이 더해지지 않게 예전 간격 그대로 ── */
+/* ── 공문 내용 카드 — 카드 안 간격(12px)에 df-ai 의 위 여백(6px)이 더해지지 않게 예전 간격 그대로 ──*/
 .df-sec-purpose .df-ai { margin-top:-6px; }
 
-/* ── 공문 본문 표·사진 — documentBlocks.js ── */
+/* ── 공문 본문 표·사진 — documentBlocks.js ──*/
 .dbe { display:flex; flex-direction:column; gap:14px; }
 .dbe:empty { display:none; }
 .dbe-block { padding-top:12px; border-top:1px solid var(--line-row); }
@@ -218,7 +218,7 @@
 
 .dbe-acts button:disabled { opacity:.35; cursor:default; }
 .dbe-hint { margin:6px 0 0; font-size:12px; color:var(--text-muted); line-height:1.5; }
-/* 표 도구 — 한글 표 메뉴처럼 묶음 단위로. 높이·글씨를 한 자로 맞춘다 */
+/* 표 도구 — 한글 표 메뉴처럼 묶음 단위로. 높이·글씨를 한 자로 맞춘다*/
 .dbe-ttools { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin-bottom:8px; }
 .dbe-tgroup,.dbe-seg { display:inline-flex; border:1px solid var(--border); border-radius:var(--ds-radius-input); overflow:hidden; background:#fff; }
 .dbe-tgroup button,.dbe-seg button,.dbe-pick { height:34px; padding:0 11px; border:0; border-right:1px solid var(--border); background:#fff; font-family:inherit; font-size:13px; font-weight:600; color:#334155; cursor:pointer; white-space:nowrap; }
@@ -226,10 +226,10 @@
 .dbe-bold { font-weight:800 !important; }
 .dbe-seg button[aria-pressed="true"],.dbe-pick[aria-pressed="true"] { background:var(--primary-bg); color:var(--primary); }
 .dbe-pick { display:none; border:1px solid var(--border); border-radius:var(--ds-radius-input); }
-@media (pointer:coarse) { .dbe-pick { display:inline-flex; align-items:center; } }   /* 손가락은 Shift 가 없다 — 켜고 칸을 차례로 누르면 범위 */
-/* 표 — 문서에 찍히는 모양 그대로 칸에 바로 적는다 */
+@media (pointer:coarse) { .dbe-pick { display:inline-flex; align-items:center; } }   /* 손가락은 Shift 가 없다 — 켜고 칸을 차례로 누르면 범위*/
+/* 표 — 문서에 찍히는 모양 그대로 칸에 바로 적는다*/
 .dbe-table-scroll { max-width:100%; overflow-x:auto; }
-/* 열 폭은 저장된 값(colgroup)으로 고정 — 글자를 굵게 해도 칸이 안 움직인다. 위 20px 은 폭 눈금 자리 */
+/* 열 폭은 저장된 값(colgroup)으로 고정 — 글자를 굵게 해도 칸이 안 움직인다. 위 20px 은 폭 눈금 자리*/
 .dbe-grid { position:relative; padding-top:20px; }
 .dbe-ruler { position:absolute; inset:0; pointer-events:none; }
 .dbe-grip { position:absolute; top:0; bottom:0; width:0; touch-action:none; outline:none; }
@@ -239,26 +239,26 @@
 .dbe-grip:hover::after,.dbe-grip:focus-visible::after,.dbe-grip.on::after { opacity:1; }
 .dbe-table { width:100%; table-layout:fixed; border-collapse:collapse; background:#fff; }
 .dbe-table td { height:40px; padding:7px 9px; border:1px solid #6B7280; font-size:16px; line-height:1.55; color:var(--text-main); vertical-align:middle; white-space:pre-wrap; overflow-wrap:anywhere; outline:none; cursor:text; }
-@media (min-width: 901px) { .ui-v2 .dbe-table td { font-size:14px; } }   /* 새 디자인 PC 는 작성 칸이 좁아 굵게 하면 금액이 숫자 중간에서 꺾였다(12-25). 휴대폰은 16px 유지(iOS 확대 방지) */
+@media (min-width: 901px) { .ui-v2 .dbe-table td { font-size:14px; } }   /* 새 디자인 PC 는 작성 칸이 좁아 굵게 하면 금액이 숫자 중간에서 꺾였다(12-25). 휴대폰은 16px 유지(iOS 확대 방지)*/
 .dbe-table td:focus { box-shadow:inset 0 0 0 2px var(--primary); }
 .dbe-table td.sel { background:#DBEAFE; }
 .dbe-table.dragging,.dbe-table.dragging td { user-select:none; cursor:cell; }
-/* 고른 줄·열 바로 옆 삭제 단추(documentBlocks.js selButton) — 고른 칸 오른쪽 끝 안쪽, 세로 가운데 */
+/* 고른 줄·열 바로 옆 삭제 단추(documentBlocks.js selButton) — 고른 칸 오른쪽 끝 안쪽, 세로 가운데*/
 .dbe-selbtn { position:absolute; z-index:2; transform:translate(-100%, -50%); height:34px; padding:0 12px; border:1px solid #FCA5A5; border-radius:var(--ds-radius-input); background:#fff; color:#DC2626; font-family:inherit; font-size:14px; font-weight:700; white-space:nowrap; cursor:pointer; box-shadow:0 2px 8px rgba(15,23,42,.15); }
 @media (hover:hover) { .dbe-selbtn:hover { background:#FEF2F2; } }
-/* 사진 — 고른 크기 그대로(본문 폭 대비) 보인다 */
+/* 사진 — 고른 크기 그대로(본문 폭 대비) 보인다*/
 .dbe-img-box { padding:12px; border-radius:var(--ds-radius-input); background:var(--bg); text-align:center; }
 .dbe-img-box img { display:inline-block; max-width:100%; max-height:420px; object-fit:contain; background:#fff; }
 .dbe-img-fields { display:flex; align-items:center; gap:8px; margin-top:8px; }
 .doc-form .dbe-img-fields input[type="text"] { flex:1; height:40px; padding:0 12px; font-size:16px; }
-/* 사진 배치 — 한 줄에 1장/2장 · 크기 막대(11-05) */
+/* 사진 배치 — 한 줄에 1장/2장 · 크기 막대(11-05)*/
 .dbe-size-lbl { font-size:14px; font-weight:600; color:var(--text-label); white-space:nowrap; }
 .dbe-size { display:flex; align-items:center; gap:8px; flex:1; min-width:200px; margin:0; }
 .dbe-size input[type="range"] { flex:1; min-width:0; height:34px; margin:0; accent-color:var(--primary); cursor:pointer; }
 .dbe-size output { min-width:3em; text-align:right; font-size:14px; font-weight:600; color:var(--text-label); font-variant-numeric:tabular-nums; }
 .doc-form textarea.dbe-text { margin:0; font-size:16px; min-height:72px; field-sizing:content; }
 
-/* 마우스가 있을 때만 올림 표시 — 휴대폰은 누른 뒤 올림 색이 남아 '눌린 버튼'처럼 보인다 */
+/* 마우스가 있을 때만 올림 표시 — 휴대폰은 누른 뒤 올림 색이 남아 '눌린 버튼'처럼 보인다*/
 @media (hover:hover) {
     .wf-paste-button:hover { filter:brightness(1.06); }
     .dbe-acts button:hover:not(:disabled) { color:var(--primary); }
@@ -266,7 +266,7 @@
     .dbe-tgroup button:hover,.dbe-seg button:hover,.dbe-pick:hover { background:var(--bg); color:var(--primary); }
 }
 
-/* ── 화면 폭 ── */
+/* ── 화면 폭 ──*/
 .wf-document-view { display:none; }
 button.viewer-close { border:0; background:none; padding:0 10px; font:inherit; font-size:40px; color:inherit; cursor:pointer; }
 @media (max-width:640px) {
@@ -289,12 +289,12 @@ button.viewer-close { border:0; background:none; padding:0 10px; font:inherit; f
 }
 @media print { .wf-document-view { display:none; } }
 
-/* ── 오늘 챙길 일: 묶음 제목 / 업무 종류 / 본문·상태. 아이콘 없이 같은 왼쪽선에 맞춘다 ── */
+/* ── 오늘 챙길 일: 묶음 제목 / 업무 종류 / 본문·상태. 아이콘 없이 같은 왼쪽선에 맞춘다 ──*/
 .wf-feed-group { margin:10px 0 18px; }
 .wf-feed-group h3 { margin:0 0 8px; font-size:16px; }
 .wf-feed-group.wf-overdue h3 { color:var(--danger); }
 .tdy-sec > button[data-action=workflowAction]:not(.wf-msg) { background:none; color:var(--primary); font:inherit; font-size:14px; border:0; cursor:pointer; padding:8px 0; min-height:40px; }
-/* 본사 상자 아래 글자 단추가 둘(본사 알림 · 회사 기준)일 때 붙어 보이지 않게 */
+/* 본사 상자 아래 글자 단추가 둘(본사 알림 · 회사 기준)일 때 붙어 보이지 않게*/
 .tdy-sec > button[data-action=workflowAction]:not(.wf-msg) + button[data-action=workflowAction]:not(.wf-msg) { margin-left:20px; }
 #todayFeed .wf-feed-group { margin:0 0 16px; }
 #todayFeed .wf-feed-group h3 { padding:0 0 8px; margin:0; font-size:16px; line-height:1.4; font-weight:700; border-bottom:1px solid var(--border); }
@@ -322,12 +322,12 @@ button.viewer-close { border:0; background:none; padding:0 10px; font:inherit; f
 #todayFeed .tdy-r-done,#todayFeed .tdy-r-drop { min-height:44px; min-width:44px; margin:0; font-size:14px; font-weight:600; padding:0 12px; border-radius:var(--ds-radius-input); }
 #todayFeed .tdy-sec > button[data-action=workflowAction]:not(.wf-msg) { font-size:14px; padding:8px 0 0; }
 /* 기안 미리보기 = A4 한 장(2026-10-09). 여백 10mm 는 print.js printDoc 의 @page margin 과 한 쌍 — 글줄이 인쇄와 같은 폭(190mm)에서 꺾여야
-   쪽 경계(print.js markPageBreaks)가 맞는다. 종이(area)에 거는 스타일이라 innerHTML(상신·인쇄되는 문서)에는 안 들어간다. */
-/* 회의록(작성 미리보기·조회)도 같은 종이(10-19) */
+ 쪽 경계(print.js markPageBreaks)가 맞는다. 종이(area)에 거는 스타일이라 innerHTML(상신·인쇄되는 문서)에는 안 들어간다.*/
+/* 회의록(작성 미리보기·조회)도 같은 종이(10-19)*/
 #docPreviewArea, #meetPreviewArea, #meetDocContent { padding:10mm; box-sizing:border-box; background:#fff; box-shadow:inset 0 0 0 1px #E5E7EB; }
 /* 승인 문서를 고치는 중(10-19 · '짧게 2'안) — 초록 버튼 칸(#updateApproved*Btn)이 보일 때만 안내 한 줄 + 파란 버튼 다른 이름.
-   보임은 docs.js·expenses.js 가 초록 칸 display 를 바꾸는 그 자리 하나로 움직인다 — 따로 맞출 상태가 없다(#tab7 meet-placeholder 와 같은 :has 패턴).
-   기안 파란 버튼은 고치는 중에도 새 문서로 올라가고(승인본 그대로), 지출 파란 버튼은 그 승인본을 바꿔 결재를 다시 받는다 — 이름이 다른 이유 */
+ 보임은 docs.js·expenses.js 가 초록 칸 display 를 바꾸는 그 자리 하나로 움직인다 — 따로 맞출 상태가 없다(#tab7 meet-placeholder 와 같은 :has 패턴).
+ 기안 파란 버튼은 고치는 중에도 새 문서로 올라가고(승인본 그대로), 지출 파란 버튼은 그 승인본을 바꿔 결재를 다시 받는다 — 이름이 다른 이유*/
 .approved-edit-note, .doc-actions .lbl-edit { display: none; }
 .approved-edit-note { margin: 0 0 10px; padding: 12px 16px; border-radius: var(--ds-radius-input); background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; font-size: 15px; font-weight: 700; }
 .doc-actions:has(#updateApprovedDocBtn[style*="block"]) .approved-edit-note,
@@ -336,17 +336,17 @@ button.viewer-close { border:0; background:none; padding:0 10px; font:inherit; f
 .doc-actions:has(#updateApprovedExpBtn[style*="block"]) .lbl-new { display: none; }
 .doc-actions:has(#updateApprovedDocBtn[style*="block"]) .lbl-edit,
 .doc-actions:has(#updateApprovedExpBtn[style*="block"]) .lbl-edit { display: inline; }
-/* 회의록 첨부 사진 배치(한 쪽에 몇 장) — 10-19. 고른 칸은 aria-pressed 로만 표시(meetings.js setMeetPhotoPerPage) */
+/* 회의록 첨부 사진 배치(한 쪽에 몇 장) — 10-19. 고른 칸은 aria-pressed 로만 표시(meetings.js setMeetPhotoPerPage)*/
 .meet-ppp-row { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:10px; }
 .meet-ppp-lead { font-size:14px; color:var(--text-sub); margin-right:4px; }
-@media (max-width:480px) { .meet-ppp-lead { flex-basis:100%; } }   /* 휴대폰: 글자는 위 줄, 버튼 넷은 한 줄(390px 에서 '4장'만 밀렸다) */
+@media (max-width:480px) { .meet-ppp-lead { flex-basis:100%; } }   /* 휴대폰: 글자는 위 줄, 버튼 넷은 한 줄(390px 에서 '4장'만 밀렸다)*/
 .meet-ppp { min-width:48px; height:36px; padding:0 10px; background:#fff; color:var(--text-sub); border:1.5px solid var(--line-input); border-radius:var(--ds-radius-input); font-size: 14px; font-weight:700; cursor:pointer; }
 .meet-ppp[aria-pressed="true"] { background:var(--primary); border-color:var(--primary); color:#fff; }
 .doc-page-break { position:absolute; left:0; right:0; height:0; border-top:2px dashed #3B82F6; pointer-events:none; z-index:1; }
-/* 쪽 번호는 종이 오른쪽 여백(10mm + 본문 안쪽 30px)에 들어갈 만큼만 — 길게 쓰면 표 끝 칸(금액)을 가린다(10-09 캡처) */
+/* 쪽 번호는 종이 오른쪽 여백(10mm + 본문 안쪽 30px)에 들어갈 만큼만 — 길게 쓰면 표 끝 칸(금액)을 가린다(10-09 캡처)*/
 .doc-page-break span { position:absolute; right:2px; top:-9px; padding:0 4px; border-radius:var(--ds-radius-pill); background:var(--primary); color:#fff; font-size: 12px; font-weight:700; line-height:17px; white-space:nowrap; }
 
-/* ── 본사 업무지시 골조(12-03 확정) — 그룹웨어식: 이름 칸 표 양식 · 묶음 탭 · 목록 표 ── */
+/* ── 본사 업무지시 골조(12-03 확정) — 개편 레이아웃: 이름 칸 표 양식 · 묶음 탭 · 목록 표 ──*/
 .wf-form { width:100%; border-collapse:collapse; border-top:1px solid var(--text-sub); }
 .wf-form th { width:140px; padding:12px 14px; text-align:left; vertical-align:top; font-weight:500; color:var(--text-sub); background:var(--bg); border-bottom:1px solid var(--border); white-space:nowrap; }
 .wf-form td { padding:8px 12px; border-bottom:1px solid var(--border); vertical-align:top; }
@@ -371,19 +371,19 @@ button.viewer-close { border:0; background:none; padding:0 10px; font:inherit; f
     .wf-form th { padding:10px 12px 2px; border-bottom:0; }
 }
 
-/* 표 안 통일 — 행 높이 하나 · 표 안 단추 크기 하나 */
+/* 표 안 통일 — 행 높이 하나 · 표 안 단추 크기 하나*/
 .wf-receipts td { height:56px; vertical-align:middle; }
 .wf-dialog .wf-receipts button:not(.wf-card-open):not(.wf-text-btn) { min-height:36px; height:36px; min-width:72px; padding:0 12px; justify-content:center; }
 .wf-dialog .wf-list .wf-card-open { min-height:0; }
-/* 본사 앱 메뉴 열(12-03) — 기본은 숨김(현장·파일럿은 위 탭). 웹 테마에서 hq.css 가 켠다 */
+/* 본사 앱 메뉴 열(12-03) — 기본은 숨김(현장·파일럿은 위 탭). 웹 테마에서 hq.css 가 켠다*/
 .wf-appmenu { display:none; }
-/* 긴급·보완 머리표(12-06) — 메일 제목의 '(긴급)'처럼 제목 앞 글자. 긴급만 빨강, 보완은 같은 굵기 회색 */
+/* 긴급·보완 머리표(12-06) — 메일 제목의 '(긴급)'처럼 제목 앞 글자. 긴급만 빨강, 보완은 같은 굵기 회색*/
 .wf-tag { font-weight:700; color:var(--text-sub, #555); }
 .wf-tag.is-urgent { color:var(--danger); }
 .wf-revise { margin:0 0 12px; padding:10px 12px; border-left:3px solid var(--danger); background:var(--ds-urgent-soft); border-radius:4px; }
 .wf-revise strong { color:var(--danger); margin-right:8px; }
 .wf-urgent { display:inline-flex; align-items:center; gap:6px; }
-/* 받는 현장(12-06) — 찾기로 가린 칩 · 많을 때 높이 묶음 · 아래 줄(전체 선택 + 고른 수) */
+/* 받는 현장(12-06) — 찾기로 가린 칩 · 많을 때 높이 묶음 · 아래 줄(전체 선택 + 고른 수)*/
 .wf-dialog .wf-sites .wf-site[hidden] { display:none; }
 .wf-sites.is-many { max-height:180px; overflow-y:auto; padding:2px; }
 .wf-site-find { margin-bottom:8px; }

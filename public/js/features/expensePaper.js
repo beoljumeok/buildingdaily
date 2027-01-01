@@ -1,5 +1,5 @@
 // 지출품의서 전용: 엑셀의 셀 서식으로 그림을 만들고, 실제 A4 남은 자리에 맞춘다.
-// ponytail: 새 라이브러리 없이 브라우저의 HTML/SVG/Canvas를 쓴다. 부동 도형은 원본 그림 경로로 둔다.
+// 설계 메모: 새 라이브러리 없이 브라우저의 HTML/SVG/Canvas를 쓴다. 부동 도형은 원본 그림 경로로 둔다.
 const MM = 96 / 25.4, PAGE_H = 277 * MM - 4;
 const TAGS = new Set('TABLE THEAD TBODY TFOOT TR TD TH COLGROUP COL SPAN DIV P BR B STRONG I EM U S FONT A SUP SUB'.split(' '));
 const PROPS = /^(font(-family|-size|-weight|-style)?|color|background-color|text-align|vertical-align|text-decoration|white-space(-collapse)?|text-wrap-mode|word-break|overflow-wrap|line-height|width|height|min-width|padding(-top|-right|-bottom|-left)?|border(-collapse|-spacing|-(top|right|bottom|left)(-(width|style|color))?|-width|-style|-color)?|table-layout|display|visibility)$/;
@@ -42,7 +42,7 @@ export async function excelClipboardImage(raw) {
             }
         };
         for (const rule of rules) {
-            try { if (node.matches(rule.selectorText)) put(rule.style); } catch { /* 지원하지 않는 엑셀 선택자는 건너뛴다. */ }
+            try { if (node.matches(rule.selectorText)) put(rule.style); } catch { /* 지원하지 않는 엑셀 선택자는 건너뛴다.*/ }
         }
         put(node.style);
         for (const child of node.childNodes) el.appendChild(copy(child));
@@ -113,7 +113,7 @@ export async function fitExpensePaper(root) {
     // 폭을 다 썼을 때 그림마다 높이
     const fullHeights = () => copies.map((img, i) => img.getBoundingClientRect().width * images[i].naturalHeight / images[i].naturalWidth);
     const sum = list => list.reduce((a, b) => a + b, 0);
-    // ponytail: 매우 긴 제목·비고도 잘라내지 않는다. 그림 자리 40mm 가 안 남을 때만 문서 전체를 줄인다.
+    // 설계 메모: 매우 긴 제목·비고도 잘라내지 않는다. 그림 자리 40mm 가 안 남을 때만 문서 전체를 줄인다.
     const least = Math.min(40 * MM, sum(fullHeights()));
     let zoom = 1;
     while (paper.getBoundingClientRect().height + least > PAGE_H && zoom > 0.01) {
@@ -121,7 +121,7 @@ export async function fitExpensePaper(root) {
     }
     inner.style.zoom = zoom < 1 ? zoom.toFixed(2) : '';
     // 한 장이거나, 줄이지 않고도 한 쪽에 다 들어가면 한 쪽. 여러 장이 넘치면 첫 장은 표 아래에 두고
-    //   둘째 장부터 새 쪽에 한 장씩 크게 — 한 쪽에 몰면 A4 두 장이 70×99mm 가 되어 금액이 안 읽혔다(12-23).
+    // 둘째 장부터 새 쪽에 한 장씩 크게 — 한 쪽에 몰면 A4 두 장이 70×99mm 가 되어 금액이 안 읽혔다(12-23).
     const heights = fullHeights(), total = sum(heights), box = paper.getBoundingClientRect();
     const available = PAGE_H - box.height, split = copies.length > 1 && total > available;
     const attach = copies[0]?.closest('.exp-doc-attach').getBoundingClientRect();

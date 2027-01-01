@@ -51,7 +51,7 @@ self.addEventListener('fetch', event => {
                 const clone = response.clone();
                 // 응답을 먼저 전달하고 캐시 쓰기가 끝날 때까지 워커를 살려 둔다.
                 event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(request, clone))
-                    .catch(() => { /* 캐시 쓰기 실패가 온라인 응답에 영향을 주지 않는다. */ }));
+                    .catch(() => { /* 캐시 쓰기 실패가 온라인 응답에 영향을 주지 않는다.*/ }));
             }
             return response;
         }, async () => {

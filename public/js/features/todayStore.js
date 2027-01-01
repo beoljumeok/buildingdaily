@@ -43,22 +43,22 @@ async function addComplaint(d) {
         tags: [], photos: [], createdAt: sv(), updatedAt: sv(),
     };
     // 민원 문서와 record 를 **batch 한 번**에 쓴다(api/records.js). 예전엔 민원을 먼저 쓰고
-    //   dual-write 를 따로 기다려, 그 사이 창이 닫히면 record 없는 민원이 남았다 —
-    //   모아보기·습관 달력은 records 를 읽으므로 그 민원이 두 화면에서 통째로 빠진다.
-    //   d.rawInput = 소장이 친 원문. 없으면(옛 경로) 정리된 문장으로 대체한다.
+    // dual-write 를 따로 기다려, 그 사이 창이 닫히면 record 없는 민원이 남았다 —
+    // 모아보기·습관 달력은 records 를 읽으므로 그 민원이 두 화면에서 통째로 빠진다.
+    // d.rawInput = 소장이 친 원문. 없으면(옛 경로) 정리된 문장으로 대체한다.
     const made = await commitComplaintCreate(data, {
         source: 'today',
         aiStatus: 'ok',
         rawText: d.rawInput || content,
-        inputId: d.inputId || null,     // P0-4: '원본 즉시 저장' 문서와 같은 사슬
+        inputId: d.inputId || null,     // '원본 즉시 저장' 문서와 같은 사슬
         legacyCategory: String(d.category || '').trim(),
     });
     // 천장에 걸린 것은 실패가 아니다 — 쓰기는 큐에 남아 민원·record 가 함께 반영된다.
-    //   실패로 치면 초안이 그대로 남아, 다시 저장할 때 같은 민원이 두 벌이 된다(§4.13).
+    // 실패로 치면 초안이 그대로 남아, 다시 저장할 때 같은 민원이 두 벌이 된다.
     if (made.slow) uiToast('연결이 느려 저장 확인이 늦어요. 창을 닫지 말고 잠시 기다려 주세요.', 'info', 6000);
     // 문서 ID를 앵커로 남긴다 — "아까 507호 거 지워" 참조해소용
     // inputId 도 같이 들고 다닌다 — '구분 바꾸기'로 옮겨도 같은 입력에서 나왔다는 사슬이 안 끊긴다.
-    //   업무일지를 지울 때 "같은 입력의 민원도 지울까요"를 묻는 근거가 이 값이다(worklog.js).
+    // 업무일지를 지울 때 "같은 입력의 민원도 지울까요"를 묻는 근거가 이 값이다(worklog.js).
     return mkAnchor({ kind: '민원', id: made.id, line: content, category: d.category, date: d.date, status: '처리중', inputId: d.inputId || null, at: timeLabel(),
         origin: d.origin || '', fallback: !!d.fallback });
 
@@ -66,13 +66,13 @@ async function addComplaint(d) {
 
 // 같은 날짜의 일지 여러 줄은 그 날짜 문서 하나에 모아서 한 번에 append (날짜당 1문서 유지 → 모아보기 통합)
 // S5: 설비 점검을 그 날짜 workLogs 문서의 inspection 필드로 저장 (표준서식 6b가 읽음)
-// P0-3 dual-write 를 여기 붙이지 않는다 — 빠뜨린 게 아니라 뺀 것이다.
-//   근거(2026-08-26 라이브 실측): inspection 이 있는 workLogs 문서 10건이 **전부 content 를 갖고 있다**
-//   (content 가 빈 inspection 문서 0건). 설비 점검은 항상 일지 줄과 함께 들어오므로
-//   그 줄이 appendLogLines 에서 이미 records 로 간다. 여기서 또 만들면 같은 사건이 두 번 기록된다.
-//   inspection 은 '그 기록의 부가 정보'이지 별도 기록이 아니다 — P0-7 에서 records.facility 로 흡수한다.
-//   ※ 이 판단을 뒤집으려면 먼저 위 실측을 다시 할 것(scripts/probe-live-schema.mjs).
-//     scripts/check-dualwrite.mjs 가 "여기 dual-write 가 없음"을 검사로 지키고 있다.
+// dual-write 를 여기 붙이지 않는다 — 빠뜨린 게 아니라 뺀 것이다.
+// 근거(2026-08-26 라이브 실측): inspection 이 있는 workLogs 문서 10건이 **전부 content 를 갖고 있다**
+// (content 가 빈 inspection 문서 0건). 설비 점검은 항상 일지 줄과 함께 들어오므로
+// 그 줄이 appendLogLines 에서 이미 records 로 간다. 여기서 또 만들면 같은 사건이 두 번 기록된다.
+// inspection 은 '그 기록의 부가 정보'이지 별도 기록이 아니다 — records.facility 로 흡수한다.
+// ※ 이 판단을 뒤집으려면 먼저 위 실측을 다시 할 것(scripts/probe-live-schema.mjs).
+// scripts/check-dualwrite.mjs 가 "여기 dual-write 가 없음"을 검사로 지키고 있다.
 async function persistInspection(date, insp) {
     const isToday = date === getTodayStr();
     const { id, before, patch } = await writeWorkLogDay(date, current => ({
@@ -114,8 +114,8 @@ async function saveInspectionDraft(date, slots) {
 // 검색은 content 문자열 경로로 그대로 동작한다(조용한 열화 — 깨지지 않음).
 // 붙인 사진을 그 날짜 일지 문서의 workPhotos 로 올린다.
 // 줄이 아니라 '하루' 단위다 — workPhotos 는 문서 필드고, 업무 기록 화면·표준일지가 읽는
-//   자리도 같다. 어느 줄의 사진인지까지 나누려면 스키마를 바꿔야 하는데, 소장이 하루에
-//   찍는 사진은 그날 일의 증빙이지 특정 문장의 증빙이 아니라 그럴 값어치가 없다.
+// 자리도 같다. 어느 줄의 사진인지까지 나누려면 스키마를 바꿔야 하는데, 소장이 하루에
+// 찍는 사진은 그날 일의 증빙이지 특정 문장의 증빙이 아니라 그럴 값어치가 없다.
 // 실패해도 글은 이미 저장된 뒤다 — 사진만 초안에 남겨 다시 시도할 수 있게 둔다.
 // 모아보기가 과거 월을 보고 있어도 당월 캐시(currentMonthLogs)가 어긋나지 않게 갱신·내림차순 유지한다(2026-12-18).
 function syncCurrentMonthLog(id, date, patch) {
@@ -152,8 +152,8 @@ async function appendLogLines(date, items) {
     const joined = items.map(x => x.line).join('\n');
     // 폴백 저장 등으로 한 항목이 여러 줄일 수 있어 실제 저장 줄 단위로 펼친다 (앵커 로직과 같은 기준)
     // at = 적은 시각('HH:MM'). 일지는 하루에 문서 하나라 문서의 timestamp 로는 "이 줄을 언제
-    //   적었나"를 알 수 없다 — 줄마다 남겨야 모아보기에서 '15:10 · 시설·수리'로 보여줄 수 있다.
-    //   옛 기록에는 없다(뒤늦게 붙인 필드). 읽는 쪽은 없을 때를 반드시 견뎌야 한다.
+    // 적었나"를 알 수 없다 — 줄마다 남겨야 모아보기에서 '15:10 · 시설·수리'로 보여줄 수 있다.
+    // 옛 기록에는 없다(뒤늦게 붙인 필드). 읽는 쪽은 없을 때를 반드시 견뎌야 한다.
     const at = timeLabel();
     const meta = items.flatMap(x => String(x.line).split('\n').map(s => s.trim()).filter(Boolean)
         .map(line => ({ line, cat: x.category || '', loc: (x.src && x.src.location) || '', at })));
@@ -167,15 +167,15 @@ async function appendLogLines(date, items) {
     });
     syncCurrentMonthLog(logId, date, { content: patch.content });
 
-    // ── P0-3 dual-write ──────────────────────────────────────────────
+    // ── dual-write ──────────────────────────────────────────────
     // 기존 저장이 끝난 뒤에 부른다. 이 호출은 절대 throw 하지 않으며,
-    //   실패해도 위 workLogs 저장은 이미 끝나 있다. 실패는 recordFailures 에 남는다.
-    //   읽는 쪽은 아직 records 를 안 본다(P0-7 에서 화면을 옮긴다).
+    // 실패해도 위 workLogs 저장은 이미 끝나 있다. 실패는 recordFailures 에 남는다.
+    // 읽는 쪽은 아직 records 를 안 본다(화면을 옮긴다).
     //
     // meta 가 아니라 items 에서 만든다. meta 는 workLogs 에 저장되는 필드라
-    //   거기에 원문을 넣으면 **기존 컬렉션의 형태가 바뀐다**(P0-3 승인 조건 위반).
-    //   items[].src 가 draft 이고 draft.rawInput 이 소장이 친 원문이다.
-    //   한 draft 가 여러 줄이면 그 줄들이 같은 원문을 공유한다(같은 입력에서 나왔으므로).
+    // 거기에 원문을 넣으면 **기존 컬렉션의 형태가 바뀐다**(승인 조건 위반).
+    // items[].src 가 draft 이고 draft.rawInput 이 소장이 친 원문이다.
+    // 한 draft 가 여러 줄이면 그 줄들이 같은 원문을 공유한다(같은 입력에서 나왔으므로).
     await dualWriteRecords(items.flatMap((it) => {
         const src = it.src || {};
         return String(it.line).split('\n').map((s) => s.trim()).filter(Boolean)
@@ -186,7 +186,7 @@ async function appendLogLines(date, items) {
                 kind: '일지',
                 aiStatus: 'ok',            // 오늘 적기는 AI 추출을 거친 결과다
                 source: 'today',
-                inputId: src.inputId || null,   // P0-4: '원본 즉시 저장' 문서와 같은 사슬
+                inputId: src.inputId || null,   // '원본 즉시 저장' 문서와 같은 사슬
                 loc: src.location || '', at,
                 legacyCategory: it.category || '',
                 workLogId: logId,
@@ -220,8 +220,8 @@ function findLogLine(data, a) {
 async function removeStored(a) {
     if (a.kind === '민원') {
         // 민원 삭제와 대응 record 닫기를 batch 한 번에(api/records.js). 예전엔 record 쪽을
-        //   기다리지 않아, 그 사이 창이 닫히면 원본 없는 record(고아)가 남았다.
-        //   record 는 지우지 않고 닫는다 — 증거 시스템에서는 '지웠다'는 사실도 기록이어야 한다.
+        // 기다리지 않아, 그 사이 창이 닫히면 원본 없는 record(고아)가 남았다.
+        // record 는 지우지 않고 닫는다 — 증거 시스템에서는 '지웠다'는 사실도 기록이어야 한다.
         const del = await commitComplaintDelete(a.id, { reason: '원본 민원 삭제' });
         logChange(`complaints/${a.id}`, a.line, '', { date: a.date || '', kind: '민원', op: 'delete' });
         if (del.slow) uiToast('연결이 느려 확인이 늦어요. 목록에서 사라졌으면 지워진 거예요.', 'info', 6000);

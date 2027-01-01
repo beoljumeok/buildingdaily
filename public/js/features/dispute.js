@@ -1,8 +1,8 @@
 // ============================================
 // 분쟁 도우미 — 집합건물 분쟁 상담 챗
-//   백엔드: Cloud Function disputeChat (functions/dispute.js, 운영 가이드 §4.11)
-//   대화는 세션 메모리(state)에만 둔다 — 백엔드가 stateless라 저장/불러오기 없음.
-//   ponytail: 영속·스트리밍은 후속 — aptCol('disputeChats') + onSnapshot이 자연스러운 경로
+// 백엔드: Cloud Function disputeChat (functions/dispute.js, 운영 원칙)
+// 대화는 세션 메모리(state)에만 둔다 — 백엔드가 stateless라 저장/불러오기 없음.
+// 설계 메모: 영속·스트리밍은 후속 — aptCol('disputeChats') + onSnapshot이 자연스러운 경로
 // ============================================
 import { state } from '../store.js';
 import { auth } from '../api/firebase.js';
@@ -12,18 +12,18 @@ import { fetchWithTimeout, withTimeout } from '../utils/date.js';
 const FN_URL = 'https://us-central1-buildingdaily-app.cloudfunctions.net/disputeChat';
 
 // 2026-08-26 실사용 장애: 여기가 무한 로딩이었다. 맨 fetch 라 상한이 아예 없었고,
-//   서버(functions/dispute.js)는 timeoutSeconds:120 이라 최악 2분을 그냥 기다렸다.
-//   §4.13 의 "클라이언트 상한 > 서버 상한" 원칙에서 의도적으로 벗어난 자리다 —
-//   today.js 가 추출에서 같은 선택을 했다. 버려진 응답에 과금될 수 있지만,
-//   2분 동안 화면이 멎어 있는 쪽이 훨씬 나쁘다(실제로 발생).
-//   45초 = 검색(임베딩)+생성이 정상일 때의 몇 배 여유. 더 줄이려면 실측부터 할 것.
+// 서버(functions/dispute.js)는 timeoutSeconds:120 이라 최악 2분을 그냥 기다렸다.
+// "클라이언트 상한 > 서버 상한" 원칙에서 의도적으로 벗어난 자리다 —
+// today.js 가 추출에서 같은 선택을 했다. 버려진 응답에 과금될 수 있지만,
+// 2분 동안 화면이 멎어 있는 쪽이 훨씬 나쁘다(실제로 발생).
+// 45초 = 검색(임베딩)+생성이 정상일 때의 몇 배 여유. 더 줄이려면 실측부터 할 것.
 const CHAT_TIMEOUT_MS = 45000;
 const TOKEN_TIMEOUT_MS = 10000;
 
 state.disputeMsgs = [];       // {role:'user'|'assistant', content, refs?, error?}
 state.disputeSending = false;
 // 상담 번호 — '새 상담'마다 올린다. 답을 기다리는 사이 새 상담을 열면, 늦게 온 이전 질문의 답이
-//   새 상담에 붙었다(QA 12-01 §7). 응답은 자기 상담 번호가 지금과 같을 때만 화면·대화에 넣는다.
+// 새 상담에 붙었다(QA 12-01 ). 응답은 자기 상담 번호가 지금과 같을 때만 화면·대화에 넣는다.
 let chatSeq = 0;
 
 function renderRefs(refs) {
@@ -134,7 +134,7 @@ export async function sendDisputeMsg() {
     const my = chatSeq;
     try {
         // 세션이 끊겼으면 currentUser 가 null 이다 — 그대로 두면 TypeError 가 화면까지 올라온다.
-        // §4.11 무중단 원칙: 죽는 것보다 무슨 일인지 말해 주는 쪽.
+        // 무중단 원칙: 죽는 것보다 무슨 일인지 말해 주는 쪽.
         if (!auth.currentUser) throw new Error('로그인이 풀렸어요. 새로고침한 뒤 다시 물어봐 주세요.');
         const token = await withTimeout(auth.currentUser.getIdToken(), TOKEN_TIMEOUT_MS,
             '로그인 확인이 늦어요. 잠시 후 다시 물어봐 주세요.');

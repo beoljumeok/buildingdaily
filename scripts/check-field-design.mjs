@@ -108,7 +108,7 @@ try {
     await p.waitForTimeout(100);
     assert.ok(await p.locator('#wfEvidenceNote').isVisible(),'증빙 편집 화면 연결');
     await p.keyboard.press('Escape');
-    // 12-02: 목록의 완료는 증빙 창으로 간다(실제 점검일 필수 — QA 12-01 §3). 날짜를 넣고 저장해야 완료된다
+    // 12-02: 목록의 완료는 증빙 창으로 간다(실제 점검일 필수 — QA 12-01 ). 날짜를 넣고 저장해야 완료된다
     await p.locator('#safetyListArea > .insp-row .insp-done-btn[data-complete="1"]').first().click();
     await p.locator('#wfEvidenceDate').fill('2026-11-27');
     await p.locator('[data-op=saveEvidence]').click();

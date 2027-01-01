@@ -17,7 +17,7 @@ initializeApp();
 
 // 비용 안전장치: 동시에 떠있을 수 있는 인스턴스 최대 10개
 // invoker: "public" — Gen2 기본은 비공개. HTTP 호출 자체를 받기 위해 공개.
-//                     실제 보호는 각 함수 내부의 Bearer ADMIN_SECRET 검증이 담당.
+// 실제 보호는 각 함수 내부의 Bearer ADMIN_SECRET 검증이 담당.
 setGlobalOptions({ maxInstances: 10, invoker: "public" });
 
 // Firebase Secret Manager에 저장된 관리자 시크릿 참조
@@ -55,11 +55,11 @@ function checkAdminAuth(req, res) {
  * 신규 아파트 문서 생성.
  *
  * 사용법:
- *   curl -X POST \
- *        -H "Authorization: Bearer <ADMIN_SECRET>" \
- *        -H "Content-Type: application/json" \
- *        -d '{"aptId":"demo-apt","name":"데모 아파트","plan":"demo"}' \
- *        https://us-central1-buildingdaily-app.cloudfunctions.net/createApartment
+ *  curl -X POST \
+ *  -H "Authorization: Bearer <ADMIN_SECRET>" \
+ *  -H "Content-Type: application/json" \
+ *  -d '{"aptId":"demo-apt","name":"데모 아파트","plan":"demo"}' \
+ *  https://us-central1-buildingdaily-app.cloudfunctions.net/createApartment
  *
  * plan: standard(기본) | demo. demo는 seedDemoData 함수가 시드 가능한 표시
  * 멱등성: aptId가 이미 존재하면 409 반환 (중복 생성 방지)
@@ -114,11 +114,11 @@ exports.createApartment = onRequest(
  * 기존 claims는 merge됨 (setCustomUserClaims는 전체 교체이므로 먼저 읽어서 합침).
  *
  * 사용법:
- *   curl -X POST \
- *        -H "Authorization: Bearer <ADMIN_SECRET>" \
- *        -H "Content-Type: application/json" \
- *        -d '{"email":"user@example.com","aptId":"demo-apt","role":"staff"}' \
- *        https://us-central1-buildingdaily-app.cloudfunctions.net/assignUserClaims
+ *  curl -X POST \
+ *  -H "Authorization: Bearer <ADMIN_SECRET>" \
+ *  -H "Content-Type: application/json" \
+ *  -d '{"email":"user@example.com","aptId":"demo-apt","role":"staff"}' \
+ *  https://us-central1-buildingdaily-app.cloudfunctions.net/assignUserClaims
  *
  * role 허용값: staff | officer | viewer
  * 완료 후: 사용자가 로그아웃 → 재로그인해야 토큰에 반영됨
@@ -134,7 +134,7 @@ exports.assignUserClaims = onRequest(
 
     const { email, aptId, role } = req.body ?? {};
     // dev(개발자 전체 관제)는 aptId를 주지 않는다 — 붙이는 순간 보안규칙이 그 아파트를
-    //   실제로 열어준다. 본사 계정에 aptId를 안 주는 것과 같은 이유다(functions/hq.js 주석).
+    // 실제로 열어준다. 본사 계정에 aptId를 안 주는 것과 같은 이유다(functions/hq.js 주석).
     const isDev = role === "dev";
     if (!email || !role || (!aptId && !isDev)) {
       res.status(400).json({ ok: false, error: "email, role 필수 (dev 외에는 aptId도 필수)" });
@@ -172,11 +172,11 @@ exports.assignUserClaims = onRequest(
  * 보안규칙상 클라이언트는 users/* write 불가 → Admin SDK로만 생성 가능.
  *
  * 사용법:
- *   curl -X POST \
- *        -H "Authorization: Bearer <ADMIN_SECRET>" \
- *        -H "Content-Type: application/json" \
- *        -d '{"email":"user@example.com","aptId":"demo-apt","role":"staff","title":"관리소장"}' \
- *        https://us-central1-buildingdaily-app.cloudfunctions.net/createUserDoc
+ *  curl -X POST \
+ *  -H "Authorization: Bearer <ADMIN_SECRET>" \
+ *  -H "Content-Type: application/json" \
+ *  -d '{"email":"user@example.com","aptId":"demo-apt","role":"staff","title":"관리소장"}' \
+ *  https://us-central1-buildingdaily-app.cloudfunctions.net/createUserDoc
  *
  * role 허용값: staff | officer | viewer
  * title: 자유 문자열 (예: 관리소장, 회장, 부회장, 감사)
@@ -220,8 +220,8 @@ exports.createUserDoc = onRequest(
     }
 
     // 신규 계정은 최초 로그인 때 비밀번호를 반드시 바꾸게 한다.
-    //   초기 비밀번호는 계정을 만든 관리자가 알고 있다 — 안 바꾸면 그 사람이 계속 들어갈 수 있고,
-    //   "기록은 사후에 조작되지 않는다"는 제품의 핵심 주장이 성립하지 않는다.
+    // 초기 비밀번호는 계정을 만든 관리자가 알고 있다 — 안 바꾸면 그 사람이 계속 들어갈 수 있고,
+    // "기록은 사후에 조작되지 않는다"는 제품의 핵심 주장이 성립하지 않는다.
     // name = 실명. 공문 기안자란에 들어간다 — title(직책)은 이름을 대신할 수 없다.
     // 선택값이라 안 주면 필드를 아예 안 만든다(빈 문자열이 남으면 "있다"로 읽힌다).
     const doc = { role, title, email, mustChangePw: true, createdAt: FieldValue.serverTimestamp() };
@@ -242,11 +242,11 @@ exports.createUserDoc = onRequest(
  * 전제조건: Firebase Console에서 계정(email)이 이미 만들어져 있어야 함.
  *
  * 사용법:
- *   curl -X POST \
- *        -H "Authorization: Bearer <ADMIN_SECRET>" \
- *        -H "Content-Type: application/json" \
- *        -d '{"aptId":"demo-apt","name":"데모 아파트","email":"demo@example.com","role":"staff","title":"관리소장","plan":"demo"}' \
- *        https://us-central1-buildingdaily-app.cloudfunctions.net/provisionApartment
+ *  curl -X POST \
+ *  -H "Authorization: Bearer <ADMIN_SECRET>" \
+ *  -H "Content-Type: application/json" \
+ *  -d '{"aptId":"demo-apt","name":"데모 아파트","email":"demo@example.com","role":"staff","title":"관리소장","plan":"demo"}' \
+ *  https://us-central1-buildingdaily-app.cloudfunctions.net/provisionApartment
  *
  * plan: standard(기본) | demo. 데모 아파트면 "demo" 명시 → seedDemoData 호출 가능
  * 응답 예: { ok: true, steps: { apartment: {status:"created"}, claims: {...}, userDoc: {status:"created"} } }
@@ -261,7 +261,7 @@ exports.provisionApartment = onRequest(
     }
 
     // name 은 아파트 이름이다(apartments/{aptId}.name). 사람 실명은 userName 으로 받는다 —
-    //   같은 이름을 쓰면 현장명이 기안자란에 들어간다.
+    // 같은 이름을 쓰면 현장명이 기안자란에 들어간다.
     const { aptId, name, email, role, title, plan, userName } = req.body ?? {};
     if (!aptId || !name || !email || !role || !title) {
       res.status(400).json({ ok: false, error: "aptId, name, email, role, title 필수" });
@@ -351,23 +351,23 @@ exports.provisionApartment = onRequest(
  * 데모 아파트에 영업 시연용 샘플 데이터 시드.
  *
  * 안전판:
- *   1) apartments/{aptId}.plan === "demo" 만 허용 (실 운영 데이터 보호)
- *   2) 컬렉션별 멱등 — 이미 데이터 있는 컬렉션은 스킵, 비어있는 컬렉션만 채움
- *      → 결재 데이터 추가하려고 재호출해도 기존 민원/업무일지/일정은 유지됨
- *   3) overwrite:true 옵션 — 기존 문서를 전부 삭제하고 새 시드로 교체 (데모 데이터 갱신용)
- *      → 시드 내용을 바꾼 뒤 재시드할 때 사용. 안전판 1(plan==demo)은 그대로 적용
+ *  1) apartments/{aptId}.plan === "demo" 만 허용 (실 운영 데이터 보호)
+ *  2) 컬렉션별 멱등 — 이미 데이터 있는 컬렉션은 스킵, 비어있는 컬렉션만 채움
+ *  → 결재 데이터 추가하려고 재호출해도 기존 민원/업무일지/일정은 유지됨
+ *  3) overwrite:true 옵션 — 기존 문서를 전부 삭제하고 새 시드로 교체 (데모 데이터 갱신용)
+ *  → 시드 내용을 바꾼 뒤 재시드할 때 사용. 안전판 1(plan==demo)은 그대로 적용
  *
  * 시드 내용:
- *   - complaints 5건, workLogs 5건, events 5건
- *   - approvals 6건 (공문 3건 + 지출품의서 3건, 다양한 결재 상태)
- *   - meetings 2건
+ *  - complaints 5건, workLogs 5건, events 5건
+ *  - approvals 6건 (공문 3건 + 지출품의서 3건, 다양한 결재 상태)
+ *  - meetings 2건
  *
  * 사용법:
- *   curl -X POST \
- *        -H "Authorization: Bearer <ADMIN_SECRET>" \
- *        -H "Content-Type: application/json" \
- *        -d '{"aptId":"demo-apt"}' \
- *        https://us-central1-buildingdaily-app.cloudfunctions.net/seedDemoData
+ *  curl -X POST \
+ *  -H "Authorization: Bearer <ADMIN_SECRET>" \
+ *  -H "Content-Type: application/json" \
+ *  -d '{"aptId":"demo-apt"}' \
+ *  https://us-central1-buildingdaily-app.cloudfunctions.net/seedDemoData
  *
  * 응답: { ok: true, seeded: {...추가된 컬렉션}, skipped: {...이미 있어 건너뛴 컬렉션} }
  */
@@ -525,8 +525,8 @@ exports.seedDemoData = onRequest(
     ];
 
     // ── 컬렉션별 멱등 시드 ──────────────────────────────────────────────────
-    //   overwrite=true 면 기존 문서를 전부 삭제하고 새로 시드 (데모 데이터 교체용).
-    //   안전판은 그대로 — plan === "demo" 아파트에만 동작하므로 실 운영 데이터는 영향 없음.
+    // overwrite=true 면 기존 문서를 전부 삭제하고 새로 시드 (데모 데이터 교체용).
+    // 안전판은 그대로 — plan === "demo" 아파트에만 동작하므로 실 운영 데이터는 영향 없음.
     const seeded = {};
     const skipped = {};
     const overwritten = {};
@@ -604,16 +604,16 @@ exports.ping = onRequest((req, res) => {
  * 본사(HQ) 프로비저닝 — 조직 생성 + 산하 건물 연결 + 본사 계정 claims 발급
  *
  * 이 함수는 반드시 checkAdminAuth로 시작한다.
- *   setGlobalOptions의 invoker:"public"(§3.6) 때문에 새 함수도 자동으로 인터넷에 열린다.
- *   admin 검증을 빠뜨리면 누구나 자기 계정에 hq claims를 발급받아 남의 건물을 열람할 수 있다.
+ *  setGlobalOptions의 invoker:"public" 때문에 새 함수도 자동으로 인터넷에 열린다.
+ *  admin 검증을 빠뜨리면 누구나 자기 계정에 hq claims를 발급받아 남의 건물을 열람할 수 있다.
  *
  * 사용:
- *   curl -X POST -H "Authorization: Bearer $ADMIN_SECRET" -H "Content-Type: application/json" \
- *        -d '{"orgId":"wm-hanul","name":"한울위탁관리","email":"hq@example.com","aptIds":["my-apt"]}' \
- *        https://us-central1-buildingdaily-app.cloudfunctions.net/provisionOrg
+ *  curl -X POST -H "Authorization: Bearer $ADMIN_SECRET" -H "Content-Type: application/json" \
+ *  -d '{"orgId":"wm-hanul","name":"한울위탁관리","email":"hq@example.com","aptIds":["my-apt"]}' \
+ *  https://us-central1-buildingdaily-app.cloudfunctions.net/provisionOrg
  *
  * 멱등성: 같은 값으로 다시 호출해도 안전(merge/set). 건물 연결은 추가만 하고 기존 것을 지우지 않는다.
- *   연결 해제는 orgs/{orgId}/buildings/{aptId} 문서를 콘솔에서 삭제.
+ *  연결 해제는 orgs/{orgId}/buildings/{aptId} 문서를 콘솔에서 삭제.
  */
 exports.provisionOrg = onRequest({ invoker: "public", secrets: [adminSecret] }, async (req, res) => {
   if (!checkAdminAuth(req, res)) return;   // 첫 줄. 절대 빼지 말 것
@@ -654,13 +654,13 @@ exports.provisionOrg = onRequest({ invoker: "public", secrets: [adminSecret] }, 
     }
 
     // 본사 계정 claims — aptId를 주지 않는다.
-    //   주는 순간 보안규칙이 그 건물을 실제로 열어주고, auth.js가 단일건물 흐름으로 빠져
-    //   마스터뷰가 아니라 소장 화면이 뜬다.
+    // 주는 순간 보안규칙이 그 건물을 실제로 열어주고, auth.js가 단일건물 흐름으로 빠져
+    // 마스터뷰가 아니라 소장 화면이 뜬다.
     let claimed = null;
     if (email) {
       const user = await auth.getUserByEmail(email);
       const existing = user.customClaims ?? {};
-      // setCustomUserClaims는 전체 교체 — 기존 claims를 읽어 merge (§3.5)
+      // setCustomUserClaims는 전체 교체 — 기존 claims를 읽어 merge
       const next = { ...existing, orgId, role: "hq" };
       delete next.aptId;                      // 소장→본사 전환 시 잔존 aptId 제거
       await auth.setCustomUserClaims(user.uid, next);
@@ -679,7 +679,7 @@ exports.provisionOrg = onRequest({ invoker: "public", secrets: [adminSecret] }, 
   }
 });
 
-// ── 분쟁 도우미 (참고챗봇 → Firebase+Gemini 이식, functions/dispute.js) ──────
+// ── 분쟁 도우미 (Firebase+Gemini 기반 구현, functions/dispute.js) ──────
 exports.disputeChat = require("./dispute").disputeChat;
 // 앱 AI 공통 프록시 (공문 다듬기·회의 안건·간편기록 추출) — 클라이언트 키 노출 제거
 exports.geminiText = require("./gemini").geminiText;
@@ -695,7 +695,7 @@ exports.hqMarket = require("./market").hqMarket;   // 2026-12-25 사업장 분�
 // 승강기 정기검사 만료일 → 법정점검 D-day 자동 등록 (functions/elevator.js)
 exports.syncElevatorCheckups = require("./elevator").syncElevatorCheckups;
 // 기상청 ASOS 일자료 → 관리일지 헤더 날씨 (functions/weather.js)
-//   누수·동파 보험 청구에서 그날의 강수·한파가 인과관계 근거가 된다.
+// 누수·동파 보험 청구에서 그날의 강수·한파가 인과관계 근거가 된다.
 exports.getWeather = require("./weather").getWeather;
 // 매일 07:00 KST — 전날 날씨를 자동 기록(사람이 화면을 열었는지와 무관)
 exports.backfillWeather = require("./weather").backfillWeather;
@@ -707,14 +707,14 @@ exports.listDemoSites = require("./invite").listDemoSites;
 exports.clearMustChangePw = require("./invite").clearMustChangePw;
 
 // 현장·계정 일괄 개설 — 여러 현장 온보딩용 (판매 전 점검 D5, functions/bulk.js)
-//   provisionApartment와 달리 Auth 계정 생성까지 한다. 전부 검사한 뒤에 하나라도 만든다.
+// provisionApartment와 달리 Auth 계정 생성까지 한다. 전부 검사한 뒤에 하나라도 만든다.
 exports.provisionBulk = require("./bulk").provisionBulk;
-// 비밀번호 분실 복구 (판매 전 점검 B6) — 임시 비밀번호 재발급 + 강제 변경 + 세션 무효화
-//   이게 있어야 B5의 서버 측 강제를 켤 수 있다(잠긴 계정을 푸는 유일한 수단)
+// 비밀번호 분실 복구 — 임시 비밀번호 재발급 + 강제 변경 + 세션 무효화
+// 이게 있어야 B5의 서버 측 강제를 켤 수 있다(잠긴 계정을 푸는 유일한 수단)
 exports.resetUserPassword = require("./bulk").resetUserPassword;
 
 // 개인정보 파기 — 계약 종료 시 현장 하나를 통째로 (판매 전 점검 C4, functions/purge.js)
-//   confirm 없이 부르면 목록만 세어 보여 준다. 되돌릴 수 없으니 반드시 먼저 그렇게 볼 것.
+// confirm 없이 부르면 목록만 세어 보여 준다. 되돌릴 수 없으니 반드시 먼저 그렇게 볼 것.
 exports.purgeApartment = require("./purge").purgeApartment;
 
 // 카카오톡 챗봇 — 스킬 서버(웹훅) + 앱에서 쓰는 연결코드 발급
@@ -728,8 +728,8 @@ exports.issueKakaoLinkCode = require("./kakao").issueKakaoLinkCode;
  * 계정**을 대상으로 한다 — 관리자가 초기 비밀번호를 알고 있는 상태를 끊을 때.
  * 실사용자가 갑자기 변경 화면을 만나면 당황하므로, 언제 붙일지는 사람이 정한다(자동 아님).
  *
- *   curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json"  *        -d '{"email":"admin@example.com"}' .../setMustChangePw
- *   해제하려면 {"email":"...","value":false}
+ *  curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json" * -d '{"email":"admin@example.com"}' .../setMustChangePw
+ *  해제하려면 {"email":"...","value":false}
  */
 exports.setMustChangePw = onRequest({ invoker: "public", secrets: [adminSecret] }, async (req, res) => {
   if (!checkAdminAuth(req, res)) return;
@@ -742,8 +742,8 @@ exports.setMustChangePw = onRequest({ invoker: "public", secrets: [adminSecret] 
   try {
     const user = await getAuth().getUserByEmail(email);
     // 플래그는 Custom Claims가 진실원본이다. users 문서는 관리자가 눈으로 보기 위한 사본.
-    //   본사·개발자 계정은 aptId가 없어 보안규칙상 자기 users 문서를 읽지 못한다
-    //   (users 규칙이 token.aptId is string을 요구) → 문서에만 두면 그 계정들엔 강제가 안 걸린다.
+    // 본사·개발자 계정은 aptId가 없어 보안규칙상 자기 users 문서를 읽지 못한다
+    // (users 규칙이 token.aptId is string을 요구) → 문서에만 두면 그 계정들엔 강제가 안 걸린다.
     const cur = (await getAuth().getUser(user.uid)).customClaims ?? {};
     // 세울 때는 기준점(pwBase)을 같이 적고, 풀 때는 지운다(invite.js 2-28 — 남은 기준점은 오판의 씨앗)
     const { pwBase, ...rest } = cur;   // eslint-disable-line no-unused-vars

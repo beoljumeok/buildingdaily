@@ -1,7 +1,7 @@
 // 기안·지출품의서 문서 — 한글을 어절(띄어쓰기) 단위로 꺾는가 (2026-10-19 UX 점검 · 회의록과 같은 이유)
 //
-//   node scripts/check-doc-keepall.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-doc-keepall.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// node scripts/check-doc-keepall.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-doc-keepall.mjs --mutate 고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
 //
 // 예전엔 글자 단위로 꺾여 "시/행하기로"처럼 낱말이 두 줄에 걸쳤다. 값이 있는지가 아니라 실제 렌더에서 어절이
 // 두 줄에 걸쳤는지를 센다. 문장은 실제 입력처럼 줄바꿈 없이 길게 — 지어낸 예시다.

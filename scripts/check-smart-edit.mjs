@@ -1,19 +1,19 @@
 // 오늘 적기 '고치기'가 새 기록처럼 쓴 말을 평소처럼 정리하는지 — 가짜 Firestore 위의 실제 앱 코드로 잰다
-//   실행: node scripts/check-smart-edit.mjs            (운영 데이터 접근 없음)
-//        node scripts/check-smart-edit.mjs --mutate   (고친 것을 하나씩 되돌려 빨개지는지)
+// 실행: node scripts/check-smart-edit.mjs (운영 데이터 접근 없음)
+// node scripts/check-smart-edit.mjs --mutate (고친 것을 하나씩 되돌려 빨개지는지)
 //
-//   배경: 2026-12-10. 민원 "관리단 임시총회 차량 등록 요청 처리"를 고치며 소장이
-//   "211호, 901호 방문차량 등록 요청 처리했고, 11월 관리단 임시총회 진행했어" → 다시 앞에 "어제"를 붙였고,
-//   그 말이 그대로 12-09 표준일지 ③민원 칸에 인쇄됐다(today.js applySmartEdit 주석).
+// 배경: 2026-12-10. 민원 "관리단 임시총회 차량 등록 요청 처리"를 고치며 소장이
+// "211호, 901호 방문차량 등록 요청 처리했고, 11월 관리단 임시총회 진행했어" → 다시 앞에 "어제"를 붙였고,
+// 그 말이 그대로 12-09 표준일지 ③민원 칸에 인쇄됐다(today.js applySmartEdit 주석).
 //
-//   S1 실제 사고 ③단계 — 민원은 제자리에서 정리된 문장으로, 회의는 같은 날 일지로. 날짜 말이 없으니 어제 그대로
-//   S2 실제 사고 ④단계 — "어제 …했어" 로 한 번 더 고쳐도 '어제' 가 안 남고 날짜도 어제 그대로(연속 고치기)
-//   S3 짧은 정정("결로였어") · 날짜만 남는 말("어제였어")은 AI 를 안 타고 그대로 바뀐다
-//   S4 같은 구분이 없어도 민원은 민원으로 남고 말투만 빠진다
-//   S5 AI 가 delete 로 읽어도 지우지 않는다 · AI 실패면 그대로 바뀐다
-//   S6 일지를 "어제 …했어" 로 고치면 어제 문서로 옮겨지고 오늘 문서에서 빠진다
-//   S7 사흘 이상 지난 날짜로 새로 가면 묻는다 · 취소하면 아무것도 안 바뀐다
-//   S8 나눈 기록 저장이 실패하면 원래 기록은 그대로다
+// S1 실제 사고 ③단계 — 민원은 제자리에서 정리된 문장으로, 회의는 같은 날 일지로. 날짜 말이 없으니 어제 그대로
+// S2 실제 사고 ④단계 — "어제 …했어" 로 한 번 더 고쳐도 '어제' 가 안 남고 날짜도 어제 그대로(연속 고치기)
+// S3 짧은 정정("결로였어") · 날짜만 남는 말("어제였어")은 AI 를 안 타고 그대로 바뀐다
+// S4 같은 구분이 없어도 민원은 민원으로 남고 말투만 빠진다
+// S5 AI 가 delete 로 읽어도 지우지 않는다 · AI 실패면 그대로 바뀐다
+// S6 일지를 "어제 …했어" 로 고치면 어제 문서로 옮겨지고 오늘 문서에서 빠진다
+// S7 사흘 이상 지난 날짜로 새로 가면 묻는다 · 취소하면 아무것도 안 바뀐다
+// S8 나눈 기록 저장이 실패하면 원래 기록은 그대로다
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
 
@@ -24,7 +24,7 @@ const MUTS = [
     ['기준일 = 원래 날짜', 'today.js', 'const base = said ? getTodayStr() : origDate;', 'const base = getTodayStr();', ['S1']],
     ['날짜만 남는 말 제외', 'today.js', '    if (!rest) return false;\r\n', '', ['S3']],
     // ('명령은 실행 안 함'은 머테이션을 걸지 않는다 — op 검사를 풀어도 바로 뒤 items 배열 검사가 같은 걸 막고,
-    //   applySmartEdit 안에는 지우는 경로 자체가 없다. S5 가 결과만 지킨다.)
+    // applySmartEdit 안에는 지우는 경로 자체가 없다. S5 가 결과만 지킨다.)
     ['호실별로 나뉜 민원 합치기', 'today.js', 'const twin = d.kind === a.kind && drafts.find(', 'const twin = false && drafts.find(', ['S1', 'S2']],
     ['사흘 과거 확인', 'today.js', 'if (moves.length) {', 'if (false) {', ['S7']],
     // 저장 실패 뒤 return 을 빼면 원래 기록까지 고쳐진다(유실 창) — S8 이 잡아야 한다
@@ -38,7 +38,7 @@ async function run(browser, mut) {
         const today = await import('/js/features/today.js');
         const { db } = await import('/js/api/firebase.js');
         // 공용 가짜(fake-app)의 batch 는 빈 껍데기다 — 민원 생성·수정이 batch 라 그대로면 민원이 안 남는다.
-        //   이 검사에서만 실제로 반영한다(§8-4 가짜는 검사 대상이 기대는 동작까지 흉내).
+        // 이 검사에서만 실제로 반영한다(-4 가짜는 검사 대상이 기대는 동작까지 흉내).
         db.batch = () => { const ops = []; return {
             set: (ref, d) => ops.push(() => ref.set(d)), update: (ref, u) => ops.push(() => ref.update(u)), delete: (ref) => ops.push(() => ref.delete()),
             commit: async () => { for (const op of ops) await op(); } }; };

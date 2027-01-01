@@ -1,11 +1,11 @@
-// 글자 크기 기본값 점검 — 실행: node scripts/check-fontsize-default.mjs   (로컬 서버 5599 필요)
+// 글자 크기 기본값 점검 — 실행: node scripts/check-fontsize-default.mjs (로컬 서버 5599 필요)
 //
 // 지키는 것 둘:
-//   ① 아무것도 안 고른 사람에게 큰 글씨가 기본이다. 실사용자는 50~60대인데, 예전 기본값
-//      normal 은 실효 본문 15px 이었고 사이드바 맨 아래 '가 가 가' 를 직접 찾아 눌러야 커졌다.
-//      찾지 못하면 평생 작은 글씨다.
-//   ② head 인라인 스크립트와 main.js 의 기본값이 **같다**. 다르면 화면은 커져 있는데
-//      '가 가 가' 활성 표시가 엉뚱한 칸에 붙어, 소장이 "지금 어느 크기지?"를 알 수 없다.
+// ① 아무것도 안 고른 사람에게 큰 글씨가 기본이다. 실사용자는 50~60대인데, 예전 기본값
+// normal 은 실효 본문 15px 이었고 사이드바 맨 아래 '가 가 가' 를 직접 찾아 눌러야 커졌다.
+// 찾지 못하면 평생 작은 글씨다.
+// ② head 인라인 스크립트와 main.js 의 기본값이 **같다**. 다르면 화면은 커져 있는데
+// '가 가 가' 활성 표시가 엉뚱한 칸에 붙어, 소장이 "지금 어느 크기지?"를 알 수 없다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -42,7 +42,7 @@ const r = await page.evaluate(() => {
         판정: document.documentElement.dataset.fontsize || 'normal',
         줌: getComputedStyle(mc).zoom,
         활성버튼: on.length === 1 ? on[0].dataset.size : `(${on.length}개)`,
-        // 줌과 높이 보정은 한 쌍이다(§4.12) — 배율만 바꾸면 하단이 잘려 스크롤로도 못 간다
+        // 줌과 높이 보정은 한 쌍이다 — 배율만 바꾸면 하단이 잘려 스크롤로도 못 간다
         높이: getComputedStyle(mc).height,
         가로넘침: mc.scrollWidth - mc.clientWidth,
     };

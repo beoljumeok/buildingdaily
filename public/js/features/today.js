@@ -1,12 +1,12 @@
 // ============================================
 // 오늘 (간편 화면) — 기록(챗 입력→초안→저장) + 알림(오늘 챙길 일)
-//   기록: 말하듯 입력 → Gemini 추출 → 초안 카드 확인 → 일지/민원 저장
-//   알림: 미해결 민원·법정점검 D-day·결재 대기·어제 일지 — 전부 기존 컬렉션 읽기
-//   저장 스키마는 기존 화면과 동일 (workLogs 날짜당 1문서 + 줄 append / complaints add)
-//   파일 지도(2026-12-23 나눔) — 이 파일은 대화·초안·저장·들어올 때의 흐름만 맡는다:
-//     todayParse 글 분류(프롬프트·낱말표) · todayStore 저장 부품 · todayEdit 고치기·지우기
-//     todayFeed 챙길 일 · todayPhone 휴대폰 화면 · todayMic 말로 적기
-//     밖에서는 전부 이 파일에서 가져간다(맨 아래 다시 내보내기)
+// 기록: 말하듯 입력 → Gemini 추출 → 초안 카드 확인 → 일지/민원 저장
+// 알림: 미해결 민원·법정점검 D-day·결재 대기·어제 일지 — 전부 기존 컬렉션 읽기
+// 저장 스키마는 기존 화면과 동일 (workLogs 날짜당 1문서 + 줄 append / complaints add)
+// 파일 지도(2026-12-23 나눔) — 이 파일은 대화·초안·저장·들어올 때의 흐름만 맡는다:
+// todayParse 글 분류(프롬프트·낱말표) · todayStore 저장 부품 · todayEdit 고치기·지우기
+// todayFeed 챙길 일 · todayPhone 휴대폰 화면 · todayMic 말로 적기
+// 밖에서는 전부 이 파일에서 가져간다(맨 아래 다시 내보내기)
 // ============================================
 import { state } from '../store.js';
 import { loadHqInbox } from './workflow.js';
@@ -44,8 +44,8 @@ export { applyTodayChip } from './todayChips.js';
 state.todayMsgs = [];        // {role:'user'|'ai', content} | {role:'saved', head, keys} | {role:'choose', keys}
 state.todayDrafts = [];      // [{kind, summary, location, category, date}] — 한 입력이 여러 건일 수 있음
 state.todayDraftRaw = '';    // 이 초안들을 만든 원문 (고치기용)
-state.todayPendingRecIds = []; // P0-4: 아직 안 닫힌 '원본 즉시 저장' 문서들
-state.todayUnsorted = [];    // P0-6: 정리 안 된 기록(pending/failed/kind null)
+state.todayPendingRecIds = []; // 아직 안 닫힌 '원본 즉시 저장' 문서들
+state.todayUnsorted = [];    // 정리 안 된 기록(pending/failed/kind null)
 state.todayInspection = null; // 6a 설비 점검 구조화 — { 'YYYY-MM-DD': [{facility,status,note}×4] } 날짜별 4칸, 언급 안 된 설비는 미기재(추측 금지)
 state.todayInspectionSaved = null; // 저장이 확인된 오늘 설비 상태(세션 메모리) — 표준서식(6b)이 읽음
 let inspectionSaveNotice = '';
@@ -62,7 +62,7 @@ state.todayApprovalCount = 0;
 
 // ── 말로 수정/삭제용 세션 맥락 ──
 // todayRecent: 이번 세션에 저장(또는 후보로 떠오른) 항목의 앵커 스택. 새로고침 시 휘발 —
-//   그 전 것은 "탭에서 직접"으로 안내 (원거리 텍스트 매칭이 오삭제 최대 위험이라 의도적 제한)
+// 그 전 것은 "탭에서 직접"으로 안내 (원거리 텍스트 매칭이 오삭제 최대 위험이라 의도적 제한)
 state.todayRecent = [];      // [{k, kind:'일지'|'민원', id?, logDate?, line, date, deleted?}]
 state.todayPending = null;   // 수정 대기 앵커 — 다음 입력을 교체 내용으로 소비
 state.todayChoose = null;    // 후보 2건+ 선택 대기 {op, newText}
@@ -82,23 +82,23 @@ function dayTitle() {
     return `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
 }
 
-// 2-30 — 몇 번 써 본 사람에겐 예시 칩을 안 띄운다(2026-10-07). 기준 = 일지 3일치.
-//   logsData 는 모아보기의 월 범위 구독이라 월초엔 비어 있다 → 한 번 넘으면 현장·계정별로 기억한다.
-// ponytail: 기억은 이 기기 localStorage 뿐. 새 기기에선 그 달 일지가 3일치 보이는 순간 다시 꺼진다.
+// 몇 번 써 본 사람에겐 예시 칩을 안 띄운다(2026-10-07). 기준 = 일지 3일치.
+// logsData 는 모아보기의 월 범위 구독이라 월초엔 비어 있다 → 한 번 넘으면 현장·계정별로 기억한다.
+// 설계 메모: 기억은 이 기기 localStorage 뿐. 새 기기에선 그 달 일지가 3일치 보이는 순간 다시 꺼진다.
 const EX_OFF_DAYS = 3;
 function examplesOff() {
     const key = `bd_tdy_ex_off_${APT_ID}_${(auth.currentUser || {}).uid || ''}`;
-    try { if (localStorage.getItem(key)) return true; } catch { /* 저장소 막힘 — 아래 기준만 쓴다 */ }
+    try { if (localStorage.getItem(key)) return true; } catch { /* 저장소 막힘 — 아래 기준만 쓴다*/ }
     if ((state.logsData || []).filter(l => String(l.content || '').trim()).length < EX_OFF_DAYS) return false;
-    try { localStorage.setItem(key, '1'); } catch { /* 다음에 다시 센다 */ }
+    try { localStorage.setItem(key, '1'); } catch { /* 다음에 다시 센다*/ }
     return true;
 }
 
-// 2-30 — 저장 줄 메타에 덧붙이는 사실들. 문장을 앞세우지 않는다(2026-08-22: 적은 내용이 주인공).
-//   오늘이 아닌 날짜로 들어간 줄 · 카톡에서 온 줄 · 자동 정리가 안 돼 쓰신 그대로 들어간 줄.
+// 저장 줄 메타에 덧붙이는 사실들. 문장을 앞세우지 않는다(2026-08-22: 적은 내용이 주인공).
+// 오늘이 아닌 날짜로 들어간 줄 · 카톡에서 온 줄 · 자동 정리가 안 돼 쓰신 그대로 들어간 줄.
 function savedExtra(a) {
     const d = a.logDate || a.date || '';
-    // 글자는 그대로(' · 어제' …) — 조각마다 감싸 두면 데스크톱 그룹웨어식(ui-v2)이 작은 표시로 따로 그린다
+    // 글자는 그대로(' · 어제' …) — 조각마다 감싸 두면 개편 데스크톱 레이아웃(ui-v2)이 작은 표시로 따로 그린다
     const ex = (t) => html`<span class="tdy6-saved-ex"><i> · </i>${t}</span>`;
     return html`${d && d !== getTodayStr() ? ex(dateLabel(d)) : ''}${a.origin === 'kakao' ? ex('카톡') : ''}${a.fallback ? ex('쓰신 그대로(자동 정리 안 됨)') : ''}`;
 }
@@ -112,8 +112,8 @@ function renderThread() {
     // 10a 말풍선 문법: 내 말=오른쪽 파랑(원문 보존), AI=왼쪽 흰 풍선(저장 결과·칩·고치기)
     // 액션은 '방금 적은 것'에만 — 기능을 줄이는 게 아니라, 안 쓰는 기능의 존재감을 줄인다.
     // '줄 하나'가 아니라 '직전 적기 묶음' 기준이다. 한 번에 세 줄을 적으면 세 줄 다
-    //   고칠 수 있어야 분류 오류 되돌리기(90.2% 정확도의 안전장치)가 살아 있다.
-    //   새로고침 뒤 복원된 줄은 전부 '이전'이라 ×만 남는다 — 그때는 민원·모아보기 화면에서 고친다.
+    // 고칠 수 있어야 분류 오류 되돌리기(90.2% 정확도의 안전장치)가 살아 있다.
+    // 새로고침 뒤 복원된 줄은 전부 '이전'이라 ×만 남는다 — 그때는 민원·모아보기 화면에서 고친다.
     let lastSavedIdx = -1;
     state.todayMsgs.forEach((m, i) => { if (m.role === 'saved' && m.keys.length) lastSavedIdx = i; });
     const parts = state.todayMsgs.map((m, mi) => {
@@ -217,9 +217,9 @@ function renderThread() {
     if (state.todayBusy) parts.push(html`<div class="tdy6-ai tdy6-thinking">${state.todayBusyMsg || '적어 주신 내용을 정리하는 중'}</div>`);
     // 아직 아무것도 안 적은 화면은 '빈 화면'이 아니라 '적으라는 화면'이어야 한다(2026-08-22).
     // 2026-08-06에 뺐던 자리다 — 그때 문제는 '몇 줄짜리 설명문'이었으므로
-    //   한 줄만 둔다. 되돌리려면 이 삼항의 뒷항을 다시 ''로.
+    // 한 줄만 둔다. 되돌리려면 이 삼항의 뒷항을 다시 ''로.
     // 2-30(2026-10-07): 맨 위 인사 말풍선으로 — 입력칸 위에 칩 줄이 갑자기 튀어나온 느낌이라
-    //   예시 칩도 이 말풍선 안으로 옮겼다(#todayIntroEx 는 renderTodayChips 가 채운다 · PC 만).
+    // 예시 칩도 이 말풍선 안으로 옮겼다(#todayIntroEx 는 renderTodayChips 가 채운다 · PC 만).
     thread.innerHTML = parts.length ? html`${parts}`
         : html`<div class="tdy6-ai tdy6-intro">오늘 있었던 일을 편하게 적어 주세요.<div class="tdy6-intro-ex" id="todayIntroEx"></div></div>`;
 
@@ -238,20 +238,20 @@ function renderThread() {
 
 // 진행 중인 입력 처리(추출 포함). 탭을 옮길 때 이걸 기다렸다가 저장해야 초안이 안 샌다.
 // 2026-08-26 실사용 장애: 분류가 1분 넘게 걸리는 동안 소장이 '업무 기록' 탭으로 옮기면
-//   autoCommitPending 이 todayBusy 를 보고 그냥 돌아가, 방금 친 내용이 통째로 유실됐다.
-//   저장이 안 된 줄 알고 같은 내용을 다시 쳐서 중복 저장까지 났다.
+// autoCommitPending 이 todayBusy 를 보고 그냥 돌아가, 방금 친 내용이 통째로 유실됐다.
+// 저장이 안 된 줄 알고 같은 내용을 다시 쳐서 중복 저장까지 났다.
 let sendInFlight = null;
 
 export function sendTodayMsg() {
     // 녹음·받아쓰기 중이면 '적기'를 맡아 둔다 — 받아 적은 글까지 넣어서 보낸다(말한 게 빠지지 않게)
     if (micTakeSend()) return;
-    // P0-5: 이전 입력이 아직 분류 중이어도 **버리지 않고 줄을 세운다.**
-    //   예전엔 _sendTodayMsg 첫 줄의 todayBusy 검사에 걸려 그냥 return 했다 —
-    //   버튼이 죽은 것처럼 보이고, 실사용자는 같은 말을 다시 쳐서 중복 저장이 났다.
-    //   순서를 지키려고 병렬로 풀지 않고 직렬로 잇는다(초안이 뒤섞이면 더 나쁘다).
+    // 이전 입력이 아직 분류 중이어도 **버리지 않고 줄을 세운다.**
+    // 예전엔 _sendTodayMsg 첫 줄의 todayBusy 검사에 걸려 그냥 return 했다 —
+    // 버튼이 죽은 것처럼 보이고, 실사용자는 같은 말을 다시 쳐서 중복 저장이 났다.
+    // 순서를 지키려고 병렬로 풀지 않고 직렬로 잇는다(초안이 뒤섞이면 더 나쁘다).
     const prev = sendInFlight;
     const p = (async () => {
-        if (prev) { try { await prev; } catch (e) { /* 앞 건이 실패해도 내 차례는 온다 */ } }
+        if (prev) { try { await prev; } catch (e) { /* 앞 건이 실패해도 내 차례는 온다*/ } }
         return _sendTodayMsg();
     })();
     sendInFlight = p;
@@ -268,20 +268,20 @@ async function _sendTodayMsg() {
     if (!text) {
         if (!(state.currentTodayPhotos || []).length) return;
         // 사진만 보낼 때도 '무슨 일이 일어났는지'가 화면에 남아야 한다 (2026-08-28 실사용 신고).
-        //   예전엔 업로드 동안 아무 표시가 없었고, 끝나면 flushTodayPhotos 가 미리보기까지
-        //   비워서 화면에 흔적이 0이 됐다 — 소장 눈에는 "눌렀는데 아무 일도 안 일어남"이었다.
-        //   정작 workLogs 에는 정상 저장돼 '업무 기록에는 있는데 오늘 화면엔 없다'가 됐다.
-        //   PDF 특유의 문제가 아니다 — 사진만 붙여도 같다. PDF 는 변환이 느려 더 오래 멎어 보일 뿐이다.
-        //   전체 화면 오버레이 대신 이 화면의 기존 관용구(todayBusy 말풍선)를 쓴다 — 전송 버튼도 같이 잠긴다.
+        // 예전엔 업로드 동안 아무 표시가 없었고, 끝나면 flushTodayPhotos 가 미리보기까지
+        // 비워서 화면에 흔적이 0이 됐다 — 소장 눈에는 "눌렀는데 아무 일도 안 일어남"이었다.
+        // 정작 workLogs 에는 정상 저장돼 '업무 기록에는 있는데 오늘 화면엔 없다'가 됐다.
+        // PDF 특유의 문제가 아니다 — 사진만 붙여도 같다. PDF 는 변환이 느려 더 오래 멎어 보일 뿐이다.
+        // 전체 화면 오버레이 대신 이 화면의 기존 관용구(todayBusy 말풍선)를 쓴다 — 전송 버튼도 같이 잠긴다.
         mobileSent();
         state.todayBusy = true;
         state.todayBusyMsg = '사진을 올리는 중';
         renderThread();
         try {
-            // 천장을 씌운다 (§4.13). Storage 업로드와 Firestore 쓰기는 오프라인이면
-            //   거부하지 않고 **영원히 매달린다** — 그러면 위 '올리는 중…' 말풍선이 영영 안 걷히고
-            //   전송 버튼도 잠긴 채로 남는다(실측: 오프라인에서 안 돌아옴).
-            //   사진은 원본 PDF/이미지까지 변환해 올리므로 records.js 의 8초보다 넉넉히 잡는다.
+            // 천장을 씌운다. Storage 업로드와 Firestore 쓰기는 오프라인이면
+            // 거부하지 않고 **영원히 매달린다** — 그러면 위 '올리는 중…' 말풍선이 영영 안 걷히고
+            // 전송 버튼도 잠긴 채로 남는다(실측: 오프라인에서 안 돌아옴).
+            // 사진은 원본 PDF/이미지까지 변환해 올리므로 records.js 의 8초보다 넉넉히 잡는다.
             const n = await withTimeout(flushTodayPhotos(getTodayStr()), PHOTO_CAP_MS, '__CAPPED__');
             if (n) {
                 state.todayMsgs.push({ role: 'ai', content: `사진 ${n}장을 오늘 일지에 붙였어요.` });
@@ -290,8 +290,8 @@ async function _sendTodayMsg() {
         } catch (e) {
             console.error('사진 저장 실패:', e);
             // '느린 것'과 '실패한 것'을 구별한다. 천장에 걸려도 쓰기는 취소되지 않아서,
-            //   느림을 실패로 말해 버리면 소장이 다시 눌러 **같은 사진이 두 벌** 붙는다.
-            //   그래서 천장일 때는 '다시 눌러라'가 아니라 '확인해 보라'고 말한다.
+            // 느림을 실패로 말해 버리면 소장이 다시 눌러 **같은 사진이 두 벌** 붙는다.
+            // 그래서 천장일 때는 '다시 눌러라'가 아니라 '확인해 보라'고 말한다.
             const capped = String(e && e.message) === '__CAPPED__';
             const msg = capped
                 ? '사진이 아직 올라가는 중이에요. 업무 기록에서 확인하고, 없으면 다시 눌러 주세요.'
@@ -343,13 +343,13 @@ async function _sendTodayMsg() {
     renderThread(); // 초안은 여기서 안 버림 — 명령이면 기존 초안 유지 (실사용 초안유실 사고 방지)
 
     // finally 로 내린다 — 예전엔 마지막 줄에서 내려서, 이 사이에서 뭐라도 던지면
-    //   todayBusy 가 true 로 굳었다. 그러면 '적기' 버튼이 영영 안 눌리고 "정리하는 중…"만
-    //   떠 있어, 소장이 보기엔 분류가 끝없이 걸리는 것과 구별되지 않는다.
-    // P0-4 · 원본 즉시 저장 — AI 를 부르기 **전에** 친 문장을 그대로 남긴다.
-    //   여기까지 왔으면 브라우저를 닫든 AI 가 죽든 기록은 남는다.
-    //   실패해도(null) 흐름은 그대로 간다 — 이건 안전망이지 관문이 아니다.
-    //   날짜는 오늘로 둔다: 진짜 날짜는 AI 가 정하는데 아직 안 불렀다. 분류가 끝나면
-    //   갈라져 나온 기록이 제 날짜를 갖고, 이 문서는 supersededAt 으로 닫힌다.
+    // todayBusy 가 true 로 굳었다. 그러면 '적기' 버튼이 영영 안 눌리고 "정리하는 중…"만
+    // 떠 있어, 소장이 보기엔 분류가 끝없이 걸리는 것과 구별되지 않는다.
+    // · 원본 즉시 저장 — AI 를 부르기 **전에** 친 문장을 그대로 남긴다.
+    // 여기까지 왔으면 브라우저를 닫든 AI 가 죽든 기록은 남는다.
+    // 실패해도(null) 흐름은 그대로 간다 — 이건 안전망이지 관문이 아니다.
+    // 날짜는 오늘로 둔다: 진짜 날짜는 AI 가 정하는데 아직 안 불렀다. 분류가 끝나면
+    // 갈라져 나온 기록이 제 날짜를 갖고, 이 문서는 supersededAt 으로 닫힌다.
     const base = mobile?.attempt.date;
     if (mobile) {
         state.todayBusyMsg = '원문을 저장하는 중';
@@ -379,15 +379,15 @@ async function _sendTodayMsg() {
     try {
         try {
             // 2단(업무 경계 → 조각별)으로 부른다 (2026-09-11). 어디서 틀어지든 안에서 예전 경로로
-            //   돌아가므로, 여기서 보는 모양·실패(throw)는 extractDraft 와 똑같다.
-            //   근거: 같은 조건 30케이스 26→29(한 덩어리) · 28→29(줄바꿈), 11케이스 11/11 유지,
-            //   신고 사례 '뒤집힘→보존'(scripts/measure-batch-interference.mjs ⑦).
+            // 돌아가므로, 여기서 보는 모양·실패(throw)는 extractDraft 와 똑같다.
+            // 근거: 같은 조건 30케이스 26→29(한 덩어리) · 28→29(줄바꿈), 11케이스 11/11 유지,
+            // 신고 사례 '뒤집힘→보존'(scripts/measure-batch-interference.mjs ⑦).
             ex = await extractItems(text, base);
             markRecordAi(inputRecId, 'ok');
         } catch (e) {
             // 추출 실패 → 원문 그대로 한 건 (무중단 강등: AI가 죽어도 기록은 남는다. 파괴 동작은 절대 안 함)
             console.warn('간편기록 추출 폴백:', String(e).slice(0, 120));
-            // 상태 전이를 남긴다. 'failed' 로 남은 채 저장까지 못 가면 P0-6 목록에 뜬다.
+            // 상태 전이를 남긴다. 'failed' 로 남은 채 저장까지 못 가면 목록에 뜬다.
             markRecordAi(inputRecId, 'failed', String(e && e.message ? e.message : e));
             ex = { op: 'add', ref: '', newText: '', items: [{ kind: '일지', summary: text, location: '', category: '', dateOffset: 0, dateISO: null, fallback: true }] };
         }
@@ -399,7 +399,7 @@ async function _sendTodayMsg() {
     }
 
     // 명령은 기록이 아니다 — "저장해줘"·"아까 그거 지워"가 일지로 남으면 안 된다.
-    //   지우지 않고 닫는다(원문은 recordRaw 에 그대로 남는다).
+    // 지우지 않고 닫는다(원문은 recordRaw 에 그대로 남는다).
     if (ex.op !== 'add' && inputRecId) {
         state.todayPendingRecIds = state.todayPendingRecIds.filter((x) => x !== inputRecId);
         closePendingRecords([inputRecId], `명령(${ex.op}) — 기록이 아님`);
@@ -433,7 +433,7 @@ async function _sendTodayMsg() {
 }
 
 // 추출 결과(op:add)를 초안에 쌓는다 — 오늘 적기(_sendTodayMsg)와 카톡 정리(classifyKakaoInbox)가 **같이** 쓴다.
-//   두 입력 경로가 갈리면 한쪽만 고쳐진다. base = 기준일(카톡은 보낸 날, 없으면 오늘).
+// 두 입력 경로가 갈리면 한쪽만 고쳐진다. base = 기준일(카톡은 보낸 날, 없으면 오늘).
 function addDrafts(ex, text, inputRecId, base) {
     // add — 이전 미저장 초안 뒤에 이어 붙인다.
     // (교체하면 연속으로 보낸 앞 메시지의 초안이 조용히 사라짐 — 실사용 "마지막 것만 남는" 사고)
@@ -469,19 +469,19 @@ function addDrafts(ex, text, inputRecId, base) {
 
 // ── 카톡으로 받아 둔 기록 정리 (2-5 · 2026-10-02: 분류는 웹에서) ──────────
 // 카톡(functions/kakao.js)은 받아 적기만 한다 — 오늘 적기의 '원본 즉시 저장'과 같은 모양
-//   (kind:null · aiStatus:'pending' · source:'kakao')으로 남긴다. 분류는 여기서 한다.
+// (kind:null · aiStatus:'pending' · source:'kakao')으로 남긴다. 분류는 여기서 한다.
 // 서버에서 분류하지 않는 이유: 프롬프트(동결)·확인 화면·저장 경로를 오늘 적기와 **하나로** 쓰려고.
-//   서버에 사본을 두면 한쪽만 고쳐진다(§4.14 브리틀함). 저장도 그대로다 — 초안이 되면 autoCommitPending·
-//   doSaveCore 가 평소처럼 저장하고, 원래 기록은 todayPendingRecIds 로 '분류됨' 닫힌다.
+// 서버에 사본을 두면 한쪽만 고쳐진다(브리틀함). 저장도 그대로다 — 초안이 되면 autoCommitPending·
+// doSaveCore 가 평소처럼 저장하고, 원래 기록은 todayPendingRecIds 로 '분류됨' 닫힌다.
 // '오늘'에 들어올 때 한 번만 돈다(kakaoWanted). 구독이 올 때마다 돌리면, '오늘'을 띄워 둔 채 자리를 비운
-//   PC 가 카톡 기록을 저장 안 된 초안으로 집어 가 휴대폰에선 안 보이게 된다.
+// PC 가 카톡 기록을 저장 안 된 초안으로 집어 가 휴대폰에선 안 보이게 된다.
 // 기준일은 오늘이 아니라 **보낸 날**(r.date) — 저녁에 "어제"라고 보낸 걸 다음 날 정리하면 하루가 밀린다.
 // "저장해줘"·"아까 그거 지워" 같은 명령은 실행하지 않는다. 카톡에선 무엇을 가리키는지 이 화면이 모른다 —
-//   'failed' 로 남겨 '정리 안 된 기록'에서 소장이 고르게 한다(지우는 쪽으로 기울지 않는다).
-// ponytail: 두 기기에서 같은 순간(분류 1~2초 안)에 '오늘'을 열면 같은 기록을 둘 다 정리해 두 벌이 될 수 있다.
-//   유실보다 중복이 낫다(§4.20). 실제로 겪으면 records 에 claimedAt 트랜잭션을 걸 것.
-// ponytail: 한 건씩 차례로 돈다(건당 1~3초). 며칠 밀려 수십 건이면 그만큼 '정리하는 중'이 길어진다 —
-//   그때는 동시 호출 수에 상한을 두고 병렬로.
+// 'failed' 로 남겨 '정리 안 된 기록'에서 소장이 고르게 한다(지우는 쪽으로 기울지 않는다).
+// 설계 메모: 두 기기에서 같은 순간(분류 1~2초 안)에 '오늘'을 열면 같은 기록을 둘 다 정리해 두 벌이 될 수 있다.
+// 유실보다 중복이 낫다. 실제로 겪으면 records 에 claimedAt 트랜잭션을 걸 것.
+// 설계 메모: 한 건씩 차례로 돈다(건당 1~3초). 며칠 밀려 수십 건이면 그만큼 '정리하는 중'이 길어진다 —
+// 그때는 동시 호출 수에 상한을 두고 병렬로.
 let kakaoWanted = false;
 function classifyKakaoInbox() {
     if (!kakaoWanted || state.todayFeedState.unsorted_byStatus !== 'ok') return;   // 첫 스냅샷 전엔 '없다'를 모른다
@@ -496,7 +496,7 @@ function classifyKakaoInbox() {
     // 오늘 적기와 같은 줄에 선다 — 앞 입력이 분류 중이면 기다리고, autoCommitPending 도 이걸 기다린다
     const prev = sendInFlight;
     const p = (async () => {
-        if (prev) { try { await prev; } catch (e) { /* 앞 건이 실패해도 내 차례는 온다 */ } }
+        if (prev) { try { await prev; } catch (e) { /* 앞 건이 실패해도 내 차례는 온다*/ } }
         await runKakaoInbox(todo);
     })();
     sendInFlight = p;
@@ -522,7 +522,7 @@ async function runKakaoInbox(todo) {
             markRecordAi(r.id, ex ? 'ok' : 'failed', err);
             // 추출 실패 → 원문 그대로 한 건(오늘 적기와 같은 무중단 강등). 날짜는 보낸 날.
             if (!ex) ex = { op: 'add', items: [{ kind: '일지', summary: r.text, location: '', category: '', dateOffset: 0, dateISO: null, fallback: true }] };
-            ex.items.forEach((it) => { it.origin = 'kakao'; });   // 2-30 — 저장 줄에 '카톡' 표시(화면 전용)
+            ex.items.forEach((it) => { it.origin = 'kakao'; });   // 저장 줄에 '카톡' 표시(화면 전용)
             state.todayPendingRecIds.push(r.id);
             addDrafts(ex, r.text, r.id, r.date);
             n++;
@@ -615,27 +615,27 @@ export function fixTodayDraft() {
 export async function autoCommitPending({ waitForSend = true } = {}) {
     // 추출이 아직 돌고 있으면 끝날 때까지 기다린다 — 예전엔 여기서 그냥 돌아가서,
     // 분류가 느린 동안 탭을 옮기면 초안이 통째로 유실됐다(2026-08-26).
-    // 실패해도 그냥 진행한다: 추출이 실패해도 원문 그대로 초안이 남기 때문이다(무중단 §4.14).
-    if (waitForSend && sendInFlight) { try { await sendInFlight; } catch (e) { /* 초안은 남는다 */ } }
+    // 실패해도 그냥 진행한다: 추출이 실패해도 원문 그대로 초안이 남기 때문이다(무중단 ).
+    if (waitForSend && sendInFlight) { try { await sendInFlight; } catch (e) { /* 초안은 남는다*/ } }
     if (!state.todayDrafts.length || state.todayBusy) return;
     if (state.todayDraftEditIdx != null) commitTodayDraftItem();
     const oldest = state.todayDrafts.reduce((a, d) => Math.min(a, diffFromToday(d.date)), 0);
     if (oldest < -2 || Object.keys(state.todayInspection || {}).some(date => diffFromToday(date) < -2)) {
         // 조용히 넘기지 않는다(2026-08-26). 보류 자체는 유지한다 — 사흘 이상 지난 일지를
-        //   오인식으로 조용히 바꾸는 쪽이 더 위험하다. 다만 아무 말 없이 안 저장하면
-        //   소장은 "적었는데 없다"로 겪는다. 오늘 실제로 그 사고가 났다.
+        // 오인식으로 조용히 바꾸는 쪽이 더 위험하다. 다만 아무 말 없이 안 저장하면
+        // 소장은 "적었는데 없다"로 겪는다. 오늘 실제로 그 사고가 났다.
         uiToast('지난 날짜가 섞여 있어 아직 저장하지 않았어요. 오늘 적기에서 확인해 주세요.', 'info', 5000);
         return;
     }
     // 이미 접수된 민원과 같다고 **표시된** 초안이 있으면 자동으로 확정하지 않는다 (2-20 B).
-    //   여기선 **묻지 않는다** — 탭을 옮기거나 창을 닫는 중에 뜨는 확인창은 소장이
-    //   못 본 채 지나간다. 보류하고 알리기만 하고, 판단은 '오늘 적기'에서 저장을 누를 때 받는다.
-    //   사흘-과거 보류와 같은 태도다: 조용히 넘기지도, 묻지도 않는다.
+    // 여기선 **묻지 않는다** — 탭을 옮기거나 창을 닫는 중에 뜨는 확인창은 소장이
+    // 못 본 채 지나간다. 보류하고 알리기만 하고, 판단은 '오늘 적기'에서 저장을 누를 때 받는다.
+    // 사흘-과거 보류와 같은 태도다: 조용히 넘기지도, 묻지도 않는다.
     // 여기서는 **새로 조회하지 않는다.** 이 경로는 창을 닫거나 앱을 전환할 때
-    //   초안이 통째로 사라지는 것을 막는 자리라(§4.14), 그 앞에 서버 왕복(천장 8초)을
-    //   끼우면 **유실을 막으려던 장치가 유실의 원인**이 된다. 입력 직후에 도는 조회가
-    //   이미 표시를 붙였으면 여기서 걸리고, 아직 안 끝났으면 그냥 저장된다 —
-    //   중복보다 유실이 나쁘므로 모를 때 기울어야 할 쪽이 그쪽이다(§4.20).
+    // 초안이 통째로 사라지는 것을 막는 자리라, 그 앞에 서버 왕복(천장 8초)을
+    // 끼우면 **유실을 막으려던 장치가 유실의 원인**이 된다. 입력 직후에 도는 조회가
+    // 이미 표시를 붙였으면 여기서 걸리고, 아직 안 끝났으면 그냥 저장된다 —
+    // 중복보다 유실이 나쁘므로 모를 때 기울어야 할 쪽이 그쪽이다.
     if (state.todayDrafts.some((d) => d.dup && d.kind === '민원')) {
         renderThread();
         uiToast('같은 내용의 민원이 이미 있어 아직 저장하지 않았어요. 오늘 적기에서 확인해 주세요.', 'info', 5000);
@@ -677,8 +677,8 @@ async function doSaveCore() {
             // 붙여 둔 사진도 같이 올린다. 실패해도 글 저장은 이미 끝났으므로 초안만 남긴다
             // (여기서 throw 하면 저장된 글까지 실패로 보여 사용자가 다시 쓰게 된다).
             // 사진은 '오늘'이 아니라 **줄이 저장된 날짜**에 붙인다. "어제 506호 조치했어"처럼
-            //   과거로 저장되면 줄은 어제 문서, 사진은 오늘 문서로 갈라져 증빙이 따로 논다.
-            //   날짜가 여러 개 섞이면 어느 날 사진인지 알 길이 없어 오늘로 둔다(추측 금지).
+            // 과거로 저장되면 줄은 어제 문서, 사진은 오늘 문서로 갈라져 증빙이 따로 논다.
+            // 날짜가 여러 개 섞이면 어느 날 사진인지 알 길이 없어 오늘로 둔다(추측 금지).
             const logDates = [...logsByDate.keys()];
             const photoDate = logDates.length === 1 ? logDates[0] : getTodayStr();
             let nPhoto = 0;
@@ -696,8 +696,8 @@ async function doSaveCore() {
             const msg = [nLog && `일지 ${nLog}건`, nComp && `민원 ${nComp}건`, nPhoto && `사진 ${nPhoto}장`]
                 .filter(Boolean).join(' · ');
             state.todayDrafts = [];
-            // P0-4: 초안이 개별 기록으로 다 갈라져 저장됐으니 '원본 즉시 저장' 문서를 닫는다.
-            //   지우지 않는다 — 원문은 recordRaw 에 남고, 같은 inputId 로 따라갈 수 있다.
+            // 초안이 개별 기록으로 다 갈라져 저장됐으니 '원본 즉시 저장' 문서를 닫는다.
+            // 지우지 않는다 — 원문은 recordRaw 에 남고, 같은 inputId 로 따라갈 수 있다.
             if (drafts.length && state.todayPendingRecIds.length) {
                 closePendingRecords(state.todayPendingRecIds, '분류됨 — 개별 기록으로 저장');
                 state.todayPendingRecIds = [];
@@ -728,7 +728,7 @@ async function doSaveCore() {
             if (savedSet.size) {
                 state.todayDrafts = state.todayDrafts.filter(d => !savedSet.has(d));
                 // 부분 실패 — 아직 못 저장한 초안이 딸린 입력은 **열어 둔다.**
-                //   닫아 버리면 그 원문이 P0-6 목록에서도 사라져 조용히 새는 길이 된다.
+                // 닫아 버리면 그 원문이 목록에서도 사라져 조용히 새는 길이 된다.
                 const stillOpen = new Set(state.todayDrafts.map(d => d.inputId).filter(Boolean));
                 const done = state.todayPendingRecIds.filter(id => !stillOpen.has(id));
                 if (done.length) closePendingRecords(done, '분류됨 — 개별 기록으로 저장');
@@ -752,9 +752,9 @@ export async function saveTodayDraft() {
     const drafts = state.todayDrafts;
     if ((!drafts.length && !state.todayInspection) || state.todayBusy) return;
     // 표시(dup)는 입력 직후 조용히 붙지만, 그 조회는 화면을 안 늦추려고 비동기로 돈다 —
-    //   적자마자 저장을 누르면 아직 안 끝나 있다. 저장 직전에 한 번 더 기다려야
-    //   '표시는 없는데 중복'인 채 지나가는 자리가 없어진다 (2-20 B).
-    //   이미 본 초안은 다시 조회하지 않고(dup 이 붙은 것은 건너뛴다), 못 보면 아무 말도 안 한다.
+    // 적자마자 저장을 누르면 아직 안 끝나 있다. 저장 직전에 한 번 더 기다려야
+    // '표시는 없는데 중복'인 채 지나가는 자리가 없어진다 (2-20 B).
+    // 이미 본 초안은 다시 조회하지 않고(dup 이 붙은 것은 건너뛴다), 못 보면 아무 말도 안 한다.
     await markDuplicateComplaints(drafts);
     renderThread();
     // 어느 한 건이라도 사흘 이상 과거면 확인 (오인식으로 과거 일지가 조용히 바뀌는 사고 방지)
@@ -764,10 +764,10 @@ export async function saveTodayDraft() {
     const saveWithDateGate = () => (oldest < -2
         ? uiConfirm({ ok: '저장', msg: '사흘 이상 지난 날짜가 있어요. 그대로 저장할까요?' }, () => doSaveCore())
         : doSaveCore());
-    // 막지 않고 묻는다(§4.20). 같은 문장이라도 실제로 별개의 민원일 수 있다("누수 또 났어요") —
-    //   증빙 시스템에서는 중복보다 유실이 나쁘다. 판단은 소장이 하고 화면은 사실만 말한다.
-    //   확인하면 그대로 새 민원으로 저장하고, 취소하면 저장하지 않는다 — 초안은 그대로 남아
-    //   ✕ 로 빼거나 '일지로 바꾸기'를 할 수 있다.
+    // 막지 않고 묻는다. 같은 문장이라도 실제로 별개의 민원일 수 있다("누수 또 났어요") —
+    // 증빙 시스템에서는 중복보다 유실이 나쁘다. 판단은 소장이 하고 화면은 사실만 말한다.
+    // 확인하면 그대로 새 민원으로 저장하고, 취소하면 저장하지 않는다 — 초안은 그대로 남아
+    // ✕ 로 빼거나 '일지로 바꾸기'를 할 수 있다.
     const dup = drafts.filter((d) => d.dup && d.kind === '민원');
     if (dup.length) {
         const more = dup.length > 1 ? ` 외 ${dup.length - 1}건` : '';
@@ -788,12 +788,12 @@ export function setTodayTab(el) {
 }
 
 // 오늘 이미 저장된 기록을 스레드로 되살린다.
-//   state.todayMsgs 는 세션 메모리라, 아침에 세 건 적고 점심에 새로고침하면 기록은 남아 있는데
-//   화면만 텅 비었다. 소장 눈에는 "적은 게 사라졌다"로 보이고, 하루 대부분을 큰 빈 상자만
-//   보게 된다. 채팅이라 아래에서 위로 쌓이는데, 되살릴 게 없으면 영원히 안 쌓인다.
-//   앵커를 같이 만든다 — 그래야 되살린 줄에서도 '고치기·지우기'가 그대로 동작한다
-//     원본 일지 ID를 함께 보관해야 같은 날짜의 다른 일지와 섞이지 않는다.
-//   ponytail: 오늘 것만 읽는다(일지 1문서 + 그날 민원). 과거는 '모아보기'가 할 일이다.
+// state.todayMsgs 는 세션 메모리라, 아침에 세 건 적고 점심에 새로고침하면 기록은 남아 있는데
+// 화면만 텅 비었다. 소장 눈에는 "적은 게 사라졌다"로 보이고, 하루 대부분을 큰 빈 상자만
+// 보게 된다. 채팅이라 아래에서 위로 쌓이는데, 되살릴 게 없으면 영원히 안 쌓인다.
+// 앵커를 같이 만든다 — 그래야 되살린 줄에서도 '고치기·지우기'가 그대로 동작한다
+// 원본 일지 ID를 함께 보관해야 같은 날짜의 다른 일지와 섞이지 않는다.
+// 설계 메모: 오늘 것만 읽는다(일지 1문서 + 그날 민원). 과거는 '모아보기'가 할 일이다.
 let restoreInFlight = false;
 async function restoreTodayThread() {
     if (restoreInFlight || state.todayMsgs.length || state.todayDrafts.length) return;   // 이미 대화가 있거나 복원 중이면 건드리지 않는다
@@ -827,12 +827,12 @@ async function restoreTodayThread() {
         });
         if (!anchors.length) return;
         // 원문 말풍선도 되살린다. 적은 직후엔 '내 말 → 정리 결과'로 보이다가
-        //   다시 열면 정리 결과만 남아 대화가 반쪽이었다.
-        //   원문 = '원본 즉시 저장' 기록(kind null · inputId 가 자기 ID)의 text — 분류 전이라 친 그대로다(records.js).
-        //   정리된 줄은 같은 inputId 를 단 records 로 짝짓는다: 민원은 legacyRef, 일지는 줄 글자.
-        //   짝이 없는 줄(P0-4 이전 옛 기록·손으로 고친 줄·업무 기록 탭에서 적은 줄)은 예전처럼 맨 위 한 묶음으로 —
-        //     원문을 추측해 붙이지 않는다. 그래서 records 가 비면 화면은 예전과 똑같다.
-        // ponytail: 같은 글자의 일지 줄이 둘이면 먼저 온 짝부터 쓴다 — 순서가 바뀌어도 둘 다 같은 줄이라 보이는 건 같다.
+        // 다시 열면 정리 결과만 남아 대화가 반쪽이었다.
+        // 원문 = '원본 즉시 저장' 기록(kind null · inputId 가 자기 ID)의 text — 분류 전이라 친 그대로다(records.js).
+        // 정리된 줄은 같은 inputId 를 단 records 로 짝짓는다: 민원은 legacyRef, 일지는 줄 글자.
+        // 짝이 없는 줄(이전 옛 기록·손으로 고친 줄·업무 기록 탭에서 적은 줄)은 예전처럼 맨 위 한 묶음으로 —
+        // 원문을 추측해 붙이지 않는다. 그래서 records 가 비면 화면은 예전과 똑같다.
+        // 설계 메모: 같은 글자의 일지 줄이 둘이면 먼저 온 짝부터 쓴다 — 순서가 바뀌어도 둘 다 같은 줄이라 보이는 건 같다.
         const ts = (r) => (r.createdAt && typeof r.createdAt.toDate === 'function' ? r.createdAt.toDate() : null);
         const inputs = new Map(recs.filter(r => r.kind == null && r.inputId === r.id && r.text && !r.deletedAt).map(r => [r.id, r]));
         const kids = recs.filter(r => r.kind && inputs.has(r.inputId) && !r.deletedAt && !r.supersededAt);
@@ -877,18 +877,18 @@ export function onTodayTabEnter() {
 
 // ── 입력창 ──
 // Enter 는 **줄바꿈**이다. 전송은 '적기' 버튼으로만 한다 (2026-09-11).
-//   예전엔 Enter=전송이라 소장이 줄을 나눌 방법이 없었고, 여러 일을 한 덩어리로 칠 수밖에
-//   없었다. 그 한 덩어리가 모델 안에서 서로 간섭해 뜻이 바뀐다(2줄부터 깨짐 — 실측,
-//   scripts/measure-batch-interference.mjs). 이제 **줄바꿈은 소장이 직접 나눈 업무 경계**이고,
-//   그대로 AI 처리에 넘어간다(extractItems 가 줄을 넘는 조각을 만들지 않는다).
+// 예전엔 Enter=전송이라 소장이 줄을 나눌 방법이 없었고, 여러 일을 한 덩어리로 칠 수밖에
+// 없었다. 그 한 덩어리가 모델 안에서 서로 간섭해 뜻이 바뀐다(2줄부터 깨짐 — 실측,
+// scripts/measure-batch-interference.mjs). 이제 **줄바꿈은 소장이 직접 나눈 업무 경계**이고,
+// 그대로 AI 처리에 넘어간다(extractItems 가 줄을 넘는 조각을 만들지 않는다).
 // keydown 핸들러를 **지운 것**이 변경의 전부다 — textarea 는 원래 Enter·Shift+Enter 모두
-//   줄바꿈을 넣는다. 여기에 Enter 핸들러를 다시 달지 말 것. 달면 경계가 다시 사라진다.
-//   (초안 한 줄 고치기 칸 .tdy-item-editta 의 Enter=확인 은 별개다 — 한 줄짜리 편집기라 그대로 둔다)
+// 줄바꿈을 넣는다. 여기에 Enter 핸들러를 다시 달지 말 것. 달면 경계가 다시 사라진다.
+// (초안 한 줄 고치기 칸 .tdy-item-editta 의 Enter=확인 은 별개다 — 한 줄짜리 편집기라 그대로 둔다)
 function autoGrow() {
     const t = document.getElementById('todayInput');
     if (!t) return;
     // 비었으면 CSS 기본 높이로 — 크롬은 빈 칸의 scrollHeight 에 안내 문구(placeholder) 줄 수까지 센다.
-    //   좁은 폭에서 문구가 접히면 빈 칸이 5줄로 부풀었다(2026-09-30 실측)
+    // 좁은 폭에서 문구가 접히면 빈 칸이 5줄로 부풀었다(2026-09-30 실측)
     if (!t.value) { t.style.height = ''; return; }
     t.style.height = 'auto';
     const maxHeight = parseFloat(getComputedStyle(t).maxHeight) || 132;

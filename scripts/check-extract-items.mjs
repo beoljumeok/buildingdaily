@@ -2,15 +2,15 @@
 // 실행: node scripts/check-extract-items.mjs
 //
 // 무엇을 지키나 — 모델이 무엇을 내든 **기록을 잃거나 지어내지 않는다**:
-//   ① 1차가 원문을 한 글자라도 고쳐 쓰면 그 조각은 쓰지 않는다 (verifySpans)
-//   ② 낱말 가운데서 자른 조각도 쓰지 않는다 — '박주임'을 '박주'|'임…'으로 자르면 2차가
-//      빈자리를 지어낸다(측정 ⑥: "박주임 업무 복귀 및 근무 시작")
-//   ③ 어디서 틀어지든 **예전 경로(한 번에 부르기)** 로 돌아간다 — 새 경로가 기록을 잃게 하는 길이 없다
-//   ④ 따로 부르면 모델이 앞 조각의 "어제"를 못 본다 → 날짜 이어짐은 코드가 한다
+// ① 1차가 원문을 한 글자라도 고쳐 쓰면 그 조각은 쓰지 않는다 (verifySpans)
+// ② 낱말 가운데서 자른 조각도 쓰지 않는다 — '박주임'을 '박주'|'임…'으로 자르면 2차가
+// 빈자리를 지어낸다(측정 ⑥: "박주임 업무 복귀 및 근무 시작")
+// ③ 어디서 틀어지든 **예전 경로(한 번에 부르기)** 로 돌아간다 — 새 경로가 기록을 잃게 하는 길이 없다
+// ④ 따로 부르면 모델이 앞 조각의 "어제"를 못 본다 → 날짜 이어짐은 코드가 한다
 //
 // 모델 품질(뜻이 지켜지나)은 여기서 안 잰다. 그건 실모델이 필요하다:
-//   GEMINI_KEY=… node scripts/measure-batch-interference.mjs   (ONLY=⑦)
-//   GEMINI_KEY=… PIPELINE=1 node scripts/check-extract-live.mjs · check-extract-hard.mjs
+// GEMINI_KEY=… node scripts/measure-batch-interference.mjs (ONLY=⑦)
+// GEMINI_KEY=… PIPELINE=1 node scripts/check-extract-live.mjs · check-extract-hard.mjs
 //
 // 사본을 두지 않는다 — today.js 원문에서 잘라 돌린다(scripts/lib/today-app.mjs).
 import assert from 'node:assert';
@@ -74,7 +74,7 @@ async function main() {
     assert.ok(A.includes(verifySpans(A, ['어제 903호 콜센터에 접수함', '같은 날 직원회의 진행함', '오늘은 특이사항 없음'])[0]),
         '①-10 붙인 조각이 원문의 연속 구간이 아니다');
     // 줄바꿈 다음 줄이 "같은 날…"이어도 앞에 붙는다 — 단 **줄바꿈 문자는 조각 안에 남는다.**
-    //   2차는 여전히 두 건으로 보고, "같은 날"이 어제라는 것도 본다(줄바꿈 입력의 hard #7).
+    // 2차는 여전히 두 건으로 보고, "같은 날"이 어제라는 것도 본다(줄바꿈 입력의 hard #7).
     assert.deepEqual(verifySpans('어제 접수함\n같은 날 회의함', ['어제 접수함', '같은 날 회의함']), ['어제 접수함\n같은 날 회의함'],
         '①-11 줄바꿈 다음 "같은 날" 줄을 앞에 안 붙였다 — 그날이 어제인 걸 잃는다');
     assert.deepEqual(verifySpans('어제 접수함\r\n같은 날 회의함', ['어제 접수함\r\n같은 날 회의함']), ['어제 접수함\r\n같은 날 회의함'],
@@ -139,7 +139,7 @@ async function main() {
         assert.equal(r.spans, undefined, `③-8 조각 ${MANY.length}개인데 2단으로 갔다 — 조각 수 상한이 없다`);
         assert.equal(a.calls(), 2, `③-8 호출 수 ${a.calls()} — 상한을 넘으면 1차 + 예전 경로 2번뿐이어야 한다`);
     }
-    // 예전 경로까지 죽으면 던진다 — 부르는 쪽(_sendTodayMsg)이 원문 그대로 초안으로 강등한다(§4.14)
+    // 예전 경로까지 죽으면 던진다 — 부르는 쪽(_sendTodayMsg)이 원문 그대로 초안으로 강등한다
     {
         const a = app({ split: () => { throw new Error('offline'); }, extract: () => { throw new Error('offline'); } });
         await assert.rejects(a.extractItems(blob), '③-7 전부 죽었는데 조용히 빈 결과를 냈다 — 원문 강등이 안 돈다');

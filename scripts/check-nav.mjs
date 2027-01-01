@@ -1,12 +1,12 @@
 // 탭 이동 배선 체크 — 실행: node scripts/check-nav.mjs
 //
 // 왜 필요한가: 사이드바 클래스가 .nav-item → .sb6-item 으로 바뀌었는데, 호출부 여덟 곳이
-//   `document.querySelector('.nav-item[data-tab="…"]')` 를 그대로 들고 있었다. 전부 null이 됐다.
-//   대부분은 "사이드바 강조가 안 되는" 정도로 끝나 아무도 못 알아챘지만,
-//   if(navItem) 가드를 걸어 둔 민원 수정은 **탭 전환 자체가 죽어** 눌러도 아무 일이 없었다.
-//   폼은 뒤에서 채워지니 콘솔 에러도 안 났다 — 조용히 죽는 종류라 검사가 필요하다.
+// `document.querySelector('.nav-item[data-tab="…"]')` 를 그대로 들고 있었다. 전부 null이 됐다.
+// 대부분은 "사이드바 강조가 안 되는" 정도로 끝나 아무도 못 알아챘지만,
+// if(navItem) 가드를 걸어 둔 민원 수정은 **탭 전환 자체가 죽어** 눌러도 아무 일이 없었다.
+// 폼은 뒤에서 채워지니 콘솔 에러도 안 났다 — 조용히 죽는 종류라 검사가 필요하다.
 //
-// ponytail: DOM 없이 소스 계약만 본다. 실제 클릭 왕복은 로그인이 필요해 자동화하지 않는다.
+// 설계 메모: DOM 없이 소스 계약만 본다. 실제 클릭 왕복은 로그인이 필요해 자동화하지 않는다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { readdirSync } from 'node:fs';

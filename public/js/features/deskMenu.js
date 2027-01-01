@@ -1,7 +1,7 @@
-// 소장 데스크톱 그룹웨어식(ui-v2) 메뉴 열 — 시안 scratch/mobile-gw-1207/소장-데스크톱-시안.html 의 220 열.
+// 소장 개편 데스크톱 레이아웃(ui-v2) 메뉴 열
 // 레일 항목(업무 기록·점검·일정·문서·결재)마다: 파란 단추 하나 + 묶음 제목 + 항목. 항목은 기존 화면·기존 단추로 간다(새 기능 없음).
 // 보이기는 CSS 가 정한다(body.ui-v2 · 901px 이상 · 관리단 제외). 휴대폰·파일럿에선 이 열이 그려져도 숨는다.
-// ponytail: 건수는 탭을 옮길 때만 다시 센다 — 같은 화면에 머무는 동안 새 민원·결재가 와도 옛 숫자. 실시간이 필요하면 today.js 구독에서 renderDeskMenu 를 부를 것
+// 설계 메모: 건수는 탭을 옮길 때만 다시 센다 — 같은 화면에 머무는 동안 새 민원·결재가 와도 옛 숫자. 실시간이 필요하면 today.js 구독에서 renderDeskMenu 를 부를 것
 import { state } from '../store.js';
 import { newRejects } from './approvalStatus.js';
 import { html } from '../utils/dom.js';
@@ -91,7 +91,7 @@ export function initDeskMenu() {
     });
     // 민원 창 닫기 — × · 바깥(회색 막) · Esc
     document.addEventListener('click', (e) => {
-        // 문서 미리보기 창(데스크톱 그룹웨어식) — 열 때 resize 를 한 번 내서 미리보기가 창 폭에 맞춰 다시 줄어들게 한다(documentPreviews.js fit)
+        // 문서 미리보기 창(개편 데스크톱 레이아웃) — 열 때 resize 를 한 번 내서 미리보기가 창 폭에 맞춰 다시 줄어들게 한다(documentPreviews.js fit)
         const pv = e.target.closest('[data-v2-prev]')?.closest('.tab-pane');
         if (pv) { pv.dataset.v2prev = '1'; dispatchEvent(new Event('resize')); return; }
         const pc = document.querySelector('.tab-pane[data-v2prev]');

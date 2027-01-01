@@ -1,13 +1,13 @@
 // '오늘 적기' PC 대화 모양 — 2-30 (2026-10-07)
 //
-//   node scripts/check-today-intro.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-today-intro.mjs --mutate   고친 것을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// node scripts/check-today-intro.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-today-intro.mjs --mutate 고친 것을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
 //
 // 실제 앱(lib/fake-app.mjs, 1440px)을 띄워 렌더 결과를 잰다. 지키는 것:
-//   I1 빈 대화 = 맨 위 인사 말풍선 · 처음 쓰는 사람에겐 그 안에 예시 칩 · 아래 칩 줄은 PC 에서 안 보인다
-//   I2 몇 번 써 본 사람(일지 3일치)에겐 예시를 안 띄우고, 일지 목록이 비어도(월초) 계속 안 띄운다
-//   I3 왼쪽 말풍선 아이콘은 연달아 오는 묶음의 첫 칸에만
-//   I4 저장 말풍선의 × 는 글과 같은 줄의 제 칸 — 긴 글을 덮지 않는다 · 짧은 글도 말풍선 폭은 넉넉히
+// I1 빈 대화 = 맨 위 인사 말풍선 · 처음 쓰는 사람에겐 그 안에 예시 칩 · 아래 칩 줄은 PC 에서 안 보인다
+// I2 몇 번 써 본 사람(일지 3일치)에겐 예시를 안 띄우고, 일지 목록이 비어도(월초) 계속 안 띄운다
+// I3 왼쪽 말풍선 아이콘은 연달아 오는 묶음의 첫 칸에만
+// I4 저장 말풍선의 × 는 글과 같은 줄의 제 칸 — 긴 글을 덮지 않는다 · 짧은 글도 말풍선 폭은 넉넉히
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
 import { readTodaySrc } from './lib/today-src.mjs';
@@ -56,7 +56,7 @@ async function run(browser, mut) {
             };
         };
         const out = {};
-        try { localStorage.clear(); } catch { /* 없음 */ }
+        try { localStorage.clear(); } catch { /* 없음*/ }
 
         // I1 처음 쓰는 사람
         await enter([]);
@@ -71,7 +71,7 @@ async function run(browser, mut) {
         out.I2a = view();
         await enter([]);
         out.I2b = view();
-        try { localStorage.clear(); } catch { /* 없음 */ }
+        try { localStorage.clear(); } catch { /* 없음*/ }
 
         // I3·I4 적고 저장 — 내 말 하나 + 저장 줄 둘(하나는 아주 긴 글, 하나는 짧은 글)
         await enter([]);

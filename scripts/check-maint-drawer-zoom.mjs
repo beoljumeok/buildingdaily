@@ -2,16 +2,16 @@
  * 보수 이력 서랍 하단 버튼(이전·다음 단계·저장)에 글자 크기별로 **실제로 닿는지** — 2-21 (2026-09-14)
  *
  * 왜: `.main-content` 의 zoom(크게 1.13 · 아주 크게 1.25) 안에서 `position:fixed; height:100vh` 서랍은
- *   zoom배로 커져 맨 아래 버튼이 화면 밖으로 나간다. 8207a7e(08-26)가 기본 글자를 '크게'로 바꾼 뒤로
- *   글자를 안 바꾼 사용자는 보수 이력을 새로 저장할 수 없었다. styles.css 의 zoom 규칙 아래 두 줄이 막는다.
- * 왜 렌더인가(§8-4): CSS 가 소스에 있다는 것과 버튼을 누를 수 있다는 건 다르다. 실제 버튼으로 서랍을 열고
- *   1단계 → 2단계 → 3단계 → 저장 버튼까지 page.click 으로 간다(화면 밖이거나 가려지면 실패한다).
+ *  zoom배로 커져 맨 아래 버튼이 화면 밖으로 나간다. 8207a7e(08-26)가 기본 글자를 '크게'로 바꾼 뒤로
+ *  글자를 안 바꾼 사용자는 보수 이력을 새로 저장할 수 없었다. styles.css 의 zoom 규칙 아래 두 줄이 막는다.
+ * 왜 렌더인가: CSS 가 소스에 있다는 것과 버튼을 누를 수 있다는 건 다르다. 실제 버튼으로 서랍을 열고
+ *  1단계 → 2단계 → 3단계 → 저장 버튼까지 page.click 으로 간다(화면 밖이거나 가려지면 실패한다).
  *
- *   node scripts/check-maint-drawer-zoom.mjs            정상 검사
- *   node scripts/check-maint-drawer-zoom.mjs --mutate   그 두 줄을 뺀 사본으로 검사(크게·아주 크게가 빨개져야 정상)
+ *  node scripts/check-maint-drawer-zoom.mjs 정상 검사
+ *  node scripts/check-maint-drawer-zoom.mjs --mutate 그 두 줄을 뺀 사본으로 검사(크게·아주 크게가 빨개져야 정상)
  *
  * 로그인·Firestore 없음(scripts/lib/boot-fake-app.mjs). 아무것도 저장하지 않는다 — 저장 버튼은 trial 클릭만.
- * 휴대폰 폭은 뺐다: 이 수정과 별개로 하단 탭바(nav.m-tabbar)가 서랍 버튼을 덮는다(운영 가이드 2-21).
+ * 휴대폰 폭은 뺐다: 이 수정과 별개로 하단 탭바(nav.m-tabbar)가 서랍 버튼을 덮는다.
  */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -57,7 +57,7 @@ const CASES = [
 
 async function reach(browser, base, { font, w, h }) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });
-    if (font) await ctx.addInitScript((f) => { try { localStorage.setItem('danjion_font_size', f); } catch (e) { /* 무시 */ } }, font);
+    if (font) await ctx.addInitScript((f) => { try { localStorage.setItem('danjion_font_size', f); } catch (e) { /* 무시*/ } }, font);
     const page = await ctx.newPage();
     const errs = [];
     page.on('pageerror', (e) => errs.push(e.message));
@@ -77,7 +77,7 @@ async function reach(browser, base, { font, w, h }) {
         await page.click('#maintNextStepBtn', { timeout: 2500 }); reached = '2단계';
         await page.click('#maintNextStepBtn', { timeout: 2500 }); reached = '3단계';
         await page.locator('#maintSubmitBtn').click({ trial: true, timeout: 2500 }); reached = '저장';
-    } catch { /* 멈춘 단계가 답이다 */ }
+    } catch { /* 멈춘 단계가 답이다*/ }
     const fs = await page.evaluate(() => document.documentElement.dataset.fontsize || 'normal').catch(() => '?');
     await ctx.close();
     return { reached, fs, errs };

@@ -1,17 +1,17 @@
 // 시연 전 점검 — 실행:
-//   GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/preflight.mjs
+// GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/preflight.mjs
 //
 // 왜: "중요한 순간에 모델이 일하지 않거나 응답이 늦어 무한 로딩되는 것"과
-//     시연 전에 문제를 먼저 찾는다.
-//     앞의 것은 코드로 막았고(천장·탈출구), 뒤의 것은 **미리 눌러 보는 수밖에 없다.**
-//     나가기 10분 전에 이거 한 줄이면 지금 상태를 안다.
+// 시연 전에 문제를 먼저 찾는다.
+// 앞의 것은 코드로 막았고(천장·탈출구), 뒤의 것은 **미리 눌러 보는 수밖에 없다.**
+// 나가기 10분 전에 이거 한 줄이면 지금 상태를 안다.
 //
 // 특징: 실패해도 끝까지 돈다. 하나 죽었다고 나머지를 못 보면 점검이 아니다.
 //
-// ponytail: 감시 서버를 두지 않았다. 1인 운영이고 시연은 예정된 일정이라
-//   '나가기 전에 한 번'이 실제로 필요한 전부다.
-//   ceiling: 무인 감시가 필요해지면(현장이 많아진 뒤) backfillWeather 처럼
-//   스케줄 함수로 옮기고 실패 시 카톡으로 알리는 게 다음 단계다.
+// 설계 메모: 감시 서버를 두지 않았다. 1인 운영이고 시연은 예정된 일정이라
+// '나가기 전에 한 번'이 실제로 필요한 전부다.
+// ceiling: 무인 감시가 필요해지면(현장이 많아진 뒤) backfillWeather 처럼
+// 스케줄 함수로 옮기고 실패 시 카톡으로 알리는 게 다음 단계다.
 import { readFileSync } from 'node:fs';
 
 const KEY = process.env.GEMINI_KEY;

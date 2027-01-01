@@ -1,6 +1,6 @@
 // 사용 계측 회귀 체크 — usage.js의 판정 로직만 떼어 검증 (firebase 의존 제거)
 // 실행: node scripts/check-usage.mjs
-// ponytail: usage.js는 aptCol import 때문에 node에서 못 불러온다 → 상수·판정식 사본. 한쪽 고치면 여기도.
+// 설계 메모: usage.js는 aptCol import 때문에 node에서 못 불러온다 → 상수·판정식 사본. 한쪽 고치면 여기도.
 const MAX_SEC = 300, MIN_TAB_SEC = 2, MAX_TAB_SEC = 3600;
 
 // 탭 체류를 기록할지

@@ -1,10 +1,10 @@
 // 설비는 놓인 곳이 아니라 장치로 가른다 — today.js normalizeInspection (2026-11-09 실사용 오분류)
 //
-//   node scripts/check-inspection-device.mjs            정상 검사 (전부 OK 여야 exit 0)
-//   node scripts/check-inspection-device.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// node scripts/check-inspection-device.mjs 정상 검사 (전부 OK 여야 exit 0)
+// node scripts/check-inspection-device.mjs --mutate 고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
 //
 // 실사용 입력: "오늘 시설물 점검시 소방 3층, 기계실 출입문 유도등 미점등, 702호 방향 복도미점등 교체했어 …"
-//   모델은 '기계실'을 보고 기계설비 이상 "출입문 유도등 미점등"을 냈다. 유도등은 어디 있든 소방설비다.
+// 모델은 '기계실'을 보고 기계설비 이상 "출입문 유도등 미점등"을 냈다. 유도등은 어디 있든 소방설비다.
 // 모델 응답은 그날 실제로 나온 꼴을 그대로 쓴다(실모델 호출 없음). 코드는 today.js 원문에서 잘라 온다(사본 없음).
 import { loadInspection } from './lib/today-app.mjs';
 import { readTodaySrc } from './lib/today-src.mjs';

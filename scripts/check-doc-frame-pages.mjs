@@ -1,12 +1,12 @@
 // 기안이 2쪽으로 넘어갈 때 쪽마다 바깥 테두리가 닫히는가
 //
-//   node scripts/check-doc-frame-pages.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-doc-frame-pages.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// node scripts/check-doc-frame-pages.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-doc-frame-pages.mjs --mutate 고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
 //
 // 재현: 본문 사진(세로, 본문 폭)이 1쪽 남은 자리에 안 들어가면 통째로 2쪽으로 밀린다. 그때 바깥 틀(border 2px)이
-//   1쪽 아래·2쪽 위에 테두리 없이 찍혀 '잘린' 모양이 됐다 → box-decoration-break: clone.
+// 1쪽 아래·2쪽 위에 테두리 없이 찍혀 '잘린' 모양이 됐다 → box-decoration-break: clone.
 // 값이 있는지가 아니라 인쇄와 같은 조각내기(print.js markPageBreaks 와 같은 다단 틀 — 칸 하나 = 190×277mm)로 그려
-//   1쪽 바닥·2쪽 꼭대기의 테두리 자리 픽셀이 실제로 검은지 잰다. (사진이 2쪽 맨 위에 붙으므로 사진이 없는 왼쪽 여백 띠만 본다)
+// 1쪽 바닥·2쪽 꼭대기의 테두리 자리 픽셀이 실제로 검은지 잰다. (사진이 2쪽 맨 위에 붙으므로 사진이 없는 왼쪽 여백 띠만 본다)
 // ① 새로 쓴 기안 미리보기 ② 11-05 이전 저장본을 결재함에서 열 때(그 innerHTML 이 그대로 [인쇄]된다)
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';

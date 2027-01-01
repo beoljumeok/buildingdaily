@@ -1,7 +1,7 @@
-// 결재함에서 열어 둔 문서가 목록에서 사라지면 상세·승인 버튼도 사라지는가 — QA 12-01 §4
-//   대기 문서 A 를 연 채 '완료' 탭·'지출' 걸러보기로 바꾸거나, 다른 화면에서 A 가 지워져도
-//   A 의 승인·반려 버튼이 남아 보고 있지 않은 문서에 바로 결재할 수 있었다. 승인 확인창엔 제목도 없었다.
-// 실행: node scripts/check-approval-stale-view.mjs            (머테이션: --mutate → 실패해야 정상)
+// 결재함에서 열어 둔 문서가 목록에서 사라지면 상세·승인 버튼도 사라지는가 — QA 12-01
+// 대기 문서 A 를 연 채 '완료' 탭·'지출' 걸러보기로 바꾸거나, 다른 화면에서 A 가 지워져도
+// A 의 승인·반려 버튼이 남아 보고 있지 않은 문서에 바로 결재할 수 있었다. 승인 확인창엔 제목도 없었다.
+// 실행: node scripts/check-approval-stale-view.mjs (머테이션: --mutate → 실패해야 정상)
 // 실제 결재함 화면을 로컬 가짜 DB 위에 띄운다(lib/fake-app.mjs). 예시 문서만 쓴다.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';

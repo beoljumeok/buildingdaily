@@ -1,10 +1,10 @@
-// 간편기록 추출 — 실모델 검증 (운영 가이드 §4.14가 요구하는 케이스)
+// 간편기록 추출 — 실모델 검증
 //
-//   GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/check-extract-live.mjs
+// GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/check-extract-live.mjs
 //
 // 왜 필요한가: check-extract-shapes / check-inspection-allok은 **파서·정규식**만 본다.
-//   프롬프트를 한 절만 건드려도 설비 추출이 무너지는 브리틀함이 실측됐으므로(§4.14, 7라운드),
-//   프롬프트 수정 시엔 실제 모델 응답까지 확인해야 한다.
+// 프롬프트를 한 절만 건드려도 설비 추출이 무너지는 브리틀함이 실측됐으므로(7라운드),
+// 프롬프트 수정 시엔 실제 모델 응답까지 확인해야 한다.
 //
 // 프롬프트는 today.js 원문에서 **직접 잘라 쓴다** — 사본을 두면 조용히 어긋난다.
 // 모델은 functions/gemini.js의 기본 핀과 같은 것을 쓴다(클라이언트 기본 = quality 미지정).
@@ -14,9 +14,9 @@ import { loadTodayApp, loadInspection } from './lib/today-app.mjs';
 import { readTodaySrc } from './lib/today-src.mjs';
 
 // 제공자 전환 — 같은 프롬프트·같은 케이스·같은 판정으로 모델만 갈아끼운다.
-//   PROVIDER=claude 를 주면 Anthropic 으로 간다. 두 제공자를 같은 조건으로 견주기 위한 것이다
-//   (2026-08-26).
-//   케이스를 별도 파일로 복사하지 않는다 — 사본은 조용히 어긋난다. 여기 한 곳만 분기.
+// PROVIDER=claude 를 주면 Anthropic 으로 간다. 두 제공자를 같은 조건으로 견주기 위한 것이다
+// (2026-08-26).
+// 케이스를 별도 파일로 복사하지 않는다 — 사본은 조용히 어긋난다. 여기 한 곳만 분기.
 const PROVIDER = (process.env.PROVIDER || 'gemini').toLowerCase();
 const isClaude = PROVIDER === 'claude';
 
@@ -31,7 +31,7 @@ if (!key) {
 }
 // 값싼 추출용 등급끼리 견준다 — gemini-3.1-flash-lite 의 대응이 haiku 다.
 // 모델 ID 에 날짜 접미사를 붙이지 말 것 — 위 문자열이 그대로 완전한 ID 다.
-//   'claude-haiku-4-5-20251001' 처럼 날짜를 붙이는 건 옛 관습이고 지금은 틀린 값이다.
+// 'claude-haiku-4-5-20251001' 처럼 날짜를 붙이는 건 옛 관습이고 지금은 틀린 값이다.
 // 추출은 값싼 등급끼리 견줘야 의미가 있다(gemini-3.1-flash-lite 와 같은 자리).
 // 문체 작업(공문 다듬기)을 견주려면 CLAUDE_MODEL=claude-sonnet-5 로 덮어쓸 것.
 const CLAUDE_MODEL = process.env.CLAUDE_MODEL || 'claude-haiku-4-5';
@@ -39,7 +39,7 @@ const CLAUDE_MODEL = process.env.CLAUDE_MODEL || 'claude-haiku-4-5';
 const GEM = new URL('../functions/gemini.js', import.meta.url);
 const MODEL = (readFileSync(GEM, 'utf8').match(/^const MODEL = "([^"]+)"/m) || [])[1];
 if (!MODEL) { console.error('functions/gemini.js에서 MODEL 핀을 못 읽음'); process.exit(1); }
-const REFERER = 'https://buildingdaily-app.web.app/';   // 키 referrer 제한 대비(§4.11)
+const REFERER = 'https://buildingdaily-app.web.app/';   // 키 referrer 제한 대비
 
 // today.js의 `const prompt = \`…\`;` 백틱 블록을 통째로 가져와 ${text}만 채운다
 const src = readTodaySrc();
@@ -48,12 +48,12 @@ const m = src.match(/const prompt = `([\s\S]*?)`;\r?\n/);
 if (!m) { console.error('today.js에서 프롬프트 블록을 못 찾음 — 코드 구조가 바뀌었는지 확인'); process.exit(1); }
 const TEMPLATE = m[1];
 // ${today} 도 today.js 와 같은 자로 채운다 (2026-09-10). 안 채우면 모델에게
-//   리터럴 "${today}" 가 가고, 실제 프로덕션이 보내는 것과 다른 프롬프트를 재게 된다.
+// 리터럴 "${today}" 가 가고, 실제 프로덕션이 보내는 것과 다른 프롬프트를 재게 된다.
 const _t = new Date();
 const _iso = `${_t.getFullYear()}-${String(_t.getMonth() + 1).padStart(2, '0')}-${String(_t.getDate()).padStart(2, '0')}`;
 // PIPELINE=1 — 프롬프트를 모델에 바로 넣지 않고 **앱의 2단 경로(extractItems)** 를 탄다(2026-09-11).
-//   1차가 업무 경계만 찾고 2차가 조각마다 기존 프롬프트를 부른다. 판정은 아래 그대로 쓴다 —
-//   dateOffset 은 모델 값이 아니라 **앱이 저장할 날짜 − 기준일**로 바꿔 넣는다(lib/today-app.mjs).
+// 1차가 업무 경계만 찾고 2차가 조각마다 기존 프롬프트를 부른다. 판정은 아래 그대로 쓴다 —
+// dateOffset 은 모델 값이 아니라 **앱이 저장할 날짜 − 기준일**로 바꿔 넣는다(lib/today-app.mjs).
 // PIPELINE=single — 같은 호출기·같은 10초 상한으로 **예전 경로(한 번에)** 를 잰다. 2단과 공정하게 견주는 기준선.
 const PIPELINE = process.env.PIPELINE === '1' ? 'pipeline' : process.env.PIPELINE === 'single' ? 'single' : '';
 if (PIPELINE && isClaude) { console.error("PIPELINE 모드는 Gemini 로만 잰다(앱 모델)"); process.exit(1); }
@@ -64,8 +64,8 @@ const buildPrompt = (text) => TEMPLATE.replace('${text}', text).replace('${today
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Gemini 는 responseMimeType 으로 JSON 을 강제할 수 있다. Claude 는 그 옵션이 없어
-//   assistant 턴을 '{' 로 미리 채워(prefill) 첫 글자를 못 벗어나게 하고, 받은 뒤 다시 붙인다.
-//   today.js 프롬프트가 {"op":...} 객체를 요구하므로 이 강제가 맞다(배열 응답도 norm 이 흡수).
+// assistant 턴을 '{' 로 미리 채워(prefill) 첫 글자를 못 벗어나게 하고, 받은 뒤 다시 붙인다.
+// today.js 프롬프트가 {"op":...} 객체를 요구하므로 이 강제가 맞다(배열 응답도 norm 이 흡수).
 async function askClaude(text) {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -111,7 +111,7 @@ async function ask(text, tries = 3) {
             return isClaude ? await askClaude(text) : await askGemini(text);
         } catch (e) {
             if (i >= tries) throw e;
-            await sleep(4000 * i);   // 503 수요폭주 대비(§4.11 무중단 원칙과 같은 결)
+            await sleep(4000 * i);   // 503 수요폭주 대비(무중단 원칙과 같은 결)
         }
     }
 }

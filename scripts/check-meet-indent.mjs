@@ -1,14 +1,14 @@
 // 회의록 보고·의결 칸 들여쓰기 — utils/text.js formatIndent
 //
-//   node scripts/check-meet-indent.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-meet-indent.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// node scripts/check-meet-indent.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-meet-indent.mjs --mutate 고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
 //
 // 값이 아니라 실제 렌더 위치를 잰다(13pt · 줄 간격 1.6 · 회의록 칸과 같은 글꼴).
-//   ① '-' 줄은 ① 뒤 글자 밑에서 시작한다
-//   ② '-' 줄이 넘어가면 '-' 뒤 글자에 맞춘다 — 예전엔 22px 고정이라 글자보다 더 들어갔다
-//   ③ ① 줄이 넘어가면 ① 뒤 글자에 맞춘다
-//   ④ ①이 없는 글은 예전 그대로(7월처럼 표식 없이 쓴 회의록이 바뀌지 않게)
-//   ⑤ 표식 뒤 글도 이스케이프된다
+// ① '-' 줄은 ① 뒤 글자 밑에서 시작한다
+// ② '-' 줄이 넘어가면 '-' 뒤 글자에 맞춘다 — 예전엔 22px 고정이라 글자보다 더 들어갔다
+// ③ ① 줄이 넘어가면 ① 뒤 글자에 맞춘다
+// ④ ①이 없는 글은 예전 그대로(7월처럼 표식 없이 쓴 회의록이 바뀌지 않게)
+// ⑤ 표식 뒤 글도 이스케이프된다
 // 문장은 전부 지어낸 예시다(실사용 현장 데이터 아님).
 import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';

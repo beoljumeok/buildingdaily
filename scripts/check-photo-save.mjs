@@ -1,21 +1,21 @@
 // 카카오 사진 저장 검사 — 실행: node scripts/check-photo-save.mjs
 //
 // 왜 필요한가: 사진 경로는 **네 가지를 동시에 만족**해야 한다.
-//   ① 보안 — 카카오 서명 URL(3년짜리)이 Firestore 어디에도 남으면 안 되고,
-//      허용목록 밖 호스트를 대신 불러 주면 안 된다(이 주소는 서명이 없어 body 가 공격자 제어다).
-//   ② 본문 — 사진은 `workPhotos` 에만 붙는다. 일지 본문·records 에 '사진 1장' 같은 줄을
-//      쓰지 않는다(앱 flushTodayPhotos 와 같다). 그 줄이 소장 일지에 찍힌다는 지적(2026-10-02).
-//   ③ 호환 — 앱 화면이 읽는 `workPhotos` 에 앱과 같은 모양으로, 남의 사진을 덮지 않고 쌓인다.
-//   ④ 타입 — 파일 종류는 CDN 헤더가 아니라 **바이트**로 정해야 한다.
+// ① 보안 — 카카오 서명 URL(3년짜리)이 Firestore 어디에도 남으면 안 되고,
+// 허용목록 밖 호스트를 대신 불러 주면 안 된다(이 주소는 서명이 없어 body 가 공격자 제어다).
+// ② 본문 — 사진은 `workPhotos` 에만 붙는다. 일지 본문·records 에 '사진 1장' 같은 줄을
+// 쓰지 않는다(앱 flushTodayPhotos 와 같다). 그 줄이 소장 일지에 찍힌다는 지적(2026-10-02).
+// ③ 호환 — 앱 화면이 읽는 `workPhotos` 에 앱과 같은 모양으로, 남의 사진을 덮지 않고 쌓인다.
+// ④ 타입 — 파일 종류는 CDN 헤더가 아니라 **바이트**로 정해야 한다.
 //
-// '값이 있다'가 아니라 **동작을 잰다**(§8-4). 원문에서 함수를 잘라 가짜 Firestore·가짜 fetch 로
-//   실제로 돌리고, 남은 문서를 들여다본다. 베끼면 사본이 낡아 '검사만 통과'가 된다.
+// '값이 있다'가 아니라 **동작을 잰다**. 원문에서 함수를 잘라 가짜 Firestore·가짜 fetch 로
+// 실제로 돌리고, 남은 문서를 들여다본다. 베끼면 사본이 낡아 '검사만 통과'가 된다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../functions/kakao.js', import.meta.url), 'utf8');
 // "무엇이 없다"를 볼 때는 주석을 걷고 본다 — 이 파일 주석에 'talk.kakaocdn.net' 이 있어서
-//   안 걷으면 검사가 제 주석에 걸린다(§8-4 의 그 함정). CRLF 라 \r 도 같이 먹는다(§8-9).
+// 안 걷으면 검사가 제 주석에 걸린다(-4 의 그 함정). CRLF 라 \r 도 같이 먹는다.
 const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 
 const grab = (name) => {
@@ -93,8 +93,8 @@ async function main() {
     assert.ok(/rawText: text/.test(ar), 'recordRaw 가 받은 글이 아닌 것을 원문으로 쓴다 — 검사가 낡았다');
 
     // ── 정적 ② 배선 — 핸들러가 넘긴 photos 가 handleUtterance 까지 흘러야 한다
-    //   CRLF 를 모르는 치환이 조용히 no-op 되어 이 고리가 끊긴 채 배포된 적이 있다(2026-09-07).
-    //   그때 검사는 handleUtterance 를 직접 불러서 초록이었다 — 그래서 사슬을 본다.
+    // CRLF 를 모르는 치환이 조용히 no-op 되어 이 고리가 끊긴 채 배포된 적이 있다(2026-09-07).
+    // 그때 검사는 handleUtterance 를 직접 불러서 초록이었다 — 그래서 사슬을 본다.
     assert.ok(/safeHandle\(db, botUserKey, utterance, photos\)/.test(code),
         '★핸들러가 safeHandle 에 photos 를 안 넘긴다 — 사진이 텍스트로 저장된다');
     // 호출부가 둘이다(동기·콜백). 하나만 보면 나머지가 끊겨도 초록이다 — 부정형으로 본다.
@@ -187,13 +187,13 @@ async function main() {
     assert.strictEqual(raws.length, 0, '★사진이 recordRaw 를 만든다');
 
     // ⑧-a 기존 화면 호환 — workLogs.workPhotos 에도 **같은 URL** 이 쌓여야 한다.
-    //   앱에서 사진을 읽는 곳은 전부 여기다(업무기록·표준일지·월별보고서·엑셀).
-    //   records.photos 만 쓰고 읽는 쪽을 안 봐서 사진이 어디에도 안 뜼 적이 있다(2026-09-08).
+    // 앱에서 사진을 읽는 곳은 전부 여기다(업무기록·표준일지·월별보고서·엑셀).
+    // records.photos 만 쓰고 읽는 쪽을 안 봐서 사진이 어디에도 안 뜼 적이 있다(2026-09-08).
     const wp = wl.workPhotos;
     assert.ok(Array.isArray(wp), '★workLogs.workPhotos 가 배열이 아니다 — 네 화면이 다 깨진다');
     assert.strictEqual(wp.length, 2, `★사진 2장인데 workPhotos 가 ${wp.length}개다`);
     // 모양이 앱과 같아야 한다 — 평평한 다운로드 URL **문자열** 배열(Firestore 실측).
-    //   monthlyReport 는 typeof url === 'string' 으로 거르고, worklog 는 <img src> 에 그대로 넣는다.
+    // monthlyReport 는 typeof url === 'string' 으로 거르고, worklog 는 <img src> 에 그대로 넣는다.
     wp.forEach((u) => {
         assert.strictEqual(typeof u, 'string', `★workPhotos 원소가 문자열이 아니다: ${typeof u}`);
         assert.ok(/^https:\/\/firebasestorage\.googleapis\.com\/.*[?&]token=/.test(u),
@@ -201,7 +201,7 @@ async function main() {
     });
 
     // ⑧-b 이미 있던 사진을 덮지 않는다. 소장이 앱에서 올린 사진 위에
-    //   카톡 사진이 덮이면 그게 곳 유실이다 — 한 번에 보낸 것만 재면 덮어도 초록이다(머테이션으로 발견).
+    // 카톡 사진이 덮이면 그게 곳 유실이다 — 한 번에 보낸 것만 재면 덮어도 초록이다(머테이션으로 발견).
     const wlKey = [...db.docs.entries()].filter(([k]) => k.includes('/workLogs/'))[0][0];
     const MINE = 'https://firebasestorage.googleapis.com/v0/b/b/o/app%2Fold.jpg?alt=media&token=t';
     db.docs.set(wlKey, { ...db.docs.get(wlKey), workPhotos: [MINE] });   // 앱이 먼저 올린 사진
@@ -241,8 +241,8 @@ async function main() {
 
     // ── ⑪ 크기 상한이 두 겹인가 (헤더만 믿으면 상한이 아니다) ──────
     // 본문을 2000바이트로 두는 이유: 10바이트로 두면 매직 바이트 가드(12바이트 미만 거절)가
-    //   먼저 걸려서, content-length 가드를 지워도 null 이 나온다 — 두 가드가 서로를 가려
-    //   검사가 초록이 된다(머테이션으로 발견).
+    // 먼저 걸려서, content-length 가드를 지워도 null 이 나온다 — 두 가드가 서로를 가려
+    // 검사가 초록이 된다(머테이션으로 발견).
     assert.strictEqual(
         await P.fetchPhoto(TALK, nolog, async () => body(2000, 'image/png', 200, String(P.PHOTO_MAX_BYTES + 1))),
         null, '★content-length 가 상한을 넘는데 받는다');
@@ -294,8 +294,8 @@ async function main() {
     assert.strictEqual(stored[0].type, 'image/jpeg', `★Storage contentType 이 바이트 판정과 다르다: ${stored[0].type}`);
 
     // ── ⑬ 여러 장은 같이 받고, 전체 천장 안에 답한다 (2026-10-03) ──────
-    //   순차였을 땐 장당 20초 × 10장 = 200초로 60초를 넘었다. workPhotos 는 끝에서 한 번 쓰므로
-    //   그때 인스턴스가 죽으면 이미 올린 장까지 전부 화면에 안 붙고 답장도 안 간다.
+    // 순차였을 땐 장당 20초 × 10장 = 200초로 60초를 넘었다. workPhotos 는 끝에서 한 번 쓰므로
+    // 그때 인스턴스가 죽으면 이미 올린 장까지 전부 화면에 안 붙고 답장도 안 간다.
     // ⑬-a 예산 산술 — 사진 천장 + 콜백 최악(2회) + 앞 단계 여유가 60초(콜백 URL 수명) 안
     const capMs = Number(/PHOTO_BATCH_CAP_MS = (\d+)/.exec(src)?.[1]);
     const cbMs = Number(/CALLBACK_CAP_MS = (\d+)/.exec(src)?.[1]);

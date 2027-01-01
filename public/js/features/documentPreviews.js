@@ -8,9 +8,9 @@ import { markPageBreaks } from './print.js';
 
 // ============================================
 // 13a~c: 라이브 문서 미리보기 — '문서 미리보기' 버튼 제거 대체
-//   폼 조작(입력·변경·클릭)이 멎으면 우측 문서를 자동 렌더.
-//   세 렌더 함수 모두 알림·스크롤 없는 순수 렌더 (지출은 silent 모드).
-//   저장 경로는 원래부터 상신 직전 재생성이라 이 배선과 무관.
+// 폼 조작(입력·변경·클릭)이 멎으면 우측 문서를 자동 렌더.
+// 세 렌더 함수 모두 알림·스크롤 없는 순수 렌더 (지출은 silent 모드).
+// 저장 경로는 원래부터 상신 직전 재생성이라 이 배선과 무관.
 // ============================================
 // 빈 폼일 때는 실서식(기안용지·회의록 표) 대신 시안(13a)식 가벼운 스켈레톤 —
 // 검은 표가 빈 채로 뜨는 첫인상이 지저분하다는 피드백. 한 글자라도 적으면 실서식으로 전환.
@@ -40,13 +40,13 @@ const LIVE_PREVIEW = {
         } else meet.generateMeetDoc();
     },
     tab8: () => exp.previewExpDoc(true),
-    tabNotice: () => notice.onNoticeTabEnter(),   // 2-30 — 게시일 기본값(오늘) + 미리보기
+    tabNotice: () => notice.onNoticeTabEnter(),   // 게시일 기본값(오늘) + 미리보기
 };
 
 // 13a~c 2단 배치: 우측 A4 서식 문서를 칸 폭에 맞춰 축소.
 // meetings.js fitMeetDocPreview(조회용)와 동일 패턴 — transform만 적용하므로
 // innerHTML은 원본 그대로 → 상신·printDoc(인쇄/PDF)에 영향 없음.
-// ponytail: 페이지 폭 794px(A4 96dpi 근사) 가정. 서식이 크게 바뀌면 이 값만 조정.
+// 설계 메모: 페이지 폭 794px(A4 96dpi 근사) 가정. 서식이 크게 바뀌면 이 값만 조정.
 const PREVIEW_PAGE_W = 794;
 function initPreviewScaler(contentId, scalerId, afterFit) {
     const doc = document.getElementById(contentId);
@@ -69,8 +69,8 @@ function initPreviewScaler(contentId, scalerId, afterFit) {
         // 사진 등 늦게 로드되는 요소가 있으면 로드 후 한 번 더 맞춤
         doc.querySelectorAll('img').forEach(img => { if (!img.complete) img.addEventListener('load', fit, { once: true }); });
     }).observe(doc, { childList: true });
-    // 탭이 숨겨진 동안 화면 크기가 바뀌면 fit() 은 건너뛰지만(clientWidth 0), 탭에 들어올 때
-    // 탭 진입 시 renderDocumentPreview(tabId) 가 미리보기를 다시 그려 MutationObserver 가 fit() 을
+    // 탭이 숨겨진 동안 화면 크기가 바뀌면 fit 은 건너뛰지만(clientWidth 0), 탭에 들어올 때
+    // 탭 진입 시 renderDocumentPreview(tabId) 가 미리보기를 다시 그려 MutationObserver 가 fit 을
     // 태운다 — 그래서 이 resize 리스너만으로 충분하다. (2026-08-20 확인)
     window.addEventListener('resize', fit);
     doc.addEventListener('refit', fit);   // 지출품의서 그림 맞춤 뒤(expensePaper.js)
@@ -85,7 +85,7 @@ export function initDocumentPreviews() {
         const pane = document.getElementById(tabId);
         if (!pane) return;
         let timer;
-        // ponytail: click도 트리거에 포함 — 항목 추가/삭제·사진 제거가 input 이벤트를 안 내기 때문.
+        // 설계 메모: click도 트리거에 포함 — 항목 추가/삭제·사진 제거가 input 이벤트를 안 내기 때문.
         // 사진 첨부(FileReader)는 비동기라 600ms 안에 못 끝나면 프리뷰에 늦게 반영될 수 있으나,
         // 저장 시 재생성되므로 누락은 없음 (한계 명시)
         const kick = () => { clearTimeout(timer); timer = setTimeout(render, 600); };

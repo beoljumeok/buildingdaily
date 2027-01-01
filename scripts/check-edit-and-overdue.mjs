@@ -1,13 +1,13 @@
 // 2026-10-14 데모 QA 의 작은 FAIL 3건 회귀 검사 — 가짜 Firestore 위의 실제 앱 코드로 잰다
-//   실행: node scripts/check-edit-and-overdue.mjs            (운영 데이터 접근 없음)
-//        node scripts/check-edit-and-overdue.mjs --mutate   (고친 것을 하나씩 되돌려 빨개지는지)
+// 실행: node scripts/check-edit-and-overdue.mjs (운영 데이터 접근 없음)
+// node scripts/check-edit-and-overdue.mjs --mutate (고친 것을 하나씩 되돌려 빨개지는지)
 //
-//   U01 고치기를 눌러도 입력칸에 새로 쓰던 글은 남는다 (저장 카드 고치기 · 초안 고치기 둘 다)
-//   L02 "아니 전화만 한거고 …" 는 취소가 아니라 정정이다 — '아니' 를 떼고 반영. "아니 됐어" 는 취소
-//   U07 현황판 법정 점검에 기한 지난 미완료 점검이 보인다
-//   U09 PC 저장 카드의 고치기·× 가 누르기 충분히 크고, 글자를 키워도 기록 영역이 가로로 안 넘친다
-//   D03 업무 기록 탭에서 한 줄 고치면 그 줄의 시각·분류(workLogs.meta)가 따라간다 · 전혀 다른 말이면 안 따라간다
-//   (D01 '조회 중 친 글' 은 check-log-date-race ⑥⑦⑧)
+// U01 고치기를 눌러도 입력칸에 새로 쓰던 글은 남는다 (저장 카드 고치기 · 초안 고치기 둘 다)
+// L02 "아니 전화만 한거고 …" 는 취소가 아니라 정정이다 — '아니' 를 떼고 반영. "아니 됐어" 는 취소
+// U07 현황판 법정 점검에 기한 지난 미완료 점검이 보인다
+// U09 PC 저장 카드의 고치기·× 가 누르기 충분히 크고, 글자를 키워도 기록 영역이 가로로 안 넘친다
+// D03 업무 기록 탭에서 한 줄 고치면 그 줄의 시각·분류(workLogs.meta)가 따라간다 · 전혀 다른 말이면 안 따라간다
+// (D01 '조회 중 친 글' 은 check-log-date-race ⑥⑦⑧)
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
 
@@ -54,7 +54,7 @@ async function run(browser, mut) {
         editBtn()?.click(); await sleep(100);
         out.l02open = { input: input.value, pending: !!store.state.todayPending };
         // 고치기는 '…안했음' 같은 말끝이면 추출을 탄다(2026-12-11 applySmartEdit · check-smart-edit).
-        //   여기선 '아니' 떼기만 재므로 AI 를 실패시켜 예전처럼 그대로 들어가게 한다 — 안 비우면 앞의 엘리베이터 응답이 재사용된다.
+        // 여기선 '아니' 떼기만 재므로 AI 를 실패시켜 예전처럼 그대로 들어가게 한다 — 안 비우면 앞의 엘리베이터 응답이 재사용된다.
         window.__model = null;
         await send('아니 전화만 한거고 점검 부탁은 아직 안했음');
         out.l02fix = { content: window.__doc(T)?.content || '', ai: lastAi() };
@@ -102,7 +102,7 @@ async function run(browser, mut) {
         return out;
     });
     // U09 — PC 1068px 에서 글자 크기별 버튼 높이 · 기록 영역 가로 넘침
-    //   CSS 는 fake-app 머테이션(features/ 만)이 못 바꾼다 — 옛 CSS 로 바꿔 끼워 재 보니 19/22.5/24px · 넘침 0/11/46px 였다(2026-10-14)
+    // CSS 는 fake-app 머테이션(features/ 만)이 못 바꾼다 — 옛 CSS 로 바꿔 끼워 재 보니 19/22.5/24px · 넘침 0/11/46px 였다(2026-10-14)
     await app.page.setViewportSize({ width: 1068, height: 800 });
     R.u09 = [];
     for (const fs of ['', 'large', 'xlarge']) {
@@ -146,7 +146,7 @@ async function main() {
                 console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '\n      ' + JSON.stringify(detail).slice(0, 400)}`);
             }
             console.log(`\n  ${bad ? '★' + bad + '건 실패' : '전부 통과'} (${checks.length}항목)`);
-            process.exitCode = bad ? 1 : 0;       // process.exit() 금지 (§8-4)
+            process.exitCode = bad ? 1 : 0;       // process.exit 금지
             return;
         }
         let missed = 0;

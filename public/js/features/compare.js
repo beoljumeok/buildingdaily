@@ -5,31 +5,31 @@
 // 그 둘을 크게 비교하는 기능이다. 사진은 화면마다 다른 배열(workPhotos·photos·expPhotos…)에
 // 흩어져 있지만 전부 공용 이미지 뷰어로 모이므로, 진입점은 뷰어 한 곳에만 둔다.
 //
-//   사진 클릭 → 뷰어 → [비교에 담기]   첫 장: 짧은 안내만 · 둘째 장: 곧바로 비교 화면
+// 사진 클릭 → 뷰어 → [비교에 담기] 첫 장: 짧은 안내만 · 둘째 장: 곧바로 비교 화면
 //
 // 담아 둔 첫 장은 state 에만 둔다(localStorage ✗). 어제 담다 만 사진이 오늘 튀어나오면
-//   다시 고르는 것보다 헷갈린다. 로그아웃은 새로고침이라 다른 현장으로 새지도 않는다.
+// 다시 고르는 것보다 헷갈린다. 로그아웃은 새로고침이라 다른 현장으로 새지도 않는다.
 // 저장은 [저장]을 눌렀을 때만. 모양은 최소로:
-//     apartments/{aptId}/comparisons/{id} = { before, after, date:'YYYY-MM-DD', createdAt }
-//   기존 사진 배열은 건드리지 않는다 — URL 문자열을 가리키기만 하고, 출처는 적지 않는다.
-//   읽는 곳: monthlyReport.js 의 '전후 비교' 섹션과 인쇄본. 쓰기만 있는 필드를 만들지 않는다(§9).
-//   규칙은 firestore.rules 의 apartments/{aptId}/{col}/{docId} 와일드카드에 얹혀 있다
-//     (읽기=그 현장 멤버, 쓰기=그 현장 staff). 규칙 파일에는 이 컬렉션 이름이 안 나온다.
+// apartments/{aptId}/comparisons/{id} = { before, after, date:'YYYY-MM-DD', createdAt }
+// 기존 사진 배열은 건드리지 않는다 — URL 문자열을 가리키기만 하고, 출처는 적지 않는다.
+// 읽는 곳: monthlyReport.js 의 '전후 비교' 섹션과 인쇄본. 쓰기만 있는 필드를 만들지 않는다.
+// 규칙은 firestore.rules 의 apartments/{aptId}/{col}/{docId} 와일드카드에 얹혀 있다
+// (읽기=그 현장 멤버, 쓰기=그 현장 staff). 규칙 파일에는 이 컬렉션 이름이 안 나온다.
 // note 는 없다 — 입력칸이 없는데 필드만 두면 쓰기만 있는 필드가 된다. 붙일 땐 둘을 같이.
 // 삭제는 실제 delete 다. 비교는 원본 기록이 아니라 기존 사진을 가리키는 묶음일 뿐이라
-//   지워도 증빙이 사라지지 않는다(§4.13 '기록은 지우지 않는다'의 대상이 아니다).
+// 지워도 증빙이 사라지지 않는다('기록은 지우지 않는다'의 대상이 아니다).
 import { aptCol } from '../api/firebase.js';
 import { state } from '../store.js';
 import { closeImageViewer, uiToast, uiConfirm } from '../utils/dom.js';
 import { getTodayStr, withTimeout } from '../utils/date.js';
 import { loadMonthlyReport } from './monthlyReport.js';
 
-// §4.13 — Firestore compat 의 add()/delete() 는 오프라인이면 거부하지 않고 영원히 매달린다
+// — Firestore compat 의 add/delete 는 오프라인이면 거부하지 않고 영원히 매달린다
 const CAP_MS = 15000;
 const capped = (e) => String(e && e.message).startsWith('compare: ');
 
 // 저장된 사진만 담는다. 수정 폼 미리보기(photos.js)의 사진은 아직 base64(data:)일 수 있고,
-//   그걸 저장하면 수 MB 가 comparisons 문서에 박힌다(§9 — Base64 를 Firestore 에 넣지 않는다).
+// 그걸 저장하면 수 MB 가 comparisons 문서에 박힌다(— Base64 를 Firestore 에 넣지 않는다).
 const isStored = (u) => /^https?:\/\//.test(u || '');
 
 function addToCompare() {
@@ -54,7 +54,7 @@ function openCompare(cur) {
 }
 
 // 저장 전: [↔ 바꾸기] [저장] · 저장 후(또는 저장된 것): [삭제].
-//   저장한 뒤엔 바꾸기를 숨긴다 — 남겨 두면 화면의 순서와 저장된 순서가 어긋난다.
+// 저장한 뒤엔 바꾸기를 숨긴다 — 남겨 두면 화면의 순서와 저장된 순서가 어긋난다.
 function syncBar() {
     const saved = !!(state.compareCur && state.compareCur.id);
     const m = document.getElementById('compareModal');
@@ -91,7 +91,7 @@ async function saveCompare(btn) {
             before: cur.before,
             after: cur.after,
             // KST 'YYYY-MM-DD'. 월별보고서가 이 문자열로 범위 조회한다(date >= 'YYYY-MM-01').
-            //   toISOString() 은 UTC 라 오전 9시 전엔 어제가 되고, 1일 아침엔 지난달 보고서로 샌다.
+            // toISOString 은 UTC 라 오전 9시 전엔 어제가 되고, 1일 아침엔 지난달 보고서로 샌다.
             date: getTodayStr(),
             createdAt: firebase.firestore.FieldValue.serverTimestamp(),
         }), CAP_MS, 'compare: 저장이 늦어지고 있어요');
@@ -101,8 +101,8 @@ async function saveCompare(btn) {
         refreshReport();
     } catch (e) {
         if (capped(e)) {
-            // 느린 것과 실패한 것은 다르다(§4.13). 쓰기는 취소되지 않아 나중에 들어갈 수 있다 —
-            //   여기서 다시 누르게 두면 같은 비교가 두 벌이 된다. 버튼을 막아 둔 채로 알린다.
+            // 느린 것과 실패한 것은 다르다. 쓰기는 취소되지 않아 나중에 들어갈 수 있다 —
+            // 여기서 다시 누르게 두면 같은 비교가 두 벌이 된다. 버튼을 막아 둔 채로 알린다.
             uiToast('저장이 늦어지고 있어요. 잠시 뒤 월별보고서에서 확인해 주세요.', 'info', 4000);
             return;
         }
@@ -135,7 +135,7 @@ function openSavedCompare(id) {
 }
 
 // 월별보고서를 보고 있을 때만 다시 그린다 — 안 그러면 방금 저장·삭제한 것이 달을 바꾸기 전까지 안 보인다.
-//   다른 화면이면 건드리지 않는다. 보고서 탭에 들어갈 때 다시 읽는다.
+// 다른 화면이면 건드리지 않는다. 보고서 탭에 들어갈 때 다시 읽는다.
 function refreshReport() {
     const tab = document.getElementById('tabMonthly');
     if (tab && tab.classList.contains('active') && state.reportMonth) loadMonthlyReport(state.reportMonth);

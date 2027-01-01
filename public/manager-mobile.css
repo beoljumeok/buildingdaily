@@ -7,7 +7,7 @@
         --mgr-tap: 44px;
     }
 
-    /* 화면과 메뉴. 오늘 적기에는 기존 전용 머리줄을 그대로 쓴다. */
+    /* 화면과 메뉴. 오늘 적기에는 기존 전용 머리줄을 그대로 쓴다.*/
     #mainDashboard[data-manager-mobile] :is(.mgr-frame, .mgr-menu-head, .mgr-log-summary, .mgr-complaint-detail, .mgr-past-records, .mgr-standard-title, .mgr-standard-actions, .mgr-document-summary, .mgr-settings-title, .mgr-form-back):not([hidden]) {
         display: block !important;
     }
@@ -74,7 +74,7 @@
     #mainDashboard[data-manager-mobile] #sidebar.open .sb6-logout { min-height: 44px; }
 
 
-    /* 오늘 적기의 같은 정보는 가까이, 다음 행동은 한 번에 찾는다. */
+    /* 오늘 적기의 같은 정보는 가까이, 다음 행동은 한 번에 찾는다.*/
     #mainDashboard[data-manager-mobile] :is(.tdm-brand,.mgr-brand) svg { color: var(--primary); }
     #mainDashboard[data-manager-mobile] :is(.tdm-menu,.mgr-bar button) { color: var(--text-label); }
     #mainDashboard[data-manager-mobile] #tabToday .tdm-home-heading { padding: 14px 4px 11px; }
@@ -113,7 +113,7 @@
     }
     #mainDashboard[data-manager-mobile] .m-tab-ic { isolation: isolate; }
 
-    /* 공통 컨트롤. 화면 안의 데이터와 동작에 새 경로를 만들지 않는다. */
+    /* 공통 컨트롤. 화면 안의 데이터와 동작에 새 경로를 만들지 않는다.*/
     #mainDashboard[data-manager-mobile] :is(.mgr-segment, .mgr-link-list) {
         background: var(--surface); border: 1px solid var(--border); border-radius: var(--mgr-radius);
     }
@@ -142,7 +142,7 @@
         outline: 2px solid var(--primary); outline-offset: 2px;
     }
 
-    /* 업무일지·민원 */
+    /* 업무일지·민원*/
     #mainDashboard[data-manager-mobile] #tab2.active { gap: var(--mgr-gap); }
     #mainDashboard[data-manager-mobile] #tab2 > .hub-tabs { display: none; }
     #mainDashboard[data-manager-mobile] #tab2 .record-layout { display: block; }
@@ -218,7 +218,7 @@
     #mainDashboard[data-manager-mobile] #tab2 .mgr-complaint-detail section p { padding: 11px 12px; border-radius: 8px; background: var(--bg); font-size: 16px; line-height: 1.65; }
     #mainDashboard[data-manager-mobile] #tab2 .mgr-past-records h2 { margin: 0 0 8px; font-size: 18px; }
 
-    /* 기록 검색·보수 */
+    /* 기록 검색·보수*/
     #mainDashboard[data-manager-mobile] #tab3 .moa-header-right { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; }
     #mainDashboard[data-manager-mobile] #tab3 .moa-header-right .month-nav { width: 100%; }
     #mainDashboard[data-manager-mobile] #tab3 :is(.month-nav, .log-search) { min-height: var(--mgr-tap); background: var(--surface); border: 1px solid var(--border); border-radius: var(--mgr-radius); }
@@ -239,7 +239,7 @@
     #mainDashboard[data-manager-mobile] #tabMaint .maint-wizard-actions { flex-direction: row; gap: 8px; padding-bottom: calc(14px + env(safe-area-inset-bottom,0px)); }
     #mainDashboard[data-manager-mobile] #tabMaint .maint-wizard-actions .btn { min-width: 0; min-height: 48px; padding-inline: 7px; font-size: 14px; }
 
-    /* 점검 목록이 먼저, 작성 양식과 습관 달력은 기존 상태 그대로 아래에서 열린다. */
+    /* 점검 목록이 먼저, 작성 양식과 습관 달력은 기존 상태 그대로 아래에서 열린다.*/
     #mainDashboard[data-manager-mobile] #tabSafety.active { display: flex; flex-direction: column; gap: 12px; }
     #mainDashboard[data-manager-mobile] #tabSafety > .hub-tabs { order: -4; margin: 0; }
     #mainDashboard[data-manager-mobile] #tabSafety #safetyListArea { order: -3; }
@@ -272,7 +272,7 @@
     #mainDashboard[data-manager-mobile] #tab1 #eventInput { min-width: 0; }
     #mainDashboard[data-manager-mobile] #tab1 [data-action="addEvent"] { padding-inline: 10px !important; }
 
-    /* 화면 요약과 원본은 같은 서식 DOM을 사용한다. 인쇄 규칙은 screen 바깥에서 개입하지 않는다. */
+    /* 화면 요약과 원본은 같은 서식 DOM을 사용한다. 인쇄 규칙은 screen 바깥에서 개입하지 않는다.*/
     #mainDashboard[data-manager-mobile] #tabStdLog > .hub-tabs { display: none; }
     #mainDashboard[data-manager-mobile] #tabStdLog .stdlog-bar { margin: 0 0 12px; }
     #mainDashboard[data-manager-mobile] #tabStdLog .stdlog-datenav { padding: 3px; border: 1px solid var(--border); border-radius: var(--mgr-radius); background: var(--surface); }
@@ -288,7 +288,7 @@
     #mainDashboard[data-manager-mobile] #tabStdLog .mgr-standard-actions button { width: 100%; text-align: left; margin-top: 12px; color: var(--primary-text); }
     #mainDashboard[data-manager-mobile] #tabStdLog .stdlog-out:not(:has(details[open])) { flex-wrap: wrap; }
 
-    /* 결재 진행 → 임시 저장 → 문서 작성. 상세는 목록 대신 기존 원본 열람을 사용한다. */
+    /* 결재 진행 → 임시 저장 → 문서 작성. 상세는 목록 대신 기존 원본 열람을 사용한다.*/
     #mainDashboard[data-manager-mobile] #tab6.active { display: flex; flex-direction: column; }
     #mainDashboard[data-manager-mobile] #tab6 > .docs-hub { order: 2; margin-top: 14px; }
     #mainDashboard[data-manager-mobile] #tab6 > .docs-hub .hub-tab.on { display: none; }
@@ -345,7 +345,7 @@
     #mainDashboard[data-manager-mobile] .mgr-document-summary p { margin: 12px 0 0; padding: 11px 12px; background: var(--bg); border-radius: 8px; font-size: 16px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
     #mainDashboard[data-manager-mobile] .mgr-document-summary :is(p,.mgr-amount)[hidden] { display: none; }
 
-    /* 작성과 미리보기 전환. 인쇄·저장 핸들러와 입력은 기존 폼의 것을 그대로 사용한다. */
+    /* 작성과 미리보기 전환. 인쇄·저장 핸들러와 입력은 기존 폼의 것을 그대로 사용한다.*/
     #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice) > :is(.docs-hub,.wf-document-view) { display: none; }
     #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice) .mgr-doc-stage { margin-bottom: 12px; }
     #mainDashboard[data-manager-mobile] :is(#tab4,#tab5,#tab8,#tabNotice) .doc-2pane { display: block; }
@@ -374,7 +374,7 @@
     #mainDashboard[data-manager-mobile] #tabMaint .maint-row-name { font-size: 16px; line-height: 1.45; }
     #mainDashboard[data-manager-mobile] #tabMonthly .rep-month { font-variant-numeric: tabular-nums; }
 
-    /* 현황판·도우미·본사 상세·사진 선택 */
+    /* 현황판·도우미·본사 상세·사진 선택*/
     #mainDashboard[data-manager-mobile] #tabDash .dash-hero { background: var(--surface); border: 1px solid var(--border); border-radius: var(--mgr-radius); padding: 14px; }
     #mainDashboard[data-manager-mobile] #tabDash .dash-metric { min-height: 70px; border-radius: 8px; box-shadow: none; }
     #mainDashboard[data-manager-mobile] #tabDash .dash-card { border-radius: var(--mgr-radius); box-shadow: none; }

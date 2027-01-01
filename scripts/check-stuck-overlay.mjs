@@ -1,4 +1,4 @@
-// 화면이 잠겨도 빠져나올 수 있는지 — 실행: node scripts/check-stuck-overlay.mjs  (로컬 서버 5599 필요)
+// 화면이 잠겨도 빠져나올 수 있는지 — 실행: node scripts/check-stuck-overlay.mjs (로컬 서버 5599 필요)
 //
 // 시연 중 앱이 멈췄다. 원인 후보 1위는 showLoading 을 켠 뒤 응답이 안 오는 것이다.
 // 여기서는 '응답이 영영 안 오는' 상황을 실제로 만들어 놓고, 사용자가 화면으로

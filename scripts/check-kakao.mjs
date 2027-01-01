@@ -1,12 +1,12 @@
 // 카카오 스킬 서버 계약 검사 — 실행: node scripts/check-kakao.mjs
-//   실호출까지 하려면: KAKAO_LIVE=1 node scripts/check-kakao.mjs
+// 실호출까지 하려면: KAKAO_LIVE=1 node scripts/check-kakao.mjs
 //
 // 스킬 헤더의 인증과 카톡 사용자의 현장 연결을 확인하고 카카오에 돌려주는 응답 형식을 지킨다.
-//   그리고 스킬 응답은 형식이 조금만 틀려도 카카오가 "오류가 발생했습니다"만 띄운다 —
-//   version/template/outputs 는 눈으로 못 보고 지나가기 쉬워 여기서 고정한다.
+// 그리고 스킬 응답은 형식이 조금만 틀려도 카카오가 "오류가 발생했습니다"만 띄운다 —
+// version/template/outputs 는 눈으로 못 보고 지나가기 쉬워 여기서 고정한다.
 //
-// ponytail: 카카오 채널·오픈빌더 없이도 서버 쪽은 다 검증된다. 소스 계약 + (선택) 실호출.
-//   이 저장소는 CRLF다(§8-9). 줄바꿈에 기대지 않게 짰다.
+// 설계 메모: 카카오 채널·오픈빌더 없이도 서버 쪽은 다 검증된다. 소스 계약 + (선택) 실호출.
+// 이 저장소는 CRLF다. 줄바꿈에 기대지 않게 짰다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { timingSafeEqual } from 'node:crypto';
@@ -21,7 +21,7 @@ assert.ok(/^[ \t]*exports\.kakaoSkill = require\("\.\/kakao"\)\.kakaoSkill;/m.te
     'index.js가 kakaoSkill을 export하지 않는다(또는 주석 처리됨) — 배포해도 웹훅이 안 생긴다');
 assert.ok(/^[ \t]*exports\.issueKakaoLinkCode = require\("\.\/kakao"\)\.issueKakaoLinkCode;/m.test(index),
     'index.js가 issueKakaoLinkCode를 export하지 않는다 — 앱에서 연결코드를 못 받는다');
-// §3.6 — setGlobalOptions 상속을 믿지 말 것. issueInviteCode가 IAM 401로 막힌 전례.
+// — setGlobalOptions 상속을 믿지 말 것. issueInviteCode가 IAM 401로 막힌 전례.
 assert.strictEqual((src.match(/invoker: "public"/g) || []).length, 2,
     'invoker:"public"을 두 함수에 직접 적지 않았다 — Google IAM 401(우리 JSON이 아닌 HTML)로 막힌다');
 
@@ -35,16 +35,16 @@ const writeIdx = skill.indexOf('openPendingRecord(');
 assert.ok(linkIdx >= 0 && writeIdx > linkIdx,
     '★매핑 확인보다 저장이 먼저다 — 연결 안 된 사람이 글을 남길 수 있다');
 // 2026-08-28 콜백 전환으로 handleUtterance 가 res.json 대신 **문구를 반환**한다.
-//   성질은 그대로다: 매핑이 없으면 저장에 닿기 전에 되돌려보낸다.
+// 성질은 그대로다: 매핑이 없으면 저장에 닿기 전에 되돌려보낸다.
 const unlinked = /if \(!link\.exists\) \{[\s\S]{0,300}?return "아직 연결되지 않았어요/.exec(skill);
 assert.ok(unlinked, '매핑이 없을 때 곧바로 되돌려보내지 않는다');
 assert.ok(skill.indexOf(unlinked[0]) < writeIdx, '★미연결 반환이 저장보다 뒤에 있다');
 
 // ── ③ 5초 SLA — AI를 부르지 않는다 ────────────────────────────
-//   카카오 스킬 타임아웃은 5초 고정인데 Gemini 추출은 실측 2~8초다.
-//   여기서 AI를 부르면 그날 소장 화면에 "오류가 발생했습니다"만 뜬다.
-//   주석을 먼저 걷어낸다 — 이 파일의 주석이 '왜 AI를 안 부르는지'를 설명하느라
-//     'Gemini'라는 낱말을 담고 있어, 낱말만 보면 자기 설명에 걸려 넘어진다(실제로 걸렸다).
+// 카카오 스킬 타임아웃은 5초 고정인데 Gemini 추출은 실측 2~8초다.
+// 여기서 AI를 부르면 그날 소장 화면에 "오류가 발생했습니다"만 뜬다.
+// 주석을 먼저 걷어낸다 — 이 파일의 주석이 '왜 AI를 안 부르는지'를 설명하느라
+// 'Gemini'라는 낱말을 담고 있어, 낱말만 보면 자기 설명에 걸려 넘어진다(실제로 걸렸다).
 const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 assert.ok(!/generativelanguage|geminiText|require\(["'].\/gemini/.test(code),
     '★스킬 서버가 AI를 부른다 — 분류 프롬프트는 today.js 하나뿐이다(사본 금지). 분류는 앱에서 할 것');
@@ -60,7 +60,7 @@ assert.ok(/Date\.now\(\) > \(d\.expiresAt \|\| 0\)\) return null/.test(src), '�
 assert.ok(/tx\.update\(ref, \{ used: true/.test(src), '코드를 쓴 뒤 used 처리를 안 한다');
 // 실패 사유를 나눠 말하면 코드 대입을 돕는다.
 // linkAccount 안에서만 본다 — 파일 전체로 보면 다른 함수의 "로그인이 만료되었습니다"(정당한 문구)에
-//   걸린다(실제로 걸렸다). 검사 범위를 안 좁히면 엉뚱한 곳을 고치게 된다.
+// 걸린다(실제로 걸렸다). 검사 범위를 안 좁히면 엉뚱한 곳을 고치게 된다.
 const linkFn = src.slice(src.indexOf('async function linkAccount'), src.indexOf('async function appendWorkPhotos'));
 assert.ok(linkFn.length > 100, 'linkAccount 본문을 못 찾았다 — 검사 범위가 낡았다');
 assert.ok(!/만료|이미 사용|없는 코드/.test(linkFn.replace(/^[ \t]*\/\/.*$/gm, '')),
@@ -71,35 +71,35 @@ assert.ok(/DAILY_LINE_LIMIT/.test(src), '하루 상한이 없다 — 오작동 �
 assert.ok(/MAX_UTTERANCE/.test(src), '한 줄 길이 상한이 없다');
 
 // ── ⑦ 저장 자리는 앱과 같아야 한다 ──────────────────────────
-//   새 컬렉션을 만들면 모아보기·표준일지·본사 관제가 못 읽는다.
-//   글 = records 의 '분류 전 기록'(⑨가 모양을 잰다) · 사진 = workLogs 날짜당 1문서의 workPhotos(check-photo-save).
+// 새 컬렉션을 만들면 모아보기·표준일지·본사 관제가 못 읽는다.
+// 글 = records 의 '분류 전 기록'(⑨가 모양을 잰다) · 사진 = workLogs 날짜당 1문서의 workPhotos(check-photo-save).
 assert.ok(/collection\("workLogs"\)/.test(src), '사진을 workLogs 에 붙이지 않는다');
 assert.ok(/where\("date", "==", date\)\.limit\(1\)/.test(src), '날짜당 1문서 규칙을 안 지킨다');
 
-// ── ⑧ 오류 원문을 사용자에게 보이지 않는다(§4.13과 같은 원칙) ──
+// ── ⑧ 오류 원문을 사용자에게 보이지 않는다(과 같은 원칙) ──
 assert.ok(/catch \(e\)[\s\S]{0,200}logger\.error/.test(src), '오류를 로그에 안 남긴다');
 // '가까이 있나'가 아니라 '무엇을 넘기나'를 본다 — logger.error 의 String(e) 와
-//   그 아래 고정 문구 reply() 가 80자 안에 나란히 있어서, 거리로 재면 멀쩡한 코드가 걸린다(걸렸다).
+// 그 아래 고정 문구 reply 가 80자 안에 나란히 있어서, 거리로 재면 멀쩡한 코드가 걸린다(걸렸다).
 const replyArgs = [...code.matchAll(/reply\(([^)]*)\)/g)].map((m) => m[1]);
 assert.ok(replyArgs.length > 0, 'reply() 호출을 못 찾았다 — 검사가 낡았다');
 assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
     `오류 원문을 그대로 답장에 담는다: ${replyArgs.find((a) => /\be\b|err/.test(a))}`);
 
 // ── ⑨ 분류 전 기록 (2026-10-02 · 카톡은 받아 적기, 분류는 앱 '오늘') ──────
-//   글은 records 에 kind:null · aiStatus:'pending' 으로 받아 두고, 앱 today.js classifyKakaoInbox 가
-//   오늘 적기와 같은 분류기·확인 화면으로 정리한다. 그래서 **모양이 앱의 원본 즉시 저장과 같아야 한다** —
-//   다르면 앱이 못 집거나(source·aiStatus), 저장 뒤 닫는 경로가 어긋난다.
-//   문자열 일치로 끝내지 않는다(운영 가이드 §8-4). 함수를 **원문에서 잘라 실제로 돌린다.**
+// 글은 records 에 kind:null · aiStatus:'pending' 으로 받아 두고, 앱 today.js classifyKakaoInbox 가
+// 오늘 적기와 같은 분류기·확인 화면으로 정리한다. 그래서 **모양이 앱의 원본 즉시 저장과 같아야 한다** —
+// 다르면 앱이 못 집거나(source·aiStatus), 저장 뒤 닫는 경로가 어긋난다.
+// 문자열 일치로 끝내지 않는다. 함수를 **원문에서 잘라 실제로 돌린다.**
 {
     const grabFn = (name) => {
         const i = src.indexOf(`async function ${name}(`);
         assert.ok(i >= 0, `${name} 을 못 찾았다 — 검사가 낡았다`);
-        const m = /\r?\n\}/.exec(src.slice(i));   // CRLF (§9)
+        const m = /\r?\n\}/.exec(src.slice(i));   // CRLF
         assert.ok(m, `${name} 의 끝을 못 찾았다 — 검사가 낡았다`);
         return src.slice(i, i + m.index + m[0].length);
     };
     // 배선: 글은 handleUtterance 에서 openPendingRecord 로 간다. workLogs 에 줄을 쓰지 않는다 —
-    //   분류 전 원문을 일지에 넣으면 분류 뒤 같은 내용이 두 벌이 된다.
+    // 분류 전 원문을 일지에 넣으면 분류 뒤 같은 내용이 두 벌이 된다.
     const hu = grabFn('handleUtterance').replace(/^[ \t]*\/\/.*$/gm, '');
     assert.ok(/await openPendingRecord\(db, aptId, day, text\)/.test(hu),
         '★handleUtterance 가 글을 분류 전 기록으로 안 남긴다 — 앱이 정리할 것이 없다');
@@ -180,9 +180,9 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
 }
 
 // ── ⑩ 콜백 구조 (useCallback:true, 2026-08-28) ────────────────
-//   콜드스타트가 5초 SLA 를 넘겨 1001 타임아웃이 뜨던 것을 콜백으로 없앴다.
-//   여기서 지켜야 하는 건 '순서'와 '절대 안 던진다' 둘이다 —
-//     응답을 먼저 보낸 뒤라 예외가 새면 저장도 콜백도 안 되고 되돌릴 길이 없다.
+// 콜드스타트가 5초 SLA 를 넘겨 1001 타임아웃이 뜨던 것을 콜백으로 없앴다.
+// 여기서 지켜야 하는 건 '순서'와 '절대 안 던진다' 둘이다 —
+// 응답을 먼저 보낸 뒤라 예외가 새면 저장도 콜백도 안 되고 되돌릴 길이 없다.
 {
     const body = skill.slice(0, skill.search(/\r?\n\);/));
     const bodyCode = body.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
@@ -213,7 +213,7 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
     assert.ok(iHandle > iRes, '★저장이 즉시 응답보다 먼저다 — 그러면 콜백을 쓰는 의미가 없다');
     assert.ok(iPost > iHandle, '★콜백 전송이 저장보다 먼저다 — 실패하면 기록이 안 남는다');
 
-    // 즉시 응답 뒤로 res 를 다시 만지지 않는다(이미 보낸 응답에 또 쓰면 죽는다)
+    // 즉시 응답 뒤로 res 를 다시 만지지 않는다(이미 보낸 응답에 다시 쓰면 예외가 발생한다)
     assert.ok(!/res\./.test(bodyCode.slice(iRes + 20)),
         '★즉시 응답 뒤에 res 를 또 만진다 — Cannot set headers after they are sent');
 
@@ -254,14 +254,14 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
         `★재시도가 1회가 아니다(호출 ${n}회) — URL 이 1분·1회용이라 그 이상은 의미가 없다`);
 
     // ── 재시도 '예산'과 함수 상한의 관계 — 2026-10-02 측정으로 확인하고 못 박는다 ──
-    //   실측(멎은 서버 + 진짜 fetch · CALLBACK_CAP_MS 원본값): 합계 10,035ms · 시도당 5,018ms.
-    //   **시도마다 천장을 새로 쓴다** → 최악은 CALLBACK_CAP_MS × 2 다.
-    //   그리고 그 위에 safeHandle 이 **더해진다**(핸들러 꼬리를 원문째 돌려 측정:
-    //   800ms + 400ms = 1,211ms. 겹치지 않는다). 텍스트 경로 최악 ≈ 5초(§4.20 표) + 10초
-    //   = 약 15초 < 60초 → **지금은 문제가 아니다.** 그래서 코드를 안 고쳤다.
-    //   그 '문제 아님'이 서 있는 다리는 **timeoutSeconds 가 60이라는 것 하나**다.
-    //     10초로 되돌리면 그 순간 §4.20 이 말하는 최악의 실패 모양이 된다 —
-    //     **저장은 되는데 답장만 안 가고 에러도 안 난다.** 그래서 산술과 동작을 따로 잰다.
+    // 실측(멎은 서버 + 진짜 fetch · CALLBACK_CAP_MS 원본값): 합계 10,035ms · 시도당 5,018ms.
+    // **시도마다 천장을 새로 쓴다** → 최악은 CALLBACK_CAP_MS × 2 다.
+    // 그리고 그 위에 safeHandle 이 **더해진다**(핸들러 꼬리를 원문째 돌려 측정:
+    // 800ms + 400ms = 1,211ms. 겹치지 않는다). 텍스트 경로 최악 ≈ 5초(표) + 10초
+    // = 약 15초 < 60초 → **지금은 문제가 아니다.** 그래서 코드를 안 고쳤다.
+    // 그 '문제 아님'이 서 있는 다리는 **timeoutSeconds 가 60이라는 것 하나**다.
+    // 10초로 되돌리면 그 순간 이 말하는 최악의 실패 모양이 된다 —
+    // **저장은 되는데 답장만 안 가고 에러도 안 난다.** 그래서 산술과 동작을 따로 잰다.
 
     // 가) 산술 — 둘 다 원문에서 읽는다. 한쪽만 바뀌어도 빨개진다
     const cap = /const CALLBACK_CAP_MS = (\d+)/.exec(src);
@@ -272,21 +272,21 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
         + '  저장은 됐는데 답장만 안 간다. safeHandle 몫(실측 약 5초)이 여기에 더 얹힌다');
 
     // 나) 동작 — 첫 시도가 성공하면 두 번째를 **부르지 않는다**.
-    //   위의 ok:true 검사는 반환값만 본다 — `return true` 를 빼도 통과한다. 호출 횟수를 센다.
-    //     1회용 URL 이라 두 번 보내면 말풍선이 둘이 되거나 두 번째가 그냥 버려진다.
+    // 위의 ok:true 검사는 반환값만 본다 — `return true` 를 빼도 통과한다. 호출 횟수를 센다.
+    // 1회용 URL 이라 두 번 보내면 말풍선이 둘이 되거나 두 번째가 그냥 버려진다.
     let okN = 0;
     await postCallback('https://x', 'y', async () => { okN++; return { ok: true }; });
     assert.strictEqual(okN, 1, `★첫 시도가 성공했는데 또 보낸다(${okN}회)`);
 
     // 다) 동작 — 합계가 **시도당 천장 × 2** 로 끝난다.
-    //   천장 하나를 두 시도가 나눠 쓰면 1배, 신호를 안 걸면 무한 — 둘 다 여기서 갈린다.
-    //   천장을 크게 주입해 잰다: 위의 50ms 로는 1배와 2배가 노이즈에 묻힌다.
+    // 천장 하나를 두 시도가 나눠 쓰면 1배, 신호를 안 걸면 무한 — 둘 다 여기서 갈린다.
+    // 천장을 크게 주입해 잰다: 위의 50ms 로는 1배와 2배가 노이즈에 묻힌다.
     const slow = new Function('logger', 'reply', 'CALLBACK_CAP_MS',
         `${cutFn('postCallback')}\nreturn postCallback;`)({ error: () => { } }, (t) => ({ t }), 200);
     const t0 = Date.now();
     await slow('https://x', 'y', (_u, o) => new Promise((_, rej) => {
         // AbortSignal.timeout 의 타이머는 unref 다 — 루프를 붙잡을 걸 하나 걸어 둔다.
-        //   없으면 abort 가 오기 전에 node 가 그냥 끝나 **출력도 없이 exit 0** 이 된다
+        // 없으면 abort 가 오기 전에 node 가 그냥 끝나 **출력도 없이 exit 0** 이 된다
         const keep = setTimeout(() => rej(new Error('안 끊긴다')), 3000);
         o.signal.addEventListener('abort', () => { clearTimeout(keep); rej(new Error('aborted')); }, { once: true });
     }));
@@ -297,9 +297,9 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
 }
 
 // ── ⑪ 연결코드 무차별 대입 방어 (2026-10-03) ────────────────────
-//   카카오는 서명을 안 해 이 주소는 누구나 POST 한다. 상한이 없으면 1백만 코드 공간을 훑어
-//   소장이 코드를 받은 10분 사이에 공격자 키를 그 현장에 이을 수 있다.
-//   문자열 일치로 끝내지 않고 linkAccount 를 **원문에서 잘라 실제로 돌린다**(§8-4).
+// 카카오는 서명을 안 해 이 주소는 누구나 POST 한다. 상한이 없으면 1백만 코드 공간을 훑어
+// 소장이 코드를 받은 10분 사이에 공격자 키를 그 현장에 이을 수 있다.
+// 문자열 일치로 끝내지 않고 linkAccount 를 **원문에서 잘라 실제로 돌린다**.
 {
     // 코드 생성 — Math.random 금지(관측으로 역산·예측). crypto 난수여야 한다.
     assert.ok(/randomInt\(100000, 1000000\)/.test(src),
@@ -375,10 +375,10 @@ assert.ok(!replyArgs.some((a) => /\be\b|String\(e\)|err/.test(a)),
     console.log(`  ⑪ 연결코드 대입 방어 OK — crypto 난수 · 실패 ${LINK_FAIL}회 상한 · 상한 뒤 유효코드도 거부 · 키별 격리`);
 }
 
-// ── ⑫ 연결코드 발급은 소장(staff)만 (2026-10-07 · 2-28) ─────────────
-//   연결되면 kakaoSkill 이 admin SDK 로 그 현장 records·workLogs 에 쓴다 — 보안규칙을 안 거친다.
-//   규칙상 쓰기는 staff 뿐인데 발급이 aptId 만 보면 관리단(officer)·viewer 가 카톡으로 일지에 쓴다.
-//   문자열이 아니라 발급 핸들러를 **원문에서 잘라 실제로 돌린다**(§8-4) — 범위는 그 함수 본문(§8-12).
+// ── ⑫ 연결코드 발급은 소장(staff)만 (2026-10-07) ─────────────
+// 연결되면 kakaoSkill 이 admin SDK 로 그 현장 records·workLogs 에 쓴다 — 보안규칙을 안 거친다.
+// 규칙상 쓰기는 staff 뿐인데 발급이 aptId 만 보면 관리단(officer)·viewer 가 카톡으로 일지에 쓴다.
+// 문자열이 아니라 발급 핸들러를 **원문에서 잘라 실제로 돌린다** — 범위는 그 함수 본문.
 {
     const s = src.indexOf('exports.issueKakaoLinkCode = onRequest(');
     const h = src.indexOf('async (req, res) =>', s);

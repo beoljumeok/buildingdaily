@@ -15,7 +15,7 @@ eq(ymd(null), '', 'null');
 eq(ymd(20270215), '2027-02-15', '숫자로 와도 변환(공단 JSON 실제 모양)');
 
 // 실제 응답 그대로(2026-11-10 getInspctExpV1 실호출) — 가짜를 문자열로만 만들면
-//   숫자 날짜에서 죽는 결함을 영영 못 잡는다(운영 가이드 §8-4). 운영에서 500 이 난 뒤에야 알았다.
+// 숫자 날짜에서 죽는 결함을 영영 못 잡는다. 운영에서 500 이 난 뒤에야 알았다.
 const real = readEnvelope({ response: { header: { resultCode: '00' }, body: { items: { item: [
   { address: '서울특별시 중구 세종대로 110 (예시동)', applcEnDt: 20270215, buldNm: '한빛프라자',
     companyNm: '(주)한울기전', elvtrAsignNo: 1, elvtrUniqueNo: 9000002, fmYn: 'N' },
@@ -50,13 +50,13 @@ eq(shouldWrite({ date: '2027-01-15', completed: true }, '2027-01-15'), false, '�
 eq(shouldWrite({ date: '2026-01-15', completed: true }, '2027-01-15'), true, '검사 후 새 주기면 다시 챙김');
 
 // 키 이중 인코딩 — 운영 DATA_GO_KEY 는 인코딩 키(% 포함)다. 어느 형태로 넣어도 serviceKey 는 '한 번 인코딩' 값이어야 한다.
-//   어기면 %2F → %252F 가 되어 공단이 SERVICE_KEY_IS_NOT_REGISTERED_ERROR 를 준다(2026-11-09 실측).
+// 어기면 %2F → %252F 가 되어 공단이 SERVICE_KEY_IS_NOT_REGISTERED_ERROR 를 준다(2026-11-09 실측).
 const DEC = 'Ab+Cd/Ef==', ENC = 'Ab%2BCd%2FEf%3D%3D';
 const want = `https://apis.data.go.kr/B553664/ElevatorInspctExpService/getInspctExpV1?serviceKey=${ENC}&_type=json&pageNo=1&numOfRows=10&elevator_no=9000001`;
 eq(expiryUrl(ENC, '9000001'), want, '인코딩 키 → 다시 인코딩하지 않음');
 eq(expiryUrl(DEC, '9000001'), want, '디코딩 키 → 한 번 인코딩');
 eq(expiryUrl(` ${ENC}\n`, '9000001'), want, '비밀값 앞뒤 공백·줄바꿈 무시');
-// 호출부가 이 URL 을 쓰는지 — elevator.js 가 직접 조립하면 위 검사는 헛돈다(운영 가이드 §8-12)
+// 호출부가 이 URL 을 쓰는지 — elevator.js 가 직접 조립하면 위 검사는 헛돈다
 const src = readFileSync(new URL('../functions/elevator.js', import.meta.url), 'utf8');
 eq(/expiryUrl\(key, no\)/.test(src) && !/serviceKey=/.test(src), true, 'elevator.js 는 expiryUrl 로만 URL 을 만든다');
 

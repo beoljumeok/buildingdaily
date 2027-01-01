@@ -1,15 +1,15 @@
 // 공문(기안용지) 인쇄 회귀 체크 — 본문이 길어도 잘리지 않고 다음 장으로 넘어가는지 실제 A4 PDF로 확인
-// 실행: python -m http.server 5599 --directory public   (별도 터미널)
-//       node scripts/check-doc-print.mjs
+// 실행: python -m http.server 5599 --directory public (별도 터미널)
+// node scripts/check-doc-print.mjs
 //
 // 왜 필요한가 (2026-08-13 실측): 기안용지 최상위 컨테이너가 `height: calc(297mm - 20mm)` 고정 +
-//   `overflow:hidden` + `display:flex` 였다. 항목 14개짜리 공문에서 clientHeight 1043 < scrollHeight 1284
-//   — 본문 241px이 화면에서도 인쇄에서도 잘려 나갔고, DOM에는 글자가 남아 있어 잘린 줄 알 수가 없었다.
-//   운영 가이드 §4.9가 금지하는 두 가지(인쇄 문서에 flex / 고정 height+overflow:hidden)를 동시에 하고 있었다.
+// `overflow:hidden` + `display:flex` 였다. 항목 14개짜리 공문에서 clientHeight 1043 < scrollHeight 1284
+// — 본문 241px이 화면에서도 인쇄에서도 잘려 나갔고, DOM에는 글자가 남아 있어 잘린 줄 알 수가 없었다.
+// 운영 원칙가 금지하는 두 가지(인쇄 문서에 flex / 고정 height+overflow:hidden)를 동시에 하고 있었다.
 //
-// ponytail: 서식 HTML을 사본으로 두지 않는다. 로컬 서버에 띄운 실제 앱에서 폼을 채우고
-//   앱의 generateHWPDoc()이 만든 결과를 그대로 인쇄한다(드리프트 없음).
-//   천장: 로컬 서버(5599)가 떠 있어야 한다. 없으면 SKIP.
+// 설계 메모: 서식 HTML을 사본으로 두지 않는다. 로컬 서버에 띄운 실제 앱에서 폼을 채우고
+// 앱의 generateHWPDoc이 만든 결과를 그대로 인쇄한다(드리프트 없음).
+// 확장 한계: 로컬 서버(5599)가 떠 있어야 한다. 없으면 SKIP.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -100,7 +100,7 @@ check(/text-indent:15px/.test(L.html), '본문 문단 들여쓰기가 없다 —
 check(/width:calc\(100% - 24px\)/.test(L.html),
     '개조식 항목에 행 이어쓰기가 없다 — 값이 두 줄이면 둘째 줄이 번호 아래로 파고든다');
 // (본문에 <br>이 남았는지는 따로 안 본다 — 결재란 헤더의 정적 <br>까지 걸려 오탐이 난다.
-//  위 text-indent:15px 검사가 문단 렌더를 이미 보장한다)
+// 위 text-indent:15px 검사가 문단 렌더를 이미 보장한다)
 
 // ④ 실제 A4 인쇄로 페이지 분할 확인
 const printPage = await browser.newPage();
@@ -114,11 +114,11 @@ const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).lengt
 check(pages >= 2, `긴 공문이 A4 ${pages}장으로 나왔다 — 2장 이상으로 넘어가야 한다(잘림 의심)`);
 
 // ⑤-0 '- 아래 -' 항목 행 — 번호와 라벨 첫 글자가 겹치면 안 된다.
-//    2026-08-24 실인쇄 사고: 행에 `text-indent:-22px`(행 이어쓰기)가 걸려 있었는데,
-//    alignLabel 이 만드는 inline-block 스팬에 그 음수 들여쓰기가 한 번 더 먹었다.
-//    PDF 실측에서 라벨 첫 글자가 번호보다 22px 왼쪽에 찍혀 "2."+"금" 이 "굶" 으로 겹쳤다.
-//    DOM 의 getBoundingClientRect 로는 안 잡힌다 — 박스는 제자리인데 글자만 밀려 그려졌다.
-//      그래서 '그 CSS 조합을 다시 쓰지 않는다'를 원본에서 지킨다.
+// 2026-08-24 실인쇄 사고: 행에 `text-indent:-22px`(행 이어쓰기)가 걸려 있었는데,
+// alignLabel 이 만드는 inline-block 스팬에 그 음수 들여쓰기가 한 번 더 먹었다.
+// PDF 실측에서 라벨 첫 글자가 번호보다 22px 왼쪽에 찍혀 "2."+"금" 이 "굶" 으로 겹쳤다.
+// DOM 의 getBoundingClientRect 로는 안 잡힌다 — 박스는 제자리인데 글자만 밀려 그려졌다.
+// 그래서 '그 CSS 조합을 다시 쓰지 않는다'를 원본에서 지킨다.
 {
     const src = readFileSync(new URL('../public/js/features/docs.js', import.meta.url), 'utf8');
     const i = src.indexOf('bodyInfoHtml +=');
@@ -131,10 +131,10 @@ check(pages >= 2, `긴 공문이 A4 ${pages}장으로 나왔다 — 2장 이상�
 }
 
 // ⑤ 문서번호 — 화면은 더 이상 자동으로 채우지 않는다(2026-08-24 실사용 장애 후 제거).
-//    미리보기가 키 입력마다 다시 그리면서 번호를 재계산해, 상신취소한 공문의 번호가
-//    임시저장함에서 바뀌었다. 이제 소장이 직접 적는다.
-//    채번 함수(nextDocSeq/updateDocNoPrefix)는 되살릴 때를 위해 남겨 뒀지만 아무도 안 부른다 —
-//    그 '안 부름'을 여기서 지킨다. 정규식을 안 쓴다(이 저장소는 CRLF라 줄 단위 매칭이 미끄럽다).
+// 미리보기가 키 입력마다 다시 그리면서 번호를 재계산해, 상신취소한 공문의 번호가
+// 임시저장함에서 바뀌었다. 이제 소장이 직접 적는다.
+// 채번 함수(nextDocSeq/updateDocNoPrefix)는 되살릴 때를 위해 남겨 뒀지만 아무도 안 부른다 —
+// 그 '안 부름'을 여기서 지킨다. 정규식을 안 쓴다(이 저장소는 CRLF라 줄 단위 매칭이 미끄럽다).
 {
     const rd = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
     const docsSrc = rd('../public/js/features/docs.js');

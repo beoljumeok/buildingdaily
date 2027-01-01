@@ -1,7 +1,7 @@
-// 보수 이력 첨부 이름 — 다시 열어도 '견적서'·'검수서'가 갈리는가 (QA 12-01 §3)
-//   등록 전엔 구분되던 두 파일이 수정으로 다시 열면 둘 다 저장 경로 앞부분으로 보였다.
-//   원인: 저장 경로에 원래 이름이 없었다('시각_순번.pdf'). 올릴 때 이름을 남기고(photos.js), 꺼낼 때 끝 칸만 본다(dashboard.js).
-// 실행: node scripts/check-maint-file-names.mjs        두 함수를 원문에서 잘라 그대로 돌린다(사본 없음)
+// 보수 이력 첨부 이름 — 다시 열어도 '견적서'·'검수서'가 갈리는가 (QA 12-01 )
+// 등록 전엔 구분되던 두 파일이 수정으로 다시 열면 둘 다 저장 경로 앞부분으로 보였다.
+// 원인: 저장 경로에 원래 이름이 없었다('시각_순번.pdf'). 올릴 때 이름을 남기고(photos.js), 꺼낼 때 끝 칸만 본다(dashboard.js).
+// 실행: node scripts/check-maint-file-names.mjs 두 함수를 원문에서 잘라 그대로 돌린다(사본 없음)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 

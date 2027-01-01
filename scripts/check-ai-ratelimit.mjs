@@ -1,5 +1,5 @@
 // functions/gemini.js 의 테넌트 하루 상한 로직 자가검증 (프레임워크 없음)
-//   실행: node scripts/check-ai-ratelimit.mjs
+// 실행: node scripts/check-ai-ratelimit.mjs
 // gemini.js 인라인 로직을 그대로 미러 — 경계값(>=)과 KST 날짜 계산이 틀리면 여기서 깨진다.
 import assert from "node:assert";
 
@@ -7,7 +7,7 @@ const DAILY_AI_LIMIT = 100;
 
 // gemini.js: count >= DAILY_AI_LIMIT 면 거절, 아니면 count+1
 const decide = (count) => (count >= DAILY_AI_LIMIT ? { over: true } : { over: false, next: count + 1 });
-// gemini.js: new Date(Date.now() + 9h).toISOString().slice(0,10)  — 서버 UTC를 KST 하루로
+// gemini.js: new Date(Date.now + 9h).toISOString.slice(0,10) — 서버 UTC를 KST 하루로
 const kstDayKey = (utcMs) => new Date(utcMs + 9 * 3600 * 1000).toISOString().slice(0, 10);
 
 // 경계: 99건이면 마지막 1건 통과(→100), 100건이면 거절

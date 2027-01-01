@@ -1,17 +1,17 @@
 // '오늘 적기' 저장 줄 메타 — 2-30 (2026-10-07, 시안 ⑤ 합본 중 2026-08-22 결정과 충돌하지 않는 부분만)
 //
-//   node scripts/check-today-saved-meta.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-today-saved-meta.mjs --mutate   지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// node scripts/check-today-saved-meta.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-today-saved-meta.mjs --mutate 지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
 //
 // 2026-08-22 결정: 적은 내용이 주인공이다 — "민원으로 접수했어요" 같은 시스템 문장을 앞세우지 않는다.
-//   그래서 새 사실은 전부 저장 줄 아래 **회색 메타 한 줄**에 덧붙인다(앞세우는 문장 없음).
-// 실제 앱(lib/fake-app.mjs) · 실제 저장 경로(sendTodayMsg → autoCommitPending · 카톡은 classifyKakaoInbox). 날짜는 실행일 기준(§8-11).
+// 그래서 새 사실은 전부 저장 줄 아래 **회색 메타 한 줄**에 덧붙인다(앞세우는 문장 없음).
+// 실제 앱(lib/fake-app.mjs) · 실제 저장 경로(sendTodayMsg → autoCommitPending · 카톡은 classifyKakaoInbox). 날짜는 실행일 기준.
 // 지키는 것:
-//   S1 카톡으로 받은 기록 → 저장 줄 메타에 '카톡' · 보낸 날(어제)이면 '어제'
-//   S2 자동 정리가 실패해 원문 그대로 들어간 줄 → 초안에 안내 · 저장 줄 메타에 '쓰신 그대로(자동 정리 안 됨)'
-//   S3 보통 줄 → 덧붙는 말 없이 '✓ 저장됨'만 · 앞세우는 시스템 문장 없음
-//   S4 표시는 화면 전용 — 일지·민원·records 저장 문서에 origin·fallback 이 안 들어간다
-//   S5 오른쪽 결재 칸은 '관리단 결재 기다리는 문서'(소장은 올린 쪽이다)
+// S1 카톡으로 받은 기록 → 저장 줄 메타에 '카톡' · 보낸 날(어제)이면 '어제'
+// S2 자동 정리가 실패해 원문 그대로 들어간 줄 → 초안에 안내 · 저장 줄 메타에 '쓰신 그대로(자동 정리 안 됨)'
+// S3 보통 줄 → 덧붙는 말 없이 '✓ 저장됨'만 · 앞세우는 시스템 문장 없음
+// S4 표시는 화면 전용 — 일지·민원·records 저장 문서에 origin·fallback 이 안 들어간다
+// S5 오른쪽 결재 칸은 '관리단 결재 기다리는 문서'(소장은 올린 쪽이다)
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
 import { readTodaySrc } from './lib/today-src.mjs';

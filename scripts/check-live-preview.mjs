@@ -1,6 +1,6 @@
 // 13a~c 라이브 문서 미리보기 계약 체크 — '문서 미리보기' 버튼 제거 후 배선이 온전한지
 // 실행: node scripts/check-live-preview.mjs
-// ponytail: DOM 없이 소스 계약만 검증 — 실렌더 동작은 브라우저에서 확인(배포 직전 실로그인 체크에 포함)
+// 설계 메모: DOM 없이 소스 계약만 검증 — 실렌더 동작은 브라우저에서 확인(배포 직전 실로그인 체크에 포함)
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 

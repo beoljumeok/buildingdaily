@@ -1,7 +1,7 @@
-// 본사 데모 8곳(hq-demo.js) — 시계를 고정해 배지 배치·날짜를 잰다.  node scripts/check-hq-demo.mjs
-//   ① 2026-10-06 11:00 KST: 위험 1(서일) · 주의 3(신원·윤정·성희) · 정상 4(일지 공백은 평일 기준)
-//   ② 일지 날짜가 주말·공휴일(추석·대체공휴일 포함)에 떨어지지 않는다
-//   ③ KST 오전 8:30(UTC 전날 23:30)에도 '오늘'이 KST 날짜다 — UTC 로 세면 하루 밀린다
+// 본사 데모 8곳(hq-demo.js) — 시계를 고정해 배지 배치·날짜를 잰다. node scripts/check-hq-demo.mjs
+// ① 2026-10-06 11:00 KST: 위험 1(서일) · 주의 3(신원·윤정·성희) · 정상 4(일지 공백은 평일 기준)
+// ② 일지 날짜가 주말·공휴일(추석·대체공휴일 포함)에 떨어지지 않는다
+// ③ KST 오전 8:30(UTC 전날 23:30)에도 '오늘'이 KST 날짜다 — UTC 로 세면 하루 밀린다
 import assert from 'node:assert/strict';
 
 const at = (iso) => { Date.now = () => new Date(iso).getTime(); };

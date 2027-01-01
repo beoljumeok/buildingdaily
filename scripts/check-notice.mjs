@@ -1,23 +1,23 @@
 // 공고문 — 2-30 (2026-10-07, 시안 docs/mockups_20261007/ ①②⑥)
 //
-//   node scripts/check-notice.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-notice.mjs --mutate   지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
-//   MUT=1..7 node scripts/check-notice.mjs  그 머테이션 하나를 정상 모드처럼
+// node scripts/check-notice.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-notice.mjs --mutate 지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// MUT=1..7 node scripts/check-notice.mjs 그 머테이션 하나를 정상 모드처럼
 //
 // 실제 앱(lib/fake-app.mjs)을 띄워 공고문 화면을 실제로 누른다. 인쇄 창(window.open)만 대역으로 바꾼다.
 // 지키는 것:
-//   N1 종류를 고르면 제목·문구·당부가 채워진다 · 이미 고른 날짜·시각은 그대로
-//   N2 미리보기: 기본 = 표준형(10-10 · 현장 공고문 뼈대) · 큰 글씨형(옛 안내문형)은 큰 날짜·한국어 시각 — 둘 다 같은 값에서
-//   N3 글자는 글자로: 제목·당부의 태그가 실행되지 않는다
-//   N4 인쇄 A4 1쪽: 뼈대 3개 × 모양 2가지, 내용을 꽉 채워도 한 장(§4.9 — 인쇄 문서에 flex 없음)
-//   N5 소집형: 게시일→집회일 1주일 전 기준 · 짧으면 인쇄 전에 한 번 묻는다
-//   N6 인쇄하면 지난 공고로 남고(html 없이 값만) · 불러오면 날짜·시각은 비고 게시일은 오늘
-//   N7 관리단 회장 명의 → 인쇄 대신 결재 올리기 · 결재함에 type:'notice' + 자체 완결 html(<style> 포함, 스크립트 없음)
-//      결재함 살균기를 거쳐도 줄이 산다 — 살균기는 ol·ul·li 를 글자로 펼친다(그래서 공고문은 목록 태그를 안 쓴다)
-//   N8 AI 응답 정리: 코드펜스·배열 래핑·문자열 당부·글머리·별표를 흡수 · 날짜 칸은 안 건드린다
-//   N9 (10-10) 표·사진 칸 — 기안과 같은 편집기로 넣은 표가 공고문 '아래' 항목 다음에 · 기안 블록과 섞이지 않는다
-//   N10 (10-10) 관리단 회장 명의도 바로 인쇄된다(소규모 현장은 결재 없이 붙인다) — 결재 문서는 안 생긴다
-//   N11 (10-10) 회사 로고 — 현장 설정(settings/notice.logoUrl)을 읽어 제목 칸 왼쪽과 서명 앞에 찍는다
+// N1 종류를 고르면 제목·문구·당부가 채워진다 · 이미 고른 날짜·시각은 그대로
+// N2 미리보기: 기본 = 표준형(10-10 · 현장 공고문 뼈대) · 큰 글씨형(옛 안내문형)은 큰 날짜·한국어 시각 — 둘 다 같은 값에서
+// N3 글자는 글자로: 제목·당부의 태그가 실행되지 않는다
+// N4 인쇄 A4 1쪽: 뼈대 3개 × 모양 2가지, 내용을 꽉 채워도 한 장(— 인쇄 문서에 flex 없음)
+// N5 소집형: 게시일→집회일 1주일 전 기준 · 짧으면 인쇄 전에 한 번 묻는다
+// N6 인쇄하면 지난 공고로 남고(html 없이 값만) · 불러오면 날짜·시각은 비고 게시일은 오늘
+// N7 관리단 회장 명의 → 인쇄 대신 결재 올리기 · 결재함에 type:'notice' + 자체 완결 html(<style> 포함, 스크립트 없음)
+// 결재함 살균기를 거쳐도 줄이 산다 — 살균기는 ol·ul·li 를 글자로 펼친다(그래서 공고문은 목록 태그를 안 쓴다)
+// N8 AI 응답 정리: 코드펜스·배열 래핑·문자열 당부·글머리·별표를 흡수 · 날짜 칸은 안 건드린다
+// N9 (10-10) 표·사진 칸 — 기안과 같은 편집기로 넣은 표가 공고문 '아래' 항목 다음에 · 기안 블록과 섞이지 않는다
+// N10 (10-10) 관리단 회장 명의도 바로 인쇄된다(소규모 현장은 결재 없이 붙인다) — 결재 문서는 안 생긴다
+// N11 (10-10) 회사 로고 — 현장 설정(settings/notice.logoUrl)을 읽어 제목 칸 왼쪽과 서명 앞에 찍는다
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -192,7 +192,7 @@ const TESTS = {
         const btns = { print: await visible(page, '#noticePrintBtn'), submit: await visible(page, '#noticeSubmitBtn') };
         await page.evaluate(async () => { (await import('/js/features/notice.js')).submitNotice(); await window.__confirm(); });
         await until(page, () => window.__rows('approvals').length > 0);
-        // QA 12-01 §3 — 성공 안내를 닫고 그대로 다시 올리면 '하나 더 올라간다'고 알린다(취소)
+        // QA 12-01 — 성공 안내를 닫고 그대로 다시 올리면 '하나 더 올라간다'고 알린다(취소)
         const again = await page.evaluate(async () => {
             document.getElementById('modalConfirm').click();   // 성공 안내 닫기
             (await import('/js/features/notice.js')).submitNotice(); await new Promise((r) => setTimeout(r, 150));

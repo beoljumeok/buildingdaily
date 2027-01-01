@@ -1,6 +1,6 @@
 // today.js extractDraft 응답 정규화 회귀 체크 — 모델이 내는 4가지 응답 꼴 전부 흡수하는지
 // 실행: node scripts/check-extract-shapes.mjs
-// ponytail: today.js는 firebase 의존이라 import 불가 → 정규화 로직 사본. 저쪽 고치면 여기도.
+// 설계 메모: today.js는 firebase 의존이라 import 불가 → 정규화 로직 사본. 저쪽 고치면 여기도.
 import assert from 'node:assert';
 
 function normalize(parsed) {

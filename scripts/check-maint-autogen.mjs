@@ -3,8 +3,8 @@
 //
 // 핵심 주장: "같은 결재로 몇 번 호출해도 보수 이력은 한 건만 생긴다."
 // 가짜 Firestore(Map)를 deps 로 주입해 실제 maintAutogen.js 를 그대로 돌린다.
-// ponytail: package.json 에 type:module 이 없어 .js 를 바로 import 하면 CJS 로 읽힌다
-//   → 소스를 data: URL 로 감싸 ESM 으로 로드. 로직 사본을 두지 않으려는 것(사본은 드리프트).
+// 설계 메모: package.json 에 type:module 이 없어 .js 를 바로 import 하면 CJS 로 읽힌다
+// → 소스를 data: URL 로 감싸 ESM 으로 로드. 로직 사본을 두지 않으려는 것(사본은 드리프트).
 import assert from 'node:assert';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +20,7 @@ const SINCE = new Date('2026-08-05T00:00:00+09:00');
 const AFTER = new Date('2026-08-06T10:00:00+09:00');
 const BEFORE = new Date('2026-07-20T10:00:00+09:00');
 
-// 가짜 Firestore: docId → 문서. writes 로 실제 set() 횟수까지 센다.
+// 가짜 Firestore: docId → 문서. writes 로 실제 set 횟수까지 센다.
 function fakeStore() {
     const docs = new Map();
     let writes = 0;
@@ -136,7 +136,7 @@ for (const partial of [
 }
 
 // ── 7. 스냅샷이 연달아 떠 동시에 돌아도 한 건만 ────────────────────────
-// tried 를 공유한 두 실행을 await 없이 동시에 시작 → get() 응답 전 재진입 상황 재현.
+// tried 를 공유한 두 실행을 await 없이 동시에 시작 → get 응답 전 재진입 상황 재현.
 {
     const store = fakeStore();
     const tried = new Set();

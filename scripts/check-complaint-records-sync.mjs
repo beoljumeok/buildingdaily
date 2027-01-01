@@ -2,21 +2,21 @@
  * 민원 ↔ records 정합성 검사 — 만들기 · 고치기 · 지우기 (2026-09-14)
  *
  * 지키는 것: 민원 문서를 만들고·고치고·지우는 **모든 경로**가 api/records.js 의 헬퍼를 거쳐
- *   민원 쓰기와 record 쓰기를 **batch 한 번**에 커밋하는지. (상태는 check-complaint-status-sync.mjs)
+ *  민원 쓰기와 record 쓰기를 **batch 한 번**에 커밋하는지. (상태는 check-complaint-status-sync.mjs)
  *
- *   node scripts/check-complaint-records-sync.mjs            정상 검사 (전부 PASS 여야 exit 0)
- *   node scripts/check-complaint-records-sync.mjs --mutate   머테이션마다 겨냥한 검사가 빨개지는지
- *   BASE=<커밋> node scripts/check-complaint-records-sync.mjs   '변경 전' 기준을 바꾼다(기본 f834d55)
+ *  node scripts/check-complaint-records-sync.mjs 정상 검사 (전부 PASS 여야 exit 0)
+ *  node scripts/check-complaint-records-sync.mjs --mutate 머테이션마다 겨냥한 검사가 빨개지는지
+ *  BASE=<커밋> node scripts/check-complaint-records-sync.mjs '변경 전' 기준을 바꾼다(기본 f834d55)
  *
  * 회귀는 **변경 전 코드를 나란히 돌려** 잰다(2-6 에서 정한 방식). 서버를 둘 띄워
- *   한쪽은 작업 트리, 한쪽은 `git show <BASE>:public/...` 를 서빙하고 같은 시나리오를 태운다.
- *   - 민원 문서 쪽 결과가 **그대로인지**(기능을 임의로 바꾸지 않았다는 증거)
- *   - records 쪽이 예전에는 어긋났고 지금은 안 어긋나는지(고쳤다는 증거)
- *   새 규칙만 초록이면 "고쳐서 초록"인지 "원래 초록"인지 알 수 없다.
+ *  한쪽은 작업 트리, 한쪽은 `git show <BASE>:public/...` 를 서빙하고 같은 시나리오를 태운다.
+ *  - 민원 문서 쪽 결과가 **그대로인지**(기능을 임의로 바꾸지 않았다는 증거)
+ *  - records 쪽이 예전에는 어긋났고 지금은 안 어긋나는지(고쳤다는 증거)
+ *  새 규칙만 초록이면 "고쳐서 초록"인지 "원래 초록"인지 알 수 없다.
  *
- * 실데이터 무접촉. 가짜 Firestore 는 검사 대상이 기대는 서버 동작을 실제로 구현한다(§8-4):
- *   where('==')·limit · batch 원자 커밋 · FieldValue · **보안규칙**(records 하드 삭제 거부 ·
- *   recordRaw 는 create 만) · 커밋 보류(창이 닫히는 흉내) · 조회 실패/지연 주입.
+ * 실데이터 무접촉. 가짜 Firestore 는 검사 대상이 기대는 서버 동작을 실제로 구현한다:
+ *  where('==')·limit · batch 원자 커밋 · FieldValue · **보안규칙**(records 하드 삭제 거부 ·
+ *  recordRaw 는 create 만) · 커밋 보류(창이 닫히는 흉내) · 조회 실패/지연 주입.
  * 예시 데이터만 쓴다(실사용 현장 문장·호실 금지).
  */
 import { createServer } from 'node:http';
@@ -37,9 +37,9 @@ const MUTATE = process.argv.includes('--mutate');
 const BASE_REF = process.env.BASE || 'f834d55';     // 이 작업 직전 프로덕션 커밋
 const APT = 'chk-apt';
 // 날짜를 박아 두지 않는다. 박아 두면 검사가 **조용히 낡는다** — 저장 경로에 '사흘 이상 지난
-//   날짜' 확인창이 있어, 박은 날이 사흘을 넘긴 뒤로는 R5 가 아무것도 저장하지 못한 채 실패한다
-//   (2026-09-18 실제로 그랬다. 코드 회귀가 아니라 날짜가 흘러서 난 실패다).
-//   정오로 맞춰 UTC 경계에서 날이 밀리지 않게 한다.
+// 날짜' 확인창이 있어, 박은 날이 사흘을 넘긴 뒤로는 R5 가 아무것도 저장하지 못한 채 실패한다
+// (2026-09-18 실제로 그랬다. 코드 회귀가 아니라 날짜가 흘러서 난 실패다).
+// 정오로 맞춰 UTC 경계에서 날이 밀리지 않게 한다.
 const _noon = new Date(); _noon.setHours(12, 0, 0, 0);
 const _day = (n) => new Date(_noon.getTime() - n * 864e5).toLocaleDateString('sv-SE');
 const DAY = _day(0);
@@ -144,7 +144,7 @@ function scan(src) {
         if (!WRITE_METHODS.includes(m)) return;
         const obj = n.callee.object;
         const objSrc = src.slice(obj.start, obj.end);
-        // aptCol('complaints')….add/set/update/delete  또는  그 ref 를 담은 변수
+        // aptCol('complaints')….add/set/update/delete 또는 그 ref 를 담은 변수
         const direct = COMPLAINT_REF.test(objSrc) || (obj.type === 'Identifier' && refVars.get(fn)?.has(obj.name));
         // batch.set(ref, …) / batch.delete(ref) — 첫 인자가 민원 ref 인 경우
         const arg0 = n.arguments[0];
@@ -173,8 +173,8 @@ function staticChecks() {
     const scanOf = (rel) => { if (!scans.has(rel)) scans.set(rel, scan(readPub(rel))); return scans.get(rel); };
 
     // S1 — 앱 전체에서 민원 문서를 직접 쓰는 곳
-    //   예외 하나: complaints.js migrateOneWorkLog(옛 workLogs.complaint 필드를 민원 문서로 옮기는 1회성 이관).
-    //   실데이터에 남은 대상이 0건이라 이번 범위에서 건드리지 않았다 — 남은 위험으로 보고했다.
+    // 예외 하나: complaints.js migrateOneWorkLog(옛 workLogs.complaint 필드를 민원 문서로 옮기는 1회성 이관).
+    // 실데이터에 남은 대상이 0건이라 이번 범위에서 건드리지 않았다 — 남은 위험으로 보고했다.
     const bad1 = [];
     for (const rel of jsFiles(join(PUB, 'js'))) {
         if (rel === 'js/api/records.js') continue;
@@ -204,7 +204,7 @@ function staticChecks() {
     ok('S2', `생성·수정·삭제 ${need.length}경로가 헬퍼를 거친다${has2_17 ? ' (2-17④ 포함)' : ' (2-17④ 없음)'}`, !bad2.length, bad2.join(' · '));
 
     // S3 — 수정 폼이 status 를 다시 쓰지 않는다(2-20 후속). 저장 객체에 status 키가 없고,
-    //      status 는 '신규 등록' 분기에서만 붙는다.
+    // status 는 '신규 등록' 분기에서만 붙는다.
     const comp = readPub('js/features/complaints.js');
     const objLit = comp.slice(comp.indexOf('const obj = {'), comp.indexOf('if (editingId) {', comp.indexOf('const obj = {')));
     const iUpdate = comp.indexOf('commitComplaintUpdate(');
@@ -229,7 +229,7 @@ function staticChecks() {
         /wb\.delete\(aptCol\('complaints'\)/.test(delBody) && !/records'\)[^\n]*\.delete\(/.test(delBody) && /deletedAt: sv\(\)/.test(delBody),
         delBody.slice(0, 0));
 
-    // S6 — 민원 문서 저장 객체에 records 전용 필드가 안 섞였다(P0-3 승인 조건)
+    // S6 — 민원 문서 저장 객체에 records 전용 필드가 안 섞였다(승인 조건)
     const RECORD_ONLY = ['rawText', 'rawRef', 'aiStatus', 'schema', 'legacyRef', 'legacyCategory', 'inputId', 'workLogId'];
     const leak = [];
     for (const [rel, names] of [['js/features/todayStore.js', ['data']], ['js/features/complaints.js', ['obj']]]) {
@@ -805,7 +805,7 @@ function judgeChecks() {
         const at = src.indexOf(`function ${name}(`);
         return at < 0 ? '' : `function ${name}${src.slice(src.indexOf('(', at), src.indexOf(bodyAfter(src, at), at))}${bodyAfter(src, at)}`;
     };
-    // 사본을 두지 않는다 — 원문에서 잘라 돌린다(§8-4)
+    // 사본을 두지 않는다 — 원문에서 잘라 돌린다
     // eslint-disable-next-line no-new-func
     const judge = new Function(`${cutFn('norm')}\n${cutFn('judgeComplaintRecords')}\nreturn judgeComplaintRecords;`)();
     const C = (id, o = {}) => ({ _id: id, date: DAY, title: '예시', content: '예시 문장 ' + id, status: '처리중', ...o });

@@ -1,6 +1,6 @@
 // 본사 웹(데모·QA 본사 · 데스크톱 1440)과 관리단 데스크톱(회장·부회장 이번 주·결재함 · 12-07)이 본사_디자인_기준.md 의 값만 쓰는지 실제 렌더로 잰다.
-//   node scripts/check-hq-tokens.mjs            → 기준 밖 값이 하나라도 있으면 exitCode 1
-//   node scripts/check-hq-tokens.mjs --mutate   → 표 칸 하나를 15px 로 바꿔 넣고 빨개지는지(검사의 검사)
+// node scripts/check-hq-tokens.mjs → 기준 밖 값이 하나라도 있으면 exitCode 1
+// node scripts/check-hq-tokens.mjs --mutate → 표 칸 하나를 15px 로 바꿔 넣고 빨개지는지(검사의 검사)
 // 왜: 12-04 측정에서 글자 9가지·줄간 8가지·여백 11가지가 섞여 있었다 — 소스를 읽는 검사로는 덮어쓰기 순서를 못 본다.
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';

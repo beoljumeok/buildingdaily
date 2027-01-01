@@ -1,23 +1,23 @@
 // 결재 문서 '이전 판' — 2-30 (승인 뒤 고치면 이력만 남기고 승인 유지)
 //
-//   node scripts/check-approval-revisions.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-approval-revisions.mjs --mutate   지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
-//   MUT=1..6 node scripts/check-approval-revisions.mjs  그 머테이션 하나를 정상 모드처럼
+// node scripts/check-approval-revisions.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-approval-revisions.mjs --mutate 지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// MUT=1..6 node scripts/check-approval-revisions.mjs 그 머테이션 하나를 정상 모드처럼
 //
 // 가짜 Firestore 위에 실제 앱 코드를 띄우고(lib/fake-app.mjs) 실제 버튼 함수를 부른다.
 // 지키는 것:
-//   R1 지출품의 승인본 업데이트 → 고치기 '전' 판이 남고(html·rawData 가 옛것), 결재는 승인 그대로, 문서에 '승인 후 수정됨' 표시, history 한 줄
-//   R2 공문 승인본 업데이트 → 같은 것(docs.js 경로)
-//   R3 판을 못 남기면 덮어쓰지 않는다 — 유실 방지가 편의보다 먼저다
-//   R4 올린 문서를 지우면 판이 남는다 · 임시저장은 판을 안 남긴다
-//   R5 반려 문서를 다시 쓰려고 지울 때 판이 남는다 — 10-14 U04 부터 지우는 때는 '불러올 때'가 아니라 '다시 올린 뒤'다
-//   R6 결재함 — 안내 줄은 문서 영역 '밖'(인쇄에 안 찍힘) · 이전 판 보기 → 옛 내용 + 승인 버튼 감춤 · 지금 판으로 → 되돌아옴
+// R1 지출품의 승인본 업데이트 → 고치기 '전' 판이 남고(html·rawData 가 옛것), 결재는 승인 그대로, 문서에 '승인 후 수정됨' 표시, history 한 줄
+// R2 공문 승인본 업데이트 → 같은 것(docs.js 경로)
+// R3 판을 못 남기면 덮어쓰지 않는다 — 유실 방지가 편의보다 먼저다
+// R4 올린 문서를 지우면 판이 남는다 · 임시저장은 판을 안 남긴다
+// R5 반려 문서를 다시 쓰려고 지울 때 판이 남는다 — 10-14 U04 부터 지우는 때는 '불러올 때'가 아니라 '다시 올린 뒤'다
+// R6 결재함 — 안내 줄은 문서 영역 '밖'(인쇄에 안 찍힘) · 이전 판 보기 → 옛 내용 + 승인 버튼 감춤 · 지금 판으로 → 되돌아옴
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
 
 const MUTATE = process.argv.includes('--mutate');
-// 이 저장소는 CRLF 다(운영 가이드 §8-9) — 여러 줄 머테이션은 파일의 줄바꿈을 따라야 실제로 적용된다
+// 이 저장소는 CRLF 다 — 여러 줄 머테이션은 파일의 줄바꿈을 따라야 실제로 적용된다
 const EOL = readFileSync(new URL('../public/js/features/expenses.js', import.meta.url), 'utf8').includes('\r\n') ? '\r\n' : '\n';
 // [이름, 파일, 고친 뒤 글자, 되돌린 글자, 빨개져야 할 검사 머리들]
 const MUTS = [
@@ -223,7 +223,7 @@ const TESTS = {
         ];
     },
     // 10-10 master 재적용: master 의 문서 크기 상한(checkedDocument · 900KB)과 합쳤다.
-    //   크기 검사가 판 남기기보다 먼저여야 한다 — 거꾸로면 너무 큰 문서가 '이전 판'만 쌓고 수정은 실패한다.
+    // 크기 검사가 판 남기기보다 먼저여야 한다 — 거꾸로면 너무 큰 문서가 '이전 판'만 쌓고 수정은 실패한다.
     async R7(app) {
         const { page } = app;
         await seed(page);

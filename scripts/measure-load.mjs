@@ -1,10 +1,10 @@
-// 첫 화면이 왜 느린가 — 자원별 실측. 실행: node scripts/measure-load.mjs  (로컬 서버 5599 필요)
+// 첫 화면이 왜 느린가 — 자원별 실측. 실행: node scripts/measure-load.mjs (로컬 서버 5599 필요)
 //
 // audit-ui.mjs 의 '탭 전환 260ms' 는 waitForTimeout(250) 이 섞인 값이라 못 쓴다.
 // 여기서는 sleep 없이 브라우저 Performance API 만 읽는다.
 //
-// ponytail: 로컬 서버라 네트워크 지연이 0 이다 — 실제 사용자는 이보다 느리다.
-//   순위(무엇이 제일 오래 걸리나)를 보는 용도지 절대값을 믿는 용도가 아니다.
+// 설계 메모: 로컬 서버라 네트워크 지연이 0 이다 — 실제 사용자는 이보다 느리다.
+// 순위(무엇이 제일 오래 걸리나)를 보는 용도지 절대값을 믿는 용도가 아니다.
 import { chromium } from 'playwright-core';
 
 // 인자로 주소를 주면 그쪽을 잰다: node scripts/measure-load.mjs https://buildingdaily.co.kr

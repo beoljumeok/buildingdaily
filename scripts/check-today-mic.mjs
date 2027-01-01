@@ -1,8 +1,8 @@
 // '오늘' 입력칸 마이크 버튼(말로 적기) — 녹음 → 서버(geminiText · audio) 받아쓰기 (2026-10-01)
 //
-//   node scripts/check-today-mic.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-today-mic.mjs --mutate   지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
-//   MUT=1..5 node scripts/check-today-mic.mjs  그 머테이션 하나를 정상 모드처럼(실패 경로·종료코드 확인용)
+// node scripts/check-today-mic.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-today-mic.mjs --mutate 지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// MUT=1..5 node scripts/check-today-mic.mjs 그 머테이션 하나를 정상 모드처럼(실패 경로·종료코드 확인용)
 //
 // 실제 마이크·실제 Gemini 는 여기서 안 쓴다. getUserMedia·MediaRecorder·서버 응답을 가짜로 갈아 끼우고
 // **우리 코드가 녹음과 받아쓴 글을 어떻게 다루는지만** 잰다: 녹음 시작·끝 · 서버에 보내는 모양 ·
@@ -50,7 +50,7 @@ async function run(browser, mut) {
         window.fetch = async (url, opt) => {
             const u = String((url && url.url) || url);
             let body = {};
-            try { body = JSON.parse((opt && opt.body) || '{}'); } catch (e) { /* 빈 몸통 */ }
+            try { body = JSON.parse((opt && opt.body) || '{}'); } catch (e) { /* 빈 몸통*/ }
             if (!u.includes('geminiText') || !body.audio) return prev(url, opt);
             window.__sttCalls.push(body);
             const mode = window.__stt;

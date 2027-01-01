@@ -1,14 +1,14 @@
-// 휴대폰(375×812) 화면 다섯 곳 — 2026-11-16 점검(scratch/mobile-audit)에서 고친 것을 지킨다.
-//   M1 보수 이력 '새 작업 기록' 서랍: 다음 단계 버튼이 탭바에 안 덮이고, 서랍 왼쪽이 안 잘린다
-//   M2 회의록 작성: '회의 장소' 칸이 화면 안 · 폭 120px 이상 · 본문 가로 넘침 없음
-//   M3 월별 보고서: 숫자 카드 한 칸 폭 120px 이상(다섯 칸 한 줄이면 55px)
-//   M4 '맨 위로' 버튼: 끝까지 내렸을 때 어떤 조작 요소와도 안 겹친다
-//   M5 scroll-padding: scrollIntoView 대상이 상단바 밑으로 안 들어가고, 키보드 근사(높이 476)에서 포커스 칸이 탭바 밑으로 안 들어간다
-//   M6 오늘 적기 '적기' 화면: 화면 폭 입력칸에 포커스 테두리(위아래 검은 줄)가 안 그려진다(11-17)
-//   M7 오늘 적기 '분류 중' 카드: 회색 막대가 깜빡이고 제목 끝 점이 움직인다 — 멈춰 있으면 빈 입력칸처럼 보였다(11-17)
-//   M8 '정리하는 중' 말풍선: 점 애니메이션 동안 높이가 그대로다 — 점이 줄바꿈되면 52↔106px 로 출렁였다(11-17)
-// 실행: node scripts/check-mobile-layout.mjs            (서버 불필요 — public/ 을 직접 띄운다)
-//       node scripts/check-mobile-layout.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// 휴대폰(375×812) 화면 다섯 곳 — 2026-11-16 점검(로컬 작업본)에서 고친 것을 지킨다.
+// M1 보수 이력 '새 작업 기록' 서랍: 다음 단계 버튼이 탭바에 안 덮이고, 서랍 왼쪽이 안 잘린다
+// M2 회의록 작성: '회의 장소' 칸이 화면 안 · 폭 120px 이상 · 본문 가로 넘침 없음
+// M3 월별 보고서: 숫자 카드 한 칸 폭 120px 이상(다섯 칸 한 줄이면 55px)
+// M4 '맨 위로' 버튼: 끝까지 내렸을 때 어떤 조작 요소와도 안 겹친다
+// M5 scroll-padding: scrollIntoView 대상이 상단바 밑으로 안 들어가고, 키보드 근사(높이 476)에서 포커스 칸이 탭바 밑으로 안 들어간다
+// M6 오늘 적기 '적기' 화면: 화면 폭 입력칸에 포커스 테두리(위아래 검은 줄)가 안 그려진다(11-17)
+// M7 오늘 적기 '분류 중' 카드: 회색 막대가 깜빡이고 제목 끝 점이 움직인다 — 멈춰 있으면 빈 입력칸처럼 보였다(11-17)
+// M8 '정리하는 중' 말풍선: 점 애니메이션 동안 높이가 그대로다 — 점이 줄바꿈되면 52↔106px 로 출렁였다(11-17)
+// 실행: node scripts/check-mobile-layout.mjs (서버 불필요 — public/ 을 직접 띄운다)
+// node scripts/check-mobile-layout.mjs --mutate 고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
 // 데이터는 boot-fake-app 의 예시(한빛프라자). cloudfunctions·Firestore 요청은 끊는다 — 운영 무접촉.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -59,7 +59,7 @@ function serve(mut) {
 async function open(browser, port, size, height = 812) {
     const ctx = await browser.newContext({ viewport: { width: 375, height }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
     await ctx.route(/cloudfunctions\.net|firestore\.googleapis\.com|identitytoolkit|securetoken|firebasestorage/, (r) => r.abort());
-    await ctx.addInitScript((s) => { try { localStorage.setItem('danjion_font_size', s); } catch (e) { /* 무시 */ } }, size);
+    await ctx.addInitScript((s) => { try { localStorage.setItem('danjion_font_size', s); } catch (e) { /* 무시*/ } }, size);
     const page = await ctx.newPage();
     await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'load', timeout: 120000 });
     if (!(await mainJsReady(page, 20000))) throw new Error('main.js 미완');
@@ -132,9 +132,9 @@ const CHECKS = {
         await page.setViewportSize({ width: 375, height: 476 });   // 키보드가 화면을 줄이는 브라우저 근사
         await page.waitForTimeout(300);
         // scroll-padding 이 실제로 고치는 경우만 잰다 — '탭바에 반쯤 걸친 한 줄 칸'(11-16 실측):
-        //   패딩이 없으면 크롬은 칸이 화면 안에 있다고 보고 스크롤하지 않아 탭바 밑에 남는다(기안 제목 430~471 그대로).
-        //   패딩이 있으면 위로 올린다(→ 212~253). 화면 밖 멀리 있는 칸은 패딩과 상관없이 가운데로 오고(패딩 없이도 260),
-        //   여러 줄 칸은 커서 줄만 보이게 맞춘다(지출 '비고' 353~426 그대로 — 커서는 보임). 둘 다 머테이션을 못 잡는다.
+        // 패딩이 없으면 크롬은 칸이 화면 안에 있다고 보고 스크롤하지 않아 탭바 밑에 남는다(기안 제목 430~471 그대로).
+        // 패딩이 있으면 위로 올린다(→ 212~253). 화면 밖 멀리 있는 칸은 패딩과 상관없이 가운데로 오고(패딩 없이도 260),
+        // 여러 줄 칸은 커서 줄만 보이게 맞춘다(지출 '비고' 353~426 그대로 — 커서는 보임). 둘 다 머테이션을 못 잡는다.
         const kb = await page.evaluate(() => {
             const el = document.querySelector('#tab4 input.doc-item-label');
             // 칸 위쪽을 탭바 위끝 + 14px 에 둔다(= innerHeight - 50). scrollTop 은 zoom 이전 단위라 화면 px 를 배율로 나눈다
@@ -152,12 +152,12 @@ const CHECKS = {
 // 오늘 적기 — 분류 요청을 붙잡아 '분류 중' 화면을 띄운다(운영으로 안 나간다: 응답 없이 매달아 둘 뿐)
 async function todayBusy(page) {
     await page.route('**/*geminiText*', (route) => {
-        let warm = false; try { warm = !!JSON.parse(route.request().postData() || '{}').warmup; } catch (e) { /* 몸통 없음 */ }
+        let warm = false; try { warm = !!JSON.parse(route.request().postData() || '{}').warmup; } catch (e) { /* 몸통 없음*/ }
         if (warm) route.abort(); // 예열 요청은 그냥 끊는다 — 붙잡는 건 분류 요청만
     });
     await page.evaluate(async () => {
         const fb = await import('/js/api/firebase.js');
-        try { Object.defineProperty(fb.auth, 'currentUser', { configurable: true, get: () => ({ uid: 'test', getIdToken: async () => 'tok' }) }); } catch (e) { /* 이미 있음 */ }
+        try { Object.defineProperty(fb.auth, 'currentUser', { configurable: true, get: () => ({ uid: 'test', getIdToken: async () => 'tok' }) }); } catch (e) { /* 이미 있음*/ }
         fb.db.batch = () => ({ set() {}, commit: async () => {} });   // 원문 저장이 돼야 '분류 중'으로 넘어간다
         (await import('/js/features/today.js')).openTodayWrite();
     });

@@ -1,16 +1,16 @@
 // 지출품의서 금액 칸 — 2-30 (2026-10-07 · 본사가 목록에서 금액을 보게)
 //
-//   node scripts/check-exp-amount.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-exp-amount.mjs --mutate   지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
-//   MUT=1..4 node scripts/check-exp-amount.mjs  그 머테이션 하나를 정상 모드처럼
+// node scripts/check-exp-amount.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-exp-amount.mjs --mutate 지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// MUT=1..4 node scripts/check-exp-amount.mjs 그 머테이션 하나를 정상 모드처럼
 //
 // 가짜 Firestore 위에 실제 앱 코드를 띄우고(lib/fake-app.mjs) 실제로 친다·누른다.
 // 지키는 것:
-//   E1 입력 꼴(§4.6): 치면 콤마, 떠나면 '원', 다시 들어오면 '원'이 떨어진다(끝 글자를 지울 수 있어야 한다)
-//   E2 같은 줄: 금액은 품의일자 줄에 붙는다 — 줄을 하나 더하면 인쇄 머리표가 길어져 서명이 2쪽으로 밀린다
-//   E3 저장: rawData.expAmount 는 숫자. 안 적으면 null(0 이 아니다 — '안 적음'과 '0원'을 섞지 않는다)
-//   E4 복원·초기화: 불러오면 '500,000원', 금액 없던 옛 문서는 빈칸, 결재를 올리고 나면 비워진다
-//   E5 인쇄: 세로로 긴 첨부 + 금액이어도 A4 1쪽 (실제 미리보기 HTML 을 printDoc 과 같은 틀로 PDF)
+// E1 입력 꼴: 치면 콤마, 떠나면 '원', 다시 들어오면 '원'이 떨어진다(끝 글자를 지울 수 있어야 한다)
+// E2 같은 줄: 금액은 품의일자 줄에 붙는다 — 줄을 하나 더하면 인쇄 머리표가 길어져 서명이 2쪽으로 밀린다
+// E3 저장: rawData.expAmount 는 숫자. 안 적으면 null(0 이 아니다 — '안 적음'과 '0원'을 섞지 않는다)
+// E4 복원·초기화: 불러오면 '500,000원', 금액 없던 옛 문서는 빈칸, 결재를 올리고 나면 비워진다
+// E5 인쇄: 세로로 긴 첨부 + 금액이어도 A4 1쪽 (실제 미리보기 HTML 을 printDoc 과 같은 틀로 PDF)
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -79,7 +79,7 @@ async function typeAmount(page, digits) {
     return { typed, left: await page.inputValue('#expAmount') };
 }
 // 사람이 지우는 순서(누르고 → 전체 선택 → 지우기). page.fill('') 은 쓰지 않는다 — 선택을 먼저 하고
-//   포커스를 나중에 줘서, 포커스 때 '원'을 떼는 처리(§4.6)가 선택을 풀어 버려 안 지워진다(검사 도구의 순서 문제).
+// 포커스를 나중에 줘서, 포커스 때 '원'을 떼는 처리가 선택을 풀어 버려 안 지워진다(검사 도구의 순서 문제).
 async function clearAmount(page) {
     await page.click('#expAmount');
     await page.keyboard.press('ControlOrMeta+A');

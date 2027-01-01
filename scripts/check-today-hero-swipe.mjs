@@ -1,12 +1,12 @@
 // 휴대폰 '오늘' 홈 첫 칸(.tdm-c-hero) 쓸어 넘기기 — 2026-12-15 V3 후속
 //
-//   node scripts/check-today-hero-swipe.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-today-hero-swipe.mjs --mutate   가드를 하나씩 되돌린 사본 — 겨냥한 검사가 빨개져야 exit 0
+// node scripts/check-today-hero-swipe.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-today-hero-swipe.mjs --mutate 가드를 하나씩 되돌린 사본 — 겨냥한 검사가 빨개져야 exit 0
 //
 // 지키는 것:
-//   H1 ui-v2 현장에서 가로로 쓸면 두 번째 장으로 넘어간다(기능이 살아 있다)
-//   H2 대각선(세로가 더 큰) 움직임은 스크롤이다 — 넘기면 적기 단추가 있는 장이 사라진다
-//   H3 ui-v2 가 아닌 현장은 넘기지 않는다 — 두 번째 장·점 단추가 CSS 로 숨어 있어 돌아올 길이 없다
+// H1 ui-v2 현장에서 가로로 쓸면 두 번째 장으로 넘어간다(기능이 살아 있다)
+// H2 대각선(세로가 더 큰) 움직임은 스크롤이다 — 넘기면 적기 단추가 있는 장이 사라진다
+// H3 ui-v2 가 아닌 현장은 넘기지 않는다 — 두 번째 장·점 단추가 CSS 로 숨어 있어 돌아올 길이 없다
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
 

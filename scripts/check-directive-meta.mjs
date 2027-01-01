@@ -1,12 +1,12 @@
 // 일지 문서의 곁가지(수기 ④ 지시 · 줄별 meta)가 인쇄·줄 수정·줄 삭제에서 살아남는가 — 2-22 ④⑤⑥ (2026-09-22)
 //
-//   node scripts/check-directive-meta.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-directive-meta.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
-//   MUT=4|5|6 node scripts/check-directive-meta.mjs  그 머테이션 하나를 정상 모드처럼(실패 경로·종료코드 확인용)
+// node scripts/check-directive-meta.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-directive-meta.mjs --mutate 고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// MUT=4|5|6 node scripts/check-directive-meta.mjs 그 머테이션 하나를 정상 모드처럼(실패 경로·종료코드 확인용)
 //
 // ④ 표준일지 인쇄 — textarea 의 현재 값은 outerHTML 에 안 실린다. 인쇄본 ④칸에 적은 지시 대신
-//    입력 예시 문구(placeholder)가 찍혔다. 값만 옮기면 칸이 3줄 높이로 고정이라 4줄째부터 잘렸다 —
-//    잘림은 HTML 에 글자가 있는지로는 안 보인다(잘린 판도 글자는 다 있었다). 인쇄 매체로 렌더해서 넘침을 잰다.
+// 입력 예시 문구(placeholder)가 찍혔다. 값만 옮기면 칸이 3줄 높이로 고정이라 4줄째부터 잘렸다 —
+// 잘림은 HTML 에 글자가 있는지로는 안 보인다(잘린 판도 글자는 다 있었다). 인쇄 매체로 렌더해서 넘침을 잰다.
 // ⑤ 오늘 적기에서 그날 마지막 줄을 지우면 수기 ④ 까지 문서째 지워졌다.
 // ⑥ 오늘 적기에서 줄을 고치면 그 줄의 meta(분류·위치·적은 시각)가 옛 글자에 남아 끊겼다.
 // 가짜 Firestore · 함수 가로채기는 lib/fake-app.mjs. 문장은 전부 지어낸 예시다(실사용 현장 데이터 아님).

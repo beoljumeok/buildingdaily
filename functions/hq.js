@@ -4,30 +4,30 @@
  * 설계 원칙 (건드리기 전에 반드시 읽을 것):
  *
  * 1) 본사 계정에는 aptId claim을 주지 않는다.
- *    본사 화면은 이 API를 경유해 현장 데이터를 읽는다. 서버의 Admin SDK는
- *    Firestore 규칙을 우회하므로 API에서 계정 역할과 현장 소속을 확인한다.
+ *  본사 화면은 이 API를 경유해 현장 데이터를 읽는다. 서버의 Admin SDK는
+ *  Firestore 규칙을 우회하므로 API에서 계정 역할과 현장 소속을 확인한다.
  *
  * 2) 소속의 원본은 orgs/{orgId}/buildings/{aptId} 연결 문서다.
- *    이 경로는 서버에서만 접근하며 집계, 수신함, 현장 메타데이터와 분리한다.
+ *  이 경로는 서버에서만 접근하며 집계, 수신함, 현장 메타데이터와 분리한다.
  *
  * 3) 읽기 전용. 쓰기 경로를 여기에 추가하지 말 것.
  *
  * 4) approvals는 allowlist로 고른 순수 텍스트/구조 필드만 반환한다.
- *    저장된 HTML·사진 URL·임시저장은 반환하지 않는다. 본사는 승인·반려하지 않는다.
- *    종류 = 지출품의(expense) · 공문(official) · 공고문(notice, 2-30 — 관리단 회장 명의라 결재로 온다).
+ *  저장된 HTML·사진 URL·임시저장은 반환하지 않는다. 본사는 승인·반려하지 않는다.
+ *  종류 = 지출품의(expense) · 공문(official) · 공고문(notice, 관리단 회장 명의라 결재로 온다).
  *
  * 5) 첨부(사진·PDF)는 주소를 내려보내지 않는다 — 저장된 다운로드 URL 은 토큰 내장이라 한 번 나가면
- *    영구 유효하다. hqFile 이 소속을 확인한 뒤 **바이트로** 돌려준다(본사 화면 안에서만 열린다 · 2-30).
+ *  영구 유효하다. hqFile 이 소속을 확인한 뒤 **바이트로** 돌려준다(본사 화면 안에서만 열린다).
  *
  * 6) hqWeekly(주간 취합 · 2026-11-17)는 읽은 일지·민원을 functions/weekly.js 로 **계산만** 한다.
- *    저장하지 않는다(원칙 3 그대로). 사진은 개수만 — 주소는 여기서도 안 나간다.
- *    hqForecast(문제 예측 · 2026-12-25)도 같다 — 관리 현장 전체의 최근 90일을 같은 파일로 계산만 한다.
+ *  저장하지 않는다(원칙 3 그대로). 사진은 개수만 — 주소는 여기서도 안 나간다.
+ *  hqForecast(문제 예측 · 2026-12-25)도 같다 — 관리 현장 전체의 최근 90일을 같은 파일로 계산만 한다.
  */
 
 const { onRequest } = require("firebase-functions/https");
 // 지역: 서울(asia-northeast3) — Firestore 와 같은 곳(미국 왕복 0.35초·잠든 뒤 첫 호출 3–4초 실측).
-//   ponytail: us-central1 도 같이 둔다 — 옛 화면(캐시)이 아직 미국 주소를 부른다. 새 화면이 다 퍼지면 region 에서 빼고
-//   `firebase functions:delete hqSites --region us-central1` 처럼 지운다(messages.js hqMessages 도 같이).
+// 설계 메모: us-central1 도 같이 둔다 — 옛 화면(캐시)이 아직 미국 주소를 부른다. 새 화면이 다 퍼지면 region 에서 빼고
+// `firebase functions:delete hqSites --region us-central1` 처럼 지운다(messages.js hqMessages 도 같이).
 const logger = require("firebase-functions/logger");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldPath } = require("firebase-admin/firestore");
@@ -61,11 +61,11 @@ function attachList(a) {
 }
 
 // 공문 본문 블록(2026-10-09) — 본문 사진은 '첨부'가 아니다. fileCount 에 넣지 않고(이중 집계 방지),
-//   hqFile 번호만 첨부 뒤에 잇는다(fileIdx). 주소는 내보내지 않는다 — 바이트는 hqFile 로만.
-//   bodyImages 와 bodyBlocks 의 사진 순서가 같아야 번호가 맞는다 — 둘 다 같은 걸러내기를 쓴다.
+// hqFile 번호만 첨부 뒤에 잇는다(fileIdx). 주소는 내보내지 않는다 — 바이트는 hqFile 로만.
+// bodyImages 와 bodyBlocks 의 사진 순서가 같아야 번호가 맞는다 — 둘 다 같은 걸러내기를 쓴다.
 const isBodyImage = b => b?.type === "image" && typeof b.src === "string";
 // 표의 합친 칸·정렬·굵게·열 폭 — 모양만 넘긴다(화면이 documentBlocks.js 의 같은 검사를 한 번 더 거친다)
-//   열 수 60 은 documentBlocks.js LIMIT_COLS 와 한 쌍 — 여기만 작으면 본사 화면에서 표 오른쪽이 잘린다.
+// 열 수 60 은 documentBlocks.js LIMIT_COLS 와 한 쌍 — 여기만 작으면 본사 화면에서 표 오른쪽이 잘린다.
 const tableShape = b => ({ widths: list(b.widths).slice(0, 60).map(Number).filter(Number.isFinite), merges: list(b.merges).slice(0, 2000).filter(m => Array.isArray(m) && m.length === 4 && m.every(Number.isInteger)),
   fmt: Object.fromEntries(Object.entries(b.fmt && typeof b.fmt === "object" ? b.fmt : {}).slice(0, 5000).map(([k, v]) => [String(k).slice(0, 9), { ...(["left", "center", "right"].includes(v?.a) ? { a: v.a } : {}), ...(v?.b === true ? { b: true } : {}) }])) });
 const rawBodyBlocks = r => { const d = list(r.docBodyBlocks); return d.length ? d : list(r.bodyBlocks); };
@@ -88,7 +88,7 @@ function approvalDto(d) {
     kind: expense ? "expense" : notice ? "notice" : "official", status: text(a.status),
     vpStatus: text(a.vpStatus) || "대기", presStatus: text(a.presStatus) || "대기",
     submittedAt: isoTimestamp(a.timestamp),
-    // 2-30 — 승인 뒤 소장이 고친 문서(승인은 유지 · 이전 판은 approvalRevisions). 처리 이력이 아니라 '고쳐졌다'는 사실만.
+    // 승인 뒤 소장이 고친 문서(승인은 유지 · 이전 판은 approvalRevisions). 처리 이력이 아니라 '고쳐졌다'는 사실만.
     editedAfterApproval: a.editedAfterApproval === true,
     lastEditedAt: isoTimestamp(a.lastEditedAt),
     editCount: Number.isInteger(a.editCount) ? a.editCount : 0,
@@ -187,7 +187,7 @@ async function verifyHq(req, res) {
   return decoded;
 }
 
-/** 서버는 UTC라 KST 기준 오늘 날짜를 직접 만든다 (앱이 저장하는 date 형식과 맞춤) */
+/** 서버는 UTC라 KST 기준 오늘 날짜를 직접 만든다 (앱이 저장하는 date 형식과 맞춤)*/
 function kstToday() {
   return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 }
@@ -196,10 +196,10 @@ function kstToday() {
 // 건물명 + 요약(미해결 민원, 마지막 일지 날짜, 오늘 활동, 법정점검/결재/설비 상태)만. 일지·민원 원문은 안 내린다.
 //
 // 2026-08-14: 현장당 쿼리 3개를 던지던 구조(현장 수 × 3 쿼리)를
-//   apartments/{aptId}/summary/main 문서 1개 읽기로 바꿨다. 그 문서는 소장 세션이 저장할 때마다
-//   다시 계산해 쓴다(public/js/features/summary.js). 결재는 서버가 변경 시 갱신하고, 옛 요약만 원자료로 보완한다.
-// ponytail: summary 문서가 아직 없는 현장(계정만 만들고 한 번도 저장 안 한 경우)은 null로 내려간다.
-//   클라이언트(hqJudge.js classifySummary)가 그 경우를 "주의 — 아직 집계된 기록이 없어요"로 처리한다.
+// apartments/{aptId}/summary/main 문서 1개 읽기로 바꿨다. 그 문서는 소장 세션이 저장할 때마다
+// 다시 계산해 쓴다(public/js/features/summary.js). 결재는 서버가 변경 시 갱신하고, 옛 요약만 원자료로 보완한다.
+// 설계 메모: summary 문서가 아직 없는 현장(계정만 만들고 한 번도 저장 안 한 경우)은 null로 내려간다.
+// 클라이언트(hqJudge.js classifySummary)가 그 경우를 "주의 — 아직 집계된 기록이 없어요"로 처리한다.
 exports.hqSites = onRequest({ region: ["us-central1", "asia-northeast3"], invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.status(204).send("");
@@ -236,7 +236,7 @@ exports.hqSites = onRequest({ region: ["us-central1", "asia-northeast3"], invoke
         todayLogLines: s ? (s.todayLogLines || 0) : 0,
         todayComplaints: s ? (s.todayComplaints || 0) : 0,
         // 제목만. 본문·주체·연락처는 내려보내지 않는다 — 본사가 내용을 보려면 현장을 열어야 한다.
-        //   길이·개수 상한은 쓰는 쪽(summary.js)에서 이미 걸었고, 여기서 한 번 더 자른다.
+        // 길이·개수 상한은 쓰는 쪽(summary.js)에서 이미 걸었고, 여기서 한 번 더 자른다.
         todayComplaintTitles: s && Array.isArray(s.todayComplaintTitles)
           ? s.todayComplaintTitles.slice(0, 3).map((t) => String(t).slice(0, 40)) : [],
         legalDueSoon: s ? (s.legalDueSoon || 0) : 0,
@@ -306,7 +306,7 @@ exports.hqSiteData = onRequest({ region: ["us-central1", "asia-northeast3"], inv
 });
 
 // 저장된 다운로드 URL → 버킷 안 경로. 이 현장 폴더(apartments/{aptId}/) 밖이면 null —
-//   소장이 남의 현장 파일 주소를 자기 문서에 적어 넣어도 본사 함수가 대신 열어 주지 않는다(대리 열람 방지).
+// 소장이 남의 현장 파일 주소를 자기 문서에 적어 넣어도 본사 함수가 대신 열어 주지 않는다(대리 열람 방지).
 function storagePathOf(url, bucketName, aptId) {
   let u;
   try { u = new URL(String(url)); } catch { return null; }
@@ -320,7 +320,7 @@ function storagePathOf(url, bucketName, aptId) {
   return path;
 }
 
-// ── 3) 첨부·사진 한 장 (읽기 전용) — 결재 2-30 · 일지·민원 사진 2026-11-16 ──────────────
+// ── 3) 첨부·사진 한 장 (읽기 전용) — 결재 일지·민원 사진 2026-11-16 ──────────────
 // 주소 대신 바이트를 돌려준다(원칙 5). 같은 관문(verifyHq + 소속 확인 + 현장 폴더 확인)을 매번 지난다.
 // 번호(idx)는 아래 배열의 순서 — 목록 DTO 의 fileCount(결재)·photoCount(일지·민원)와 같은 자다.
 // hidden(d) 가 참인 문서는 없는 것으로 친다(임시저장 결재) — 종류를 더해도 차단이 같은 자리에 따라온다.
@@ -330,9 +330,9 @@ const FILE_SOURCES = {
   complaints: { collection: "complaints", urls: d => list(d.photos) },
 };
 // SVG·HTML 은 안 된다 — 바이트가 본사 앱 주소의 blob 이 되면, 새 탭으로 열 때 그 속 스크립트가 앱 권한으로 돈다
-//   (2026-11-17 보안 감사가 Edge 로 재현). 화면(features/hq.js SAFE_FILE)도 같은 목록으로 한 번 더 본다 — 한 쌍.
+// (2026-11-17 보안 감사가 Edge 로 재현). 화면(features/hq.js SAFE_FILE)도 같은 목록으로 한 번 더 본다 — 한 쌍.
 const FILE_TYPES = /^(?:image\/(?:jpe?g|png|gif|webp|heic|heif|avif|bmp)|application\/pdf)$/;
-// invoker 를 직접 적는다(운영 가이드 §3.6 — 새 함수는 전역 상속을 믿지 않는다).
+// invoker 를 직접 적는다.
 exports.hqFile = onRequest({ region: ["us-central1", "asia-northeast3"], invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.status(204).send("");
@@ -344,7 +344,7 @@ exports.hqFile = onRequest({ region: ["us-central1", "asia-northeast3"], invoker
   const body = req.body || {};
   const aptId = body.aptId;
   // 옛 요청 모양 { approvalId } 는 결재 첨부로 읽는다 — 운영 본사 화면이 아직 이 모양으로 부른다.
-  //   키가 있으면 그 값만 쓴다(null 이어도 id 로 넘어가지 않는다 — 해석 규칙을 한 갈래로)
+  // 키가 있으면 그 값만 쓴다(null 이어도 id 로 넘어가지 않는다 — 해석 규칙을 한 갈래로)
   const legacy = Object.hasOwn(body, "approvalId");
   const kind = legacy ? "approvals" : String(body.kind || "");
   const recordId = String(legacy ? body.approvalId : body.id ?? "");
@@ -394,8 +394,8 @@ exports.hqFile = onRequest({ region: ["us-central1", "asia-northeast3"], invoker
 
 // ── 4) 주간 취합 (읽기 전용 계산) — 본사 청사진 2단계 · 2026-11-17 ──────────────
 // 한 현장 · 한 주(월~일)의 일지·민원을 날짜 범위로 읽어 weekly.js 로 업무표·다음 주 확인·반복을 계산한다.
-// ponytail: 부를 때마다 계산하고 저장하지 않는다. 200곳 월요일 자동 실행과 스냅샷 저장은 청사진 §9-4 —
-//   그때 이 계산(buildWeekly)을 그대로 쓴다. 반복을 보려고 앞 3주(21일)를 같이 읽는다.
+// 설계 메모: 부를 때마다 계산하고 저장하지 않는다. 200곳 월요일 자동 실행과 스냅샷 저장은 청사진 -4 —
+// 그때 이 계산(buildWeekly)을 그대로 쓴다. 반복을 보려고 앞 3주(21일)를 같이 읽는다.
 const { buildWeekly, buildForecast, forecastOrder, FORECAST_DAYS } = require("./weekly");
 const WEEKLY_LOOKBACK_DAYS = 21;
 const MAX_WEEKLY_LOGS = 120;        // 날짜당 1문서라 28일치면 28 — 넉넉한 상한
@@ -440,7 +440,7 @@ exports.hqWeekly = onRequest({ region: ["us-central1", "asia-northeast3"], invok
 
   try {
     // 데모 본사(demo-hq)는 현장이 앱 안 예시(demo-0…)라 DB 에 없다 — 화면이 보낸 예시 일지·민원으로 계산만 한다
-    //   (DB 읽기·저장 없음 · 11-19). 다른 본사는 demo 를 보내도 무시하고 아래 실제 경로(소속 확인 → DB)로 간다.
+    // (DB 읽기·저장 없음 · 11-19). 다른 본사는 demo 를 보내도 무시하고 아래 실제 경로(소속 확인 → DB)로 간다.
     if (me.role === "hq" && me.orgId === "demo-hq" && body.demo) {
       const inRange = r => r.date >= from && r.date <= to, demo = demoRecords(body.demo);
       return res.json({ aptId, ...buildWeekly({ start }, demo.logs.filter(inRange), demo.complaints.filter(inRange)), truncated: false });
@@ -466,8 +466,8 @@ exports.hqGuard = { cors, verifyHq, kstToday };   // market.js(사업장 분석)
 
 // ── 5) 문제 예측 (읽기 전용 계산) — 2026-12-25 ──────────────
 // 관리 현장 전체의 최근 90일 일지·민원에서 같은 곳·같은 증상이 되풀이된 것을 모아 차례를 매긴다(weekly.js buildForecast).
-//   확률·예상 날짜를 만들지 않는다 — 몇 번·간격·고친 뒤인지와 근거 원문만 낸다. 저장하지 않는다.
-// ponytail: 누를 때마다 전부 읽는다(현장 수 × 90일치 문서 · 한 번에 10원 안쪽). 자주 쓰면 밤에 한 번 계산해 저장하는 쪽으로.
+// 확률·예상 날짜를 만들지 않는다 — 몇 번·간격·고친 뒤인지와 근거 원문만 낸다. 저장하지 않는다.
+// 설계 메모: 누를 때마다 전부 읽는다(현장 수 × 90일치 문서 · 한 번에 10원 안쪽). 자주 쓰면 밤에 한 번 계산해 저장하는 쪽으로.
 const MAX_FORECAST = 30, FORECAST_BATCH = 20, MAX_FORECAST_SITES = 300;
 exports.hqForecast = onRequest({ region: "asia-northeast3", invoker: "public", timeoutSeconds: 60, memory: "256MiB" }, async (req, res) => {
   cors(req, res);

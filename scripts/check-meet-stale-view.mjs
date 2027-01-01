@@ -1,6 +1,6 @@
-// 관리단이 열어 둔 공유 회의록이 다른 세션에서 고쳐지거나 지워지면 본문·인쇄 버튼이 닫히는가 — QA 12-01 §4
-//   회장이 연 회의록의 결의 금액을 소장이 20만→10만 원으로 고쳐도, 열린 본문과 인쇄창엔 20만 원이 남았다.
-// 실행: node scripts/check-meet-stale-view.mjs            (머테이션: --mutate → 실패해야 정상)
+// 관리단이 열어 둔 공유 회의록이 다른 세션에서 고쳐지거나 지워지면 본문·인쇄 버튼이 닫히는가 — QA 12-01
+// 회장이 연 회의록의 결의 금액을 소장이 20만→10만 원으로 고쳐도, 열린 본문과 인쇄창엔 20만 원이 남았다.
+// 실행: node scripts/check-meet-stale-view.mjs (머테이션: --mutate → 실패해야 정상)
 // 실제 화면을 로컬 가짜 DB 위에 띄운다(lib/fake-app.mjs). 예시 문서만 쓴다.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';

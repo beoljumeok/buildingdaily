@@ -1,13 +1,13 @@
-// 속도 전수 실측 — 실행: node scripts/measure-speed.mjs   (로컬 서버 5599 필요)
+// 속도 전수 실측 — 실행: node scripts/measure-speed.mjs (로컬 서버 5599 필요)
 //
 // '빨라야 한다'를 숫자로 만든다. 시연 중 앱이 멈춘 뒤로, 기준은 평균이 아니라
 // **최악값과 멈춤 여부**다. 평균 200ms 라도 63초 잠기는 경로가 하나 있으면 진 것이다.
 //
 // audit-ui.mjs 의 '탭 전환 260ms' 는 루프에 박힌 waitForTimeout(250) 이 섞인 값이라
-//   못 쓴다. 여기서는 sleep 없이 두 번의 rAF(=실제로 그려진 시점)까지만 잰다.
+// 못 쓴다. 여기서는 sleep 없이 두 번의 rAF(=실제로 그려진 시점)까지만 잰다.
 //
-// ponytail: 로컬 서버 + 가짜 Firestore다. 네트워크 왕복과 실제 DB 시간은 안 잡힌다 —
-//   그건 아래 [상한값]과 [클라우드 함수]에서 따로 읽고 따로 때려 본다.
+// 설계 메모: 로컬 서버 + 가짜 Firestore다. 네트워크 왕복과 실제 DB 시간은 안 잡힌다 —
+// 그건 아래 [상한값]과 [클라우드 함수]에서 따로 읽고 따로 때려 본다.
 import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 import { bootApp } from './lib/boot-fake-app.mjs';

@@ -1,7 +1,7 @@
 // ============================================
 // 본사 관제뷰 — summary 지표로 현장 상태(정상/주의/위험)를 정하는 순수 함수 모음
-//   Firestore·DOM 무의존. scripts/check-hq-summary.mjs가 이 파일을 그대로 import해 검증한다.
-//   summary 문서 자체는 features/summary.js가 저장 시점마다 계산해 쓴다.
+// Firestore·DOM 무의존. scripts/check-hq-summary.mjs가 이 파일을 그대로 import해 검증한다.
+// summary 문서 자체는 features/summary.js가 저장 시점마다 계산해 쓴다.
 // ============================================
 
 export const STD_FACILITIES = ['승강기', '소방설비', '기계설비', '전기설비'];
@@ -24,7 +24,7 @@ export function isLogDay(dateStr) {
     return day >= 1 && day <= 5;
 }
 
-// Count weekdays in (last record, today]. Calendar-day metrics keep daysSince().
+// Count weekdays in (last record, today]. Calendar-day metrics keep daysSince.
 export function logDaysSince(dateStr, todayStr) {
     const start = new Date(dateStr), end = new Date(todayStr);
     if (!dateStr || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())
@@ -42,8 +42,8 @@ export function logDaysSince(dateStr, todayStr) {
 // 설비별 '이상' 연속 스트릭 중 가장 긴 것(일수)을 구한다.
 // 그 설비가 언급 안 된 날은 스트릭을 끊지 않는다(매일 4설비를 다 적진 않으므로) —
 // 명시적으로 '정상'이 찍힌 날이 나와야 스트릭이 끝난다.
-// ponytail: 어느 설비가 몇 일째인지는 구분하지 않고 최댓값 하나만 돌려준다.
-//   여러 설비가 동시에 이상이면 화면에서 구분이 필요해질 때 {facility, days}[] 로 확장할 것.
+// 설계 메모: 어느 설비가 몇 일째인지는 구분하지 않고 최댓값 하나만 돌려준다.
+// 여러 설비가 동시에 이상이면 화면에서 구분이 필요해질 때 {facility, days}[] 로 확장할 것.
 export function computeFacilityBadDays(logsDescByDate, todayStr) {
     let worst = 0;
     for (const facility of STD_FACILITIES) {

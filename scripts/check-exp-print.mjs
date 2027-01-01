@@ -2,12 +2,12 @@
 // 실행: node scripts/check-exp-print.mjs
 //
 // 왜 필요한가:.
-//   원인은 첨부 컨테이너의 display:flex(§4.9 — flex는 인쇄 시 페이지 분할이 안 된다) +
-//   화면용 여백을 그대로 인쇄에 써서 머리표가 70mm를 먹은 것. 결과 3쪽(1쪽이 텅 빔).
-//   max-height는 195mm가 경계값 — 200mm면 서명이 2쪽으로 밀린다.
+// 원인은 첨부 컨테이너의 display:flex(— flex는 인쇄 시 페이지 분할이 안 된다) +
+// 화면용 여백을 그대로 인쇄에 써서 머리표가 70mm를 먹은 것. 결과 3쪽(1쪽이 텅 빔).
+// max-height는 195mm가 경계값 — 200mm면 서명이 2쪽으로 밀린다.
 //
-// ponytail: expenses.js의 <style> 블록을 파일에서 그대로 뽑아 쓴다(사본을 두면 드리프트).
-//   머리표 HTML은 사본이라 expenses.js 서식을 바꾸면 여기 상수도 같이 손봐야 한다.
+// 설계 메모: expenses.js의 <style> 블록을 파일에서 그대로 뽑아 쓴다(사본을 두면 드리프트).
+// 머리표 HTML은 사본이라 expenses.js 서식을 바꾸면 여기 상수도 같이 손봐야 한다.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
@@ -21,7 +21,7 @@ const m = src.match(/<style>([\s\S]*?)<\/style>/);
 if (!m) { console.error('FAIL: expenses.js에서 인쇄용 <style> 블록을 찾지 못했습니다'); process.exit(1); }
 const STYLE = m[1];
 
-// 주석에 '§4.9 display:flex 금지'라고 적혀 있으므로 주석을 걷어내고 검사한다(오탐 방지)
+// 주석에 'display:flex 금지'라고 적혀 있으므로 주석을 걷어내고 검사한다(오탐 방지)
 const docBody = src.slice(src.indexOf('const docHtml'), src.indexOf('expPreviewArea'))
     .replace(/\/\*[\s\S]*?\*\//g, '');
 if (/display\s*:\s*flex/.test(docBody)) {

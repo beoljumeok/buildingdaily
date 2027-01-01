@@ -1,17 +1,17 @@
 // 화면 낭독기·키보드 기본 + 다섯 화면(지출품의·공고문·월별 보고서·캘린더·분쟁 도우미) 눌러 보기에서 고친 것 (2026-10-19)
 //
-//   node scripts/check-screen-reader.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-screen-reader.mjs --mutate   고친 곳을 하나씩 되돌려서 — 겨냥한 검사가 빨개져야 exit 0
+// node scripts/check-screen-reader.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-screen-reader.mjs --mutate 고친 곳을 하나씩 되돌려서 — 겨냥한 검사가 빨개져야 exit 0
 //
 // 진짜 낭독기(NVDA·TalkBack)로 들은 것이 아니다. 낭독기가 읽는 재료(브라우저 접근성 트리: 역할·이름·초점)를 잰다.
-//   소리로 어떻게 들리는지는 기기에서 한 번 들어 봐야 안다.
+// 소리로 어떻게 들리는지는 기기에서 한 번 들어 봐야 안다.
 // --mutate 도 원본은 안 건드린다 — 검사 서버가 고친 글자를 내줄 뿐이다. 예전엔 파일을 고쳤다 되돌려서, 중간에 끊기면 고장 난 앱이 남을 수 있었다(12-25).
 //
-// A 휴대폰 토스트가 하단 탭을 안 막는다      B 확인창: 초점이 창으로 · Tab 이 안 샌다 · Esc 로 닫힌다 · 닫으면 원래 자리로
-// C 허브 탭(div)을 키보드로 누른다 · 지금 화면 표시  D 입력칸 이름 = 칸 위 글자(자리표시 '예: …' 가 아니라)
+// A 휴대폰 토스트가 하단 탭을 안 막는다 B 확인창: 초점이 창으로 · Tab 이 안 샌다 · Esc 로 닫힌다 · 닫으면 원래 자리로
+// C 허브 탭(div)을 키보드로 누른다 · 지금 화면 표시 D 입력칸 이름 = 칸 위 글자(자리표시 '예: …' 가 아니라)
 // E 지출품의 품의 일자 = 오늘(빈칸이라 '품의 일자를 입력해주세요'에 막히던 것)
 // F 캘린더: 칸 이름이 날짜·일정을 읽는다 · 일정 칸 Enter 로 추가(두 번 눌러도 하나)
-// G 월별 보고서 민원 카드가 읽힌다('4 (2)' → '4건 · 완료 2 · 진행 2')   H 분쟁 도우미 답을 낭독기에 한 번 알린다
+// G 월별 보고서 민원 카드가 읽힌다('4 (2)' → '4건 · 완료 2 · 진행 2') H 분쟁 도우미 답을 낭독기에 한 번 알린다
 import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -113,7 +113,7 @@ async function desk(browser) {
         await p.locator('.sb6-item[data-tab="tab6"]').click(); await p.waitForTimeout(300);
         await p.locator('#tab6 .hub-tab[data-tab="tab8"]').click(); await p.waitForTimeout(400);
 
-        // ── D 칸 이름  ── E 품의 일자
+        // ── D 칸 이름 ── E 품의 일자
         r.D1 = (await p.getByLabel('품의 일자', { exact: true }).evaluate((el) => el.id).catch(() => '')) === 'expDate';
         r.D2 = (await p.getByLabel('게시일', { exact: true }).evaluate((el) => el.id).catch(() => '')) === 'noticePostDate';
         r.E1 = await p.evaluate(() => document.getElementById('expDate').value === window.__T);

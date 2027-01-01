@@ -19,7 +19,7 @@ function pasteHint(message) {
 }
 
 // 10-09 실측(Excel 16 + Edge): 엑셀 일반 복사(Ctrl+C)는 그림(PNG)을 같이 준다 → 그대로 붙는다.
-//   '그림으로 복사'의 기본 형식(그림·EMF)은 브라우저가 아무것도 받지 못한다. 안내를 Ctrl+C 로 하는 이유.
+// '그림으로 복사'의 기본 형식(그림·EMF)은 브라우저가 아무것도 받지 못한다. 안내를 Ctrl+C 로 하는 이유.
 const NO_IMAGE = "복사된 그림을 받지 못했습니다. 엑셀에서 범위를 선택해 Ctrl+C로 복사한 뒤 다시 붙여넣어 주세요. ('그림으로 복사'는 쓰지 않아도 됩니다.)";
 
 export async function pasteExpImage() {
@@ -42,7 +42,7 @@ async function addExpenseClipboard({ html: raw, files }) {
 export function initExpenseClipboard() {
     document.getElementById('tab8')?.addEventListener('paste', event => {
         // 글자 칸(제목·비고)에서는 손대지 않는다 — 엑셀 칸을 복사해 제목에 붙이면 클립보드에 그림도 같이 있어서,
-        //   가로채면 글자 대신 그림이 첨부된다(10-09 실측: 일반 복사에 PNG 포함).
+        // 가로채면 글자 대신 그림이 첨부된다(10-09 실측: 일반 복사에 PNG 포함).
         const zone = event.target.closest('#expDropZone');
         if (!zone && event.target.closest('input, textarea, select, [contenteditable]')) return;
         const files = clipboardImageFiles(event.clipboardData?.items);
@@ -91,9 +91,9 @@ async function addExpPhotos(input) {
 }
 
 // 타일을 직접 그리지 않고 photos.js 의 공통 경로에 위임한다 (2026-08-28).
-//   예전엔 여기서 인라인 스타일로 <div><img><button> 을 만들어서, 이 화면만 포인터 끌기
-//   시스템(.photo-wrap + data-kind) 밖에 있었고 순서 변경이 아예 안 됐다.
-//   이름을 남겨 두는 이유: 이 파일 안 8곳이 이미 이 함수를 부르고 있고 뜻도 그대로다.
+// 예전엔 여기서 인라인 스타일로 <div><img><button> 을 만들어서, 이 화면만 포인터 끌기
+// 시스템(.photo-wrap + data-kind) 밖에 있었고 순서 변경이 아예 안 됐다.
+// 이름을 남겨 두는 이유: 이 파일 안 8곳이 이미 이 함수를 부르고 있고 뜻도 그대로다.
 function renderExpPhotos() {
     renderPhotos('exp');
 }
@@ -104,8 +104,8 @@ function removeExpPhoto(idx) {
     removePhoto('exp', idx);
 }
 
-// 2-30: 금액 칸 — 선택 입력. 화면 값은 '1,980,000원'처럼 접미어가 붙어 있어 숫자만 뽑는다(§4.6).
-//   비었으면 null — 0 과 '안 적음'을 구별한다(0원 품의는 없지만, 안 적은 걸 0원으로 보이면 안 된다).
+// 금액 칸 — 선택 입력. 화면 값은 '1,980,000원'처럼 접미어가 붙어 있어 숫자만 뽑는다.
+// 비었으면 null — 0 과 '안 적음'을 구별한다(0원 품의는 없지만, 안 적은 걸 0원으로 보이면 안 된다).
 function readExpAmount() {
     const el = document.getElementById('expAmount');
     const digits = (el ? el.value : '').replace(/[^\d]/g, '');
@@ -144,18 +144,18 @@ export function buildExpenseDocHtml(rawData, siteName) {
     const formattedDate = expDate.replace(/-/g, '.');
     const expAmount = Number(rawData.expAmount) || 0;
     // 소장 직인(12-06) — 발신명의 위에 겹쳐 찍는다(absolute 라 높이를 안 먹는다 · 인쇄 195mm 경계 무변경).
-    //   직인 기능 전 문서는 expSealUrl 이 없다 → 예전 그대로. https 주소만 받는다(저장값이라 신뢰 경계)
+    // 직인 기능 전 문서는 expSealUrl 이 없다 → 예전 그대로. https 주소만 받는다(저장값이라 신뢰 경계)
     const seal = /^https:\/\//.test(rawData.expSealUrl || '') ? rawData.expSealUrl : '';
 
-    // display:block + margin — 인쇄 시 페이지 분할이 되도록(§4.9). flex 안에 두면 안 넘어간다.
+    // display:block + margin — 인쇄 시 페이지 분할이 되도록. flex 안에 두면 안 넘어간다.
     const photoImgs = (rawData.expPhotos || []).map(src =>
         // 폭은 문서 폭에 맞춘다(2026-10-09) — 엑셀 범위 그림(가로 500px 안팎)이 원래 크기로 작게 찍혀 금액이 안 읽혔다
         html`<img src="${src}" style="display:block; width:100%; height:auto; margin:0 auto 15px; border:1px solid #ddd; border-radius: var(--ds-radius-input);">`
     );
 
-    // 2-30: 금액은 품의일자와 같은 줄(4칸)에 둔다 — 줄을 하나 더하면 인쇄 머리표가 길어져
-    //   서명이 2쪽으로 밀린다(첨부 max-height 195mm 가 경계값 · 실측 2026-10-07: 줄 추가 시 2쪽).
-    //   금액이 없으면 날짜 칸이 colspan=3 으로 예전 모양 그대로다.
+    // 금액은 품의일자와 같은 줄(4칸)에 둔다 — 줄을 하나 더하면 인쇄 머리표가 길어져
+    // 서명이 2쪽으로 밀린다(첨부 max-height 195mm 가 경계값 · 실측 2026-10-07: 줄 추가 시 2쪽).
+    // 금액이 없으면 날짜 칸이 colspan=3 으로 예전 모양 그대로다.
     // .exp-doc 의 word-break: keep-all — 한글을 어절 단위로 꺾는다(10-19 · 기안·회의록과 같은 이유 · 옛 저장본은 viewApproval)
     const docHtml = html`
         <style>
@@ -232,8 +232,8 @@ async function updateApprovedExp() {
             }
 
             showLoading('업데이트 중...');
-            // 2-30: 고치기 전 모습을 '이전 판'으로 먼저 남긴다 — 못 남기면 덮어쓰지 않는다(throw → 아래 catch)
-            //   크기 검사(checkedDocument)가 판 남기기보다 먼저다 — 너무 큰 문서면 판만 쌓이고 수정은 실패한다(docs.js 와 같은 순서).
+            // 고치기 전 모습을 '이전 판'으로 먼저 남긴다 — 못 남기면 덮어쓰지 않는다(throw → 아래 catch)
+            // 크기 검사(checkedDocument)가 판 남기기보다 먼저다 — 너무 큰 문서면 판만 쌓이고 수정은 실패한다(docs.js 와 같은 순서).
             if (state.editingApprovedExpId !== id) throw new Error('수정 대상이 바뀌었습니다. 결재함에서 다시 열어 주세요.');
             const rawData = { expDate, expTitle, expNote, expAmount: readExpAmount(), expPhotos: expPhotoUrls, expSealUrl: state.sealUrl || '' };
             const next = checkedDocument({ title: `[지출품의] ${expTitle}`, date: expDate, html: finalHtml, rawData });
@@ -267,8 +267,8 @@ function submitExpDoc(status) {
     if (!previewExpDoc()) return;
     // M3: 공문과 같은 보호 수준 — 확인 없이 즉시 상신되던 비일관 해소
     // 승인본을 '수정'으로 불러온 상태면 '결재 올리기'는 새 문서가 아니라 그 승인본을 바꿔 다시 결재받는다(아래 doSubmitExpDoc).
-    //   10-19 재현: 승인된 '복도등 LED 교체'를 불러온 채 다른 지출을 써서 올리자 원본이 바뀌고 결재가 '대기'로 돌아갔다 —
-    //   확인창은 '결재함으로 올리시겠습니까?'뿐이었다. 무엇을 바꾸는지 밝힌다.
+    // 10-19 재현: 승인된 '복도등 LED 교체'를 불러온 채 다른 지출을 써서 올리자 원본이 바뀌고 결재가 '대기'로 돌아갔다 —
+    // 확인창은 '결재함으로 올리시겠습니까?'뿐이었다. 무엇을 바꾸는지 밝힌다.
     const id = state.editingApprovedExpId;
     const replacing = !!id && status !== '임시저장';
     const orig = replacing && (state.approvalsData || []).find(a => a.id === id);
@@ -307,8 +307,8 @@ async function doSubmitExpDoc(status, id) {
         // 단, '임시저장' 클릭으로는 승인본을 덮어쓰지 않음 (결재 상태 손실 방지)
         if (state.editingApprovedExpId !== id) throw new Error('작성 중인 문서가 바뀌었습니다. 다시 저장해 주세요.');
         if (id && status !== '임시저장') {
-            // 2-30: 승인됐던 판을 덮어쓰고 결재를 다시 받는 길 — 덮이기 전 판을 남긴다(못 남기면 멈춘다)
-            //   크기 검사가 판 남기기보다 먼저다(위 승인본 업데이트와 같은 순서).
+            // 승인됐던 판을 덮어쓰고 결재를 다시 받는 길 — 덮이기 전 판을 남긴다(못 남기면 멈춘다)
+            // 크기 검사가 판 남기기보다 먼저다(위 승인본 업데이트와 같은 순서).
             const next = checkedDocument({
                 type: 'expense',
                 title: `[지출품의] ${expTitle}`,
@@ -396,7 +396,7 @@ function resetExpForm() {
         fillExpAmount(null);
         state.currentExpPhotos = [];
         renderExpPhotos();
-        // 편집 상태 해제 — 안 비우면 다음 저장이 직전 승인 문서를 덮어씀 (§4.10)
+        // 편집 상태 해제 — 안 비우면 다음 저장이 직전 승인 문서를 덮어씀
         state.editingApprovedExpId = null;
         state.replaceDraft = null;   // 이어 쓰던 원본도 놓는다(U04)
         const updExpBtn = document.getElementById('updateApprovedExpBtn');

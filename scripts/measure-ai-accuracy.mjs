@@ -1,23 +1,23 @@
 // AI 분류 정확도 실측 — 일지/민원 판정(kind)을 실제 저장 위치와 대조한다
 //
-//   GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/measure-ai-accuracy.mjs
-//   옵션: --logs=120  (일지 표본 수, 기본 120 / 0이면 전수)
+// GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/measure-ai-accuracy.mjs
+// 옵션: --logs=120 (일지 표본 수, 기본 120 / 0이면 전수)
 //
 // 왜 이 방식인가:
-//   원래 재려던 지표("AI 초안을 소장이 수정 없이 저장한 비율")는 소급 산출이 불가능하다.
-//   초안 편집은 세션 메모리에서만 일어나고 최종본만 저장되며, AI 저장분 자체가 아직
-//   적다 — 그 전 기록은 '오늘 적기'(today.js) 도입 이전이라
-//   AI가 개입한 적이 없다. 그래서 방향을 뒤집었다:
-//   이미 쌓인 실제 기록을 지금 모델에 넣고, **실제 저장된 위치를 정답으로** 채점한다.
+// 원래 재려던 지표("AI 초안을 소장이 수정 없이 저장한 비율")는 소급 산출이 불가능하다.
+// 초안 편집은 세션 메모리에서만 일어나고 최종본만 저장되며, AI 저장분 자체가 아직
+// 적다 — 그 전 기록은 '오늘 적기'(today.js) 도입 이전이라
+// AI가 개입한 적이 없다. 그래서 방향을 뒤집었다:
+// 이미 쌓인 실제 기록을 지금 모델에 넣고, **실제 저장된 위치를 정답으로** 채점한다.
 //
 // 한계(수치를 인용할 때 반드시 같이 적을 것)
-//   1) 입력이 실사용자가 '말한' 문장이 아니라 폼에 쓴 개조식 문장이다. 실제 챗 입력과
-//      형태가 다르므로 이 수치는 '문장 분류 능력'이지 '현장 사용 정확도'가 아니다.
-//   2) location/category는 정답 데이터가 없어 못 잰다. 여기서 재는 건 kind 하나다.
-//   3) 민원 표본은 이미 민원으로 접수된 건이라 표현이 민원 쪽으로 치우쳐 있을 수 있다.
+// 1) 입력이 실사용자가 '말한' 문장이 아니라 폼에 쓴 개조식 문장이다. 실제 챗 입력과
+// 형태가 다르므로 이 수치는 '문장 분류 능력'이지 '현장 사용 정확도'가 아니다.
+// 2) location/category는 정답 데이터가 없어 못 잰다. 여기서 재는 건 kind 하나다.
+// 3) 민원 표본은 이미 민원으로 접수된 건이라 표현이 민원 쪽으로 치우쳐 있을 수 있다.
 //
-// ponytail: check-extract-live.mjs의 프롬프트 추출·호출 방식을 그대로 따른다(사본 금지 원칙).
-//   표본추출은 고정 시드 없이 상위 N개를 날짜순으로 — 무작위 표본이 필요해지면 그때 시드 추가.
+// 설계 메모: check-extract-live.mjs의 프롬프트 추출·호출 방식을 그대로 따른다(사본 금지 원칙).
+// 표본추출은 고정 시드 없이 상위 N개를 날짜순으로 — 무작위 표본이 필요해지면 그때 시드 추가.
 import { readFileSync } from 'node:fs';
 import { readTodaySrc } from './lib/today-src.mjs';
 
@@ -33,7 +33,7 @@ const GEM = new URL('../functions/gemini.js', import.meta.url);
 const MODEL = (readFileSync(GEM, 'utf8').match(/^const MODEL = "([^"]+)"/m) || [])[1];
 if (!MODEL) { console.error('functions/gemini.js에서 MODEL 핀을 못 읽음'); process.exit(1); }
 const src = readTodaySrc();
-const m = src.match(/const prompt = `([\s\S]*?)`;\r?\n/);   // CRLF 저장소 — \r? 필수(§8-9)
+const m = src.match(/const prompt = `([\s\S]*?)`;\r?\n/);   // CRLF 저장소 — \r? 필수
 if (!m) { console.error('today.js에서 프롬프트 블록을 못 찾음'); process.exit(1); }
 const TEMPLATE = m[1];
 const REFERER = 'https://buildingdaily-app.web.app/';
@@ -70,8 +70,8 @@ function kindOf(p) {
 }
 
 // ── 실데이터 ──
-// ponytail: gcloud를 Node에서 직접 부르면 윈도우 .cmd라 shell:true가 필요하다 — 호출부에서
-//   토큰을 넘기게 해 의존을 하나 줄인다.  GCP_TOKEN=$(gcloud auth print-access-token)
+// 설계 메모: gcloud를 Node에서 직접 부르면 윈도우 .cmd라 shell:true가 필요하다 — 호출부에서
+// 토큰을 넘기게 해 의존을 하나 줄인다. GCP_TOKEN=$(gcloud auth print-access-token)
 const TOKEN = process.env.GCP_TOKEN;
 if (!TOKEN) { console.error('GCP_TOKEN 없음 — GCP_TOKEN=$(gcloud auth print-access-token) 를 같이 넘기세요'); process.exit(1); }
 async function fetchAll(coll) {

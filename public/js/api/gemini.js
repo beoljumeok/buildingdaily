@@ -1,8 +1,8 @@
 // Gemini 호출 공통 클라이언트 — 항상 Cloud Function 프록시를 경유한다.
 //
 // ⚠ 클라이언트에서 generativelanguage.googleapis.com 을 직접 부르지 말 것.
-//    요즘 발급되는 Gemini 키는 서비스 계정 바인딩이라 HTTP 리퍼러 제한을 걸 수 없어(콘솔 옵션 비활성),
-//    config.js 같은 공개 파일에 키를 두면 누구나 긁어 쓸 수 있다. 서버(functions/gemini.js)가 대신 호출한다.
+// 요즘 발급되는 Gemini 키는 서비스 계정 바인딩이라 HTTP 리퍼러 제한을 걸 수 없어(콘솔 옵션 비활성),
+// config.js 같은 공개 파일에 키를 두면 누구나 긁어 쓸 수 있다. 서버(functions/gemini.js)가 대신 호출한다.
 import { auth } from './firebase.js';
 import { fetchWithTimeout, withTimeout } from '../utils/date.js';
 
@@ -39,7 +39,7 @@ export async function geminiText(opts, timeoutMs = 63000) {
 
 // 컨테이너 예열 — AI 를 부르지 않고 함수만 깨운다(서버가 warmup 분기에서 바로 돌려준다).
 // 2026-08-26 실사용: 분류가 1분 넘게 걸린다는 신고. Gen2 함수는 유휴 뒤 첫 호출에서
-//   컨테이너를 새로 띄우느라 수십 초가 든다. '오늘 적기'에 들어올 때 미리 깨워 둔다.
+// 컨테이너를 새로 띄우느라 수십 초가 든다. '오늘 적기'에 들어올 때 미리 깨워 둔다.
 // 실패해도 조용히 넘어간다 — 예열은 있으면 좋은 것이지 없으면 안 되는 것이 아니다.
 export async function warmGemini() {
     try {
@@ -51,5 +51,5 @@ export async function warmGemini() {
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
             body: JSON.stringify({ warmup: true }),
         }, 8000);
-    } catch (e) { /* 예열 실패는 무시 */ }
+    } catch (e) { /* 예열 실패는 무시*/ }
 }

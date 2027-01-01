@@ -1,8 +1,8 @@
 // 직인 사진 → 투명 PNG(photos.js sealPngFromPhoto) 검사 — 실행: node scripts/check-seal-png.mjs
 // 왜: 12-07 실제 직인 사진 옆의 주황 천까지 '빨강'으로 잡혀 직인이 구석에 작게 잘렸다.
-//   붉은 고리(도장) + 주황 띠 + 어두운 갈색 점을 그린 합성 그림을 넣어, 결과가 고리만 감싸는지 본다.
-//   실제 직인 사진은 위조 위험이 있어 저장소에 두지 않는다(photos.js 주석) — 그래서 합성 그림.
-//   함수는 photos.js 소스에서 그대로 떼어 쓴다(사본 검사 금지). 머테이션: 주황 깎기 줄을 빼면 빨개진다.
+// 붉은 고리(도장) + 주황 띠 + 어두운 갈색 점을 그린 합성 그림을 넣어, 결과가 고리만 감싸는지 본다.
+// 실제 직인 사진은 위조 위험이 있어 저장소에 두지 않는다(photos.js 주석) — 그래서 합성 그림.
+// 함수는 photos.js 소스에서 그대로 떼어 쓴다(사본 검사 금지). 머테이션: 주황 깎기 줄을 빼면 빨개진다.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';

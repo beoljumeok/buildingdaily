@@ -1,14 +1,14 @@
 // 앱 진입점과 배선 모듈의 기능 참조 검사 — 실행: node scripts/check-wiring.mjs
 //
-// 왜 필요한가: main.js는 `comp.renderComplaints()` 처럼 이름으로만 모듈을 부른다.
-//   그 함수를 모듈에서 지워도 node --check는 통과하고, 배포도 통과하고,
-//   그 버튼을 누른 사용자 화면에서만 ReferenceError로 죽는다. 즉 실패가 배포 뒤로 밀린다.
-//   2026-08-19 죽은 코드(renderComplaints) 정리 중 실제로 두 곳이 이렇게 남았다.
+// 왜 필요한가: main.js는 `comp.renderComplaints` 처럼 이름으로만 모듈을 부른다.
+// 그 함수를 모듈에서 지워도 node --check는 통과하고, 배포도 통과하고,
+// 그 버튼을 누른 사용자 화면에서만 ReferenceError가 발생한다. 즉 실패가 배포 뒤로 밀린다.
+// 2026-08-19 죽은 코드(renderComplaints) 정리 중 실제로 두 곳이 이렇게 남았다.
 //
-// ponytail: 소스만 읽는 정적 검사다 — 실행하지 않으므로 동적 접근(ns[name])은 못 본다.
-//   그런 코드가 생기면 여기서 조용히 통과한다는 것을 알고 쓸 것. 필요해지면 그때
-//   main.js의 registerActions 맵까지 대조하는 쪽으로 넓히면 된다.
-//   이 저장소는 CRLF다(운영 가이드 §8-9). 이 파일은 줄바꿈에 기대지 않게 짰다.
+// 설계 메모: 소스만 읽는 정적 검사다 — 실행하지 않으므로 동적 접근(ns[name])은 못 본다.
+// 그런 코드가 생기면 여기서 조용히 통과한다는 것을 알고 쓸 것. 필요해지면 그때
+// main.js의 registerActions 맵까지 대조하는 쪽으로 넓히면 된다.
+// 이 저장소는 CRLF다. 이 파일은 줄바꿈에 기대지 않게 짰다.
 import assert from 'node:assert';
 import { readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';

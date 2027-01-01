@@ -2,15 +2,15 @@
 // '오늘 적기' 추천 입력 칩 — 빈 입력창 앞에서 "뭘 써야 하지"로 막히는 것만 푼다.
 //
 // 지키는 것:
-//   · 누르면 입력창을 **채우기만** 한다. 자동 전송 금지 — 확인 없이 보내지면
-//     소장이 안 한 일이 그대로 기록으로 굳는다(일지는 법정 증빙이라 되돌리기가 비싸다).
-//   · AI 호출 없음. 이미 구독돼 있는 state(todayComplaints·todaySafety)만 읽는다.
-//     새 Firestore 조회도 없다 → 오분류 위험 0.
-//   · 상황 데이터가 없으면 고정 칩만. 빈 칩 자리는 만들지 않는다.
+// · 누르면 입력창을 **채우기만** 한다. 자동 전송 금지 — 확인 없이 보내지면
+// 소장이 안 한 일이 그대로 기록으로 굳는다(일지는 법정 증빙이라 되돌리기가 비싸다).
+// · AI 호출 없음. 이미 구독돼 있는 state(todayComplaints·todaySafety)만 읽는다.
+// 새 Firestore 조회도 없다 → 오분류 위험 0.
+// · 상황 데이터가 없으면 고정 칩만. 빈 칩 자리는 만들지 않는다.
 //
 // today.js와 분리한 이유: today.js는 모듈 로드 시점에 document를 만지므로 Node에서
-//   import가 안 된다. 문구 생성 로직만 떼어 두면 scripts/check-today-chips.mjs가
-//   그대로 돌려볼 수 있다.
+// import가 안 된다. 문구 생성 로직만 떼어 두면 scripts/check-today-chips.mjs가
+// 그대로 돌려볼 수 있다.
 // ============================================
 import { state } from '../store.js';
 import { html } from '../utils/dom.js';
@@ -89,19 +89,19 @@ export function todayChipsHtml(texts) {
 }
 
 /**
- * 칩 줄 그리기. today.js의 renderThread()·renderTodayFeed()에서 부른다.
+ * 칩 줄 그리기. today.js의 renderThread·renderTodayFeed에서 부른다.
  *
  * 숨김 조건 = 챗에 메시지가 한 건이라도 있으면(state.todayMsgs.length). 이유:
- *   1) 칩이 푸는 문제는 '첫 문장을 못 떼는 것' 하나다. 한 번 적어 본 뒤에는 안내가 아니라 잡음.
- *   2) 스트림이 아래 정렬(justify-content:flex-end)이라 칩 줄이 상주하면 말풍선 영역을
- *      영구히 갉아먹는다. 노트북 화면에서 이미 짧다.
- *   3) 초안 카드([이대로 저장]/[고치기])나 수정 대기 배너가 떠 있는 순간에는 입력창이
- *      이미 채워져 있거나 저장 판단을 기다리는 중이다. 그 옆에 '입력창을 덮어쓰는 버튼'을
- *      두면 오조작이 된다. 메시지 유무로 끊으면 이 두 경우가 한꺼번에 걸러진다.
+ *  1) 칩이 푸는 문제는 '첫 문장을 못 떼는 것' 하나다. 한 번 적어 본 뒤에는 안내가 아니라 잡음.
+ *  2) 스트림이 아래 정렬(justify-content:flex-end)이라 칩 줄이 상주하면 말풍선 영역을
+ *  영구히 갉아먹는다. 노트북 화면에서 이미 짧다.
+ *  3) 초안 카드([이대로 저장]/[고치기])나 수정 대기 배너가 떠 있는 순간에는 입력창이
+ *  이미 채워져 있거나 저장 판단을 기다리는 중이다. 그 옆에 '입력창을 덮어쓰는 버튼'을
+ *  두면 오조작이 된다. 메시지 유무로 끊으면 이 두 경우가 한꺼번에 걸러진다.
  * 새로고침하면 todayMsgs가 비므로 칩이 다시 뜬다 — 새 세션의 빈 입력창이라 의도한 동작.
  * off = 몇 번 써 본 사람(today.js examplesOff) — 그때는 아예 안 띄운다(2026-10-07).
  * 자리는 둘이다: PC = 대화 맨 위 인사 말풍선 안(#todayIntroEx) · 휴대폰 적기 화면 = 입력칸 위 줄(#todaySuggest).
- *   PC 에서 #todaySuggest 는 CSS 가 숨긴다(styles.css 2-30 블록).
+ *  PC 에서 #todaySuggest 는 CSS 가 숨긴다(styles.css 2-30 블록).
  */
 export function renderTodayChips(off = false) {
     const markup = (state.todayMsgs || []).length || off ? '' : todayChipsHtml(todayChipTexts());
@@ -111,7 +111,7 @@ export function renderTodayChips(off = false) {
     if (intro) intro.innerHTML = markup;
 }
 
-/** 칩 클릭 — 입력창을 채우고 커서만 옮긴다. 전송은 소장이 직접. */
+/** 칩 클릭 — 입력창을 채우고 커서만 옮긴다. 전송은 소장이 직접.*/
 export function applyTodayChip(el) {
     const input = document.getElementById('todayInput');
     if (!input) return;

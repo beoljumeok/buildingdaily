@@ -1,10 +1,10 @@
 /**
- * scripts/audit-dispute.mjs — 이식된 disputeChat 16문항 정확도 감사 (참고챗봇 audit.ts 포팅)
+ * scripts/audit-dispute.mjs — 이식된 disputeChat 16문항 정확도 감사 (검색 기반 구현)
  *
  * 실행: node scripts/audit-dispute.mjs <email> <password> [출력경로]
- *   - Firebase 이메일 로그인으로 ID 토큰 발급(identitytoolkit) → disputeChat 호출
- *   - 계정은 aptId claim이 있는 앱 계정이어야 함 (예: admin@example.com)
- *   - 출력 기본값: scratch/audit-dispute.md
+ *  - Firebase 이메일 로그인으로 ID 토큰 발급(identitytoolkit) → disputeChat 호출
+ *  - 계정은 aptId claim이 있는 앱 계정이어야 함 (예: admin@example.com)
+ *  - 출력 기본값: 로컬 작업본
  */
 import { readFileSync, writeFileSync, mkdirSync } from "fs";
 import { dirname, join } from "path";
@@ -19,7 +19,7 @@ const cfg = readFileSync(join(root, "public", "config.js"), "utf-8");
 const apiKey = cfg.match(/apiKey:\s*"([^"]+)"/)?.[1];
 const FN_URL = "https://us-central1-buildingdaily-app.cloudfunctions.net/disputeChat";
 
-// 참고챗봇 scripts/audit.ts와 동일한 16문항
+// 기존 챗봇 scripts/audit.ts와 동일한 16문항
 const QUESTIONS = [
   ["관리인선임", "관리인은 어떻게 선임하나요?"],
   ["관리인해임", "관리인이 일을 엉망으로 하는데 해임하려면 어떻게 하죠?"],

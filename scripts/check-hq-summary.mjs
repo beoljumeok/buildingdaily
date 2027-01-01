@@ -1,9 +1,9 @@
 // 본사 관제뷰 — 현장 상태(정상/주의/위험) 판정 로직 검증.
-//   ① classifySummary   summary 지표 → 정상/주의/위험 + 이유
-//   ② computeFacilityBadDays  최근 일지의 설비 이상 연속일수
+// ① classifySummary summary 지표 → 정상/주의/위험 + 이유
+// ② computeFacilityBadDays 최근 일지의 설비 이상 연속일수
 //
 // 왜 검증하나: 수십 현장 목록에서 "오늘 볼 5개"를 골라내는 유일한 기준이라, 문턱값이 잘못되면
-//   위험한 현장이 정상으로 묻히거나 반대로 알람이 매일 소음이 된다.
+// 위험한 현장이 정상으로 묻히거나 반대로 알람이 매일 소음이 된다.
 //
 // 실행: node scripts/check-hq-summary.mjs
 import assert from 'node:assert/strict';

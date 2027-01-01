@@ -1,6 +1,6 @@
 // 타임라인 정형구 필터 회귀 체크 — "시설물 점검"만 있는 줄은 버리고, 뒤에 사건이 붙은 줄은 남긴다
 // 실행: node scripts/check-timeline-routine.mjs
-// ponytail: worklog.js는 firebase 의존이라 node에서 import 불가 → 로직 사본. 한쪽 고치면 여기도.
+// 설계 메모: worklog.js는 firebase 의존이라 node에서 import 불가 → 로직 사본. 한쪽 고치면 여기도.
 const TL_ROUTINE = /(건물\s*내?\s*)?시설물\s*점검/;
 const isRoutineOnly = (line) => TL_ROUTINE.test(line)
     && line.replace(TL_ROUTINE, '').replace(/[^가-힣A-Za-z0-9]/g, '').length < 6;

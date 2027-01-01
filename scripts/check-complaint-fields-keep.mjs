@@ -1,6 +1,6 @@
-// 민원 필드 보존 — QA 12-01 §3
-//   ① 501호 일지를 민원으로 옮기면 위치(subjectMain)가 빈칸이 됐다
-//   ② 접수 주체가 비어 있던 옛 민원을 본문만 고쳐도 주체가 '임차인'으로 저장됐다
+// 민원 필드 보존 — QA 12-01
+// ① 501호 일지를 민원으로 옮기면 위치(subjectMain)가 빈칸이 됐다
+// ② 접수 주체가 비어 있던 옛 민원을 본문만 고쳐도 주체가 '임차인'으로 저장됐다
 // 실행: node scripts/check-complaint-fields-keep.mjs
 // 실제 화면(today.js · complaints.js)을 로컬 가짜 앱 위에 띄우고, 민원 쓰기(batch)를 가로채 저장 값을 본다. 예시 자료만 쓴다.
 import assert from 'node:assert/strict';

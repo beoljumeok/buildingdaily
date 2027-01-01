@@ -1,19 +1,19 @@
-// 본사 결재 열람 — 화면(public/js/features/hq.js) 검사 · 2-30 (2026-10-07) · 10-08 마스터뷰(목록 + 상세창)로 다시 씀
+// 본사 결재 열람 — 화면(public/js/features/hq.js) 검사 (2026-10-07) · 10-08 마스터뷰(목록 + 상세창)로 다시 씀
 //
-//   node scripts/check-hq-approvals-ui.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-hq-approvals-ui.mjs --mutate   지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
-//   MUT=1..N node scripts/check-hq-approvals-ui.mjs  그 머테이션 하나를 정상 모드처럼(N = 아래 MUTS 개수)
+// node scripts/check-hq-approvals-ui.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-hq-approvals-ui.mjs --mutate 지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// MUT=1..N node scripts/check-hq-approvals-ui.mjs 그 머테이션 하나를 정상 모드처럼(N = 아래 MUTS 개수)
 //
 // 실제 앱(lib/fake-app.mjs · Edge)을 띄워 본사 화면으로 바꾸고, 서버 응답(hqSiteData·hqFile)만 페이지 안에서 대신한다.
 // 서버 쪽 판정은 check-hq-approvals.mjs 가 본다 — 여기는 그 응답을 화면이 어떻게 쓰는지.
 // 지키는 것:
-//   U1 결재 목록: 종류(지출품의서·공문·공고문) · 금액 · '승인 후 수정됨' · 첨부 수 · 상태 글자 · 반려만 걸러보기
-//   U2 글자는 글자로: 제목·비고에 태그가 들어 있어도 실행되지 않는다(XSS) — 목록과 상세창 둘 다
-//   U3 상세창을 열면 첨부를 hqFile 로 한 장씩 받아 blob: 으로 그린다(이미지 · PDF 는 새 창 · 못 여는 형식은 안내) · 저장 주소는 화면에 없다
-//   U4 상세창을 닫으면 받은 첨부(blob:)를 모두 풀고, 닫은 뒤 늦게 도착한 첨부는 주소로 만들지 않는다
-//   U5 상세창 본문: 금액 없음 '적지 않음' · 공고문 일시·장소·안건·당부·명의 · 승인 후 수정(날짜·횟수)
-//   U6 데모 화면은 첨부를 받으려 하지 않는다(서버 호출 0)
-//   U7 일지·민원 상세도 사진을 hqFile 로 받는다(2026-11-16) — { kind, id, idx } · '현장에 요청' 안내 대신 사진 · 데모는 안내만
+// U1 결재 목록: 종류(지출품의서·공문·공고문) · 금액 · '승인 후 수정됨' · 첨부 수 · 상태 글자 · 반려만 걸러보기
+// U2 글자는 글자로: 제목·비고에 태그가 들어 있어도 실행되지 않는다(XSS) — 목록과 상세창 둘 다
+// U3 상세창을 열면 첨부를 hqFile 로 한 장씩 받아 blob: 으로 그린다(이미지 · PDF 는 새 창 · 못 여는 형식은 안내) · 저장 주소는 화면에 없다
+// U4 상세창을 닫으면 받은 첨부(blob:)를 모두 풀고, 닫은 뒤 늦게 도착한 첨부는 주소로 만들지 않는다
+// U5 상세창 본문: 금액 없음 '적지 않음' · 공고문 일시·장소·안건·당부·명의 · 승인 후 수정(날짜·횟수)
+// U6 데모 화면은 첨부를 받으려 하지 않는다(서버 호출 0)
+// U7 일지·민원 상세도 사진을 hqFile 로 받는다(2026-11-16) — { kind, id, idx } · '현장에 요청' 안내 대신 사진 · 데모는 안내만
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -66,7 +66,7 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwA
 
 async function openHq(page, demo = false, tab = 'approval') {
     await page.evaluate(async ({ data, png, demo, T, tab }) => {
-        // 서버 대역 — hqSiteData 는 DATA, hqFile 은 0=PNG · 1=PDF · 2=415. __slow 면 0번을 __release() 때까지 붙잡는다
+        // 서버 대역 — hqSiteData 는 DATA, hqFile 은 0=PNG · 1=PDF · 2=415. __slow 면 0번을 __release 때까지 붙잡는다
         window.__calls = []; window.__created = []; window.__revoked = []; window.__slow = false;
         const before = window.fetch;
         window.fetch = async (url, opt) => {

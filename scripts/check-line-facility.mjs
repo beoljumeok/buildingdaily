@@ -1,6 +1,6 @@
 // 줄 분류 바로잡기 — today.js lineFacility · toDraft · worklog.js 표시 계층 (2026-12-18 "새빛전기 정기점검 동행" 이 기계설비로 찍힘)
-//   node scripts/check-line-facility.mjs            전부 OK 여야 exit 0
-//   node scripts/check-line-facility.mjs --mutate   toDraft / 기타 보정 / worklog 표시 보정을 빼면 실패해야 exit 0
+// node scripts/check-line-facility.mjs 전부 OK 여야 exit 0
+// node scripts/check-line-facility.mjs --mutate toDraft / 기타 보정 / worklog 표시 보정을 빼면 실패해야 exit 0
 // 코드는 today.js 원문에서 잘라 온다(사본 없음). 모델 호출 없음.
 import { readFileSync } from 'node:fs';
 import { loadTodayApp } from './lib/today-app.mjs';

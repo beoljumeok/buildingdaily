@@ -1,5 +1,5 @@
 // 본사 주간 취합 요약(public/js/features/weeklySummary.js) — 근거·숫자 검사가 실제로 거르는지
-//   node scripts/check-weekly-summary.mjs     (모델을 부르지 않는다 — 모델 답 모양을 직접 만들어 넣는다)
+// node scripts/check-weekly-summary.mjs (모델을 부르지 않는다 — 모델 답 모양을 직접 만들어 넣는다)
 import assert from 'node:assert';
 import { weeklyEvidence, weeklyPrompt, groundSummary } from '../public/js/features/weeklySummary.js';
 

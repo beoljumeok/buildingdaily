@@ -1,9 +1,9 @@
 // 2026-10-14 데모 QA U04 회귀 검사 — 임시기안·반려 문서를 '이어서 작성'해도 원본은 새로 저장된 뒤에만 지운다
-//   실행: node scripts/check-draft-resume.mjs            (운영 데이터 접근 없음 · 가짜 Firestore 위 실제 앱 코드)
-//        node scripts/check-draft-resume.mjs --mutate   (고친 것을 하나씩 되돌려 빨개지는지)
+// 실행: node scripts/check-draft-resume.mjs (운영 데이터 접근 없음 · 가짜 Firestore 위 실제 앱 코드)
+// node scripts/check-draft-resume.mjs --mutate (고친 것을 하나씩 되돌려 빨개지는지)
 //
-// fake-app 의 doc(id).delete() 는 아무것도 안 한다. 이 검사는 '지워졌나'가 핵심이라 여기서 실제로 지우게 덧씌운다
-//   (운영 가이드 §8-4 — 가짜는 검사 대상이 기대는 서버 동작까지 흉내 내야 한다).
+// fake-app 의 doc(id).delete 는 아무것도 안 한다. 이 검사는 '지워졌나'가 핵심이라 여기서 실제로 지우게 덧씌운다
+//.
 // 결재함에서 열고 앱의 작성 폼에서 저장하는 실제 경로로 확인한다.
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -28,7 +28,7 @@ async function run(browser, mut) {
         const rev = await import('/js/api/approvalRevisions.js');
         const sleep = (ms) => new Promise((z) => setTimeout(z, ms));
         const S = store.state;
-        // doc(id).delete() 가 실제로 지우게 덧씌운다 (apartments/{apt}/{컬렉션}/{id})
+        // doc(id).delete 가 실제로 지우게 덧씌운다 (apartments/{apt}/{컬렉션}/{id})
         const orig = fb.db.collection;
         fb.db.collection = (top) => {
             const c = orig(top);
@@ -107,7 +107,7 @@ async function main() {
                 console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '\n      ' + JSON.stringify(detail).slice(0, 400)}`);
             }
             console.log(`\n  ${bad ? '★' + bad + '건 실패' : '전부 통과'} (${checks.length}항목)`);
-            process.exitCode = bad ? 1 : 0;       // process.exit() 금지 (§8-4)
+            process.exitCode = bad ? 1 : 0;       // process.exit 금지
             return;
         }
         let missed = 0;

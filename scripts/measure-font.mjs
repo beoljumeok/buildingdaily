@@ -1,10 +1,10 @@
-// Pretendard 배포판 3종 실측 비교. 실행: node scripts/measure-font.mjs  (로컬 서버 5599 필요)
+// Pretendard 배포판 3종 실측 비교. 실행: node scripts/measure-font.mjs (로컬 서버 5599 필요)
 //
 // 왜: 첫 화면 로드에서 폰트가 3MB 로 우리 JS 전체(1.1MB)의 3배였다.
 // 무엇을: index.html 의 pretendard CSS 요청을 가로채 다른 배포판으로 바꿔 끼우고
-//         ① 실제 내려받은 폰트 바이트 ② FCP ③ 마지막 폰트가 끝난 시각 을 잰다.
+// ① 실제 내려받은 폰트 바이트 ② FCP ③ 마지막 폰트가 끝난 시각 을 잰다.
 //
-// ponytail: 로컬 서버라 네트워크 지연 0. 바이트 수는 정확하고 시간은 순위만 믿을 것.
+// 설계 메모: 로컬 서버라 네트워크 지연 0. 바이트 수는 정확하고 시간은 순위만 믿을 것.
 import { chromium } from 'playwright-core';
 
 const BASE = 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web';

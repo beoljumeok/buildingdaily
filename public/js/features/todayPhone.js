@@ -19,7 +19,7 @@ import { renderTodayFeed } from './todayFeed.js';
 import { micRec, micBusy, renderMobileVoice, toggleTodayMic } from './todayMic.js';
 
 // 휴대폰 화면 단계(home → write → review → done) — 아래 '휴대폰 화면' 절 참고. 맨 위에 두는 건
-//   renderThread 가 어디서 먼저 불려도 이 값들이 이미 있게 하려고다.
+// renderThread 가 어디서 먼저 불려도 이 값들이 이미 있게 하려고다.
 let mScreen = 'home';
 let mDeviceDraft = null;
 let mDeviceSnapshot = null;
@@ -32,13 +32,13 @@ let mDone = null;     // '저장 완료' 문구 { title, sub }
 // 휴대폰 화면(≤640px) — 홈 → 적기 → 분류 확인 → 저장 완료 (시안 5a~5c · 2026-10-02)
 // ══════════════════════════════════════════════════════════════════════
 // 저장·추출·자동 확정은 하나도 새로 만들지 않는다. 위의 state 와 함수(sendTodayMsg · saveTodayDraft ·
-//   fixTodayDraft · 저장한 줄 고치기·지우기 …)를 그대로 부르고, 화면만 넷으로 나눈다.
-//   데스크톱은 .tdm-* 를 CSS 로 숨기므로 data-mscreen 이 바뀌어도 아무 일이 없다.
+// fixTodayDraft · 저장한 줄 고치기·지우기 …)를 그대로 부르고, 화면만 넷으로 나눈다.
+// 데스크톱은 .tdm-* 를 CSS 로 숨기므로 data-mscreen 이 바뀌어도 아무 일이 없다.
 // 화면은 둘이 정한다: 사람이 옮긴 곳(mScreen)과 상태(renderMobile 맨 위) —
-//   ①수정 대기(todayPending)면 적기 ②분류 확인 중 저장이 끝나면 완료.
+// ①수정 대기(todayPending)면 적기 ②분류 확인 중 저장이 끝나면 완료.
 // 시안에서 뺀 것: 건물 ▾·종(기능 없음) · 하위 분류 칩(실제 분류는 16가지라 칩으로는 화면을 덮는다 —
-//   분류는 줄 아래 회색 글자로만 보여 준다) · 질문 답 칸(답을 본문 끝에 붙이는 건 새 규칙이라 내용 칸을
-//   고치게 둔다 — 데스크톱과 같다).
+// 분류는 줄 아래 회색 글자로만 보여 준다) · 질문 답 칸(답을 본문 끝에 붙이는 건 새 규칙이라 내용 칸을
+// 고치게 둔다 — 데스크톱과 같다).
 const isPhone = () => window.matchMedia('(max-width: 640px)').matches;
 
 export function readMobileTodayDraft() {
@@ -473,10 +473,10 @@ function renderMobile() {
 }
 
 // 휴대폰 '뒤로'(안드로이드 뒤로 단추·뒤로 밀기). 적기·확인·완료·아래 창은 다른 페이지처럼 보여 뒤로를
-//   누르기 쉬운데, 그대로 두면 브라우저가 앱을 떠나 입력칸의 글과 저장 전 초안이 같이 사라진다.
-//   그래서 홈을 벗어나 있는 동안 기록 한 칸을 넣어 두고, 뒤로가 오면 앱 안에서 한 단계만 돌아간다.
-// ponytail: 홈으로 돌아올 때 그 칸을 지우지(history.back) 않는다 — 비동기라 곧이어 넣는 칸을 대신 지우는
-//   경합이 생긴다. 남은 칸은 메뉴 이동에 쓰거나, 홈에서 뒤로 한 번 누르면 지나간다.
+// 누르기 쉬운데, 그대로 두면 브라우저가 앱을 떠나 입력칸의 글과 저장 전 초안이 같이 사라진다.
+// 그래서 홈을 벗어나 있는 동안 기록 한 칸을 넣어 두고, 뒤로가 오면 앱 안에서 한 단계만 돌아간다.
+// 설계 메모: 홈으로 돌아올 때 그 칸을 지우지(history.back) 않는다 — 비동기라 곧이어 넣는 칸을 대신 지우는
+// 경합이 생긴다. 남은 칸은 메뉴 이동에 쓰거나, 홈에서 뒤로 한 번 누르면 지나간다.
 function syncBackKey() {
     if (!isPhone() || !document.querySelector('#tabToday.active')?.getClientRects().length || (mScreen === 'home' && !mSheet)) return;
     if (!history.state?.tdm) history.pushState({ ...history.state, tdm: 1 }, '');
@@ -491,8 +491,8 @@ window.addEventListener('popstate', () => {
 });
 // 고치기 창을 연 채 앱을 떠나면(카톡으로 넘어가기 등) 쓰던 것부터 초안에 반영한다 — 데스크톱 autoCommitPending 의
 // commitTodayDraftItem 과 같은 자리. main.js 의 visibilitychange(자동 확정)보다 **먼저** 돈다:
-//   today.js 가 main.js 보다 먼저 평가되어 이 리스너가 먼저 걸린다. autoCommitPending 안에 넣지 않은 건
-//   그 함수를 잘라 돌리는 검사(check-delete-complaint-sync)가 이 절의 상태를 모르기 때문이다.
+// today.js 가 main.js 보다 먼저 평가되어 이 리스너가 먼저 걸린다. autoCommitPending 안에 넣지 않은 건
+// 그 함수를 잘라 돌리는 검사(check-delete-complaint-sync)가 이 절의 상태를 모르기 때문이다.
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && mSheet && mSheet.type === 'draft') sheetDraftSave();
 });

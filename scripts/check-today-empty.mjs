@@ -1,12 +1,12 @@
 /**
  * '오늘' 피드가 데이터 지연을 '업무 없음'으로 오표시하지 않는지 — 실제 렌더로 검증한다.
  *
- * 왜 문자열 검사가 아니라 렌더인가(§8-4): 소스에 플래그가 있다는 건 적용된다는 뜻이 아니다.
- * 실제로 today.js 를 브라우저에 태우고 state 를 조작해 renderTodayFeed() 를 돌린 뒤
+ * 왜 문자열 검사가 아니라 렌더인가: 소스에 플래그가 있다는 건 적용된다는 뜻이 아니다.
+ * 실제로 today.js 를 브라우저에 태우고 state 를 조작해 renderTodayFeed 를 돌린 뒤
  * #todayFeed 에 무엇이 찍혔는지를 본다.
  *
- *   node scripts/check-today-empty.mjs            정상 검사
- *   node scripts/check-today-empty.mjs --mutate   가드를 되돌린 사본으로 검사(빨개져야 정상)
+ *  node scripts/check-today-empty.mjs 정상 검사
+ *  node scripts/check-today-empty.mjs --mutate 가드를 되돌린 사본으로 검사(빨개져야 정상)
  */
 import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
@@ -82,7 +82,7 @@ async function main() {
         const store = await import('/js/store.js');
         const today = await import('/js/features/today.js');
         store.state.todayFeedState = { complaints: 'ok', safety: 'ok', events: 'ok', approvals: 'ok', unsorted_byStatus: 'ok', unsorted_byKind: 'ok' };
-        try { today.initTodayListeners(); } catch { /* 로그인 전이라 구독은 실패해도 된다 — 리셋은 그 앞줄이다 */ }
+        try { today.initTodayListeners(); } catch { /* 로그인 전이라 구독은 실패해도 된다 — 리셋은 그 앞줄이다*/ }
         return Object.keys(store.state.todayFeedState).length;
     });
     const okReset = reset === 0;

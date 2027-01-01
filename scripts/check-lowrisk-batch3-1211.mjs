@@ -88,7 +88,7 @@ await test('1d. today.js diffFromToday NaN 방어 + keepUnsortedRecord escHtml(d
     assert.ok(src.includes('if (auth.currentUser?.uid !== mobile.uid || APT_ID !== mobile.aptId) {\n            state.todayBusy = false;'));
 });
 
-// 2. docs.js: 첨부 사진 인쇄 flex·page-break-inside:avoid 제거 (§4.9)
+// 2. docs.js: 첨부 사진 인쇄 flex·page-break-inside:avoid 제거
 await test('2. docs.js 첨부 사진 인쇄 블록 흐름(flex 미사용)', () => {
     let src = read('public/js/features/docs.js');
     if (mutate) src = src.replace('<div style="text-align:center;">', '<div style="display:flex; flex-direction:column; gap:15px; align-items:center;">');

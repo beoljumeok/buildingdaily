@@ -1,15 +1,15 @@
 // Date / time helpers + fetchWithTimeout (AI network util co-located here).
 
 // 2026-08-26 실사용 장애(무한 로딩 3건: 오늘 적기 · 공문 AI 다듬기 · 분쟁 도우미)의 원인.
-//   예전엔 응답 '헤더'가 오는 순간 clearTimeout 을 했다. 그런데 fetch 가 풀리는 시점은
-//   헤더까지이고, 본문은 그 뒤에 온다 — 즉 res.json() 을 기다리는 동안엔 상한이 없었다.
-//   Cloud Function 이 헤더만 보내고 멎으면(콜드스타트·업스트림 지연·프록시가 연결을 붙잡음)
-//   호출부의 finally 가 영영 안 와서 '정리하는 중…'·오버레이가 안 걷힌다.
+// 예전엔 응답 '헤더'가 오는 순간 clearTimeout 을 했다. 그런데 fetch 가 풀리는 시점은
+// 헤더까지이고, 본문은 그 뒤에 온다 — 즉 res.json 을 기다리는 동안엔 상한이 없었다.
+// Cloud Function 이 헤더만 보내고 멎으면(콜드스타트·업스트림 지연·프록시가 연결을 붙잡음)
+// 호출부의 finally 가 영영 안 와서 '정리하는 중…'·오버레이가 안 걷힌다.
 //
-//   고침: 성공 경로에서 타이머를 끄지 않는다. 상한은 '헤더까지'가 아니라 '이 요청 전체'다.
-//   본문을 이미 다 읽은 뒤에 abort() 가 불려도 아무 일도 안 일어난다(끝난 스트림이라 무해).
-//   아직 흐르는 중이면 그때는 끊어 주는 게 맞다 — 그게 이 함수의 존재 이유다.
-//   호출부는 받은 Response 를 곧바로 읽어야 한다. 상한 뒤로 미뤄 읽으면 끊긴다(현재 4곳 모두 즉시 읽음).
+// 고침: 성공 경로에서 타이머를 끄지 않는다. 상한은 '헤더까지'가 아니라 '이 요청 전체'다.
+// 본문을 이미 다 읽은 뒤에 abort 가 불려도 아무 일도 안 일어난다(끝난 스트림이라 무해).
+// 아직 흐르는 중이면 그때는 끊어 주는 게 맞다 — 그게 이 함수의 존재 이유다.
+// 호출부는 받은 Response 를 곧바로 읽어야 한다. 상한 뒤로 미뤄 읽으면 끊긴다(현재 4곳 모두 즉시 읽음).
 async function fetchWithTimeout(url, options, timeout = 30000) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeout);
@@ -53,9 +53,9 @@ function getTodayStr() { return formatDt(getKstDate()); }
 function getMonthStr() { return getTodayStr().substring(0, 7); }
 
 // 화면용 날짜 — 앱 UI는 한 가지 표기만 쓴다(2026-08-22 합의).
-//   올해면 '8월 22일', 지난해면 '2025년 12월 3일'. weekday:true 면 요일을 붙인다.
+// 올해면 '8월 22일', 지난해면 '2025년 12월 3일'. weekday:true 면 요일을 붙인다.
 // 인쇄·PDF 문서(공문·기안용지·지출품의서·표준 관리일지)에는 쓰지 말 것 —
-//   그쪽은 서식이 정한 표기('2026. 08. 22.' 등)가 따로 있고 앱 UI 규칙과 별개다.
+// 그쪽은 서식이 정한 표기('2026. 08. 22.' 등)가 따로 있고 앱 UI 규칙과 별개다.
 function dateKo(v, opts) {
     const a = String(v || '').split('-');
     if (a.length !== 3) return String(v || '');

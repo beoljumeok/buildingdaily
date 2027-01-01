@@ -1,15 +1,15 @@
 // 사업장 분석(functions/market.js) 검사 — 포털은 가짜 응답, 코드는 원문 그대로.
-//   node scripts/check-market.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-market.mjs --mutate   지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// node scripts/check-market.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-market.mjs --mutate 지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
 // 가짜 포털이 흉내 내는 실제 동작(2026-12-25 실호출): 한도 초과·키 오류가 정상 JSON 봉투로 옴 · 상가는 한 번에 1,000곳까지 나눠 옴 ·
-//   자료 없음은 코드 03 · 매매는 시·군·구 전체가 옴 · 취소 거래도 섞여 옴. 실제 포털은 check-market-live.mjs 가 본다.
+// 자료 없음은 코드 03 · 매매는 시·군·구 전체가 옴 · 취소 거래도 섞여 옴. 실제 포털은 check-market-live.mjs 가 본다.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const FILE = new URL('../functions/market.js', import.meta.url);
 const SRC = readFileSync(FILE, 'utf8').replace(/\r\n/g, '\n');
 const requireModule = createRequire(FILE);
-const KEY = 'TEST%2FKEY%3D%3D', TODAY = '2026-12-25';   // 날짜를 인자로 넘기므로 실행일과 무관(§8-11)
+const KEY = 'TEST%2FKEY%3D%3D', TODAY = '2026-12-25';   // 날짜를 인자로 넘기므로 실행일과 무관
 
 const MUTS = [
     ['산 번지를 대지로', 'land = lot[1] ? 1 : 0', 'land = 0', ['M1']],

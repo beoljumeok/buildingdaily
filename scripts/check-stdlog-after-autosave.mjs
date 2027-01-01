@@ -1,8 +1,8 @@
 // 오늘 적기 → (저장 없이) 표준일지 — 방금 쓴 줄이 첫 화면·하루 인쇄에 나오는가.
-//   node scripts/check-stdlog-after-autosave.mjs [--mutation redraw|print]
+// node scripts/check-stdlog-after-autosave.mjs [--mutation redraw|print]
 // 2026-11-21 실측: 적기만 누르고 탭을 옮기면 자동 저장이 배경에서 끝나기 전에 표준일지가 DB 를 읽어
-//   첫 화면·하루 인쇄 0/7. 실제 앱 코드 + 가짜 Firestore 에서 분류 응답을 붙잡아 그 순서를 그대로 만든다.
-//   ①저장 중 인쇄 차단 ②저장 뒤 다시 그리기 ③지시 칸 작성 중엔 안 지우고 인쇄 차단 ④옛 모양 일지(필드 없음) 그대로 표시
+// 첫 화면·하루 인쇄 0/7. 실제 앱 코드 + 가짜 Firestore 에서 분류 응답을 붙잡아 그 순서를 그대로 만든다.
+// ①저장 중 인쇄 차단 ②저장 뒤 다시 그리기 ③지시 칸 작성 중엔 안 지우고 인쇄 차단 ④옛 모양 일지(필드 없음) 그대로 표시
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -19,7 +19,7 @@ async function main() {
     try {
         app = await openFakeApp(browser, mutations[kind] || null);
         const noon = new Date(); noon.setHours(12, 0, 0, 0);
-        const YDAY = new Date(noon.getTime() - 864e5).toLocaleDateString('sv-SE');   // §8-11 — 실행일 기준
+        const YDAY = new Date(noon.getTime() - 864e5).toLocaleDateString('sv-SE');   // -11 — 실행일 기준
         const out = await app.page.evaluate(async ({ YDAY }) => {
             const today = await import('/js/features/today.js');
             const stdlog = await import('/js/features/stdlog.js');

@@ -1,17 +1,17 @@
 // ============================================
 // 본사(HQ) 데모 데이터 — 프론트 전용. Firestore 안 건드림.
-//   본사 데모 계정(orgId === 'demo-hq')으로 로그인하면 이 8곳이 뜬다.
-//   날짜는 '오프셋'(오늘=0, 음수=며칠 전)으로 저장 → 언제 데모해도 "N일 전"이 안 늙는다.
-//   콘텐츠는 2026-10-05 다시 쓴 8곳 일지·민원(아래 DEMO_BUILDINGS 주석). 지우려면 이 파일 삭제 + hq.js 데모분기 제거.
+// 본사 데모 계정(orgId === 'demo-hq')으로 로그인하면 이 8곳이 뜬다.
+// 날짜는 '오프셋'(오늘=0, 음수=며칠 전)으로 저장 → 언제 데모해도 "N일 전"이 안 늙는다.
+// 콘텐츠는 2026-10-05 다시 쓴 8곳 일지·민원(아래 DEMO_BUILDINGS 주석). 지우려면 이 파일 삭제 + hq.js 데모분기 제거.
 // ============================================
 import { STALE_COMPLAINT_DAYS } from './hqJudge.js';
 
 // DEMO_BUILDINGS 는 아래에서 워크플로 결과로 채운다. 구조:
-//   { name, type:'상가', logGroups:[{dayOffset, items:[...]}], complaints:[{dayOffset, status, content}] }
+// { name, type:'상가', logGroups:[{dayOffset, items:[...]}], complaints:[{dayOffset, status, content}] }
 // 2026-10-05 다시 씀 — 현장마다 소장이 다른 사람이라 문체를 다르게 했다(시연에서 '한 사람이 쓴 샘플'로 보이지 않게).
-//   윤정=베테랑 개조식 '~함' · 서일=보고체 '~하였습니다' · 대영=시각+이상무 · 성희=화살표 개조식 ·
-//   백송=옛 공문체 '금일 ~하였음' · 신원=말하듯 구어체 · 아인=[분류] 태그 · 에스제이=약어·짧게.
-//   이력은 영업일 오프셋 -37(8월 중순)까지. 배지 배치(10-06 기준): 위험 2(서일 미종결 12일 · 신원 5일째 무기록) · 주의 2 · 정상 4.
+// 윤정=베테랑 개조식 '~함' · 서일=보고체 '~하였습니다' · 대영=시각+이상무 · 성희=화살표 개조식 ·
+// 백송=옛 공문체 '금일 ~하였음' · 신원=말하듯 구어체 · 아인=[분류] 태그 · 에스제이=약어·짧게.
+// 이력은 영업일 오프셋 -37(8월 중순)까지. 배지 배치(10-06 기준): 위험 2(서일 미종결 12일 · 신원 5일째 무기록) · 주의 2 · 정상 4.
 const L = (dayOffset, ...items) => ({ dayOffset, items });
 const C = (dayOffset, status, content) => ({ dayOffset, status, content });
 export const DEMO_BUILDINGS = [
@@ -190,7 +190,7 @@ export const DEMO_BUILDINGS = [
 ];
 
 // ── 오프셋 → 실제 날짜(브라우저 오늘 기준) 변환 유틸 ──
-// KST 날짜로 센다 — toISOString() 은 UTC 라 한국 오전 9시 전엔 '어제'가 오늘이 됐다(아침 리허설에서 배지가 틀어짐).
+// KST 날짜로 센다 — toISOString 은 UTC 라 한국 오전 9시 전엔 '어제'가 오늘이 됐다(아침 리허설에서 배지가 틀어짐).
 export function todayISO() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
 function isoFromOffset(offset) { return addDays(todayISO(), offset); } // offset은 음수(과거)
 
@@ -199,12 +199,12 @@ function isoFromOffset(offset) { return addDays(todayISO(), offset); } // offset
 // 그런데 dayOffset은 '오늘로부터 N일 전'이라 언제 시연하느냐에 따라 주말에 걸린다 —
 // 오프셋을 손으로 골라 두는 방식으로는 다음 주에 또 어긋난다. 그래서 렌더할 때 옮긴다.
 // 휴일에 걸리면 **직전 평일로 당긴다**(더 과거로). 휴일에 쓴 기록일 수는 없으니
-//   실제로 쓸 수 있었던 마지막 날로 보내는 것이 자연스럽다.
+// 실제로 쓸 수 있었던 마지막 날로 보내는 것이 자연스럽다.
 // 날짜가 겹치지 않게 최근 묶음부터 자리를 잡는다 — 안 그러면 같은 날짜 일지가 두 개 뜬다.
 // 민원은 옮기지 않는다 — 접수는 주말에도 일어난다(전화·문자). 옮기는 건 '작성'하는 기록뿐이다.
 const KR_HOLIDAYS = new Set([
     // 양력 고정 공휴일. 음력(설·추석·부처님오신날)은 해마다 바뀌어 여기 없다 —
-    //   시연 기간이 그 연휴에 걸리면 그 날짜를 직접 넣을 것.
+    // 시연 기간이 그 연휴에 걸리면 그 날짜를 직접 넣을 것.
     '2026-01-01', '2026-03-01', '2026-03-02', '2026-05-05', '2026-06-06',
     '2026-08-15', '2026-10-03', '2026-10-09', '2026-12-25',
     '2026-08-17', '2026-10-05',                 // 대체공휴일(광복절·개천절이 토요일)
@@ -212,9 +212,9 @@ const KR_HOLIDAYS = new Set([
     '2027-01-01', '2027-03-01', '2027-05-05', '2027-06-06',
     '2027-08-15', '2027-10-03', '2027-10-09', '2027-12-25',
 ]);
-// 날짜 계산은 전부 UTC로 한다. 'T00:00:00'(로컬 자정)으로 만든 뒤 toISOString()으로
-//   자르면 KST에서는 UTC 기준 전날이 되어 **한 칸 갈 때마다 하루씩 더 밀린다**.
-//   실제로 그 버그로 5영업일 전이 14일 전으로 찍혔다(2026-08-18). 반드시 Z와 UTC 메서드로.
+// 날짜 계산은 전부 UTC로 한다. 'T00:00:00'(로컬 자정)으로 만든 뒤 toISOString으로
+// 자르면 KST에서는 UTC 기준 전날이 되어 **한 칸 갈 때마다 하루씩 더 밀린다**.
+// 실제로 그 버그로 5영업일 전이 14일 전으로 찍혔다(2026-08-18). 반드시 Z와 UTC 메서드로.
 function isWorkday(iso) {
     const w = new Date(iso + 'T00:00:00Z').getUTCDay();
     return w !== 0 && w !== 6 && !KR_HOLIDAYS.has(iso);
@@ -226,10 +226,10 @@ function addDays(iso, n) {
 }
 // 오프셋 목록 → {오프셋: 평일 ISO}
 // 오프셋은 '달력 며칠 전'이 아니라 **영업일로 몇 번째 전**이다(0=가장 최근 영업일).
-//   달력으로 잡고 휴일이면 뒤로 미는 방식은 주말을 넘을 때마다 공백이 부풀었다 —
-//   9일 전으로 설계한 현장이 화면에 11일째로 뜬다. 영업일로 세면 그 일이 없다.
-//   화면의 "N일째 기록 없음"은 그 영업일부터 오늘까지 달력 일수라, 주말이 끼면
-//   자연스럽게 2~3일이 된다(금요일에 쓰고 월요일에 보면 3일째). 그게 실제 모습이다.
+// 달력으로 잡고 휴일이면 뒤로 미는 방식은 주말을 넘을 때마다 공백이 부풀었다 —
+// 9일 전으로 설계한 현장이 화면에 11일째로 뜬다. 영업일로 세면 그 일이 없다.
+// 화면의 "N일째 기록 없음"은 그 영업일부터 오늘까지 달력 일수라, 주말이 끼면
+// 자연스럽게 2~3일이 된다(금요일에 쓰고 월요일에 보면 3일째). 그게 실제 모습이다.
 function workdayDates(offsets) {
     const need = Math.max(...offsets.map((o) => -o)) + 1;
     const days = [];
@@ -298,7 +298,7 @@ export function demoSiteData(aptId) {
             drafter: '관리소장', number: '시연-2026-10', draftDate: isoFromOffset(-4), executeDate: isoFromOffset(2), retention: '5년', attachment: '견적 비교 자료 2건 (데모 · 실제 파일 미포함)', photoCount: 2,
             items: [{ label: '대상', value: '지하 주차장 LED 등기구 12개' }, { label: '금액', value: '1320000', vatSeparate: false }],
             table: [{ name: '시연 전기업체', amount: '1,320,000원', note: 'VAT 포함', highlight: true }] } }];
-    // 2-30 — 지출품의 금액·승인 후 수정·첨부 / 공고문(관리단 회장 명의). 첫 현장에만 둔다(대기 결재 수는 요약과 같게 — 둘 다 승인).
+    // 지출품의 금액·승인 후 수정·첨부 / 공고문(관리단 회장 명의). 첫 현장에만 둔다(대기 결재 수는 요약과 같게 — 둘 다 승인).
     if (bi === 0) approvals.push(
         { id: 'approval-0-exp', date: isoFromOffset(-6), title: '[지출품의] 옥상 배수구 정비', kind: 'expense', status: '승인', vpStatus: '승인', presStatus: '승인',
             editedAfterApproval: true, lastEditedAt: new Date(Date.now() - 2 * 86400000).toISOString(), editCount: 1, fileCount: 2,
@@ -314,8 +314,8 @@ export const DEMO_ORG = { id: 'demo-hq', name: '위탁관리 본사' };
 
 // ── 공지·업무지시 · 회사 기준 · 교육·자격 기한 (2026-11-19) ──────────────
 // 데모 본사는 백엔드를 부르지 않는다(auth.js · 시연 안정성). 서버 hqMessages 의 '본사 쪽' 응답을 메모리로 흉내 낸다 —
-//   모양은 functions/messages.js dto 와 같다(summary 면 body·files·replies 를 뺀다). 현장 이름은 위 예시 8현장 그대로.
-// ponytail: 새로고침하면 처음 예시로 돌아간다(저장 안 함). 현장 쪽(read·reply)·첨부 열기·연결 기록은 없다.
+// 모양은 functions/messages.js dto 와 같다(summary 면 body·files·replies 를 뺀다). 현장 이름은 위 예시 8현장 그대로.
+// 설계 메모: 새로고침하면 처음 예시로 돌아간다(저장 안 함). 현장 쪽(read·reply)·첨부 열기·연결 기록은 없다.
 let demoBox = null;
 const demoAt = (days, hour = 9) => { const t = new Date(Date.now() + days * 864e5); t.setHours(hour, 0, 0, 0); return t.toISOString(); };
 function seedDemoBox(dutyMessageId) {

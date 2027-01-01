@@ -1,14 +1,14 @@
 // 회의록 결산표 — 입력폼 합계와 인쇄 문서 합계가 같은 항목을 더하는지 검사
-//   node scripts/check-meeting-acc.mjs
+// node scripts/check-meeting-acc.mjs
 //
 // 왜 필요한가: 합계가 두 곳에서 따로 계산된다.
-//   ① calcAcc()        — 화면 입력폼의 '합 계' 칸
-//   ② generateMeetDoc() — 인쇄/저장되는 문서의 '합 계' 행 (eCurTotal / eAccTotal)
-//   2026-08-11 '법인세'(exp6)를 추가할 때 ②에만 안 더해서, 화면엔 21,000인데 문서엔
-//   15,000이 찍혔다. 관리단에 나가는 결산 문서의 금액이 틀리는 사고라 자동 검사로 고정한다.
+// ① calcAcc — 화면 입력폼의 '합 계' 칸
+// ② generateMeetDoc — 인쇄/저장되는 문서의 '합 계' 행 (eCurTotal / eAccTotal)
+// 2026-08-11 '법인세'(exp6)를 추가할 때 ②에만 안 더해서, 화면엔 21,000인데 문서엔
+// 15,000이 찍혔다. 관리단에 나가는 결산 문서의 금액이 틀리는 사고라 자동 검사로 고정한다.
 //
-// ponytail: meetings.js는 DOM 의존이라 node에서 import가 안 된다 → 소스를 텍스트로 읽어
-//   두 목록을 뽑아 대조한다. 정규식 파싱이라 코드 모양이 크게 바뀌면 여기도 손봐야 한다.
+// 설계 메모: meetings.js는 DOM 의존이라 node에서 import가 안 된다 → 소스를 텍스트로 읽어
+// 두 목록을 뽑아 대조한다. 정규식 파싱이라 코드 모양이 크게 바뀌면 여기도 손봐야 한다.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';

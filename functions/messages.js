@@ -1,11 +1,11 @@
 // B형 본사 소통. 기존 hq.js의 읽기 전용 관제 API와 분리한다.
 // orgs/hqInbox/hqMessages Storage 경로는 기존 규칙의 default-deny, 서버만 접근한다.
 // 발송 때 수신 현장의 apartments/{aptId}.hqInboxAt 을 남긴다 — 소장 화면은 이 값이 있을 때만 이 함수를 부른다
-//   (본사 없는 현장에 호출·오류 상자 0). 힌트일 뿐 권한이 아니다: 매 요청 orgs/{orgId}/buildings 로 다시 본다.
-//   apartments/{aptId} 문서는 클라이언트 쓰기 규칙이 없어 서버(admin)만 쓴다.
+// (본사 없는 현장에 호출·오류 상자 0). 힌트일 뿐 권한이 아니다: 매 요청 orgs/{orgId}/buildings 로 다시 본다.
+// apartments/{aptId} 문서는 클라이언트 쓰기 규칙이 없어 서버(admin)만 쓴다.
 // 회사 기준(kind 'standard' · 2026-11-18) — 본사 규정·양식을 '판'으로 쌓는다. 한 판 = 메시지 하나(보낸 뒤 안 고친다),
-//   같은 key 의 판들이 한 기준이고 가장 최근 판이 지금 기준이다. 현장별 열람 시각이 '기준이 현장까지 갔나'의 증거다.
-//   ponytail: 판은 보낼 때 현장에 퍼진다 — 나중에 본사에 붙은 현장은 그 뒤 판부터 받는다(필요하면 새 판으로 다시 보낸다).
+// 같은 key 의 판들이 한 기준이고 가장 최근 판이 지금 기준이다. 현장별 열람 시각이 '기준이 현장까지 갔나'의 증거다.
+// 설계 메모: 판은 보낼 때 현장에 퍼진다 — 나중에 본사에 붙은 현장은 그 뒤 판부터 받는다(필요하면 새 판으로 다시 보낸다).
 const { onRequest } = require('firebase-functions/https');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
@@ -15,11 +15,11 @@ const logger = require('firebase-functions/logger');
 const { isDocumentId, verifyRequestUser, isOrgAccount, isSiteStaff, readSiteMembership } = require('./appAccess');
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // 업무지시 '완료 시 제출'(12-03 골조 확정) — 본사가 보낼 때 고른다. public/js/features/workflow.js REQUIRE 와 한 쌍
-//   ponytail: '회사 양식으로 제출'은 제출 방식이 안 정해져 뺐다 — 정해지면 여기와 화면 REQUIRE 에 함께 더한다.
+// 설계 메모: '회사 양식으로 제출'은 제출 방식이 안 정해져 뺐다 — 정해지면 여기와 화면 REQUIRE 에 함께 더한다.
 const REQUIRE = ['photo', 'log', 'approval'];
 const IMAGE = new Set(['image/jpeg', 'image/png']);
 // 회신 한 건이 더하는 제출 수 — 사진 = 회신에 올린 사진 + 연결한 일지의 사진(서버가 문서를 읽어 센 값 · 같은 일지의 줄 여럿이어도 일지째 한 번)
-//   화면 workflow.js evidenceNote 와 같은 셈
+// 화면 workflow.js evidenceNote 와 같은 셈
 const evidenceOf = (files, links) => ({
     photo: files.filter(f => IMAGE.has(f.mime)).length + [...new Map(links.map(l => [l.collection + '/' + l.id, l.photos || 0])).values()].reduce((a, b) => a + b, 0),
     log: links.filter(l => l.collection === 'workLogs').length,
@@ -27,7 +27,7 @@ const evidenceOf = (files, links) => ({
 });
 // 일지 본문의 '비어 있지 않은 줄' — 회신이 고른 줄 번호의 기준. 화면(workflow.js logLines)과 같은 셈
 const logLines = content => String(content || '').split(/\r?\n/).map(s => s.trim().replace(/^[-·•*]\s*/, '')).filter(Boolean);
-// 새 본사 기능(회사 기준 올리기 · 지시 '본사 확인' · 기한 지남 표시)을 먼저 여는 본사 — 데모·QA 먼저(청사진 §9).
+// 새 본사 기능(회사 기준 올리기 · 지시 '본사 확인' · 기한 지남 표시)을 먼저 여는 본사 — 데모·QA 먼저(청사진 ).
 // 화면은 이 목록을 들고 있지 않고 서버 응답(canPublish · 메시지의 preview)으로만 안다. 운영 본사로 넓히는 건 따로 승인
 const PREVIEW_ORGS = new Set(['demo-hq', 'qa-hq']);
 // 교육·자격 기한 — 주기(개월). 0 = 한 번만
@@ -70,7 +70,7 @@ function decodeFiles(values) {
     let total = 0;
     return values.map(f => {
         // 경로 구분자·제어 문자(줄바꿈 등)는 '_' 로 — 다운로드 헤더에 섞이지 않게.
-        //   정규식으로 쓰지 않는다: functions 배포 전 lint(no-control-regex)가 배포를 막는다(10-09 실제로 막힘).
+        // 정규식으로 쓰지 않는다: functions 배포 전 lint(no-control-regex)가 배포를 막는다(10-09 실제로 막힘).
         const name = [...str(f?.name, 160, true)].map(ch => ch === '/' || ch === '\\' || ch.charCodeAt(0) < 32 ? '_' : ch).join('');
         if (typeof f.data !== 'string' || f.data.length > 8000000 || !/^[A-Za-z0-9+/]*={0,2}$/.test(f.data)) throw fail(400, '첨부 형식이 올바르지 않습니다.');
         const bytes = Buffer.from(f.data, 'base64'); total += bytes.length;
@@ -178,10 +178,10 @@ exports.hqMessages = onRequest({ region: ['us-central1', 'asia-northeast3'], inv
             }
             // canPreview — 본사 작성 화면이 '완료 시 제출' 칸을 띄울지(화면이 본사 목록을 따로 들고 있지 않게 · standards 의 canPublish 와 같은 길)
             const result = { messages, cursor: page.docs.length > 30 ? page.docs[29].id : null, ...(me.role === 'hq' ? { canPreview: PREVIEW_ORGS.has(me.orgId) } : {}) };
-            // 최근 30건 밖으로 밀린 '아직 처리할 것'(안 읽은 알림 · 완료 안 된 업무지시)도 첫 화면에 돌려준다(QA 12-01 §6).
-            //   미완료 지시 1건 뒤에 공지 32건이 오자 현장 홈은 '새로 확인할 본사 알림이 없습니다', 목록은 '모두 처리함'이었다.
-            //   받은 알림(hqInbox)엔 종류·처리 상태가 없어 원본을 읽어 가른다.
-            //   ponytail: 그 뒤 300건까지만 훑는다 — 더 오래된 미결은 '이전 알림 더 보기'로. 넘치면 hqInbox 에 open 표시를 두는 쪽으로.
+            // 최근 30건 밖으로 밀린 '아직 처리할 것'(안 읽은 알림 · 완료 안 된 업무지시)도 첫 화면에 돌려준다(QA 12-01 ).
+            // 미완료 지시 1건 뒤에 공지 32건이 오자 현장 홈은 '새로 확인할 본사 알림이 없습니다', 목록은 '모두 처리함'이었다.
+            // 받은 알림(hqInbox)엔 종류·처리 상태가 없어 원본을 읽어 가른다.
+            // 설계 메모: 그 뒤 300건까지만 훑는다 — 더 오래된 미결은 '이전 알림 더 보기'로. 넘치면 hqInbox 에 open 표시를 두는 쪽으로.
             if (me.role === 'staff' && !input.cursor && page.docs.length > 30) {
                 const older = [], member = new Map(), refs = [];
                 const rest = (await col.orderBy('createdAt', 'desc').startAfter(page.docs[29]).limit(300).get()).docs;
@@ -225,8 +225,8 @@ exports.hqMessages = onRequest({ region: ['us-central1', 'asia-northeast3'], inv
         }
         if (['duties', 'dutySave', 'dutyNext', 'dutyStop'].includes(input.action)) {
             // 교육·자격 기한(11-18) — 본사가 반복 기한을 적어 두고, 기한 전에 업무지시로 현장에 내려보낸다.
-            //   보낸 지시는 정해진 id(duty_{기한id}_{기한일})라 두 번 눌러도 하나이고, 목록은 그 id 로 지시의 처리 상태를 붙인다.
-            //   사람 이름·자격번호는 받지 않는다(개인정보 — 청사진 §7-5). 자동 발송(예약 함수)은 아직 — 본사가 '보내기'를 누른다.
+            // 보낸 지시는 정해진 id(duty_{기한id}_{기한일})라 두 번 눌러도 하나이고, 목록은 그 id 로 지시의 처리 상태를 붙인다.
+            // 사람 이름·자격번호는 받지 않는다(개인정보 — 청사진 -5). 자동 발송(예약 함수)은 아직 — 본사가 '보내기'를 누른다.
             if (me.role !== 'hq' || !PREVIEW_ORGS.has(me.orgId)) throw fail(403, '교육·자격 기한은 아직 열리지 않았습니다.');
             const col = db.collection(`orgs/${me.orgId}/duties`);
             if (input.action === 'duties') {
@@ -257,9 +257,9 @@ exports.hqMessages = onRequest({ region: ['us-central1', 'asia-northeast3'], inv
             const snap = await ref.get();
             if (!snap.exists || snap.data().archived) throw fail(404, '기한을 찾을 수 없습니다.');
             // 다음 회차 — 주기만큼 넘긴다(월말 보정). 한 번짜리는 끝낸다. 보낸 지시는 그대로 남는다(기록은 지우지 않는다)
-            // 화면이 본 회차(from)일 때만 넘긴다 (QA 12-01 §6). 두 창이 같은 회차에서 각각 누르면 두 번 넘어가
-            //   2027-08-31 → 2028-02-29 → 2028-08-29 로 2월 회차를 건너뛰었다. 트랜잭션 안에서 대조한다.
-            //   ponytail: from 이 없는 옛 탭(배포 전에 열어 둔 화면)은 예전처럼 넘긴다 — 새로고침하면 사라진다.
+            // 화면이 본 회차(from)일 때만 넘긴다 (QA 12-01 ). 두 창이 같은 회차에서 각각 누르면 두 번 넘어가
+            // 2027-08-31 → 2028-02-29 → 2028-08-29 로 2월 회차를 건너뛰었다. 트랜잭션 안에서 대조한다.
+            // 설계 메모: from 이 없는 옛 탭(배포 전에 열어 둔 화면)은 예전처럼 넘긴다 — 새로고침하면 사라진다.
             if (input.action === 'dutyNext') {
                 const from = input.from == null ? null : str(input.from, 10);
                 if (from !== null && !DATE.test(from)) throw fail(400, '기한 정보가 올바르지 않습니다.');
@@ -293,7 +293,7 @@ exports.hqMessages = onRequest({ region: ['us-central1', 'asia-northeast3'], inv
             const required = REQUIRE.filter(v => asked.includes(v));
             if (required.length && (input.kind !== 'task' || !PREVIEW_ORGS.has(me.orgId))) throw fail(400, '완료 시 제출은 업무지시에만 둘 수 있습니다.');
             // 긴급(12-06 · 메일 제목의 '(긴급)' 머리표처럼) — 업무지시만, 새 기능을 여는 본사만. 화면 표시뿐 — 알림을 따로 보내지 않는다
-            //   ponytail: 카톡·휴대폰 알림 없음(먼저 보내는 장치가 없다). 필요하면 알림톡 계약 뒤 여기서 보낸다
+            // 설계 메모: 카톡·휴대폰 알림 없음(먼저 보내는 장치가 없다). 필요하면 알림톡 계약 뒤 여기서 보낸다
             if (input.urgent !== undefined && typeof input.urgent !== 'boolean') throw fail(400, '긴급 표시가 올바르지 않습니다.');
             const urgent = input.urgent === true;
             if (urgent && (input.kind !== 'task' || !PREVIEW_ORGS.has(me.orgId))) throw fail(400, '긴급은 업무지시에만 둘 수 있습니다.');
@@ -378,8 +378,8 @@ exports.hqMessages = onRequest({ region: ['us-central1', 'asia-northeast3'], inv
         }
         if (input.action === 'revise') {
             // 보완 요청(12-06) — 현장이 '완료'로 보냈는데 모자랄 때 본사가 사유를 적어 되돌린다(메일의 '(수정)' 재안내처럼).
-            //   그 현장만 '진행중'으로 · 본사 확인 지움 · 사유는 처리 기록(replies)에 본사 줄로 남긴다(지우지 않는다).
-            //   reviseAt = 본사가 되돌린 시각(사실). '보완 중'인지는 화면이 status 와 함께 셈한다 — 현장이 다시 완료하면 저절로 풀린다(관문 4)
+            // 그 현장만 '진행중'으로 · 본사 확인 지움 · 사유는 처리 기록(replies)에 본사 줄로 남긴다(지우지 않는다).
+            // reviseAt = 본사가 되돌린 시각(사실). '보완 중'인지는 화면이 status 와 함께 셈한다 — 현장이 다시 완료하면 저절로 풀린다(관문 4)
             if (me.role !== 'hq' || !PREVIEW_ORGS.has(orgId)) throw fail(403, '허용되지 않은 작업입니다.');
             if (!isDocumentId(input.aptId) || !isDocumentId(input.requestId)) throw fail(400, '현장 정보가 올바르지 않습니다.');
             const text = str(input.text, 500, true);
@@ -405,7 +405,7 @@ exports.hqMessages = onRequest({ region: ['us-central1', 'asia-northeast3'], inv
             if (snap.data().kind === 'standard' && input.status !== 'comment') throw fail(400, '회사 기준에는 질문만 남길 수 있습니다.');
             const text = str(input.text, 4000, true);
             // 받은 객체를 통째로 저장하지 않는다 — 검사한 칸만 남긴다.
-            //   links(12-03) = '내 기록에서 가져오기' — 일지는 줄 번호(line)까지. 옛 화면이 보내는 link 하나도 그대로 받는다
+            // links(12-03) = '내 기록에서 가져오기' — 일지는 줄 번호(line)까지. 옛 화면이 보내는 link 하나도 그대로 받는다
             const asked = Array.isArray(input.links) ? input.links : input.link ? [input.link] : [];
             if (asked.length > 10) throw fail(400, '연결할 기록은 10개까지 고를 수 있습니다.');
             const links = [];

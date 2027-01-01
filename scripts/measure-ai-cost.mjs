@@ -1,12 +1,12 @@
 // AI 비용 실측 — 실행:
-//   GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/measure-ai-cost.mjs
+// GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/measure-ai-cost.mjs
 //
 // 왜: 단가표만 보면 3.5-flash 가 lite 의 6배다. 그런데 실제 차이는 더 크다 —
-//     thinking 토큰이 **출력 토큰으로 과금**되기 때문이다(실측 926토큰). 단가 × 실토큰으로 재야
-//     진짜 숫자가 나온다.
+// thinking 토큰이 **출력 토큰으로 과금**되기 때문이다(실측 926토큰). 단가 × 실토큰으로 재야
+// 진짜 숫자가 나온다.
 //
-// ponytail: 환율은 고정값으로 박는다. 소수점 둘째 자리 정확도를 위해 환율 API 를 붙일 이유가 없다 —
-//   자릿수(월 몇 백 원이냐 몇 만 원이냐)만 맞으면 결정이 갈린다.
+// 설계 메모: 환율은 고정값으로 박는다. 소수점 둘째 자리 정확도를 위해 환율 API 를 붙일 이유가 없다 —
+// 자릿수(월 몇 백 원이냐 몇 만 원이냐)만 맞으면 결정이 갈린다.
 import { readFileSync } from 'node:fs';
 import { readTodaySrc } from './lib/today-src.mjs';
 

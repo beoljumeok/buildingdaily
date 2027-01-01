@@ -1,19 +1,19 @@
 /**
  * 보수 이력 — '이미 올린 사진에서 고르기'가 실제로 배열에 들어가는지 **렌더로** 검증한다.
  *
- * 왜 문자열 검사가 아닌가(§8-4): 소스에 함수가 있다는 건 배선됐다는 뜻이 아니다.
+ * 왜 문자열 검사가 아닌가: 소스에 함수가 있다는 건 배선됐다는 뜻이 아니다.
  * 진짜 브라우저에 앱을 태우고, 등록된 data-action 을 통해 클릭하고, 그 결과로
  * `state.currentMaintBeforePhotos` 가 어떻게 변했는지를 본다.
  *
- *   node scripts/check-maint-photo-pick.mjs             정상 검사
- *   node scripts/check-maint-photo-pick.mjs --mutate    중복 방지 가드를 걷어낸 사본으로 검사(빨개져야 정상)
+ *  node scripts/check-maint-photo-pick.mjs 정상 검사
+ *  node scripts/check-maint-photo-pick.mjs --mutate 중복 방지 가드를 걷어낸 사본으로 검사(빨개져야 정상)
  *
  * 검사 항목
- *   ① 고른 사진이 고른 **순서대로** `currentMaintBeforePhotos` 에 들어간다
- *   ② `uploadPhotosToStorage` 를 통과해도 URL 이 **그대로** 남는다 ← 이 안 전체가 서 있는 전제
- *   ③ 전/후에 **같은 URL 이 동시에** 들어가지 않는다(전=후 면 비교가 무의미)
- *   ④ 민원 사진도 후보에 뜬다 · 카톡 사진은 workLogs.workPhotos 로 들어오므로 같은 경로
- *   ⑤ 닫기로 나가면 아무것도 안 들어간다
+ *  ① 고른 사진이 고른 **순서대로** `currentMaintBeforePhotos` 에 들어간다
+ *  ② `uploadPhotosToStorage` 를 통과해도 URL 이 **그대로** 남는다 ← 이 안 전체가 서 있는 전제
+ *  ③ 전/후에 **같은 URL 이 동시에** 들어가지 않는다(전=후 면 비교가 무의미)
+ *  ④ 민원 사진도 후보에 뜬다 · 카톡 사진은 workLogs.workPhotos 로 들어오므로 같은 경로
+ *  ⑤ 닫기로 나가면 아무것도 안 들어간다
  */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';

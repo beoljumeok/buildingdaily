@@ -111,7 +111,7 @@ assert.equal(state.hqCurrent.loadingMore, false, 'returning to a cached site mus
 resolveMore({ logs: [{ id: 'late', content: 'Late' }], paging: { logs: { hasMore: false } } });
 await more;
 assert.ok(!state.hqCurrent.logs.some(r => r.id === 'late'), 'abandoned extra-page response cannot mutate reopened site');
-// QA 12-01 §5 — 일지 '추가 기록'이 늦게 실패하는 사이 결재로 옮기면, 그 실패 안내가 결재 화면에 떴다
+// QA 12-01 — 일지 '추가 기록'이 늦게 실패하는 사이 결재로 옮기면, 그 실패 안내가 결재 화면에 떴다
 nav('log'); state.hqCurrent.paging.logs = { hasMore: true, cursor: 'd' };
 let rejectMore; fetchSite = () => new Promise((_, reject) => { rejectMore = reject; });
 const failing = ctx.hqMore(); nav('approval');
@@ -127,7 +127,7 @@ const entering = ctx.onHqEnter(); nav('overview');
 resolveSites({ org: { name: 'New org' }, sites: makeSites(3), today: '2026-10-07' }); await entering;
 assert.equal(state.hqBusy, false, 'navigation during initial load must not strand the loading screen');
 assert.equal(state.hqSites.length, 3);
-// QA 12-01 §5 — 새로고침은 자료만 다시 받는다: 전체 메뉴에선 보던 메뉴·검색어, 현장 화면에선 상태·기간·검색어가 남는다
+// QA 12-01 — 새로고침은 자료만 다시 받는다: 전체 메뉴에선 보던 메뉴·검색어, 현장 화면에선 상태·기간·검색어가 남는다
 ctx.fetchHqSites = async () => ({ org: { name: 'Org' }, sites: makeSites(3), today: '2026-10-07' });
 await ctx.onHqEnter(); nav('complaint');
 events.input({ target: { dataset: { hqField: 'query' }, value: 'Site 01' } });

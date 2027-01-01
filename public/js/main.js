@@ -27,7 +27,7 @@ import * as excel from './features/excel.js';
 import * as prt from './features/print.js';
 import * as ai from './features/ai.js';
 import * as monthly from './features/monthlyReport.js';
-import * as cmp from './features/compare.js';   // ?v= 붙이지 말 것 — monthlyReport 와 한 인스턴스를 공유해야 한다(§5)
+import * as cmp from './features/compare.js';   // ?v= 붙이지 말 것 — monthlyReport 와 한 인스턴스를 공유해야 한다
 import * as rec from './features/record.js';
 import * as dispute from './features/dispute.js';
 import * as today from './features/today.js';
@@ -67,7 +67,7 @@ Object.assign(window, {
 // ============================================
 // data-action 핸들러 등록
 // ============================================
-// 새 HTML은 onclick="fn()" 대신 data-action="..."을 사용.
+// 새 HTML은 onclick="fn" 대신 data-action="..."을 사용.
 // 점진 이전 중이라 기존 onclick과 공존.
 
 // 탭 전환: <div data-action="changeTab" data-tab="tab1">
@@ -77,14 +77,14 @@ function applyFontSize(size) {
     if (size !== 'large' && size !== 'xlarge') size = 'normal';
     if (size === 'normal') delete document.documentElement.dataset.fontsize;
     else document.documentElement.dataset.fontsize = size;
-    document.querySelectorAll('.sb-fs-btn, .v2-fs-btn').forEach(btn => {   // v2-fs-btn = 데스크톱 그룹웨어식 설정 화면의 같은 단추
+    document.querySelectorAll('.sb-fs-btn, .v2-fs-btn').forEach(btn => {   // v2-fs-btn = 개편 데스크톱 레이아웃 설정 화면의 같은 단추
         btn.classList.toggle('active', btn.dataset.size === size);
     });
     try { localStorage.setItem('danjion_font_size', size); } catch (e) {}
 }
 // 페이지 로드 시 active 표시 동기화 (zoom 적용은 head의 inline script가 이미 처리)
 // 기본값은 head 의 인라인 스크립트와 **같아야 한다**(둘 다 'large').
-//   다르면 화면은 커져 있는데 '가 가 가' 활성 표시가 엉뚱한 칸에 붙는다.
+// 다르면 화면은 커져 있는데 '가 가 가' 활성 표시가 엉뚱한 칸에 붙는다.
 let _savedFontSize = 'large';
 try { _savedFontSize = localStorage.getItem('danjion_font_size') || 'large'; } catch (e) {}
 applyFontSize(_savedFontSize);
@@ -102,7 +102,7 @@ registerActions({
         if (w) w.style.display = mode === 'work' ? '' : 'none';
         if (c) c.style.display = mode === 'comp' ? '' : 'none';
     },
-    setMoaV2Kind: (el) => wl.setMoaV2Kind(el),   // 데스크톱 그룹웨어식 모아보기 '전체 · 업무일지 · 민원'
+    setMoaV2Kind: (el) => wl.setMoaV2Kind(el),   // 개편 데스크톱 레이아웃 모아보기 '전체 · 업무일지 · 민원'
     weekShift: (el) => officerWeek.shiftWeek(el),   // 관리단 '이번 주' 상단바 ‹ › (2026-11-19)
     loginPickCard: (el) => authMod.loginPickCard(el),
     loginToggleEye: (el) => authMod.loginToggleEye(el),
@@ -168,7 +168,7 @@ registerActions({
     recordToday: () => rec.recordToday(),
     setComplaintSubject: (el) => rec.setComplaintSubject(el.dataset.subj),
     setRecordComplaintTab: (el) => rec.setRecordComplaintTab(el.dataset.tab),
-    recordChangeStatus: (el, ev) => { ev.stopPropagation(); /* handled via change listener */ },
+    recordChangeStatus: (el, ev) => { ev.stopPropagation(); /* handled via change listener*/ },
     saveComplaint: async () => {
         const input = document.getElementById('complaintContent');
         const hasDraft = !!input.value.trim();
@@ -231,8 +231,8 @@ registerActions({
         const src = el.dataset.src || el.getAttribute('src') || '';
         if (!src) return;
         // 2-3: 같은 묶음의 사진을 좌우로 넘긴다. 묶음 = **부모**. 부모가 사진 한 장만 감싼 틀(.photo-wrap 등)이면
-        //   그 한 단계 위까지만. 그 이상은 올라가지 않는다 — '사진 2장 이상 나올 때까지 올라가기'로 했더니
-        //   사진 한 장짜리 카드에서 목록 전체로 올라가 **옆 카드 사진까지 6장이 한 줄로 섞였다**(check-viewer-nav ④ 실측).
+        // 그 한 단계 위까지만. 그 이상은 올라가지 않는다 — '사진 2장 이상 나올 때까지 올라가기'로 했더니
+        // 사진 한 장짜리 카드에서 목록 전체로 올라가 **옆 카드 사진까지 6장이 한 줄로 섞였다**(check-viewer-nav ④ 실측).
         const srcOf = (i) => i.dataset.src || i.getAttribute('src') || '';
         const groupIn = (p) => (p ? [...p.querySelectorAll('img[data-action="openImageViewer"]')].filter(srcOf) : []);
         const explicitGroup = el.closest('[data-viewer-group]');
@@ -281,7 +281,7 @@ registerActions({
     viewApproval: (el) => {
         const { id, type = 'approval' } = el.dataset;
         appr.viewApproval(id, type);
-        // 휴대폰 소장 + 데스크톱 그룹웨어식(ui-v2) '크게 보기' 오른쪽 요약이 같은 칸(mgrApprovalSummary)을 쓴다
+        // 휴대폰 소장 + 개편 데스크톱 레이아웃(ui-v2) '크게 보기' 오른쪽 요약이 같은 칸(mgrApprovalSummary)을 쓴다
         if (!isManagerPhone() && !document.body.classList.contains('ui-v2')) return;
         const documents = type === 'meeting' ? state.meetingsData : state.approvalsData;
         const doc = documents.find(item => item.id === id);
@@ -363,8 +363,8 @@ registerActions({
     editTodayDraftItem: (el) => today.editTodayDraftItem(el),
     commitTodayDraftItem: () => today.commitTodayDraftItem(),
     resolveTodayComplaint: (el) => today.resolveTodayComplaint(el),
-    keepUnsortedRecord: (el) => today.keepUnsortedRecord(el),   // P0-6 정리 안 된 기록 → 일지로
-    dropUnsortedRecord: (el) => today.dropUnsortedRecord(el),   // P0-6 정리 안 된 기록 → 버림
+    keepUnsortedRecord: (el) => today.keepUnsortedRecord(el),   // 정리 안 된 기록 → 일지로
+    dropUnsortedRecord: (el) => today.dropUnsortedRecord(el),   // 정리 안 된 기록 → 버림
     editSavedItem: (el) => today.editSavedItem(el),
     deleteSavedItem: (el) => today.deleteSavedItem(el),
     toggleComplaintStatus: (el) => today.toggleComplaintStatus(el),
@@ -434,7 +434,7 @@ registerAction('newMeeting', (el) => meet.newMeeting(() => changeTabAction(el)))
 initDispatcher();
 
 // 화면 낭독기·키보드(10-19 점검) — 마크업은 그대로 두고 처음 한 번 이름·역할을 잇는다.
-// ponytail: 처음 화면에 있는 것만 본다. 나중에 그려지는 칸(동적 폼)은 각자 마크업에서 챙긴다
+// 설계 메모: 처음 화면에 있는 것만 본다. 나중에 그려지는 칸(동적 폼)은 각자 마크업에서 챙긴다
 // ① div 로 된 허브 탭·사이드바 항목, 숨긴 파일 입력을 여는 label → Tab 으로 닿고 '버튼'으로 읽힌다(Enter 는 dispatch.js)
 document.querySelectorAll('.hub-tab[data-action], .sb6-item[data-action], label[for]').forEach((el) => {
     if (el.tagName === 'LABEL' && document.getElementById(el.htmlFor)?.type !== 'file') return;
@@ -455,9 +455,9 @@ document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'hidden') return;
     usage.flushTab();
     // 화면을 떠날 때도 초안을 확정한다(2026-08-26). 예전엔 '탭 전환'에서만 저장해서,
-    //   창을 닫거나 폰에서 다른 앱으로 넘어가면 방금 친 내용이 통째로 사라졌다.
-    //   모바일에서는 앱 전환이 흔해 이 경로가 탭 전환보다 잦다.
-    //   pagehide 가 아니라 visibilitychange 에 건다 — pagehide 시점엔 비동기 쓰기가 잘린다.
+    // 창을 닫거나 폰에서 다른 앱으로 넘어가면 방금 친 내용이 통째로 사라졌다.
+    // 모바일에서는 앱 전환이 흔해 이 경로가 탭 전환보다 잦다.
+    // pagehide 가 아니라 visibilitychange 에 건다 — pagehide 시점엔 비동기 쓰기가 잘린다.
     today.autoCommitPending().catch(() => {});
 });
 window.addEventListener('pagehide', () => usage.flushTab());
@@ -505,9 +505,9 @@ window.addEventListener('load', function() {
     docs.addDocItem('', '');
     docs.addDocItem('', '');
 
-    // events 구독은 auth.js doLogin 내부에서 loadEvents() 호출로 관리됨
+    // events 구독은 auth.js doLogin 내부에서 loadEvents 호출로 관리됨
 
-    // 로그인 input Enter 키 처리는 bindStaticEvents() 의 'loginPass' keydown 등록으로 일원화됨
+    // 로그인 input Enter 키 처리는 bindStaticEvents 의 'loginPass' keydown 등록으로 일원화됨
 
     drafts.initDrafts({
         doc: { name: '공문', hint: 'docAutosaveHint', read: docs.readDocDraft, restore: docs.restoreLocalDocDraft },

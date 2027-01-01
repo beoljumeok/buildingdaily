@@ -1,19 +1,19 @@
 /**
  * 전후 비교(compare.js) — 사용자 행동 → 저장 → 소비처(월별보고서) → 화면 → 인쇄를 **진짜 브라우저에서** 잰다.
  *
- * 왜 문자열 검사가 아닌가(§8-4): 저장 코드가 있다는 건 읽힌다는 뜻이 아니다 — 2026-09-08
+ * 왜 문자열 검사가 아닌가: 저장 코드가 있다는 건 읽힌다는 뜻이 아니다 — 2026-09-08
  * records.photos 가 저장만 되고 아무 화면에도 안 떴다. 그래서 앱을 띄우고, 등록된 data-action 을
  * **실제 마우스로** 누르고(가려져 있으면 실패한다), 가짜 Firestore 에 남은 문서와 화면을 본다.
  *
  * 가짜 Firestore 는 where 범위 조건과 현장별 경로를 **실제로 구현**한다. 무시하면 날짜 머테이션이 헛돈다 —
- *   월별보고서 2차 필터(startsWith)는 'YYYY-MM' 도 통과시키고, 실서버에서 그걸 거르는 건 1차 범위 쿼리뿐이다.
+ *  월별보고서 2차 필터(startsWith)는 'YYYY-MM' 도 통과시키고, 실서버에서 그걸 거르는 건 1차 범위 쿼리뿐이다.
  *
- *   node scripts/check-compare.mjs            정상 검사(전부 PASS 여야 exit 0)
- *   node scripts/check-compare.mjs --mutate   머테이션마다 겨냥한 검사가 실제로 빨개지는지(전부 잡혀야 exit 0)
- *   node scripts/check-compare.mjs --shots <dir>   정상 검사 + 화면 PNG 저장(PC·모바일·보고서)
- *   TOKEN=$(gcloud auth print-access-token) node scripts/check-compare.mjs --live
- *       ↑ 실제 Firestore 한 사이클: demo-apt 의 실제 사진으로 앱이 만든 문서를 그대로 demo-apt 에 쓰고 →
- *         REST 로 모양 확인 → 월별보고서와 같은 범위 쿼리 → 돌아온 문서로 화면·인쇄 렌더 → 그 문서를 지운다.
+ *  node scripts/check-compare.mjs 정상 검사(전부 PASS 여야 exit 0)
+ *  node scripts/check-compare.mjs --mutate 머테이션마다 겨냥한 검사가 실제로 빨개지는지(전부 잡혀야 exit 0)
+ *  node scripts/check-compare.mjs --shots <dir> 정상 검사 + 화면 PNG 저장(PC·모바일·보고서)
+ *  TOKEN=$(gcloud auth print-access-token) node scripts/check-compare.mjs --live
+ *  ↑ 실제 Firestore 한 사이클: demo-apt 의 실제 사진으로 앱이 만든 문서를 그대로 demo-apt 에 쓰고 →
+ *  REST 로 모양 확인 → 월별보고서와 같은 범위 쿼리 → 돌아온 문서로 화면·인쇄 렌더 → 그 문서를 지운다.
  */
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
@@ -33,7 +33,7 @@ const SHOTS = argv.includes('--shots') ? argv[argv.indexOf('--shots') + 1] : '';
 const APT = 'check-apt';
 
 // ── 머테이션: [이름, 파일(public 기준), [[찾을 것, 바꿀 것], …], 빨개져야 할 검사 id 접두사] ──
-//   요청된 4종(①격리 ②날짜 ③순서 ④쓰기만 되고 안 읽힘)과, 조사 중 찾은 함정 4개.
+// 요청된 4종(①격리 ②날짜 ③순서 ④쓰기만 되고 안 읽힘)과, 조사 중 찾은 함정 4개.
 const MUTATIONS = [
     ['① 격리: aptCol 대신 최상위 컬렉션에 쓴다', 'js/features/compare.js',
         [["import { aptCol } from '../api/firebase.js';", "import { aptCol, db } from '../api/firebase.js';"],
@@ -100,7 +100,7 @@ function serve() {
 }
 
 // 가짜 Firestore — 경로별 버킷 · where(>=,<=,==) 실제 적용 · serverTimestamp 흉내.
-//   seed = { 'apartments/check-apt/workLogs': [{ _id, ...data }], … }
+// seed = { 'apartments/check-apt/workLogs': [{ _id, ...data }], … }
 const installFakeDb = (page, seed, aptId) => page.evaluate(async ({ seed, aptId }) => {
     const fb = await import('/js/api/firebase.js');
     const F = window.__fdb = { docs: new Map(), seq: 0 };
@@ -448,7 +448,7 @@ async function live(browser, origin) {
             `date=${f.date && f.date.stringValue} · createdAt=${f.createdAt && f.createdAt.timestampValue}`);
 
         // 4) 월별보고서와 같은 쿼리 — date >= 'YYYY-MM-01' AND date <= 'YYYY-MM-31'
-        //    parent 는 body 가 아니라 URL 경로에 둔다(§8-4 — body 에 두면 하위 컬렉션이 조용히 0건)
+        // parent 는 body 가 아니라 URL 경로에 둔다(-4 — body 에 두면 하위 컬렉션이 조용히 0건)
         const month = appDoc.date.slice(0, 7);
         const q = (apt) => call(`${FS}/apartments/${apt}:runQuery`, { method: 'POST', body: JSON.stringify({ structuredQuery: {
             from: [{ collectionId: 'comparisons' }],

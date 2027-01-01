@@ -5,7 +5,7 @@ import { uiAlert } from '../utils/dom.js';
 // 인쇄
 // ============================================
 // 인쇄 창 문서 — printDoc 과 미리보기 쪽 재기(markPageBreaks)·회의록 한 장 맞추기(meetings.js fitMeetOnePage)가 같은 문서를 쓴다
-//   (한쪽만 고치면 쪽 경계·배율이 어긋난다)
+// (한쪽만 고치면 쪽 경계·배율이 어긋난다)
 export const printHtml = content => `
         <!DOCTYPE html>
         <html>
@@ -39,14 +39,14 @@ function printDoc(areaId) {
 }
 
 // 미리보기에 쪽 경계를 긋는다(기안 — 2026-10-09).
-//   printDoc 의 @page(A4, 여백 10mm)와 한 쌍이다. 한 쪽 = 190mm × 277mm.
-//   쪽 나누기를 흉내 내지 않고 크롬에게 시킨다: 인쇄 창과 같은 문서를 화면 밖 iframe 의 다단(칸 하나 = 190×277mm)에 붙이면
-//   인쇄와 같은 조각내기 엔진이 칸을 나눈다 — 각 글줄·표 줄·사진이 몇 번째 칸에 떨어졌는지가 곧 몇 쪽인지다.
-//   (10-09: 규칙을 흉내 냈더니 쪽마다 한 줄씩 틀렸다 — 앱의 글자 크게(zoom) 때문에 행 높이가 소수점만큼 다르고,
-//    46mm 맺음 자리가 쪽 끝에 걸리면 크롬이 마지막 줄을 넘기기도 하고 안 넘기기도 했다. 표 3~90줄 PDF 와 대조해 맞춘 방식이 이것)
-//   선은 종이(area) 밖 scaler 에 그린다 — area 의 innerHTML 은 그대로 상신·인쇄되므로 거기 넣으면 문서에 찍힌다.
-// ponytail: 미리보기를 다시 그릴 때마다(입력 멈춘 뒤 600ms) 문서 전체를 iframe 에 한 번 더 그린다. 사진이 많아 느려지면
-//   area.innerHTML 이 같을 때 iframe 결과(units)를 재사용하면 된다(미리보기 좌표는 사진이 늦게 뜨면 바뀌므로 그쪽은 매번 잰다).
+// printDoc 의 @page(A4, 여백 10mm)와 한 쌍이다. 한 쪽 = 190mm × 277mm.
+// 쪽 나누기를 흉내 내지 않고 크롬에게 시킨다: 인쇄 창과 같은 문서를 화면 밖 iframe 의 다단(칸 하나 = 190×277mm)에 붙이면
+// 인쇄와 같은 조각내기 엔진이 칸을 나눈다 — 각 글줄·표 줄·사진이 몇 번째 칸에 떨어졌는지가 곧 몇 쪽인지다.
+// (10-09: 규칙을 흉내 냈더니 쪽마다 한 줄씩 틀렸다 — 앱의 글자 크게(zoom) 때문에 행 높이가 소수점만큼 다르고,
+// 46mm 맺음 자리가 쪽 끝에 걸리면 크롬이 마지막 줄을 넘기기도 하고 안 넘기기도 했다. 표 3~90줄 PDF 와 대조해 맞춘 방식이 이것)
+// 선은 종이(area) 밖 scaler 에 그린다 — area 의 innerHTML 은 그대로 상신·인쇄되므로 거기 넣으면 문서에 찍힌다.
+// 설계 메모: 미리보기를 다시 그릴 때마다(입력 멈춘 뒤 600ms) 문서 전체를 iframe 에 한 번 더 그린다. 사진이 많아 느려지면
+// area.innerHTML 이 같을 때 iframe 결과(units)를 재사용하면 된다(미리보기 좌표는 사진이 늦게 뜨면 바뀌므로 그쪽은 매번 잰다).
 const MM = 96 / 25.4, PAGE_W = 190 * MM, PAGE_H = 277 * MM, PAPER_PAD = 10 * MM;
 let probe = null, probeSeq = 0, sizer = null;
 function makeProbe() {
@@ -67,16 +67,16 @@ async function drawPages(frame, html) {
     return frame.contentDocument?.getElementById('pages') || null;
 }
 // 몇 번째 칸인지는 가운데로 센다 — 왼쪽 끝으로 세면 칸보다 살짝 넓은 사진(폭 100% + 테두리 2px, 가운데 정렬)이
-//   앞 칸으로 1px 삐져나와 앞 쪽으로 잡혔다(10-19 회의록 사진 2장: 인쇄 3쪽인데 선은 하나)
+// 앞 칸으로 1px 삐져나와 앞 쪽으로 잡혔다(10-19 회의록 사진 2장: 인쇄 3쪽인데 선은 하나)
 const pageIn = pages => { const left0 = pages.getBoundingClientRect().left; return r => Math.max(0, Math.floor(((r.left + r.right) / 2 - left0) / PAGE_W)); };
 // 서식 틀(문서 첫 요소)이 인쇄 몇 쪽에서 끝나나 — 끝은 틀 맨 끝 요소(기안의 맺음, 바닥에 붙은 absolute)로 본다.
-//   기안 사진 1쪽 맞추기(docs.js fitNewDocPhotos)가 쓴다. 틀을 따로 둔다 — 같은 틀이면 쪽 경계 재기와 서로 srcdoc 를 갈아엎는다
+// 기안 사진 1쪽 맞추기(docs.js fitNewDocPhotos)가 쓴다. 틀을 따로 둔다 — 같은 틀이면 쪽 경계 재기와 서로 srcdoc 를 갈아엎는다
 export async function framePages(html) {
     const pages = await drawPages(sizer ||= makeProbe(), html), end = pages?.firstElementChild?.lastElementChild;
     return end ? pageIn(pages)(end.getBoundingClientRect()) + 1 : 1;
 }
 // 쪽을 가르는 단위 — 글줄(글자 마디의 줄 상자)·표 줄·사진. 인쇄용 문서와 미리보기 종이에서 같은 순서로 나온다.
-//   맺음(첨부서류·발신명의)은 종이 바닥에 붙은 absolute 라 '어느 쪽에 있나'에만 쓰고 선 위치에는 안 쓴다.
+// 맺음(첨부서류·발신명의)은 종이 바닥에 붙은 absolute 라 '어느 쪽에 있나'에만 쓰고 선 위치에는 안 쓴다.
 function atoms(root) {
     const d = root.ownerDocument, view = d.defaultView, range = d.createRange(), out = [];
     const walker = d.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
@@ -119,8 +119,8 @@ export async function markPageBreaks(area, scaler, scale) {
     const ar = area.getBoundingClientRect(), k = ar.width / area.offsetWidth || scale;
     const yOf = (u, edge) => { const rs = a[u.i]?.rects || [], r = rs[Math.min(u.j, rs.length - 1)]; return r ? (r[edge] - ar.top) / k : null; };
     // 미리보기에 같은 번째 조각이 있는 단위만 선 위치로 쓴다. 쪽에 걸쳐 나뉜 표 줄(회의록 의결사항 칸이 길 때)은
-    //   인쇄에선 조각이 둘인데 미리보기엔 하나라, 뒷조각이 줄 맨 위로 잡혀 선이 칸 꼭대기에 그어졌다(10-19 실측).
-    //   그 안의 글줄은 양쪽 줄 수가 같으니 글줄이 선 위치를 정한다.
+    // 인쇄에선 조각이 둘인데 미리보기엔 하나라, 뒷조각이 줄 맨 위로 잡혀 선이 칸 꼭대기에 그어졌다(10-19 실측).
+    // 그 안의 글줄은 양쪽 줄 수가 같으니 글줄이 선 위치를 정한다.
     const ok = u => !u.abs && (a[u.i]?.rects.length || 0) > u.j;
     const ys = [];
     for (let pg = 1; pg <= last; pg++) {

@@ -1,14 +1,14 @@
 // 설비 상태가 그 상태를 말한 날짜의 일지로 가는가 — 2-22 ③ 날짜 귀속 + ① 이상 우선 + B10 (2026-09-22)
 //
-//   node scripts/check-inspection-date.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-inspection-date.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
-//   MUT=1..4 node scripts/check-inspection-date.mjs  그 머테이션 하나를 정상 모드처럼(실패 경로·종료코드 확인용)
+// node scripts/check-inspection-date.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-inspection-date.mjs --mutate 고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// MUT=1..4 node scripts/check-inspection-date.mjs 그 머테이션 하나를 정상 모드처럼(실패 경로·종료코드 확인용)
 //
 // ③ 예전엔 설비 상태를 무조건 오늘 일지에 썼다 — "어제 승강기 점검 이상 없음"이 오늘 표준일지 ①에 찍혔다.
 // ① 같은 날짜에 한 설비의 이상·정상이 같이 오면 이상을 남긴다(예전엔 뒤의 값이 덮었다).
 // B10 날짜가 다른 같은 설비는 서로 덮지 않는다 — 한 입력 안에서도, 저장 전 연속 입력 사이에서도.
 // 오늘은 예전처럼 덮어쓰고(기존 동작), 지난 날짜는 말한 설비만 바꾼다.
-// 모델 응답은 검사가 정해 준다(실모델 호출 없음) · 가짜 Firestore 는 lib/fake-app.mjs · 날짜는 실행일 기준(§8-11).
+// 모델 응답은 검사가 정해 준다(실모델 호출 없음) · 가짜 Firestore 는 lib/fake-app.mjs · 날짜는 실행일 기준.
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
 
@@ -138,7 +138,7 @@ async function run(browser, mut) {
         out.B10b = { pending, asked: asked2, y4: said(Y4), t: said(T) };
 
         // B11 증상을 적었는데 모델이 설비 칸을 안 줬다 → '이상'으로 채운다 (2026-11-10 · check-extract-hard #33)
-        //   모델 응답에 inspection 이 **없다** — 표준일지가 기계설비를 '이상 무'로 찍던 꼴
+        // 모델 응답에 inspection 이 **없다** — 표준일지가 기계설비를 '이상 무'로 찍던 꼴
         const noteOf = (date, f) => ((window.__doc(date)?.inspection || []).find((s) => s.facility === f) || {}).note || '';
         const b11 = async (text, it, inspection) => { reset(); await window.__say(text, { op: 'add', items: [item(it)], ...(inspection ? { inspection } : {}) }); await save(); return said(T); };
         out.B11 = {

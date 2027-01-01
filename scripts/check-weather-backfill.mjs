@@ -1,10 +1,10 @@
 // 매일 자동 날씨 기록 점검 — 실행: node scripts/check-weather-backfill.mjs
 //
 // 왜 이 검사가 있나: 관리일지의 날씨는 "그날 비가 왔다"를 뒤늦게 세우는 증빙이다.
-//   예전엔 소장이 일지를 '열어야' 붙었고, 그래서 주말·공휴일·부재일이 통째로 비었다.
-//   지금은 매일 07시(KST) backfillWeather 가 대신 채운다. 이 검사가 지키는 것은 두 가지:
-//     ① 날짜가 밀리지 않는가 (UTC로 세면 07시 실행은 하루가 통째로 밀린다)
-//     ② 날씨 문서가 workLogs 를 오염시키지 않는가
+// 예전엔 소장이 일지를 '열어야' 붙었고, 그래서 주말·공휴일·부재일이 통째로 비었다.
+// 지금은 매일 07시(KST) backfillWeather 가 대신 채운다. 이 검사가 지키는 것은 두 가지:
+// ① 날짜가 밀리지 않는가 (UTC로 세면 07시 실행은 하루가 통째로 밀린다)
+// ② 날씨 문서가 workLogs 를 오염시키지 않는가
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

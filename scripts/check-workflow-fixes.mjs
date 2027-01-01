@@ -1,10 +1,10 @@
 // 10-09 검토에서 찾은 데이터 오류 3건의 재현 검사 — 고치기 전 판으로 돌리면 빨개져야 한다.
-//   node scripts/check-workflow-fixes.mjs                 → 지금 판(public/js/features)
-//   node scripts/check-workflow-fixes.mjs --src <폴더>    → 그 폴더의 calendar.js · workflow.js (고치기 전 판 비교용)
+// node scripts/check-workflow-fixes.mjs → 지금 판(public/js/features)
+// node scripts/check-workflow-fixes.mjs --src <폴더> → 그 폴더의 calendar.js · workflow.js (고치기 전 판 비교용)
 // ①달력: 달을 넘긴 뒤 '입력칸 안내문의 날짜'와 '실제 저장 날짜'가 같아야 한다
 // ②승강기: 공단 자동 동기화(elv-)가 있는 현장은 설비 프로필이 승강기 일정을 또 만들지 않는다
 // ③기한 변경: 옛 자동 일정만 정리(완료·증빙·점검일·메모가 있으면 보존) · 지난 기한으로 '기한 지남'을 새로 만들지 않는다
-// 오늘 날짜는 실제 시계가 아니라 주입값이다(§8-11 — 날짜 경계로 검사가 낡지 않게).
+// 오늘 날짜는 실제 시계가 아니라 주입값이다(-11 — 날짜 경계로 검사가 낡지 않게).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

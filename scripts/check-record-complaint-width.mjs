@@ -1,12 +1,12 @@
 // 업무 기록(#tab2) — 긴 민원 한 줄이 PC 화면을 옆으로 밀어내지 않는가
-// 실행: node scripts/check-record-complaint-width.mjs   (로컬 서버 5599 필요)
+// 실행: node scripts/check-record-complaint-width.mjs (로컬 서버 5599 필요)
 // 종료코드: 0 통과 · 1 넘침 · 2 못 쟀다(서버·앱이 안 뜸)
 //
 // 2026-11-02 실측: .record-layout(1fr 1fr) 의 칸에 min-width:0 이 1024px 이하 미디어쿼리에만 있어,
-//   PC 폭에서는 민원 목록 줄 제목(white-space:nowrap)의 전체 길이가 칸 최소폭이 됐다.
-//   말줄임(ellipsis)이 걸려 있는데도 안 먹고, 카드가 화면 밖으로 밀려 '민원 등록'·상태 선택이 사라졌다.
-//   긴 민원 하나에 1440px·글자 '크게'(기본값)에서 470px 넘침. audit-ui 는 칸 채우기가 날짜를 옮겨
-//   목록을 비운 뒤에 재서 이걸 못 봤다.
+// PC 폭에서는 민원 목록 줄 제목(white-space:nowrap)의 전체 길이가 칸 최소폭이 됐다.
+// 말줄임(ellipsis)이 걸려 있는데도 안 먹고, 카드가 화면 밖으로 밀려 '민원 등록'·상태 선택이 사라졌다.
+// 긴 민원 하나에 1440px·글자 '크게'(기본값)에서 470px 넘침. audit-ui 는 칸 채우기가 날짜를 옮겨
+// 목록을 비운 뒤에 재서 이걸 못 봤다.
 import { chromium } from 'playwright-core';
 import { bootApp, mainJsReady } from './lib/boot-fake-app.mjs';
 

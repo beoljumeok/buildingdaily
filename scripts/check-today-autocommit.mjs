@@ -1,10 +1,10 @@
 // 오늘 적기 — 분류가 느린 동안 탭을 옮겨도 초안이 저장되는가
-//   실행: node scripts/check-today-autocommit.mjs [--mutate]   (서버 불필요. --mutate 는 고장 낸 사본 — 빨개져야 정상)
+// 실행: node scripts/check-today-autocommit.mjs [--mutate] (서버 불필요. --mutate 는 고장 낸 사본 — 빨개져야 정상)
 //
 // 2026-08-26 실사용 장애를 그대로 재현한다.
-//   소장이 내용을 치면 AI 분류가 돈다(실사용에서 1분 넘게 걸린 적이 있다). 그 사이에
-//   '업무 기록' 탭으로 옮기면 autoCommitPending 이 todayBusy 를 보고 그냥 돌아갔다.
-//   → 방금 친 내용이 통째로 유실 → 저장이 안 된 줄 알고 같은 내용을 또 침 → 중복 저장.
+// 소장이 내용을 치면 AI 분류가 돈다(실사용에서 1분 넘게 걸린 적이 있다). 그 사이에
+// '업무 기록' 탭으로 옮기면 autoCommitPending 이 todayBusy 를 보고 그냥 돌아갔다.
+// → 방금 친 내용이 통째로 유실 → 저장이 안 된 줄 알고 같은 내용을 또 침 → 중복 저장.
 //
 // 지키는 것: **분류가 아무리 느려도, 탭을 옮기면 그때까지 친 내용이 반드시 저장된다.**
 import assert from 'node:assert';
@@ -118,10 +118,10 @@ console.log('check-today-autocommit OK — 분류가 늦게 끝나도 탭 이동
   assert.ok(/MODEL_HIGH\)\)/.test(gsrc) || gsrc.includes('MODEL_HIGH} 교차 시도'),
       'lite 가 실패했을 때 상위 모델로 갈아타는 길이 없다 — 기본 모델이 죽으면 분류가 통째로 포기된다');
   // 2026-09-11: 2단 추출(extractItems)이 조각마다 **남은 시간만** 넘기려고 extractDraft 가
-  //   timeoutMs 를 받게 됐다. 기본값이 EXTRACT_TIMEOUT_MS 이고 호출이 그 값을 쓰면 상한은 그대로다.
-  //   두 모양 다 받는다 — 문자열 하나만 보면 동작이 같은데도 빨개진다(실제로 그랬다).
+  // timeoutMs 를 받게 됐다. 기본값이 EXTRACT_TIMEOUT_MS 이고 호출이 그 값을 쓰면 상한은 그대로다.
+  // 두 모양 다 받는다 — 문자열 하나만 보면 동작이 같은데도 빨개진다(실제로 그랬다).
   assert.ok(src.includes('geminiText({ prompt, temperature: 0, json: true }, EXTRACT_TIMEOUT_MS)')
-      // [,)] — 뒤에 기준일(base)이 붙어도 timeoutMs 기본값이 상한이라는 사실은 같다(2026-10-02 카톡 정리)
+      // [)] — 뒤에 기준일(base)이 붙어도 timeoutMs 기본값이 상한이라는 사실은 같다(2026-10-02 카톡 정리)
       || (/async function extractDraft\(text, timeoutMs = EXTRACT_TIMEOUT_MS[,)]/.test(src)
           && src.includes('geminiText({ prompt, temperature: 0, json: true }, timeoutMs)')),
       '추출 호출이 그 상한을 안 쓴다 — 상수만 있고 적용이 안 됐다');

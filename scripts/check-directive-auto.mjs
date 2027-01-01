@@ -1,16 +1,16 @@
 // 표준일지 ④ 지시·전달 자동 연결 — ②의 줄에서 '위에서 내려온 것'만 가리키는가 (2026-10-06)
 //
-//   node scripts/check-directive-auto.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-directive-auto.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
-//   MUT=1..8 node scripts/check-directive-auto.mjs   그 머테이션 하나를 정상 모드처럼(실패 경로·종료코드 확인용)
-//   PW_CHROMIUM=<chrome 경로>                        Edge 대신 그 Chromium 으로(클라우드 세션 · HTTPS_PROXY 를 따른다)
-//   FIREBASE_SDK_DIR=<npm firebase@10.8.1 폴더>       gstatic 이 막힌 곳에서 같은 판 SDK 를 로컬 파일로 대신 준다(검사 전용)
+// node scripts/check-directive-auto.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-directive-auto.mjs --mutate 고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// MUT=1..8 node scripts/check-directive-auto.mjs 그 머테이션 하나를 정상 모드처럼(실패 경로·종료코드 확인용)
+// PW_CHROMIUM=<chrome 경로> Edge 대신 그 Chromium 으로(클라우드 세션 · HTTPS_PROXY 를 따른다)
+// FIREBASE_SDK_DIR=<npm firebase@10.8.1 폴더> gstatic 이 막힌 곳에서 같은 판 SDK 를 로컬 파일로 대신 준다(검사 전용)
 //
-// A — 판별(stdlogDirective.js, Node 에서 바로): 양성·음성 문장 + 실사용 기준선(docs/timeline_baseline.json, 실제 기록이라 공개 저장소에는 없음) 0건.
-//     정밀도가 먼저다. 실사용 문장은 "관리단에 보고 / 회장님께 유선 보고"처럼 위로 올린 것이 대부분이라
-//     그게 ④ 에 '내려온 지시'로 찍히면 증빙 서식이 거꾸로 말한다.
+// A — 판별(stdlogDirective.js, Node 에서 바로): 양성·음성 문장 + 실사용 기준선(설계 문서, 실제 기록이라 공개 저장소에는 없음) 0건.
+// 정밀도가 먼저다. 실사용 문장은 "관리단에 보고 / 회장님께 유선 보고"처럼 위로 올린 것이 대부분이라
+// 그게 ④ 에 '내려온 지시'로 찍히면 증빙 서식이 거꾸로 말한다.
 // B — 화면(가짜 Firestore + 실제 앱 코드): 지난 날짜 일지를 열면 ④ 위 칸에 그 줄들만 · ②는 그대로 ·
-//     수기 칸(textarea)으로 새지 않음 · 인쇄본에 실림 · 수기 저장에 섞이지 않음 · 줄 글자는 이스케이프.
+// 수기 칸(textarea)으로 새지 않음 · 인쇄본에 실림 · 수기 저장에 섞이지 않음 · 줄 글자는 이스케이프.
 // 문장은 실사용 꼴을 본떠 지어낸 예시다(상호·이름은 바꿨다). 가짜 Firestore 는 lib/fake-app.mjs.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -87,7 +87,7 @@ const NEG = [
 ];
 
 // 모듈은 소스 글자로 받아 data: URL 로 불러온다 — 머테이션 사본도 같은 길(원본 파일은 안 건드린다).
-//   public/ 의 .js 를 경로로 import 하면 Node 가 package.json 에 type 이 없다고 경고를 찍는다.
+// public/ 의 .js 를 경로로 import 하면 Node 가 package.json 에 type 이 없다고 경고를 찍는다.
 async function runA(src) {
     const m = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(src));
     const base = JSON.parse(readFileSync(join(ROOT, 'docs', 'timeline_baseline.json'), 'utf8'));
@@ -196,7 +196,7 @@ async function main() {
         : { channel: 'msedge' };
     const real = await chromium.launch(opts);
     // gstatic 대체 — 앱의 <script src="https://www.gstatic.com/firebasejs/10.8.1/…"> 를 같은 판 npm 파일로 응답한다.
-    //   openFakeApp 이 컨텍스트를 직접 만들어서, 컨텍스트를 만드는 자리만 감싼다. 설정이 없으면 원래 브라우저 그대로.
+    // openFakeApp 이 컨텍스트를 직접 만들어서, 컨텍스트를 만드는 자리만 감싼다. 설정이 없으면 원래 브라우저 그대로.
     const sdk = process.env.FIREBASE_SDK_DIR;
     const browser = !sdk ? real : {
         newContext: async (o) => {

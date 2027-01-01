@@ -1,7 +1,7 @@
-// 법정점검 증빙 창 — 창을 연 뒤 다른 곳에서 고친 날짜·완료·메모를 되돌리지 않는가 (QA 12-01 §3)
-//   A 창에서 11-27·완료를 연 채, B 가 11-30·재개·새 메모로 정정했다. A 에서 파일만 더하고 저장하자
-//   날짜·상태·메모가 전부 A 가 열 때 값으로 돌아갔다.
-// 실행: node scripts/check-evidence-concurrent.mjs           (머테이션: --mutate → 실패해야 정상)
+// 법정점검 증빙 창 — 창을 연 뒤 다른 곳에서 고친 날짜·완료·메모를 되돌리지 않는가 (QA 12-01 )
+// A 창에서 11-27·완료를 연 채, B 가 11-30·재개·새 메모로 정정했다. A 에서 파일만 더하고 저장하자
+// 날짜·상태·메모가 전부 A 가 열 때 값으로 돌아갔다.
+// 실행: node scripts/check-evidence-concurrent.mjs (머테이션: --mutate → 실패해야 정상)
 // 실제 화면(workflow.js)을 로컬 가짜 DB 위에 띄운다(lib/fake-app.mjs). 예시 자료만 쓴다.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';

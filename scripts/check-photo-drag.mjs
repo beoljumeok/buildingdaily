@@ -1,18 +1,18 @@
 // 지출품의서 사진 순서 — 놓은 **직후**의 상태 일관성 검사
-//   실행: node scripts/check-photo-drag.mjs
+// 실행: node scripts/check-photo-drag.mjs
 //
 // 무엇을 막는가: liftDrop 은 예전에 배열 변경(splice)과 다시 그리기를
-//   `setTimeout(finish, 190)` 안에서 했다. 그 190ms 동안
-//     · 배열은 옛 순서, DOM 은 새 순서 — **둘이 어긋난 채로 열려 있다**
-//     · 그 사이 ✕(removePhoto)나 사진 추가가 끼어들면 from/to 가 이미 낡은 인덱스라
-//       **엉뚱한 사진이 옮겨진다**
-//     · 새 pointerdown 은 낡은 dataset.idx 를 읽어 다른 사진을 집는다
-//   지출품의서 증빙은 순서가 곧 항목 대응이라(1번 사진 = 1번 항목) 조용히 틀리면
-//   알아채기 어렵다. 사진이 사라지지 않아 더 안 보인다.
+// `setTimeout(finish, 190)` 안에서 했다. 그 190ms 동안
+// · 배열은 옛 순서, DOM 은 새 순서 — **둘이 어긋난 채로 열려 있다**
+// · 그 사이 ✕(removePhoto)나 사진 추가가 끼어들면 from/to 가 이미 낡은 인덱스라
+// **엉뚱한 사진이 옮겨진다**
+// · 새 pointerdown 은 낡은 dataset.idx 를 읽어 다른 사진을 집는다
+// 지출품의서 증빙은 순서가 곧 항목 대응이라(1번 사진 = 1번 항목) 조용히 틀리면
+// 알아채기 어렵다. 사진이 사라지지 않아 더 안 보인다.
 //
 // 검사 방식: 소스에서 liftDrop 을 **잘라 와서** 가짜 DOM 으로 실제로 돌린다.
-//   베끼면 사본이 낡아 '검사만 통과'가 된다(check-photo-probe 와 같은 규칙).
-//   이 저장소는 CRLF 일 수 있다(§8-9) — 줄바꿈에 기대지 않게 짰다.
+// 베끼면 사본이 낡아 '검사만 통과'가 된다(check-photo-probe 와 같은 규칙).
+// 이 저장소는 CRLF 일 수 있다 — 줄바꿈에 기대지 않게 짰다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 
@@ -36,7 +36,7 @@ const tile = (name) => ({
 });
 
 // 사진 n장을 올려 두고 `from` 번째를 집어 `to` 자리에 놓은 상황을 만든다.
-//   DOM 순서(dragTiles)는 이미 놓을 자리로 옮겨진 뒤다 — liftHover 가 하는 일이라 여기선 전제.
+// DOM 순서(dragTiles)는 이미 놓을 자리로 옮겨진 뒤다 — liftHover 가 하는 일이라 여기선 전제.
 function scene(names, from, to) {
     const arr = [...names];
     const ph = tile(names[from]);
@@ -79,8 +79,8 @@ const names = (ts) => ts.map((t) => t.name);
 }
 
 // ── ② 상태 변경이 **동기**여야 한다 ─────────────────────────
-//   liftDrop 이 돌아온 순간 배열과 화면이 이미 맞아 있어야 한다.
-//   애니메이션 타이머 안에서 배열을 만지면 아래가 빨개진다.
+// liftDrop 이 돌아온 순간 배열과 화면이 이미 맞아 있어야 한다.
+// 애니메이션 타이머 안에서 배열을 만지면 아래가 빨개진다.
 {
     const s = scene(['A', 'B', 'C'], 0, 2);
     s.liftDrop();                                  // 타이머는 아직 안 돌린다
@@ -96,7 +96,7 @@ const names = (ts) => ts.map((t) => t.name);
 }
 
 // ── ③ 놓은 직후 190ms 안에 지워도 순서가 안 깨진다 ──────────
-//   실사용 흐름 그대로다: 옮겨 놓고 곧바로 필요 없는 장을 ✕ 로 뺀다.
+// 실사용 흐름 그대로다: 옮겨 놓고 곧바로 필요 없는 장을 ✕ 로 뺀다.
 {
     const s = scene(['A', 'B', 'C'], 0, 2);        // 놓으면 [B, C, A]
     s.liftDrop();
@@ -125,7 +125,7 @@ const names = (ts) => ts.map((t) => t.name);
     assert.deepStrictEqual(s.arr, ['A', 'B', 'C'], `★제자리인데 순서가 바뀐다: ${s.arr}`);
 }
 
-// ── ⑥ 고스트는 결국 지워진다 — 화면에 남으면 위를 덮는다(§4.19) ──
+// ── ⑥ 고스트는 결국 지워진다 — 화면에 남으면 위를 덮는다 ──
 {
     const s = scene(['A', 'B', 'C'], 0, 2);
     s.liftDrop();
@@ -134,7 +134,7 @@ const names = (ts) => ts.map((t) => t.name);
 }
 
 // ── ⑦ 동작 줄이기면 타이머 없이 즉시 정리한다 ────────────────
-//   CSS 미디어쿼리로는 못 끈다 — 전환을 JS 가 인라인 style 로 박기 때문(styles.css 주석 참고).
+// CSS 미디어쿼리로는 못 끈다 — 전환을 JS 가 인라인 style 로 박기 때문(styles.css 주석 참고).
 {
     const s = scene(['A', 'B', 'C'], 0, 2);
     s.noMotion = () => true;
@@ -145,7 +145,7 @@ const names = (ts) => ts.map((t) => t.name);
 }
 
 // ── ⑧ placeholder 를 잃어도 배열을 망가뜨리지 않는다 ──────────
-//   (드래그 중 다시 그려져 노드가 사라진 경우 — indexOf 가 -1 이 된다)
+// (드래그 중 다시 그려져 노드가 사라진 경우 — indexOf 가 -1 이 된다)
 {
     const s = scene(['A', 'B', 'C'], 0, 2);
     s.order = s.order.filter((t) => t !== s.ph);   // placeholder 가 사라졌다

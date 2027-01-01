@@ -32,13 +32,13 @@ function sanitizeStoredHtml(html) {
 
     // 안쪽이 '읽을 글'이 아닌 태그 — 벗기면 원문이 본문 글자로 튀어나온다.
     // 2026-08-24 실사용 장애: 지출품의서를 임시저장함에서 열면 @media print 규칙이
-    //   문서 맨 위에 통째로 글자로 찍혔다. 아래 unwrap(텍스트로 치환)이 <style>에도
-    //   그대로 걸렸기 때문이다.
+    // 문서 맨 위에 통째로 글자로 찍혔다. 아래 unwrap(텍스트로 치환)이 <style>에도
+    // 그대로 걸렸기 때문이다.
     const dropWhole = new Set(['SCRIPT', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'LINK', 'META', 'HEAD', 'IFRAME', 'OBJECT', 'EMBED']);
     // <style>은 지우지 않고 살린다 — printDoc이 이 DOM을 그대로 인쇄해서, 없으면
-    //   첨부 사진 크기 같은 인쇄 전용 규칙(§4.9)이 통째로 빠진다.
-    //   다만 CSS는 style="" 속성과 달리 **남의 요소까지** 건드릴 수 있어 두 가지만 막는다:
-    //   외부 요청(@import·url())과 옛 IE 표현식. 우리 생성 CSS에는 셋 다 없다(실측).
+    // 첨부 사진 크기 같은 인쇄 전용 규칙이 통째로 빠진다.
+    // 다만 CSS는 style="" 속성과 달리 **남의 요소까지** 건드릴 수 있어 두 가지만 막는다:
+    // 외부 요청(@import·url)과 옛 IE 표현식. 우리 생성 CSS에는 셋 다 없다(실측).
     const CSS_UNSAFE = /@import|url\s*\(|expression\s*\(|javascript:/i;
 
     const walk = (node) => {
@@ -77,14 +77,14 @@ function setSanitizedHtml(elementId, html) {
     const root = document.getElementById(elementId);
     root.innerHTML = sanitizeStoredHtml(html);
     // 저장된 data-action 은 정제에서 지워진다(허용 목록 그대로). 정제 '뒤에' 사진에만 공통 뷰어를 건다 —
-    //   viewerGroup 이 문서 안 사진(본문·붙임)을 한 묶음으로 넘기게 한다(main.js openImageViewer).
+    // viewerGroup 이 문서 안 사진(본문·붙임)을 한 묶음으로 넘기게 한다(main.js openImageViewer).
     root.dataset.viewerGroup = elementId;
     root.querySelectorAll('img').forEach(img => { img.dataset.action = 'openImageViewer'; });
 }
 
 // 문서 맨 바깥 요소에 어절 단위 줄바꿈(10-19) — 10-19 이전에 저장된 기안·지출품의서·이전 판은 글자 단위로 줄이 꺾인다.
-//   칸(.hwp-preview)이 아니라 문서 안에 직접 걸어야 [인쇄]도 같이 간다(printApproval 이 이 칸의 innerHTML 을 그대로 인쇄).
-//   새 문서는 이미 들고 있다(docs.js · expenses.js · notice.js)
+// 칸(.hwp-preview)이 아니라 문서 안에 직접 걸어야 [인쇄]도 같이 간다(printApproval 이 이 칸의 innerHTML 을 그대로 인쇄).
+// 새 문서는 이미 들고 있다(docs.js · expenses.js · notice.js)
 function keepWordsInDoc(elementId) {
     [...document.getElementById(elementId).children].forEach(el => {
         if (el.tagName !== 'STYLE') { el.style.wordBreak = 'keep-all'; el.style.overflowWrap = 'anywhere'; }
@@ -100,12 +100,12 @@ function loadApprovals() {
     // '내 차례'는 색이 아니라 순서로 드러낸다(맨 위 묶음).
     // 날짜는 공용 dateKo 하나로 — 화면마다 다른 표기를 만들지 않는다(utils/date.js)
     //
-    // 결재 조회에 건수 상한(limit)을 걸지 말 것 (2026-12-02, QA 12-01 §4·§9).
-    //   최신 50건만 읽었더니 완료 문서가 50건 쌓이는 순간 그보다 오래된 '대기'가 결재함·이번 주·현황판에서
-    //   조용히 사라졌다. 결재가 꾸준히 쌓이는 현장이면 곧 닿는 수였다. 결재함·이번 주·소장 현황판·오늘 알림
-    //   네 곳이 같은 규칙이다(scripts/check-approvals-no-cap.mjs 가 지킨다). 본사 집계는 functions/approvalTotals.js.
-    //   ponytail: 현장의 결재 전량을 구독한다 — 수백 건까지는 무리 없다.
-    //   천 건대가 되면 '대기·임시저장' 쿼리 + 최근 N건 쿼리를 합쳐 읽는 쪽으로 바꿀 것.
+    // 결재 조회에 건수 상한(limit)을 걸지 말 것 (2026-12-02, QA 12-01 ).
+    // 최신 50건만 읽었더니 완료 문서가 50건 쌓이는 순간 그보다 오래된 '대기'가 결재함·이번 주·현황판에서
+    // 조용히 사라졌다. 결재가 꾸준히 쌓이는 현장이면 곧 닿는 수였다. 결재함·이번 주·소장 현황판·오늘 알림
+    // 네 곳이 같은 규칙이다(scripts/check-approvals-no-cap.mjs 가 지킨다). 본사 집계는 functions/approvalTotals.js.
+    // 설계 메모: 현장의 결재 전량을 구독한다 — 수백 건까지는 무리 없다.
+    // 천 건대가 되면 '대기·임시저장' 쿼리 + 최근 N건 쿼리를 합쳐 읽는 쪽으로 바꿀 것.
 
     setSubscription('approvals', aptCol("approvals").orderBy("timestamp", "desc").onSnapshot(snapshot => {
         state.approvalsData = [];
@@ -198,7 +198,7 @@ function loadApprovals() {
         const finalizedEl = document.getElementById('approvalFinalizedContainer');
         const rejectedEl  = document.getElementById('approvalRejectedContainer');
         // 내가 결재할 문서를 맨 위로 — 색 대신 순서. 묶음 제목은 두지 않는다.
-        //   상태 글자 '결재 요청'(굵게)이 그 자리를 말한다.
+        // 상태 글자 '결재 요청'(굵게)이 그 자리를 말한다.
         // 결재할 문서는 기다린 날 긴 순(시안 — 오래 묵은 것이 맨 위)
         myTurnCards.sort((a, b) => String(a.date).localeCompare(String(b.date)));
         if (pendingEl) pendingEl.innerHTML = (myTurnCards.length + pendingCards.length)
@@ -235,7 +235,7 @@ function loadApprovals() {
 }
 
 // 9d: 진행중 건수를 사이드바 '문서·결재' 배지 + 문서 탭바 배지에 반영 ('사람이 기다리는 일'만 색)
-//   소장은 아직 안 열어 본 반려도 센다(12-23) — 진행중만 세면 반려되는 순간 숫자가 줄어 '끝난 일'처럼 보였다.
+// 소장은 아직 안 열어 본 반려도 센다(12-23) — 진행중만 세면 반려되는 순간 숫자가 줄어 '끝난 일'처럼 보였다.
 function renderApprovalBadge() {
     const n = (state.approvalCounts?.pending || 0) + (state.currentUserRole === 'manager' ? newRejects(state.approvalsData).length : 0);
     const sbBadge = document.getElementById('navApprovalBadge');
@@ -243,11 +243,11 @@ function renderApprovalBadge() {
     document.querySelectorAll('.hub-badge').forEach(b => { b.textContent = n; b.classList.toggle('on', n > 0); });
 }
 
-// 열어 둔 결재 문서가 지금 목록에서 안 보이면 상세(본문·승인 버튼)를 닫는다 (QA 12-01 §4).
-//   대기 문서를 연 채 '완료' 탭·'지출' 걸러보기로 바꿔도 그 문서의 승인 버튼이 남아, 보고 있지 않은
-//   문서에 바로 결재할 수 있었다. 탭·걸러보기·목록 갱신 세 곳에서 부른다.
+// 열어 둔 결재 문서가 지금 목록에서 안 보이면 상세(본문·승인 버튼)를 닫는다 (QA 12-01 ).
+// 대기 문서를 연 채 '완료' 탭·'지출' 걸러보기로 바꿔도 그 문서의 승인 버튼이 남아, 보고 있지 않은
+// 문서에 바로 결재할 수 있었다. 탭·걸러보기·목록 갱신 세 곳에서 부른다.
 // 화면에 보이는지(offsetParent)로 재지 말 것 — 소장 모바일은 상세를 여는 동안 목록 자체를 숨긴다
-//   (manager-mobile.css). 그렇게 재면 모바일에서는 목록이 갱신될 때마다 열린 문서가 닫힌다.
+// (manager-mobile.css). 그렇게 재면 모바일에서는 목록이 갱신될 때마다 열린 문서가 닫힌다.
 function closeApprovalIfHidden() {
     const view = document.getElementById('approvalViewArea');
     const id = view?.dataset.openId;
@@ -263,11 +263,11 @@ function closeApprovalIfHidden() {
 
 // ── 지출품의서 최종 승인 → 보수 이력 자동 생성 ────────────────────────────
 // 왜 여기(결재 목록 구독)이고 updateApprovalStatus(승인 클릭)가 아닌가:
-//   최종 승인 클릭은 부회장/회장(officer) 브라우저에서 일어나는데, firestore.rules 상
-//   maintHistory 쓰기는 isStaff(=소장)만 허용된다. 승인 시점에 만들려 하면 officer 세션에서는
-//   무조건 permission-denied 라 기능이 조용히 죽는다. 그래서 '소장 세션이 최종 승인된
-//   지출품의서를 관측한 시점'에 만든다. loadApprovals 구독은 로그인 직후 걸리므로(auth.js)
-//   소장이 앱을 열면 곧바로 채워지고, 열어둔 채라면 승인되는 즉시 채워진다.
+// 최종 승인 클릭은 부회장/회장(officer) 브라우저에서 일어나는데, firestore.rules 상
+// maintHistory 쓰기는 isStaff(=소장)만 허용된다. 승인 시점에 만들려 하면 officer 세션에서는
+// 무조건 permission-denied 라 기능이 조용히 실패한다. 그래서 '소장 세션이 최종 승인된
+// 지출품의서를 관측한 시점'에 만든다. loadApprovals 구독은 로그인 직후 걸리므로(auth.js)
+// 소장이 앱을 열면 곧바로 채워지고, 열어둔 채라면 승인되는 즉시 채워진다.
 const MAINT_AUTOGEN_SINCE = new Date('2026-08-05T00:00:00+09:00');
 const maintAutogenTried = new Set();
 
@@ -302,9 +302,9 @@ function renderOfcLine(doc) {
 }
 
 // 관리단 표의 '상태' 칸 — 결재선 칸 대신 한 줄(12-07): '회장 결재 대기 · 3일'.
-//   누가 기다리는지 = 내 차례면 나, 아니면 아직 안 한 사람(부회장 먼저). 끝난 건은 '최종 승인'·'반려' 그대로.
-//   날수는 화면에서만 계산한다(저장하지 않는다). 30일 넘으면 late(행 강조) — officerWeek.js ASK_STALE_DAYS 와 같은 선.
-//   고정 글자 + 숫자뿐이라 사용자 입력이 섞이지 않는다.
+// 누가 기다리는지 = 내 차례면 나, 아니면 아직 안 한 사람(부회장 먼저). 끝난 건은 '최종 승인'·'반려' 그대로.
+// 날수는 화면에서만 계산한다(저장하지 않는다). 30일 넘으면 late(행 강조) — officerWeek.js ASK_STALE_DAYS 와 같은 선.
+// 고정 글자 + 숫자뿐이라 사용자 입력이 섞이지 않는다.
 function ofcStatusHtml(data, myTurn, done, statusText) {
     if (done) return `<span class="appr-c appr-c-st">${statusText}</span>`;
     const who = myTurn ? (state.currentUserRole === 'vp' ? '부회장' : '회장') : data.vpStatus !== '승인' ? '부회장' : '회장';
@@ -323,11 +323,11 @@ function renderApprovalHead() {
 }
 
 // 찾기 — 화면에서만 거른다(저장 없음). 찾기 칸이 안 보이는 묶음(관리단·휴대폰의 진행중)은 거르지 않는다 —
-//   칸은 없는데 완료에서 친 말이 남아 결재할 문서만 사라져 보였다(12-25). 친 말은 칸에 남아 완료로 돌아가면 다시 걸린다.
+// 칸은 없는데 완료에서 친 말이 남아 결재할 문서만 사라져 보였다(12-25). 친 말은 칸에 남아 완료로 돌아가면 다시 걸린다.
 function applyApprovalSearch() {
     const el = document.getElementById('approvalSearch');
     const q = !el || getComputedStyle(el).display === 'none' ? '' : el.value.trim().toLowerCase();
-    ['approvalPendingContainer', 'approvalFinalizedContainer', 'approvalRejectedContainer'].forEach((id) => {   // 진행중 찾기 칸은 데스크톱 그룹웨어식(ui-v2)에서만 보인다
+    ['approvalPendingContainer', 'approvalFinalizedContainer', 'approvalRejectedContainer'].forEach((id) => {   // 진행중 찾기 칸은 개편 데스크톱 레이아웃(ui-v2)에서만 보인다
         const box = document.getElementById(id); if (!box) return;
         const rows = [...box.querySelectorAll('.appr-row')];
         rows.forEach((r) => r.style.setProperty('display', !q || r.dataset.q.includes(q) ? '' : 'none', 'important'));   // 휴대폰 줄은 display: grid !important 라 보통 none 이 진다(12-25)
@@ -396,7 +396,7 @@ function viewApproval(id, type = 'approval') {
                 actionHtml = printBtn;
             }
             document.getElementById('meetActionArea').innerHTML = actionHtml;
-            // meetings.js 구독이 이 둘을 보고, 열린 회의록이 고쳐지거나 지워지면 닫는다 (QA 12-01 §4 — 옛 금액 인쇄 방지)
+            // meetings.js 구독이 이 둘을 보고, 열린 회의록이 고쳐지거나 지워지면 닫는다 (QA 12-01 — 옛 금액 인쇄 방지)
             document.getElementById('meetViewArea').dataset.openId = id;
             state.openMeetHtml = doc.html;
             document.getElementById('meetViewArea').style.display = 'block';
@@ -478,10 +478,10 @@ function viewApproval(id, type = 'approval') {
     }
 }
 
-// ── 2-30 · 이전 판 ─────────────────────────────────────────────
+// ── 이전 판 ─────────────────────────────────────────────
 // 승인 뒤 고친 문서(editedAfterApproval) · 덮어쓴 판이 있는 문서(lastRevisionId)에 안내 줄을 붙인다.
 // 안내 줄은 문서 영역(#approvalDocContent) **바깥** 바로 위에 둔다 — 안에 넣으면 printApproval 이
-//   그 innerHTML 을 그대로 인쇄해서 안내 글·버튼이 종이에 찍힌다.
+// 그 innerHTML 을 그대로 인쇄해서 안내 글·버튼이 종이에 찍힌다.
 // 판 목록은 누를 때 읽는다(결재함 구독에 얹으면 모든 사용자가 매번 읽는다).
 function revNoteEl() {
     return document.getElementById('approvalRevNote');   // index.html — 문서 영역(#approvalDocScaler) 바로 위
@@ -532,7 +532,7 @@ function showApprovalRevision(i) {
     if (sumEl) { sumEl.hidden = true; sumEl.innerHTML = ''; }
     requestAnimationFrame(() => fitApprovalDocPreview());
     // 옛 판을 보는 동안엔 승인·수정·삭제 버튼을 감춘다 — 옛 판을 보며 지금 문서를 처리하는 일이 없게.
-    //   '지금 판으로'(viewApproval)가 버튼을 다시 그린다.
+    // '지금 판으로'(viewApproval)가 버튼을 다시 그린다.
     const act = document.getElementById('approvalActionArea');
     if (act) act.innerHTML = '';
     el.className = 'appr-rev-note is-old';
@@ -549,7 +549,7 @@ function deleteApproval(id) {
     uiConfirm({ ok: '삭제', msg: '문서를 삭제할까요?' + (keep ? '<br><span class="modal-note">지우기 전 내용은 \'이전&nbsp;판\'으로 남아요.</span>' : '') }, async () => {
         showLoading('삭제 중...');
         try {
-            // 2-30: 올린 문서를 지울 때도 지우기 전 판을 먼저 남긴다 — 못 남기면 안 지운다(throw → catch)
+            // 올린 문서를 지울 때도 지우기 전 판을 먼저 남긴다 — 못 남기면 안 지운다(throw → catch)
             const snap = keep ? await snapshotApproval(id, 'delete') : null;
             await aptCol("approvals").doc(id).delete();
             if (snap) logApprovalChange(id, snap.before, null, 'delete', snap.revId);
@@ -577,7 +577,7 @@ function printApproval() {
         </html>
     `);
     printWindow.document.close();
-    // L7: document.close() 후 onload가 안 오는 드문 케이스 — 타이머 폴백 병행 (중복 인쇄 가드)
+    // L7: document.close 후 onload가 안 오는 드문 케이스 — 타이머 폴백 병행 (중복 인쇄 가드)
     let printed = false;
     const go = async () => {
         if (printed) return;
@@ -617,7 +617,7 @@ function editRejectedApproval(id) {
     // 최종 승인된 문서인지 확인
     const isApproved = doc.vpStatus === '승인' && doc.presStatus === '승인';
 
-    // 2-30: 공고문은 승인본을 제자리에서 고치는 길이 없다 — 내용을 불러와 고쳐서 다시 올린다(원래 문서는 그대로 둔다).
+    // 공고문은 승인본을 제자리에서 고치는 길이 없다 — 내용을 불러와 고쳐서 다시 올린다(원래 문서는 그대로 둔다).
     if (isApproved && kind === 'notice') {
         uiConfirm({ ok: '불러오기', msg: '공고문을 불러와 고칠까요?<br><span class="modal-note">고친 뒤 다시 올려요. 승인된 원래 문서는 그대로 남아요.</span>' }, () => {
             restoreApprovalForm(doc, kind);
@@ -645,7 +645,7 @@ function editRejectedApproval(id) {
     } else {
         // 기존 로직: 반려/임시저장 문서 수정
         // 원본은 여기서 지우지 않는다 (2026-10-14 QA U04 — 불러오는 순간 지워서, 고치다 그만두면 서버 판이 없었다).
-        //   새로 저장·결재 올리기가 성공한 뒤 finishDraftReplace 가 지운다. 반려 문서의 '이전 판'도 그때 남긴다(2-30).
+        // 새로 저장·결재 올리기가 성공한 뒤 finishDraftReplace 가 지운다. 반려 문서의 '이전 판'도 그때 남긴다.
         uiConfirm({ ok: '불러오기', msg: '문서를 불러와 고칠까요?<br><span class="modal-note">다시 올리기 전까지 결재함에 그대로 남아요.</span>' }, () => {
             try {
                 // 다른 문서를 불러오기 전에 이 폼의 승인본 편집 상태를 해제한다.
@@ -670,7 +670,7 @@ function updateApprovalStatus(id, actionType, viewedRound) {
               // M2: 상신 취소 = 삭제가 아니라 임시 저장함으로 복귀 (버튼 라벨이 약속하는 동작)
               : actionType === '임시저장' ? '결재를 취소할까요?<br><span class="modal-note">임시 저장함으로 돌아갑니다.</span>'
               : `[${actionType}] 처리할까요?`;
-    // 확인창에 대상 문서 제목을 보인다 — 어느 문서에 결재하는지 확인창만 보고도 알 수 있게 (QA 12-01 §4)
+    // 확인창에 대상 문서 제목을 보인다 — 어느 문서에 결재하는지 확인창만 보고도 알 수 있게 (QA 12-01 )
     const title = state.approvalsData.find((a) => a.id === id)?.title;
     uiConfirm({ msg: title ? `<b>${escHtml(title)}</b><br>${msg}` : msg, ok: { 승인: '승인', 반려: '반려', 대기: '결재 올리기', 임시저장: '결재 취소' }[actionType] || '확인' }, async () => {
         showLoading('처리 중...');
@@ -737,7 +737,7 @@ function setApprovalTypeFilter(type) {
 
 // ── 결재 문서 미리보기 축소(fit-to-width) ──────────────────────
 // 정식 서식 문서를 우측 칸 폭에 맞춰 축소. transform 만 적용 → printApproval(인쇄)엔 영향 없음.
-// ponytail: 페이지 폭 794px(A4 근사) 가정. (meetings.js fitMeetDocPreview 와 동일 패턴)
+// 설계 메모: 페이지 폭 794px(A4 근사) 가정. (meetings.js fitMeetDocPreview 와 동일 패턴)
 const APPR_PREVIEW_PAGE_W = 794;
 function fitApprovalDocPreview() {
     const doc = document.getElementById('approvalDocContent');
@@ -748,7 +748,7 @@ function fitApprovalDocPreview() {
     doc.style.width = APPR_PREVIEW_PAGE_W + 'px';
     doc.style.transformOrigin = 'top left';
     // 휴대폰은 폭에 맞추면 0.39배 = 본문 6px 이라 못 읽는다(12-15 실측, 공문 기안용지). 누르면 0.85배로 키우고 옆으로 밀어 본다.
-    //   글을 흘려 다시 짜지 않는 이유: 기안용지·지출품의서는 표 서식이라 폭을 줄이면 칸이 깨진다.
+    // 글을 흘려 다시 짜지 않는 이유: 기안용지·지출품의서는 표 서식이라 폭을 줄이면 칸이 깨진다.
     const big = scaler.dataset.zoom === '1' && matchMedia('(max-width: 640px)').matches;
     const scale = big ? 0.85 : Math.min(1, avail / APPR_PREVIEW_PAGE_W);
     doc.style.transform = 'scale(' + scale + ')';

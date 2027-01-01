@@ -1,6 +1,6 @@
 // today.js allOkFromText 회귀 체크 — 설비 점검 '전체 정상' 판정 (법정 증거 날조 방지)
 // 실행: node scripts/check-inspection-allok.mjs
-// ponytail: today.js는 firebase 의존이라 node에서 import 불가 → 로직 사본. today.js 쪽을 고치면 여기도 같이.
+// 설계 메모: today.js는 firebase 의존이라 node에서 import 불가 → 로직 사본. today.js 쪽을 고치면 여기도 같이.
 const FACILITY_WORD_RE = /승강기|엘리베이터|소방|수신반|급수|배수|펌프|전기|수전|발전기|냉난방|보일러|공조/;
 function allOkFromText(text) {
     const t = String(text || '');

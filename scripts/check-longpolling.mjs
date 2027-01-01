@@ -2,12 +2,12 @@
  * Firestore 전송 방식이 실제로 롱폴링으로 고정되는지 — 실행해서 확인한다.
  *
  * 소스에 `db.settings({experimentalForceLongPolling:true})` 가 적혀 있다는 것과
- *   런타임에 그 설정이 실제로 걸렸다는 건 다른 문제다(§8-4). settings() 는 첫 작업 뒤에
- *   부르면 조용히 무시되거나 던진다. 그래서 브라우저에 실제 모듈을 태우고 SDK 내부 설정을 읽는다.
- *   로그인은 필요 없다 — 이 호출은 모듈 로드 시점, 인증 전에 실행된다.
+ *  런타임에 그 설정이 실제로 걸렸다는 건 다른 문제다. settings 는 첫 작업 뒤에
+ *  부르면 조용히 무시되거나 던진다. 그래서 브라우저에 실제 모듈을 태우고 SDK 내부 설정을 읽는다.
+ *  로그인은 필요 없다 — 이 호출은 모듈 로드 시점, 인증 전에 실행된다.
  *
- *   node scripts/check-longpolling.mjs            정상 검사
- *   node scripts/check-longpolling.mjs --mutate   그 줄을 지운 사본으로 검사(빨개져야 정상)
+ *  node scripts/check-longpolling.mjs 정상 검사
+ *  node scripts/check-longpolling.mjs --mutate 그 줄을 지운 사본으로 검사(빨개져야 정상)
  */
 import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
@@ -49,7 +49,7 @@ async function main() {
             return { force: x.experimentalForceLongPolling, auto: x.experimentalAutoDetectLongPolling };
         } catch (e) { return { err: String(e).slice(0, 120) }; }
     });
-    // 던진 예외가 없어야 한다 — settings() 를 늦게 부르면 SDK 가 던지고, 그러면 앱 부팅이 깨진다
+    // 던진 예외가 없어야 한다 — settings 를 늦게 부르면 SDK 가 던지고, 그러면 앱 부팅이 깨진다
     const errs = [];
     page.on('pageerror', (e) => errs.push(String(e).slice(0, 120)));
     await page.reload({ waitUntil: 'load', timeout: 120000 });

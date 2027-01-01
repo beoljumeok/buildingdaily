@@ -21,13 +21,13 @@ const data = new Map([
 let clock = 0;
 const timestamp = () => { const time = Date.now() + clock++; return { toDate: () => new Date(time) }; };
 const doc = path => ({ path, id: path.split('/').at(-1), get: async () => snap(path), collection: name => col(path + '/' + name),
-    // 실서버처럼 — set 은 merge 면 합치고 아니면 통째로, update 는 없는 문서면 실패(§8-4)
+    // 실서버처럼 — set 은 merge 면 합치고 아니면 통째로, update 는 없는 문서면 실패
     async set(value, opt) { data.set(path, opt?.merge ? { ...(data.get(path) || {}), ...value } : value); },
     async update(value) { if (!data.has(path)) throw Object.assign(Error('NOT_FOUND'), { code: 5 }); data.set(path, { ...data.get(path), ...value }); } });
 const snap = path => ({ id: path.split('/').at(-1), exists: data.has(path), data: () => data.get(path) });
 const col = (path, cfg = {}) => ({
     doc: id => doc(path + '/' + id), orderBy: (field, dir) => col(path, { ...cfg, field, dir }),
-    // 실서버처럼 실제로 거른다 — 그 필드가 없는 문서도 빠진다(§8-4). 같음(==)만 쓴다
+    // 실서버처럼 실제로 거른다 — 그 필드가 없는 문서도 빠진다. 같음(==)만 쓴다
     where: (field, op, value) => { assert.equal(op, '=='); return col(path, { ...cfg, filters: [...(cfg.filters || []), [field, value]] }); },
     startAfter: after => col(path, { ...cfg, after: after.id }), limit: limit => col(path, { ...cfg, limit }),
     async get() {
@@ -85,7 +85,7 @@ async function call(token, body, extra = {}) {
     await exports.hqMessages({ method: 'POST', headers: { authorization: 'Bearer ' + token, origin: 'https://buildingdaily.co.kr', ...extra }, body }, response);
     return response;
 }
-// ponytail: 로컬 미리보기에서도 같은 권한·쿼리 모의를 사용한다. 실 Firestore emulator를 대체하지 않는다.
+// 설계 메모: 로컬 미리보기에서도 같은 권한·쿼리 모의를 사용한다. 실 Firestore emulator를 대체하지 않는다.
 export { exports as handlers, data as fixtureData, tokens as fixtureTokens, files as fixtureFiles };
 if (process.argv[1] === fileURLToPath(import.meta.url)) try {
     for (const token of ['expired', 'officer', 'dev', 'password', 'mixed']) assert.ok([401, 403].includes((await call(token, { action: 'list' })).code));
@@ -129,7 +129,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) try {
     const ids = new Set(); let cursor;
     do { const page = (await call('hq', { action: 'list', cursor })).body; for (const m of page.messages) { assert.ok(!ids.has(m.id)); ids.add(m.id); } cursor = page.cursor; } while (cursor);
     assert.equal(ids.size, 34); pass('34개 메시지 페이지 조회 누락·중복 없음');
-    // QA 12-01 §6 — 미완료 지시가 최근 30건 밖으로 밀려도 현장 첫 목록(older)에 남는다. page-0 만 진행 중, 나머지는 읽고 완료
+    // QA 12-01 — 미완료 지시가 최근 30건 밖으로 밀려도 현장 첫 목록(older)에 남는다. page-0 만 진행 중, 나머지는 읽고 완료
     for (let i = 0; i < 33; i++) { const m = data.get('orgs/org-a/messages/page-' + i); m.receipts['site-a'] = { ...m.receipts['site-a'], readAt: timestamp(), status: i === 0 ? 'progress' : 'done' }; }
     const first = (await call('staff', { action: 'list' })).body;
     assert.equal(first.messages.length, 30, '첫 쪽 30건');
@@ -187,7 +187,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) try {
     assert.equal((await call('staffB', { action: 'list' })).body.hasStandards, false);
     pass('소속 끊긴 현장·받지 않은 현장엔 기준이 안 보인다');
     // 11-18 업무지시 마무리 — 본사 '확인 완료'(데모 본사만 · 완료 회신 뒤에만 · 반려 없음) · 새 상태 보고면 옛 확인 무효
-    const pastDue = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);   // §8-11 — 날짜를 박지 않는다
+    const pastDue = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);   // -11 — 날짜를 박지 않는다
     assert.equal((await call('hqDemo', { action: 'create', requestId: 'task-d', kind: 'task', title: '소화기 점검표 제출', body: '이번 주까지', due: pastDue, aptIds: ['site-a', 'site-d'] })).code, 200);
     assert.equal((await call('hqDemo', { action: 'check', id: 'task-d', aptId: 'site-a' })).code, 409, '완료 회신 전엔 확인 못 함');
     assert.equal((await call('staff', { action: 'reply', id: 'task-d', requestId: 'r-d1', text: '제출했습니다', status: 'done' })).code, 200);
@@ -230,7 +230,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) try {
     assert.equal((await call('hqDemo', { ...duty, id: 'duty-2', title: '승강기 안전관리자 교육', cycleMonths: 6, nextDue: '2027-08-31' })).code, 200);
     await call('hqDemo', { action: 'dutyNext', id: 'duty-2' });
     assert.equal(data.get('orgs/demo-hq/duties/duty-2').nextDue, '2028-02-29', '월말 보정(윤년)');
-    // QA 12-01 §6 — 두 창이 같은 회차(2027-08-31)를 보고 각각 '다음 회차로'. 두 번째 창은 막혀야 2월 회차를 안 건너뛴다
+    // QA 12-01 — 두 창이 같은 회차(2027-08-31)를 보고 각각 '다음 회차로'. 두 번째 창은 막혀야 2월 회차를 안 건너뛴다
     assert.equal((await call('hqDemo', { action: 'dutyNext', id: 'duty-2', from: '2027-08-31' })).code, 409, '이미 넘어간 회차를 또 넘겼다');
     assert.equal(data.get('orgs/demo-hq/duties/duty-2').nextDue, '2028-02-29', '두 번째 창이 2월 회차를 건너뛰었다');
     assert.equal((await call('hqDemo', { action: 'dutyNext', id: 'duty-2', from: '2028-2-29' })).code, 400, '회차 형식');

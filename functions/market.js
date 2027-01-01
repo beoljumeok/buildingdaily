@@ -1,5 +1,5 @@
 /**
- * 사업장 분석(주변 시장) — 본사 청사진 §5-4 · 2026-12-25
+ * 사업장 분석(주변 시장) — 본사 청사진 -4 · 2026-12-25
  * 지번 주소 하나로 공공자료 세 가지를 모아 준다: 건축물대장(표제부) · 반경 500m 상가 업종 · 같은 동 상업용 매매 12개월.
  *
  * - DB 를 읽지도 쓰지도 않는다. 주소도 저장하지 않는다(현장 자료가 아니라 공개 자료라 소속 확인 대신 본사 계정인지만 본다).
@@ -21,7 +21,7 @@ const RADIUS = 500, MONTHS = 12, MIN_FOR_MEDIAN = 5, MAX_TRADES = 6;   // 6건�
 const CALL_MS = 7000;      // 한 번의 상한(본문까지). 평소 0.1~1초
 const PARALLEL = 3;        // 매매 12개월을 한꺼번에 몇 개씩 부르나
 // 상가 창구는 초당 한도가 낮고, 한 번 넘으면 몇 초 동안 계속 거절한다(2026-12-25 실측 — 업종별로 11번 부르다 막혔다).
-//   그래서 업종별로 세지 않고 1,000곳씩 차례로 받아 여기서 센다(보통 1~3번 · 가장 빽빽한 강남역이 7번). 막히면 2초·4초 쉬고 다시.
+// 그래서 업종별로 세지 않고 1,000곳씩 차례로 받아 여기서 센다(보통 1~3번 · 가장 빽빽한 강남역이 7번). 막히면 2초·4초 쉬고 다시.
 const SHOP_PAGE = 1000, SHOP_PAGES = 10, WAITS = [2000, 4000];
 // 상가 업종 대분류(소상공인시장진흥공단). 이름은 화면에 쓸 말로 줄였다
 const SHOP_KINDS = [["I2", "음식"], ["G2", "소매"], ["S2", "수리·개인"], ["P1", "교육"], ["Q1", "보건·의료"], ["L1", "부동산"],
@@ -38,7 +38,7 @@ const eat = (rest, name) => { const m = rest.match(new RegExp("^\\s*" + [...name
 const longest = (rest, list, field) => list.map(x => ({ x, left: eat(rest, String(x[field] || "")) })).filter(m => m.x[field] && m.left !== null)
   .sort((a, b) => String(b.x[field]).length - String(a.x[field]).length)[0] || null;
 
-/** 지번 주소 → { sigunguCd, bjdongCd, land(0 대지·1 산), bun, ji, dong, label, pnu }. areas(코드 종류, 조건) = 지역 목록 조회 */
+/** 지번 주소 → { sigunguCd, bjdongCd, land(0 대지·1 산), bun, ji, dong, label, pnu }. areas(코드 종류, 조건) = 지역 목록 조회*/
 async function resolveAddress(raw, areas) {
   const s = String(raw || "").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
   if (!s || s.length > 100) throw new UserError(`지번 주소를 입력해 주세요. ${NEED}`);
@@ -65,7 +65,7 @@ async function resolveAddress(raw, areas) {
 }
 
 // ── 포털 호출 ──
-/** 부르고, 한도 초과·끊김이면 쉬었다가 두 번까지 다시. 실패는 짧은 이름만 던진다(주소·키를 싣지 않는다) */
+/** 부르고, 한도 초과·끊김이면 쉬었다가 두 번까지 다시. 실패는 짧은 이름만 던진다(주소·키를 싣지 않는다)*/
 async function call(key, path, query, deadline) {
   const url = `${PORTAL}${path}?serviceKey=${encodeURIComponent(normalizeKey(key))}&${new URLSearchParams(query)}`;
   for (let tries = 0; ; tries++) {
@@ -87,7 +87,7 @@ async function call(key, path, query, deadline) {
   }
 }
 const many = v => (Array.isArray(v) ? v : v ? [v] : []);
-/** 국토부 모양 { response: { header, body } }. 건수는 있는데 항목이 없으면 오류다(빈 결과로 읽지 않는다) */
+/** 국토부 모양 { response: { header, body } }. 건수는 있는데 항목이 없으면 오류다(빈 결과로 읽지 않는다)*/
 function molit(json) {
   const h = json?.response?.header, b = json?.response?.body;
   if (!/^0+$/.test(String(h?.resultCode ?? "")) || !b) throw new Error("응답 " + String(h?.resultCode ?? "모양").slice(0, 20));
@@ -95,7 +95,7 @@ function molit(json) {
   if (total && !items.length) throw new Error("항목 빠짐");
   return { items, total };
 }
-/** 상가 모양 { header, body }. 03 = 자료 없음(정상) */
+/** 상가 모양 { header, body }. 03 = 자료 없음(정상)*/
 function shops(json) {
   const code = String(json?.header?.resultCode ?? "");
   if (code === "03") return { items: [], total: 0, month: "" };
@@ -111,7 +111,7 @@ async function pool(jobs) {
 // ── 칸별 계산(순수) ──
 const word = v => String(v ?? "").trim();
 const num = v => Number(String(v ?? "").replace(/,/g, "")) || 0;
-/** 표제부 여러 동이면 연면적이 가장 큰 동을 대표로 */
+/** 표제부 여러 동이면 연면적이 가장 큰 동을 대표로*/
 function readBuilding({ items, total }) {
   if (!items.length) return { error: "이 지번의 건축물대장(표제부)이 없습니다. 지번을 확인해 주세요." };
   const b = [...items].sort((x, y) => num(y.totArea) - num(x.totArea))[0];
@@ -128,7 +128,7 @@ function countKinds(items) {
   for (const i of items) n.set(kindName(i), (n.get(kindName(i)) || 0) + 1);
   return [...n].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
 }
-/** 같은 동의 상업용 매매. months = [{ ym, items, total }] (최근 달부터) */
+/** 같은 동의 상업용 매매. months = [{ ym, items, total }] (최근 달부터)*/
 function readTrades(months, dong, jibun) {
   const got = months.filter(m => m.items), at = new Map(got.map((m, i) => [m.ym, i]));
   if (!got.length) return { error: "실거래 자료를 받지 못했습니다. 잠시 후 다시 분석해 주세요." };
@@ -153,7 +153,7 @@ function readTrades(months, dong, jibun) {
     rows: rows.slice(0, MAX_TRADES).map(({ ym, ...r }) => r),
   };
 }
-/** 'YYYY-MM-DD' → 최근 달부터 n개의 'YYYYMM' */
+/** 'YYYY-MM-DD' → 최근 달부터 n개의 'YYYYMM'*/
 function lastMonths(today, n) {
   const [y, m] = today.split("-").map(Number);
   return Array.from({ length: n }, (_, i) => new Date(Date.UTC(y, m - 1 - i, 1)).toISOString().slice(0, 7).replace("-", ""));
@@ -170,7 +170,7 @@ async function buildMarket(key, address, today, onFail = () => {}) {
     part("shops", "주변 상가 자료를 받지 못했습니다. 잠시 후 다시 분석해 주세요.", async () => {
       const own = shops(await call(key, SHOP + "storeListInPnu", { key: at.pnu, numOfRows: 1000, pageNo: 1, type: "json" }, deadline));
       const spot = own.items.find(i => num(i.lon) && num(i.lat));
-      // ponytail: 좌표는 그 지번에 등록된 상가에서 얻는다(주소→좌표 API 키가 없다). 상가가 하나도 없는 지번은 못 찾는다 — 필요하면 주소정보 승인키를 받을 것
+      // 설계 메모: 좌표는 그 지번에 등록된 상가에서 얻는다(주소→좌표 API 키가 없다). 상가가 하나도 없는 지번은 못 찾는다 — 필요하면 주소정보 승인키를 받을 것
       if (!spot) return { error: "이 지번에 등록된 상가가 없어 위치를 확인할 수 없습니다. 주변 상권은 생략합니다." };
       const near = []; let total = 0;
       for (let page = 1; page <= SHOP_PAGES; page++) {

@@ -26,7 +26,7 @@ export function bindStaticEvents() {
         if (event.key === 'Enter') authMod.doLogin();
     });
     // 캘린더 일정 칸 — 적고 Enter(휴대폰 '완료')로 바로 추가. 예전엔 아무 일도 없어 [일정 추가]를 따로 눌러야 했다(10-19)
-    //   isComposing: 한글 조합 중 Enter 는 글자 확정용이라 그때 추가하면 마지막 글자가 빠진다
+    // isComposing: 한글 조합 중 Enter 는 글자 확정용이라 그때 추가하면 마지막 글자가 빠진다
     bind('eventInput', 'keydown', (event) => {
         if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); cal.addEvent(); }
     });
@@ -43,7 +43,7 @@ export function bindStaticEvents() {
         const el = event.currentTarget;
         if (el.value && !el.value.endsWith('원')) el.value += '원';
     });
-    // 2-30: 지출품의서 금액 — maintAmt 와 같은 focus/blur 접미어 패턴(§4.6)
+    // 지출품의서 금액 — maintAmt 와 같은 focus/blur 접미어 패턴
     bind('expAmount', 'focus', (event) => {
         const el = event.currentTarget;
         if (el.value.endsWith('원')) el.value = el.value.slice(0, -1);
@@ -62,10 +62,10 @@ export function bindStaticEvents() {
         rec.setRecordDate(event.currentTarget.value || state.recordDate);
     });
     // ④ 여기 있던 bind('logDate','change', checkExistingLog) 를 지웠다 (2026-08-27).
-    //   logDate 는 <input type="hidden"> 이라 change 가 **영원히 발화하지 않는다** —
-    //   방어선이 아닌데 방어선처럼 보여서 사건 B 를 더 오래 못 찾게 만들었다.
-    //   실제 갱신 경로는 record.js setRecordDate() 와 worklog.js editLogFromList() 가
-    //   checkExistingLog() 를 직접 부르는 것이다.
+    // logDate 는 <input type="hidden"> 이라 change 가 **영원히 발화하지 않는다** —
+    // 방어선이 아닌데 방어선처럼 보여서 사건 B 를 더 오래 못 찾게 만들었다.
+    // 실제 갱신 경로는 record.js setRecordDate 와 worklog.js editLogFromList 가
+    // checkExistingLog 를 직접 부르는 것이다.
     // 표준일지 ④ 지시·전달 — 포커스 뗄 때만 저장(타이핑마다 쓰면 Firestore 쓰기 폭주)
     bind('stdlogDirective', 'blur', (event) => stdlog.saveStdLogDirective(event.currentTarget));
     bind('stdlogJump', 'change', (event) => { if (event.currentTarget.value) stdlog.onStdLogTabEnter(event.currentTarget.value); });
@@ -117,8 +117,8 @@ export function bindStaticEvents() {
         });
     });
     // 13b: 첨부 드래그앤드롭 — 드롭한 파일을 기존 파일 입력의 change 경로로 흘려보낸다.
-    //      지출·공문·회의록이 같은 코드를 쓴다. data-dropzone-for가 대상 input의 id다.
-    //      (예전엔 지출품의서에만 있었고 그 id가 코드에 박혀 있었다)
+    // 지출·공문·회의록이 같은 코드를 쓴다. data-dropzone-for가 대상 input의 id다.
+    // (예전엔 지출품의서에만 있었고 그 id가 코드에 박혀 있었다)
     document.querySelectorAll('[data-dropzone-for]').forEach((dz) => {
         const input = document.getElementById(dz.dataset.dropzoneFor);
         if (!input) return;

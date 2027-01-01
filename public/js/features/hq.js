@@ -50,10 +50,10 @@ const writtenToday = s => s.lastLogDate === state.hqToday || (fresh(s) && s.toda
 const judge = s => classifySummary(s.hasSummary === false ? null : s, state.hqToday);
 const logLabel = s => s.hasSummary === false ? '집계 없음' : writtenToday(s) ? '작성됨' : !isLogDay(state.hqToday) ? '작성 대상 아님' : !fresh(s) ? '확인 필요' : '미작성';
 // ↑ 주말 판단이 '확인 필요'보다 먼저다(2026-10-11). summary 는 소장이 앱을 쓸 때만 갱신돼(summary.js)
-//   주말엔 대부분 오래된 집계다 — 순서를 뒤집으면 주말 표가 '확인 필요'로 도배된다. 작성일이 아니면 물을 것도 없다.
+// 주말엔 대부분 오래된 집계다 — 순서를 뒤집으면 주말 표가 '확인 필요'로 도배된다. 작성일이 아니면 물을 것도 없다.
 const empty = msg => html`<div class="hqm-empty" role="status">${msg}</div>`;
 const options = (items, selected) => items.map(([value, label]) => html`<option value="${value}" ${html.raw(value === selected ? 'selected' : '')}>${label}</option>`);
-// 2-30 — 결재 종류·금액·승인 후 수정·첨부. 첨부는 주소가 아니라 바이트(hqFile)로 받아 상세창 안에서만 그린다.
+// 결재 종류·금액·승인 후 수정·첨부. 첨부는 주소가 아니라 바이트(hqFile)로 받아 상세창 안에서만 그린다.
 const KIND_LABEL = { expense: '지출품의서', notice: '공고문', official: '기안' };
 const won = n => typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('ko-KR') + '원' : '';
 const approvalPreview = r => [KIND_LABEL[r.kind] || '기안', won(r.body?.amount), r.editedAfterApproval ? '승인 후 수정됨' : ''].filter(Boolean).join(' · ');
@@ -105,8 +105,8 @@ async function loadDrawerFiles(aptId, total, fetchOne, noun = '첨부') {
 }
 
 // ── 에이전트(주간 취합) — 본사 청사진 3단계 · 2026-11-17 ──────────────────────
-// 데모·QA 본사에만 보인다. 운영 파일럿 화면은 그대로 두고 여기서 먼저 써 본다(청사진 §9).
-// ponytail: 조직 id 를 코드에 박았다 — 회사가 늘면 orgs 문서의 설정 칸으로 옮길 것.
+// 데모·QA 본사에만 보인다. 운영 파일럿 화면은 그대로 두고 여기서 먼저 써 본다(청사진 ).
+// 설계 메모: 조직 id 를 코드에 박았다 — 회사가 늘면 orgs 문서의 설정 칸으로 옮길 것.
 // '회사 기준' 메뉴도 이 목록으로 보인다(본사 계정만) — 올리기 권한은 서버 messages.js PREVIEW_ORGS 가 정한다(한 쌍 · dev 제외)
 const AGENT_ORGS = new Set(['demo-hq', 'qa-hq', 'dev']);
 // 데모 본사는 예시 데이터(state.hqDemo)로도 연다 — 그 계정이 바로 데모 본사다(11-19 · 메뉴가 안 보여 "화면 그대로")
@@ -247,7 +247,7 @@ export async function hqAgentRun() {
     if (task.result?.rows?.length) summarize(task);
 }
 // 이번 주 핵심(AI) — 업무표가 먼저 뜨고 요약은 뒤따라 그 위에 붙는다. 실패해도 업무표는 그대로.
-//   근거 번호가 없거나 원문에 없는 숫자가 든 줄은 weeklySummary.js 가 버린다. 화면에만 두고 저장하지 않는다(관문 4)
+// 근거 번호가 없거나 원문에 없는 숫자가 든 줄은 weeklySummary.js 가 버린다. 화면에만 두고 저장하지 않는다(관문 4)
 async function summarize(task) {
     const items = weeklyEvidence(task.result);
     task.summary = { busy: true };
@@ -275,18 +275,18 @@ export async function hqAgentSource(el) {
             cache.set(aptId, data);
         } catch (e) { if (view === 'agent') { agent.note = e.message || '원문을 불러오지 못했습니다.'; renderHq(); } return; }
     }
-    // 기다리는 사이 다른 메뉴로 갔으면 원문 창을 띄우지 않는다 — 결재 화면 위에 일지 팝업이 열렸다(QA 12-01 §5)
+    // 기다리는 사이 다른 메뉴로 갔으면 원문 창을 띄우지 않는다 — 결재 화면 위에 일지 팝업이 열렸다(QA 12-01 )
     if (view !== 'agent') return;
     const r = (data[kind] || []).find(x => x.id === id);
-    // ponytail: 목록 조회는 최근 일지 60건·민원 80건까지다. 그 밖이면 현장 기록 화면에서 '추가 기록 불러오기'로
+    // 설계 메모: 목록 조회는 최근 일지 60건·민원 80건까지다. 그 밖이면 현장 기록 화면에서 '추가 기록 불러오기'로
     if (!r) { agent.note = '원문을 최근 불러온 범위에서 찾지 못했습니다. 현장 기록 화면에서 추가 기록을 불러와 주세요.'; renderHq(); return; }
     agent.note = '';
     showRecord(r, el, kind === 'logs' ? 'log' : 'complaint', aptId, siteName(aptId));
 }
 
 export async function onHqEnter(el) {
-    // 새로고침(data-reload)은 자료만 다시 받는다 — 보던 메뉴·검색어·정렬·걸러보기·주간보고는 그대로(QA 12-01 §5:
-    //   민원 검색을 하다 새로고침하면 종합 현황으로 돌아가고 검색어가 지워졌다). 처음 들어올 때만 전부 비운다.
+    // 새로고침(data-reload)은 자료만 다시 받는다 — 보던 메뉴·검색어·정렬·걸러보기·주간보고는 그대로(QA 12-01 :
+    // 민원 검색을 하다 새로고침하면 종합 현황으로 돌아가고 검색어가 지워졌다). 처음 들어올 때만 전부 비운다.
     const keep = el?.dataset?.reload ? { view, query, sort, recordSort, layout, page, menuSort, siteFilter, sortDirection, agent } : null;
     const ticket = ++request;
     cache = new Map();
@@ -316,7 +316,7 @@ export async function openHqSite(el) {
     if (Object.hasOwn(KEYS, el.dataset.hqtab)) view = el.dataset.hqtab;
     if (view === 'overview') view = 'log';
     state.hqTab = view;
-    // 새로고침(data-reload)은 같은 현장의 자료만 다시 받는다 — 상태·기간·검색어를 지우지 않는다(QA 12-01 §5)
+    // 새로고침(data-reload)은 같은 현장의 자료만 다시 받는다 — 상태·기간·검색어를 지우지 않는다(QA 12-01 )
     if (!el.dataset.reload) { query = ''; status = 'all'; period = 'all'; page = 1; }
     if (el.dataset.status === 'pending') status = 'pending';
     if (['1', 'stale'].includes(el.dataset.period)) period = el.dataset.period;
@@ -352,7 +352,7 @@ export async function hqMore() {
     const c = state.hqCurrent, key = KEYS[view];
     if (!c || c.loadingMore || !c.paging?.[key]?.hasMore) return;
     const ticket = request;
-    c.loadingMore = true; c.moreError = ''; c.moreKey = key; renderHq();   // moreKey — 응답·오류가 어느 목록 것인지(QA 12-01 §5: 일지 오류가 결재 화면에 떴다)
+    c.loadingMore = true; c.moreError = ''; c.moreKey = key; renderHq();   // moreKey — 응답·오류가 어느 목록 것인지(QA 12-01 : 일지 오류가 결재 화면에 떴다)
     try {
         const data = await fetchHqSiteData(c.aptId, { kind: key, cursor: c.paging[key].cursor });
         if (ticket !== request || c !== state.hqCurrent) return;
@@ -411,7 +411,7 @@ function filteredRecords() {
         const periodMatch = period === 'all' || (age !== null && (period === 'stale' ? age >= STALE_COMPLAINT_DAYS : age >= 0 && age < Number(period)));
         const statusMatch = status === 'all' || (view === 'complaint' ? status === 'done' ? r.status === '완료' : r.status !== '완료' :
             status === 'done' ? recordStatus(r) === '최종 승인' : status === 'returned' ? recordStatus(r) === '반려' : !approvalStatus(r, 'manager').done);
-        // 장기 미해결은 처리 상태를 전체로 둬도 완료를 뺀다(QA 12-01 §5)
+        // 장기 미해결은 처리 상태를 전체로 둬도 완료를 뺀다(QA 12-01 )
         const staleOpen = !(period === 'stale' && view === 'complaint' && r.status === '완료');
         return textMatch && periodMatch && statusMatch && staleOpen;
     }).sort((a, b) => (recordSort === 'oldest' ? 1 : -1) * (a.date || '').localeCompare(b.date || '') || (a.id || '').localeCompare(b.id || ''));
@@ -424,7 +424,7 @@ function pager(total) {
         ${pages > 1 ? html`<div><button type="button" class="hqm-icon-btn" title="이전 페이지" aria-label="이전 페이지" data-action="hqControl" data-field="page" data-value="-1" ${html.raw(page === 1 ? 'disabled' : '')}>${icon('left')}</button>
         <span>${page} / ${pages}</span><button type="button" class="hqm-icon-btn" title="다음 페이지" aria-label="다음 페이지" data-action="hqControl" data-field="page" data-value="1" ${html.raw(page === pages ? 'disabled' : '')}>${icon('right')}</button></div>` : ''}</div>`;
 }
-function siteButton(s, label, tab = '', status = '', period = '') {   // status·period — 누른 숫자의 범위를 다음 화면으로(QA 12-01 §5)
+function siteButton(s, label, tab = '', status = '', period = '') {   // status·period — 누른 숫자의 범위를 다음 화면으로(QA 12-01 )
     return html`<button type="button" class="hqm-link" data-action="openHqSite" data-apt-id="${s.aptId}" data-hqtab="${tab}" data-status="${status}" data-period="${period}">${label}</button>`;
 }
 function siteTable() {
@@ -446,9 +446,9 @@ function siteTable() {
         <thead><tr>${sortHeader('현장', 'name')}${sortHeader('오늘 일지', 'log')}${sortHeader('미해결 민원', 'complaints', true)}${sortHeader('대기 결재', 'approvals', true)}${sortHeader('확인 사항 · 집계 기준', 'priority')}</tr></thead><tbody>${rows}</tbody></table></div>`}${pagination}`;
 }
 // 2026-10-08 — 메뉴별 현장 표. 종합 현황(overview)은 그대로 두고, 민원·업무일지·결재 현황은 그 일에 맞는
-//   칸·정렬·거르기·누른 뒤 갈 곳을 따로 갖는다(예전엔 셋 다 같은 비교표에 제목만 달랐다).
+// 칸·정렬·거르기·누른 뒤 갈 곳을 따로 갖는다(예전엔 셋 다 같은 비교표에 제목만 달랐다).
 // 오늘 갱신되지 않은 집계의 0 은 '없음'이 아니다(집계가 안 돌았을 수 있다) → '확인 필요'로 두고,
-//   정렬도 '있음'과 '확실한 0' 사이에 둔다. 숫자가 있으면(오래돼도) 그 숫자는 보여 준다 — 기준일과 함께.
+// 정렬도 '있음'과 '확실한 0' 사이에 둔다. 숫자가 있으면(오래돼도) 그 숫자는 보여 준다 — 기준일과 함께.
 const menuStamp = s => (view === 'approval' && s.approvalUpdatedAt) || s.summaryUpdatedAt;
 const basis = s => {
     if (s.hasSummary === false) return '집계 없음';
@@ -541,7 +541,7 @@ function overview() {
     const attention = flagged.slice(0, 5);
     const written = sites.filter(s => s.hasSummary !== false && writtenToday(s)).length;
     const progressNote = [weekendNote || (missing ? `미작성 ${missing}곳` : ''), unconfirmed ? `확인 필요 ${unconfirmed}곳` : ''].filter(Boolean).join(' · ');
-    // ponytail: existing summaries supply the queue; opening a site fetches its records, without a company-wide fan-out.
+    // 설계 메모: existing summaries supply the queue; opening a site fetches its records, without a company-wide fan-out.
     return html`<div class="hqm-overview"><section class="hqm-priority"><div class="hqm-section-head"><div><h2>우선 확인할 현장</h2>${flagged.length > attention.length ? html`<p class="hqm-muted">급한 순 ${attention.length}곳만 표시</p>` : ''}</div><span class="hqm-badge">${flagged.length}곳</span></div>
         <div class="hqm-priority-list">${attention.length ? attention.map(s => {
             const result = judge(s), target = result.target || { hqtab: 'log' };
@@ -562,8 +562,8 @@ const recordFilters = () => view === 'log' ? [] : view === 'complaint' ? [['all'
 const periodSelect = () => html`<select aria-label="기록 기간" data-hq-field="period">${options([['all', '전체 기간'], ['1', '오늘'], ['7', '최근 7일'], ['30', '최근 30일'], ...(view === 'complaint' ? [['stale', '장기 미해결']] : [])], period)}</select>`;
 const recordSortSelect = () => html`<select aria-label="기록 정렬" data-hq-field="sort">${options([['newest', '최근 날짜순'], ['oldest', '오래된 날짜순']], recordSort)}</select>`;
 const menuSortSelect = () => { const m = SITE_MENUS[view]; return html`<select data-hq-field="sort" aria-label="현장 정렬">${options([...Object.entries(m.sorts), ['name', ['현장명순']], ['updated', ['최근 집계순']]].map(([key, [label]]) => [key, label + (menuSort[view] === key && sortDirection[view] === -1 ? ' · 역순' : '')]), menuSort[view])}</select>`; };
-// ── 공통 틀(12-06 · 웹 테마만) — 레일 → 앱 메뉴 열(hqm-lnb) → 본문(제목줄 · 도구 막대 · 표). 시안 scratch/hq-frame-1206.
-//   탭마다 짜임새가 달라서 하나로 맞췄다(12-06). 파일럿은 옛 머리·탭·패널 그대로 — web 인자가 거짓
+// ── 공통 틀(12-06 · 웹 테마만) — 레일 → 앱 메뉴 열(hqm-lnb) → 본문(제목줄 · 도구 막대 · 표). 시안 로컬 작업본
+// 탭마다 짜임새가 달라서 하나로 맞췄다(12-06). 파일럿은 옛 머리·탭·패널 그대로 — web 인자가 거짓
 function lnb(scoped) {
     if (scoped) {
         const c = state.hqCurrent, s = currentSite();
@@ -652,7 +652,7 @@ export function renderHq() {
         root.addEventListener('compositionend', e => { if (e.target.dataset.hqField === 'query') updateSearch(e); });
         root.addEventListener('change', e => {
             const field = e.target.dataset.hqField;
-            // 주간보고 화면에선 위 '조회할 현장'이 보고서의 현장을 고른다(QA 12-01 §5 — 전체 현장으로 돌아가고 첫 현장으로 만들었다)
+            // 주간보고 화면에선 위 '조회할 현장'이 보고서의 현장을 고른다(QA 12-01 — 전체 현장으로 돌아가고 첫 현장으로 만들었다)
             if (field === 'site' && view === 'agent') { agent.aptId = e.target.value; renderHq(); return; }
             if (field === 'site') { if (e.target.value) openHqSite({ dataset: { aptId: e.target.value } }); else closeHqSite(); return; }
             if (field === 'agentWeek') { agent.start = e.target.value; return; }
@@ -742,7 +742,7 @@ function showRecord(r, opener, as, aptId, siteName) {
     dialog.innerHTML = html`<div class="hqm-drawer-shell"><header><div><span>${siteName} · ${LABELS[as]}</span><h2 id="hqmDrawerTitle">${as === 'log' ? shortDate(r.date) + ' 업무일지' : r.title || '민원 내용'}</h2></div><button type="button" class="hqm-icon-btn" aria-label="상세 닫기" title="상세 닫기" data-action="closeHqRecord">${icon('close')}</button></header>
         <div class="hqm-drawer-body"><dl><dt>${as === 'complaint' ? '접수일' : '작성일'}</dt><dd>${shortDate(r.date)}</dd>${as !== 'log' ? html`<dt>상태</dt><dd>${as === 'approval' ? recordStatus(r) : r.status || '상태 미기재'}</dd>` : ''}${r.submittedAt ? html`<dt>최근 상신</dt><dd>${shortDate(kstDate(r.submittedAt))}</dd>` : ''}</dl>${detail}</div></div>`;
     // close 이벤트는 한 박자 늦게 온다 — 닫자마자 다른 기록을 열면, 앞 창의 늦은 close 가 새 창 위에서 터져
-    //   새 창의 사진 받기를 조용히 끊었다(2026-11-17 검사 U7 에서 재현 · 결재 첨부도 같았다). 다시 열려 있으면 무시한다.
+    // 새 창의 사진 받기를 조용히 끊었다(2026-11-17 검사 U7 에서 재현 · 결재 첨부도 같았다). 다시 열려 있으면 무시한다.
     const onClose = () => { if (dialog.open) return; dialog.removeEventListener('close', onClose); closeDrawerFiles(); if (opener.isConnected) opener.focus(); if (renderPending) renderHq(); };
     dialog.addEventListener('close', onClose);
     if (!dialog.open) dialog.showModal();

@@ -13,7 +13,7 @@ import { markPageBreaks, printHtml } from './print.js';
 // 회의 유형 토글
 // ============================================
 // 첨부 사진 배치 — 한 쪽에 몇 장(10-19). 'auto' = 사진 수에 맞춰 한 쪽에 모으기
-//   rawData.photoPerPage 로 저장해 '문서 수정'에서 되살린다. 폼 초기화는 'auto' 로(§4.10 체크리스트).
+// rawData.photoPerPage 로 저장해 '문서 수정'에서 되살린다. 폼 초기화는 'auto' 로(체크리스트).
 let _meetPhotoPerPage = 'auto';
 function setMeetPhotoPerPage(v) {
     _meetPhotoPerPage = ['1', '2', '4'].includes(String(v)) ? String(v) : 'auto';
@@ -49,9 +49,9 @@ function setMeetType(type) {
 
 // ============================================
 // 회의록 새 서식(12-09) — 안건마다 제안 사유·추진 내용·의결 요청·기대 효과·회의 결과. 회계표 없음.
-//   ui-v2 현장은 새 서식으로 쓴다(12-25 부터 전 현장 기본) — uiV2:false 로 되돌린 현장만 옛 서식.
-//   저장본은 rawData.agendas 가 있으면 새 서식, 없으면 옛 서식으로 되살린다(어느 현장이든 옛 회의록은 옛 칸으로 고친다).
-//   입력값은 화면(#meetAgendaList)이 원본이다 — 따로 든 배열이 없어 화면과 저장값이 어긋날 일이 없다.
+// ui-v2 현장은 새 서식으로 쓴다(12-25 부터 전 현장 기본) — uiV2:false 로 되돌린 현장만 옛 서식.
+// 저장본은 rawData.agendas 가 있으면 새 서식, 없으면 옛 서식으로 되살린다(어느 현장이든 옛 회의록은 옛 칸으로 고친다).
+// 입력값은 화면(#meetAgendaList)이 원본이다 — 따로 든 배열이 없어 화면과 저장값이 어긋날 일이 없다.
 // ============================================
 let _meetV2 = null;   // null = 현장 설정(body.ui-v2)을 따른다 · true/false = 불러온 회의록의 서식
 const meetV2 = () => _meetV2 ?? document.body.classList.contains('ui-v2');
@@ -125,8 +125,8 @@ function delMeetAgenda(i) {
 }
 
 // 전월 기록에서 골라 넣기(12-09) — 일지 전체를 붙이던 '전월 일지에서 초안 생성'을 새 서식에선 이걸로.
-//   법정 점검(완료) · 보수(합친 한 줄 + 건별) · 민원(합친 한 줄 + 처리 중) · 일지(매일 하는 일 뺀 줄)를 보여 주고 고른 줄만 넣는다.
-//   처음 체크: 점검 · 보수 합계 · 민원 합계 — 관리단 보고에 들어가는 줄. 건별·일지는 골라야 들어간다.
+// 법정 점검(완료) · 보수(합친 한 줄 + 건별) · 민원(합친 한 줄 + 처리 중) · 일지(매일 하는 일 뺀 줄)를 보여 주고 고른 줄만 넣는다.
+// 처음 체크: 점검 · 보수 합계 · 민원 합계 — 관리단 보고에 들어가는 줄. 건별·일지는 골라야 들어간다.
 async function pickPrevRecords() {
     const prevStr = prevMonthStr(), prevMonthNum = Number(prevStr.split('-')[1]);
     const inMonth = col => aptCol(col).where('date', '>=', prevStr + '-01').where('date', '<=', prevStr + '-31').get();
@@ -141,7 +141,7 @@ async function pickPrevRecords() {
         const comps = rows(cp);
         const sum = maints.reduce((t, m) => t + (Number(m.amount) || 0), 0);
         // 매일 하는 일 거르기 — 같은 줄이 3일 이상 나오면 일과로 본다(순찰·청소 입회 등)
-        // ponytail: 글자가 조금만 달라도 다른 줄로 센다. 일과가 새어 나오면 비슷한 줄 묶기(앞 10자 비교 등)로
+        // 설계 메모: 글자가 조금만 달라도 다른 줄로 센다. 일과가 새어 나오면 비슷한 줄 묶기(앞 10자 비교 등)로
         // 줄머리는 글머리(- · ① 1.)만 지운다 — 숫자째 지우면 '305호'·'5층'이 '호'·'층'이 됐다(12-09 확인)
         const days = new Map();
         rows(wl).forEach(l => new Set(String(l.content || '').split('\n').map(t => t.replace(/^\s*(?:[-•·*]|[①-⑳]|\d{1,2}[.)])\s*/, '').trim()).filter(t => t.length >= 4))
@@ -171,8 +171,8 @@ async function pickPrevRecords() {
 }
 
 // 새 서식 인쇄본 — 옛 서식과 같은 머리표(회의일시·참석자) + 전월 업무보고 + 안건 목록 + 안건별 표.
-//   안건 하나(제목+표)는 쪽 사이에서 안 쪼개진다(break-inside). 한 장 맞추기(fitMeetOnePage)는 안 한다 — 안건 수만큼 쪽이 는다.
-//   meet-v2 class 가 그 표시다(저장본 정제에서 class 는 남는다 · approvals.js sanitizeStoredHtml).
+// 안건 하나(제목+표)는 쪽 사이에서 안 쪼개진다(break-inside). 한 장 맞추기(fitMeetOnePage)는 안 한다 — 안건 수만큼 쪽이 는다.
+// meet-v2 class 가 그 표시다(저장본 정제에서 class 는 남는다 · approvals.js sanitizeStoredHtml).
 function meetDocV2Html({ docTitle, meetDateStr, meetTime, meetPlace, room, isTemp, attachedImagesHtml }) {
     const H = 'background-color: #E8EAF6; border: 1px solid #000; text-align: center; padding: 7px; font-weight: bold; vertical-align: middle; -webkit-print-color-adjust: exact; print-color-adjust: exact;';
     const D = 'border: 1px solid #000; padding: 7px 10px; vertical-align: top; text-align: left;';
@@ -248,7 +248,7 @@ async function loadWorklogsToReport() {
         snap.forEach(d => { const x = d.data(); if (x.content && x.content.trim()) logs.push({ date: x.date || '', content: x.content.trim() }); });
         if (!logs.length) { uiAlert(`${prevMonthNum}월 일지가 없습니다.`); return; }
         logs.sort((a, b) => a.date.localeCompare(b.date));
-        // ponytail: 서버 프록시 입력 상한(2만자) 아래로 자름 — 넘치면 조용히 뒤를 버리는 대신 안내를 남김
+        // 설계 메모: 서버 프록시 입력 상한(2만자) 아래로 자름 — 넘치면 조용히 뒤를 버리는 대신 안내를 남김
         let joined = logs.map(l => l.content).join('\n');
         if (joined.length > 15000) joined = joined.slice(0, 15000) + '\n(분량이 많아 뒷부분 생략)';
         const ta = document.getElementById('lastMonthReport');
@@ -424,10 +424,10 @@ function generateMeetDoc() {
     const eAccTotal = ea1+ea2+ea3+ea4+ea5+ea6;
 
     // 첨부 사진 — 사진 수에 맞춰 한 쪽에 모은다(10-19).
-    //   1장 = 크게 · 2장 = 위아래 · 3~4장 = 2×2 · 5~6장 = 2×3 · 7장 이상 = 2×4(쪽마다 8장, 넘치면 다음 쪽).
-    //   예전엔 사진마다 종이 폭으로 한 쪽씩 차지했다(7장 = 7쪽).
-    //   표로 짠다 — 인쇄에서 flex 는 쪽을 못 나누고(§4.9), 표는 줄 단위로 넘어간다. 높이 상한(mm)은 A4 인쇄 칸 277mm 에서
-    //   제목 몫을 뺀 것을 줄 수로 나눈 값 — scripts/check-meet-pages.mjs ⑥ 이 사진 수별 쪽 수를 실제 조각내기로 잰다.
+    // 1장 = 크게 · 2장 = 위아래 · 3~4장 = 2×2 · 5~6장 = 2×3 · 7장 이상 = 2×4(쪽마다 8장, 넘치면 다음 쪽).
+    // 예전엔 사진마다 종이 폭으로 한 쪽씩 차지했다(7장 = 7쪽).
+    // 표로 짠다 — 인쇄에서 flex 는 쪽을 못 나누고, 표는 줄 단위로 넘어간다. 높이 상한(mm)은 A4 인쇄 칸 277mm 에서
+    // 제목 몫을 뺀 것을 줄 수로 나눈 값 — scripts/check-meet-pages.mjs ⑥ 이 사진 수별 쪽 수를 실제 조각내기로 잰다.
     let attachedImagesHtml = '';
     const meetPhotos = state.currentMeetPhotos || [];
     if (meetPhotos.length > 0) {
@@ -445,11 +445,11 @@ function generateMeetDoc() {
     }
 
     // 참석자란 호수 — 첫 현장만 고정(10-19). 다른 현장은 직함만.
-    // ponytail: 현장 하나라 하드코딩. 현장마다 호수를 넣게 되면 apartments 문서(또는 users title)에 두고 읽는다
+    // 설계 메모: 현장 하나라 하드코딩. 현장마다 호수를 넣게 되면 apartments 문서(또는 users title)에 두고 읽는다
     const room = APT_ID === 'sample-site-1' ? { chair: ' (209호)', vice: ' (707호)' } : { chair: '', vice: '' };
     // 맨 끝 현장명 줄 — 위 간격 40→20px(10-19 · 아래 여백을 위 여백에 맞춤): 40px 이면 보통 분량에서 이 줄만 2쪽으로 밀려
-    //   1쪽 아래가 28mm 비었다(위는 10mm). break-before:avoid — 그래도 안 들어가면 혼자 넘어가지 말고 앞 칸(회계보고)과 같이 간다.
-    //   approvals.js viewApproval 이 옛 저장본에도 같은 값을 건다(한 쌍)
+    // 1쪽 아래가 28mm 비었다(위는 10mm). break-before:avoid — 그래도 안 들어가면 혼자 넘어가지 말고 앞 칸(회계보고)과 같이 간다.
+    // approvals.js viewApproval 이 옛 저장본에도 같은 값을 건다(한 쌍)
 
     const meetDocHtml = meetV2() ? meetDocV2Html({ docTitle, meetDateStr, meetTime, meetPlace, room, isTemp, attachedImagesHtml }) : `
         <div id="meetDocInner" style="padding: 0 3mm; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; word-break: keep-all; overflow-wrap: anywhere; width: 100%; max-width: 210mm; min-height: calc(297mm - 24mm); margin: 0 auto; box-sizing: border-box;">
@@ -600,13 +600,13 @@ function generateMeetDoc() {
 }
 
 // 본문 한 장 맞추기(10-19) — 인쇄 한 쪽(190×277mm)을 넘으면 본문 전체를 zoom 으로 줄여 한 장에 넣는다.
-//   2%씩 내려 가며 들어가는 가장 큰 배율을 고른다. 80% 아래로는 안 줄인다(12pt → 9.6pt — 더 작으면 회장님들이 못 읽는다):
-//   그보다 길면 줄이지 않고 지금처럼 다음 쪽으로 넘긴다.
-//   zoom 은 문서(#meetDocInner) 안에 인라인으로 남아 저장·인쇄·쪽 경계 재기에 그대로 간다.
-//   화면이 아니라 인쇄 창과 같은 문서(print.js printHtml)를 화면 밖 틀에 그려서 잰다 — 앱 화면은 줄 간격이 인쇄보다 넓고
-//   (앱 1.73배 · 인쇄 기본 약 1.3배), 미리보기 폭도 처음엔 A4 가 아니라 화면에서 재면 틀린다(10-19 실측: 줄여야 할 때 안 줄였다).
-//   동기로 잰다(document.write) — submitMeeting 이 생성 직후 바로 innerHTML 을 저장한다. 틀은 스크립트를 못 돌린다(sandbox).
-//   approvals.js viewApproval 이 옛 저장본에도 부른다.
+// 2%씩 내려 가며 들어가는 가장 큰 배율을 고른다. 80% 아래로는 안 줄인다(12pt → 9.6pt — 더 작으면 회장님들이 못 읽는다):
+// 그보다 길면 줄이지 않고 지금처럼 다음 쪽으로 넘긴다.
+// zoom 은 문서(#meetDocInner) 안에 인라인으로 남아 저장·인쇄·쪽 경계 재기에 그대로 간다.
+// 화면이 아니라 인쇄 창과 같은 문서(print.js printHtml)를 화면 밖 틀에 그려서 잰다 — 앱 화면은 줄 간격이 인쇄보다 넓고
+// (앱 1.73배 · 인쇄 기본 약 1.3배), 미리보기 폭도 처음엔 A4 가 아니라 화면에서 재면 틀린다(10-19 실측: 줄여야 할 때 안 줄였다).
+// 동기로 잰다(document.write) — submitMeeting 이 생성 직후 바로 innerHTML 을 저장한다. 틀은 스크립트를 못 돌린다(sandbox).
+// approvals.js viewApproval 이 옛 저장본에도 부른다.
 const MEET_PAGE_H = 277 * 96 / 25.4, MEET_MIN_ZOOM = 0.8;
 let meetFitFrame = null;
 function fitMeetOnePage(inner) {
@@ -688,7 +688,7 @@ function submitMeeting(action) {
     const date = document.getElementById('meetDate').value || getTodayStr();
     // 고치는 중이면 무엇을 바꾸는지 밝힌다(10-19 — '공유하시겠습니까?'만 보고 저장해 옛 회의록이 덮였다)
     // 방금 저장한 것과 글자까지 같은 새 회의록이면 한 번 더 묻는다 — 공유 뒤 폼이 남아 있어 다시 누르면
-    //   같은 제목·날짜 공유본이 두 건 생겼다(QA 12-01 §3). 막지는 않는다(일부러 하나 더 만들 수도 있다).
+    // 같은 제목·날짜 공유본이 두 건 생겼다(QA 12-01 ). 막지는 않는다(일부러 하나 더 만들 수도 있다).
     const fp = JSON.stringify([title, date, action, formSnap]);
     const again = !editingId && state.lastMeetSavedFp === fp;
     const msg = editingId
@@ -740,7 +740,7 @@ function submitMeeting(action) {
 // 회의록 로드
 // ============================================
 // 열어 둔 회의록이 다른 세션에서 고쳐지거나 지워지면(또는 관리단에게 안 보이는 임시저장으로 돌아가면) 본문·인쇄 버튼을 닫는다.
-//   닫기만 한다 — 다시 그려 주면 보던 사람이 바뀐 줄 모른 채 인쇄할 수 있다. 다시 열면 최신본이다.
+// 닫기만 한다 — 다시 그려 주면 보던 사람이 바뀐 줄 모른 채 인쇄할 수 있다. 다시 열면 최신본이다.
 function closeMeetIfChanged() {
     const view = document.getElementById('meetViewArea');
     const id = view?.dataset.openId;
@@ -768,7 +768,7 @@ function loadMeetings() {
 
         snapshot.forEach(doc => { const data = doc.data(); data.id = doc.id; state.meetingsData.push(data); });
         // 회의일 순(최근 회의가 위) — 저장 순이면 옛 회의록을 고친 순간 맨 위로 올라와 '7월 15일'로 보여
-        //   "오늘 쓴 게 어디 갔지?"가 됐다(10-16 · 10-19 UX 점검). 같은 날이면 저장 순(쿼리 순서, 안정 정렬)
+        // "오늘 쓴 게 어디 갔지?"가 됐다(10-16 · 10-19 UX 점검). 같은 날이면 저장 순(쿼리 순서, 안정 정렬)
         state.meetingsData.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
         // 날짜에 이름표 — 회의일과 마지막 저장일이 다르면 둘 다(어느 날짜인지 몰라 헷갈렸다)
         const when = (d) => {
@@ -776,7 +776,7 @@ function loadMeetings() {
             return saved && saved !== d.date ? `회의일 ${dateKo(d.date)} · 마지막 저장 ${dateKo(saved)}` : `회의일 ${dateKo(d.date)}`;
         };
 
-        // 데스크톱 그룹웨어식(ui-v2) 표 칸 — 회의일 · 구분. 평소엔 .v2d 로 숨는다
+        // 개편 데스크톱 레이아웃(ui-v2) 표 칸 — 회의일 · 구분. 평소엔 .v2d 로 숨는다
         const v2Cols = (d) => html`<span class="meet-card-d v2d">${dateKo(d.date)}</span><span class="meet-card-k v2d">${(d.rawData?.meetType || 'regular') === 'temp' ? '임시회의' : '정기회의'}</span>`;
         const v2n = document.getElementById('meetV2Sub');
         if (v2n) v2n.textContent = `관리단과 공유된 ${state.meetingsData.filter(d => d.status !== '임시저장').length}건`;
@@ -877,7 +877,7 @@ function restoreMeetingForm(rawData) {
     clearAccCarry(); // 13c: 남아 있던 이월이 불러온 누적값을 덮어쓰지 않게
     calcAcc();
     // 회계표는 이제 항상 펼쳐져 있다(2026-08-26).
-    //   예전엔 여기서 accDetails.open 을 켰다. <details> 가 <div> 로 바뀌어 죽은 줄이라 지웠다.
+    // 예전엔 여기서 accDetails.open 을 켰다. <details> 가 <div> 로 바뀌어 죽은 줄이라 지웠다.
 
     state.currentMeetPhotos = [...(rawData.meetPhotos || [])];
     renderPhotos('meet');
@@ -905,7 +905,7 @@ function editMeeting(id) {
         setMeetSaveLabel(doc.status === '최종저장'); // 공유된 문서 수정이면 '수정 저장'
         restoreMeetingForm(doc.rawData);
         // 확인창 뒤에 안내창을 또 띄우지 않는다 — 두 번 눌러야 했고 '아래 문서'는 PC(문서가 오른쪽)에서 틀렸다(10-19 UX 점검).
-        //   무엇을 고치는 중인지는 저장 버튼('수정 저장')과 저장 확인창(editingMeetName)이 말한다
+        // 무엇을 고치는 중인지는 저장 버튼('수정 저장')과 저장 확인창(editingMeetName)이 말한다
         uiToast(doc.status === '최종저장' ? '회의록을 불러왔어요. 고친 뒤 [수정 저장]을 눌러 주세요.' : '임시 저장한 회의록을 불러왔어요. 이어서 쓰면 돼요.', 'info', 3500);
     });
 }
@@ -917,17 +917,17 @@ async function aiRefineMeet(targetId) {
     showLoading('AI 회의 안건 생성 중...');
     
     // 마지막 두 문장이 각각 실측으로 들어온 것이다(scripts/compare-ai-quality.mjs, 8케이스×3회):
-    //   · '지어내지 말 것' — 없으면 막연한 표현을 구체 숫자로 메운다
-    //   · '마크다운 금지' — 이 결과는 textarea 로 들어가고 문서에선 utils/text.js 의 formatIndent() 를
-    //     지나는데, 그 함수는 HTML 이스케이프만 하고 마크다운을 변환하지 않는다.
-    //     즉 '**굵게**' 가 인쇄된 회의록에 별표 그대로 찍힌다. 지금 배포본(3.5-flash)이 22/24 오염이었다.
-    //     이 한 절로 0/24. formatIndent 가 마크다운을 렌더하게 바뀌면 이 절은 빼도 된다(한 쌍).
+    // · '지어내지 말 것' — 없으면 막연한 표현을 구체 숫자로 메운다
+    // · '마크다운 금지' — 이 결과는 textarea 로 들어가고 문서에선 utils/text.js 의 formatIndent 를
+    // 지나는데, 그 함수는 HTML 이스케이프만 하고 마크다운을 변환하지 않는다.
+    // 즉 '**굵게**' 가 인쇄된 회의록에 별표 그대로 찍힌다. 지금 배포본(3.5-flash)이 22/24 오염이었다.
+    // 이 한 절로 0/24. formatIndent 가 마크다운을 렌더하게 바뀌면 이 절은 빼도 된다(한 쌍).
     const systemPrompt = `입력된 텍스트를 회의 안건 형식에 맞게 명확한 개조식(번호 매기기 등)으로 요약 및 변환하시오. 격식 있는 문어체를 사용하며 불필요한 사담은 배제할 것. 결과 텍스트만 출력할 것. 원본에 있는 금액·수량은 결과에도 반드시 남기고, 원본에 없는 날짜·금액·수치를 새로 지어내지 말 것. 별표(*)나 우물정(#) 같은 마크다운 기호는 쓰지 말고 일반 텍스트로만 쓸 것.`;
 
     try {
         // quality:'high' 를 뗐다(2026-08-26). 실측에서 lite 가 전 항목 우위였다 —
-        //   형식 24/24 동률, 사실누락 0/69, 지어냄 1/24(상위 9/24), 마크다운 0/24(상위 22/24),
-        //   중앙 1.3초(상위 7.9초). 상위 모델은 같은 날 503 을 세 번 냈다.
+        // 형식 24/24 동률, 사실누락 0/69, 지어냄 1/24(상위 9/24), 마크다운 0/24(상위 22/24),
+        // 중앙 1.3초(상위 7.9초). 상위 모델은 같은 날 503 을 세 번 냈다.
         const text = await geminiText({ prompt: content, system: systemPrompt, temperature: 0.3 });
         const targetEl = document.getElementById(targetId);
         targetEl.value = text.trim();
@@ -945,9 +945,9 @@ function resetMeetForm() {
 }
 
 // '새 회의록 쓰기'(10-19) — 고치던 회의록이 폼에 남아 있으면 '새로 쓰기'가 곧 그 회의록 고치기였다:
-//   새로 쓴 10월 내용이 7월 회의록을 통째로 덮고 원본은 남지 않았다(예시 데이터로 재현 · §4.10).
-//   고치던 중이면 그만둘지 묻고 폼을 비운다. 고치던 게 없으면 쓰던 새 초안은 그대로 둔다.
-//   open = main.js 의 탭 이동(진입 훅까지 타야 미리보기가 그려진다)
+// 새로 쓴 10월 내용이 7월 회의록을 통째로 덮고 원본은 남지 않았다(예시 데이터로 재현).
+// 고치던 중이면 그만둘지 묻고 폼을 비운다. 고치던 게 없으면 쓰던 새 초안은 그대로 둔다.
+// open = main.js 의 탭 이동(진입 훅까지 타야 미리보기가 그려진다)
 function newMeeting(open) {
     if (!state.editingMeetId) return open();
     uiConfirm({ ok: '새로 쓰기', msg: html`${editingMeetName()}을 그만 고치고 새로 쓸까요?<br><span class="modal-note">고치던 내용은 저장되지 않아요. 원래 회의록은 그대로예요.</span>` }, () => { clearMeetForm(); open(); });
@@ -959,7 +959,7 @@ function editingMeetName() {
     return m ? `${dateKo(m.date)} 회의록 '${m.title || ''}'` : '저장된 회의록';
 }
 
-// 작성 폼 비우기 — 초기화와 '새 회의록 쓰기'가 같이 쓴다(비우는 항목이 갈리면 한쪽만 고쳐진다 · §9 체크리스트)
+// 작성 폼 비우기 — 초기화와 '새 회의록 쓰기'가 같이 쓴다(비우는 항목이 갈리면 한쪽만 고쳐진다 체크리스트)
 function clearMeetForm() {
         // 회의 유형: 기본 정기회의로 · 사진 배치: 자동으로
         setMeetType('regular');
@@ -1014,7 +1014,7 @@ function clearMeetForm() {
 // ── 회의록 미리보기 축소(fit-to-width) ─────────────────────────────
 // 정식 A4 서식 문서를 우측 칸 폭에 맞춰 "작은 페이지"처럼 축소. transform 만 적용하므로
 // meetDocContent.innerHTML 은 원본 그대로 → printDoc(인쇄/PDF)에는 영향 없음.
-// ponytail: 페이지 폭을 794px(A4 96dpi 근사)로 가정. 서식이 크게 바뀌면 이 값만 조정.
+// 설계 메모: 페이지 폭을 794px(A4 96dpi 근사)로 가정. 서식이 크게 바뀌면 이 값만 조정.
 const MEET_PREVIEW_PAGE_W = 794;
 function fitMeetDocPreview() {
     const doc = document.getElementById('meetDocContent');

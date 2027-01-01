@@ -1,25 +1,25 @@
 // 본사 에이전트(주간 취합) 화면 검사 — public/js/features/hq.js · 청사진 3단계(2026-11-17)
 //
-//   node scripts/check-hq-agent.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-hq-agent.mjs --mutate   지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// node scripts/check-hq-agent.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-hq-agent.mjs --mutate 지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
 //
 // 실제 앱(lib/fake-app.mjs · Edge)을 본사 화면으로 바꾸고, 서버 응답만 페이지 안에서 대신한다.
 // hqWeekly 응답은 진짜 계산 모듈(functions/weekly.js)로 Node 에서 만든다 — 화면이 실제 모양을 받는다.
 // 지키는 것:
-//   A1 데모·QA 본사(demo-hq)에만 '에이전트' 메뉴 · 파일럿·예시 화면엔 없고 억지로 가도 안 열린다
-//   A2 지난주(월~일)가 기본 · 만들기 → hqWeekly{aptId,start} 한 번 · 도는 중엔 단계 '모으는 중'·버튼 잠금 · 끝나면
-//      단계별 실제 건수 · 정해진 말 요약 · 오른쪽 업무표 줄 수 = 응답 줄 수 · 다음 주 확인 · 반복(4층 누수 3주째)
-//   A3 원문 글자는 글자로(XSS) — 업무표·다음 주 확인 둘 다
-//   A4 '원문' = 기존 상세창(일지 원문 · 사진은 hqFile kind logs 로) · 민원은 민원으로
-//   A5 서버 오류 → 작업에 오류 문구 · 목록에 없는 원문 → 안내(화면이 멎지 않는다)
-//   A7 회사 기준(11-18 · workflow.js + 서버 messages.js 실제 코드) — 데모 본사 메뉴 · 새 기준(기한 없음·현장 전부) · 새 판(key 그대로)
-//      · 상세엔 처리 상태 칸 없음 · 글자는 글자로 · 파일럿은 메뉴 없고 억지로 열어도 올리기 버튼 없음(서버 canPublish)
-//   A8 업무지시 마무리(11-18) — 목록 '기한 지남 n곳'(완료한 곳 빼고 · 화면 계산) · 상세 '본사 확인' 칸 · 완료한 현장에만 확인 단추 → 누르면 시각
-//      · 파일럿 본사엔 확인 칸도 기한 지남도 없다(서버 preview 로만 켠다)
-//   A9 교육·자격 기한(11-18) — 데모 본사 메뉴 · 등록 → 남은 날 · 현장에 보내기 = 정해진 id 업무지시 · 현장 완료 → 완료 n/m · 다음 회차 · 파일럿 막힘
-//   A13 긴급·보완 요청(12-06) — 서버: 긴급은 데모 본사 업무지시만 · 보완은 완료한 현장만(진행중으로·본사 확인 지움·사유는 본사 줄) · 화면: (긴급) 머리표·긴급 묶음 · 보완 요청 단추→사유→현장 상태 '보완 요청' · 다시 완료하면 풀림
-//   A14 받는 현장이 많을 때(12-06) — 찾기 칸 · 찾은 현장만 전체 선택 · 고른 수 · 찾기를 지워도 고른 것 유지 · 8곳 이하엔 찾기 칸 없음
-//   A6 웹 테마(12-03 B안) — 남보라 위 막대 · 옅은 메뉴·흰 본문 · 보라 강조 하나 — 데모·QA 본사에만 · 파일럿은 기본 그대로(실제 계산된 색으로 본다)
+// A1 데모·QA 본사(demo-hq)에만 '에이전트' 메뉴 · 파일럿·예시 화면엔 없고 억지로 가도 안 열린다
+// A2 지난주(월~일)가 기본 · 만들기 → hqWeekly{aptId,start} 한 번 · 도는 중엔 단계 '모으는 중'·버튼 잠금 · 끝나면
+// 단계별 실제 건수 · 정해진 말 요약 · 오른쪽 업무표 줄 수 = 응답 줄 수 · 다음 주 확인 · 반복(4층 누수 3주째)
+// A3 원문 글자는 글자로(XSS) — 업무표·다음 주 확인 둘 다
+// A4 '원문' = 기존 상세창(일지 원문 · 사진은 hqFile kind logs 로) · 민원은 민원으로
+// A5 서버 오류 → 작업에 오류 문구 · 목록에 없는 원문 → 안내(화면이 멎지 않는다)
+// A7 회사 기준(11-18 · workflow.js + 서버 messages.js 실제 코드) — 데모 본사 메뉴 · 새 기준(기한 없음·현장 전부) · 새 판(key 그대로)
+// · 상세엔 처리 상태 칸 없음 · 글자는 글자로 · 파일럿은 메뉴 없고 억지로 열어도 올리기 버튼 없음(서버 canPublish)
+// A8 업무지시 마무리(11-18) — 목록 '기한 지남 n곳'(완료한 곳 빼고 · 화면 계산) · 상세 '본사 확인' 칸 · 완료한 현장에만 확인 단추 → 누르면 시각
+// · 파일럿 본사엔 확인 칸도 기한 지남도 없다(서버 preview 로만 켠다)
+// A9 교육·자격 기한(11-18) — 데모 본사 메뉴 · 등록 → 남은 날 · 현장에 보내기 = 정해진 id 업무지시 · 현장 완료 → 완료 n/m · 다음 회차 · 파일럿 막힘
+// A13 긴급·보완 요청(12-06) — 서버: 긴급은 데모 본사 업무지시만 · 보완은 완료한 현장만(진행중으로·본사 확인 지움·사유는 본사 줄) · 화면: (긴급) 머리표·긴급 묶음 · 보완 요청 단추→사유→현장 상태 '보완 요청' · 다시 완료하면 풀림
+// A14 받는 현장이 많을 때(12-06) — 찾기 칸 · 찾은 현장만 전체 선택 · 고른 수 · 찾기를 지워도 고른 것 유지 · 8곳 이하엔 찾기 칸 없음
+// A6 웹 테마(12-03 B안) — 남보라 위 막대 · 옅은 메뉴·흰 본문 · 보라 강조 하나 — 데모·QA 본사에만 · 파일럿은 기본 그대로(실제 계산된 색으로 본다)
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -152,7 +152,7 @@ const TESTS = {
     async A3(app) {
         const { page } = app;
         await openHq(page, 'demo-hq'); await goAgent(page);
-        // QA 12-01 §5 — 위 '조회할 현장'으로 두 번째 현장을 고르면 그 현장으로 보고서를 만든다(전체 현장으로 돌아가 첫 현장으로 만들었다)
+        // QA 12-01 — 위 '조회할 현장'으로 두 번째 현장을 고르면 그 현장으로 보고서를 만든다(전체 현장으로 돌아가 첫 현장으로 만들었다)
         const pick = await page.evaluate(() => { const sel = document.querySelector('#hqView select[data-hq-field="site"]'); sel.value = 'apt-b'; sel.dispatchEvent(new Event('change', { bubbles: true }));
             return { menu: window.__hq.currentHqMenu(), shown: document.querySelector('#hqView select[data-hq-field="site"]').value, ask: document.querySelectorAll('#hqView select[data-hq-field="site"], #hqView select[data-hq-field="agentSite"]').length === 1 ? 'apt-b' : 'two-site-selects' }; });
         await page.evaluate(() => window.__hq.hqAgentRun());
@@ -288,7 +288,7 @@ const TESTS = {
             await msgHandlers.hqMessages({ method: 'POST', headers: { authorization: 'Bearer ' + token, origin: 'http://localhost:5599' }, body }, out);
             return out;
         };
-        const past = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);   // §8-11 — 실행일 기준 사흘 전
+        const past = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);   // -11 — 실행일 기준 사흘 전
         await srv('hqDemo', { action: 'create', requestId: 'a8-task', kind: 'task', title: '소화기 점검표 제출', body: '이번 주까지 올려 주세요', due: past, aptIds: ['apt-a', 'apt-b'] });
         await srv('a8-staff', { action: 'reply', id: 'a8-task', requestId: 'a8-r1', text: '올렸습니다', status: 'done' });
         await srv('hq', { action: 'create', requestId: 'a8-pilot', kind: 'task', title: '파일럿 지시', body: '본문', due: past, aptIds: ['site-a'] });
@@ -356,7 +356,7 @@ const TESTS = {
             (await import('/js/store.js')).state.currentUserRole = 'hq'; window.__hq.renderHq();
         });
         const card = () => text(page, '#workflowDialog .wf-duty');
-        const due10 = new Date(Date.now() + 10 * 864e5).toLocaleDateString('sv-SE');   // §8-11 — 실행일 기준 열흘 뒤
+        const due10 = new Date(Date.now() + 10 * 864e5).toLocaleDateString('sv-SE');   // -11 — 실행일 기준 열흘 뒤
         await openHq(page, 'demo-hq'); await wire();
         const nav = await page.evaluate(() => !!document.querySelector('#hqView nav [data-hqtab="duties"]'));
         await page.click('#hqView nav [data-hqtab="duties"]');
@@ -396,7 +396,7 @@ const TESTS = {
         ];
     },
     // A10 데모 본사 계정(예시 데이터 모드 · 11-19) — 실제 로그인과 같은 길(state.hqDemo → onHqEnter). 서버 hqMessages 를 한 번도 안 부르고
-    //   예시 공지·업무지시·회사 기준·교육 기한이 뜨며 확인이 된다 · 에이전트는 예시 일지를 보내 진짜 계산(weekly.js)으로 · 원문도 예시에서
+    // 예시 공지·업무지시·회사 기준·교육 기한이 뜨며 확인이 된다 · 에이전트는 예시 일지를 보내 진짜 계산(weekly.js)으로 · 원문도 예시에서
     async A10(app) {
         const { page } = app;
         await page.exposeFunction('__weekly10', (start, logs, complaints) => buildWeekly({ start }, logs, complaints));

@@ -76,7 +76,7 @@ function addDocTableRow(name, amt, note, highlight) {
 // ── 사진에서 읽어오기 (비교견적) ──────────────────────────────
 // 버튼을 눌렀을 때만 사진이 전송된다(개인정보 처리방침). 첨부만으로는 아무 일도 안 일어난다.
 // 읽은 값은 표에 '채워 넣기'까지다 — 저장은 소장이 확인한 뒤에 한다.
-//   견적 금액이 틀린 채로 결재가 올라가면 손으로 치는 것만 못하다.
+// 견적 금액이 틀린 채로 결재가 올라가면 손으로 치는 것만 못하다.
 // 여러 장 붙였으면 각 장이 한 행이 된다(업체 3곳 비교가 이 표의 쓰임이다).
 async function readDocQuote() {
     const photos = (state.currentDocPhotos || []).filter(p => typeof p === 'string' && p.startsWith('data:image/'));
@@ -204,12 +204,12 @@ function sitePrefix(name) {
 }
 
 // 이미 쓴 문서번호 중 같은 접두어·연도의 최대 일련번호 + 1
-// ponytail: 별도 카운터 문서를 두지 않고 기존 문서에서 최대값을 읽는다. 카운터는 임시저장 삭제·
-//   반려 등으로 실제 문서와 어긋나면 되돌릴 방법이 없지만, 이 방식은 언제 실행해도 스스로 맞는다.
-//   천장: 결재함 구독이 최근 50건이라 그보다 오래된 번호는 못 본다. 연 50건을 넘기는 현장이
-//   생기면 approvals를 docNo로 한 번 조회하는 방식으로 바꿀 것(소장이 직접 고칠 수도 있다).
-//   문자열 정렬로 최대값을 구하면 안 된다: '26-9' > '26-10' 이라 두 자리에서 뒤집힌다.
-//   반드시 숫자로 바꿔 비교할 것.
+// 설계 메모: 별도 카운터 문서를 두지 않고 기존 문서에서 최대값을 읽는다. 카운터는 임시저장 삭제·
+// 반려 등으로 실제 문서와 어긋나면 되돌릴 방법이 없지만, 이 방식은 언제 실행해도 스스로 맞는다.
+// 확장 한계: 결재함 구독이 최근 50건이라 그보다 오래된 번호는 못 본다. 연 50건을 넘기는 현장이
+// 생기면 approvals를 docNo로 한 번 조회하는 방식으로 바꿀 것(소장이 직접 고칠 수도 있다).
+// 문자열 정렬로 최대값을 구하면 안 된다: '26-9' > '26-10' 이라 두 자리에서 뒤집힌다.
+// 반드시 숫자로 바꿔 비교할 것.
 function nextDocSeq(prefix, yy) {
     const head = `${prefix ? prefix + ' ' : ''}${yy}-`;
     let max = 0;
@@ -224,18 +224,18 @@ function nextDocSeq(prefix, yy) {
 
 // 소장이 문서번호 칸을 직접 건드렸는지. 건드린 뒤로는 자동 채번이 값을 바꾸지 않는다.
 // '결재함이 비었으면 번호를 안 찍는다'로 막으려 했더니, 공문이 한 건도 없는 신규 현장에서
-//   번호가 영영 안 채워졌다. 로딩 중과 진짜 빈 상태를 값으로는 구분할 수 없어서 이 방식으로 바꿨다.
+// 번호가 영영 안 채워졌다. 로딩 중과 진짜 빈 상태를 값으로는 구분할 수 없어서 이 방식으로 바꿨다.
 let docNoTouched = false;
 const _docNoEl = document.getElementById('docNo');
 if (_docNoEl) _docNoEl.addEventListener('input', () => { docNoTouched = true; });
 
 // 기안자 기억 — 기기 한 대에 소장 한 명이라 localStorage 로 충분하다.
-// ponytail: 계정별로 나누지 않는다. 한 기기를 여러 소장이 쓰기 시작하면
-//   키에 aptId+uid 를 붙이면 된다(그때까지는 값어치 없는 복잡도).
+// 설계 메모: 계정별로 나누지 않는다. 한 기기를 여러 소장이 쓰기 시작하면
+// 키에 aptId+uid 를 붙이면 된다(그때까지는 값어치 없는 복잡도).
 const DRAFTER_KEY = 'bd_docDrafter';
 // 기안자 = ① 계정에 등록된 실명 ② 없으면 마지막에 손으로 쓴 값.
 // title('관리소장')은 직책이라 이름 자리에 넣지 않는다 — 공문 기안자란에 직책이 박히면
-//   그 문서의 작성 주체가 특정되지 않는다(2026-08-22).
+// 그 문서의 작성 주체가 특정되지 않는다(2026-08-22).
 function recallDrafter() {
     if (state.currentUserName) return state.currentUserName;
     try { return localStorage.getItem(DRAFTER_KEY) || ''; } catch { return ''; }
@@ -266,12 +266,12 @@ export function rememberDrafter() {
 
 // 번호가 한 번 확정되면 다시는 안 바꾼다.
 // 2026-08-24 실사용 장애: generateHWPDoc(미리보기)이 키 칠 때마다 updateDocNoPrefix를 부르는데
-//   자동으로 채운 번호는 docNoTouched가 false라 가드를 못 지나, 결재함 구독이 갱신될 때마다
-//   번호가 화면에서 조용히 바뀌었다. 상신취소해서 임시저장함에 돌아온 문서가 다른 번호로
-//   바뀌는 사고가 났다. 로딩 창(결재함이 아직 안 실림)에서만 다시 계산하고, 실린 뒤엔 잠근다.
+// 자동으로 채운 번호는 docNoTouched가 false라 가드를 못 지나, 결재함 구독이 갱신될 때마다
+// 번호가 화면에서 조용히 바뀌었다. 상신취소해서 임시저장함에 돌아온 문서가 다른 번호로
+// 바뀌는 사고가 났다. 로딩 창(결재함이 아직 안 실림)에서만 다시 계산하고, 실린 뒤엔 잠근다.
 // 2026-08-24: 자동 채번을 화면에서 뗐다(실사용 요청). 아래 두 함수는 호출되지 않는다 —
-//   되살리려면 main.js 의 docDraftDate change 바인딩과 resetDocForm 에서 updateDocNoPrefix()를
-//   다시 부르면 된다. 그때도 '한 번 채우고 잠근다'(docNoLocked)를 반드시 유지할 것.
+// 되살리려면 main.js 의 docDraftDate change 바인딩과 resetDocForm 에서 updateDocNoPrefix를
+// 다시 부르면 된다. 그때도 '한 번 채우고 잠근다'(docNoLocked)를 반드시 유지할 것.
 let docNoLocked = false;
 
 function updateDocNoPrefix() {
@@ -293,9 +293,9 @@ function updateDocNoPrefix() {
 // ============================================
 function generateHWPDoc() {
     // 여기서 채번하지 않는다(2026-08-24 실사용 장애). 미리보기는 키를 칠 때마다 다시 그리는데,
-    //   그때마다 번호를 계산하니 결재함 구독이 갱신될 때 화면의 번호가 조용히 바뀌었다.
-    //   상신취소해서 임시저장함에 돌아온 공문의 번호가 바뀌었다 — 대외 발신 이력이 어긋난다.
-    //   문서번호는 소장이 직접 적는다.
+    // 그때마다 번호를 계산하니 결재함 구독이 갱신될 때 화면의 번호가 조용히 바뀌었다.
+    // 상신취소해서 임시저장함에 돌아온 공문의 번호가 바뀌었다 — 대외 발신 이력이 어긋난다.
+    // 문서번호는 소장이 직접 적는다.
 
     document.getElementById('docPreviewArea').innerHTML = formDocHtml();
     document.getElementById('updateApprovedDocBtn').style.display = state.editingApprovedDocId ? 'block' : 'none';
@@ -314,13 +314,13 @@ const formDocHtml = () => buildOfficialDocHtml({
 }, getAptName(), renderDocumentBlocks());
 
 // 본문 사진 1쪽 맞추기 — 사진을 넣거나 뺀 뒤 미리보기를 그릴 때 한 번.
-//   손대지 않은 사진(auto)만 움직인다: 1장이면 한 줄에 1장, 2장 이상이면 둘씩 나란히(4장 = 2×2) 놓고, 기안용지가 1쪽에서
-//   끝나는 가장 큰 크기(5% 단위)를 고른다. 30% 아래로는 안 줄인다 — 그래도 안 들어가면(글이 길면) 100% 로 두고 2쪽에 잇는다.
-//   쪽 수는 인쇄와 같은 조각내기로 잰다(print.js framePages). 글을 더 적어 넘치는 건 따라가지 않는다 — '2쪽' 선을 보고 막대로.
-// 천장 FIT_CAP_MS(§4.13) — 쪽 재기는 사진이 다 내려와야 끝난다. 임시보관함에서 연 기안은 사진이 저장소 주소라 잴 때마다 다시 받고
-//   (11-05 실측: 2.5초 늦게 오는 사진 하나로 10.3초), 주소가 멈추면 영영 안 끝나 그 뒤 맞추기가 전부 막힌다.
-//   넘으면 맞추다 만 크기가 아니라 넣은 그대로 되돌린다(auto 는 남겨 다음에 넣거나 뺄 때 다시 맞춘다)
-// ponytail: 한 번 잴 때마다 문서를 새로 그려(최대 6번) 사진을 다시 받는다. 느리다는 말이 나오면 한 번 그린 틀에서 사진 크기만 바꿔 가며 재면 된다
+// 손대지 않은 사진(auto)만 움직인다: 1장이면 한 줄에 1장, 2장 이상이면 둘씩 나란히(4장 = 2×2) 놓고, 기안용지가 1쪽에서
+// 끝나는 가장 큰 크기(5% 단위)를 고른다. 30% 아래로는 안 줄인다 — 그래도 안 들어가면(글이 길면) 100% 로 두고 2쪽에 잇는다.
+// 쪽 수는 인쇄와 같은 조각내기로 잰다(print.js framePages). 글을 더 적어 넘치는 건 따라가지 않는다 — '2쪽' 선을 보고 막대로.
+// 천장 FIT_CAP_MS — 쪽 재기는 사진이 다 내려와야 끝난다. 임시보관함에서 연 기안은 사진이 저장소 주소라 잴 때마다 다시 받고
+// (11-05 실측: 2.5초 늦게 오는 사진 하나로 10.3초), 주소가 멈추면 영영 안 끝나 그 뒤 맞추기가 전부 막힌다.
+// 넘으면 맞추다 만 크기가 아니라 넣은 그대로 되돌린다(auto 는 남겨 다음에 넣거나 뺄 때 다시 맞춘다)
+// 설계 메모: 한 번 잴 때마다 문서를 새로 그려(최대 6번) 사진을 다시 받는다. 느리다는 말이 나오면 한 번 그린 틀에서 사진 크기만 바꿔 가며 재면 된다
 const FIT_CAP_MS = 10000;
 let fitting = null;   // 맞추는 중이면 그 약속 — 부른 쪽(저장)이 끝날 때까지 기다린다
 export function fitDocPhotos() {
@@ -371,7 +371,7 @@ export function buildOfficialDocHtml(rawData, siteName, blocksHtml = '') {
     const docNo = escHtml(rawData.docNo || '');
     const drafter = escHtml(rawData.docDrafter || '');
     // 소장 직인(12-06) — 결재 칸 '소장' 자리. 올릴 때의 주소가 rawData 에 박혀, 그 뒤 직인을 바꿔도 이 문서는 그대로다.
-    //   직인 기능 전 문서는 docSealUrl 이 없다 → 예전처럼 빈칸. https 주소만 받는다(저장값이라 신뢰 경계)
+    // 직인 기능 전 문서는 docSealUrl 이 없다 → 예전처럼 빈칸. https 주소만 받는다(저장값이라 신뢰 경계)
     const seal = /^https:\/\//.test(rawData.docSealUrl || '') ? `<img src="${escHtml(rawData.docSealUrl)}" alt="소장 직인" style="display:block; height:42px; width:42px; margin:0 auto; object-fit:contain;">` : '';
 
     // 날짜는 YYYY-MM-DD 형식의 system value라 escape 불필요하지만 방어적으로 처리
@@ -384,7 +384,7 @@ export function buildOfficialDocHtml(rawData, siteName, blocksHtml = '') {
     // 본문(기안 사유)은 산문이다 — 개조식 항목은 '- 아래 -' 밑 bodyInfoHtml이 따로 그린다.
     // 그래서 문단 단위 <div>로 쪼개고 각 문단 첫 줄만 한 칸 들여쓴다(공문서 관행).
     // 예전엔 `\n → <br>` + 바깥 div에 text-indent:15px 하나였다. text-indent는 첫 줄에만
-    //   걸리므로 둘째 문단부터는 들여쓰기가 아예 없었고, 문단 사이 간격도 <br> 개수에 좌우됐다.
+    // 걸리므로 둘째 문단부터는 들여쓰기가 아예 없었고, 문단 사이 간격도 <br> 개수에 좌우됐다.
     const purpose = joinSoftBreaks(rawData.docPurpose)
         .map(line => `<div style="text-indent:15px; margin-bottom:6px;">${escHtml(line)}</div>`)
         .join('');
@@ -466,11 +466,11 @@ export function buildOfficialDocHtml(rawData, siteName, blocksHtml = '') {
         const alignedLabel = alignLabel(item.pureLabel, maxLabelLen);
         // 번호는 고정폭 상자에 넣는다 — 그래야 라벨의 첫 글자가 번호 자리에 겹치지 않는다.
         // 2026-08-24 실인쇄 사고: 예전엔 `padding-left:22px; text-indent:-22px`(행 이어쓰기)를
-        //   썼는데, alignLabel 이 만드는 inline-block 스팬에 그 음수 들여쓰기가 한 번 더 먹었다.
-        //   PDF 실측에서 라벨 첫 글자가 번호보다 22px 왼쪽에 찍혀 "2."+"금"이 "굶"으로 겹쳤다
-        //   (1번 항목만 멀쩡했던 이유 — 가장 긴 라벨은 스팬을 안 만들고 평문으로 나간다).
-        //   행 이어쓰기는 유지한다 — 번호와 본문을 각각 고정폭 상자에 넣으면
-        //   음수 들여쓰기 없이도 둘째 줄이 번호 아래로 안 파고든다(vertical-align:top 필수).
+        // 썼는데, alignLabel 이 만드는 inline-block 스팬에 그 음수 들여쓰기가 한 번 더 먹었다.
+        // PDF 실측에서 라벨 첫 글자가 번호보다 22px 왼쪽에 찍혀 "2."+"금"이 "굶"으로 겹쳤다
+        // (1번 항목만 멀쩡했던 이유 — 가장 긴 라벨은 스팬을 안 만들고 평문으로 나간다).
+        // 행 이어쓰기는 유지한다 — 번호와 본문을 각각 고정폭 상자에 넣으면
+        // 음수 들여쓰기 없이도 둘째 줄이 번호 아래로 안 파고든다(vertical-align:top 필수).
         bodyInfoHtml += `<div style="margin-bottom:4px;"><span style="display:inline-block; width:22px; vertical-align:top;">${i+1}.</span><span style="display:inline-block; width:calc(100% - 24px); vertical-align:top;">${alignedLabel} : ${valHtml}</span></div>`;
     });
 
@@ -511,9 +511,9 @@ export function buildOfficialDocHtml(rawData, siteName, blocksHtml = '') {
     }
 
     // 맨 바깥 틀의 word-break: keep-all — 한글을 어절 단위로 꺾는다(10-19 UX 점검: 글자 단위라 낱말이 쪼개졌다).
-    //   문서 안에 직접 둬야 인쇄 창(앱 CSS 없음)·쪽 경계 재기에도 같이 간다. 옛 저장본은 approvals.js viewApproval 이 건다
-    //   box-decoration-break: clone — 2쪽으로 넘어가면 쪽마다 테두리를 닫는다(
-    //   1쪽에 안 들어간 본문 사진이 2쪽으로 밀리면 1쪽 아래 테두리·2쪽 위 테두리가 없어 틀이 잘린 것처럼 찍혔다). 옛 저장본도 keepWordsInDoc 이 건다
+    // 문서 안에 직접 둬야 인쇄 창(앱 CSS 없음)·쪽 경계 재기에도 같이 간다. 옛 저장본은 approvals.js viewApproval 이 건다
+    // box-decoration-break: clone — 2쪽으로 넘어가면 쪽마다 테두리를 닫는다(
+    // 1쪽에 안 들어간 본문 사진이 2쪽으로 밀리면 1쪽 아래 테두리·2쪽 위 테두리가 없어 틀이 잘린 것처럼 찍혔다). 옛 저장본도 keepWordsInDoc 이 건다
     const previewHtml = `
         <div style="border: 2px solid #000; padding: 0; background: #fff; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; color: #000; word-break: keep-all; overflow-wrap: anywhere; width: 100%; max-width: 210mm; min-height: calc(297mm - 20mm); margin: 0 auto; position: relative; box-sizing: border-box; box-decoration-break: clone; -webkit-box-decoration-break: clone;">
             <div style="text-align: center; font-size: 38px; font-weight: bold; letter-spacing: 30px; margin: 30px 0 20px 0; margin-left: 30px;">기 안 용 지</div>
@@ -599,7 +599,7 @@ export function buildOfficialDocHtml(rawData, siteName, blocksHtml = '') {
 }
 
 // 첨부 사진(docPhotos)과 본문 사진(docBodyBlocks)을 따로 올린다 — 한 배열에 섞으면 본사 '첨부 N건'에 이중 집계된다.
-//   본문 검사가 업로드보다 먼저다(saveDocumentBlocks). 실패하면 throw — 폼은 그대로 남는다.
+// 본문 검사가 업로드보다 먼저다(saveDocumentBlocks). 실패하면 throw — 폼은 그대로 남는다.
 async function uploadDocImages(docHtml) {
     const body = await saveDocumentBlocks();
     const photos = state.currentDocPhotos;
@@ -610,7 +610,7 @@ async function uploadDocImages(docHtml) {
     return { docPhotoUrls, docBodyBlocks: body.blocks, finalHtml };
 }
 // 저장은 사진 1쪽 맞추기가 끝난 뒤의 모양으로 — [저장]을 누른 순간의 HTML 은 맞추기 전 크기일 수 있는데 블록은 확인을 누를 때 읽어서,
-//   넣자마자 저장하면 결재함·인쇄(HTML)는 큰 사진, 이어서 작성(블록)은 작은 사진으로 어긋났다(11-05 재현: 150mm ↔ 50%)
+// 넣자마자 저장하면 결재함·인쇄(HTML)는 큰 사진, 이어서 작성(블록)은 작은 사진으로 어긋났다(11-05 재현: 150mm ↔ 50%)
 async function settledDocHtml() {
     await fitDocPhotos();
     generateHWPDoc();
@@ -679,8 +679,8 @@ async function updateApprovedDoc() {
             const rawData = { ...readDocForm(), docPhotos: docPhotoUrls, docBodyBlocks };
 
             showLoading('업데이트 중...');
-            // 2-30: 고치기 전 모습을 '이전 판'으로 먼저 남긴다 — 못 남기면 덮어쓰지 않는다(throw → 아래 catch)
-            //   크기 검사(checkedDocument)가 판 남기기보다 먼저다 — 너무 큰 문서면 판만 쌓이고 수정은 실패한다.
+            // 고치기 전 모습을 '이전 판'으로 먼저 남긴다 — 못 남기면 덮어쓰지 않는다(throw → 아래 catch)
+            // 크기 검사(checkedDocument)가 판 남기기보다 먼저다 — 너무 큰 문서면 판만 쌓이고 수정은 실패한다.
             if (state.editingApprovedDocId !== id) throw new Error('수정 대상이 바뀌었습니다. 결재함에서 다시 열어 주세요.');
             const next = checkedDocument({ title: title, html: finalHtml, rawData: rawData });
             const snap = await snapshotApproval(id, 'edit-approved', 'doc');
@@ -712,7 +712,7 @@ function resetDocForm() {
         const todayStr = getTodayStr();
         document.getElementById('docDraftDate').value   = todayStr;
         // 19: 기안자는 늘 같은 사람인데 매번 손으로 쳤다. 이제 '문서 정보'가 접혀 있어
-        //     비워 두면 빈 기안자로 결재에 올라간다 — 마지막에 쓴 값을 되살린다.
+        // 비워 두면 빈 기안자로 결재에 올라간다 — 마지막에 쓴 값을 되살린다.
         document.getElementById('docDrafter').value     = recallDrafter();
         document.getElementById('docExecuteDate').value = '';
         document.getElementById('docNo').value          = '';

@@ -1,7 +1,7 @@
 // 모든 현장이 새 디자인(ui-v2)으로 뜨는가 — 실행: node scripts/check-ui-v2-default.mjs [--shots 폴더]
 // 2026-12-25: 현장 문서에 uiV2:true 인 곳만 켜던 것을 '기본 켜짐, uiV2:false 만 옛 화면'으로 뒤집었다.
 // 실제 로그인 진입(initAuthWatch → enterApp)을 태운다. 화면만 띄우는 검사는 이 스위치를 안 거쳐 두 판이 겹친 사고(12-14)를 놓쳤다.
-// 자료는 전부 옛 모양이다 — meta·점검·사진 칸이 없는 일지, 상태 칸이 없는 결재, agendas 가 없는 회의록(운영 가이드 배포 전 관문 1).
+// 자료는 전부 옛 모양이다 — meta·점검·사진 칸이 없는 일지, 상태 칸이 없는 결재, agendas 가 없는 회의록.
 // 내용은 지어낸 예시다. 실제 현장 글을 넣지 말 것.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';

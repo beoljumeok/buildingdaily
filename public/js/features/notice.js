@@ -1,13 +1,13 @@
 // ============================================
 // 공고문 — 2-30 (2026-10-07)
-//   승강기·게시판에 붙이는 A4 한 장. 종류마다 서식을 만들지 않는다 —
-//   뼈대 3개(일정형·당부형·소집형) × 모양 2가지(공문형·안내문형). 종류는 미리 채워 주는 문구일 뿐이다.
+// 승강기·게시판에 붙이는 A4 한 장. 종류마다 서식을 만들지 않는다 —
+// 뼈대 3개(일정형·당부형·소집형) × 모양 2가지(공문형·안내문형). 종류는 미리 채워 주는 문구일 뿐이다.
 //
 // 날짜·시간은 사람이 고른다. 종류(프리셋)도, 지난 공고 불러오기도, AI 다듬기도 날짜 칸을 채우지 않는다.
-//   공고문은 날짜가 전부인데, AI 는 막연한 날짜를 구체 날짜로 '메우는' 버릇이 실측됐다(운영 가이드 §4.13).
-// 인쇄 문서에 display:flex 금지(§4.9) — 아래 NOTICE_CSS 는 블록 흐름과 표만 쓴다.
+// 공고문은 날짜가 전부인데, AI 는 막연한 날짜를 구체 날짜로 '메우는' 버릇이 실측됐다.
+// 인쇄 문서에 display:flex 금지 — 아래 NOTICE_CSS 는 블록 흐름과 표만 쓴다.
 // 목록 태그(ol·ul·li)를 쓰지 않는다 — 결재함 살균기(approvals.js sanitizeStoredHtml, 손대지 않는 곳)가
-//   그 태그를 글자로 펼쳐서, 회장 명의 공고를 결재함에서 열거나 인쇄하면 안건·당부가 한 줄로 붙는다. div + 번호 글자로 쓴다.
+// 그 태그를 글자로 펼쳐서, 회장 명의 공고를 결재함에서 열거나 인쇄하면 안건·당부가 한 줄로 붙는다. div + 번호 글자로 쓴다.
 // 직인 그림은 넣지 않는다. '(인)' 자리만 두고 실제 도장을 찍는다 — 앱이 직인을 그려 내면 안 된다.
 // 관리단 회장 명의는 결재를 거친다(시안 ① 결정) — 결재함에 type:'notice' 로 올라가고, 승인 뒤 결재함에서 인쇄한다.
 // ============================================
@@ -59,7 +59,7 @@ export const NOTICE_PRESETS = {
     free:     { label: '직접 쓰기',   sk: 'event', title: '', target: '', what: '', asks: [] },
 };
 // 소집 통지 기간의 기본값 — 집합건물법은 집회일 1주일 전 통지가 기본이고 관리규약으로 달리 정할 수 있다.
-//   현장 규약이 다르면 이 경고는 '확인하세요'일 뿐 막지 않는다(사람이 판단한다).
+// 현장 규약이 다르면 이 경고는 '확인하세요'일 뿐 막지 않는다(사람이 판단한다).
 export const MEETING_NOTICE_DAYS = 7;
 
 state.notice = { sk: 'event', style: 'a', preset: '', signer: '관리사무소장', lastSavedKey: '' };
@@ -115,8 +115,8 @@ export function daysBefore(postIso, eventIso) {
 
 // ── 인쇄물 ───────────────────────────────────────────
 // 자체 완결이어야 한다 — printDoc·printApproval 이 앱 CSS 없는 새 창에 이 HTML 만 넣어 인쇄한다.
-//   그래서 스타일을 <style> 로 같이 싣는다(지출품의서와 같은 방식). url()·@import 금지 — 결재함 살균기가 지운다.
-//   단위는 mm/pt — 인쇄 폭(A4 − 여백 10mm×2 = 190mm)에 맞춘다. 화면 미리보기는 main.js 가 폭에 맞춰 줄인다.
+// 그래서 스타일을 <style> 로 같이 싣는다(지출품의서와 같은 방식). url·@import 금지 — 결재함 살균기가 지운다.
+// 단위는 mm/pt — 인쇄 폭(A4 − 여백 10mm×2 = 190mm)에 맞춘다. 화면 미리보기는 main.js 가 폭에 맞춰 줄인다.
 const NOTICE_CSS = `
 .bdn { box-sizing: border-box; width: 100%; max-width: 190mm; margin: 0 auto; color: #111; background: #fff;
   font-family: 'Malgun Gothic', '맑은 고딕', 'Pretendard Variable', sans-serif; word-break: keep-all; }
@@ -195,9 +195,9 @@ const or = (v, ph) => (v ? v : html`<span class="ph">${ph}</span>`);
 const bigClass = (t) => ((t || '').length > 12 ? 's' : (t || '').length > 7 ? 'm' : '');
 
 // 표준형(f.style 'a') — 현장 공고문 4건(2026-10-10 제공받은 HWP)을 렌더해 뽑은 공통 뼈대:
-//   위 좌우에 공고번호·게시기간 칸 → 테두리 상자 안 제목 칸(로고가 있으면 왼쪽 칸) → 본문(알림말 · '- 아 래 -' · □ 항목 ·
-//   표·사진 · 협조사항) → 맨 아래 가운데 날짜와 'OO 관리사무소장(직인생략)'. 기안용지(docs.js)와 같은 '테두리 + 바닥 맺음' 문법.
-//   맺음은 상자 바닥에 absolute 로 앉고 본문 padding-bottom 이 그 자리를 비워 둔다(기안과 같은 한 쌍 — 46mm).
+// 위 좌우에 공고번호·게시기간 칸 → 테두리 상자 안 제목 칸(로고가 있으면 왼쪽 칸) → 본문(알림말 · '- 아 래 -' · □ 항목 ·
+// 표·사진 · 협조사항) → 맨 아래 가운데 날짜와 'OO 관리사무소장(직인생략)'. 기안용지(docs.js)와 같은 '테두리 + 바닥 맺음' 문법.
+// 맺음은 상자 바닥에 absolute 로 앉고 본문 padding-bottom 이 그 자리를 비워 둔다(기안과 같은 한 쌍 — 46mm).
 const dotShort = (iso) => { const p = dparts(iso); return p ? `${p.y}.${String(p.mo).padStart(2, '0')}.${String(p.d).padStart(2, '0')}` : ''; };
 const KEY = (s) => html`<span class="k">□ ${s}</span>: `;
 export function buildNoticeHtml(f, aptName, extras = {}) {
@@ -285,7 +285,7 @@ function syncControls() {
     lbl('noticeAsksLabel', n.sk === 'meeting' ? '덧붙일 말(한 줄에 하나)' : '당부(한 줄에 하나)');
     lbl('noticeStartLabel', n.sk === 'meeting' ? '시각' : '시작');
     // 명의와 상관없이 바로 인쇄한다(2026-10-10: 소규모 현장은 회장 명의 공고도 결재 없이 붙인다).
-    //   관리단 회장 명의일 때만 '결재 올리기'를 덧붙여 둔다 — 결재를 받는 현장은 그걸 누른다(고르는 사람 몫).
+    // 관리단 회장 명의일 때만 '결재 올리기'를 덧붙여 둔다 — 결재를 받는 현장은 그걸 누른다(고르는 사람 몫).
     const president = n.signer === '관리단 회장';
     const sb = $('noticeSubmitBtn'), hint = $('noticeSignerHint');
     if (sb) sb.style.display = president ? '' : 'none';
@@ -417,7 +417,7 @@ export function submitNotice() {
     const f = readNotice();
     const err = validate(f);
     if (err) return uiAlert(err);
-    // 방금 결재에 올린 공고와 같으면 알린다 — 성공 안내를 닫고 다시 누르면 결재함·지난 공고에 두 건이 됐다(QA 12-01 §3)
+    // 방금 결재에 올린 공고와 같으면 알린다 — 성공 안내를 닫고 다시 누르면 결재함·지난 공고에 두 건이 됐다(QA 12-01 )
     const again = state.notice.submittedKey === savedKey(f);
     confirmDeadline(f, () => uiConfirm(again
         ? { ok: '하나 더 올리기', msg: '방금 결재에 올린 공고와 내용이 같아요.<br><span class="modal-note">계속하면 같은 공고가 결재함에 하나 더 올라가요.</span>' }
@@ -500,9 +500,9 @@ export function restoreNoticeFromRawData(raw) {
 
 // ── 회사 로고(현장 설정) ──────────────────────────────
 // 위탁관리 회사가 맡은 현장은 공고문에 회사 로고를 넣고 싶어 한다(2026-10-10). 현장마다 한 번 올리면 계속 쓴다 —
-//   apartments/{aptId}/settings/notice.logoUrl · 그림은 Storage notices/logo/ (둘 다 기존 규칙: 소장 쓰기 · 단지 멤버 읽기).
-//   제목 칸 왼쪽과 서명 앞에 찍힌다(현장 샘플 '주택관리공단' 공고문과 같은 자리).
-// ponytail: 본사가 산하 현장에 한꺼번에 넣는 길은 없다(현장마다 한 번). 필요해지면 본사 쪽에서 settings/notice 를 일괄로 쓰면 된다.
+// apartments/{aptId}/settings/notice.logoUrl · 그림은 Storage notices/logo/ (둘 다 기존 규칙: 소장 쓰기 · 단지 멤버 읽기).
+// 제목 칸 왼쪽과 서명 앞에 찍힌다(현장 샘플 '주택관리공단' 공고문과 같은 자리).
+// 설계 메모: 본사가 산하 현장에 한꺼번에 넣는 길은 없다(현장마다 한 번). 필요해지면 본사 쪽에서 settings/notice 를 일괄로 쓰면 된다.
 let logoFor = null;   // 불러온 현장 — 로그아웃 뒤 다른 현장으로 들어오면 다시 읽는다
 function loadNoticeLogo() {
     if (logoFor === APT_ID) return;
@@ -545,8 +545,8 @@ export function removeNoticeLogo() {
 
 // ── AI 다듬기 ─────────────────────────────────────────
 // 문장만 다듬는다. 날짜·시간·장소·안건은 보내지도 않는다(칸이 따로 있다).
-// 아래 절들은 ai.js·meetings.js 와 같은 이유로 한 쌍이다(§4.13, scripts/check-ai-prompt-guards.mjs 가 지킨다):
-//   '금액·수량 보존' ↔ '지어내지 말 것' · '마크다운 금지'(인쇄물에 별표가 글자로 찍힌다)
+// 아래 절들은 ai.js·meetings.js 와 같은 이유로 한 쌍이다(scripts/check-ai-prompt-guards.mjs 가 지킨다):
+// '금액·수량 보존' ↔ '지어내지 말 것' · '마크다운 금지'(인쇄물에 별표가 글자로 찍힌다)
 // 실모델 검증 전이다(2026-10-07 — 이 세션엔 키가 없다). 배포 전에 실제 응답으로 확인할 것.
 export function noticePrompt(what, asks) {
     return `당신은 집합건물 관리사무소의 공고문 작성을 돕는 AI입니다.
@@ -566,7 +566,7 @@ ${what || '(없음)'}
 [당부]
 ${(asks || []).join('\n') || '(없음)'}`;
 }
-// 모델 응답 변형은 프롬프트가 아니라 여기서 흡수한다(§4.14) — 코드펜스·배열 래핑·문자열 asks·글머리
+// 모델 응답 변형은 프롬프트가 아니라 여기서 흡수한다 — 코드펜스·배열 래핑·문자열 asks·글머리
 export function parseNoticeRefine(text) {
     let t = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
     let o;

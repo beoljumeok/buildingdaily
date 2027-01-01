@@ -1,12 +1,12 @@
 // ============================================
 // 공문 본문 블록 — 표·사진·글을 '본문 안'에 둔다 (2026-10-09)
-//   저장: rawData.docBodyBlocks = [{type:'text',text} | {type:'table',rows,merges,fmt} | {type:'image',src,caption,size}]
-//     표: rows = 칸 글자(직사각형) · merges = [[행,열,행수,열수]] 합친 칸 · fmt = {'행-열': {a:'center'|'right'|'left', b:true}}
-//   본문 사진은 docPhotos(첨부)에 넣지 않는다 — 넣으면 본사 화면 '첨부 N건'에 이중 집계되고
-//     기안용지 하단 붙임 사진에도 한 번 더 찍힌다.
-//   미리보기·결재함·인쇄 HTML 은 sanitizeStoredHtml 이 이미 허용하는 DIV·IMG·TABLE(+rowspan·colspan)만으로 그린다.
-//     printApproval 은 앱 CSS 없이 새 창에 innerHTML 만 옮기므로 스타일은 전부 인라인이다.
-//   표 편집은 한글처럼 — 칸에 바로 적고, 끌어서 여러 칸을 골라 합치기·나누기·정렬한다.
+// 저장: rawData.docBodyBlocks = [{type:'text',text} | {type:'table',rows,merges,fmt} | {type:'image',src,caption,size}]
+// 표: rows = 칸 글자(직사각형) · merges = [[행,열,행수,열수]] 합친 칸 · fmt = {'행-열': {a:'center'|'right'|'left', b:true}}
+// 본문 사진은 docPhotos(첨부)에 넣지 않는다 — 넣으면 본사 화면 '첨부 N건'에 이중 집계되고
+// 기안용지 하단 붙임 사진에도 한 번 더 찍힌다.
+// 미리보기·결재함·인쇄 HTML 은 sanitizeStoredHtml 이 이미 허용하는 DIV·IMG·TABLE(+rowspan·colspan)만으로 그린다.
+// printApproval 은 앱 CSS 없이 새 창에 innerHTML 만 옮기므로 스타일은 전부 인라인이다.
+// 표 편집은 한글처럼 — 칸에 바로 적고, 끌어서 여러 칸을 골라 합치기·나누기·정렬한다.
 // ============================================
 import { state } from '../store.js';
 import { html, uiAlert, uiConfirm } from '../utils/dom.js';
@@ -14,15 +14,15 @@ import { compressImage, uploadPhotosToStorage } from './photos.js';
 
 const LIMIT_BLOCKS = 30, LIMIT_ROWS = 150, LIMIT_COLS = 60, LIMIT_TEXT = 120000;
 // 엑셀 '방안지' 서식(좁은 열 수십 개를 합쳐 칸을 만든 양식)은 받은 그대로는 열이 많다 — 이만큼까지 받아서
-//   칸이 하나도 시작하지 않는 열을 접은 뒤 LIMIT_COLS 로 잰다(10-09 실측: 40열 양식이 30열 제한에 막혔다).
+// 칸이 하나도 시작하지 않는 열을 접은 뒤 LIMIT_COLS 로 잰다(10-09 실측: 40열 양식이 30열 제한에 막혔다).
 const RAW_COLS = 256;
 const MIN_W = 2;   // 열 하나의 최소 폭(표 폭 대비 %)
 const TOO_BIG = `표는 ${LIMIT_ROWS}행·${LIMIT_COLS}열까지 넣을 수 있습니다. 범위를 나눠 복사하거나 원본 파일을 첨부해 주세요.`;
 const SIZES = { small: ['작게', 50], medium: ['보통', 75], large: ['본문 폭', 100] };   // 저장값(size) — 옛 블록을 읽을 때만 쓴다
 // 사진 배치 — '한 줄에 1장(large) / 2장(small)' + 크기 막대(pct).
-//   크기는 폭과 높이 상한을 같이 줄여 세로·가로 사진이 같은 비율로 작아진다(예전엔 높이 상한이 늘 150mm 라 세로 사진은 '보통'과 '본문 폭'이 똑같았다).
-//   100% = 예전 그대로(1장: 본문 폭·150mm · 2장: 49%·110mm). pct 없는 옛 블록은 보통 75, 나머지 100.
-//   auto — 아직 손대지 않은 사진. 기안은 넣거나 뺄 때 이 사진들을 1쪽에 들어가게 맞춘다(docs.js fitDocPhotos)
+// 크기는 폭과 높이 상한을 같이 줄여 세로·가로 사진이 같은 비율로 작아진다(예전엔 높이 상한이 늘 150mm 라 세로 사진은 '보통'과 '본문 폭'이 똑같았다).
+// 100% = 예전 그대로(1장: 본문 폭·150mm · 2장: 49%·110mm). pct 없는 옛 블록은 보통 75, 나머지 100.
+// auto — 아직 손대지 않은 사진. 기안은 넣거나 뺄 때 이 사진들을 1쪽에 들어가게 맞춘다(docs.js fitDocPhotos)
 const ROW = [['large', '1장'], ['small', '2장']];
 const PCT_MIN = 20, pctOK = v => Number(v) >= PCT_MIN && Number(v) <= 100;
 const pctOf = b => pctOK(b.pct) ? Math.round(Number(b.pct)) : b.size === 'medium' ? 75 : 100;
@@ -30,12 +30,12 @@ const r1 = v => Math.round(v * 10) / 10;
 const imgBox = b => b.size === 'small' ? { w: r1(49 * pctOf(b) / 100), h: r1(110 * pctOf(b) / 100) } : { w: pctOf(b), h: r1(1.5 * pctOf(b)) };   // 폭 % · 높이 상한 mm
 const LABEL = { text: '글', table: '표', image: '사진' };
 // 정렬은 저장된 값(fmt.a)만 따른다. 예전엔 '숫자처럼 보이는 칸은 오른쪽'을 그릴 때마다 판단해서,
-//   글자를 고치거나 굵게만 해도 칸이 저절로 왼쪽↔오른쪽으로 튀었다(10-09). 숫자 판단은 글로 붙여넣을 때 한 번만 한다.
+// 글자를 고치거나 굵게만 해도 칸이 저절로 왼쪽↔오른쪽으로 튀었다(10-09). 숫자 판단은 글로 붙여넣을 때 한 번만 한다.
 const NUMERIC = /^[-+]?[\d,]+(\.\d+)?\s*(원|%)?$/;
 const key = (r, c) => r + '-' + c;
 // 편집기 — 기안(docBodyEditor)과 공고문(noticeBodyEditor, 10-10)이 같은 부품을 쓴다. 한 번에 한 화면만 보이므로
-//   '지금 만지는 편집기'(cur)를 이벤트가 난 자리로 정하고, 표 칸 고르기 상태는 편집기가 바뀌면 비운다.
-//   사진 폴더를 편집기마다 가른다 — uploadPhotosToStorage 는 '시각_순번'으로 이름을 지어 같은 폴더면 겹칠 수 있다.
+// '지금 만지는 편집기'(cur)를 이벤트가 난 자리로 정하고, 표 칸 고르기 상태는 편집기가 바뀌면 비운다.
+// 사진 폴더를 편집기마다 가른다 — uploadPhotosToStorage 는 '시각_순번'으로 이름을 지어 같은 폴더면 겹칠 수 있다.
 const EDITORS = {
     docBodyEditor: { key: 'docBodyBlocks', folder: 'approvals/docBody', input: 'docBodyImageInput' },
     noticeBodyEditor: { key: 'noticeBodyBlocks', folder: 'notices/body', input: 'noticeBodyImageInput' },
@@ -58,7 +58,7 @@ let sel = null, anchor = null, drag = false, pick = false, restoring = false;   
 let resizing = null;   // 열 폭 눈금 끌기 { i, k, x0, w0, width }
 
 // ── 표 자료 ──
-// ponytail: 엑셀 서식은 정렬·굵게·합친 칸·열 폭만 가져온다(글꼴·색·테두리 두께·행 높이는 버린다). 150행×60열까지 — 넘으면 원본을 첨부로.
+// 설계 메모: 엑셀 서식은 정렬·굵게·합친 칸·열 폭만 가져온다(글꼴·색·테두리 두께·행 높이는 버린다). 150행×60열까지 — 넘으면 원본을 첨부로.
 export function parseTsv(text) {
     if (typeof text !== 'string' || text.length > LIMIT_TEXT) throw new Error(TOO_BIG);
     const rows = [], row = []; let cell = '', quoted = false;
@@ -110,8 +110,8 @@ function cleanFmt(fmt, R, C) {
     return out;
 }
 // 열 폭(표 폭 대비 %) — 합이 100. 없거나 개수가 안 맞으면 고르게, 너무 좁은 열은 MIN_W 까지 넓힌다.
-//   폭을 저장하는 이유: 폭을 브라우저에 맡기면(table-layout:auto) 글자가 굵어지기만 해도 열 폭이 다시 계산돼
-//   표 전체가 출렁인다(10-09 실측 — 굵게 한 번에 [257,143,104,145] → [252,140,103,153]).
+// 폭을 저장하는 이유: 폭을 브라우저에 맡기면(table-layout:auto) 글자가 굵어지기만 해도 열 폭이 다시 계산돼
+// 표 전체가 출렁인다(10-09 실측 — 굵게 한 번에 [257,143,104,145] → [252,140,103,153]).
 export function cleanWidths(w, C) {
     const raw = Array.isArray(w) && w.length === C && w.every(x => Number.isFinite(x) && x > 0) ? w : Array(C).fill(1);
     const sum = raw.reduce((a, b) => a + b, 0);
@@ -124,8 +124,8 @@ function cleanTable(t) {
 }
 
 // 칸 글자 — 브라우저가 화면에 그리는 대로 읽는다. HTML 소스의 줄바꿈·들여쓰기는 글자가 아니다(접는다).
-//   엑셀은 칸 안 줄바꿈(Alt+Enter)을 <br>, 연속 공백을 &nbsp; 로 준다 — 그 둘만 살린다.
-//   (10-09 실측: textContent 를 그대로 쓰면 '결\n\n재' 가 '결\n    \n    재' 로 들어왔다)
+// 엑셀은 칸 안 줄바꿈(Alt+Enter)을 <br>, 연속 공백을 &nbsp; 로 준다 — 그 둘만 살린다.
+// (10-09 실측: textContent 를 그대로 쓰면 '결\n\n재' 가 '결\n \n 재' 로 들어왔다)
 function cellText(cell) {
     const c = cell.cloneNode(true), walker = c.ownerDocument.createTreeWalker(c, NodeFilter.SHOW_TEXT);
     for (let n; (n = walker.nextNode());) n.data = n.data.replace(/[ \t\r\n\f]+/g, ' ');
@@ -134,7 +134,7 @@ function cellText(cell) {
 }
 
 // 붙여넣은 HTML(엑셀·한글·웹)에서 첫 표의 값·합친 칸·정렬·굵게만 꺼낸다.
-//   스타일 시트는 글자로만 읽는다(DOMParser 문서는 그리지도 실행하지도 않는다) — 엑셀은 정렬·굵게를 .xl65 같은 클래스에 둔다.
+// 스타일 시트는 글자로만 읽는다(DOMParser 문서는 그리지도 실행하지도 않는다) — 엑셀은 정렬·굵게를 .xl65 같은 클래스에 둔다.
 export function tableFromHtml(raw) {
     if (!raw || !/<table/i.test(raw)) return null;
     if (raw.length > 1000000) throw new Error('표가 너무 큽니다.');
@@ -188,8 +188,8 @@ export function normalizeBlocks(value) {
 }
 
 // 저장 직전: 검사 → 본문 사진만 따로 업로드 → 주소로 바꾼 블록.
-//   검사가 업로드보다 먼저다(넘치는 표 때문에 사진만 올라가고 저장은 실패하는 일을 막는다).
-//   실패하면 throw — 폼과 state 는 그대로 남는다.
+// 검사가 업로드보다 먼저다(넘치는 표 때문에 사진만 올라가고 저장은 실패하는 일을 막는다).
+// 실패하면 throw — 폼과 state 는 그대로 남는다.
 export async function saveDocumentBlocks(id = 'docBodyEditor') {
     const list = listOf(id);
     if (list.length > LIMIT_BLOCKS) throw new Error('본문 블록은 30개까지 넣을 수 있습니다.');
@@ -205,7 +205,7 @@ export async function saveDocumentBlocks(id = 'docBodyEditor') {
     return { blocks: normalizeBlocks(list).map(b => uploaded.has(b.src) ? { ...b, src: uploaded.get(b.src) } : b), uploaded };
 }
 
-// ponytail: Firestore 1MB보다 여유 있게 전체 HTML·원본을 함께 잰다. 넘쳐도 폼은 지우지 않는다.
+// 설계 메모: Firestore 1MB보다 여유 있게 전체 HTML·원본을 함께 잰다. 넘쳐도 폼은 지우지 않는다.
 export function checkedDocument(data) {
     if (new TextEncoder().encode(JSON.stringify(data)).length > 900000) throw new Error('문서가 너무 큽니다. 표를 나누거나 원본 파일을 첨부해 주세요.');
     return data;
@@ -230,8 +230,8 @@ export function tableCells(t) {
 const span = cell => html.raw(`${cell.rs > 1 ? `rowspan="${cell.rs}"` : ''} ${cell.cs > 1 ? `colspan="${cell.cs}"` : ''}`);
 
 // 기안용지·결재함·인쇄·본사 열람 공용(편집 칸보다 먼저 둔다 — 검사의 XSS 머테이션이 첫 번째 칸 출력을 바꾼다)
-//   열 폭은 table-layout:fixed + 맨 위 '폭 줄'(높이 0, 테두리 없음)로 고정한다. <colgroup> 을 안 쓰는 이유:
-//   결재함은 저장된 HTML 을 sanitizeStoredHtml 로 거르는데 COL 은 허용 태그가 아니다(벗겨지면 폭이 사라진다).
+// 열 폭은 table-layout:fixed + 맨 위 '폭 줄'(높이 0, 테두리 없음)로 고정한다. <colgroup> 을 안 쓰는 이유:
+// 결재함은 저장된 HTML 을 sanitizeStoredHtml 로 거르는데 COL 은 허용 태그가 아니다(벗겨지면 폭이 사라진다).
 export function renderTableHtml(table) {
     let t;
     try { t = cleanTable(table); } catch { return ''; }   // 본사 화면처럼 바깥에서 받은 표도 같은 검사를 거친다
@@ -262,7 +262,7 @@ export function renderDocumentBlocks(id = 'docBodyEditor') {
 
 // ── 표 고치기: 행·열 넣고 빼기 · 합치기 · 나누기 · 정렬 ──
 // 한 축에서 at 앞에 n개 넣기(n>0) 또는 at 부터 -n개 지우기(n<0) 했을 때 [시작, 길이] — 다 지워지면 null.
-//   합친 칸 '안'에 넣으면 합친 칸이 늘어난다(한글과 같다).
+// 합친 칸 '안'에 넣으면 합친 칸이 늘어난다(한글과 같다).
 export function shiftAxis(start, len, at, n) {
     const end = start + len;
     if (n > 0) return at <= start ? [start + n, len] : at < end ? [start, len + n] : [start, len];
@@ -376,8 +376,8 @@ function paintSel() {
     selButton();
 }
 // 고른 칸 바로 옆에 '이 줄 삭제'·'이 열 삭제' — 고르고 → 바로 옆을 누르는 손버릇에 맞춘다(10-10).
-//   줄을 고르고 오른쪽 위 '표 삭제'를 '고른 줄 삭제'로 알고 누르던 실수 때문이다. 줄·열이 통째로 골라졌을 때만 뜬다(표 전체면 '표 삭제').
-//   위치는 offsetTop/Left(배치 px)로 잰다 — 화면 좌표는 글자 크게(zoom)가 곱해져 있다.
+// 줄을 고르고 오른쪽 위 '표 삭제'를 '고른 줄 삭제'로 알고 누르던 실수 때문이다. 줄·열이 통째로 골라졌을 때만 뜬다(표 전체면 '표 삭제').
+// 위치는 offsetTop/Left(배치 px)로 잰다 — 화면 좌표는 글자 크게(zoom)가 곱해져 있다.
 function selButton() {
     const t = blocks()[sel.i], cells = [...document.querySelectorAll(`${ED()} td.sel[data-i="${sel.i}"]`)];
     if (t?.type !== 'table' || !cells.length) return;
@@ -458,7 +458,7 @@ function changed() {
 }
 
 // 투명 PNG(화면 캡처·도면 등)를 JPEG 로 바꾸면 투명한 곳이 검게 된다 — 흰 바탕을 먼저 깐다. 지출품의서도 이 함수를 쓴다.
-//   (엑셀 일반 복사로 들어오는 PNG 는 투명도 없는 RGB 였다 — 10-09 실측. 그 밖의 그림을 위한 것.)
+// (엑셀 일반 복사로 들어오는 PNG 는 투명도 없는 RGB 였다 — 10-09 실측. 그 밖의 그림을 위한 것.)
 export async function imageFileToJpeg(file, maxWidth = 1200) {
     if (file.size > 20 * 1024 * 1024) throw new Error('사진은 한 장당 20MB 이하로 넣어 주세요.');
     const url = await new Promise((resolve, reject) => {
@@ -492,7 +492,7 @@ export async function readClipboard() {
     if (!navigator.clipboard?.read) throw new Error('이 브라우저에서는 버튼으로 붙여넣을 수 없습니다. 붙여넣기 칸을 누르고 Ctrl+V를 눌러 주세요.');
     const out = { files: [], html: '', text: '' };
     // unsanitized — 크롬은 정리하면서 <style> 을 지운다. 엑셀은 가운데·굵게를 .xl65 같은 클래스(<style>)에 두므로 그대로는 서식이 빠진다(10-09 실측).
-    //   받은 HTML 은 DOMParser 로 글자·속성만 읽고 화면에 넣지 않는다(tableFromHtml). 옵션을 모르는 브라우저는 무시하고 정리본을 준다.
+    // 받은 HTML 은 DOMParser 로 글자·속성만 읽고 화면에 넣지 않는다(tableFromHtml). 옵션을 모르는 브라우저는 무시하고 정리본을 준다.
     for (const item of await navigator.clipboard.read({ unsanitized: ['text/html'] })) {
         const type = item.types.find(t => /^image\/(png|jpeg|webp|bmp|gif)$/.test(t));
         if (type) out.files.push(new File([await item.getType(type)], '붙여넣은 그림.' + type.split('/')[1], { type }));
@@ -509,7 +509,7 @@ async function addImages(files) {
 }
 
 // 붙여넣기 판정 — 엑셀 표는 '표'로(고칠 수 있고 인쇄가 선명하다). 그림만 있으면 사진, 글만 있으면 글.
-//   엑셀 일반 복사는 그림(PNG)도 같이 주므로 표를 먼저 본다. 그림으로 넣고 싶으면 '사진 파일'.
+// 엑셀 일반 복사는 그림(PNG)도 같이 주므로 표를 먼저 본다. 그림으로 넣고 싶으면 '사진 파일'.
 export async function addFromClipboard({ files, html: raw, text }) {
     if (blocks().length >= LIMIT_BLOCKS) throw new Error('본문 블록은 30개까지 넣을 수 있습니다.');
     const table = tableFromHtml(raw);
@@ -533,7 +533,7 @@ export async function blockEdit(el) {
         else if (op === 'text') list.push({ type: 'text', text: '' });
         else if (op === 'remove' && b?.type === 'table') {
             // 표는 통째로 지우기 전에 한 번 묻는다 — 줄을 고르고 오른쪽 위 삭제를 '고른 줄 삭제'로 알고 누르는 일이 잦았다(10-10).
-            //   잘못 누른 그 자리에서 '행 삭제'를 알려 준다. 사진·글은 헷갈릴 일이 없어 묻지 않는다.
+            // 잘못 누른 그 자리에서 '행 삭제'를 알려 준다. 사진·글은 헷갈릴 일이 없어 묻지 않는다.
             uiConfirm({ ok: '표 삭제', msg: `표 ${i + 1} 전체를 지울까요?<br><span class="modal-note">줄 하나만 지우려면 표 위의 <b>행 삭제</b>를 누르세요.</span>` }, () => {
                 const at = list.indexOf(b);
                 if (at >= 0) { list.splice(at, 1); sel = anchor = null; renderEditor(); changed(); }

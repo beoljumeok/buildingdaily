@@ -4,7 +4,7 @@ rules_version = '2';
 // 단지ON Storage 보안 규칙 (Phase 2)
 // ============================================
 // - Custom Claims 기반 아파트 격리
-//   → request.auth.token.aptId 가 경로의 aptId와 일치해야 접근 가능
+// → request.auth.token.aptId 가 경로의 aptId와 일치해야 접근 가능
 // - 신규 업로드는 apartments/{aptId}/... 경로로 강제
 // - 기존 평면 경로의 사진은 read만 허용 (다운로드 URL 호환)
 // - 파일 크기 20MB 제한
@@ -26,11 +26,11 @@ service firebase.storage {
     }
 
     // 아파트 스코프 경로 — 읽기는 단지 멤버(결재자가 첨부 사진을 봐야 함), 쓰기/삭제는 소장만.
-    // ★write를 isAptMember로 두면 officer(회장·부회장)가 증거 사진을 쓰레기 파일로
-    //   덮어쓸 수 있다(실측: update ALLOW). 업로드 경로는 전부 소장 화면이라 회귀 없음.
-    // ★create, update 와 delete 를 분리한다(2026-12-14): allow write 에 request.resource.size 를
-    //   걸면 delete 시 request.resource == null 이라 모든 삭제가 거부되어, workflow.js 의
-    //   업로드 실패 롤백(ref.delete())이 조용히 실패하고 고아 파일이 쌓였다.
+    // write를 isAptMember로 두면 officer(회장·부회장)가 증거 사진을 쓰레기 파일로
+    // 덮어쓸 수 있다(실측: update ALLOW). 업로드 경로는 전부 소장 화면이라 회귀 없음.
+    // create, update 와 delete 를 분리한다(2026-12-14): allow write 에 request.resource.size 를
+    // 걸면 delete 시 request.resource == null 이라 모든 삭제가 거부되어, workflow.js 의
+    // 업로드 실패 롤백(ref.delete)이 조용히 실패하고 고아 파일이 쌓였다.
     match /apartments/{aptId}/{allPaths=**} {
       allow read: if isAptMember(aptId);
       allow create, update: if isStaff(aptId)

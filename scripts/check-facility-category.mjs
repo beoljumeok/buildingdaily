@@ -1,11 +1,11 @@
 // 설비 4분야 분류 — 실모델 검증 (2026-08-11 소장 인터뷰 반영분)
 //
-//   GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/check-facility-category.mjs
+// GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/check-facility-category.mjs
 //
 // 왜 필요한가: 6분야(승강기·소방·급배수·전기·냉난방·건축방수) → 4분야(승강기·소방설비·
-//   기계설비·전기설비)로 통합하면서 프롬프트의 category 목록과 inspection enum을 함께 바꿨다.
-//   §4.14 경고대로 이 프롬프트는 지시 한 절만 더해도 설비 추출이 무너지므로, 파서가 아니라
-//   실제 모델 응답으로 확인해야 한다. 케이스는 소장 인터뷰에서 나온 말을 바탕으로 만든 예문이다.
+// 기계설비·전기설비)로 통합하면서 프롬프트의 category 목록과 inspection enum을 함께 바꿨다.
+// 경고대로 이 프롬프트는 지시 한 절만 더해도 설비 추출이 무너지므로, 파서가 아니라
+// 실제 모델 응답으로 확인해야 한다. 케이스는 소장 인터뷰에서 나온 말을 바탕으로 만든 예문이다.
 //
 // 프롬프트·모델 핀은 원문에서 직접 읽는다(사본 금지 — check-extract-live.mjs와 같은 방식).
 import { readFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ const GEM = new URL('../functions/gemini.js', import.meta.url);
 const MODEL = (readFileSync(GEM, 'utf8').match(/^const MODEL = "([^"]+)"/m) || [])[1];
 if (!MODEL) { console.error('functions/gemini.js에서 MODEL 핀을 못 읽음'); process.exit(1); }
 const src = readTodaySrc();
-const m = src.match(/const prompt = `([\s\S]*?)`;\r?\n/);   // CRLF 저장소 — \r? 필수(§8-9)
+const m = src.match(/const prompt = `([\s\S]*?)`;\r?\n/);   // CRLF 저장소 — \r? 필수
 if (!m) { console.error('today.js에서 프롬프트 블록을 못 찾음'); process.exit(1); }
 const TEMPLATE = m[1];
 const REFERER = 'https://buildingdaily-app.web.app/';

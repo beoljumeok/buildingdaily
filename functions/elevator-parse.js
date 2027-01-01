@@ -6,7 +6,7 @@
 
 /** YYYYMMDD → YYYY-MM-DD. legalCheckups.date 포맷과 diffFromToday(new Date) 파싱에 맞춘다.
  *  공단은 JSON 에서 applcEnDt 를 **숫자**(20270215)로 준다(2026-11-10 실측). 문자열로 가정하고
- *    .slice 를 부르면 TypeError 로 함수 전체가 500 이 된다 — 먼저 문자열로 바꾼다. */
+ *  .slice 를 부르면 TypeError 로 함수 전체가 500 이 된다 — 먼저 문자열로 바꾼다.*/
 function ymd(v) {
   const s = String(v ?? "");
   return /^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : "";
@@ -28,7 +28,7 @@ function readEnvelope(json) {
   return { items: (Array.isArray(raw) ? raw : [raw]).filter(Boolean) };
 }
 
-/** 만료일이 유효한 첫 건. 여러 건이면 가장 이른 만료일(먼저 닥치는 기한)을 고른다. */
+/** 만료일이 유효한 첫 건. 여러 건이면 가장 이른 만료일(먼저 닥치는 기한)을 고른다.*/
 function pickExpiry(items) {
   const dated = (items || []).map((x) => ({ date: ymd(x?.applcEnDt), vendor: String(x?.companyNm || "").slice(0, 40) }))
     .filter((x) => x.date)
@@ -55,7 +55,7 @@ function normalizeKey(raw) {
   return /%[0-9A-Fa-f]{2}/.test(k) ? decodeURIComponent(k) : k;
 }
 
-/** 검사유효만료 조회 URL. 키는 정규화한 뒤 정확히 한 번만 인코딩한다. */
+/** 검사유효만료 조회 URL. 키는 정규화한 뒤 정확히 한 번만 인코딩한다.*/
 function expiryUrl(key, no) {
   return `${API}?serviceKey=${encodeURIComponent(normalizeKey(key))}&_type=json&pageNo=1&numOfRows=10`
     + `&elevator_no=${encodeURIComponent(no)}`;

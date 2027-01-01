@@ -198,7 +198,7 @@ function initDashboardListeners() {
     syncMaintStepUI();
 
     // 1. 미해결 민원 (complaints 컬렉션)
-    setSubscription('dashComplaints', aptCol("complaints").onSnapshot(snap => {   // 상한 없음 — 최근 N건만 읽으면 그 뒤의 미결이 사라진다(QA 12-01 §9 · approvals.js 주석)
+    setSubscription('dashComplaints', aptCol("complaints").onSnapshot(snap => {   // 상한 없음 — 최근 N건만 읽으면 그 뒤의 미결이 사라진다(QA 12-01 · approvals.js 주석)
         let pending = 0;
         let todayNew = 0;
         const todayStr = getTodayStr();
@@ -220,7 +220,7 @@ function initDashboardListeners() {
 
         // 메트릭 카드
         const pc = document.getElementById('dashPendingCount');
-        if (pc) pc.innerHTML = html`${pending}<small class="v2-u">건</small>`;   // innerText 는 그대로 'N건' — 단위만 데스크톱 그룹웨어식(ui-v2)에서 작게
+        if (pc) pc.innerHTML = html`${pending}<small class="v2-u">건</small>`;   // innerText 는 그대로 'N건' — 단위만 개편 데스크톱 레이아웃(ui-v2)에서 작게
         // 큰 숫자는 '급한 것'이라는 뜻 — 결재·법정점검 카드와 같은 규칙. 예전엔 HTML 에 urgent 가 박혀 0건도 크게 보였다.
         const pcCard = document.getElementById('dashMetricComplaint');
         if (pcCard) pcCard.classList.toggle('urgent', pending > 0);
@@ -228,7 +228,7 @@ function initDashboardListeners() {
         if (pb) pb.textContent = pending + "건";
         const ph = document.getElementById('dashHeaderPendingCount');
         if (ph) ph.textContent = pending + "건";
-        // 데스크톱 그룹웨어식(ui-v2) 제목 옆 한 줄 · 표 제목 옆 건수 — 평소엔 .v2d 로 숨는다
+        // 개편 데스크톱 레이아웃(ui-v2) 제목 옆 한 줄 · 표 제목 옆 건수 — 평소엔 .v2d 로 숨는다
         const v2sub = document.getElementById('dashV2Sub');
         if (v2sub) { const [, m, d] = todayStr.split('-').map(Number); v2sub.textContent = `${getAptName() ? getAptName() + ' · ' : ''}${m}월 ${d}일 (${'일월화수목금토'[new Date(todayStr + 'T12:00:00').getDay()]}) · 미해결 ${pending}건`; }
         const compN = document.getElementById('dashCompN');
@@ -263,7 +263,7 @@ function initDashboardListeners() {
     }, err => console.error('현황판 민원 오류:', err)));
 
     // 2. 법정 점검
-    setSubscription('dashSafety', aptCol("legalCheckups").orderBy("date", "asc").onSnapshot(snap => {   // 상한 없음 — 최근 N건만 읽으면 그 뒤의 미결이 사라진다(QA 12-01 §9 · approvals.js 주석)
+    setSubscription('dashSafety', aptCol("legalCheckups").orderBy("date", "asc").onSnapshot(snap => {   // 상한 없음 — 최근 N건만 읽으면 그 뒤의 미결이 사라진다(QA 12-01 · approvals.js 주석)
         const cacheItems = [];
         const dashRows = [];
         let closest = Infinity;
@@ -285,8 +285,8 @@ function initDashboardListeners() {
             }
 
             // D-day 임박도 — 색은 '경고'에만 쓴다. '주의'는 굵기가 말한다.
-            //   기한 지남·D-3 이하 → 빨강 / D-7 이하 → 진한 글자 + 굵게 / 그 밖 → 기본 회색
-            //   (색을 세 단계로 쓰면 소장이 색의 의미를 외워야 한다 — 그건 이 앱의 금지사항)
+            // 기한 지남·D-3 이하 → 빨강 / D-7 이하 → 진한 글자 + 굵게 / 그 밖 → 기본 회색
+            // (색을 세 단계로 쓰면 소장이 색의 의미를 외워야 한다 — 그건 이 앱의 금지사항)
             let ddayText = Number.isFinite(diff) ? `D-${diff}` : '-';
             let ddayCls = '';
             if (isCompleted) ddayText = '완료';
@@ -298,7 +298,7 @@ function initDashboardListeners() {
             cacheItems.push({ id: doc.id, d, diff, isCompleted, ddayText, ddayCls });
 
             // 대시보드 — 미완료 4건. 날짜 오름차순이라 기한 지난 것이 맨 앞에 온다
-            //   (2026-10-14 QA U07 — 예전엔 diff >= 0 으로 빠져서 지연된 점검이 현황판에서 안 보였다)
+            // (2026-10-14 QA U07 — 예전엔 diff >= 0 으로 빠져서 지연된 점검이 현황판에서 안 보였다)
             if (!isCompleted) openCount++;
             if (!isCompleted && dashCount < 4) {
                 const isUrgent = Number.isFinite(diff) && diff <= 7;
@@ -343,7 +343,7 @@ function initDashboardListeners() {
     }));
 
     // 3. 보수 이력
-    setSubscription('dashMaint', aptCol("maintHistory").orderBy("date", "desc").onSnapshot(snap => {   // 상한 없음 — 최근 N건만 읽으면 그 뒤의 미결이 사라진다(QA 12-01 §9 · approvals.js 주석)
+    setSubscription('dashMaint', aptCol("maintHistory").orderBy("date", "desc").onSnapshot(snap => {   // 상한 없음 — 최근 N건만 읽으면 그 뒤의 미결이 사라진다(QA 12-01 · approvals.js 주석)
         let monthTotal = 0;
         let monthCount = 0;
         const thisMonth = getMonthStr();
@@ -354,7 +354,7 @@ function initDashboardListeners() {
             // 소장이 지운 자동 생성 항목(툼스톤)은 없는 것처럼 취급.
             // 이 구독이 state.maintHistoryData 의 유일한 공급원이라, 여기 한 곳만 거르면
             // 목록·이번달 합계·업체 자동완성·업체별 이력·업체 요약이 한꺼번에 걸러진다.
-            // ponytail: 보수 이력 전량을 구독한다(툼스톤 포함) — 현장당 수백 건까지는 무리 없다. 천 건대면 이번 달 범위 쿼리 + 목록 페이지로 나눌 것.
+            // 설계 메모: 보수 이력 전량을 구독한다(툼스톤 포함) — 현장당 수백 건까지는 무리 없다. 천 건대면 이번 달 범위 쿼리 + 목록 페이지로 나눌 것.
             if (!isVisibleMaint(d)) return;
             state.maintHistoryData.push({ id: doc.id, ...d });
             if (d.date && d.date.startsWith(thisMonth)) {
@@ -372,7 +372,7 @@ function initDashboardListeners() {
         // — 소장이 이 숫자를 그대로 회장에게 말하는 자리라 몇 건이 빠진 합계인지 병기한다.
         const noAmtCount = state.maintHistoryData.filter(d => d.autoFromApproval === true && !Number(d.amount) && d.date && d.date.startsWith(thisMonth)).length;
         if (mCnt) mCnt.textContent = monthCount + '건' + (noAmtCount ? ` (금액 안 적은 ${noAmtCount}건 포함)` : '');
-        // 데스크톱 그룹웨어식(ui-v2) 숫자 칸 둘 · 제목 옆 건수 — 평소엔 .v2d 로 숨는다
+        // 개편 데스크톱 레이아웃(ui-v2) 숫자 칸 둘 · 제목 옆 건수 — 평소엔 .v2d 로 숨는다
         const year = thisMonth.slice(0, 4);
         const yAmt = document.getElementById('maintYearAmount');
         if (yAmt) yAmt.innerHTML = html`${formatNumber(state.maintHistoryData.filter(d => (d.date || '').startsWith(year)).reduce((a, d) => a + (Number(d.amount) || 0), 0))}<small class="v2-u">원</small>`;
@@ -541,12 +541,12 @@ function handleMaintFiles(input) {
     input.value = '';
 }
 
-// 보수 첨부 이름 — 저장 경로 끝 칸에서 꺼낸다(QA 12-01 §3: 다시 열면 견적서·검수서가 둘 다 저장 경로 앞부분으로 보였다).
-//   다운로드 주소는 경로를 %2F 로 한 칸에 담으므로 풀고 나서 마지막 '/' 뒤를 본다.
-//   새 파일 = '시각_순번_원래이름'(photos.js uploadFilesToStorage). 옛 파일은 원래 이름이 없어 '첨부 N.확장자'.
+// 보수 첨부 이름 — 저장 경로 끝 칸에서 꺼낸다(QA 12-01 : 다시 열면 견적서·검수서가 둘 다 저장 경로 앞부분으로 보였다).
+// 다운로드 주소는 경로를 %2F 로 한 칸에 담으므로 풀고 나서 마지막 '/' 뒤를 본다.
+// 새 파일 = '시각_순번_원래이름'(photos.js uploadFilesToStorage). 옛 파일은 원래 이름이 없어 '첨부 N.확장자'.
 function maintFileName(url, idx) {
     let seg = String(url).split('?')[0].split('/').pop();
-    try { seg = decodeURIComponent(seg); } catch (e) { /* 그대로 */ }
+    try { seg = decodeURIComponent(seg); } catch (e) { /* 그대로*/ }
     const base = seg.split('/').pop();
     const named = base.match(/^\d+_\d+_(.+)$/);
     if (named) return named[1];
@@ -679,17 +679,17 @@ function removeMaintPhoto(kind, idx) {
 // `maintHistory.beforePhotos / afterPhotos` 그대로다 — 읽는 화면 3개(보수이력 2열 ·
 // 월별보고서 보수 행 · 인쇄본 갤러리)가 이미 그 필드를 그리고 있다.
 // 근거: `uploadPhotosToStorage` 는 'http' 로 시작하는 값을 그대로 통과시킨다(photos.js:50-53).
-//   그래서 배열에 URL 문자열만 넣어 두면 저장 경로가 손대지 않고 그대로 작동한다.
+// 그래서 배열에 URL 문자열만 넣어 두면 저장 경로가 손대지 않고 그대로 작동한다.
 // 한계(알고 고른 것): 의미가 '보수 이력'으로 고정된다. 보수가 아닌 전/후(청소·경과 관찰)도
-//   보수이력에 쌓이고, 금액이 0이면 월별보고서에 '자가 보수 · 0원'으로 잡힌다.
-//   회장 보고 문서라 오독 여지가 있다 — 실사용에서 그런 건이 실제로 쌓이면 별도 컬렉션(②)으로.
+// 보수이력에 쌓이고, 금액이 0이면 월별보고서에 '자가 보수 · 0원'으로 잡힌다.
+// 회장 보고 문서라 오독 여지가 있다 — 실사용에서 그런 건이 실제로 쌓이면 별도 컬렉션(②)으로.
 let maintPickKind = 'before';
 let maintPickList = [];
 let maintPickSel = [];
 
 // 후보 = 최근 업무일지 사진 + 민원 사진. 카톡으로 온 사진도 `workLogs.workPhotos` 로 들어온다.
 // 화면 구독분(`state.logsData`)을 쓰지 않는 이유: 그건 '보고 있는 달'만이라 지난달 사진을
-//   못 고른다 — 이 기능의 요점이 바로 그것이다. 단일 orderBy 라 복합 색인이 필요 없다.
+// 못 고른다 — 이 기능의 요점이 바로 그것이다. 단일 orderBy 라 복합 색인이 필요 없다.
 async function loadMaintPhotoCandidates() {
     // 이미 이 보수 건에 들어간 사진은 후보에서 뺀다 — 같은 URL 이 전·후 양쪽에 들어가면
     // '전과 후가 같은 사진'이 되어 비교가 무의미해진다.
@@ -702,7 +702,7 @@ async function loadMaintPhotoCandidates() {
         seen.add(url);
         out.push({ url, date: date || '', from });
     };
-    // 천장을 씌운다(§4.13) — Firestore SDK 의 get() 은 오프라인이면 거부하지 않고 매달린다.
+    // 천장을 씌운다 — Firestore SDK 의 get 은 오프라인이면 거부하지 않고 매달린다.
     const snap = await withTimeout(aptCol('workLogs').orderBy('date', 'desc').limit(60).get(), 15000, '사진 목록');
     snap.forEach((doc) => {
         const d = doc.data() || {};

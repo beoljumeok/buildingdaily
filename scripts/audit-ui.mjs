@@ -1,16 +1,16 @@
-// 화면 전수 실측 — 실행: node scripts/audit-ui.mjs   (로컬 서버 5599 필요)
+// 화면 전수 실측 — 실행: node scripts/audit-ui.mjs (로컬 서버 5599 필요)
 //
 // 무엇을 재는가:
-//   ① 모든 입력칸을 채우고 화면이 깨지는지 (콘솔 오류 · 잘림 · 가로 넘침)
-//   ② 모든 data-action 버튼에 실제 핸들러가 있는지 (없으면 눌러도 무반응)
-//   ③ 안전한 버튼을 실제로 눌러 보고 오류가 나는지 (저장·삭제·로그아웃은 제외)
-//   ④ 탭·범례·본문의 왼쪽 기준선이 한 줄로 맞는지
-//   ⑤ 팝업 문구에 이모지가 남아 있는지
-//   ⑥ 초기 로드·탭 전환·문서 미리보기 대기 시간
+// ① 모든 입력칸을 채우고 화면이 깨지는지 (콘솔 오류 · 잘림 · 가로 넘침)
+// ② 모든 data-action 버튼에 실제 핸들러가 있는지 (없으면 눌러도 무반응)
+// ③ 안전한 버튼을 실제로 눌러 보고 오류가 나는지 (저장·삭제·로그아웃은 제외)
+// ④ 탭·범례·본문의 왼쪽 기준선이 한 줄로 맞는지
+// ⑤ 팝업 문구에 이모지가 남아 있는지
+// ⑥ 초기 로드·탭 전환·문서 미리보기 대기 시간
 //
-// ponytail: 가짜 Firestore로 띄우므로 서버 왕복 시간은 못 잰다(렌더 시간만).
-//   AI 호출도 못 탄다 — geminiText 는 로그인 토큰이 필요하다. 그쪽 대기 시간은
-//   functions/gemini.js 의 timeoutSeconds 와 클라이언트 63초 상한을 그대로 읽어 보고한다.
+// 설계 메모: 가짜 Firestore로 띄우므로 서버 왕복 시간은 못 잰다(렌더 시간만).
+// AI 호출도 못 탄다 — geminiText 는 로그인 토큰이 필요하다. 그쪽 대기 시간은
+// functions/gemini.js 의 timeoutSeconds 와 클라이언트 63초 상한을 그대로 읽어 보고한다.
 import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 import { bootApp, mainJsReady, domQuiet } from './lib/boot-fake-app.mjs';
@@ -49,7 +49,7 @@ page.on('pageerror', (e) => out.오류.push(`[예외] ${String(e).slice(0, 160)}
 let t = Date.now();
 await page.goto(URL_BASE, { waitUntil: 'networkidle' });
 // main.js 가 안 끝난 채 bootApp 을 태우면 처리기가 안 걸려 '칸 채우기'가 화면을 안 바꾼다 — 그러면
-//   같은 코드에서 결과가 갈린다(11-02: 업무 기록 넘침 30/0). 10초 안에 안 오면 다시 연다(최대 3번).
+// 같은 코드에서 결과가 갈린다(11-02: 업무 기록 넘침 30/0). 10초 안에 안 오면 다시 연다(최대 3번).
 for (let n = 1; !(await mainJsReady(page)); n++) {
     if (n >= 3) { await browser.close(); throw new Error('main.js 가 3번 다 끝나지 않았다'); }
     console.log(`  앱이 덜 떴다 — 다시 연다(${n})`);
@@ -93,7 +93,7 @@ for (const id of TABS) {
     out.시간[`탭 전환 · ${name}`] = Date.now() - t0;
     await domQuiet(page);
     // 채우기 전에도 잰다 — 칸 채우기는 날짜칸을 2026-08-22 로 옮겨 그날 데이터를 비운다.
-    //   채운 뒤만 재면 '오늘 데이터로 열린 화면'의 넘침을 못 본다(업무 기록 민원 카드, 11-02).
+    // 채운 뒤만 재면 '오늘 데이터로 열린 화면'의 넘침을 못 본다(업무 기록 민원 카드, 11-02).
     const overBefore = await page.evaluate(() => {
         const m = document.querySelector('.main-content'); return m.scrollWidth - m.clientWidth; });
 
@@ -154,7 +154,7 @@ for (const id of TABS) {
             const a = b.dataset.action || '';
             if (UN.test(a) || a === 'changeTab' || a === 'doLogout') continue;
             if (b.offsetParent === null) continue;
-            try { b.click(); n++; } catch (e) { /* 개별 실패는 콘솔 오류로 잡힌다 */ }
+            try { b.click(); n++; } catch (e) { /* 개별 실패는 콘솔 오류로 잡힌다*/ }
         }
         return n;
     }, { tid: id, unsafeSrc: UNSAFE.source });

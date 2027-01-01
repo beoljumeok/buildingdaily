@@ -1,15 +1,15 @@
 // 일괄 개설 함수 계약 체크 — 실행: node scripts/check-bulk.mjs
 //
 // 왜 필요한가: provisionBulk는 한 번에 수백 계정을 만든다. 여기서 나는 실수는 크게 셋이다.
-//   ① 검사를 뒤로 미뤄 40번째 오타에서 멈추고 **반쪽 상태**로 끝난다
-//   ② 이미 쓰고 있는 계정의 **비밀번호를 덮어써** 다음 날 소장이 로그인을 못 한다
-//   ③ provisionApartment와 로직이 겹치는데 한쪽만 고쳐 **mustChangePw가 빠진 계정**이 생긴다
-//      (그러면 관리자가 아는 초기 비밀번호가 그대로 남아 §B5가 무의미해진다)
+// ① 검사를 뒤로 미뤄 40번째 오타에서 멈추고 **반쪽 상태**로 끝난다
+// ② 이미 쓰고 있는 계정의 **비밀번호를 덮어써** 다음 날 소장이 로그인을 못 한다
+// ③ provisionApartment와 로직이 겹치는데 한쪽만 고쳐 **mustChangePw가 빠진 계정**이 생긴다
+// (그러면 관리자가 아는 초기 비밀번호가 그대로 남아 가 무의미해진다)
 //
-// ponytail: 실제로 호출하지 않는다 — 확인하려면 진짜 계정을 만들어야 한다.
-//   소스의 계약(가드 존재 + 순서 + 두 파일의 정합)만 본다.
-//   이 저장소는 CRLF다(운영 가이드 §8-9) → \r? 필수.
-//   문자열이 "있나"만 보면 주석 처리된 코드도, 순서가 뒤집힌 코드도 통과한다.
+// 설계 메모: 실제로 호출하지 않는다 — 확인하려면 진짜 계정을 만들어야 한다.
+// 소스의 계약(가드 존재 + 순서 + 두 파일의 정합)만 본다.
+// 이 저장소는 CRLF다 → \r? 필수.
+// 문자열이 "있나"만 보면 주석 처리된 코드도, 순서가 뒤집힌 코드도 통과한다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 
@@ -28,10 +28,10 @@ assert.ok(/invoker: "public"/.test(bulk),
     'invoker:"public"을 직접 적지 않았다 — Google IAM 401(HTML 페이지)로 막힌다');
 
 // ── ③ 검사가 모든 생성보다 앞에 있어야 한다 ──────────────────────────────
-//   하나라도 걸리면 아무것도 안 만든다. 반쪽 상태를 만들지 않기 위한 핵심 순서다.
-//   순서 비교는 **핸들러 본문 안에서** 해야 한다. 생성 동작(createUser 등)은 헬퍼
-//     provisionUser 안에 있고 그 헬퍼는 파일 위쪽에 정의돼 있어, 파일 전체를 기준으로
-//     위치를 재면 "검사보다 앞"으로 잘못 나온다(실제로 이 검사를 처음 짤 때 오탐이 났다).
+// 하나라도 걸리면 아무것도 안 만든다. 반쪽 상태를 만들지 않기 위한 핵심 순서다.
+// 순서 비교는 **핸들러 본문 안에서** 해야 한다. 생성 동작(createUser 등)은 헬퍼
+// provisionUser 안에 있고 그 헬퍼는 파일 위쪽에 정의돼 있어, 파일 전체를 기준으로
+// 위치를 재면 "검사보다 앞"으로 잘못 나온다(실제로 이 검사를 처음 짤 때 오탐이 났다).
 const handler = bulk.slice(bulk.indexOf('exports.provisionBulk'));
 assert.ok(handler.length > 0, 'exports.provisionBulk 를 찾을 수 없다');
 
@@ -51,9 +51,9 @@ for (const op of ['createUser(', 'setCustomUserClaims(']) {
 }
 
 // ── ④ 개설 경로는 기존 계정의 비밀번호를 절대 안 건드린다 ────────────────
-//   ※ 파일 전체에 updateUser를 금지하면 안 된다 — B6(resetUserPassword)는 정당하게 쓴다.
-//     금지 대상은 **개설 헬퍼 provisionUser 안**이다. 여기서 비밀번호를 덮어쓰면
-//     재실행할 때마다 잘 쓰던 소장이 다음 날 로그인을 못 한다.
+// ※ 파일 전체에 updateUser를 금지하면 안 된다(resetUserPassword)는 정당하게 쓴다.
+// 금지 대상은 **개설 헬퍼 provisionUser 안**이다. 여기서 비밀번호를 덮어쓰면
+// 재실행할 때마다 잘 쓰던 소장이 다음 날 로그인을 못 한다.
 const provisionUserBody = (() => {
     const i = bulk.indexOf('async function provisionUser(');
     assert.ok(i >= 0, 'provisionUser 헬퍼가 없다');
@@ -68,15 +68,15 @@ assert.strictEqual((bulk.match(/createUser\(/g) ?? []).length, 1,
 assert.ok(bulk.includes('getUserByEmail('),
     '기존 계정을 먼저 찾지 않는다 — 있는 계정을 새로 만들려 든다');
 // "createUser가 catch 안에 있는가"를 위치로 재는 검사는 두지 않는다. 같은 뜻의 다른 코드
-//   (catch로 삼키고 `if (!user)`로 만드는 꼴)를 오탐으로 잡을 뿐, 정작 위험은 못 막는다.
-//   실제로 이 검사를 뮤테이션했더니 그 오탐이 났다.
-//   진짜 안전은 두 가지가 만든다: ① updateUser가 없다(위) ② Firebase의 createUser는
-//   이미 있는 이메일이면 email-already-exists로 **던진다**. 즉 "무조건 새로 만들기"로
-//   바뀌어도 조용히 덮어쓰는 일은 없고 요란하게 실패한다.
+// (catch로 삼키고 `if (!user)`로 만드는 꼴)를 오탐으로 잡을 뿐, 정작 위험은 못 막는다.
+// 실제로 이 검사를 뮤테이션했더니 그 오탐이 났다.
+// 진짜 안전은 두 가지가 만든다: ① updateUser가 없다(위) ② Firebase의 createUser는
+// 이미 있는 이메일이면 email-already-exists로 **던진다**. 즉 "무조건 새로 만들기"로
+// 바뀌어도 조용히 덮어쓰는 일은 없고 요란하게 실패한다.
 
 // ── ⑤ drift 가드 — provisionApartment와 같은 보안 속성을 유지하는가 ──────
-//   두 곳이 따로 노는 것을 감수한 대신(bulk.js 머리주석 ponytail), 여기서 묶어 둔다.
-//   한쪽만 고치면 이 검사가 깨진다. 깨지면 두 파일을 같이 고칠 것.
+// 두 곳이 따로 노는 것을 감수한 대신(bulk.js 머리주석 ponytail), 여기서 묶어 둔다.
+// 한쪽만 고치면 이 검사가 깨진다. 깨지면 두 파일을 같이 고칠 것.
 for (const [name, src] of [['bulk.js', bulk], ['index.js(provisionApartment)', index]]) {
     assert.ok(/mustChangePw: true/.test(src),
         `★${name} 에서 mustChangePw:true 가 사라졌다 — 대표가 아는 초기 비밀번호가 그대로 남는다(§B5 무효화)`);
@@ -118,10 +118,10 @@ for (const op of ['updateUser(', 'revokeRefreshTokens(']) {
 }
 
 // 셋이 한 세트다. 하나라도 빠지면 복구가 아니다.
-//   검사 대상은 **setCustomUserClaims 호출 안**이어야 한다. 파일에서 mustChangePw를
-//     그냥 찾으면 users 문서 사본(콘솔 육안 확인용)이 걸려서 통과해 버린다 —
-//     실제로 claims 쪽만 false로 뒤집는 뮤테이션이 이 검사를 빠져나갔다.
-//     진실원본은 claims다(§B5). 사본이 맞아도 claims가 틀리면 강제 변경이 안 걸린다.
+// 검사 대상은 **setCustomUserClaims 호출 안**이어야 한다. 파일에서 mustChangePw를
+// 그냥 찾으면 users 문서 사본(콘솔 육안 확인용)이 걸려서 통과해 버린다 —
+// 실제로 claims 쪽만 false로 뒤집는 뮤테이션이 이 검사를 빠져나갔다.
+// 진실원본은 claims다. 사본이 맞아도 claims가 틀리면 강제 변경이 안 걸린다.
 const resetClaims = (() => {
     const i = reset.indexOf('setCustomUserClaims(');
     assert.ok(i >= 0, 'resetUserPassword가 claims를 세팅하지 않는다');
@@ -129,8 +129,8 @@ const resetClaims = (() => {
     const end = rest.indexOf(';');               // 그 호출문 하나까지 — 뒤의 users 사본 update 를 안 끌어온다
     return end < 0 ? rest : rest.slice(0, end);
 })();
-// 2026-10-04(2-28): 플래그는 invite.js withPwBase 가 세운다 — mustChangePw:true + 기존 claims 펼침 + 기준점(pwBase).
-//   그 동작 자체는 check-clear-pw ⑥이 원문 모듈을 실제로 돌려 잰다. 여기서는 기존 claims 를 넘기는지 본다.
+// 2026-10-04: 플래그는 invite.js withPwBase 가 세운다 — mustChangePw:true + 기존 claims 펼침 + 기준점(pwBase).
+// 그 동작 자체는 check-clear-pw ⑥이 원문 모듈을 실제로 돌려 잰다. 여기서는 기존 claims 를 넘기는지 본다.
 assert.ok(/withPwBase\(user\.uid, user\.customClaims \?\? \{\}\)/.test(resetClaims),
     '★재설정 후 claims를 withPwBase(기존 claims)로 안 세운다 — mustChangePw·기준점이 빠지거나 aptId·role이 날아간다(§B5·§3.5·2-28)');
 assert.ok(/revokeRefreshTokens\(/.test(reset),

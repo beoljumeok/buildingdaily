@@ -1,17 +1,17 @@
 // 분류(일지↔민원) 되돌리기 검사 — 실행: node scripts/check-kind-switch.mjs
 //
 // 왜 필요한가: AI 분류는 실측 90.2%(민원 재현율 94.5%)다. 열 줄에 한 줄쯤 어긋나는데,
-//   민원이 일지로 들어가면 '오늘 챙길 일'에서 조용히 빠져 소장이 그 건을 잊는다.
-//   그래서 되돌리는 길이 항상 있어야 하고, 되돌리는 도중에 기록이 사라지면 안 된다.
+// 민원이 일지로 들어가면 '오늘 챙길 일'에서 조용히 빠져 소장이 그 건을 잊는다.
+// 그래서 되돌리는 길이 항상 있어야 하고, 되돌리는 도중에 기록이 사라지면 안 된다.
 //
 // 검사하는 불변식 셋:
-//   ① 저장 전(초안)·저장 후 양쪽에서 구분을 바꿀 수 있고, 두 버튼 다 main.js에 배선돼 있다
-//   ② switchSavedKind는 '넣고 나서 걷어낸다' — 순서가 뒤집히면 뒤쪽 실패 시 기록이 사라진다
-//   ③ 일지 줄을 걷어내는 로직(사진·태그·점검 보존)은 파일에 한 벌만 있다
+// ① 저장 전(초안)·저장 후 양쪽에서 구분을 바꿀 수 있고, 두 버튼 다 main.js에 배선돼 있다
+// ② switchSavedKind는 '넣고 나서 걷어낸다' — 순서가 뒤집히면 뒤쪽 실패 시 기록이 사라진다
+// ③ 일지 줄을 걷어내는 로직(사진·태그·점검 보존)은 파일에 한 벌만 있다
 //
-// ponytail: 정적 검사다. 낱말이 아니라 '함수 안에서 무엇을 어느 순서로 부르나'를 본다
-//   (운영 가이드 — 낱말·거리로 재면 주석이나 무관한 함수에 걸린다). 실행은 안 하므로
-//   Firestore 동작 자체는 못 본다. 뮤테이션 확인법은 파일 맨 아래 주석 참고.
+// 설계 메모: 정적 검사다. 낱말이 아니라 '함수 안에서 무엇을 어느 순서로 부르나'를 본다
+//. 실행은 안 하므로
+// Firestore 동작 자체는 못 본다. 뮤테이션 확인법은 파일 맨 아래 주석 참고.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { readTodaySrc } from './lib/today-src.mjs';
@@ -84,5 +84,5 @@ assert.ok(bodyOf(today, 'function applyDelete').includes('removeStored(a)'),
 console.log('OK — 구분 되돌리기: 초안·저장 후 양쪽 배선 / 넣고-걷어내는 순서 / 스플라이스 1곳');
 
 // 뮤테이션 확인(이 검사가 실제로 무는지):
-//   switchSavedKind 안에서 removeStored 호출을 addComplaint 위로 옮기면 ②가 터진다.
-//   removeStored 본문을 applyDelete 안에 되붙이면 ③이 터진다.
+// switchSavedKind 안에서 removeStored 호출을 addComplaint 위로 옮기면 ②가 터진다.
+// removeStored 본문을 applyDelete 안에 되붙이면 ③이 실패한다.

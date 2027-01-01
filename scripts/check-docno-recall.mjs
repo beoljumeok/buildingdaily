@@ -1,5 +1,5 @@
 // 상신취소 → 임시저장함 → 다시 열기 : 문서번호가 안 바뀌는가
-//   실행: node scripts/check-docno-recall.mjs   (로컬 서버 5599 필요)
+// 실행: node scripts/check-docno-recall.mjs (로컬 서버 5599 필요)
 //
 // 2026-08-24 실사용 장애의 그 경로다. 소장이 결재 올린 공문을 상신취소하면 같은 문서가
 // status:'임시저장' 으로 되돌아온다(approvals.js updateApprovalStatus). 그걸 다시 열었을 때

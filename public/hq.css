@@ -1,5 +1,5 @@
 /* HQ-only: A's comparison workspace + B's priority queue.
-   2026-10-13 — 현장 화면 규격(DESIGN.md)에 맞춘다: 강조 파랑 · 패널 10px/조작 6px 모서리 · 구획선은 옅게, 입력 칸 테두리는 진하게(조작 요소는 알아봐야 한다). */
+ 2026-10-13 — 현장 화면 규격(DESIGN.md)에 맞춘다: 강조 파랑 · 패널 10px/조작 6px 모서리 · 구획선은 옅게, 입력 칸 테두리는 진하게(조작 요소는 알아봐야 한다).*/
 #hqScreen {
     --hq-bg: #f5f6f8; --hq-surface: #fff; --hq-hover: var(--chip-neutral); --hq-row-hover: var(--ds-surface-hov);
     --hq-line: #e4e7eb; --hq-field-line: #cfd4da; --hq-text: #20252b; --hq-muted: #555e68;
@@ -65,15 +65,15 @@
 .hqm-table-wrap { width: 100%; overflow-x: auto; }
 #hqScreen table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 15px; }
 #hqScreen caption { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-/* 머리줄 높이 = 정렬 단추 44px 하나(위아래 여백 0) — 2026-10-13: 68px → 44px */
+/* 머리줄 높이 = 정렬 단추 44px 하나(위아래 여백 0) — 2026-10-13: 68px → 44px*/
 #hqScreen th { padding: 0 14px; height: 44px; vertical-align: middle; background: var(--hq-hover); color: var(--hq-text); font-weight: 700; font-size: 14px; text-align: left; }
 #hqScreen .hqm-sort { min-width: 44px; min-height: 44px; width: 100%; padding: 0; color: inherit; font: inherit; text-align: inherit; line-height: 1.5; }
 #hqScreen .hqm-sort span { display: inline-block; width: 1em; margin-right: 3px; }
-/* 정렬 안 된 열의 ↕ 는 숨긴다(다섯 칸에 다 달리면 표가 시끄럽다) — 마우스를 올리거나 키보드로 가면 보인다 */
+/* 정렬 안 된 열의 ↕ 는 숨긴다(다섯 칸에 다 달리면 표가 시끄럽다) — 마우스를 올리거나 키보드로 가면 보인다*/
 #hqScreen th[aria-sort="none"] .hqm-sort span { opacity: 0; transition: opacity .15s ease; }
 #hqScreen th[aria-sort="none"] .hqm-sort:is(:hover,:focus-visible) span { opacity: .55; }
 /* 왼쪽 정렬 열은 화살표를 글자 뒤로 — 숨긴 화살표가 앞자리를 차지하면 제목이 칸 내용보다 오른쪽으로 밀린다.
-   넓은 화면에만 — 이 선택자가 휴대폰의 `.hqm-sort { display: none }` 보다 세서, 밖에 두면 숨긴 제목 단추에 키보드 초점이 다시 들어간다 */
+ 넓은 화면에만 — 이 선택자가 휴대폰의 `.hqm-sort { display: none }` 보다 세서, 밖에 두면 숨긴 제목 단추에 키보드 초점이 다시 들어간다*/
 @media(min-width:761px) {
     #hqScreen th:not(.hqm-number) .hqm-sort { display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 3px; }
     #hqScreen th:not(.hqm-number) .hqm-sort span { margin-right: 0; }
@@ -84,7 +84,7 @@
 #hqScreen th[aria-sort]:not([aria-sort="none"]) { color: var(--hq-text); }
 #hqScreen td { padding: 12px 14px; border-bottom: 1px solid var(--hq-line); vertical-align: middle; overflow-wrap: anywhere; }
 #hqScreen tbody tr { transition: background-color .15s ease; }
-/* 마우스가 있는 기기에서만 — 휴대폰은 누른 뒤 :hover 가 그 줄에 남아 회색으로 굳는다 */
+/* 마우스가 있는 기기에서만 — 휴대폰은 누른 뒤 :hover 가 그 줄에 남아 회색으로 굳는다*/
 @media(hover:hover) { #hqScreen tbody tr:hover { background: var(--hq-row-hover); } }
 .hqm-site-table { min-width: 680px; }
 .hqm-site-table th:first-child { width: 21%; }
@@ -139,7 +139,7 @@
 .hqm-more { display: flex; justify-content: center; margin-top: 18px; }
 #hqScreen .hqm-footnote { margin-top: 28px; color: var(--hq-muted); font-size: 14px; }
 #hqScreen dialog.hqm-drawer { margin: 0 0 0 auto; inset: 0; width: min(960px,92vw); max-width: 100vw; height: 100dvh; max-height: none; border: 0; border-left: 1px solid var(--hq-line); border-radius: var(--ds-radius-card) 0 0 12px; padding: 0; background: var(--hq-surface); color: var(--hq-text); }
-/* 상세창은 오른쪽에서 밀려 들어온다 — 어디서 나왔는지 보이게. 닫을 때는 바로 닫는다(기다리게 하지 않는다) */
+/* 상세창은 오른쪽에서 밀려 들어온다 — 어디서 나왔는지 보이게. 닫을 때는 바로 닫는다(기다리게 하지 않는다)*/
 #hqScreen dialog.hqm-drawer[open] { animation: hqm-drawer-in .22s cubic-bezier(.2,.8,.2,1); }
 #hqScreen dialog.hqm-drawer[open]::backdrop { animation: hqm-fade-in .22s ease-out; }
 @keyframes hqm-drawer-in { from { transform: translateX(32px); opacity: .5; } to { transform: none; opacity: 1; } }
@@ -223,7 +223,7 @@
     #hqScreen .hqm-status-tabs button { font-size: 14px; }
     #hqScreen dialog.hqm-drawer { width: 100%; border-left: 0; border-radius: 0; }
     .hqm-drawer header, .hqm-drawer-body { padding: 20px; }
-    /* ponytail: one semantic table becomes labeled rows on mobile, sharing paging, actions and data with desktop. */
+    /* 설계 메모: one semantic table becomes labeled rows on mobile, sharing paging, actions and data with desktop.*/
     #hqScreen :is(.hqm-site-table,.hqm-record-table) { display: block; min-width: 0; }
     #hqScreen :is(.hqm-site-table,.hqm-record-table) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     #hqScreen .hqm-sort { display: none; }
@@ -236,7 +236,7 @@
     #hqScreen .hqm-site-table td::before { display: block; content: attr(data-label); color: var(--hq-muted); font-size: 14px; }
     #hqScreen .hqm-site-table:not(.hqm-menu-table) td:nth-child(2) { grid-column: 1/-1; }
     #hqScreen .hqm-site-table .hqm-remarks { background: var(--hq-hover); margin: 8px; padding: 12px; border-radius: var(--ds-radius-input); }
-    /* 휴대폰에서는 '특이사항 없음' 회색 칸을 매 현장마다 그리지 않는다 — 칸이 없으면 문제없는 현장이다 */
+    /* 휴대폰에서는 '특이사항 없음' 회색 칸을 매 현장마다 그리지 않는다 — 칸이 없으면 문제없는 현장이다*/
     #hqScreen .hqm-site-table .hqm-remarks:is(.hqm-calm,.hqm-muted) { display: none; }
     #hqScreen .hqm-site-table .hqm-remarks::before { font-weight: 600; margin-bottom: 6px; }
     #hqScreen .hqm-record-table tr { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: 16px; border-bottom: 1px solid var(--hq-line); }
@@ -248,7 +248,7 @@
     .hqm-record-tabs { gap: 16px; }
 }
 
-/* 2-30 — 결재 첨부(바이트로 받아 화면 안에서만) · 승인 후 수정 표시 · 공고문 안건/당부 */
+/* 결재 첨부(바이트로 받아 화면 안에서만) · 승인 후 수정 표시 · 공고문 안건/당부*/
 #hqScreen .hqm-edited { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--hq-line); border-radius: var(--ds-radius-input); background: var(--hq-surface); font-size: 14px; }
 #hqScreen .hqm-files-sec { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--hq-line); }
 #hqScreen .hqm-files { display: grid; gap: 12px; margin: 12px 0; }
@@ -257,17 +257,17 @@
 #hqScreen .hqm-document h5 { margin: 16px 0 6px; font-size: 15px; font-weight: 650; }
 #hqScreen .hqm-document :is(ol, ul) { margin: 0; padding-left: 22px; line-height: 1.8; }
 
-/* 2026-10-08: supporting text 14px/600, names and headings 700, long original text 400. */
+/* 2026-10-08: supporting text 14px/600, names and headings 700, long original text 400.*/
 #hqScreen { font-weight: 600; }
 #hqScreen :is(.hqm-company span,.hqm-sidebar-foot,.hqm-page-head p,.hqm-metrics span,.hqm-section-head h2 span,.hqm-remarks,.hqm-pagination,.hqm-muted,.hqm-range,.hqm-preview,.hqm-notice,.hqm-footnote,th,small,nav button,.hqm-status-tabs button,.hqm-record-tabs button,.hqm-tools select,.hqm-quiet,.hqm-link,td) { font-size: 14px; font-weight: 600; }
 #hqScreen :is(h1,h2,h3,.hqm-brand,.hqm-company strong,.hqm-metrics strong,td:first-child .hqm-link,.hqm-record-link,.hqm-priority-row strong) { font-weight: 700; }
 #hqScreen td:first-child .hqm-link, #hqScreen .hqm-record-link { font-size: 16px; }
 #hqScreen .hqm-raw { font-weight: 400; }
 
-/* 2026-10-13: 표 머리줄은 굵게(700). 위 10-08 블록이 th 를 600 으로 내리므로 그 뒤에서 더 센 선택자로 덮는다 */
+/* 2026-10-13: 표 머리줄은 굵게(700). 위 10-08 블록이 th 를 600 으로 내리므로 그 뒤에서 더 센 선택자로 덮는다*/
 #hqScreen thead :is(th, .hqm-sort) { font-weight: 700; color: var(--hq-text); }
 
-/* 2026-11-17 에이전트(주간 취합) — 데모·QA 본사만(hq.js AGENT_ORGS). 가운데 작업 · 오른쪽 결과물(청사진 와이어 1) */
+/* 2026-11-17 에이전트(주간 취합) — 데모·QA 본사만(hq.js AGENT_ORGS). 가운데 작업 · 오른쪽 결과물(청사진 와이어 1)*/
 #hqScreen .hqa-grid { display: grid; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 20px; align-items: stretch; }
 #hqScreen .hqa-work, #hqScreen .hqa-result { background: var(--hq-surface); border: 1px solid var(--hq-line); border-radius: 10px; padding: 18px 20px; box-shadow: var(--hq-shadow); }
 #hqScreen .hqa-result { position: sticky; top: 0; max-height: calc(100dvh - 150px); overflow: auto; }
@@ -293,12 +293,12 @@
 #hqScreen .hqa-card small { display: inline; }
 #hqScreen .hqa-res-head { margin-bottom: 14px; }
 #hqScreen .hqa-res-head p { margin-top: 4px; }
-#hqScreen .hqa-table { width: 100%; border-collapse: collapse; font-size: 15px; table-layout: auto; }   /* 본사 표 공통은 fixed(65행) — 여기선 칸을 내용만큼 쓰려고 auto */
+#hqScreen .hqa-table { width: 100%; border-collapse: collapse; font-size: 15px; table-layout: auto; }   /* 본사 표 공통은 fixed(65행) — 여기선 칸을 내용만큼 쓰려고 auto*/
 #hqScreen .hqa-table caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
 #hqScreen .hqa-table th { text-align: left; border-bottom: 1px solid var(--hq-line); padding: 6px 8px; font-size: 14px; }
 #hqScreen .hqa-table td { border-bottom: 1px solid var(--hq-line); padding: 8px; vertical-align: top; font-weight: 400; }
 #hqScreen .hqa-table td:is(:first-child, :nth-child(2)) { white-space: nowrap; font-weight: 600; }
-/* 날짜·분야·근거 칸은 내용만큼만 — 기록 칸이 남는 폭을 다 쓴다(처음 판은 기록 칸이 좁게 눌렸다) */
+/* 날짜·분야·근거 칸은 내용만큼만 — 기록 칸이 남는 폭을 다 쓴다(처음 판은 기록 칸이 좁게 눌렸다)*/
 #hqScreen .hqa-table :is(td, th):is(:first-child, :nth-child(2), :last-child) { width: 1%; white-space: nowrap; }
 #hqScreen .hqa-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 12px; background: var(--hq-accent-soft); color: var(--hq-blue); }
 #hqScreen .hqa-src { min-height: 40px; min-width: 0; padding: 2px 10px; border: 1px solid var(--hq-field-line); font-size: 13px; }
@@ -311,7 +311,7 @@
 
 .hqm-appbar { display: none; }
 
-/* 본사 업무 페이지(11-19) — 공지·업무지시·회사 기준·교육·자격 기한을 팝업(.wf-dialog) 대신 본사 카드로. 현장 화면의 팝업은 그대로 */
+/* 본사 업무 페이지(11-19) — 공지·업무지시·회사 기준·교육·자격 기한을 팝업(.wf-dialog) 대신 본사 카드로. 현장 화면의 팝업은 그대로*/
 #hqScreen .wf-page { width: auto; height: auto; max-height: none; margin: 0; padding: 0; overflow: visible; color: var(--hq-text, inherit); background: var(--hq-surface); border: 1px solid var(--hq-line); border-radius: var(--ds-radius-card); box-shadow: var(--hq-shadow); }
 #hqScreen .wf-page .wf-bar { border-radius: var(--ds-radius-card) var(--ds-radius-card) 0 0; }
 #hqScreen .wf-page .wf-sheet-body { padding: 20px 24px 24px; }
@@ -327,30 +327,30 @@
 #hqScreen .hqm-sidebar nav .hqm-nav-group { margin: 14px 14px 0; font-size: 13px; font-weight: 600; opacity: .6; }
 #hqScreen .hqm-footnote:empty { display: none; }
 @media (max-width: 760px) { #hqScreen .wf-page .wf-sheet-body { padding: 16px 16px 20px; } #hqScreen .wf-page .wf-actbar { margin: 20px -16px -20px; } }
-/* ↑ 본사 전역 규칙(#hqScreen button·h2·h3·table)이 페이지 안 공지 화면을 덮는다 — 단추 테두리·제목 크기·표 폭을 되돌린다 */
+/* ↑ 본사 전역 규칙(#hqScreen button·h2·h3·table)이 페이지 안 공지 화면을 덮는다 — 단추 테두리·제목 크기·표 폭을 되돌린다*/
 #hqScreen .wf-page button { padding: 0 14px; border: 1px solid var(--hq-line); background: var(--hq-surface); font-weight: 600; }
 #hqScreen .wf-page :is(.wf-card-open, .wf-back, .wf-text-btn) { border: 0; background: none; }
 #hqScreen .wf-page .wf-card-open { padding: 0; font-weight: inherit; }
-#hqScreen .wf-page .wf-tabs button { padding: 8px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; font-weight: 500; }   /* 묶음 탭(12-03) — 위 본사 단추 규칙(테두리·좌우 여백)을 걷는다 */
+#hqScreen .wf-page .wf-tabs button { padding: 8px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; font-weight: 500; }   /* 묶음 탭(12-03) — 위 본사 단추 규칙(테두리·좌우 여백)을 걷는다*/
 #hqScreen .wf-page .wf-tabs button[aria-pressed="true"] { border-bottom-color: currentColor; font-weight: 700; }
 #hqScreen .wf-page .wf-receipts button:not(.wf-card-open):not(.wf-text-btn) { min-height: 30px; height: 30px; min-width: 72px; }
-#hqScreen .wf-page .wf-receipts .wf-last { max-width: 160px; }   /* 확인·보완 요청 두 단추(12-06)가 들어갈 자리 — 전문은 아래 처리 기록과 마우스 올림(title)에 */   /* 표 안 단추 한 크기 — 전역 #hqScreen button(44px)이 그 행만 키웠다(12-03). 30 = 칸 위아래 여백 12px·테두리와 더해 다른 행과 같은 56px */
+#hqScreen .wf-page .wf-receipts .wf-last { max-width: 160px; }   /* 확인·보완 요청 두 단추(12-06)가 들어갈 자리 — 전문은 아래 처리 기록과 마우스 올림(title)에*/   /* 표 안 단추 한 크기 — 전역 #hqScreen button(44px)이 그 행만 키웠다(12-03). 30 = 칸 위아래 여백 12px·테두리와 더해 다른 행과 같은 56px*/
 #hqScreen .wf-page .wf-list .wf-card-open { min-height: 0; }
-/* 하위 페이지(목록으로 돌아가는 줄이 있는 화면) 머리 여백 — 머리 아래 20→8px · '목록' 은 화살표 없는 글자 링크(44px 단추 높이 걷음) */
+/* 하위 페이지(목록으로 돌아가는 줄이 있는 화면) 머리 여백 — 머리 아래 20→8px · '목록' 은 화살표 없는 글자 링크(44px 단추 높이 걷음)*/
 #hqScreen .hqm-content:has(.wf-page .wf-bar) .hqm-page-head { margin-bottom: 8px; }
 #hqScreen .wf-page .wf-bar .wf-back { min-height: 0; min-width: 0; padding: 2px 0; font-size: 14px; }
 #hqScreen .wf-page .wf-back { padding: 0 4px; }
 #hqScreen .wf-page h2.wf-title { margin: 4px 0 16px; font-size: 24px; font-weight: 700; }
 #hqScreen .wf-page h3 { margin: 28px 0 12px; font-size: 17px; }
 #hqScreen .wf-page table { table-layout: auto; }
-/* 작성 폼 — 표는 본문 폭 전체(그룹웨어식 · 12-06 사용자 시안 B · 옛 760px 상한은 오른쪽 절반을 비웠다) · 한 줄 입력칸만 560 까지(제목 한 줄이 화면 끝까지 늘면 읽기 어렵다) */
+/* 작성 폼 — 표는 본문 폭 전체(개편 레이아웃 · 12-06 사용자 시안 B · 옛 760px 상한은 오른쪽 절반을 비웠다) · 한 줄 입력칸만 560 까지(제목 한 줄이 화면 끝까지 늘면 읽기 어렵다)*/
 #hqScreen .wf-page .wf-form td > :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select) { max-width: 560px; }
-/* 현장별 표 — 좁은 화면에선 칸을 쪼개지 말고 옆으로 밀기(.wf-table-scroll) · 본사 확인 단추는 테마 색 */
+/* 현장별 표 — 좁은 화면에선 칸을 쪼개지 말고 옆으로 밀기(.wf-table-scroll) · 본사 확인 단추는 테마 색*/
 #hqScreen .wf-page .wf-receipts :is(th, td) { white-space: nowrap; }
 #hqScreen .wf-page .wf-receipts .wf-check { border-color: var(--hq-blue); color: var(--hq-blue); }
-#hqScreen .hqa-ask :is(label, select, .hqa-run) { margin: 0; }   /* 전역 label·select 아래 여백 때문에 만들기 단추가 선택칸보다 8px 처졌다(11-19) */
+#hqScreen .hqa-ask :is(label, select, .hqa-run) { margin: 0; }   /* 전역 label·select 아래 여백 때문에 만들기 단추가 선택칸보다 8px 처졌다(11-19)*/
 #hqScreen .hqa-ask :is(select, .hqa-run) { height: 44px; min-height: 44px; box-sizing: border-box; }
-/* 본사 상세 — 본문 + 오른쪽 '세부 정보'(11-19). 같은 사실 칸(.wf-facts)을 이름–값 두 칸으로 세운다 */
+/* 본사 상세 — 본문 + 오른쪽 '세부 정보'(11-19). 같은 사실 칸(.wf-facts)을 이름–값 두 칸으로 세운다*/
 #hqScreen .wf-page .wf-meta-line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 24px; }
 #hqScreen .wf-page .wf-detail { display: grid; grid-template-columns: minmax(0,1fr) minmax(220px,280px); gap: 32px; align-items: start; }
 #hqScreen .wf-page .wf-detail-main > h3.wf-group:first-child { margin-top: 0; }
@@ -363,13 +363,13 @@
 #hqScreen .wf-page .wf-props .wf-meter { margin-top: 6px; }
 @media (max-width: 1000px) { #hqScreen .wf-page .wf-detail { grid-template-columns: minmax(0,1fr); gap: 20px; } #hqScreen .wf-page .wf-props { order: -1; } }
 #hqScreen .wf-page .wf-detail .wf-std-label { display: none; }
-/* 열람 표시 */
+/* 열람 표시*/
 #hqScreen .wf-page .wf-read { display: inline-flex; color: var(--hq-field-line); }
 #hqScreen .wf-page .wf-read svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #hqScreen .wf-page .wf-read.is-read { color: #1f7a4d; }
-/* 화면을 바꿀 때 제목으로 포커스를 옮긴다(읽기 프로그램용 · tabindex=-1) — 그 테두리가 제목 둘레 상자로 보였다(11-19). 키보드 조작 요소의 테두리는 그대로 */
+/* 화면을 바꿀 때 제목으로 포커스를 옮긴다(읽기 프로그램용 · tabindex=-1) — 그 테두리가 제목 둘레 상자로 보였다(11-19). 키보드 조작 요소의 테두리는 그대로*/
 #hqScreen h1[tabindex="-1"]:focus { outline: none; }
-/* 이번 주 핵심(AI 요약 · 11-19) — 업무표 위 한 칸. 상자 모양은 상세의 '세부 정보'와 같게(회색 바탕·얇은 선). 줄 끝 작은 번호 = 근거 원문 */
+/* 이번 주 핵심(AI 요약 · 11-19) — 업무표 위 한 칸. 상자 모양은 상세의 '세부 정보'와 같게(회색 바탕·얇은 선). 줄 끝 작은 번호 = 근거 원문*/
 #hqScreen .hqa-summary { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--hq-line); border-radius: 6px; background: #f5f6f7; }
 #hqScreen .hqa-summary h3 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font-size: 16px; }
 #hqScreen .hqa-summary h3 small { display: inline; font-size: 13px; font-weight: 400; color: var(--hq-muted); }

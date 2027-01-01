@@ -2,15 +2,15 @@
 // 실행: node scripts/check-delete-complaint-sync.mjs
 //
 // 신고: 업무일지를 통째로 지우고 '오늘 적기'에서 다시 적으면 처음 내용이 다시 나오고,
-//       반복할수록 계속 늘어난다.
+// 반복할수록 계속 늘어난다.
 // 원인: 한 입력이 두 컬렉션으로 갈라진다 — 일지는 workLogs 그날 문서, **민원은 complaints
-//       건별 문서**. 일지를 지워도 민원은 안 지워진다. 신고된 6건 중 3건이 민원이었다.
+// 건별 문서**. 일지를 지워도 민원은 안 지워진다. 신고된 6건 중 3건이 민원이었다.
 //
 // 여기서 재는 것은 둘이고, 둘은 **한 쌍**이다(어느 하나만으로는 중첩이 안 끝난다):
-//   ① 지울 때  — 같이 지울 대상을 정확히 찾는가 (묻기 위해서다. 자동 삭제가 아니다)
-//   ② 다시 적을 때 — '민원은 두기'를 골랐어도 같은 민원이 조용히 두 벌이 되지 않는가
+// ① 지울 때 — 같이 지울 대상을 정확히 찾는가 (묻기 위해서다. 자동 삭제가 아니다)
+// ② 다시 적을 때 — '민원은 두기'를 골랐어도 같은 민원이 조용히 두 벌이 되지 않는가
 //
-// 사본을 두지 않는다. 원문에서 함수를 잘라 돌린다(운영 가이드 §8-4).
+// 사본을 두지 않는다. 원문에서 함수를 잘라 돌린다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { readTodaySrc } from './lib/today-src.mjs';
@@ -26,7 +26,7 @@ function sliceFn(text, name, where) {
     return m[0];
 }
 
-// 가짜 Firestore. 실제 쿼리 모양(where('date','==',d).limit(n).get())을 그대로 흉내낸다.
+// 가짜 Firestore. 실제 쿼리 모양(where('date','==',d).limit(n).get)을 그대로 흉내낸다.
 function fakeAptCol(data) {
     return (name) => ({
         where: (field, op, val) => ({
@@ -134,7 +134,7 @@ assert.ok(!ds[3].dup, '② 일지 초안까지 건드렸다');
 assert.ok(!ds[4].dup, '② 다른 날 민원을 같은 건으로 봤다');
 
 // 위치가 앞에 붙는 줄도 저장되는 문자열(lineOf) 기준으로 재야 한다.
-//   화면 요약(summary)만 보고 재면 "901호 …" 로 저장된 민원을 영영 못 알아본다.
+// 화면 요약(summary)만 보고 재면 "901호 …" 로 저장된 민원을 영영 못 알아본다.
 const locDs = [draft({ location: '901호', summary: '월주차 취소 요청' })];
 const markDup2 = run(sliceFn(TODAY, 'markDuplicateComplaints', 'today.js'), 'markDuplicateComplaints', {
     aptCol: fakeAptCol({ complaints: [{ id: 'c9', date: '2026-09-09', content: '901호 월주차 취소 요청' }] }),
@@ -154,21 +154,21 @@ assert.ok(!safe[0].dup, '② 조회 실패를 중복으로 오인했다');
 
 // ── 설계가 무너지지 않았는지 (소스 수준) ────────────────────────────────────
 // 자동 삭제로 바뀌지 않았는가. 민원은 접수 뒤 상태·메모가 따로 자라는 문서라
-//   묻지 않고 지우면 그쪽이 더 큰 유실이다(§4.20). 반드시 uiConfirm 을 거친다.
+// 묻지 않고 지우면 그쪽이 더 큰 유실이다. 반드시 uiConfirm 을 거친다.
 assert.ok(/function askDeleteLinkedComplaints[\s\S]{0,400}?uiConfirm\(/.test(WORKLOG),
     '민원 삭제가 확인창 없이 도는 모양이 됐다 — 묻지 않고 지우면 안 된다');
-// uiConfirm 은 호출 때마다 라벨을 리셋한다(§4.3). 커스텀 라벨은 **호출 뒤**여야 한다.
+// uiConfirm 은 호출 때마다 라벨을 리셋한다. 커스텀 라벨은 **호출 뒤**여야 한다.
 const fn = sliceFn(WORKLOG, 'askDeleteLinkedComplaints', 'worklog.js');
 assert.ok(fn.indexOf('uiConfirm(') < fn.indexOf("textContent = '민원도 지우기'"),
     '라벨을 uiConfirm 앞에서 덮었다 — 리셋돼 "확인/취소"로 뜬다(§4.3)');
-// 저장을 막는 쪽으로 바뀌지 않았는가(§4.20 유실 우선). dup 은 표시일 뿐이어야 한다.
+// 저장을 막는 쪽으로 바뀌지 않았는가(유실 우선). dup 은 표시일 뿐이어야 한다.
 assert.ok(!/dup[\s\S]{0,80}?(return|throw)[^\n]*저장/.test(TODAY), 'dup 이 저장을 막는 모양이 됐다');
 
 // 민원 삭제가 정합성 헬퍼를 거치는가 — 직접 지우면 대응 record 가 안 닫혀 고아가 남는다(2-20).
 assert.ok(/commitComplaintDelete\(/.test(sliceFn(WORKLOG, 'askDeleteLinkedComplaints', 'worklog.js')),
     '민원을 직접 지우고 있다 — commitComplaintDelete(민원+record 한 batch)를 쓸 것');
 // 대상 찾기는 일지를 **지우기 전에** 끝나야 한다 — 지운 뒤엔 그 줄의 record 가 닫혀,
-//   예전에 지운 같은 문장의 record 와 구별이 안 된다.
+// 예전에 지운 같은 문장의 record 와 구별이 안 된다.
 const delFn = sliceFn(WORKLOG, 'deleteLogEntry', 'worklog.js');
 assert.ok(delFn.indexOf('todayComplaintsLinkedTo(') > 0
     && delFn.indexOf('todayComplaintsLinkedTo(') < delFn.indexOf('await writeWorkLogDay('),
@@ -203,11 +203,11 @@ assert.ok(m2ids.includes('K5') && m2ids.includes('K6'), 'M2 가 재현되지 않
 // 표시만 있고 저장이 그대로 나가면 소장은 카드 한 줄을 못 보고 지나간다.
 //
 // 지키는 것 셋:
-//   ③-a 수동 저장은 **막지 않고 묻는다**. 확인하면 저장, 취소하면 저장하지 않는다.
-//   ③-b 저장 직전에 확인 조회를 **기다린다**. 입력 직후 조회는 화면을 안 늦추려고
-//        비동기로 돌기 때문에, 적자마자 저장을 누르면 아직 표시가 안 붙어 있다.
-//   ③-c 자동 확정(탭 이동·창 닫기)은 **묻지 않고 보류**한다. 그리고 그 경로에서는
-//        새로 조회하지 않는다 — 유실을 막는 자리에 서버 왕복을 끼우면 본말이 뒤집힌다.
+// ③-a 수동 저장은 **막지 않고 묻는다**. 확인하면 저장, 취소하면 저장하지 않는다.
+// ③-b 저장 직전에 확인 조회를 **기다린다**. 입력 직후 조회는 화면을 안 늦추려고
+// 비동기로 돌기 때문에, 적자마자 저장을 누르면 아직 표시가 안 붙어 있다.
+// ③-c 자동 확정(탭 이동·창 닫기)은 **묻지 않고 보류**한다. 그리고 그 경로에서는
+// 새로 조회하지 않는다 — 유실을 막는 자리에 서버 왕복을 끼우면 본말이 뒤집힌다.
 function sliceExported(text, name) {
     const m = text.match(new RegExp(`\\n(?:export )?(?:async )?function ${name}\\([^)]*\\) \\{\\r?\\n[\\s\\S]*?\\r?\\n\\}`));
     if (!m) throw new Error(`today.js 에서 ${name} 을 못 찾음 — 코드 구조가 바뀌었는지 확인`);
@@ -300,7 +300,7 @@ const BASE = {
             + '페이지가 죽어 초안이 통째로 사라진다. 유실을 막는 장치가 유실의 원인이 되면 안 된다(§4.14)');
     }
 
-    // ③-c' 표시가 없으면 자동 확정은 그대로 저장한다 (보류가 과잉이면 §4.14 유실 방지가 깨진다)
+    // ③-c' 표시가 없으면 자동 확정은 그대로 저장한다 (보류가 과잉이면 유실 방지가 깨진다)
     {
         const state = { todayDrafts: [bDraft()], todayBusy: false, todayDraftEditIdx: null };
         let saved = 0;

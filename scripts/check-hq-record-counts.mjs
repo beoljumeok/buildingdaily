@@ -20,7 +20,7 @@ const ended = { status: '승인', vpStatus: '승인', presStatus: '승인' };
 const fixture = {
     complaints: [{ date: today, title: '진행 중 민원', status: '처리중' }, { date: today, title: '당일 완료 민원', status: '완료' },
         { date: day(-1), title: '어제 접수', status: '완료' },
-        { date: day(-2), title: '상태 칸 없는 옛 민원' },   // QA 12-01 §5 — 앱은 미해결로 본다
+        { date: day(-2), title: '상태 칸 없는 옛 민원' },   // QA 12-01 — 앱은 미해결로 본다
         ...Array.from({ length: 220 }, () => ({ date: day(-1), status: '처리중' }))],
     legalCheckups: [...Array.from({ length: 50 }, (_, i) => ({ date: day(-60 + i), completed: true })),
         { date: today, name: '오늘 점검' }, { date: day(8), completed: false }],
@@ -182,7 +182,7 @@ try {
     }
     paths.length = 0;
     await page.getByRole('button', { name: '새로고침', exact: true }).click();
-    // 12-02(QA 12-01 §5): 새로고침은 보던 메뉴를 지킨다 — 예전엔 종합 현황으로 돌아갔다. 결재 현황에 머문 뒤 종합 현황으로 직접 간다
+    // 12-02(QA 12-01 ): 새로고침은 보던 메뉴를 지킨다 — 예전엔 종합 현황으로 돌아갔다. 결재 현황에 머문 뒤 종합 현황으로 직접 간다
     await page.locator('#hqView nav [data-hqtab="approval"][aria-current="page"]').waitFor();
     check('새로고침 후에도 보던 메뉴(결재 현황) 유지', await page.locator('#hqView nav [aria-current="page"]').getAttribute('data-hqtab'), 'approval');
     await nav('overview');

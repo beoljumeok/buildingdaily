@@ -1,15 +1,15 @@
 // 비밀번호 정책 검사 — 실행: node scripts/check-pw-policy.mjs
-//   유출 검사(HIBP 실호출)까지: PW_LIVE=1 node scripts/check-pw-policy.mjs
+// 유출 검사(HIBP 실호출)까지: PW_LIVE=1 node scripts/check-pw-policy.mjs
 //
 // 왜 필요한가 (2026-10-03): 비밀번호 최소 길이를 6 → 8자로 올렸다. 두 자리에 산다 —
-//   ① 사용자 화면 auth.js validatePwChange(앱에서 바꿀 때)
-//   ② 관리자 도구 set-password.mjs(내가 지정할 때, MIN_PW_LEN)
-//   한쪽만 올리면 앱에선 막히는데 도구로는 짧은 값이 들어가는 드리프트가 생긴다 — 둘 다 본다.
-//   유출 비밀번호 거부는 set-password.mjs 의 leaked(HIBP k-익명성)를 **재사용**한다(중복 구현 금지).
+// ① 사용자 화면 auth.js validatePwChange(앱에서 바꿀 때)
+// ② 관리자 도구 set-password.mjs(내가 지정할 때, MIN_PW_LEN)
+// 한쪽만 올리면 앱에선 막히는데 도구로는 짧은 값이 들어가는 드리프트가 생긴다 — 둘 다 본다.
+// 유출 비밀번호 거부는 set-password.mjs 의 leaked(HIBP k-익명성)를 **재사용**한다(중복 구현 금지).
 //
-// ponytail: DOM·Firebase 없이 validatePwChange 를 **원문에서 잘라 실제로 돌린다**(§8-4) —
-//   문자열 일치는 "값이 있다"까지만 증명하므로, 동작을 재야 정책이 산다.
-//   이 저장소는 CRLF다(§8-9). 줄바꿈에 기대지 않는다.
+// 설계 메모: DOM·Firebase 없이 validatePwChange 를 **원문에서 잘라 실제로 돌린다** —
+// 문자열 일치는 "값이 있다"까지만 증명하므로, 동작을 재야 정책이 산다.
+// 이 저장소는 CRLF다. 줄바꿈에 기대지 않는다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { MIN_PW_LEN, leaked } from './set-password.mjs';
@@ -47,7 +47,7 @@ assert.strictEqual(validate('', 'abcd1234', 'abcd1234', true), '',
 assert.ok(validate('', 'abcd1234', 'abcd9999', true), '확인 입력 불일치를 안 잡는다(회귀)');
 assert.ok(validate('abcd1234', 'abcd1234', 'abcd1234', false), '현재값과 같은 새 비번을 안 잡는다(회귀)');
 assert.ok(validate('', 'abcd1234', 'abcd1234', false), '일반 변경에서 현재 비번 누락을 안 잡는다(회귀)');
-// 강제 변경이라도 '지금 비밀번호' 칸이 붙었으면(세션이 오래됨) 비우면 막는다 — 두 경로가 같은 기준(QA 12-01 §7)
+// 강제 변경이라도 '지금 비밀번호' 칸이 붙었으면(세션이 오래됨) 비우면 막는다 — 두 경로가 같은 기준(QA 12-01 )
 assert.ok(validate('', 'abcd1234', 'abcd1234', true, true), '강제 변경의 지금 비밀번호 칸이 비어도 통과한다(빈 값으로 재인증 시도)');
 assert.strictEqual(validate('', 'abcd1234', 'abcd1234', true, false), '', '칸이 없는 강제 변경은 지금 비밀번호 없이 통과해야 한다');
 // 일반 변경(현재값 있음, 8자, 다른 값) → 통과

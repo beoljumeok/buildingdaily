@@ -29,7 +29,7 @@ const results = [];
             const geometry=await p.evaluate(()=>{
                 const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};};
                 const hq=document.getElementById('hqView');
-                // 데스크톱 본사 웹은 그룹웨어식 32·주 36·표 안 28 — 휴대폰(≤760)은 손가락 44 그대로
+                // 데스크톱 본사 웹은 개편 레이아웃 32·주 36·표 안 28 — 휴대폰(≤760)은 손가락 44 그대로
                 const small=[...hq.querySelectorAll('button,input,select')].filter(e=>{
                     const r=e.getBoundingClientRect();return !e.disabled&&r.width&&r.height&&r.right>0&&r.left<innerWidth&&r.bottom>0&&r.top<innerHeight&&getComputedStyle(e).visibility==='visible'&&(r.width<(innerWidth>760?27.9:43.9)||r.height<(innerWidth>760?27.9:43.9));
                 }).map(e=>e.getAttribute('aria-label')||e.textContent.trim());

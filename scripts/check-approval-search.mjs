@@ -1,6 +1,6 @@
 // 결재함 반려 묶음 · 완료/반려 찾기 · 관리단 상태 칸(12-07 결재선 칸 대신 '회장 결재 대기 · N일') — 실제 결재함 화면을 가짜 DB 위에 띄워 잰다.
-// 실행: node scripts/check-approval-search.mjs            (머테이션: --mutate → 반려가 완료로 섞이게 바꿔 빨개져야 정상)
-//   12-25 추가 머테이션: --mutate=hidden(안 보이는 찾기 칸이 진행중을 거르던 옛 코드) · --mutate=phone(휴대폰에서 숨김이 지던 옛 코드)
+// 실행: node scripts/check-approval-search.mjs (머테이션: --mutate → 반려가 완료로 섞이게 바꿔 빨개져야 정상)
+// 12-25 추가 머테이션: --mutate=hidden(안 보이는 찾기 칸이 진행중을 거르던 옛 코드) · --mutate=phone(휴대폰에서 숨김이 지던 옛 코드)
 // 옛 데이터 모양을 일부러 섞는다(관문 1): vpStatus·presStatus·rawData 가 없는 문서 — 운영에 그런 옛 결재가 있다.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
@@ -17,7 +17,7 @@ const OLD = { _id: 'old', title: '옥상 방수 기안', date: '2026-03-02', sta
 const DONE = { _id: 'done', title: '소화기 구입 지출', date: '2026-11-20', type: 'expense', rawData: { expTitle: '소화기', docNo: '한빛 2026-07' },
     status: '승인', vpStatus: '승인', presStatus: '승인', html: '<p>지출</p>' };
 const DONE2 = { _id: 'done2', title: '복도등 교체 기안', date: '2026-10-01', status: '승인', vpStatus: '승인', presStatus: '승인', html: '<p>기안</p>' };
-// 관리단 표(12-06): 최근 '내 차례' 하나 · 부회장 차례 하나 — 날짜는 실행일 기준 상대값(§8-11)
+// 관리단 표(12-06): 최근 '내 차례' 하나 · 부회장 차례 하나 — 날짜는 실행일 기준 상대값
 const _noon = new Date(); _noon.setHours(12, 0, 0, 0);
 const _day = (n) => new Date(_noon.getTime() - n * 864e5).toLocaleDateString('sv-SE');
 const NEWP = { _id: 'newp', title: '최근 결재 요청', date: _day(2), status: '대기', vpStatus: '승인', presStatus: '대기', html: '<p>x</p>' };

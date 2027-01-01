@@ -1,15 +1,15 @@
 // 오늘 적기 — 단일 처리 vs 2단 처리, 실제로 나온 문장을 나란히 (2026-09-11)
 // 실행: GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/compare-extract-sets.mjs
-//       → scratch/compare-extract-sets.md 에 전체를 쓴다(화면에도 같은 것을 찍는다)
-//       TODAY=2026-09-11 로 기준일 고정 가능(기본은 오늘)
+// → 로컬 작업본 에 전체를 쓴다(화면에도 같은 것을 찍는다)
+// TODAY=2026-09-11 로 기준일 고정 가능(기본은 오늘)
 //
 // 채점하지 않는다. 원문과 두 결과를 나란히 놓고 **사람이 직접** 본다 —
-//   원문에 없는 사실 추가 · 의미 변경 · 업무 누락 · 지나친 공문투. 점수는 check-extract-live/hard 몫.
+// 원문에 없는 사실 추가 · 의미 변경 · 업무 누락 · 지나친 공문투. 점수는 check-extract-live/hard 몫.
 // 앱 코드를 원문에서 잘라 돌린다(scripts/lib/today-app.mjs). 설비 칩도 today.js 의 그 코드를
-//   그대로 잘라 쓴다 — 초안 카드에 뜨는 것과 같아야 비교가 된다(사본 금지, §8-4).
+// 그대로 잘라 쓴다 — 초안 카드에 뜨는 것과 같아야 비교가 된다(사본 금지).
 // 실제 앱과 다른 점 한 가지: 프록시(functions/gemini.js)를 거치지 않고 **같은 모델을 직접** 부른다
-//   (프록시는 로그인 토큰이 있어야 해서). 프롬프트·모델·temperature·JSON 모드는 같다.
-//   프록시의 교차 모델 강등과 하루 한도는 여기 없다.
+// (프록시는 로그인 토큰이 있어야 해서). 프롬프트·모델·temperature·JSON 모드는 같다.
+// 프록시의 교차 모델 강등과 하루 한도는 여기 없다.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { loadTodayApp } from './lib/today-app.mjs';
 import { readTodaySrc } from './lib/today-src.mjs';
@@ -62,7 +62,7 @@ function dateLabel(iso) {
     return `${rel ? rel + ' · ' : ''}${m}월 ${dd}일 (${w})`;
 }
 
-// 한 경로를 돌린다. AI 가 죽으면 앱처럼 '원문 그대로 초안 1건'으로 강등한 모양을 보여 준다(§4.14).
+// 한 경로를 돌린다. AI 가 죽으면 앱처럼 '원문 그대로 초안 1건'으로 강등한 모양을 보여 준다.
 async function run(kind, text) {
     app.resetCalls();
     const t0 = Date.now();

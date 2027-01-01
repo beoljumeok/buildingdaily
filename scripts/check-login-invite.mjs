@@ -1,12 +1,12 @@
 // 로그인 초대코드 계약 체크 — 실행: node scripts/check-login-invite.mjs
 //
 // 왜 필요한가: 로그인 화면이 현장명과 계정 이메일을 소스에 하드코딩하고 있었다.
-//   현장이 수십 곳이 되면 ① 현장 추가가 "코드 수정 후 배포"가 되고 ② 로그인 화면 소스가
-//   고객사 직원 명부가 된다(계정 열거를 그냥 내주는 셈). 되살아나면 여기서 걸린다.
+// 현장이 수십 곳이 되면 ① 현장 추가가 "코드 수정 후 배포"가 되고 ② 로그인 화면 소스가
+// 고객사 직원 명부가 된다(계정 열거를 그냥 내주는 셈). 되살아나면 여기서 걸린다.
 //
-// ponytail: DOM 없이 소스 계약만 본다. 실제 왕복(코드 입력 → 현장 카드)은 배포된 함수가
-//   필요해 자동화하지 않는다 — resolveSite는 curl 한 줄로 확인할 수 있다.
-//   이 저장소는 CRLF다(§8-9). 줄바꿈을 \n으로만 잡으면 조용히 통과한다.
+// 설계 메모: DOM 없이 소스 계약만 본다. 실제 왕복(코드 입력 → 현장 카드)은 배포된 함수가
+// 필요해 자동화하지 않는다 — resolveSite는 curl 한 줄로 확인할 수 있다.
+// 이 저장소는 CRLF다. 줄바꿈을 \n으로만 잡으면 조용히 통과한다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 
@@ -16,7 +16,7 @@ const main = read('public/js/main.js');
 const fn = read('functions/invite.js');
 
 // ① 고객 정보가 소스에 없다
-//    HQ(본사 관제뷰)는 남의 건물이 아니라 제품 기능이라 예외 — buildingdaily.co.kr 계정 하나.
+// HQ(본사 관제뷰)는 남의 건물이 아니라 제품 기능이라 예외 — buildingdaily.co.kr 계정 하나.
 const custom = lm.replace(/hq@buildingdaily\.co\.kr/g, '');
 assert.ok(!/@example\.com/.test(custom), 'login-multi.js에 실계정 이메일이 되살아났다');
 assert.ok(!/@danjion\.test/.test(custom), 'login-multi.js에 데모 계정 이메일이 되살아났다');
@@ -29,8 +29,8 @@ assert.ok(/^let SITES = loadSites\(\);/m.test(lm), 'SITES가 기기 저장소에
 
 // ③ 코드 해석 경로
 // 맨 fetch 가 아니라 상한이 걸린 호출이어야 한다(2026-08-26). 천장 없이 두면 응답이 안 올 때
-//   finally 가 안 와서 '현장 불러오기' 버튼이 '불러오는 중…'에 영영 멈춘다 —
-//   코드 입력은 시연에서 제일 먼저 하는 동작이라 거기서 멎으면 안 된다.
+// finally 가 안 와서 '현장 불러오기' 버튼이 '불러오는 중…'에 영영 멈춘다 —
+// 코드 입력은 시연에서 제일 먼저 하는 동작이라 거기서 멎으면 안 된다.
 assert.ok(/RESOLVE_FN/.test(lm) && /fetchWithTimeout\(RESOLVE_FN/.test(lm),
     'resolveSite 를 상한 걸린 호출(fetchWithTimeout)로 부르지 않는다');
 assert.ok(!/[^a-zA-Z]fetch\(RESOLVE_FN/.test(lm),
@@ -45,9 +45,9 @@ assert.ok(/searchParams\(location\.search\)\.get\('c'\)|URLSearchParams\(locatio
 assert.ok(/history\.replaceState/.test(lm), '초대링크 코드를 주소창에서 지우지 않는다');
 
 // ⑤ 기본 선택 사용자 — 반드시 **역할로** 찾아야 한다
-//   카드 순서는 두 번 뒤집혔다(소장 우선 → 회장 우선). 그때마다 위치로 잡아 둔 기본 선택이
-//   엉뚱한 카드를 골랐다. 위치(0번·length-1)를 금지하고 staff 플래그 조회를 강제한다.
-//   ※"length-1만 금지"로 두면 안 된다 — 지금 순서에서는 0번이 회장이라 그게 곧 버그다.
+// 카드 순서는 두 번 뒤집혔다(소장 우선 → 회장 우선). 그때마다 위치로 잡아 둔 기본 선택이
+// 엉뚱한 카드를 골랐다. 위치(0번·length-1)를 금지하고 staff 플래그 조회를 강제한다.
+// ※"length-1만 금지"로 두면 안 된다 — 지금 순서에서는 0번이 회장이라 그게 곧 버그다.
 assert.ok(/function defaultUidx\(/.test(lm),
     '기본 선택을 역할로 찾는 defaultUidx가 없다');
 assert.ok(/findIndex\(\s*u\s*=>\s*u\.staff\s*\)/.test(lm),
@@ -76,8 +76,8 @@ assert.ok(/const NOT_FOUND/.test(fn), 'resolveSite가 실패 문구를 하나로
 // 조회 실패(형식 오류·없는 코드·무효화)는 전부 같은 문구여야 한다. 구분해 주면 코드 공간을
 // 훑는 쪽에 힌트가 된다.
 // 예외 둘(유효기간 만료·사용횟수 소진)은 일부러 다르게 말한다 — 코드를 제대로 받은 소장이
-//   "오타 났나?"로 헤매지 않고 "새 코드를 받아야 한다"를 바로 알아야 한다. 새는 정보는
-//   "이 숫자가 한때 코드였다" 뿐이고, 만료·횟수·시도제한이 이미 걸려 있어 값이 낮다.
+// "오타 났나?"로 헤매지 않고 "새 코드를 받아야 한다"를 바로 알아야 한다. 새는 정보는
+// "이 숫자가 한때 코드였다" 뿐이고, 만료·횟수·시도제한이 이미 걸려 있어 값이 낮다.
 const resolveBody = fn.slice(fn.indexOf('exports.resolveSite'), fn.indexOf('exports.issueInviteCode'));
 const ALLOWED_DISTINCT = ['코드 유효기간이 지났습니다', '코드 사용 횟수를 모두 썼습니다'];
 const notFound404 = (resolveBody.match(/status\(404\)\.json\(\{ error: NOT_FOUND \}\)/g) || []).length;
@@ -92,7 +92,7 @@ for (const msg of ALLOWED_DISTINCT) {
 assert.ok(/invoker: "public"/.test(fn), 'issueInviteCode에 invoker가 명시되지 않았다');
 
 // ⑦ 코드는 역할별로 나뉜다 — 하나로 합치면 관리단에게 코드를 주는 순간
-//    소장 카드가 그들 로그인 화면에 놓인다(비밀번호는 필요하지만, 보일 이유가 없다)
+// 소장 카드가 그들 로그인 화면에 놓인다(비밀번호는 필요하지만, 보일 이유가 없다)
 assert.ok(/codeSnap\.get\("role"\) \|\| "staff"/.test(fn),
     'resolveSite가 코드의 역할을 읽지 않는다 — 코드 하나가 현장 전체 계정을 연다');
 assert.ok(/codeRole === "all" \|\| u\.role === codeRole/.test(fn),
@@ -113,7 +113,7 @@ assert.ok(/inputmode="numeric"/.test(lm), '코드 입력칸에 숫자 키패드�
 assert.ok(/replace\(\/\\D\/g, ''\)/.test(lm), '코드에서 숫자 외 문자를 걸러내지 않는다');
 
 // ⑨ 본사 계정도 소스에 없다 — 회사가 둘이 되면 하드코딩 한 줄로는 못 가고,
-//    목록을 박으면 로그인 화면이 이번엔 '고객사 명부'가 된다(현장에서 없앤 문제의 재발)
+// 목록을 박으면 로그인 화면이 이번엔 '고객사 명부'가 된다(현장에서 없앤 문제의 재발)
 assert.ok(!/hq@buildingdaily\.co\.kr/.test(lm), 'login-multi.js에 본사 계정이 하드코딩돼 있다');
 assert.ok(!/const HQ = /.test(lm), '하드코딩 HQ 객체가 되살아났다');
 assert.ok(/orgId/.test(fn) && /collection\("orgs"\)/.test(fn), 'resolveSite가 회사(org) 코드를 처리하지 않는다');
@@ -135,18 +135,18 @@ assert.ok(/DEMO_FN/.test(lm) && /fetchWithTimeout\(DEMO_FN/.test(lm),
     '로그인 화면이 데모 목록을 상한 걸린 호출로 받아오지 않는다');
 
 // ⑫ 코드 입력칸에 항상 도달할 수 있어야 한다
-//    기억된 현장이 하나뿐이면 목록을 건너뛰고 카드 화면으로 바로 간다. 그 화면에는 코드 칸이
-//    없으므로 '현장 변경'을 숨기면 새 코드를 넣을 길이 사라진다(실제로 막혔다).
+// 기억된 현장이 하나뿐이면 목록을 건너뛰고 카드 화면으로 바로 간다. 그 화면에는 코드 칸이
+// 없으므로 '현장 변경'을 숨기면 새 코드를 넣을 길이 사라진다(실제로 막혔다).
 assert.ok(!/soleSite/.test(lm),
     "현장이 하나뿐일 때 '현장 변경'을 숨기는 분기가 되살아났다 — 코드 입력칸에 도달할 수 없게 된다");
 assert.ok(/data-action="loginBackSites"/.test(lm), "'현장 변경'(목록으로 돌아가기)이 없다");
 
 // ⑬ 시도제한 우회(XFF) 방어 + 전역 상한 + crypto 코드 (2026-10-03)
-//   예전엔 X-Forwarded-For 의 **첫 값**을 IP 로 썼다 — 앞쪽은 클라이언트가 위조할 수 있어
-//   헤더만 바꾸면 per-IP 상한이 무력해졌다. 마지막 값(GFE 가 덧붙인 실제 접속 IP)으로 바꾸고,
-//   토폴로지가 달라 공유 IP 가 되는 경우를 대비해 IP 무관 전역 실패 상한을 함께 둔다.
+// 예전엔 X-Forwarded-For 의 **첫 값**을 IP 로 썼다 — 앞쪽은 클라이언트가 위조할 수 있어
+// 헤더만 바꾸면 per-IP 상한이 무력해졌다. 마지막 값(GFE 가 덧붙인 실제 접속 IP)으로 바꾸고,
+// 토폴로지가 달라 공유 IP 가 되는 경우를 대비해 IP 무관 전역 실패 상한을 함께 둔다.
 
-// 가) clientIp 를 **원문에서 잘라 실제로 돌린다**(§8-4) — 마지막 XFF 를 쓰는가
+// 가) clientIp 를 **원문에서 잘라 실제로 돌린다** — 마지막 XFF 를 쓰는가
 {
     const ci = fn.indexOf('function clientIp(req)');
     assert.ok(ci >= 0, 'clientIp 를 못 찾았다 — 검사가 낡았다');

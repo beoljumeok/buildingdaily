@@ -1,13 +1,13 @@
-// 저장된 문서 HTML 정화 점검 — 실행: node scripts/check-stored-html.mjs   (로컬 서버 5599 필요)
+// 저장된 문서 HTML 정화 점검 — 실행: node scripts/check-stored-html.mjs (로컬 서버 5599 필요)
 //
 // 지키는 것: **저장해 둔 문서를 다시 열었을 때, 화면에 없던 글자가 생기지 않는다.**
-//   2026-08-24 실사용 장애: 지출품의서를 임시저장함에서 열면 문서 맨 위에
-//   "@media print { .exp-doc h2 { font-size: 20pt !important; } ... }" 가 통째로 글자로 찍혔다.
-//   sanitizeStoredHtml 이 허용 안 된 태그를 '텍스트 노드로 치환'하는데, <style> 도 거기 걸려
-//   CSS 원문이 본문이 되어 버렸다.
+// 2026-08-24 실사용 장애: 지출품의서를 임시저장함에서 열면 문서 맨 위에
+// "@media print { .exp-doc h2 { font-size: 20pt !important; } ... }" 가 통째로 글자로 찍혔다.
+// sanitizeStoredHtml 이 허용 안 된 태그를 '텍스트 노드로 치환'하는데, <style> 도 거기 걸려
+// CSS 원문이 본문이 되어 버렸다.
 //
 // 동시에 지켜야 하는 것: <style> 을 그냥 지우면 안 된다 — printDoc 이 이 DOM 을 그대로
-//   인쇄해서, 첨부 사진 크기 같은 인쇄 전용 규칙(§4.9)이 통째로 빠진다.
+// 인쇄해서, 첨부 사진 크기 같은 인쇄 전용 규칙이 통째로 빠진다.
 import assert from 'node:assert';
 import { chromium } from 'playwright-core';
 import { bootApp } from './lib/boot-fake-app.mjs';

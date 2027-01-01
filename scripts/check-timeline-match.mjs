@@ -1,6 +1,6 @@
 // 타임라인 매칭 회귀 체크 — ① 업체명 추출(TL_VENDOR) ② 민원 접수 주체 정규화(subjText)
 // 실행: node scripts/check-timeline-match.mjs
-// ponytail: worklog.js는 firebase 의존이라 node에서 import 불가 → 로직 사본. 한쪽 고치면 여기도.
+// 설계 메모: worklog.js는 firebase 의존이라 node에서 import 불가 → 로직 사본. 한쪽 고치면 여기도.
 const SUF = '방수|소방|전기|설비|기계|승강기|통신|건설|산업';
 const RE = new RegExp(`([가-힣]{2,6})(?:${SUF})(?!실|서|차|법|료|점|기|물|관|국|청)|([가-힣]{2,5})\\s?업체`, 'g');
 const TAIL = new RegExp(`(?:${SUF})$`);

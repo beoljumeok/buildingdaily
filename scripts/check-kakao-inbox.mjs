@@ -1,11 +1,11 @@
 // 카톡으로 받아 둔 기록을 앱 '오늘'이 정리하는가 — 2-5 (카톡은 받아 적기, 분류는 웹에서)
 //
-//   node scripts/check-kakao-inbox.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-kakao-inbox.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
-//   MUT=1..9 node scripts/check-kakao-inbox.mjs   그 머테이션 하나를 정상 모드처럼(실패 경로·종료코드 확인용)
+// node scripts/check-kakao-inbox.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-kakao-inbox.mjs --mutate 고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// MUT=1..9 node scripts/check-kakao-inbox.mjs 그 머테이션 하나를 정상 모드처럼(실패 경로·종료코드 확인용)
 //
 // 실제 앱 코드(today.js)를 가짜 Firestore 위에 띄운다(lib/fake-app.mjs). 모델 응답은 검사가 정한다(실모델 호출 없음).
-// 날짜는 실행일 기준이다(운영 가이드 §8-11). 예시 문장만 쓴다(실사용 현장 데이터 아님).
+// 날짜는 실행일 기준이다. 예시 문장만 쓴다(실사용 현장 데이터 아님).
 // 서버가 남기는 기록의 모양은 check-kakao ⑨ 가 앱 원문과 대 본다 — 여기서는 그 기록을 앱이 어떻게 다루는지를 잰다.
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -43,7 +43,7 @@ async function run(browser, mut) {
         const prompts = [];
         const realFetch = window.fetch;
         window.fetch = async (u, o) => {
-            if (String((u && u.url) || u).includes('geminiText')) { try { prompts.push(JSON.parse(o.body).prompt || ''); } catch { /* 예열 */ } }
+            if (String((u && u.url) || u).includes('geminiText')) { try { prompts.push(JSON.parse(o.body).prompt || ''); } catch { /* 예열*/ } }
             return realFetch(u, o);
         };
         const recs = () => window.__rows('records');
@@ -99,7 +99,7 @@ async function run(browser, mut) {
         out.K2 = { ids: drafts().map((d) => d.id), w31: rec('w31').aiStatus, k32: rec('k32').aiStatus };
 
         // K3 상태 전이와 목록 — 정리된 기록은 'ok' 로 바뀌고, 초안으로 열린 동안 '정리 안 된 기록'에는 안 뜬다
-        //   (구독은 아직 옛 상태다 — 그래도 열린 초안 기준으로 빠져야 '저장'·'일지로' 두 벌이 안 생긴다)
+        // (구독은 아직 옛 상태다 — 그래도 열린 초안 기준으로 빠져야 '저장'·'일지로' 두 벌이 안 생긴다)
         today.renderTodayFeed();
         const feed = document.getElementById('todayFeed')?.innerText || '';
         out.K3 = { status: rec('k30').aiStatus, open: S.todayPendingRecIds.slice(), shownK30: feed.includes('주차장 입구 쓰레기 치움'),

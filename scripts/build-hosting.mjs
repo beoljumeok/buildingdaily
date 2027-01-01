@@ -1,10 +1,10 @@
 // 배포용 화면 파일 만들기 — public/ → dist/ (2026-12-22 역분석 방어)
 // 왜: public/ 을 그대로 올리면 내부 메모(주석 26%)·거래처 이름·계정 이메일·함수 이름이 누구에게나 보인다.
-//     여기서 주석을 걷고 지역 이름을 줄인다. 소스맵은 만들지 않는다.
+// 여기서 주석을 걷고 지역 이름을 줄인다. 소스맵은 만들지 않는다.
 // 파일을 하나로 묶지 않는다 — 모듈 구조·주소가 public/ 과 같아야 기존 화면 검사를 dist 로도 돌릴 수 있다.
 // 문법은 바꾸지 않는다(minifySyntax 끔 · target esnext) — 줄이는 건 공백·주석·지역 이름뿐이다.
-// ponytail: 브라우저가 실행하는 코드는 끝까지 숨길 수 없다. 이건 '읽기 어렵게'까지다.
-//     진짜로 감출 것(AI 지시문 등)은 함수(functions/)로 옮겨야 한다.
+// 설계 메모: 브라우저가 실행하는 코드는 끝까지 숨길 수 없다. 이건 '읽기 어렵게'까지다.
+// 진짜로 감출 것(AI 지시문 등)은 함수(functions/)로 옮겨야 한다.
 // 실행: firebase.json 의 hosting predeploy 가 부른다. 손으로는 `node scripts/build-hosting.mjs`
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';

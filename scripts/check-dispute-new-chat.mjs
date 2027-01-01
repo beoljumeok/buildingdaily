@@ -1,5 +1,5 @@
-// 분쟁 도우미 — 답을 기다리는 사이 '새 상담'을 열면 이전 질문의 늦은 답이 새 상담에 붙지 않는가 (QA 12-01 §7)
-// 실행: node scripts/check-dispute-new-chat.mjs        (머테이션: --mutate → 실패해야 정상)
+// 분쟁 도우미 — 답을 기다리는 사이 '새 상담'을 열면 이전 질문의 늦은 답이 새 상담에 붙지 않는가 (QA 12-01 )
+// 실행: node scripts/check-dispute-new-chat.mjs (머테이션: --mutate → 실패해야 정상)
 // 실제 화면(dispute.js)을 로컬 가짜 앱 위에 띄우고 disputeChat 응답만 손으로 늦춘다. 예시 질문만 쓴다.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';

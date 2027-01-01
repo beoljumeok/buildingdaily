@@ -56,11 +56,11 @@ function activateDrafts() {
             const raw = localStorage.getItem(key);
             if (!raw) continue;
             let age = Infinity;
-            try { age = Date.now() - Date.parse(JSON.parse(raw).savedAt); } catch { /* 손상 초안 */ }
+            try { age = Date.now() - Date.parse(JSON.parse(raw).savedAt); } catch { /* 손상 초안*/ }
             if (!Number.isFinite(age) || age < 0 || age >= maxAge) localStorage.removeItem(key);
         }
         for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) getDraft(key);
-    } catch { /* 기기 저장소 제한 */ }
+    } catch { /* 기기 저장소 제한*/ }
     refreshDraftControls();
 }
 
@@ -88,7 +88,7 @@ function initDrafts(config) {
     activateDrafts();
 }
 
-// ponytail: 계정·현장·양식마다 최근 한 건. 용량 오류 때 본문·표를 우선 보존한다.
+// 설계 메모: 계정·현장·양식마다 최근 한 건. 용량 오류 때 본문·표를 우선 보존한다.
 function autoSaveToLocalStorage(type, force = false) {
     const owner = scope();
     if (!owner) return null;
@@ -160,7 +160,7 @@ function rememberDraftForm(type) {
     const owner = scope();
     try {
         if (owner && forms[type]) lastForm.set(owner + type, JSON.stringify(forms[type].read() || null));
-    } catch { /* 초안 표시가 서버 저장에 영향을 주지 않는다 */ }
+    } catch { /* 초안 표시가 서버 저장에 영향을 주지 않는다*/ }
 }
 
 function clearLocalStorageDraft(type, attempted) {
@@ -170,7 +170,7 @@ function clearLocalStorageDraft(type, attempted) {
     try {
         // 서버 저장 중 다른 탭이 더 새 초안을 썼다면 그 초안은 남긴다.
         if (attempted === undefined || (attempted?.key === key && localStorage.getItem(key) === attempted.raw)) localStorage.removeItem(key);
-    } catch { /* 서버 저장은 끝났다 */ }
+    } catch { /* 서버 저장은 끝났다*/ }
     rememberDraftForm(type);
     refreshDraftControls();
 }
@@ -180,7 +180,7 @@ function clearAllDrafts(uid) {
     try {
         legacy.forEach(key => localStorage.removeItem(key));
         if (owner) for (const type of Object.keys(forms)) localStorage.removeItem(owner + type);
-    } catch { /* 기기 저장소 제한 */ }
+    } catch { /* 기기 저장소 제한*/ }
     for (const timer of timers.values()) clearTimeout(timer);
     timers.clear();
     lastForm.clear();

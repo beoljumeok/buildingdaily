@@ -1,11 +1,11 @@
 // 결재함 상태 표기 검사 — 실행: node scripts/check-approval-status.mjs
 //
 // 왜 필요한가: 2026-08-22 합의로 결재 상태에서 색(주황 띠·노랑/초록/빨강 배지)을 걷었다.
-//   색이 하던 일 — "6건 중 내가 볼 건 어느 것인가" — 는 이제 정렬이 한다. 정렬이 틀리면
-//   색도 없고 순서도 없어 화면이 그냥 나빠진다. 그래서 판정과 색 없음을 같이 검사한다.
+// 색이 하던 일 — "6건 중 내가 볼 건 어느 것인가" — 는 이제 정렬이 한다. 정렬이 틀리면
+// 색도 없고 순서도 없어 화면이 그냥 나빠진다. 그래서 판정과 색 없음을 같이 검사한다.
 //
-//   approvalStatus는 화면이 실제로 쓰는 그 함수를 그대로 부른다(사본 검사 금지 —
-//     운영 가이드: 사본을 재면 원본이 바뀌어도 검사가 통과한다).
+// approvalStatus는 화면이 실제로 쓰는 그 함수를 그대로 부른다(사본 검사 금지 —
+// 운영 가이드: 사본을 재면 원본이 바뀌어도 검사가 통과한다).
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { approvalStatus, newRejects, markRejectSeen } from '../public/js/features/approvalStatus.js';
@@ -44,7 +44,7 @@ for (const role of ['vp', 'president', 'manager'])
 // ── ② 색이 다시 들어오지 않았는가 ────────────────────────────────────────
 const src = readFileSync(new URL('../public/js/features/approvals.js', import.meta.url), 'utf8');
 // 범위를 loadApprovals 본문으로 좁힌다 — 파일 끝까지 잡으면 결재 상세·버튼의 무채색
-//   테두리까지 걸려 헛경보가 난다(운영 가이드: 낱말·거리로 재지 말 것).
+// 테두리까지 걸려 헛경보가 난다.
 const 렌더 = (() => {
     const at = src.indexOf('function loadApprovals');
     let i = src.indexOf('{', at), depth = 0;
@@ -94,4 +94,4 @@ assert.ok(!src.includes('appr-chain'), '결재 목록에 결재선 원(appr-chai
 console.log(`OK — 결재 상태 ${cases.length}케이스 판정 / 렌더에 생 색상 0 / 내 차례 우선 · 건수 합산`);
 
 // 뮤테이션 확인: approvalStatus 에서 myTurn 의 role==='vp' 를 빼면 ①이,
-//   렌더에 배지 배경색을 하나 되붙이면 ②가, pendingCount 를 옛 식으로 되돌리면 ③이 터진다.
+// 렌더에 배지 배경색을 하나 되붙이면 ②가, pendingCount 를 옛 식으로 되돌리면 ③이 실패한다.

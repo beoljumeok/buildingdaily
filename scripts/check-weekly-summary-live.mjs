@@ -1,9 +1,9 @@
 // 본사 주간 취합 요약 — 실제 모델로 잰다(프롬프트를 바꿨을 때만 · 비용 lite 수십 회)
-//   GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/check-weekly-summary-live.mjs
+// GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/check-weekly-summary-live.mjs
 // 데모 본사 8현장의 지난주·이번 주를 functions/weekly.js 로 계산하고, 화면과 같은 프롬프트(weeklySummary.js)를
 // 서버와 같은 모델·설정(functions/gemini.js 에서 읽음 — 사본 없음)으로 보낸다. 근거 검사(groundSummary)가
 // 버린 줄과 그 까닭을 함께 찍는다. 기준: 요약을 만든 주의 80% 이상에서 1줄 이상 살아남을 것.
-//   429 면 바로 멈춘다(결제 계정 잔액).
+// 429 면 바로 멈춘다(결제 계정 잔액).
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { weeklyEvidence, weeklyPrompt, groundSummary } from '../public/js/features/weeklySummary.js';
@@ -37,7 +37,7 @@ async function main() {
             const raw = body.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
             const out = groundSummary(raw, items);
             let all = [];
-            try { all = JSON.parse(raw).lines || []; } catch { /* 깨진 답 — 아래에서 0줄로 센다 */ }
+            try { all = JSON.parse(raw).lines || []; } catch { /* 깨진 답 — 아래에서 0줄로 센다*/ }
             made++; if (out.length) withLine++; kept += out.length; dropped += Math.max(0, Math.min(all.length, 3) - out.length);
             console.log(`\n■ ${site.name} · ${start} 주 · 근거 ${items.length} · ${Date.now() - t0}ms · ${res.status}`);
             for (const o of out) console.log(`  ✓ ${o.text}  [${o.refs.map((x) => x.n).join(',')}]`);

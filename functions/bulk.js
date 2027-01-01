@@ -1,54 +1,54 @@
 /**
- * functions/bulk.js — 현장·계정 일괄 개설 (판매 전 점검 D5)
+ * functions/bulk.js — 현장·계정 일괄 개설
  *
  * 왜 있나: provisionApartment는 **Auth 계정이 이미 있어야** 동작한다(없으면 404를 내며
- *   "Console에서 먼저 만드세요"라고 말한다). 그래서 여러 현장 온보딩의 실제 작업은
- *   Firebase Console에서 계정 180개를 손으로 만드는 일이었다. 그 손작업이 병목이다.
- *   이 함수는 **계정 생성까지 포함해** 현장 여럿을 한 번에 개설한다.
+ *  "Console에서 먼저 만드세요"라고 말한다). 그래서 여러 현장 온보딩의 실제 작업은
+ *  Firebase Console에서 계정 180개를 손으로 만드는 일이었다. 그 손작업이 병목이다.
+ *  이 함수는 **계정 생성까지 포함해** 현장 여럿을 한 번에 개설한다.
  *
  * 반드시 지키는 두 가지:
- *   1. **전부 검사한 뒤에 하나라도 만든다.** 수십 현장짜리 요청의 중간에서 이메일 오타가
- *      나면, 앞의 39현장만 만들어진 반쪽 상태로 끝난다. 어디까지 됐는지 사람이 되짚어야
- *      하는 상태를 만들지 않는다.
- *   2. **이미 있는 계정의 비밀번호는 절대 건드리지 않는다.** 재실행이 흔한 함수인데
- *      덮어쓰면 잘 쓰고 있던 소장이 다음 날 로그인을 못 한다. 있으면 claims만 맞춰 준다.
+ *  1. **전부 검사한 뒤에 하나라도 만든다.** 수십 현장짜리 요청의 중간에서 이메일 오타가
+ *  나면, 앞의 39현장만 만들어진 반쪽 상태로 끝난다. 어디까지 됐는지 사람이 되짚어야
+ *  하는 상태를 만들지 않는다.
+ *  2. **이미 있는 계정의 비밀번호는 절대 건드리지 않는다.** 재실행이 흔한 함수인데
+ *  덮어쓰면 잘 쓰고 있던 소장이 다음 날 로그인을 못 한다. 있으면 claims만 맞춰 준다.
  *
  * 임시 비밀번호는 **응답에 딱 한 번** 실려 나온다. 저장하지도 로그에 남기지도 않는다.
- *   전달받은 사람은 첫 로그인에서 반드시 바꾸게 된다(claims.mustChangePw — §B5).
- *   계정 이메일이 실제 메일함이 아닌 경우가 많아(admin@example.com 꼴) 재설정 메일이
- *   무의미하다. 그래서 "만들 때 한 번 알려 주고 즉시 바꾸게 한다"가 이 앱의 방식이다.
+ *  전달받은 사람은 첫 로그인에서 반드시 바꾸게 된다(claims.mustChangePw — ).
+ *  계정 이메일이 실제 메일함이 아닌 경우가 많아(admin@example.com 꼴) 재설정 메일이
+ *  무의미하다. 그래서 "만들 때 한 번 알려 주고 즉시 바꾸게 한다"가 이 앱의 방식이다.
  *
- * ponytail: provisionApartment의 개설 3단계(아파트 문서·claims·users 문서)와 로직이 겹친다.
- *   합치려면 잘 돌고 있는 provisionApartment를 수술해야 해서 그냥 둔다(운영 가이드 §8 — 회귀 방지 우선).
- *   천장: 두 곳이 따로 논다. **claims에 mustChangePw를 안 넣거나 merge를 빼먹는 쪽이 생기면
- *   조용히 보안 구멍이 된다** → scripts/check-bulk.mjs가 양쪽을 동시에 검사해 드리프트를 잡는다.
- *   한쪽만 고치면 검사가 깨지므로, 고칠 일이 생기면 두 파일을 같이 고칠 것.
- *   천장 2: 한 번의 HTTP 호출(540초)로 끝낸다. 계정 하나에 ~0.2초라 180개면 40초 남짓이라
- *   충분하다. 수백 현장을 한 번에 넣을 일이 생기면 요청을 나눠 보낼 것(멱등이라 안전하다).
+ * 설계 메모: provisionApartment의 개설 3단계(아파트 문서·claims·users 문서)와 로직이 겹친다.
+ *  합치려면 잘 돌고 있는 provisionApartment를 수술해야 해서 그냥 둔다.
+ *  확장 한계: 두 곳이 따로 논다. **claims에 mustChangePw를 안 넣거나 merge를 빼먹는 쪽이 생기면
+ *  조용히 보안 구멍이 된다** → scripts/check-bulk.mjs가 양쪽을 동시에 검사해 드리프트를 잡는다.
+ *  한쪽만 고치면 검사가 깨지므로, 고칠 일이 생기면 두 파일을 같이 고칠 것.
+ *  천장 2: 한 번의 HTTP 호출(540초)로 끝낸다. 계정 하나에 ~0.2초라 180개면 40초 남짓이라
+ *  충분하다. 수백 현장을 한 번에 넣을 일이 생기면 요청을 나눠 보낼 것(멱등이라 안전하다).
  *
  * 사용법 — 페이로드는 반드시 **파일로** 넘긴다(한글이 명령줄에서 CP949로 깨진다):
  *
- *   cat > /tmp/sites.json <<'EOF'
- *   { "sites": [
- *     { "aptId":"hanul-1", "name":"예시빌딩", "users":[
- *         {"email":"site.staff@example.com","role":"staff","title":"관리소장"},
- *         {"email":"hq.lead@example.com","role":"officer","title":"회장"}
- *     ]}
- *   ]}
- *   EOF
+ *  cat > /tmp/sites.json <<'EOF'
+ *  { "sites": [
+ *  { "aptId":"hanul-1", "name":"예시빌딩", "users":[
+ *  {"email":"site.staff@example.com","role":"staff","title":"관리소장"},
+ *  {"email":"hq.lead@example.com","role":"officer","title":"회장"}
+ *  ]}
+ *  ]}
+ *  EOF
  *
- *   # ① 검사만 — 아무것도 안 만든다. 오타·중복을 여기서 잡는다
- *   curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json" \
- *        -d @/tmp/sites.json \
- *        "https://us-central1-buildingdaily-app.cloudfunctions.net/provisionBulk?dryRun=1"
+ *  # ① 검사만 — 아무것도 안 만든다. 오타·중복을 여기서 잡는다
+ *  curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json" \
+ *  -d @/tmp/sites.json \
+ *  "https://us-central1-buildingdaily-app.cloudfunctions.net/provisionBulk?dryRun=1"
  *
- *   # ② 실행 — 응답의 tempPassword는 이때만 나온다. 반드시 받아 적을 것
- *   curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json" \
- *        -d @/tmp/sites.json \
- *        https://us-central1-buildingdaily-app.cloudfunctions.net/provisionBulk
+ *  # ② 실행 — 응답의 tempPassword는 이때만 나온다. 반드시 받아 적을 것
+ *  curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json" \
+ *  -d @/tmp/sites.json \
+ *  https://us-central1-buildingdaily-app.cloudfunctions.net/provisionBulk
  *
- *   초대코드는 여기서 안 만든다 — 기존 issueInviteCode를 현장 수만큼 부르면 된다.
- *   배포 직후 1~2분은 Google의 HTML 401이 온다(IAM 발효 지연). 코드를 고치지 말고 기다릴 것.
+ *  초대코드는 여기서 안 만든다 — 기존 issueInviteCode를 현장 수만큼 부르면 된다.
+ *  배포 직후 1~2분은 Google의 HTML 401이 온다(IAM 발효 지연). 코드를 고치지 말고 기다릴 것.
  */
 const { onRequest } = require("firebase-functions/https");
 const { defineSecret } = require("firebase-functions/params");
@@ -135,7 +135,7 @@ function validate(sites) {
   return problems;
 }
 
-/** 계정 하나 — 없으면 만들고, 있으면 비밀번호는 그대로 두고 claims만 맞춘다 */
+/** 계정 하나 — 없으면 만들고, 있으면 비밀번호는 그대로 두고 claims만 맞춘다*/
 async function provisionUser(auth, db, aptId, u) {
   let user = null;
   let tempPassword = null;
@@ -151,7 +151,7 @@ async function provisionUser(auth, db, aptId, u) {
   const userRef = db.collection("users").doc(user.uid);
   const userSnap = await userRef.get();
 
-  // claims는 **전체 교체**다(merge 아님) — 기존 것을 읽어 펼친 뒤 덮어쓴다(운영 가이드 §3.5)
+  // claims는 **전체 교체**다(merge 아님) — 기존 것을 읽어 펼친 뒤 덮어쓴다
   const existingClaims = user.customClaims ?? {};
   // 신규 계정·미완료 개설만 강제 비번 변경을 건다 — 이미 비번을 바꾼 기존 활성 계정은 재실행해도 잠그지 않는다.
   const baseClaims = { ...existingClaims, aptId, role: u.role };
@@ -182,37 +182,37 @@ async function provisionUser(auth, db, aptId, u) {
 }
 
 /**
- * 비밀번호 분실 복구 (판매 전 점검 B6)
+ * 비밀번호 분실 복구
  *
  * 왜 필요한가: 계정 이메일이 실제 메일함이 아닌 경우가 많아(admin@example.com 꼴)
- *   Firebase의 재설정 메일이 무의미하다. 게다가 provisionBulk가 임시 비밀번호를
- *   **무작위 생성 + 1회 노출**로 바꾸면서 개설자도 이제 비밀번호를 모른다.
- *   즉 B5·D5를 끝낸 순간 "잊어버렸어요"에 답할 수단이 사라졌다 — 그 구멍을 메운다.
+ *  Firebase의 재설정 메일이 무의미하다. 게다가 provisionBulk가 임시 비밀번호를
+ *  **무작위 생성 + 1회 노출**로 바꾸면서 개설자도 이제 비밀번호를 모른다.
+ *  즉 B5·D5를 끝낸 순간 "잊어버렸어요"에 답할 수단이 사라졌다 — 그 구멍을 메운다.
  *
  * 이 함수가 있어야 B5의 서버 측 강제를 켤 수 있다. 보안규칙에 mustChangePw 조건을
- *   넣으면 플래그가 잘못 걸린 계정이 완전히 잠기는데, 그때 푸는 유일한 수단이 이것이다.
- *   순서를 뒤집지 말 것.
+ *  넣으면 플래그가 잘못 걸린 계정이 완전히 잠기는데, 그때 푸는 유일한 수단이 이것이다.
+ *  순서를 뒤집지 말 것.
  *
  * 세 가지를 한 번에 한다 — 하나라도 빠지면 복구가 아니다:
- *   ① 새 임시 비밀번호 (1회만 반환, 저장·로깅하지 않음)
- *   ② mustChangePw = true — 받은 사람이 첫 로그인에서 자기 것으로 바꾼다
- *   ③ **기존 세션 무효화** — 비밀번호만 바꾸면 다른 기기에 열려 있던 세션은 그대로
- *      살아 있다(§4.15). 분실이 아니라 유출이면 그 세션이 진짜 문제다
+ *  ① 새 임시 비밀번호 (1회만 반환, 저장·로깅하지 않음)
+ *  ② mustChangePw = true — 받은 사람이 첫 로그인에서 자기 것으로 바꾼다
+ *  ③ **기존 세션 무효화** — 비밀번호만 바꾸면 다른 기기에 열려 있던 세션은 그대로
+ *  살아 있다. 분실이 아니라 유출이면 그 세션이 진짜 문제다
  *
  * 오발 방지: confirm에 이메일을 그대로 옮겨 적어야 실행된다(purgeApartment와 같은 방식).
- *   현장이 많아지면 비슷한 이메일이 즐비하다. 엉뚱한 소장의 비밀번호를 바꾸면 그 사람은
- *   영문도 모른 채 로그인이 막힌다. confirm 없이 부르면 **누구인지만** 알려 준다.
+ *  현장이 많아지면 비슷한 이메일이 즐비하다. 엉뚱한 소장의 비밀번호를 바꾸면 그 사람은
+ *  영문도 모른 채 로그인이 막힌다. confirm 없이 부르면 **누구인지만** 알려 준다.
  *
  * 사용법:
- *   # ① 이 이메일이 누구인지 먼저 확인 (아무것도 안 바꾼다)
- *   curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json" \
- *        -d '{"email":"admin@example.com"}' \
- *        https://us-central1-buildingdaily-app.cloudfunctions.net/resetUserPassword
+ *  # ① 이 이메일이 누구인지 먼저 확인 (아무것도 안 바꾼다)
+ *  curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json" \
+ *  -d '{"email":"admin@example.com"}' \
+ *  https://us-central1-buildingdaily-app.cloudfunctions.net/resetUserPassword
  *
- *   # ② 실행 — 응답의 tempPassword는 이때만 나온다
- *   curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json" \
- *        -d '{"email":"admin@example.com","confirm":"admin@example.com"}' \
- *        https://us-central1-buildingdaily-app.cloudfunctions.net/resetUserPassword
+ *  # ② 실행 — 응답의 tempPassword는 이때만 나온다
+ *  curl -X POST -H "Authorization: Bearer <ADMIN_SECRET>" -H "Content-Type: application/json" \
+ *  -d '{"email":"admin@example.com","confirm":"admin@example.com"}' \
+ *  https://us-central1-buildingdaily-app.cloudfunctions.net/resetUserPassword
  */
 exports.resetUserPassword = onRequest(
   { secrets: [adminSecret], invoker: "public", timeoutSeconds: 60, memory: "256MiB" },
@@ -264,12 +264,12 @@ exports.resetUserPassword = onRequest(
       const tempPassword = genPassword();
       await auth.updateUser(user.uid, { password: tempPassword });
 
-      // claims가 진실원본이다(§B5). 전체 교체이므로 기존 것을 펼친 뒤 덮어쓴다.
-      //   비밀번호를 바꾼 **뒤에** 기준점을 읽어야 한다 — 앞에서 읽으면 이 임시 비번이 '바꾼 것'으로 판정된다(2-28)
+      // claims가 진실원본이다. 전체 교체이므로 기존 것을 펼친 뒤 덮어쓴다.
+      // 비밀번호를 바꾼 **뒤에** 기준점을 읽어야 한다 — 앞에서 읽으면 이 임시 비번이 '바꾼 것'으로 판정된다
       await auth.setCustomUserClaims(user.uid, await withPwBase(user.uid, user.customClaims ?? {}));
 
       // 다른 기기에 열려 있던 세션을 끊는다. 이게 없으면 비밀번호를 바꿔도 그 기기는
-      //   계속 쓸 수 있다(§4.15). 유출 상황에서는 이쪽이 본체다.
+      // 계속 쓸 수 있다. 유출 상황에서는 이쪽이 본체다.
       await auth.revokeRefreshTokens(user.uid);
 
       // 콘솔 육안 확인용 사본 — 진실원본은 claims다

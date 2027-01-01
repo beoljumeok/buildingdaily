@@ -1,10 +1,10 @@
 // 회의록 번호 매기기 계약 체크 — 실행: node scripts/check-circlenum.mjs
 //
 // 왜 필요한가: 엔터마다 다음 원숫자(① ② ③)를 강제로 넣고 있었다. 그래서 항목 아래에
-//   하이픈으로 세부 내용을 적을 길이 아예 없었다.
-//   하이픈을 이어 주도록 고치면서, 원래의 원숫자 동작이 깨지지 않았는지도 함께 본다.
+// 하이픈으로 세부 내용을 적을 길이 아예 없었다.
+// 하이픈을 이어 주도록 고치면서, 원래의 원숫자 동작이 깨지지 않았는지도 함께 본다.
 //
-// ponytail: DOM 없이 값만 보는 순수 로직이라 textarea를 흉내 낸 객체 하나로 충분하다.
+// 설계 메모: DOM 없이 값만 보는 순수 로직이라 textarea를 흉내 낸 객체 하나로 충분하다.
 import assert from 'node:assert';
 import { handleKeydownCircleNum } from '../public/js/utils/text.js';
 

@@ -1,7 +1,7 @@
 // ============================================
 // 월별 활동 보고서 (시안 C)
-//   회의에서 회장님 앞에 종이로 내미는 "이번 달 한 일" 자료.
-//   페인포인트: 지출 정당화(#1) + 사고 방패막이(#6).
+// 회의에서 회장님 앞에 종이로 내미는 "이번 달 한 일" 자료.
+// 페인포인트: 지출 정당화(#1) + 사고 방패막이(#6).
 // ============================================
 import { state } from '../store.js';
 import { aptCol, getAptName } from '../api/firebase.js';
@@ -73,8 +73,8 @@ async function loadMonthlyReport(monthStr) {
     if (monthLbl) monthLbl.textContent = formatMonthLabel(monthStr);
 
     // state.currentAptName은 어디에서도 할당된 적이 없는 죽은 변수였다 — 폴백이 항상 켜져서
-    //   어느 현장에서 뽑아도 보고서 제목·머리말·꼬리말에 첫 현장 이름이 박혔다(관리단 제출 문서).
-    //   현장명의 진실원본은 로그인 시 apartments 문서에서 읽어 넣는 getAptName() 하나다.
+    // 어느 현장에서 뽑아도 보고서 제목·머리말·꼬리말에 첫 현장 이름이 박혔다(관리단 제출 문서).
+    // 현장명의 진실원본은 로그인 시 apartments 문서에서 읽어 넣는 getAptName 하나다.
     const aptName = getAptName() || '관리사무소';
     const aptEl = document.getElementById('monthlyReportApt');
     if (aptEl) aptEl.textContent = aptName;
@@ -96,7 +96,7 @@ async function loadMonthlyReport(monthStr) {
             monthQuery('meetings'),
             monthQuery('approvals'),
             // 전후 비교(compare.js) — 저장 쪽이 date 를 KST 'YYYY-MM-DD' 로 쓰는 것과 한 쌍이다.
-            //   'YYYY-MM' 로 쓰면 이 범위('>= YYYY-MM-01')에서 에러 없이 빠진다(아래 filterByMonth 는 통과시킨다)
+            // 'YYYY-MM' 로 쓰면 이 범위('>= YYYY-MM-01')에서 에러 없이 빠진다(아래 filterByMonth 는 통과시킨다)
             monthQuery('comparisons'),
         ]), 12000, '월별 보고서 조회 응답 지연');
         if (loadId !== reportLoadSeq) return;
@@ -280,7 +280,7 @@ function renderMaintSection(items, pending = 0) {
 
 // 월 데이터 전체에서 사진 수집 — 갤러리와 13d 요약 카드('현장 사진')가 공유
 // 전후 비교(compare.js 로 저장한 것). 목록 썸네일(56·90, cover) 규칙을 쓰지 않는다 — 한 건이 섹션 폭을
-//   다 쓰고, 사진 전체가 보이게 contain(styles.css .cmp-*). 누르면 compare.js 가 크게 연다(삭제도 거기서).
+// 다 쓰고, 사진 전체가 보이게 contain(styles.css .cmp-*). 누르면 compare.js 가 크게 연다(삭제도 거기서).
 function renderCompareSection(items) {
     const box = document.getElementById('monthlyReportCompare');
     if (!box) return;
@@ -371,8 +371,8 @@ function printMonthlyReport() {
     const { complaints, worklogs, maint, maintPending, meetings, approvedExpenses, monthStr } = data;
     const monthLabel = formatMonthLabel(monthStr);
     // state.currentAptName은 어디에서도 할당된 적이 없는 죽은 변수였다 — 폴백이 항상 켜져서
-    //   어느 현장에서 뽑아도 보고서 제목·머리말·꼬리말에 첫 현장 이름이 박혔다(관리단 제출 문서).
-    //   현장명의 진실원본은 로그인 시 apartments 문서에서 읽어 넣는 getAptName() 하나다.
+    // 어느 현장에서 뽑아도 보고서 제목·머리말·꼬리말에 첫 현장 이름이 박혔다(관리단 제출 문서).
+    // 현장명의 진실원본은 로그인 시 apartments 문서에서 읽어 넣는 getAptName 하나다.
     const aptName = getAptName() || '관리사무소';
     const today = new Date().toLocaleDateString('ko-KR');
 
@@ -425,7 +425,7 @@ function printMonthlyReport() {
         ? `<div class="photo-more">외 ${photos.length - photoLimit}장</div>`
         : '';
 
-    // 전후 비교 — 한 행에 전·후 두 칸. flex/grid 가 아니라 table 이라 행 단위로 쪽이 나뉜다(§4.9).
+    // 전후 비교 — 한 행에 전·후 두 칸. flex/grid 가 아니라 table 이라 행 단위로 쪽이 나뉜다.
     const cmpItems = data.comparisons || [];
     const compareSection = cmpItems.length
         ? `<h2>전후 비교 <span class="count">${cmpItems.length}건</span></h2>
@@ -610,15 +610,15 @@ ${photoSection}
     if (!win) { uiAlert('팝업이 차단되어 인쇄할 수 없습니다. 브라우저 팝업 차단을 해제해 주세요.'); return; }
     win.document.write(reportHtml);
     win.document.close();
-    // L7: document.close() 후 onload가 안 오는 드문 케이스 — 타이머 폴백 병행 (중복 인쇄 가드)
+    // L7: document.close 후 onload가 안 오는 드문 케이스 — 타이머 폴백 병행 (중복 인쇄 가드)
     let printed = false;
     const go = () => { if (printed) return; printed = true; win.print(); };
     win.onload = go;
     setTimeout(go, 700);
 }
 
-// 데스크톱 그룹웨어식(ui-v2) 화면판 — 숫자 네 칸(업무일지·민원·법정 점검·보수비) + 주요 업무 · 민원 두 목록.
-//   화면에서만 계산한다(저장 없음). 인쇄는 printMonthlyReport 그대로라 이 판과 무관하다. 평소엔 #mrV2 가 .v2d 로 숨는다
+// 개편 데스크톱 레이아웃(ui-v2) 화면판 — 숫자 네 칸(업무일지·민원·법정 점검·보수비) + 주요 업무 · 민원 두 목록.
+// 화면에서만 계산한다(저장 없음). 인쇄는 printMonthlyReport 그대로라 이 판과 무관하다. 평소엔 #mrV2 가 .v2d 로 숨는다
 function renderMonthlyV2({ complaints, worklogs, maint, approvedExpenses, monthStr }) {
     const box = document.getElementById('mrV2');
     if (!box) return;

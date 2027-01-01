@@ -1,15 +1,15 @@
-// 화면이 잠길 수 있는 경로 전수 — 실행: node scripts/audit-freeze.mjs   (서버 불필요)
+// 화면이 잠길 수 있는 경로 전수 — 실행: node scripts/audit-freeze.mjs (서버 불필요)
 //
-// 왜: showLoading() 은 화면 전체를 오버레이로 덮는다. hideLoading() 이 안 불리면
-//     앱은 멈춘 상태가 된다. 시연 중 실제로 일어났다.
+// 왜: showLoading 은 화면 전체를 오버레이로 덮는다. hideLoading 이 안 불리면
+// 앱은 멈춘 상태가 된다. 시연 중 실제로 일어났다.
 //
 // 두 종류를 가른다:
-//   A) finally 로 안 감싼 showLoading  — 중간에 throw 나면 영원히 덮인 채로 남는다
-//   B) finally 는 있는데 await 에 상한이 없는 것 — 프라미스가 안 끝나면 finally 도 안 온다
-//      (네트워크가 나쁜 곳에서 이 문제가 드러난다)
+// A) finally 로 안 감싼 showLoading — 중간에 throw 나면 영원히 덮인 채로 남는다
+// B) finally 는 있는데 await 에 상한이 없는 것 — 프라미스가 안 끝나면 finally 도 안 온다
+// (네트워크가 나쁜 곳에서 이 문제가 드러난다)
 //
-// ponytail: acorn 으로 AST 를 보되 '같은 함수 안'까지만 본다. 콜백으로 넘겨 푸는
-//   패턴은 UNKNOWN 으로 따로 세고 사람이 판단한다 — 호출 그래프 추적은 과하다.
+// 설계 메모: acorn 으로 AST 를 보되 '같은 함수 안'까지만 본다. 콜백으로 넘겨 푸는
+// 패턴은 UNKNOWN 으로 따로 세고 사람이 판단한다 — 호출 그래프 추적은 과하다.
 import { parse } from 'acorn';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -104,7 +104,7 @@ const guard = [];
 const gok = (c, m) => { console.log((c ? '  OK   ' : '  FAIL ') + m); if (!c) guard.push(m); };
 
 // 문자열로 'armStuckExit 가 파일에 있나'만 보면 안 된다 — 호출을 지워도 함수 정의가 남아
-//   통과한다(머테이션에서 실제로 안 물렸다). 함수 '안'에서 실제로 부르는지를 AST 로 본다.
+// 통과한다(머테이션에서 실제로 안 물렸다). 함수 '안'에서 실제로 부르는지를 AST 로 본다.
 const domSrc = readFileSync('public/js/utils/dom.js', 'utf8');
 const domAst = parse(domSrc, { ecmaVersion: 'latest', sourceType: 'module' });
 const fnNamed = (name) => {
@@ -125,7 +125,7 @@ const armFn = fnNamed('armStuckExit');
 gok(!!armFn && has(armFn.body, (x) => isCall(x, 'setTimeout'), true),
     'armStuckExit 이 실제로 타이머를 건다');
 // 재무장 전에 반드시 끈다 — 안 끄면 진행 표시로 갱신할 때마다 옛 타이머가 살아남아
-//   멀쩡히 돌아가는 작업 중에 '응답이 늦어요'가 뜬다(사진 업로드·이관 루프).
+// 멀쩡히 돌아가는 작업 중에 '응답이 늦어요'가 뜬다(사진 업로드·이관 루프).
 gok(!!armFn && has(armFn.body, (x) => isCall(x, 'clearTimeout'), true),
     'armStuckExit 이 재무장 전에 옛 타이머를 끈다');
 gok(!!hideFn && has(hideFn.body, (x) => isCall(x, 'clearTimeout'), true),

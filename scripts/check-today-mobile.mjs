@@ -1,17 +1,17 @@
 // 휴대폰 '오늘' 화면 단계(홈 → 적기 → 분류 확인 → 완료) — 2-26 (2026-10-02)
 //
-//   node scripts/check-today-mobile.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-today-mobile.mjs --mutate   지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
-//   MUT=1..5 node scripts/check-today-mobile.mjs  그 머테이션 하나를 정상 모드처럼(실패 경로·종료코드 확인용)
+// node scripts/check-today-mobile.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-today-mobile.mjs --mutate 지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// MUT=1..5 node scripts/check-today-mobile.mjs 그 머테이션 하나를 정상 모드처럼(실패 경로·종료코드 확인용)
 //
 // 가짜 Firestore·가짜 모델 위에 실제 앱 코드를 띄우고(lib/fake-app.mjs · 서버 불필요) 실제로 누른다.
 // 지키는 것 — 화면을 나눈 것이 저장 흐름을 바꾸지 않는다:
-//   T1 흐름: 적기 → 분류 확인(묶음) → 고치기 창 → 저장 → 완료 → 홈 목록. 창에서 바꾼 구분대로 저장된다
-//   T2 자동 확정 순서: 남은 초안이 있는 채로 새로 적어도 끝 화면은 새 초안의 '분류 확인'이다
-//      (mobileSent 를 자동 확정 앞에 부르면 그 저장을 이번 분류의 저장으로 읽어 '완료'로 샌다 — 새 초안이 안 보인다)
-//   T3 뒤로 키: 적기 → 홈(쓰던 글 유지) · 분류 확인 → 적기(원문 복귀). 안 막으면 브라우저가 앱을 떠난다
-//   T4 앱 전환: 고치기 창에 쓰던 것이 자동 확정보다 먼저 초안에 들어간다
-//   T5 데스크톱: 같은 입력이 기록(history)을 늘리지 않고 화면 단계도 안 바뀐다 — 대화 줄 그대로
+// T1 흐름: 적기 → 분류 확인(묶음) → 고치기 창 → 저장 → 완료 → 홈 목록. 창에서 바꾼 구분대로 저장된다
+// T2 자동 확정 순서: 남은 초안이 있는 채로 새로 적어도 끝 화면은 새 초안의 '분류 확인'이다
+// (mobileSent 를 자동 확정 앞에 부르면 그 저장을 이번 분류의 저장으로 읽어 '완료'로 샌다 — 새 초안이 안 보인다)
+// T3 뒤로 키: 적기 → 홈(쓰던 글 유지) · 분류 확인 → 적기(원문 복귀). 안 막으면 브라우저가 앱을 떠난다
+// T4 앱 전환: 고치기 창에 쓰던 것이 자동 확정보다 먼저 초안에 들어간다
+// T5 데스크톱: 같은 입력이 기록(history)을 늘리지 않고 화면 단계도 안 바뀐다 — 대화 줄 그대로
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
 import { readTodaySrc } from './lib/today-src.mjs';
@@ -90,7 +90,7 @@ const TESTS = {
     },
     async T2(app) {
         const { page } = app; await phone(app);
-        // 앞서 적다 남긴 초안(저장 전) — 새 입력이 오면 자동 확정된다(§4.14)
+        // 앞서 적다 남긴 초안(저장 전) — 새 입력이 오면 자동 확정된다
         await page.evaluate(async () => {
             const s = (await import('/js/store.js')).state;
             s.todayDrafts = [{ kind: '일지', summary: '앞서 남은 초안', location: '', category: '', ask: '', date: window.__T, rawInput: '앞서 남은 초안', inputId: null }];

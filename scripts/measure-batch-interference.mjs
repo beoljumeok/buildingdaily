@@ -1,21 +1,21 @@
 // 다중 입력 간섭 측정 — 입력 단위를 바꿔 가며 같은 프롬프트로 잰다 (2026-09-11)
 // 실행: GEMINI_KEY=$(firebase functions:secrets:access GEMINI_KEY) node scripts/measure-batch-interference.mjs
-//       REPS=5 로 반복 수 조정 · TODAY="2026-09-11 (금요일)" 로 기준일 조정
+// REPS=5 로 반복 수 조정 · TODAY="2026-09-11 (금요일)" 로 기준일 조정
 //
 // 재는 도구다. 고치는 도구가 아니다. 프롬프트를 **읽기만** 한다.
-//   
-//   그래서 모든 조건이 today.js 의 프롬프트를 **글자 하나 안 바꾸고** 쓴다.
-//   바뀌는 것은 **무엇을 한 번에 넣느냐** 뿐이다.
+//
+// 그래서 모든 조건이 today.js 의 프롬프트를 **글자 하나 안 바꾸고** 쓴다.
+// 바뀌는 것은 **무엇을 한 번에 넣느냐** 뿐이다.
 //
 // 질문: "알아보라함 → 검토 지시 전달" (지시받은 일을 지시한 일로 뒤집음) 은
-//       단독에선 안 나고 6줄 batch 에서만 난다(check-meaning-live.mjs). 그렇다면
-//       ① 몇 줄부터 깨지나  ② 항목별로 따로 부르면 정말 안 깨지나
-//       ③ 따로 부르면 **다른 무엇이** 깨지나(날짜 이어짐 등)  ④ 비용은 얼마나 느나
+// 단독에선 안 나고 6줄 batch 에서만 난다(check-meaning-live.mjs). 그렇다면
+// ① 몇 줄부터 깨지나 ② 항목별로 따로 부르면 정말 안 깨지나
+// ③ 따로 부르면 **다른 무엇이** 깨지나(날짜 이어짐 등) ④ 비용은 얼마나 느나
 //
 // 판정은 '안테나' 항목만 본다. 들러리 줄의 결과까지 섞으면 흐려진다.
-//   보존 = 소장의 말('알아보')이 남았거나 방향이 맞게 적힘('지시 받음')
-//   뒤집힘 = '지시 전달' — 소장이 지시한 것처럼 적힘
-//   모호 = 둘 다 아님(방향이 사라짐)   누락 = 안테나 항목이 아예 없음
+// 보존 = 소장의 말('알아보')이 남았거나 방향이 맞게 적힘('지시 받음')
+// 뒤집힘 = '지시 전달' — 소장이 지시한 것처럼 적힘
+// 모호 = 둘 다 아님(방향이 사라짐) 누락 = 안테나 항목이 아예 없음
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { loadTodayApp } from './lib/today-app.mjs';
@@ -25,10 +25,10 @@ const key = process.env.GEMINI_KEY;
 const REPS = Math.max(1, Number(process.env.REPS || 3));
 const R = (p) => new URL(`../${p}`, import.meta.url);
 const MODEL = (readFileSync(R('functions/gemini.js'), 'utf8').match(/^const MODEL = "([^"]+)"/m) || [])[1];
-// 이 저장소는 CRLF — 종결자를 `;\n 으로 잡으면 못 찾는다(§9)
+// 이 저장소는 CRLF — 종결자를 `;\n 으로 잡으면 못 찾는다
 const TEMPLATE = (readTodaySrc().match(/const prompt = `([\s\S]*?)`;\r?\n/) || [])[1];
-// 기준일을 고정한다. 날짜 문자열 하나로도 출력이 갈리는 프롬프트라(§4.14),
-//   날마다 다른 날짜로 재면 '입력 단위의 효과'와 '날짜의 효과'가 섞인다. 신고 당일로 고정.
+// 기준일을 고정한다. 날짜 문자열 하나로도 출력이 갈리는 프롬프트라,
+// 날마다 다른 날짜로 재면 '입력 단위의 효과'와 '날짜의 효과'가 섞인다. 신고 당일로 고정.
 const TODAY = process.env.TODAY || '2026-09-10 (목요일)';
 const build = (t) => TEMPLATE.replace('${text}', t).replace('${today}', TODAY);
 
@@ -108,16 +108,16 @@ const CONDITIONS = [
     ['③ 6줄 batch', one(LINES.join('\n'))],
     ['⑤ 한 덩어리', one(LINES.join(' '))],
     // ④ 2-pass — batch 로 먼저 나눈 뒤 **항목의 요약문**을 한 번 더 넣는다.
-    //    앱이 프롬프트를 안 바꾸고 할 수 있는 2차 호출은 이것뿐이다: 1차 결과에는
-    //      항목별 원문 구간이 없다. 원문 구간을 받으려면 1차 프롬프트를 바꿔야 한다(금지).
+    // 앱이 프롬프트를 안 바꾸고 할 수 있는 2차 호출은 이것뿐이다: 1차 결과에는
+    // 항목별 원문 구간이 없다. 원문 구간을 받으려면 1차 프롬프트를 바꿔야 한다(금지).
     ['④ 2-pass(요약 재입력)', async () => {
         const first = await ask(LINES.join('\n'));
         const r = await many(first.items.map((x) => String(x.summary)))();
         return { items: r.items, calls: 1 + r.calls, ms: first.ms + r.ms };
     }],
     // ⑥ 종결어 분할 — 줄바꿈 없는 한 덩어리(실사용 입력 모양)를 ~음/~함/~줌/~옴 에서 쪼개 각각 부른다.
-    //    ②b 는 줄바꿈이 있어야 쓸 수 있는데, 실사용자는 줄바꿈을 못 친다(Enter=전송, 2026-08-26 확인).
-    //      프롬프트를 안 바꾸고 한 덩어리 입력에 쓸 수 있는 '항목별 독립 호출'은 이것뿐이다.
+    // ②b 는 줄바꿈이 있어야 쓸 수 있는데, 실사용자는 줄바꿈을 못 친다(Enter=전송, 2026-08-26 확인).
+    // 프롬프트를 안 바꾸고 한 덩어리 입력에 쓸 수 있는 '항목별 독립 호출'은 이것뿐이다.
     ['⑥ 종결어 분할', async () => many(splitByEnding(LINES.join(' ')))()],
 ];
 // ── ⑦ 2단 — 앱의 **실제 코드**(today.js extractItems)를 그대로 잘라 돌린다 ──────────
@@ -137,7 +137,7 @@ CONDITIONS.push(
 );
 
 // 소장 글투는 ~음/~함/~줌/~옴/~됨/~임 이 문장 경계를 대신한다(check-extract-hard 주석과 같은 관찰).
-// ponytail: 명사로 끝나는 문장("민방위 훈련")은 못 자른다 — 다음 문장과 붙는다. 그 한계 자체를 잰다.
+// 설계 메모: 명사로 끝나는 문장("민방위 훈련")은 못 자른다 — 다음 문장과 붙는다. 그 한계 자체를 잰다.
 function splitByEnding(s) {
     return s.split(/(?<=[음함줌옴됨임])\s+/).map((t) => t.trim()).filter(Boolean);
 }

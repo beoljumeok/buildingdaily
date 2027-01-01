@@ -1,5 +1,5 @@
 // 12-25 총점검에서 나온 배치 버그 — 실제 화면을 가짜 자료로 띄워 칸의 실제 위치·폭을 잰다(값이 '적혀 있다'가 아니라 '그렇게 보인다').
-// 실행: node scripts/check-layout-1225.mjs            (머테이션: --mutate → 고친 줄을 하나씩 되돌려 그 검사가 빨개지는지 본다)
+// 실행: node scripts/check-layout-1225.mjs (머테이션: --mutate → 고친 줄을 하나씩 되돌려 그 검사가 빨개지는지 본다)
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { openFakeApp } from './lib/fake-app.mjs';
@@ -7,7 +7,7 @@ import { openFakeApp } from './lib/fake-app.mjs';
 const PC = { viewport: { width: 1440, height: 900 } };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const _noon = new Date(); _noon.setHours(12, 0, 0, 0);
-const day = (n) => new Date(_noon.getTime() - n * 864e5).toLocaleDateString('sv-SE');   // 실행일 기준(§8-11)
+const day = (n) => new Date(_noon.getTime() - n * 864e5).toLocaleDateString('sv-SE');   // 실행일 기준
 
 async function officer(page) {
     await page.evaluate(async ([d3, d14]) => {

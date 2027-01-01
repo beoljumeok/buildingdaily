@@ -3,22 +3,22 @@
 // ============================================================
 // 목적: `onclick="fn(...)"` 같은 HTML 인라인 핸들러 → `data-action="..."` 로 이전
 // 기대 효과:
-//   1) window 전역 의존 제거 (ES 모듈 경계 복구)
-//   2) 함수 이름 변경/이동 시 빌드 타임(ESLint)에 잡힘
-//   3) 동적으로 생성된 DOM에도 자동 적용 (delegation이라 재바인딩 불필요)
+// 1) window 전역 의존 제거 (ES 모듈 경계 복구)
+// 2) 함수 이름 변경/이동 시 빌드 타임(ESLint)에 잡힘
+// 3) 동적으로 생성된 DOM에도 자동 적용 (delegation이라 재바인딩 불필요)
 //
 // 사용법:
-//   1) feature 모듈이 `registerAction('changeTab', (el, ev) => {...})` 로 핸들러 등록
-//   2) HTML 에서 `<div data-action="changeTab" data-tab="tab1">` 처럼 마크업
-//   3) 필요한 파라미터는 element 의 data-* 속성에서 꺼냄
+// 1) feature 모듈이 `registerAction('changeTab', (el, ev) => {...})` 로 핸들러 등록
+// 2) HTML 에서 `<div data-action="changeTab" data-tab="tab1">` 처럼 마크업
+// 3) 필요한 파라미터는 element 의 data-* 속성에서 꺼냄
 //
-// 점진적 전환 중에는 기존 onclick="fn()" 과 공존 가능.
+// 점진적 전환 중에는 기존 onclick="fn" 과 공존 가능.
 
 const actions = new Map();
 
 /**
  * 액션 핸들러 등록. 같은 이름으로 두 번 등록하면 콘솔 경고 후 덮어씀.
- * @param {string} name  - data-action 속성값과 매칭
+ * @param {string} name - data-action 속성값과 매칭
  * @param {(el: HTMLElement, ev: Event) => void} handler
  */
 export function registerAction(name, handler) {
@@ -65,7 +65,7 @@ export function initDispatcher() {
         }
     });
     // 키보드: 버튼 아닌 요소에 role="button" 을 단 곳(허브 탭·사이드바 div, 파일 고르기 label)은
-    //   Enter·Space 로도 누른다(10-19 화면 낭독기 점검). 달력 칸은 workflow.js 가 따로 처리한다 — 두 번 눌리지 않게 뺀다
+    // Enter·Space 로도 누른다(10-19 화면 낭독기 점검). 달력 칸은 workflow.js 가 따로 처리한다 — 두 번 눌리지 않게 뺀다
     document.addEventListener('keydown', (ev) => {
         const el = ev.target;
         if ((ev.key !== 'Enter' && ev.key !== ' ') || ev.isComposing || ev.defaultPrevented) return;

@@ -2,14 +2,14 @@
  * 업무 기록 입력칸의 개조식 '-' 가 화면에서 접힌 줄을 따라가는지 — 2026-10-13 실사용 신고
  *
  * 왜: 하이픈 칸이 줄바꿈(\n) 개수만큼만 '-' 를 찍어서, 긴 줄이 화면에서 두 줄로 접히면
- *   하이픈이 접힌 자리에 붙고 그 아래 줄이 하나씩 밀렸다(마지막 줄은 하이픈 없음).
- *   글자 확대(zoom 1.25)에서는 textarea 가 같은 폭의 div 보다 일찍 꺾인다 — 그래서 재는 칸은 textarea 다.
- * 무엇을 재나(실제 렌더 · §8-4): 칸이 넘칠 만큼 긴 글에서
- *   ① 하이픈 칸의 줄 수 = textarea 가 실제로 그린 줄 수  ② '-' 개수 = 논리 줄 수
- *   ③ 맨 아래까지 내렸을 때 두 칸의 scrollTop 이 같다(하이픈이 처지지 않는다)
+ *  하이픈이 접힌 자리에 붙고 그 아래 줄이 하나씩 밀렸다(마지막 줄은 하이픈 없음).
+ *  글자 확대(zoom 1.25)에서는 textarea 가 같은 폭의 div 보다 일찍 꺾인다 — 그래서 재는 칸은 textarea 다.
+ * 무엇을 재나(실제 렌더): 칸이 넘칠 만큼 긴 글에서
+ *  ① 하이픈 칸의 줄 수 = textarea 가 실제로 그린 줄 수 ② '-' 개수 = 논리 줄 수
+ *  ③ 맨 아래까지 내렸을 때 두 칸의 scrollTop 이 같다(하이픈이 처지지 않는다)
  *
- *   node scripts/check-record-hyphen.mjs            정상 검사
- *   node scripts/check-record-hyphen.mjs --mutate   고친 두 곳을 각각 되돌린 사본으로 — 둘 다 빨개져야 정상
+ *  node scripts/check-record-hyphen.mjs 정상 검사
+ *  node scripts/check-record-hyphen.mjs --mutate 고친 두 곳을 각각 되돌린 사본으로 — 둘 다 빨개져야 정상
  *
  * 로그인·Firestore 없음(scripts/lib/boot-fake-app.mjs). 아무것도 저장하지 않는다. 표시 문장은 예시.
  */
@@ -66,7 +66,7 @@ const LINES = [
 
 async function measure(browser, base, { font, w, h }) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });
-    if (font) await ctx.addInitScript((f) => { try { localStorage.setItem('danjion_font_size', f); } catch (e) { /* 무시 */ } }, font);
+    if (font) await ctx.addInitScript((f) => { try { localStorage.setItem('danjion_font_size', f); } catch (e) { /* 무시*/ } }, font);
     const page = await ctx.newPage();
     const errs = [];
     page.on('pageerror', (e) => errs.push(e.message));

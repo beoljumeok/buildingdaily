@@ -1,8 +1,8 @@
 // 기안 본문 사진 — 넣으면 1쪽에 들어가게 맞추고(1장 = 한 줄에 1장, 2장 이상 = 둘씩 나란히), 손댄 사진은 그대로 두는가
-//   
 //
-//   node scripts/check-doc-photo-fit.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-doc-photo-fit.mjs --mutate   고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+//
+// node scripts/check-doc-photo-fit.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-doc-photo-fit.mjs --mutate 고친 곳을 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
 //
 // 쪽 수는 앱이 잰 값(print.js framePages)을 믿지 않고, 미리보기 HTML 을 인쇄 창과 같은 문서로 실제 A4 PDF 로 찍어 센다.
 // '가장 크게'도 잰다 — 고른 크기에서 5% 키우면 2쪽이 돼야 한다(아니면 필요 이상으로 줄인 것).
@@ -109,7 +109,7 @@ async function run(browser, mut) {
     });
 
     // ⑥ 넣자마자 [임시 저장] → 확인창을 읽는 사이 미리보기가 맞추기를 끝낸다 → 저장된 HTML 과 블록 크기가 같아야 한다
-    //   (11-05 재현: 누른 순간의 HTML 150mm ↔ 블록 50%). 저장소는 가짜로 — 업로드 주소만 돌려준다
+    // (11-05 재현: 누른 순간의 HTML 150mm ↔ 블록 50%). 저장소는 가짜로 — 업로드 주소만 돌려준다
     await setItems(SHORT); await reset();
     await page.context().route('https://storage.fake.test/**', (r) => r.fulfill({ status: 200, contentType: 'image/jpeg', body: Buffer.from(photos.portrait, 'base64') }));
     await ev(async () => {

@@ -1,15 +1,15 @@
 /**
- * functions/dispute.js — 건물데일리 분쟁 도우미 (참고챗봇 → Firebase+Gemini 이식)
+ * functions/dispute.js — 건물데일리 분쟁 도우미 (Firebase+Gemini 기반 구현)
  *
- * 원본: C:/dev/bldg-daily-chatbot/gencow/{chat.ts,knowledge.ts} (커밋 16dc2fe 기준)
+ * 
  * 이식 원칙:
  *  - SYSTEM_PROMPT 12규칙·가드레일·검색 로직(하이브리드+커버리지 랭킹+법령류 풀 보장) 그대로
  *  - pgvector 대신 인메모리 내적 (KB 991건·768차원 정규화 벡터, kb/kb-vectors.json)
- *    ponytail: 전건 선형 스캔 O(n) — 1천건이면 1ms대. 1만건 넘으면 ANN 도입이 업그레이드 경로
+ *  설계 메모: 전건 선형 스캔 O(n) — 1천건이면 1ms대. 1만건 넘으면 ANN 도입이 업그레이드 경로
  *  - 모델: gpt-5.4-mini → gemini-2.5-flash / 임베딩: text-embedding-3-small → gemini-embedding-2(768)
  *  - 인증: Firebase ID 토큰 (aptId claim 필수 — 앱 로그인 사용자만)
  *  - 대화 저장 없음(MVP): 클라이언트가 세션 내 history를 보내는 stateless 구조.
- *    ponytail: 영속·스트리밍은 후속(Firestore aptCol('disputeChats') + onSnapshot이 자연스러움)
+ *  설계 메모: 영속·스트리밍은 후속(Firestore aptCol('disputeChats') + onSnapshot이 자연스러움)
  *
  * 시크릿: GEMINI_KEY — `firebase functions:secrets:set GEMINI_KEY` 로 등록 (미등록 시 500)
  */
@@ -40,7 +40,7 @@ function loadKB() {
   return KB;
 }
 
-// ── 검색 (gencow/knowledge.ts searchKnowledge 포팅) ──────────────
+// ── 검색 (dispute-bot/knowledge.ts searchKnowledge 포팅) ──────────────
 const STOPWORDS = new Set([
   "있나요", "인가요", "할까요", "어떻게", "무엇", "뭐예요", "하나요", "되나요", "그리고", "합니다",
   "대해", "관련", "저는", "제가", "해도", "때문", "이런",
@@ -131,7 +131,7 @@ function searchKnowledge(qv, query, limit = 6) {
   return merged;
 }
 
-// ── 시스템 프롬프트 (gencow/chat.ts 원문 그대로) ─────────────────
+// ── 시스템 프롬프트 (dispute-bot/chat.ts 원문 그대로) ─────────────────
 const SYSTEM_PROMPT = `당신은 "건물데일리 분쟁 도우미"입니다. 집합건물(상가·오피스텔·지식산업센터·소규모 공동주택 등)의 관리 분쟁에 대한 일반 정보를 안내합니다. 주 사용자는 50~60대 관리소장님입니다.
 
 ## 절대 규칙
@@ -185,7 +185,7 @@ exports.disputeChat = onRequest({ invoker: "public", secrets: [geminiKey], timeo
     .map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }));
 
   // 범위 밖 결정론 게이트 — lite 모델이 규칙 11 판정을 놓친 재건축 분담금·세금 계열만 LLM 호출 전 차단.
-  // ponytail: 좁게 유지 — '세금계산서'(관리비 실무)는 세금 매칭에서 제외, 재건축 '결의' 절차(§47)는 범위 안이라 게이트 안 함
+  // 설계 메모: 좁게 유지 — '세금계산서'(관리비 실무)는 세금 매칭에서 제외, 재건축 '결의' 절차는 범위 안이라 게이트 안 함
   const OUT_OF_SCOPE = /분담금|조합원\s*분양|관리처분|이주비|양도세|취득세|종부세|재산세|상속세|증여세|소득\s*신고|연말정산/;
   if (OUT_OF_SCOPE.test(message.replace(/세금계산서/g, ""))) {
     return res.json({
@@ -196,8 +196,8 @@ exports.disputeChat = onRequest({ invoker: "public", secrets: [geminiKey], timeo
   }
 
   // 테넌트 하루 상한 — geminiText와 같은 aiUsage 카운터를 공유해 GEMINI_KEY 사용량 전체를 하루 100회로 자른다.
-  // 범위 밖 게이트 뒤에 둬서 공짜 거절 응답은 카운트하지 않는다. 카운터 장애 시 fail-open(무중단 §4.11).
-  // ponytail: gemini.js DAILY_AI_LIMIT 블록과 중복(13줄) — 호출처가 3곳 되면 공용 모듈로 추출이 업그레이드 경로
+  // 범위 밖 게이트 뒤에 둬서 공짜 거절 응답은 카운트하지 않는다. 카운터 장애 시 fail-open(무중단 ).
+  // 설계 메모: gemini.js DAILY_AI_LIMIT 블록과 중복(13줄) — 호출처가 3곳 되면 공용 모듈로 추출이 업그레이드 경로
   try {
     const db = admin.firestore();
     const dayKey = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); // KST 기준 하루

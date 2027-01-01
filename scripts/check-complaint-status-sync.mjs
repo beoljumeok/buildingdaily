@@ -2,17 +2,17 @@
  * 2-20 A · 민원 상태 → records 상태 동기화 검사
  *
  * 지키는 것: 민원 status 를 바꾸는 5경로가 전부 commitComplaintStatus(api/records.js)를 거치고,
- *   그 헬퍼가 민원과 대응 records 의 상태를 **batch 한 번**에 커밋하는지.
+ *  그 헬퍼가 민원과 대응 records 의 상태를 **batch 한 번**에 커밋하는지.
  *
- *   node scripts/check-complaint-status-sync.mjs            정상 검사 (전부 PASS 여야 exit 0)
- *   node scripts/check-complaint-status-sync.mjs --mutate   머테이션마다 겨냥한 검사가 실제로 빨개지는지 (전부 잡혀야 exit 0)
+ *  node scripts/check-complaint-status-sync.mjs 정상 검사 (전부 PASS 여야 exit 0)
+ *  node scripts/check-complaint-status-sync.mjs --mutate 머테이션마다 겨냥한 검사가 실제로 빨개지는지 (전부 잡혀야 exit 0)
  *
- * 실데이터 무접촉. 가짜 Firestore 는 검사 대상이 기대는 서버 동작을 **실제로 구현**한다(§8-4):
- *   경로별 저장 · where('==')·limit 적용(legacyRef 로 찾기) · batch 는 커밋 때 전부 반영하거나 전부 안 함 ·
- *   FieldValue.delete/serverTimestamp · 커밋 보류·거부 · records 조회 실패/지연 주입.
- *   legacyRef 필터나 deletedAt 을 무시하는 가짜 위에서는 '삭제된 record 제외'가 영영 초록이다.
+ * 실데이터 무접촉. 가짜 Firestore 는 검사 대상이 기대는 서버 동작을 **실제로 구현**한다:
+ *  경로별 저장 · where('==')·limit 적용(legacyRef 로 찾기) · batch 는 커밋 때 전부 반영하거나 전부 안 함 ·
+ *  FieldValue.delete/serverTimestamp · 커밋 보류·거부 · records 조회 실패/지연 주입.
+ *  legacyRef 필터나 deletedAt 을 무시하는 가짜 위에서는 '삭제된 record 제외'가 영영 초록이다.
  * '페이지를 닫으면'은 **모델 수준**이다 — 보류 중인 커밋이 가짜 DB 에 아무것도 안 남기는지만 본다.
- *   실제 네트워크가 끊겼을 때 SDK 가 어떻게 끝나는지는 이 검사로 증명되지 않는다.
+ *  실제 네트워크가 끊겼을 때 SDK 가 어떻게 끝나는지는 이 검사로 증명되지 않는다.
  * 예시 데이터만 쓴다(실사용 현장 문장·호실 금지).
  */
 import { createServer } from 'node:http';
@@ -33,7 +33,7 @@ const APT = 'chk-apt';
 const DAY = '2026-09-14';
 const SLOW = ['U7', 'U10'];   // 천장(3초·8초)을 실제로 기다리는 검사 — 머테이션 때는 겨냥할 때만 돈다
 
-// 상태를 바꾸는 5경로 [파일(public 기준), 함수]  — 수정 폼은 2026-09-14 부터 status 를 안 쓴다(check-complaint-records-sync.mjs)
+// 상태를 바꾸는 5경로 [파일(public 기준), 함수] — 수정 폼은 2026-09-14 부터 status 를 안 쓴다(check-complaint-records-sync.mjs)
 const PATHS = [
     ['js/features/todayFeed.js', 'resolveTodayComplaint'],
     ['js/features/todayEdit.js', 'toggleComplaintStatus'],
@@ -167,7 +167,7 @@ function staticChecks() {
 
     // 앱 전체에서 민원 문서를 직접 고치는 곳 — 헬퍼 밖에서 status 를 쓰는 새 경로가 생기면 여기서 빨개진다
     // 2026-09-14 부터 예외가 없다. 내용 수정(today.js applyEdit)과 수정 폼(complaints.js saveComplaint)도
-    //   commitComplaintUpdate 를 거친다 — 만들기·지우기까지 포함한 전수 검사는 check-complaint-records-sync.mjs.
+    // commitComplaintUpdate 를 거친다 — 만들기·지우기까지 포함한 전수 검사는 check-complaint-records-sync.mjs.
     const bad3 = [];
     for (const rel of jsFiles(join(PUB, 'js'))) {
         if (rel === 'js/api/records.js') continue;

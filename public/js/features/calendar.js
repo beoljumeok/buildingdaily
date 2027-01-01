@@ -75,7 +75,7 @@ function renderCalendar() {
         cells.push(html`<div class="cal-day-name" style="color:${i===0?'var(--danger)':i===6?'var(--primary)':''}">${d}</div>`);
     });
 
-    // 앞뒤 빈 칸 — 데스크톱 그룹웨어식(ui-v2)만 지난달·다음 달 날짜를 흐리게(.v2d). 평소엔 빈 칸 그대로
+    // 앞뒤 빈 칸 — 개편 데스크톱 레이아웃(ui-v2)만 지난달·다음 달 날짜를 흐리게(.v2d). 평소엔 빈 칸 그대로
     const prevLast = new Date(year, month, 0).getDate();
     for(let i=0; i<firstDay; i++) cells.push(html`<div class="cal-cell" style="background:var(--bg);"><span class="v2d cal-out">${prevLast - firstDay + 1 + i}</span></div>`);
 
@@ -121,7 +121,7 @@ function renderCalendar() {
     renderSafetyMiniCal();
 }
 
-// 데스크톱 그룹웨어식(ui-v2) '다가오는 점검' 아래 두 주 달력 — 이번 주 일요일부터 14일. 평소엔 .v2d 로 숨는다
+// 개편 데스크톱 레이아웃(ui-v2) '다가오는 점검' 아래 두 주 달력 — 이번 주 일요일부터 14일. 평소엔 .v2d 로 숨는다
 function renderSafetyMiniCal() {
     const box = document.getElementById('safetyMiniCal');
     if (!box) return;
@@ -149,7 +149,7 @@ function cellLabel(dateKey, isToday, holiday, checks) {
 function renderSelectedDay() {
     let area = document.getElementById('calendarAgenda');
     if (!area) { area = document.createElement('div'); area.id = 'calendarAgenda'; area.className = 'wf-cal-agenda'; document.getElementById('calGrid').after(area); }
-    // 데스크톱 그룹웨어식(ui-v2)은 고른 날 일정이 오른쪽 칸 맨 위 — 자리(.v2d)가 보일 때만 옮기고, 아니면 달력 아래로 되돌린다
+    // 개편 데스크톱 레이아웃(ui-v2)은 고른 날 일정이 오른쪽 칸 맨 위 — 자리(.v2d)가 보일 때만 옮기고, 아니면 달력 아래로 되돌린다
     const slot = document.getElementById('calAgendaSlot');
     const host = slot && getComputedStyle(slot).display !== 'none' ? slot : null;
     if (host && area.parentElement !== host) host.append(area);
@@ -181,7 +181,7 @@ function openEventModal(id, text) {
     document.getElementById('modalCancel').style.display = 'block';
     document.getElementById('modalCancel').textContent = '삭제';
     // stopPropagation: 이 버튼은 마크업에 data-action="closeModal" 도 달고 있어서, 여기서 띄운 '지울까요?' 확인창을
-    //   문서로 올라간 클릭이 곧바로 닫아 버렸다 — [삭제]를 눌러도 아무 일이 없었다(10-19 실측)
+    // 문서로 올라간 클릭이 곧바로 닫아 버렸다 — [삭제]를 눌러도 아무 일이 없었다(10-19 실측)
     document.getElementById('modalCancel').onclick = (e) => { e.stopPropagation(); closeModal(); deleteEvent(state.editingEventId); };
     document.getElementById('modalConfirm').textContent = '수정';
     document.getElementById('modalConfirm').onclick = () => { updateEvent(); };
@@ -230,7 +230,7 @@ function renderWeeklySchedule() {
     if(weekTitle) {
         // 날짜 표기는 앱 공용 dateKo 하나 — 여기만 "08-24" 였다(2026-08-22 통일에서 누락)
         const span = dateKo(strStart) + " ~ " + dateKo(strEnd);
-        // 데스크톱 그룹웨어식(ui-v2)은 '이번 주'까지만 — 뒤쪽은 .cal-wk-rest 로 숨긴다(읽는 글자는 그대로)
+        // 개편 데스크톱 레이아웃(ui-v2)은 '이번 주'까지만 — 뒤쪽은 .cal-wk-rest 로 숨긴다(읽는 글자는 그대로)
         weekTitle.innerHTML = html`${isNextWeek ? '차주' : '이번 주'}<span class="cal-wk-rest"> 업무 일정 (${span})</span>`;
     }
 
@@ -258,8 +258,8 @@ function moveMonth(v) {
     state.currentViewMonth.setDate(1);
     state.currentViewMonth.setMonth(state.currentViewMonth.getMonth() + v);
     // 선택일은 selectDate 로만 바꾼다 — 입력칸 안내문('○월 ○일 일정 추가')과 addEvent 저장 날짜가
-    //   같은 값(state.selectedDate)을 보게 하려는 것. 여기서 state 만 바꾸면 안내문은 옛 날짜인데
-    //   저장은 1일로 간다(10-09 검토 실측). 이번 달이면 오늘, 아니면 1일.
+    // 같은 값(state.selectedDate)을 보게 하려는 것. 여기서 state 만 바꾸면 안내문은 옛 날짜인데
+    // 저장은 1일로 간다(10-09 검토 실측). 이번 달이면 오늘, 아니면 1일.
     const today = getTodayStr(), first = formatDt(state.currentViewMonth);
     selectDate(today.slice(0, 7) === first.slice(0, 7) ? today : first);
 }
@@ -312,5 +312,5 @@ function loadEvents() {
     }, err => console.error('events 로드 오류:', err)));
 }
 
-function goCalToday() { state.currentViewMonth = new Date(); moveMonth(0); }   // 데스크톱 그룹웨어식 '오늘'
+function goCalToday() { state.currentViewMonth = new Date(); moveMonth(0); }   // 개편 데스크톱 레이아웃 '오늘'
 export { goCalToday, getHolidays, renderCalendar, openEventModal, updateEvent, renderWeeklySchedule, moveMonth, selectDate, addEvent, deleteEvent, importEvents, loadEvents };

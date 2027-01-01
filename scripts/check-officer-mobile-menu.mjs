@@ -1,6 +1,6 @@
-// 관리단(회장·부회장) 휴대폰 화면에서 나가기·비밀번호 변경·글자 크기로 갈 수 있는가 — QA 12-01 §4
-//   390px 에서 메뉴 버튼은 폭 0(숨김)이고 나가기는 화면 밖이라, 두 역할 다 직접 로그아웃할 길이 없었다.
-// 실행: node scripts/check-officer-mobile-menu.mjs        (머테이션: --mutate → 실패해야 정상)
+// 관리단(회장·부회장) 휴대폰 화면에서 나가기·비밀번호 변경·글자 크기로 갈 수 있는가 — QA 12-01
+// 390px 에서 메뉴 버튼은 폭 0(숨김)이고 나가기는 화면 밖이라, 두 역할 다 직접 로그아웃할 길이 없었다.
+// 실행: node scripts/check-officer-mobile-menu.mjs (머테이션: --mutate → 실패해야 정상)
 // 실제 화면을 로컬 가짜 앱 위에 띄우고 auth.js 의 관리단 분기와 같은 표시를 켠다.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';

@@ -42,7 +42,7 @@ function loginUseCustomEmail() {
 }
 
 // 본사(HQ) 모드 진입 — 소장 UI(사이드바·탭)를 통째로 감추고 본사 화면만 띄운다.
-// 소장 화면을 재사용하지 않는 이유: 전부 aptCol()/단일 APT_ID에 묶여 있어 본사 계정에선 throw.
+// 소장 화면을 재사용하지 않는 이유: 전부 aptCol/단일 APT_ID에 묶여 있어 본사 계정에선 throw.
 async function enterHqMode() {
     document.getElementById('loginScreen').style.display = 'none';
     const hq = document.getElementById('hqScreen');
@@ -57,8 +57,8 @@ async function enterHqMode() {
 function loginToggleEye(btn) {
     const input = btn.closest('.lp-pw-wrap').querySelector('.lp-pw-input');
     // 2026-08-27 복원 — f6e23ec 이전 동작(input.type 전환)으로 되돌렸다.
-    //   CSS 의 -webkit-text-security 를 걷었으므로 클래스 토글로는 더 이상 가려지지 않는다.
-    //   이 둘은 한 쌍이다: 한쪽만 되돌리면 눈 버튼이 조용히 죽거나 비번이 노출된다.
+    // CSS 의 -webkit-text-security 를 걷었으므로 클래스 토글로는 더 이상 가려지지 않는다.
+    // 이 둘은 한 쌍이다: 한쪽만 되돌리면 눈 버튼이 조용히 죽거나 비번이 노출된다.
     const isShowing = input.type === 'text';
     input.type = isShowing ? 'password' : 'text';
     btn.style.color = isShowing ? '#CBD5E1' : '#3B82F6';
@@ -66,16 +66,16 @@ function loginToggleEye(btn) {
 
 // ── 비밀번호 변경 ────────────────────────────────────────────
 // 앱 안에 있어야 하는 이유: 계정 이메일이 실제로 메일을 받는 주소가 아니다(admin@example.com 등).
-//   Firebase 재설정 메일이 갈 곳이 없어, 지금까지는 콘솔 없이 비번을 바꿀 방법이 아예 없었다.
-//   시연·인수인계로 비번이 외부에 나갈 수 있다.
+// Firebase 재설정 메일이 갈 곳이 없어, 지금까지는 콘솔 없이 비번을 바꿀 방법이 아예 없었다.
+// 시연·인수인계로 비번이 외부에 나갈 수 있다.
 // updatePassword는 다른 기기의 refresh 토큰을 무효화한다 → 남이 열어둔 세션도 최대 1시간 안에 끊긴다.
 const PW_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
 
 // 로그인 화면과 같은 구조(type=text + CSS 마스킹 + 눈 토글) — type=password의 Chrome 유출 경고 회피
 // 2026-08-27: type="text" 였다. styles.css 의 `-webkit-text-security` 로 가리고 있었는데
-//   그 마스킹을 걷으면서(§4.17 복원) **이 칸들이 평문으로 보이게 됐다.** 로그인 칸만 고치고
-//   같은 클래스를 쓰는 여기를 놓친 것이다 — §9 '한 쌍' 목록에 적힌 그 함정에 실제로 걸렸다.
-//   이제 native type=password 로 가린다. 눈 버튼은 loginToggleEye 가 type 을 바꾼다.
+// 그 마스킹을 걷으면서(복원) **이 칸들이 평문으로 보이게 됐다.** 로그인 칸만 고치고
+// 같은 클래스를 쓰는 여기를 놓친 것이다 — '한 쌍' 목록에 적힌 그 함정에 실제로 걸렸다.
+// 이제 native type=password 로 가린다. 눈 버튼은 loginToggleEye 가 type 을 바꾼다.
 function pwField(id, label, ac = 'new-password') {
     return html`
         <div class="pw-label">${label}</div>
@@ -137,7 +137,7 @@ function openPwChange() {
             <p id="pwErr" class="form-err" style="display:none; margin:2px 0 0;"></p>
         </div>`;
 
-    // §4.3: uiAlert/uiConfirm이 라벨을 확인/취소로 리셋하므로 여기서 매번 다시 세팅
+    // : uiAlert/uiConfirm이 라벨을 확인/취소로 리셋하므로 여기서 매번 다시 세팅
     const cancelBtn = document.getElementById('modalCancel');
     const confirmBtn = document.getElementById('modalConfirm');
     cancelBtn.style.display = 'block';
@@ -165,19 +165,19 @@ const CLEAR_PW_FN = 'https://us-central1-buildingdaily-app.cloudfunctions.net/cl
 let forcedNeedCur = false;
 
 // 문구는 '첫 사용'과 '보안 변경'을 구분하지 않는다 (2026-08-27).
-//   mustChangePw 는 두 경우에 같은 플래그라, 구분하려면 이유를 claims 로 실어 보내고
-//   여기서 읽어야 한다. 그 배선을 더하는 대신 **양쪽 모두에 참인 문구**로 바꿨다 —
-//   옛 문구 '처음 쓰시는 계정입니다'는 5개월 쓰신 관리단에게 사실이 아니었다.
-//   'pwCur' 라벨의 '(문자로 받으신 것)'도 같은 이유로 '(방금 로그인에 쓰신 것)'으로 바꿨다.
-//   계정별로 다른 말을 해야 할 이유가 생기면 그때 claims 에 reason 을 싣는다.
+// mustChangePw 는 두 경우에 같은 플래그라, 구분하려면 이유를 claims 로 실어 보내고
+// 여기서 읽어야 한다. 그 배선을 더하는 대신 **양쪽 모두에 참인 문구**로 바꿨다 —
+// 옛 문구 '처음 쓰시는 계정입니다'는 5개월 쓰신 관리단에게 사실이 아니었다.
+// 'pwCur' 라벨의 '(문자로 받으신 것)'도 같은 이유로 '(방금 로그인에 쓰신 것)'으로 바꿨다.
+// 계정별로 다른 말을 해야 할 이유가 생기면 그때 claims 에 reason 을 싣는다.
 function openForcedPwChange() {
     // 기본 화면에는 '지금 비밀번호' 칸이 없다 (2026-08-19 제거 — 여기에 새 비밀번호를 적는 일이 있었다).
-    //   제목도 안내문도 "새로 정해 주세요"인데 첫 칸만 옛 비밀번호를 요구하면 거기에
-    //   새 비밀번호를 치게 된다. 재인증이 실패하고, 몇 번 더 하면 계정이 잠긴다.
-    //   방금 그 비밀번호로 로그인해 온 경우가 대부분이라 물을 이유도 없다.
+    // 제목도 안내문도 "새로 정해 주세요"인데 첫 칸만 옛 비밀번호를 요구하면 거기에
+    // 새 비밀번호를 치게 된다. 재인증이 실패하고, 몇 번 더 하면 계정이 잠긴다.
+    // 방금 그 비밀번호로 로그인해 온 경우가 대부분이라 물을 이유도 없다.
     // 단 세션이 오래됐으면(자동 로그인으로 들어왔거나 모달 앞에서 지체했으면)
-    //   Firebase 가 updatePassword 를 requires-recent-login 으로 거절한다. 그때만
-    //   칸을 붙이고 **왜 묻는지 함께 말한다**. 처음부터 묻는 것과 다르다.
+    // Firebase 가 updatePassword 를 requires-recent-login 으로 거절한다. 그때만
+    // 칸을 붙이고 **왜 묻는지 함께 말한다**. 처음부터 묻는 것과 다르다.
     const who = (auth.currentUser && auth.currentUser.email) || '';
     document.getElementById('uiModalMsg').innerHTML = html`
         <div class="modal-title">비밀번호를 변경해 주세요.</div>
@@ -207,10 +207,10 @@ function openForcedPwChange() {
     const confirmBtn = document.getElementById('modalConfirm');
     // 건너뛰기는 여전히 없다 — 비밀번호를 안 바꾸고 앱에 들어갈 길은 그대로 막혀 있다.
     // 이 버튼은 '건너뛰기'가 아니라 '나가기'다.
-    // 없으면 진짜로 갇힌다: 자동 로그인(§4.15)이라 탭을 닫고 다시 열어도 같은 자리로
-    //   돌아오고, 앱에 못 들어갔으니 로그아웃 버튼에도 닿지 못한다. 남는 길이 브라우저
-    //   저장소를 지우는 것뿐이었다. 실제로 남의 계정(파일럿 현장)으로 잘못 들어와
-    //   여기 갇혔고, 그대로 바꿨으면 소장에게 줄 임시 비밀번호가 죽을 뻔했다.
+    // 없으면 진짜로 갇힌다: 자동 로그인이라 탭을 닫고 다시 열어도 같은 자리로
+    // 돌아오고, 앱에 못 들어갔으니 로그아웃 버튼에도 닿지 못한다. 남는 길이 브라우저
+    // 저장소를 지우는 것뿐이었다. 실제로 남의 계정(파일럿 현장)으로 잘못 들어와
+    // 여기 갇혔고, 그대로 바꿨으면 소장에게 줄 임시 비밀번호가 죽을 뻔했다.
     cancelBtn.style.display = 'block';
     cancelBtn.textContent = '다른 계정으로 로그인';
     cancelBtn.onclick = requestLogout;
@@ -223,7 +223,7 @@ function openForcedPwChange() {
 
 // 입력 검증 — 통과하면 '', 아니면 사용자에게 보여줄 문구
 // needCur — 강제 변경이라도 세션이 오래돼 '지금 비밀번호' 칸이 붙었으면(forcedNeedCur) 일반 변경처럼 필수다.
-//   예전엔 그 칸이 비어도 통과해 빈 비밀번호로 재인증을 시도하고 Firebase 오류로 끝났다(QA 12-01 §7 '두 경로 검사 불일치').
+// 예전엔 그 칸이 비어도 통과해 빈 비밀번호로 재인증을 시도하고 Firebase 오류로 끝났다(QA 12-01 '두 경로 검사 불일치').
 function validatePwChange(cur, np, np2, forced, needCur = false) {
     if ((!forced || needCur) && !cur) return '지금 쓰는 비밀번호를 입력해 주세요.';
     if (np.length < 8) return '새 비밀번호는 8자 이상으로 정해 주세요.';
@@ -233,7 +233,7 @@ function validatePwChange(cur, np, np2, forced, needCur = false) {
 }
 
 // 이름을 계정(users/{uid}.name)에 저장한다 — 기기를 바꿔도 따라오고, 공문 기안자란이 자동으로 찬다.
-// 보안규칙상 자기 문서만 쓸 수 있다(§3.4). merge:true 라 다른 필드는 그대로.
+// 보안규칙상 자기 문서만 쓸 수 있다. merge:true 라 다른 필드는 그대로.
 async function saveUserName(user, raw) {
     const name = String(raw || '').trim().slice(0, 40);
     if (!name || !user) return;
@@ -288,8 +288,8 @@ async function doPwChange(forced) {
             forcedNeedCur = false;   // 다음 계정에 이 상태가 새지 않게
             uiToast('비밀번호가 바뀌었습니다. 이제 시작하실 수 있어요.');
             // 수동 진입으로 표시한다 — 방금 사용자가 비밀번호를 직접 쳤다.
-            //   안 세우면 '자동 로그인 · ○○님' 배너가 뜬다(2026-08-27 실측). enterApp 은
-            //   mustChangePw 에서 throw 하고 나오므로 doLogin 이 세운 값이 남아 있지 않다.
+            // 안 세우면 '자동 로그인 · ○○님' 배너가 뜬다(2026-08-27 실측). enterApp 은
+            // mustChangePw 에서 throw 하고 나오므로 doLogin 이 세운 값이 남아 있지 않다.
             manualLogin = true;
             try { await enterApp(user); } catch (e) { console.error('진입 실패:', e); }
             return;
@@ -297,17 +297,17 @@ async function doPwChange(forced) {
         hideLoading();
         closeModal();
         // 2026-08-27 실측으로 문구를 고쳤다. 여기엔 '세션이 계속 갱신될 수 있어 1시간 안에
-        //   끊긴다고 단정하면 거짓'이라고 적혀 있었는데, 사실이 아니다 — updatePassword 는
-        //   validSince 를 올리고 그 전에 발급된 refresh token 은 TOKEN_EXPIRED 로 거부된다
-        //   (일회용 계정으로 직접 확인). 바로 위 71행 주석이 처음부터 맞게 적고 있었다.
-        //   그러니 '그 기기에서 로그아웃하라'고 시킬 필요가 없다. 다만 즉시는 아니다 —
-        //   이미 발급된 ID 토큰이 만료될 때까지 최대 1시간은 그 화면이 살아 있다.
+        // 끊긴다고 단정하면 거짓'이라고 적혀 있었는데, 사실이 아니다 — updatePassword 는
+        // validSince 를 올리고 그 전에 발급된 refresh token 은 TOKEN_EXPIRED 로 거부된다
+        // (일회용 계정으로 직접 확인). 바로 위 71행 주석이 처음부터 맞게 적고 있었다.
+        // 그러니 '그 기기에서 로그아웃하라'고 시킬 필요가 없다. 다만 즉시는 아니다 —
+        // 이미 발급된 ID 토큰이 만료될 때까지 최대 1시간은 그 화면이 살아 있다.
         uiAlert('비밀번호가 바뀌었습니다.<br><span class="modal-note">다른 기기에 열어둔 화면이 있으면 한 시간 안에 로그아웃됩니다.</span>');
     } catch (error) {
         hideLoading();
         // 세션이 오래돼 거절당한 경우 — 로그아웃시키지 않는다. 칸을 하나 붙여 이어서 하게 한다.
-        //   여기서 "나갔다가 다시 로그인하세요"로 끝내면, 첫 로그인인 사용자는 방금 받은
-        //   임시 비밀번호로 다시 들어와 같은 자리에 서게 된다(실제로 그렇게 막혔다).
+        // 여기서 "나갔다가 다시 로그인하세요"로 끝내면, 첫 로그인인 사용자는 방금 받은
+        // 임시 비밀번호로 다시 들어와 같은 자리에 서게 된다(실제로 그렇게 막혔다).
         if (forced && error.code === 'auth/requires-recent-login' && !forcedNeedCur) {
             forcedNeedCur = true;
             openForcedPwChange();
@@ -376,18 +376,18 @@ async function doLogin() {
 // 브라우저 자동완성도 못 쓴다(styles.css .lp-pw-input 주석 참고).
 let sessionUid = null;
 let resettingSession = false;
-// doLogin(수동)과 자동 로그인은 enterApp 한 경로를 공유한다(§4.15). 방금 카드를 고르고
+// doLogin(수동)과 자동 로그인은 enterApp 한 경로를 공유한다. 방금 카드를 고르고
 // 비번을 친 사람에게 '당신은 누구입니다'는 방해일 뿐이라, 자동 진입일 때만 배너를 띄운다.
 let manualLogin = false;
 
 // ── 자동 로그인 알림 배너 ──────────────────────────────────
 // 2026-08-27 사고에서 나왔다: 소장 PC에 남아 있던 관리단 세션이 자동 진입했는데
-//   '누구로 들어왔는지'를 들어간 뒤에야 알았다. 탑바에 역할명이 이미 떠 있었지만
-//   아무도 안 봤다 — 그래서 상시 표시가 아니라 **진입 순간의 알림**이어야 한다.
+// '누구로 들어왔는지'를 들어간 뒤에야 알았다. 탑바에 역할명이 이미 떠 있었지만
+// 아무도 안 봤다 — 그래서 상시 표시가 아니라 **진입 순간의 알림**이어야 한다.
 // 진입을 막지 않는다: 자동 로그인의 목적이 매일 비번을 안 치는 것이라, 확인 단계를 두면
-//   그 목적을 매번 조금씩 깎는다. 대신 눈에 띄게 띄우고 그 자리에서 계정을 바꿀 길을 준다.
+// 그 목적을 매번 조금씩 깎는다. 대신 눈에 띄게 띄우고 그 자리에서 계정을 바꿀 길을 준다.
 // '자동 로그인 ·' 을 앞에 붙이는 이유: 현재 사용자를 보여주는 게 아니라 **저장된 세션으로
-//   들어왔다는 사실**을 알리는 것이 요점이다.
+// 들어왔다는 사실**을 알리는 것이 요점이다.
 function showAutoLoginBanner(who, where) {
     const old = document.getElementById('autoLoginBanner');
     if (old) old.remove();
@@ -403,9 +403,9 @@ function showAutoLoginBanner(who, where) {
     setTimeout(() => {
         el.classList.add('hide');
         // animationend 만 믿으면 안 된다 — 배경 탭에서는 브라우저가 애니메이션을 진행시키지
-        //   않아 이벤트가 영영 오지 않는다. 그러면 배너가 화면 상단에 남아 **클릭을 가로챈다**
-        //   (2026-08-27 실측: playState 'running' 인 채 opacity 1, elementFromPoint 가 배너를 집었다).
-        //   앱을 배경 탭으로 열어두는 건 흔한 일이라 가정으로 둘 수 없다. 시간으로 못을 박는다.
+        // 않아 이벤트가 영영 오지 않는다. 그러면 배너가 화면 상단에 남아 **클릭을 가로챈다**
+        // (2026-08-27 실측: playState 'running' 인 채 opacity 1, elementFromPoint 가 배너를 집었다).
+        // 앱을 배경 탭으로 열어두는 건 흔한 일이라 가정으로 둘 수 없다. 시간으로 못을 박는다.
         const kill = () => el.remove();                 // 두 번 불려도 무해
         el.addEventListener('animationend', kill, { once: true });
         setTimeout(kill, 400);                          // albOut 0.24s + 여유
@@ -428,7 +428,7 @@ function resetSession() {
         if (layer) layer.style.display = 'none';
     }
     showLoading('로그아웃 중...');
-    // ponytail: 새 문서로 폼·역할별 화면·모듈 캐시를 한 번에 초기화한다.
+    // 설계 메모: 새 문서로 폼·역할별 화면·모듈 캐시를 한 번에 초기화한다.
     location.reload();
 }
 
@@ -465,14 +465,14 @@ function initAuthWatch() {
             if (isCurrentSession(user) && errorEl) errorEl.style.display = 'none';
         } catch (error) {
             // 비밀번호 강제 변경은 '실패'가 아니라 '대기'다 — 여기서 signOut 하면
-            //   변경에 필요한 세션(재인증·updatePassword)이 끊겨 영영 못 바꾸는 상태가 된다.
+            // 변경에 필요한 세션(재인증·updatePassword)이 끊겨 영영 못 바꾸는 상태가 된다.
             if (!isCurrentSession(user) || error?.message === '__PW_CHANGE_REQUIRED__') return;
             // 권한 없는 계정(aptId claim 없음 등)은 반드시 세션을 끊는다.
-            //   안 끊으면 새로고침할 때마다 같은 실패를 반복하면서 Firebase 상으로는 로그인
-            //   상태로 남는다(운영 가이드 §6-8에 적혀 있던 부채 — 자동 로그인을 켜면 실제 증상이 된다).
+            // 안 끊으면 새로고침할 때마다 같은 실패를 반복하면서 Firebase 상으로는 로그인
+            // 상태로 남는다.
             sessionUid = null;
             console.error('앱 진입 실패:', error);
-            try { await auth.signOut(); } catch (e) { /* 이미 끊겼으면 무시 */ }
+            try { await auth.signOut(); } catch (e) { /* 이미 끊겼으면 무시*/ }
             if (errorEl) {
                 errorEl.textContent = error.message || '로그인에 실패했습니다.';
                 errorEl.style.display = 'block';
@@ -492,8 +492,8 @@ async function enterApp(user) {
         const aptId = tokenResult.claims.aptId;
 
         // 비밀번호 강제 변경은 계정 종류와 무관하게 가장 먼저 본다 — 본사·개발자도 예외가 아니다.
-        //   claims에서 읽는 이유: 본사·개발자는 aptId가 없어 보안규칙상 자기 users 문서를
-        //   읽지 못한다. users 문서에만 두면 그 계정들엔 강제가 조용히 안 걸린다(실제로 안 걸렸다).
+        // claims에서 읽는 이유: 본사·개발자는 aptId가 없어 보안규칙상 자기 users 문서를
+        // 읽지 못한다. users 문서에만 두면 그 계정들엔 강제가 조용히 안 걸린다(실제로 안 걸렸다).
         if (tokenResult.claims.mustChangePw === true) {
             hideLoading();
             openForcedPwChange();
@@ -587,7 +587,7 @@ async function enterApp(user) {
         const sbLogoSub = document.getElementById('sbLogoSub');
         if (sbLogoSub) sbLogoSub.textContent = aptName;
         document.getElementById('topbarOfcSite').textContent = aptName || '';
-    document.getElementById('v2LogAuthor').textContent = document.getElementById('v2SetMe').textContent = '관리소장' + (aptName ? ' · ' + aptName : '');   // 업무일지 '작성자' 칸(ui-v2 데스크톱)   // 데스크톱 그룹웨어식 위 막대(ui-v2) 현장명 — 관리단은 아래에서 '관리단'을 붙여 덮어쓴다
+    document.getElementById('v2LogAuthor').textContent = document.getElementById('v2SetMe').textContent = '관리소장' + (aptName ? ' · ' + aptName : '');   // 업무일지 '작성자' 칸(ui-v2 데스크톱) // 개편 데스크톱 레이아웃 위 막대(ui-v2) 현장명 — 관리단은 아래에서 '관리단'을 붙여 덮어쓴다
         // ui-v2 소장 타임라인 제목·허브 탭 동기화 (uiV2:false 로 되돌린 현장은 기존 '기록 모아보기' 유지)
         if (document.body.classList.contains('ui-v2')) {
             const tlTitle = document.getElementById('moaV2Title');
@@ -611,7 +611,7 @@ async function enterApp(user) {
         document.getElementById('loginScreen').style.display = 'none';
         const dashboard = document.getElementById('mainDashboard');
         // ui-v2 현장은 11월 소장 모바일판(manager-mobile.css)을 끈다 — 둘이 같이 켜지면 머리·메뉴·즐겨찾기가 겹쳐 깨진다
-        //   (2026-12-14 실기기. 12-08 ui-v2 는 이 표시 없이 검증됐다). 검사: scripts/check-v2-no-mgr-mobile.mjs
+        // (2026-12-14 실기기. 12-08 ui-v2 는 이 표시 없이 검증됐다). 검사: scripts/check-v2-no-mgr-mobile.mjs
         dashboard.toggleAttribute('data-manager-mobile', state.currentUserRole === 'manager' && !document.body.classList.contains('ui-v2'));
         // 12-06 관리단 B안(본사 틀과 같은 남보라 레일 + 표 목록) — 데스크톱 스타일만 이 표시에 건다(styles.css 끝)
         dashboard.toggleAttribute('data-officer', ['president', 'vp'].includes(state.currentUserRole));
@@ -649,7 +649,7 @@ async function enterApp(user) {
             document.getElementById('draftSection').style.display = 'none';
             document.querySelectorAll('.admin-only').forEach(t => t.style.display = 'none');
             // 관리단은 서랍 안이 전부 admin-only(=숨김)라 서랍 자체를 감춘다.
-            // 접근 경로: 결재함(사이드바) + 그 안 탭바의 '회의록'(2-30 전엔 '회의록 조회')
+            // 접근 경로: 결재함(사이드바) + 그 안 탭바의 '회의록'
             const fold = document.getElementById('navFold');
             if (fold) fold.style.display = 'none';
             // 관리단 첫 화면 = '이번 주'(2026-11-18 · 1단계). 결재함은 사이드바·하단 탭에 그대로 있다.

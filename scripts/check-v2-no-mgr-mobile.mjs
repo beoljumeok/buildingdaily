@@ -1,6 +1,6 @@
 // ui-v2 현장에서 11월 소장 모바일판(data-manager-mobile)이 같이 켜지지 않는가 — 2026-12-14 실기기에서 두 화면이 겹쳐 깨졌다.
-// fake-app 은 enterApp 을 안 거쳐서 이 표시를 영영 안 단다(12-08 검증이 놓친 이유) → enterApp 본문을 잘라 순서·조건을 본다(§8-12).
-// ponytail: 문자열 검사다 — enterApp 이 export 되면 실제로 불러 body/attribute 를 재는 검사로 바꿀 것.
+// fake-app 은 enterApp 을 안 거쳐서 이 표시를 영영 안 단다(12-08 검증이 놓친 이유) → enterApp 본문을 잘라 순서·조건을 본다.
+// 설계 메모: 문자열 검사다 — enterApp 이 export 되면 실제로 불러 body/attribute 를 재는 검사로 바꿀 것.
 import { readFileSync } from 'node:fs';
 
 function verdict(src) {

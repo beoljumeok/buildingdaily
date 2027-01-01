@@ -1,18 +1,18 @@
-// 천장 없는 네트워크 호출 전수 — 실행: node scripts/audit-network-ceiling.mjs  (서버 불필요)
+// 천장 없는 네트워크 호출 전수 — 실행: node scripts/audit-network-ceiling.mjs (서버 불필요)
 //
 // 왜: 2026-08-26 무한 로딩 3건을 고쳤다. 그런데 그건 **신고된 3건**일 뿐이다.
-//     "다 막았다"고 말하려면 남은 경로가 없다는 걸 보여야 한다. 신고를 기다리는 건
-//     신고되기 전에는 아무도 모르는 문제가 그대로 남는다.
+// "다 막았다"고 말하려면 남은 경로가 없다는 걸 보여야 한다. 신고를 기다리는 건
+// 신고되기 전에는 아무도 모르는 문제가 그대로 남는다.
 //
 // 무엇을: public/js 의 모든 await 네트워크 호출을 AST 로 찾아 천장 유무로 가른다.
-//   ① 맨 fetch(...)            — 천장 0. 응답이 안 오면 영영 안 돌아온다
-//   ② getIdToken()             — 토큰 만료 시 네트워크를 탄다. 상한 없으면 멎는다
-//   ③ fetchWithTimeout(a, b)   — 3번째 인자가 없으면 기본 30초. 있으면 그 값
+// ① 맨 fetch(...) — 천장 0. 응답이 안 오면 영영 안 돌아온다
+// ② getIdToken — 토큰 만료 시 네트워크를 탄다. 상한 없으면 멎는다
+// ③ fetchWithTimeout(a, b) — 3번째 인자가 없으면 기본 30초. 있으면 그 값
 //
-// ponytail: Firestore SDK 호출(addDoc/getDocs 등)은 여기서 안 센다 — SDK 가 자체 재시도·
-//   오프라인 큐를 갖고 있어 성격이 다르다. 대신 그쪽은 화면 오버레이의 탈출구(dom.js)가 받는다.
-//   ceiling: 그래서 이 검사는 'fetch 계열'만 본다. Firestore 가 멎는 사고가 실제로 나면
-//   그때 SDK 호출까지 범위를 넓힐 것.
+// 설계 메모: Firestore SDK 호출(addDoc/getDocs 등)은 여기서 안 센다 — SDK 가 자체 재시도·
+// 오프라인 큐를 갖고 있어 성격이 다르다. 대신 그쪽은 화면 오버레이의 탈출구(dom.js)가 받는다.
+// ceiling: 그래서 이 검사는 'fetch 계열'만 본다. Firestore 가 멎는 사고가 실제로 나면
+// 그때 SDK 호출까지 범위를 넓힐 것.
 import { parse } from 'acorn';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -31,7 +31,7 @@ const rows = { bare: [], token: [], defaulted: [], explicit: [], signalled: [] }
 for (const f of files) {
     const src = readFileSync(f, 'utf8');
     // 'fetch(' 로만 거르면 fetchWithTimeout( 은 안 걸려서 고쳐 놓은 파일이 목록에서 통째로 사라진다
-    //   (과소보고 — 검사가 "괜찮다"고 말하는 가장 나쁜 방식이다). 셋 다 본다.
+    // (과소보고 — 검사가 "괜찮다"고 말하는 가장 나쁜 방식이다). 셋 다 본다.
     if (!/fetch\s*\(|fetchWithTimeout\s*\(|getIdToken\s*\(/.test(src)) continue;
     let ast;
     try { ast = parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true }); }

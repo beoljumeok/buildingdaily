@@ -1,17 +1,17 @@
 // 사건 B 회귀 검사 — 날짜가 바뀐 뒤 저장할 때 **옛 날짜 문서를 덮어쓰지 않는다**
-//   실행: node scripts/check-log-edit-date.mjs        (운영 데이터 접근 없음. 전부 인메모리)
+// 실행: node scripts/check-log-edit-date.mjs (운영 데이터 접근 없음. 전부 인메모리)
 //
 // 2026-08-27 실제 장애: 8/26 일지 6줄이 8/27 저장에 통째로 덮이고 문서째 삭제됐다.
-//   records 에 6건이 남아 있어 복구 가능했지만, 그건 설계가 아니라 **날짜 불일치라는 우연**이었다.
-//   같은 불일치가 8/27 의 멀쩡한 record 1건을 '지워진 줄'로 오인해 닫기도 했다.
+// records 에 6건이 남아 있어 복구 가능했지만, 그건 설계가 아니라 **날짜 불일치라는 우연**이었다.
+// 같은 불일치가 8/27 의 멀쩡한 record 1건을 '지워진 줄'로 오인해 닫기도 했다.
 //
 // 세 겹을 각각 따로 잰다 — 한 겹이 무너져도 어느 겹인지 바로 알 수 있게:
-//   ① record.js setRecordDate  : 날짜가 바뀌면 editingLogId 를 먼저 끊는다
-//   ② worklog.js saveWorkLog   : 편집 대상의 date 가 폼 날짜와 다르면 신규 저장으로 강등
-//   ③ worklog.js syncRecordsAfterEdit : 로드 날짜와 폼 날짜가 다르면 records 동기화 건너뜀
+// ① record.js setRecordDate : 날짜가 바뀌면 editingLogId 를 먼저 끊는다
+// ② worklog.js saveWorkLog : 편집 대상의 date 가 폼 날짜와 다르면 신규 저장으로 강등
+// ③ worklog.js syncRecordsAfterEdit : 로드 날짜와 폼 날짜가 다르면 records 동기화 건너뜀
 //
 // 함수를 베끼지 않는다. 원문에서 잘라 스텁 위에서 돌린다 — 베끼면 사본이 낡아
-//   '검사만 통과'가 된다(운영 가이드 §8-4).
+// '검사만 통과'가 된다.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 
@@ -24,7 +24,7 @@ const RECORDS = read('public/js/api/records.js');
 const cut = (src, sig) => {
     const i = src.indexOf(sig);
     assert.ok(i >= 0, `못 찾음: ${sig} — 검사가 낡았다`);
-    const m = /\r?\n\}/.exec(src.slice(i));            // CRLF (§9)
+    const m = /\r?\n\}/.exec(src.slice(i));            // CRLF
     assert.ok(m, `끝을 못 찾음: ${sig}`);
     return src.slice(i, i + m.index + m[0].length);
 };
@@ -107,7 +107,7 @@ let fails = 0;
 const check = (cond, msg) => { console.log(`  ${cond ? 'OK  ' : 'FAIL'} ${msg}`); if (!cond) fails++; };
 
 // ①-0 조회 없이 날짜만 옮기는 길(기기 초안 복구 — worklog.js 의 skipLogLoad). 여기선 checkExistingLog 의 칸 비우기가
-//   안 돌아 record.js 의 '먼저 끊기' 하나뿐이다. 아래 ①만 재면 칸 비우기가 대신 막아 줘서 그 줄을 지워도 초록이 된다(12-25).
+// 안 돌아 record.js 의 '먼저 끊기' 하나뿐이다. 아래 ①만 재면 칸 비우기가 대신 막아 줘서 그 줄을 지워도 초록이 된다(12-25).
 {
     reset(); DELAY = 0;
     await openDay('2026-08-26');
@@ -167,7 +167,7 @@ const check = (cond, msg) => { console.log(`  ${cond ? 'OK  ' : 'FAIL'} ${msg}`)
 }
 
 // ④ ③ 단독 — 문서 날짜는 맞는데 기준선(logLoadedDate)만 낡은 경우.
-//    ①②가 안 걸리는 자리라 여기서만 ③이 드러난다.
+// ①②가 안 걸리는 자리라 여기서만 ③이 드러난다.
 {
     reset(); DELAY = 0;
     await openDay('2026-08-27');

@@ -5,10 +5,10 @@ import { auth } from './firebase.js';
 import { withTimeout } from '../utils/date.js';
 
 const BASE = 'https://asia-northeast3-buildingdaily-app.cloudfunctions.net';   // 서울 — Firestore 와 같은 지역(12-07 · functions/hq.js 지역 주석)
-// 서버 timeoutSeconds(60) + 여유 3 — 서버보다 짧으면 응답을 버리고 과금만 된다(§4.13와 동일 원칙)
+// 서버 timeoutSeconds(60) + 여유 3 — 서버보다 짧으면 응답을 버리고 과금만 된다(와 동일 원칙)
 const TIMEOUT_MS = 63000;
 
-// blob=true: 성공이면 본문을 Blob 으로 돌려준다(결재 첨부 · 2-30). 실패 응답은 JSON 오류 문구라 아래와 같이 읽는다.
+// blob=true: 성공이면 본문을 Blob 으로 돌려준다(결재 첨부). 실패 응답은 JSON 오류 문구라 아래와 같이 읽는다.
 export async function callHq(fnName, payload, { blob = false } = {}) {
     const user = auth.currentUser;
     if (!user) throw new Error('로그인이 필요합니다.');
@@ -24,10 +24,10 @@ export async function callHq(fnName, payload, { blob = false } = {}) {
             body: JSON.stringify(payload || {}),
             signal: ctrl.signal,
         });
-        // res.json() 을 이 try 안에서 읽는다. 예전엔 fetch 직후 finally 로 타이머를 껐는데,
-        //   fetch 가 풀리는 시점은 '헤더까지'라 본문을 기다리는 구간엔 상한이 없었다
-        //   (utils/date.js 의 fetchWithTimeout 이 앓던 것과 같은 버그 — 본사 관제뷰가
-        //    시연 도중 무한 로딩될 수 있었다). 타이머는 본문까지 읽은 뒤에 끈다.
+        // res.json 을 이 try 안에서 읽는다. 예전엔 fetch 직후 finally 로 타이머를 껐는데,
+        // fetch 가 풀리는 시점은 '헤더까지'라 본문을 기다리는 구간엔 상한이 없었다
+        // (utils/date.js 의 fetchWithTimeout 이 앓던 것과 같은 버그 — 본사 관제뷰가
+        // 시연 도중 무한 로딩될 수 있었다). 타이머는 본문까지 읽은 뒤에 끈다.
         if (blob && res.ok) {
             const b = await res.blob();   // 본문까지 읽은 뒤에 타이머를 끈다(아래와 같은 이유)
             clearTimeout(timer);

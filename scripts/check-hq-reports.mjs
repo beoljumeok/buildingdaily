@@ -1,7 +1,7 @@
 // 본사 에이전트의 '문제 예측'·'사업장 분석' 화면 검사 — public/js/features/agentReports.js · hq.js (2026-12-25)
-//   node scripts/check-hq-reports.mjs            정상 검사 (전부 PASS 여야 exit 0)
-//   node scripts/check-hq-reports.mjs --mutate   지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
-//   node scripts/check-hq-reports.mjs --shot 폴더   화면을 PNG 로도 남긴다(인쇄본은 PDF)
+// node scripts/check-hq-reports.mjs 정상 검사 (전부 PASS 여야 exit 0)
+// node scripts/check-hq-reports.mjs --mutate 지킴 장치를 하나씩 되돌린 사본으로 — 겨냥한 검사가 빨개져야 exit 0
+// node scripts/check-hq-reports.mjs --shot 폴더 화면을 PNG 로도 남긴다(인쇄본은 PDF)
 // 실제 앱(Edge)을 데모 본사로 띄운다. 문제 예측 답은 진짜 계산(functions/weekly.js)으로 만들고, 분석 답은 실제 포털에서 받은 모양의 예시다.
 import { createRequire } from 'node:module';
 import { join } from 'node:path';

@@ -11,7 +11,7 @@ import { refreshSiteSummary } from './summary.js';
 import { commitComplaintStatus, commitComplaintCreate, commitComplaintUpdate, commitComplaintDelete } from '../api/records.js';
 
 // 천장(8초)에 걸렸을 때의 안내. '실패'가 아니다 — 쓰기는 큐에 남아 연결되면 민원·record 가 함께 반영된다.
-//   그래서 "다시 저장하세요"라고 하지 않는다(다시 누르면 같은 민원이 두 벌이 된다, §4.13).
+// 그래서 "다시 저장하세요"라고 하지 않는다(다시 누르면 같은 민원이 두 벌이 된다).
 const SLOW_SAVE_MSG = '연결이 느려 저장 확인이 늦어지고 있어요.<br>목록에 보이면 저장된 것이니, 창을 닫지 말고 잠시 기다려 주세요.';
 
 function renderComplaintCard(card) {
@@ -145,9 +145,9 @@ async function migrateOneWorkLog(workLogId) {
 // 레거시 민원 전체 로드 (workLogs.complaint 필드 기반, 기존 데이터)
 state.legacyComplaintsAll = [];
 // 민원 텍스트를 개별 건으로 분리:
-//   - 줄바꿈(\n) 한 줄 = 한 항목 (= 체크박스 1개)
-//   - 한 줄 안에 inline " - " 가 있으면 그것도 분리
-//   - 줄 앞의 bullet(- / • / ·) 은 제거
+// - 줄바꿈(\n) 한 줄 = 한 항목 (= 체크박스 1개)
+// - 한 줄 안에 inline " - " 가 있으면 그것도 분리
+// - 줄 앞의 bullet(- / • / ·) 은 제거
 function splitComplaintContent(text) {
     if (!text) return [];
     const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
@@ -262,7 +262,7 @@ function loadComplaints() {
 
     // orderBy 없이 전체 로드 후 클라이언트 정렬
     // (orderBy("date") 쓰면 date 필드 없는 문서가 Firestore에서 제외되어 처리중 민원 누락 가능)
-    // 상한 없음 — orderBy 없이 limit(200) 이면 문서 ID 순 앞 200건이라, 200건을 넘는 순간 최근 민원까지 무작위로 빠진다(QA 12-01 §9).
+    // 상한 없음 — orderBy 없이 limit(200) 이면 문서 ID 순 앞 200건이라, 200건을 넘는 순간 최근 민원까지 무작위로 빠진다(QA 12-01 ).
     setSubscription('complaints', aptCol("complaints")
         .onSnapshot(snapshot => {
             state.complaintsData = [];
@@ -327,9 +327,9 @@ async function saveComplaint() {
             const prevText = prev ? (prev.content || prev.title || '') : '';
             const prevDate = prev ? (prev.date || '') : '';
             // status 를 쓰지 않는다(2026-09-14). 이 폼의 status 는 숨은 입력(#complaintStatus) =
-            //   **폼을 연 때의 값**이라, 그 사이 다른 화면·기기에서 완료된 민원을 '처리중'으로 되돌렸다.
-            //   상태는 목록의 점 · 상태 선택 · 완료 버튼(commitComplaintStatus)만 바꾼다.
-            //   내용·날짜·접수 주체는 대응 record 도 같은 batch 로 따라간다(api/records.js).
+            // **폼을 연 때의 값**이라, 그 사이 다른 화면·기기에서 완료된 민원을 '처리중'으로 되돌렸다.
+            // 상태는 목록의 점 · 상태 선택 · 완료 버튼(commitComplaintStatus)만 바꾼다.
+            // 내용·날짜·접수 주체는 대응 record 도 같은 batch 로 따라간다(api/records.js).
             const up = await commitComplaintUpdate(editingId, obj);
             if (prev) logChange(`complaints/${editingId}`, prevText, content,
                 { date: prevDate, kind: '민원', op: 'update' });
@@ -354,9 +354,9 @@ function editComplaint(id) {
 
     // 통합 탭(tab2)으로 전환
     // 예전에는 여기서 .nav-item 을 찾아 if(navItem) 로 감쌌다. 사이드바 클래스가
-    //   .sb6-item 으로 바뀐 뒤 그 셀렉터가 늘 null 이 되어 **탭 전환이 통째로 죽었다** —
-    //   폼은 뒤에서 채워지는데 화면은 모아보기에 그대로라 "수정이 안 먹는다"로 보였다.
-    //   찾는 일은 changeTab 이 한다(utils/dom.js). 여기서 다시 찾지 말 것.
+    // .sb6-item 으로 바뀐 뒤 그 셀렉터가 늘 null 이 되어 **탭 전환이 통째로 죽었다** —
+    // 폼은 뒤에서 채워지는데 화면은 모아보기에 그대로라 "수정이 안 먹는다"로 보였다.
+    // 찾는 일은 changeTab 이 한다(utils/dom.js). 여기서 다시 찾지 말 것.
     changeTab('tab2');
 
     document.getElementById('complaintDate').value = c.date || '';

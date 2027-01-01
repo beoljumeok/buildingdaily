@@ -187,8 +187,8 @@ const EDGE_SPEED = 14;
 
 function dragTiles(type) {
     // 따라다니는 복제본은 타일이 아니다. cloneNode 가 data-kind 를 그대로 물려받아서
-    //   빼지 않으면 3장짜리 목록이 4개로 잡히고, 맨 뒤에 놓는 자리가 경계 밖으로 밀려
-    //   조용히 무시된다(2026-08-28 실측: 끝으로 옮기면 순서가 안 바뀌었다).
+    // 빼지 않으면 3장짜리 목록이 4개로 잡히고, 맨 뒤에 놓는 자리가 경계 밖으로 밀려
+    // 조용히 무시된다(2026-08-28 실측: 끝으로 옮기면 순서가 안 바뀌었다).
     return [...document.querySelectorAll('.photo-wrap:not(.photo-ghost)')].filter(w => w.dataset.kind === type);
 }
 
@@ -219,9 +219,9 @@ function onDragMove(e) {
     if (!_drag) return;
     _drag.lastY = e.clientY;
     // 지출품의서(exp)는 '집어서 가져다 놓는' 방식이라 아래 공통 경로를 아예 안 탄다(2026-08-31).
-    //   공통 경로는 손가락이 지나가는 즉시 배열을 밀어 다시 그리고 .dragging 강조를 붙이는데,
-    //   exp 에서는 강조를 그리는 대신 **배치 자체가 놓을 자리를 알려 준다.**
-    //   나머지 화면(업무일지·공문·회의록·오늘)은 기존 UX 그대로다 — 변경 범위는 exp 다.
+    // 공통 경로는 손가락이 지나가는 즉시 배열을 밀어 다시 그리고 .dragging 강조를 붙이는데,
+    // exp 에서는 강조를 그리는 대신 **배치 자체가 놓을 자리를 알려 준다.**
+    // 나머지 화면(업무일지·공문·회의록·오늘)은 기존 UX 그대로다 — 변경 범위는 exp 다.
     if (_drag.type === 'exp') { liftMove(e); return; }
     if (!_drag.moving) {
         if (Math.abs(e.clientX - _drag.x) < DRAG_START_PX && Math.abs(e.clientY - _drag.y) < DRAG_START_PX) return;
@@ -249,21 +249,21 @@ function onDragMove(e) {
 
 // ── 집어서 옮기기 (exp 전용) ────────────────────────────────────────────
 // 원칙: 표시를 그리지 않는다. **배치가 곧 표시다.**
-//   집으면 그 자리가 빈 칸으로 남고, 들고 이동하면 그 빈 칸이 따라 움직이며 주변이 밀린다.
-//   삽입선·선택 테두리·파란 glow 를 다시 넣지 말 것 — 넣는 순간 예전 방식으로 되돌아간다.
-// 배열은 여기서 절대 안 바꾼다. 바꾸는 곳은 liftDrop() 한 곳뿐이다.
+// 집으면 그 자리가 빈 칸으로 남고, 들고 이동하면 그 빈 칸이 따라 움직이며 주변이 밀린다.
+// 삽입선·선택 테두리·파란 glow 를 다시 넣지 말 것 — 넣는 순간 예전 방식으로 되돌아간다.
+// 배열은 여기서 절대 안 바꾼다. 바꾸는 곳은 liftDrop 한 곳뿐이다.
 const HOLD_MS = 280;      // 꾹 누르기. 8px 이동과 함께 '먼저 오는 쪽'이 끌기를 연다
 
 // 접근성 — OS 의 '동작 줄이기'. **CSS 미디어쿼리로는 못 끈다**: 아래 전환들은 JS 가 인라인
-//   style 로 박아서 !important 없는 규칙이 이기지 못한다(styles.css 의 그 블록은 그림자만 줄인다).
-//   세션 중에 설정을 바꿀 수 있어 값이 아니라 함수다.
+// style 로 박아서 !important 없는 규칙이 이기지 못한다(styles.css 의 그 블록은 그림자만 줄인다).
+// 세션 중에 설정을 바꿀 수 있어 값이 아니라 함수다.
 const noMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // 끌고 있는 동안만 네이티브 롱프레스 메뉴를 막는다 — 평소 우클릭(사진 저장)은 그대로 둔다.
-//   exp 는 280ms 꾹 누르기로 끌기를 여는데 모바일 브라우저는 500ms 쯤 이미지 메뉴를 띄운다.
-//   그 시트가 뜨면 집어 든 사진을 놓을 수가 없다. 예전 방식(8px 이동)엔 정지 롱프레스가
-//   아예 없어서 겪지 않던 문제다. iOS 는 이벤트가 아니라 콜아웃이라
-//   styles.css 의 `-webkit-touch-callout: none` 과 **한 쌍**이다 — 한쪽만 두면 반쪽만 막힌다.
+// exp 는 280ms 꾹 누르기로 끌기를 여는데 모바일 브라우저는 500ms 쯤 이미지 메뉴를 띄운다.
+// 그 시트가 뜨면 집어 든 사진을 놓을 수가 없다. 예전 방식(8px 이동)엔 정지 롱프레스가
+// 아예 없어서 겪지 않던 문제다. iOS 는 이벤트가 아니라 콜아웃이라
+// styles.css 의 `-webkit-touch-callout: none` 과 **한 쌍**이다 — 한쪽만 두면 반쪽만 막힌다.
 document.addEventListener('contextmenu', (e) => { if (_drag && _drag.ghost) e.preventDefault(); }, { capture: true });
 
 function liftBegin(cx, cy) {
@@ -276,7 +276,7 @@ function liftBegin(cx, cy) {
     if (!_drag.raf) _drag.raf = requestAnimationFrame(edgeScrollLoop);
     const r = src.getBoundingClientRect();
     // .main-content 의 zoom(1.13/1.25) 배율. rect 는 배율이 곱해진 값이고 transform 은
-    //   배율 안쪽 값이라, 나눠 주지 않으면 FLIP 이동이 13~25% 오버슈트한다.
+    // 배율 안쪽 값이라, 나눠 주지 않으면 FLIP 이동이 13~25% 오버슈트한다.
     _drag.zoom = (src.offsetWidth ? r.width / src.offsetWidth : 1) || 1;
     const g = src.cloneNode(true);
     g.className = 'photo-wrap photo-ghost';
@@ -298,8 +298,8 @@ function liftFollow(cx, cy) {
 }
 
 // FLIP — 브라우저가 재배치한 결과의 '차이'만 애니메이션한다.
-//   좌우로 밀어 흉내내지 않는 이유: 사진이 두 줄로 접히면 줄 끝 → 다음 줄 첫 칸 이동이
-//   가로 이동이 아니라서 그 방식은 깨진다. 배치는 브라우저에 맡기는 게 맞다.
+// 좌우로 밀어 흉내내지 않는 이유: 사진이 두 줄로 접히면 줄 끝 → 다음 줄 첫 칸 이동이
+// 가로 이동이 아니라서 그 방식은 깨진다. 배치는 브라우저에 맡기는 게 맞다.
 function flipMove(mutate) {
     const tiles = dragTiles('exp');
     // 동작 줄이기 — 자리는 바꾸되 움직임은 그리지 않는다(남은 transform 도 걷는다)
@@ -325,8 +325,8 @@ function flipMove(mutate) {
 }
 
 // 놓을 자리 판정 — 손끝이 아니라 **들고 있는 사진의 중심**이 기준이다.
-//   손가락으로 대충 잡아도 의도한 자리가 나오게(모바일 우선). elementFromPoint 는
-//   타일 사이 간격에 빠지면 null 이라 안 쓴다.
+// 손가락으로 넓게 터치해도 의도한 자리가 나오게(모바일 우선). elementFromPoint 는
+// 타일 사이 간격에 빠지면 null 이라 안 쓴다.
 function liftHover() {
     const ph = _drag.ph, g = _drag.ghost;
     if (!ph || !g) return;
@@ -375,15 +375,15 @@ function liftCancel() {
 }
 
 // 배열이 바뀌는 유일한 지점. 손을 뗄 때 한 번만 돈다.
-//   최종 위치는 placeholder 의 DOM 순서가 그대로 알려 준다 — 따로 계산하지 않는다.
+// 최종 위치는 placeholder 의 DOM 순서가 그대로 알려 준다 — 따로 계산하지 않는다.
 //
 // 상태 변경은 **동기**로 끝낸다 (2026-09-06). 예전엔 splice 와 renderPhotos 가
-//   `setTimeout(finish, 190)` 안에 있었다. 그 190ms 동안 배열은 옛 순서, DOM 은 새 순서라
-//   둘이 어긋난 채로 열려 있었고, 그 사이에 ✕(removePhoto)나 사진 추가가 끼어들면
-//   `from`/`to` 가 이미 낡은 인덱스여서 **엉뚱한 사진이 옮겨졌다.** 새 pointerdown 이
-//   들어오면 dataset.idx 까지 낡아 다른 사진을 집었다. 지출품의서 증빙은 순서가 곧
-//   항목 대응이라 조용히 틀리면 알아채기 어렵다.
-//   → 타이머에는 **고스트를 지우는 일만** 남긴다. 그건 상태가 아니라 그림이다.
+// `setTimeout(finish, 190)` 안에 있었다. 그 190ms 동안 배열은 옛 순서, DOM 은 새 순서라
+// 둘이 어긋난 채로 열려 있었고, 그 사이에 ✕(removePhoto)나 사진 추가가 끼어들면
+// `from`/`to` 가 이미 낡은 인덱스여서 **엉뚱한 사진이 옮겨졌다.** 새 pointerdown 이
+// 들어오면 dataset.idx 까지 낡아 다른 사진을 집었다. 지출품의서 증빙은 순서가 곧
+// 항목 대응이라 조용히 틀리면 알아채기 어렵다.
+// → 타이머에는 **고스트를 지우는 일만** 남긴다. 그건 상태가 아니라 그림이다.
 function liftDrop() {
     const a = getPhotoArr('exp');
     const ph = _drag.ph, g = _drag.ghost, from = _drag.idx;
@@ -414,13 +414,13 @@ function onDragEnd() {
     _drag = null;
     // 끌기 직후의 click 한 번만 삼킨다 — 안 그러면 손을 떼는 순간 사진 크게 보기가 열린다.
     // 그 click 은 **안 올 때가 더 많다.** 실제로 움직여 끈 경우 pointermove 의 preventDefault 가
-    //   호환 click 을 막아 아예 생기지 않는다(2026-09-10 실측: 터치·마우스 둘 다 0건). 그러면
-    //   once 리스너가 살아남아 **사용자의 다음 클릭을 페이지 어디서든** 먹었다 — ✕ 가 한 번에
-    //   안 먹고 '결재 올리기'가 안 눌리던 것이 이것이다(끌기와 무관한 버튼까지 먹혔다).
-    //   → §4.19 와 같은 꼴이다: 빠른 경로(once)와 시간 기반 해제를 **한 쌍**으로 둔다.
-    //   창은 250ms — 진짜 오는 경우 pointerup 뒤 6~9ms 에 온다(실측). 사람의 다음 탭보다 훨씬 짧다.
-    //   대상도 좁힌다: 이 삼키기가 막아야 하는 건 '사진이 크게 열리는 것' 하나뿐이라, 사진 이미지
-    //   위가 아니면 통과시킨다. once 라 통과시켜도 리스너는 그 클릭으로 소모된다.
+    // 호환 click 을 막아 아예 생기지 않는다(2026-09-10 실측: 터치·마우스 둘 다 0건). 그러면
+    // once 리스너가 살아남아 **사용자의 다음 클릭을 페이지 어디서든** 먹었다 — ✕ 가 한 번에
+    // 안 먹고 '결재 올리기'가 안 눌리던 것이 이것이다(끌기와 무관한 버튼까지 먹혔다).
+    // → 와 같은 꼴이다: 빠른 경로(once)와 시간 기반 해제를 **한 쌍**으로 둔다.
+    // 창은 250ms — 진짜 오는 경우 pointerup 뒤 6~9ms 에 온다(실측). 사람의 다음 탭보다 훨씬 짧다.
+    // 대상도 좁힌다: 이 삼키기가 막아야 하는 건 '사진이 크게 열리는 것' 하나뿐이라, 사진 이미지
+    // 위가 아니면 통과시킨다. once 라 통과시켜도 리스너는 그 클릭으로 소모된다.
     if (wasMoving) {
         const eat = (ev) => {
             if (!ev.target.closest || !ev.target.closest('.photo-wrap img')) return;
@@ -433,13 +433,13 @@ function onDragEnd() {
 
 function renderPhotos(type) {
     // 끌고 있는 중에 다시 그리면 placeholder 노드가 통째로 사라져 _drag.ph 가 허공을 가리킨다.
-    //   그러면 고스트만 body 에 남고 놓을 자리를 못 찾는다(indexOf -1). 지금 경로에서는
-    //   드래그 중에 이걸 부를 일이 없지만, 나중에 exp 쪽에 렌더 호출이 하나만 늘어도 그렇게 된다.
-    //   배열은 건드리지 않고 끌기만 접는다 — 사진이 사라지거나 순서가 틀어지지 않는다.
-    //   liftDrop 은 이제 **자기가 동기로** 다시 그린다. 부르기 전에 _drag.ghost 를 비워
-    //     여기 걸리지 않게 해 두었다 — 그 한 줄을 지우면 liftCancel 이 _drag 를 비우고,
-    //     돌아간 onDragEnd 가 `dragTiles(_drag.type)` 에서 TypeError 로 죽는다(실측).
-    //     순서는 안 틀어진다(splice 가 먼저다) — 그래서 더 엉뚱한 곳에서 터진다. 둘은 한 쌍이다.
+    // 그러면 고스트만 body 에 남고 놓을 자리를 못 찾는다(indexOf -1). 지금 경로에서는
+    // 드래그 중에 이걸 부를 일이 없지만, 나중에 exp 쪽에 렌더 호출이 하나만 늘어도 그렇게 된다.
+    // 배열은 건드리지 않고 끌기만 접는다 — 사진이 사라지거나 순서가 틀어지지 않는다.
+    // liftDrop 은 이제 **자기가 동기로** 다시 그린다. 부르기 전에 _drag.ghost 를 비워
+    // 여기 걸리지 않게 해 두었다 — 그 한 줄을 지우면 liftCancel 이 _drag 를 비우고,
+    // 돌아간 onDragEnd 가 `dragTiles(_drag.type)` 에서 TypeError가 발생한다(실측).
+    // 순서는 안 틀어진다(splice 가 먼저다) — 그래서 다른 지점에서 예외가 발생한다. 둘은 한 쌍이다.
     if (_drag && _drag.ghost && _drag.type === type) liftCancel();
     let container, arr;
     if(type === 'work') { container = document.getElementById('workPreview'); arr = state.currentWorkPhotos; }
@@ -448,7 +448,7 @@ function renderPhotos(type) {
     else if(type === 'meet') { container = document.getElementById('meetPreviewPhotos'); arr = state.currentMeetPhotos; }
     else if(type === 'today') { container = document.getElementById('todayPhotoPreview'); arr = state.currentTodayPhotos; }
     // 지출품의서도 이 공통 경로를 탄다 (2026-08-28). 예전엔 expenses.js 가 타일을 직접 그려서
-    //   포인터 끌기 시스템 밖에 있었고, 그래서 그 화면만 순서 변경이 아예 안 됐다.
+    // 포인터 끌기 시스템 밖에 있었고, 그래서 그 화면만 순서 변경이 아예 안 됐다.
     else if(type === 'exp')   { container = document.getElementById('expPhotoPreview');   arr = state.currentExpPhotos; }
     if(!container) return;
     // 용량 표시는 이 화면에만 있다. 렌더와 한자리에 둬야 지우기·순서변경 뒤에도 숫자가 따라온다
@@ -481,7 +481,7 @@ function renderPhotos(type) {
             if (e.target.closest('button')) return;                          // ✕ 는 원래 동작
             _drag = { type, idx: Number(wrap.dataset.idx), x: e.clientX, y: e.clientY, lastY: e.clientY, moving: false, raf: 0, scroller: scrollParentOf(wrap) };
             // exp: 꾹 누르기(280ms) 또는 8px 이동 중 **먼저 오는 쪽**이 끌기를 연다.
-            //   짧은 탭은 둘 다 아니므로 사진 크게 보기가 그대로 열린다.
+            // 짧은 탭은 둘 다 아니므로 사진 크게 보기가 그대로 열린다.
             if (type === 'exp') {
                 const cx = e.clientX, cy = e.clientY;
                 _drag.hold = setTimeout(() => liftBegin(cx, cy), HOLD_MS);
@@ -514,11 +514,11 @@ function clearPhotos(type) {
 
 // ── 사진에서 읽어오기 (견적서·영수증) ─────────────────────────
 // 버튼을 눌렀을 때만 부른다. 사진을 붙이는 것만으로는 전송하지 않는다 —
-//   개인정보 처리방침에 그렇게 적어 두었고, 견적서에는 거래처 대표자 성명·연락처·
-//   계좌번호가 함께 찍혀 있을 수 있다.
+// 개인정보 처리방침에 그렇게 적어 두었고, 견적서에는 거래처 대표자 성명·연락처·
+// 계좌번호가 함께 찍혀 있을 수 있다.
 // 결과는 '채워 넣기'까지다. 저장은 소장이 확인한 뒤에 한다(금액이 틀리면 손으로 치는 것만 못하다).
-// ponytail: 방금 붙인 사진(data: URL)만 읽는다. 이미 저장돼 http URL이 된 사진은
-//   Storage CORS에 기대야 해서 다루지 않는다 — 필요해지면 그때 붙일 것.
+// 설계 메모: 방금 붙인 사진(data: URL)만 읽는다. 이미 저장돼 http URL이 된 사진은
+// Storage CORS에 기대야 해서 다루지 않는다 — 필요해지면 그때 붙일 것.
 const READ_PROMPT = `이 이미지는 건물 관리소장이 받은 견적서·영수증 사진이다.
 아래 JSON만 출력하라. 못 읽은 항목은 빈 문자열로 둔다. 추측해서 채우지 마라.
 {"vendor":"업체명","title":"공사·품목명","amount":"숫자만(쉼표 없이)","date":"YYYY-MM-DD","note":"그 밖에 적힌 참고 한 줄"}`;
@@ -550,8 +550,8 @@ async function uploadFilesToStorage(filesArray, folder) {
     for (let i = 0; i < filesArray.length; i++) {
         const file = filesArray[i];
         if (typeof file === 'string') { urls.push(file); continue; }
-        // 원래 이름을 경로 끝에 남긴다 — 다시 열었을 때 견적서·검수서를 가르는 유일한 근거다(dashboard.js maintFileName · QA 12-01 §3).
-        //   경로를 깨는 글자(/ \ # ? % 제어문자)만 바꾸고, 너무 길면 뒤(확장자 쪽)를 남긴다.
+        // 원래 이름을 경로 끝에 남긴다 — 다시 열었을 때 견적서·검수서를 가르는 유일한 근거다(dashboard.js maintFileName · QA 12-01 ).
+        // 경로를 깨는 글자(/ \ # ? % 제어문자)만 바꾸고, 너무 길면 뒤(확장자 쪽)를 남긴다.
         const safe = String(file.name || 'file').replace(/[/\\#?%\x00-\x1f]/g, '_').slice(-80);
         const fileName = folder + '/' + timestamp + '_' + i + '_' + safe;
         const ref = aptStorageRef(fileName);
@@ -564,7 +564,7 @@ async function uploadFilesToStorage(filesArray, folder) {
 // ── 소장 직인 (12-06) ──────────────────────────────────────────────
 // 저장 위치 = apartments/{aptId}/seal/<등록시각>.png — 가장 늦은 파일이 지금 직인이다.
 // 바꿀 때 덮어쓰지 않고 새 파일로 올린다. 이미 올린 문서의 HTML·rawData 에 박힌 주소가
-//   그대로 살아 있어야 '결재 올린 날의 직인'이 남는다(덮어쓰면 다운로드 토큰이 바뀔 수 있다).
+// 그대로 살아 있어야 '결재 올린 날의 직인'이 남는다(덮어쓰면 다운로드 토큰이 바뀔 수 있다).
 // 직인은 위조에 쓰일 수 있어 hosting(공개)·git 에 두지 않는다. Storage 규칙이 읽기=현장 사람, 쓰기=소장으로 막는다.
 const SEAL_CAP_MS = 15000;
 async function loadSeal() {
@@ -577,7 +577,7 @@ async function loadSeal() {
 }
 
 // 직인을 찍은 종이 사진 → 붉은 잉크만 남긴 투명 PNG. 종이·그림자는 지우고 잉크 색은 하나로 고른다(조명 얼룩 제거).
-// ponytail: '붉은 정도'로만 가른다 — 인주(빨강) 직인 전제. 파랑·검정 도장이면 '도장이 안 보여요'로 거절된다.
+// 설계 메모: '붉은 정도'로만 가른다 — 인주(빨강) 직인 전제. 파랑·검정 도장이면 '도장이 안 보여요'로 거절된다.
 async function sealPngFromPhoto(file) {
     const bmp = await createImageBitmap(file);
     const k = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
@@ -589,8 +589,8 @@ async function sealPngFromPhoto(file) {
     let x0 = w, y0 = h, x1 = -1, y1 = -1, n = 0;
     for (let i = 0; i < d.length; i += 4) {
         // 주황·살구색(초록 > 파랑)은 깎는다 — 12-07 실측 사진: 옆의 주황 천(G−B 29~72)이 도장(G−B −19~−8)보다 커서 직인이 구석에 작게 잘렸다.
-        //   15 까지는 봐준다(주홍 인주). 어두운 갈색(R<100 · 천 가장자리 그늘)도 잉크가 아니다(도장 잉크 실측 R 150 이상).
-        //   ponytail: 색만 본다 — 빨간 물건(빨간 펜 글씨·빨간 표지)이 같이 찍히면 여전히 섞인다. 그땐 가장 큰 둥근 덩어리만 남기기로.
+        // 15 까지는 봐준다(주홍 인주). 어두운 갈색(R<100 · 천 가장자리 그늘)도 잉크가 아니다(도장 잉크 실측 R 150 이상).
+        // 설계 메모: 색만 본다 — 빨간 물건(빨간 펜 글씨·빨간 표지)이 같이 찍히면 여전히 섞인다. 그땐 가장 큰 둥근 덩어리만 남기기로.
         const red = d[i] < 100 ? 0 : Math.min(d[i] - d[i + 1], d[i] - d[i + 2] + 30) - Math.max(0, d[i + 1] - d[i + 2] - 15) * 3;
         const a = Math.max(0, Math.min(255, (red - 20) * 6));
         d[i] = 200; d[i + 1] = 25; d[i + 2] = 60; d[i + 3] = a;
@@ -619,7 +619,7 @@ async function registerSeal(input) {
         return true;
     } catch (e) {
         console.error('직인 등록 실패:', e);
-        // Firebase 오류(e.code)는 영어 원문이라 화면엔 고정 문구만(§4.13)
+        // Firebase 오류(e.code)는 영어 원문이라 화면엔 고정 문구만
         uiAlert(e.code ? '직인을 올리지 못했습니다. 잠시 뒤 다시 해 주세요.' : (e.message || '직인을 등록하지 못했습니다.'));
         return false;
     } finally { hideLoading(); }

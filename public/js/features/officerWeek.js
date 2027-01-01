@@ -1,11 +1,11 @@
 // ============================================
 // 관리단 '이번 주' 화면 (2026-11-18 · 1단계: 읽기 전용)
-//   관리단(회장·부회장)이 로그인하면 처음 보는 화면. 지금도 읽을 수 있는 데이터만 모은다 —
-//   보안규칙 변경 없음 · AI 없음 · 어디에도 쓰지 않는다. 설계: docs/관리단_화면_통합안_20261116.md
-//   업무일지 본문은 보여 주지 않는다(쓴 날만) — 윗선 지시·통화 기록이 일지에 남는다(api/records.js 머리 주석).
-//   '미작성'은 그때그때 계산만 한다. DB에 쓰지 않는다(운영 가이드 관문 #4).
-//   계산은 officerWeekModel.js(순수 함수), 여기는 읽기와 그리기만.
-//   화면 문법: SaaS 그룹웨어 대시보드 — 숫자 타일 + 위젯 + 태그. 문장형 안내 문구는 쓰지 않는다(11-18 사용자).
+// 관리단(회장·부회장)이 로그인하면 처음 보는 화면. 지금도 읽을 수 있는 데이터만 모은다 —
+// 보안규칙 변경 없음 · AI 없음 · 어디에도 쓰지 않는다. 설계: 설계 문서
+// 업무일지 본문은 보여 주지 않는다(쓴 날만) — 윗선 지시·통화 기록이 일지에 남는다(api/records.js 머리 주석).
+// '미작성'은 그때그때 계산만 한다. DB에 쓰지 않는다.
+// 계산은 officerWeekModel.js(순수 함수), 여기는 읽기와 그리기만.
+// 화면 문법: SaaS 그룹웨어 대시보드 — 숫자 타일 + 위젯 + 태그. 문장형 안내 문구는 쓰지 않는다(11-18 사용자).
 // ============================================
 import { aptCol } from '../api/firebase.js';
 import { state } from '../store.js';
@@ -13,16 +13,16 @@ import { html, nl2br } from '../utils/dom.js';
 import { withTimeout, getTodayStr, formatNumber } from '../utils/date.js';
 import { buildWeek, weekRange } from './officerWeekModel.js';
 
-const LOAD_CAP_MS = 15000;   // Firestore get()도 오프라인이면 오래 매달린다(§4.13) — 천장
+const LOAD_CAP_MS = 15000;   // Firestore get도 오프라인이면 오래 매달린다 — 천장
 const ASK_SHOW = 3;          // 결재 대기는 최근 3건만 — 나머지는 결재함(11-18)
 const ASK_STALE_DAYS = 30;   // 결재 경과일은 30일부터 빨강 — 7일로 두면 밀린 현장은 목록 전체가 경고색(11-18 시안 검토)
-                             // ponytail: 민원은 본사와 같은 7일(STALE_COMPLAINT_DAYS)을 그대로 쓴다 — 둘을 하나로 묶지 말 것
+                             // 설계 메모: 민원은 본사와 같은 7일(STALE_COMPLAINT_DAYS)을 그대로 쓴다 — 둘을 하나로 묶지 말 것
 const CARRY_SHOW = 8;
 let loadSeq = 0;             // 다시 눌러 겹친 조회는 마지막 것만 그린다
 
 // '!=' 쿼리를 쓰지 않는다 — 그 필드가 없는 옛 문서를 결과에서 조용히 뺀다(maintAutogen.js isVisibleMaint 주석).
-//   민원·법정점검은 걸러 읽지 않고 통째로 읽어 화면에서 가른다(orderBy 도 그 필드가 없는 문서를 뺀다).
-//   ponytail: 민원·법정점검 전량(상한 없음 — 500·200건에서 오래된 미완료가 빠졌다, QA 12-01 §9). 천 건대면 date 범위 쿼리로 나눌 것.
+// 민원·법정점검은 걸러 읽지 않고 통째로 읽어 화면에서 가른다(orderBy 도 그 필드가 없는 문서를 뺀다).
+// 설계 메모: 민원·법정점검 전량(상한 없음 — 500·200건에서 오래된 미완료가 빠졌다, QA 12-01 ). 천 건대면 date 범위 쿼리로 나눌 것.
 async function fetchWeek(today, start) {
     const docs = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const [ap, cp, mh, wl, lc, ev] = await Promise.all([
@@ -37,7 +37,7 @@ async function fetchWeek(today, start) {
 }
 
 // 지난주 — 그 주에 있었던 일만 읽는다. date 범위 쿼리라 날짜 칸이 없거나 깨진 문서는 빠지는데,
-//   그런 문서는 어느 주에도 넣을 수 없어 계산(inWeek)에서도 어차피 빠진다.
+// 그런 문서는 어느 주에도 넣을 수 없어 계산(inWeek)에서도 어차피 빠진다.
 async function fetchPast(start, end) {
     const docs = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const [ap, cp, mh, wl] = await Promise.all(['approvals', 'complaints', 'maintHistory', 'workLogs']
@@ -111,12 +111,12 @@ const rowInner = (lead, title, sub, right) => html`${lead}<div class="ow-item-ma
     <div class="ow-item-r">${right}</div>`;
 const item = (...a) => html`<li class="ow-item">${rowInner(...a)}</li>`;
 // 누르면 그 자리에서 펼쳐지는 줄 — 네이티브 <details>. 겹쳐 뜨는 판을 쓰지 않는 이유: .main-content 의 글자 확대(zoom)
-//   안에서 position:fixed + vh 는 화면 밖으로 밀린다(운영 가이드 §9 보수 이력 서랍). 펼침은 그 함정이 없다.
+// 안에서 position:fixed + vh 는 화면 밖으로 밀린다. 펼침은 그 함정이 없다.
 const itemX = (detail, ...a) => html`<li class="ow-li"><details><summary class="ow-item">${rowInner(...a)}<span class="ow-chev" aria-hidden="true">›</span></summary>
     <div class="ow-detail" data-viewer-group>${detail}</div></details></li>`;   // 사진 보기에서 전·후를 한 묶음으로 넘긴다
 
 // ── 한 건 보기(11-19) — 읽기 전용. 이미 적힌 칸만 보여 준다 ──
-//   메모(소장이 적은 처리 메모·보수 메모)는 넣지 않는다 — 관리단에게 보일지 아직 정하지 않았다(내부 지시·통화가 섞일 수 있다)
+// 메모(소장이 적은 처리 메모·보수 메모)는 넣지 않는다 — 관리단에게 보일지 아직 정하지 않았다(내부 지시·통화가 섞일 수 있다)
 let lookup = new Map();   // '민원:id' · '보수:id' → 원본 문서. 그릴 때 채운다
 const SUBJECT = { tenant: '임차인', visitor: '건물이용자', agency: '외부기관' };   // complaints.js SUBJECT_LABELS 와 같은 글자
 const str = (v) => String(v ?? '').trim();
